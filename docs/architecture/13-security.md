@@ -310,9 +310,9 @@ config section:
 **Upgrading:** earlier versions trusted every source. A deployment behind a remote proxy that sets
 none of these keys now ignores the proxy's headers — `UseHttpsRedirection` sees `http` (redirect
 loops), OAuth `redirect_uri`s are generated as `http://`, and every client shares the proxy's
-rate-limit bucket. The shipped `docker-compose.yml` sets `ForwardedHeaders__TrustAllProxies=true`,
-since nginx runs in its own container with no fixed address and `web` only exposes port 8080 on the
-compose network.
+rate-limit bucket. A proxy running in its own container with no fixed address (e.g. nginx under docker compose) is the
+case for `ForwardedHeaders__TrustAllProxies=true`, provided the app's port is exposed only on the
+container network.
 
 ### Passkey trust posture
 

@@ -572,7 +572,7 @@
 - Image bytes live in **Postgres `bytea`**, content-addressed by **SHA-256**, behind an
   `IMediaBlobStore` seam (`AddMediaStore<TStore>()` on `IWebWayCmsBuilder` swaps it; the default is
   registered with `TryAdd` so a host choice wins). Chosen because admin and rendering-only hosts
-  share a *database*, never a filesystem, and the shipped `docker-compose.yml` mounts no volume.
+  share a *database*, never a filesystem.
 - Three tables: `MediaBlobs` (catalog metadata, unversioned, `Hash` PK), `MediaBlobBytes`
   (`bytea`, split out so catalog queries never materialize megabytes), and `Images` (versioned
   `IVersionedContent` + `BlobHash`/`AltText`/`Caption`).
@@ -770,8 +770,8 @@
   `frame-ancestors 'self'` (`CspPolicyBuilder.BuildForPreview`; a host `frame-ancestors` override still
   wins) so the page zone editor can embed the draft preview. The policy string is built by the unit-tested `CspPolicyBuilder`.
 - **Forwarded headers** are trusted from loopback only by default; a host behind a remote proxy sets
-  `ForwardedHeaders:KnownProxies`/`KnownIPNetworks`, or `TrustAllProxies` (the shipped
-  docker-compose sets it — nginx is a separate container).
+  `ForwardedHeaders:KnownProxies`/`KnownIPNetworks`, or `TrustAllProxies` (for a proxy in its own
+  container with no fixed address).
 - **Auth rate limiting:** the Identity login/register/password-reset/external-login/passkey endpoints are
   throttled per client IP **and per endpoint family** (`AuthRateLimiting`, wired via
   `AddRateLimiter`/`UseRateLimiter`); returns HTTP 429 over the limit. The budget is the `AuthRateLimiting`

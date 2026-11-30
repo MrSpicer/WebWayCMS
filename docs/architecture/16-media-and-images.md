@@ -30,7 +30,7 @@ Bytes are stored in Postgres (`bytea`), content-addressed by the SHA-256 of the 
 
 | Aspect | Choice | Why |
 |---|---|---|
-| Medium | Postgres `bytea` | The admin and rendering-only hosts are guaranteed a shared *database*, never a shared filesystem. Disk storage also needs a volume the shipped `docker-compose.yml` does not mount, so uploads would not survive a redeploy. Media stays in the same backup/restore story as content. |
+| Medium | Postgres `bytea` | The admin and rendering-only hosts are guaranteed a shared *database*, never a shared filesystem. Disk storage would also need a persistent volume on every host, or uploads would not survive a redeploy. Media stays in the same backup/restore story as content. |
 | Addressing | SHA-256 of the bytes | Identical uploads deduplicate for free; a URL's content can never change, so responses are served `immutable`; a new `ContentVersion` reusing an image costs nothing. |
 | Swappability | `IMediaBlobStore` | Filesystem or cloud storage is an additive package plus one config line, not a migration. |
 | Catalog vs bytes | Two tables | EF materializes every scalar property, so a `Bytes` column on the catalog row would drag megabytes into every library listing. A non-database store also leaves `MediaBlobBytes` empty while the catalog keeps working. |

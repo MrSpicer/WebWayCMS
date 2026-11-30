@@ -52,7 +52,7 @@ For real distribution, point at GitHub Packages instead (requires a
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WebWayCMS" Version="0.0.1" />
+    <PackageReference Include="WebWayCMS" Version="0.0.2" />
     <!-- Optional: pick up .cshtml branding edits without a rebuild in Development -->
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" Version="10.0.0" />
   </ItemGroup>

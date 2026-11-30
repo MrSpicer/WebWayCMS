@@ -47,8 +47,7 @@ Runs in this order:
 
 **Forwarded headers** (`ConfigureForwardedHeaders`):
 - Honours `X-Forwarded-For` and `X-Forwarded-Proto` from loopback only by default; a host widens the
-  trust list with `ForwardedHeaders:KnownProxies` / `KnownIPNetworks`, or `TrustAllProxies` (the
-  shipped docker-compose sets it). See [Area 13](13-security.md#forwarded-headers)
+  trust list with `ForwardedHeaders:KnownProxies` / `KnownIPNetworks`, or `TrustAllProxies`. See [Area 13](13-security.md#forwarded-headers)
 
 **Core types** (`AddRenderingCoreTypes`):
 
