@@ -97,6 +97,7 @@ public class ArticleViewComponent : WidgetViewComponent, IRoutableViewComponent
         var single = new ArticleContentZoneConfiguration
         {
             ViewName = config.ViewName,
+            ArticleListId = config.ArticleListId,
             ZoneItemNodeId = config.ZoneItemNodeId,
             Metadata = new WidgetMetadata
             {

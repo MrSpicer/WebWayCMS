@@ -365,6 +365,66 @@ public class ServiceCollectionExtensionsTests
     }
 
     [Test]
+    public void Provider_NoAuthCookieConfig_UsesEightHourSlidingCookie()
+    {
+        var builder = NewBuilder();
+        AddConnection(builder);
+        builder.Services.AddWebWayCms(builder.Configuration);
+        using var app = builder.Build();
+
+        var cookie = app.Services.GetRequiredService<IOptionsMonitor<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>>()
+            .Get(IdentityConstants.ApplicationScheme);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cookie.ExpireTimeSpan, Is.EqualTo(TimeSpan.FromHours(8)));
+            Assert.That(cookie.SlidingExpiration, Is.True);
+            Assert.That(cookie.Cookie.HttpOnly, Is.True);
+            Assert.That(cookie.Cookie.SecurePolicy, Is.EqualTo(Microsoft.AspNetCore.Http.CookieSecurePolicy.Always));
+            Assert.That(cookie.Cookie.SameSite, Is.EqualTo(SameSiteMode.Lax));
+        });
+    }
+
+    [Test]
+    public void Provider_AuthCookieConfig_BindsLifetimeAndSliding()
+    {
+        var builder = NewBuilder();
+        AddConnection(builder);
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AuthCookie:LifetimeHours"] = "2",
+            ["AuthCookie:SlidingExpiration"] = "false",
+        });
+        builder.Services.AddWebWayCms(builder.Configuration);
+        using var app = builder.Build();
+
+        var cookie = app.Services.GetRequiredService<IOptionsMonitor<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>>()
+            .Get(IdentityConstants.ApplicationScheme);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(cookie.ExpireTimeSpan, Is.EqualTo(TimeSpan.FromHours(2)));
+            Assert.That(cookie.SlidingExpiration, Is.False);
+        });
+    }
+
+    [Test]
+    public void Provider_InvalidAuthCookieConfig_FailsValidation()
+    {
+        var builder = NewBuilder();
+        AddConnection(builder);
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["AuthCookie:LifetimeHours"] = "0",
+        });
+        builder.Services.AddWebWayCms(builder.Configuration);
+        using var app = builder.Build();
+
+        Assert.That(() => app.Services.GetRequiredService<IOptions<AuthCookieOptions>>().Value,
+            Throws.InstanceOf<OptionsValidationException>());
+    }
+
+    [Test]
     public void Provider_NoRateLimitConfig_UsesDefaultAuthRateLimit()
     {
         var builder = NewBuilder();

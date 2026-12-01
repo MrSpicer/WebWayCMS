@@ -35,6 +35,9 @@ internal static class CmsAdminRegistration
         services.AddScoped<WebWayCMS.Data.Services.IAdminRouteReservations, AdminContentRouteReservations>();
         // Relation declarations of every handler's upsert view model (delete policy, startup validation).
         services.AddScoped<Services.Relations.ContentRelationRegistry>();
+        // The "inherit from parent" choices of a widget config form: what the item's saved ancestors render.
+        services.AddScoped<Services.WidgetInheritance.IWidgetAncestry, Services.WidgetInheritance.WidgetAncestry>();
+        services.AddScoped<Services.WidgetInheritance.IWidgetInheritOptionsProvider, Services.WidgetInheritance.WidgetInheritOptionsProvider>();
         services.AddScoped<Models.PageHistory.IPageHistoryModel, Models.PageHistory.PageHistoryModel>();
 
         // Replace the rendering-only published read context with the preview-aware one.

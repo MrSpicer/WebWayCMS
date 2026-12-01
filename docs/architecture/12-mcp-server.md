@@ -222,7 +222,12 @@ is used, and an unrelated pair is refused. Examples: `articlelists` + `articles`
 Zone items (`contentzoneitems`, `ContentZoneItemModel`): `create_child`/`update_child` results carry the item's
 `nodeId`. `update_child` merges over the stored item, whose `expectedVersionNumber` is its current version; an
 agent that passes the version it read gets `StaleVersionMessage` instead of overwriting a newer edit, and an
-update never moves the item (use `move_child`). `update_child` and `restore_child_version` on a container (e.g. a
+update never moves the item (use `move_child`). In `componentPropertiesJson` a widget relation field
+(`get_registry_properties` marks it `inheritable: true`) may be bound to "inherit from parent" instead of an id:
+`"{Field}@inherit": { "type": "<content type>", "relation": "<relation>" | null, "item": "<id>" (optional, a single
+field's pick among the targets) }`. A malformed binding (not a
+relation field, an unknown type, a relation the type doesn't have) comes back as the usual field error on
+`ComponentPropertiesJson` ([widget docs](../widget-system.md#widget-context-and-inherited-fields)). `update_child` and `restore_child_version` on a container (e.g. a
 Layout) whose view changes move its nested widgets into the new view's zones, like the zone editor (see
 [04 → Changing a container's view](04-content-zone-framework.md#changing-a-containers-view)).
 `list_child_versions` on a container returns its combined timeline: its versions plus every nested widget's,

@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Security;
@@ -20,10 +22,33 @@ namespace WebWayCMS.Models.ContentZone;
 public sealed class ContentZoneItemModel : IAdminCrudHandler
 {
     private readonly ContentZoneModel _model;
+    private readonly IServiceProvider? _services;
 
-    public ContentZoneItemModel(ContentZoneModel model)
+    /// <param name="model">The zone model every write goes through.</param>
+    /// <param name="services">
+    /// Resolves the content type and relation registries an inherit binding is checked against, lazily: the
+    /// relation registry is built from every admin handler, this one included.
+    /// </param>
+    public ContentZoneItemModel(ContentZoneModel model, IServiceProvider? services = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
+        _services = services;
+    }
+
+    /// <summary>
+    /// <see cref="ContentZoneModel.NormalizeInheritBindings"/> against the registries; a refused binding is a
+    /// field error on the configuration.
+    /// </summary>
+    private (string Json, AdminSaveResult? Error, IReadOnlyCollection<string> Bound) NormalizeInheritBindings(
+        string componentName, string? json)
+    {
+        var (normalized, errors, bound) = _model.NormalizeInheritBindings(
+            componentName, json,
+            _services?.GetService<IContentTypeRegistry>(),
+            _services?.GetService<ContentRelationRegistry>());
+        return errors.Count == 0
+            ? (normalized, null, bound)
+            : (normalized, new AdminSaveResult(false, string.Join(" ", errors), nameof(ContentZoneItemUpsertViewModel.ComponentPropertiesJson)), bound);
     }
 
     public string ContentType => ContentRelationRegistry.ContentZoneItemContentType;
@@ -137,13 +162,18 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
             if (vm.ContentZoneNodeId == Guid.Empty || await _model.GetByIdAsync(vm.ContentZoneNodeId, ct) == null)
                 return new AdminSaveResult(false, "Choose the content zone this item belongs to.", nameof(vm.ContentZoneNodeId));
 
-            var (strippedJson, relations) = _model.ExtractConfigRelations(vm.ComponentName, vm.ComponentPropertiesJson);
-            var relationError = await _model.ValidateConfigRelationsAsync(vm.ComponentName, relations, ct);
+            // Inherit bindings first: a bound field's own id is dropped, and it is exempt from the required checks.
+            var (configJson, bindingError, bound) = NormalizeInheritBindings(vm.ComponentName, vm.ComponentPropertiesJson);
+            if (bindingError != null)
+                return bindingError;
+
+            var (strippedJson, relations) = _model.ExtractConfigRelations(vm.ComponentName, configJson);
+            var relationError = await _model.ValidateConfigRelationsAsync(vm.ComponentName, relations, bound, ct);
             if (relationError != null)
                 return relationError;
 
             // Validated before the relation ids are stripped, so a required relation field counts as set.
-            var configErrors = _model.ValidateWidgetConfiguration(vm.ComponentName, vm.ComponentPropertiesJson, metadataJson);
+            var configErrors = _model.ValidateWidgetConfiguration(vm.ComponentName, configJson, metadataJson, bound);
             if (configErrors.Count > 0)
                 return new AdminSaveResult(false, string.Join(" ", configErrors), nameof(vm.ComponentPropertiesJson));
 
@@ -175,13 +205,17 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         if (vm.ExpectedVersionNumber.HasValue && existing.Version.VersionNumber != vm.ExpectedVersionNumber.Value)
             return new AdminSaveResult(false, ContentStore<ContentZoneItemDTO>.StaleVersionMessage);
 
-        var (updateStrippedJson, updateRelations) = _model.ExtractConfigRelations(vm.ComponentName, vm.ComponentPropertiesJson);
-        var updateRelationError = await _model.ValidateConfigRelationsAsync(vm.ComponentName, updateRelations, ct);
+        var (updateConfigJson, updateBindingError, updateBound) = NormalizeInheritBindings(vm.ComponentName, vm.ComponentPropertiesJson);
+        if (updateBindingError != null)
+            return updateBindingError;
+
+        var (updateStrippedJson, updateRelations) = _model.ExtractConfigRelations(vm.ComponentName, updateConfigJson);
+        var updateRelationError = await _model.ValidateConfigRelationsAsync(vm.ComponentName, updateRelations, updateBound, ct);
         if (updateRelationError != null)
             return updateRelationError;
 
         var updateConfigErrors = _model.ValidateWidgetConfiguration(
-            vm.ComponentName, vm.ComponentPropertiesJson, metadataJson ?? existing.MetadataJson);
+            vm.ComponentName, updateConfigJson, metadataJson ?? existing.MetadataJson, updateBound);
         if (updateConfigErrors.Count > 0)
             return new AdminSaveResult(false, string.Join(" ", updateConfigErrors), nameof(vm.ComponentPropertiesJson));
 

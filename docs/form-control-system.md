@@ -268,6 +268,21 @@ write the target type, **New**/**Edit** open the target's upsert form in an ifra
 with 422), and `relation-modal.js` messages the parent, which adds or updates the picker entry. The
 source form is not saved by the modal.
 
+**Inherit from parent.** On a widget configuration form in a parent widget's drop zone, a relation field can take
+its value from the parent's related content (see [Widget Context and Inherited Fields](widget-system.md#widget-context-and-inherited-fields)).
+`DynamicConfigurationForm.Render(..., inheritOptions, inheritBindings, inheritByDefault)` puts the choices, the
+stored bindings and the add-mode flag in ViewData (`FormFieldsTagHelper.InheritOptionsViewDataKey` /
+`InheritBindingsViewDataKey` / `InheritByDefaultViewDataKey`), and the tag helper hands each field its own as
+`FormFieldContext.InheritOptions` (`WidgetInheritOption(InheritBinding, Label)` with its related `Items`, e.g.
+"FAQ › Topics"), `InheritBinding` and `InheritByDefault`. A JSON-bound Entity Picker with options or a stored binding
+renders a **Select item / Inherit from parent** toggle, the option select and, for a single field, an **Item**
+select ("First related item" or one of the option's items). A widget being added (`InheritByDefault`) with no
+stored value starts in inherit mode on the first option. A stored binding no ancestor offers any more stays
+selectable, marked "(not provided here)". `form-components.js` drives the toggle and `serializeDataProps` writes
+`"{Field}@inherit": { type, relation[, item] }` plus `"{Field}": null` in inherit mode, or `"{Field}@inherit": null`
+in select mode (so the zone editor's merge over the stored JSON drops an old binding). With nothing to offer and
+nothing stored, the picker renders as before.
+
 `FormImagePicker` is a second example (after `FormEntityPicker`) of a control selected purely by
 registry name, with **no `EditorType` value of its own**:
 

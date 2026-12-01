@@ -228,7 +228,9 @@ makes it correct behind a proxy — are in [Area 8](08-identity-auth.md#6-auth-e
 ## 7. Authentication Cookie `SameSite`
 
 The Identity application cookie is `HttpOnly`, `Secure=Always`, and `SameSite=Lax` (configured in
-`CmsIdentityRegistration.ConfigureAuthorization`).
+`CmsIdentityRegistration.ConfigureAuthorization`). It lasts `AuthCookie:LifetimeHours` (default 8 hours,
+sliding unless `AuthCookie:SlidingExpiration` is false; see
+[Area 8](08-identity-auth.md#5-password-policy-lockout-and-cookie-hardening)).
 
 - **Why `Lax`, not `Strict`:** Chromium computes `SameSite` across the entire redirect chain. An OAuth
   sign-in begins at the provider, so the final navigation back to the app is treated cross-site;
@@ -286,6 +288,8 @@ regardless, so — unlike an MCP personal access token — it is not a server-si
       infers it from the request `Host` header, which is not trustworthy behind a proxy)
 - [ ] Review `Csp:Directives` for any CDN or analytics host your branding adds; validate with
       `Csp:ReportOnly` first, then enforce
+- [ ] Choose the sign-in lifetime (`AuthCookie:LifetimeHours`, default 8; `AuthCookie:SlidingExpiration`,
+      default true) — shorter for shared or high-privilege machines
 - [ ] Serve over HTTPS — the auth cookie is `Secure=Always` and will not be sent otherwise, and
       WebAuthn passkey operations only work over a secure context
 - [ ] If terminating TLS at a proxy, configure which proxies are trusted (see

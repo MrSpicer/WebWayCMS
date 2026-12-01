@@ -9,6 +9,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Services.WidgetInheritance;
 
 namespace WebWayCMS.Controllers.Admin;
 
@@ -25,13 +26,16 @@ public class AdminContentController : Controller
     private readonly IWidgetRegistry _widgetRegistry;
     private readonly ContentRelationRegistry _relations;
     private readonly IContentTypeRegistrationService? _contentTypeRegistrations;
+    private readonly IWidgetInheritOptionsProvider? _inheritOptions;
 
     public AdminContentController(
         IAdminHandlerRegistry registry,
         IWidgetRegistry widgetRegistry,
         ContentRelationRegistry relations,
-        IContentTypeRegistrationService? contentTypeRegistrations = null)
+        IContentTypeRegistrationService? contentTypeRegistrations = null,
+        IWidgetInheritOptionsProvider? inheritOptions = null)
     {
+        _inheritOptions = inheritOptions;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _widgetRegistry = widgetRegistry ?? throw new ArgumentNullException(nameof(widgetRegistry));
         _relations = relations ?? throw new ArgumentNullException(nameof(relations));
@@ -337,7 +341,14 @@ public class AdminContentController : Controller
 
     [HttpPost("{contentType:admincontenttype}/registry/{name}/form")]
     [ValidateAntiForgeryToken]
-    public IActionResult RegistryForm(string contentType, string name, [FromBody] string? valuesJson, [FromQuery] string? displayMode = null)
+    public async Task<IActionResult> RegistryForm(
+        string contentType,
+        string name,
+        [FromBody] string? valuesJson,
+        [FromQuery] string? displayMode = null,
+        [FromQuery] Guid? itemId = null,
+        [FromQuery] Guid? zoneId = null,
+        CancellationToken ct = default)
     {
         if (Guard(contentType, out var handler, supports: h => h.RegistryHandler != null) is { } denied) return denied;
 
@@ -347,6 +358,18 @@ public class AdminContentController : Controller
             && (parsed == WidgetDisplayMode.Single || parsed == WidgetDisplayMode.List)
                 ? parsed
                 : null;
+
+        // ?itemId= (editing an item) or ?zoneId= (adding to a zone) places the form in the zone tree: its relation
+        // fields may then offer "inherit from parent" choices from what the item's ancestors render.
+        if (_inheritOptions != null && (itemId is { } i && i != Guid.Empty || zoneId is { } z && z != Guid.Empty))
+        {
+            var options = await _inheritOptions.GetOptionsAsync(name, itemId, zoneId, ct);
+            // Adding (no item yet): a widget dropped into a parent's zone shows the parent's related content by
+            // default, so its relation fields start in inherit mode.
+            var adding = itemId is not { } existing || existing == Guid.Empty;
+            return handler.RegistryHandler.GetForm(name, valuesJson, mode, options, inheritByDefault: adding);
+        }
+
         return handler.RegistryHandler.GetForm(name, valuesJson, mode);
     }
 

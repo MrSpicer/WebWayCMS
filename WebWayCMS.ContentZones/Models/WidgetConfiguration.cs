@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 
 using WebWayCMS.Attributes;
+using WebWayCMS.Forms;
 
 namespace WebWayCMS.ContentZones;
 
@@ -64,4 +65,14 @@ public abstract class WidgetConfiguration
     /// </summary>
     [JsonIgnore]
     public Guid? ZoneItemNodeId { get; set; }
+
+    /// <summary>
+    /// The item's "inherit from parent" bindings, keyed by property name (case-insensitive), attached at render
+    /// time by the zone mapper from the configuration JSON's <c>"{Field}@inherit"</c> keys. The zone resolves
+    /// them against the widget's ancestors (<see cref="WidgetContext"/>) and writes the ids into the bound
+    /// properties before the widget is invoked, so a widget needs no code of its own to inherit.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<string, InheritBinding> InheritBindings { get; set; }
+        = new Dictionary<string, InheritBinding>(StringComparer.OrdinalIgnoreCase);
 }

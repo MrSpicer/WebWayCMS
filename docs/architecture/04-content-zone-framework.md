@@ -236,6 +236,15 @@ Discard brings everything back.
 
 Nesting depth is unlimited, but each level adds a database query. Avoid deep nesting for performance-sensitive pages.
 
+**Widget context.** The same ViewData path carries a `WidgetContext` (`ContentZone:WidgetContext`): the page's
+outermost zone starts it with a page frame, `WidgetViewComponent.ModeView` pushes the item's frame (its
+subjects: the item its view model renders, inferred, or one named with `ProvideSubject`, then its configured
+relations), and each `ContentZone` — after its
+view model is built and before it renders — resolves its items' `"{Field}@inherit"` bindings against the
+context (`IWidgetInheritanceResolver`), then pushes its own zone frame. Slot-discovery renders build no frames
+and resolve nothing. A container's zones show in the zone editor only through its `edit.*` view (the generic edit
+card renders none), so a widget with a drop zone ships one. See [Widget Context and Inherited Fields](../widget-system.md#widget-context-and-inherited-fields).
+
 ### Changing a container's view
 
 A container's slots are whatever its current view renders, so switching a Layout from two columns to

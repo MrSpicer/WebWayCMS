@@ -1,9 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
+using WebWayCMS.Pages;
+using WebWayCMS.Services.WidgetInheritance;
 using WebWayCMS.ViewComponents.SlotDiscovery;
 
 namespace WebWayCMS.ViewComponents;
@@ -14,6 +18,10 @@ namespace WebWayCMS.ViewComponents;
 /// Page and nested zones are resolved through their owner (the zone's Owner relation: a page or a container item, plus the slot).
 /// Global zones fall back to name-based lookup.
 /// When an admin user is viewing, an edit mode is displayed allowing inline management.
+///
+/// Every zone extends the <see cref="WidgetContext"/> its items render under: the outermost zone on a page
+/// starts it with a page frame, each zone resolves its items' "inherit from parent" bindings against it and
+/// then adds its own zone frame (its items, i.e. each widget's siblings).
 /// </summary>
 public class ContentZoneViewComponent : ViewComponent
 {
@@ -142,6 +150,8 @@ public class ContentZoneViewComponent : ViewComponent
             vm.ParentPageNodeId = pageNodeIdForVm;
         }
 
+        await ExtendWidgetContextAsync(vm, zoneName, ct);
+
         // Thread the render mode down so widgets and nested zones (e.g. inside a Layout widget)
         // resolve the correct view mode. Edit in the zone editor, View everywhere else.
         ViewData["ContentZone:RenderMode"] = editMode ? WidgetRenderMode.Edit : WidgetRenderMode.View;
@@ -171,5 +181,69 @@ public class ContentZoneViewComponent : ViewComponent
             return Content(string.Empty);
 
         return View(vm);
+    }
+
+    /// <summary>
+    /// Resolves each item's inherit bindings against the context this zone renders in (started with a page
+    /// frame when this is the page's outermost zone), then adds this zone's frame for its items to inherit.
+    /// </summary>
+    private async Task ExtendWidgetContextAsync(ContentZoneViewModel vm, string? zoneName, CancellationToken ct)
+    {
+        var context = ViewData[WidgetContext.ViewDataKey] as WidgetContext ?? WidgetContext.Empty;
+        if (context.Frames.Count == 0 && HttpContext.Items["CMS:PageData"] is PageDTO page)
+            context = context.Push(PageFrame(page));
+
+        var resolver = HttpContext.RequestServices?.GetService<IWidgetInheritanceResolver>();
+        var items = vm.ZoneObjects ?? [];
+        if (resolver != null)
+        {
+            foreach (var item in items)
+            {
+                if (item.ComponentProperties is WidgetConfiguration { InheritBindings.Count: > 0 } config)
+                    await resolver.ResolveAsync(context, config, ct);
+            }
+        }
+
+        ViewData[WidgetContext.ViewDataKey] = context.Push(new WidgetContextFrame
+        {
+            Kind = WidgetContextFrameKind.Zone,
+            NodeId = vm.Id,
+            Slot = zoneName ?? vm.Name,
+            ZoneItems = items
+                .OrderBy(i => i.Ordinal)
+                .Select(i => new WidgetContextZoneItem(i.Id, i.ComponentName, i.Ordinal, i.ComponentProperties))
+                .ToList()
+        });
+    }
+
+    /// <summary>
+    /// The root frame: the page itself (type <c>pages</c>) and the targets of its configuration's relations
+    /// (<c>config.*</c> rows on the page's version, typed by the page controller's configuration type).
+    /// </summary>
+    private WidgetContextFrame PageFrame(PageDTO page)
+    {
+        var subjects = new List<WidgetContextSubject> { new(page.Version.Node.Id, WidgetInheritOptionsProvider.PageContentType, null) };
+
+        var configType = HttpContext.RequestServices?.GetService<IPageControllerRegistry>()
+            ?.GetByName(page.ControllerName)?.ConfigurationType;
+        if (configType != null)
+        {
+            var relations = page.Version.EffectiveRelations().ToList();
+            foreach (var declared in RelationProperties.Describe(configType))
+            {
+                subjects.AddRange(relations
+                    .Where(r => r.Name == RelationProperties.ConfigPrefix + declared.Name)
+                    .OrderBy(r => r.Ordinal)
+                    .Select(r => new WidgetContextSubject(r.TargetNodeId, declared.Attribute.TargetContentType, declared.Name)));
+            }
+        }
+
+        return new WidgetContextFrame
+        {
+            Kind = WidgetContextFrameKind.Page,
+            NodeId = page.Version.Node.Id,
+            ComponentName = page.ControllerName,
+            Subjects = subjects
+        };
     }
 }

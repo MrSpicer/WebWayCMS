@@ -26,6 +26,21 @@ public interface IContentRelations
     /// </summary>
     Task<Guid?> GetCurrentDraftTargetAsync(Guid sourceNodeId, string name, CancellationToken ct = default);
 
+    /// <summary>
+    /// Every target of <paramref name="sourceNodeId"/>'s current draft's relation <paramref name="name"/>, by
+    /// ordinal; empty when the node has no current draft or no such relation.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetCurrentDraftTargetsAsync(Guid sourceNodeId, string name, CancellationToken ct = default);
+
+    /// <summary>
+    /// The targets of <paramref name="sourceNodeId"/>'s relation <paramref name="relationName"/>, by ordinal, read
+    /// from the source's version at the current read context (published, current draft or snapshot, as a store
+    /// read would select it). Empty when the source has no such version or relation. The source's own
+    /// containment visibility is not checked: the caller already rendered it, and loads the targets through a
+    /// store, which checks theirs.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetTargetsAtReadContextAsync(Guid sourceNodeId, string relationName, CancellationToken ct = default);
+
     /// <summary>The nodes among <paramref name="nodeIds"/> that have a current draft (not deleted), with their type and title.</summary>
     Task<IReadOnlyDictionary<Guid, RelationNode>> GetNodesAsync(IEnumerable<Guid> nodeIds, CancellationToken ct = default);
 }

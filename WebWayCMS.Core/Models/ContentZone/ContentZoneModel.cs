@@ -1,4 +1,6 @@
+using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using Microsoft.AspNetCore.Http;
 
@@ -7,6 +9,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services;
@@ -466,10 +469,39 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
         {
             widgetConfig.Metadata = EffectiveMetadata(item);
             widgetConfig.ZoneItemNodeId = item.Version.Node.Id;
+            widgetConfig.InheritBindings = ReadInheritBindings(widgetConfig.GetType(), item.ComponentPropertiesJson);
         }
 
         return properties;
     }
+
+    /// <summary>
+    /// The stored <c>"{Field}@inherit"</c> bindings of <paramref name="json"/>, keyed by the bound relation
+    /// property's name; a binding whose field is not a relation property of <paramref name="configType"/> is ignored.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, InheritBinding> ReadInheritBindings(Type configType, string? json)
+    {
+        var bindings = new Dictionary<string, InheritBinding>(StringComparer.OrdinalIgnoreCase);
+        var stored = InheritBindingJson.Read(json);
+        if (stored.Count == 0)
+            return bindings;
+
+        foreach (var relation in RelationProperties.Describe(configType))
+        {
+            var jsonName = relation.Property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ?? relation.Name;
+            if (stored.TryGetValue(jsonName, out var binding))
+                bindings[relation.Name] = binding;
+        }
+        return bindings;
+    }
+
+    /// <summary>
+    /// Checks and normalizes the payload's inherit bindings (<see cref="WidgetInheritBindingJson.Normalize"/>);
+    /// the first step of every zone-item config write.
+    /// </summary>
+    internal (string Json, IReadOnlyList<string> Errors, IReadOnlyCollection<string> BoundProperties) NormalizeInheritBindings(
+        string componentName, string? json, IContentTypeRegistry? contentTypes, ContentRelationRegistry? relations)
+        => WidgetInheritBindingJson.Normalize(_registry, contentTypes, relations, componentName, json);
 
     /// <summary>
     /// Sanitizes the rich-text properties of a zone item's configuration JSON before it is stored
@@ -480,20 +512,25 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
 
     /// <summary>
     /// Validates the caller's (unstripped) widget configuration for the display mode
-    /// <paramref name="metadataJson"/> selects (see <see cref="WidgetConfigurationJson.Validate"/>).
+    /// <paramref name="metadataJson"/> selects (see <see cref="WidgetConfigurationJson.Validate(IWidgetRegistry, string, string?, WidgetDisplayMode, IReadOnlyCollection{string})"/>);
+    /// the fields bound to inherit (<paramref name="requiredExempt"/>) skip the required check.
     /// </summary>
-    internal IReadOnlyList<string> ValidateWidgetConfiguration(string componentName, string? json, string? metadataJson)
+    internal IReadOnlyList<string> ValidateWidgetConfiguration(
+        string componentName, string? json, string? metadataJson, IReadOnlyCollection<string> requiredExempt)
         => WidgetConfigurationJson.Validate(_registry, componentName, json,
-            WidgetMetadataJson.EffectiveDisplayMode(metadataJson, _registry.GetByName(componentName)));
+            WidgetMetadataJson.EffectiveDisplayMode(metadataJson, _registry.GetByName(componentName)), requiredExempt);
 
     /// <summary>Lifts the configuration type's <c>[ContentRelation]</c> ids out of the stored JSON.</summary>
     internal (string StrippedJson, IReadOnlyList<RelationValue> Relations) ExtractConfigRelations(
         string componentName, string? json)
         => WidgetConfigurationJson.ExtractRelations(_registry, componentName, json);
 
-    /// <summary>Validates extracted config relations (target existence, type and required) as a field error.</summary>
+    /// <summary>
+    /// Validates extracted config relations (target existence, type and required) as a field error; the fields
+    /// bound to inherit (<paramref name="requiredExempt"/>) skip the required check.
+    /// </summary>
     internal Task<AdminSaveResult?> ValidateConfigRelationsAsync(
-        string componentName, IReadOnlyList<RelationValue> relations, CancellationToken ct)
+        string componentName, IReadOnlyList<RelationValue> relations, IReadOnlyCollection<string> requiredExempt, CancellationToken ct)
     {
         var configType = WidgetConfigurationJson.ResolveConfigurationType(_registry, componentName);
         if (configType == null)
@@ -502,7 +539,9 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
         var config = Activator.CreateInstance(configType)!;
         RelationProperties.Write(config, relations, ContentRelationRegistry.ConfigPrefix);
         var displayName = _registry.GetByName(componentName)?.DisplayName ?? componentName;
-        return RelationBinder.ValidateAsync(config, displayName, ct);
+        return requiredExempt.Count == 0
+            ? RelationBinder.ValidateAsync(config, displayName, ct)
+            : RelationBinder.ValidateAsync(config, displayName, requiredExempt, ct);
     }
 
     /// <summary>Stores extracted config relations as <c>config.*</c> rows on the item's new version.</summary>

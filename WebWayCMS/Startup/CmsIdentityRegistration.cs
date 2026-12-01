@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using AspNet.Security.OAuth.GitHub;
 
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authentication.MicrosoftAccount;
 using Microsoft.AspNetCore.Http;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Services.Users;
@@ -64,6 +66,18 @@ internal static class CmsIdentityRegistration
             cookieOptions.Cookie.SecurePolicy = CookieSecurePolicy.Always;
             cookieOptions.Cookie.SameSite = SameSiteMode.Lax;
         });
+
+        services.AddOptions<AuthCookieOptions>()
+            .Bind(configuration.GetSection(AuthCookieOptions.SectionName))
+            .Validate(o => o.IsValid(),
+                $"'{AuthCookieOptions.SectionName}:LifetimeHours' must be between {AuthCookieOptions.MinLifetimeHours} and {AuthCookieOptions.MaxLifetimeHours}.")
+            .ValidateOnStart();
+        services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
+            .Configure<IOptions<AuthCookieOptions>>((cookieOptions, authCookie) =>
+            {
+                cookieOptions.ExpireTimeSpan = TimeSpan.FromHours(authCookie.Value.LifetimeHours);
+                cookieOptions.SlidingExpiration = authCookie.Value.SlidingExpiration;
+            });
     }
 
     /// <summary>

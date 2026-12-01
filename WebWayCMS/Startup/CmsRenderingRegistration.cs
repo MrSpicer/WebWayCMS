@@ -92,6 +92,9 @@ internal static class CmsRenderingRegistration
         // Zones and their items are containment children of pages and container items; items have no
         // admin handler, so the cascade gets their deleter explicitly (zones' is ContentZoneModel).
         services.AddScoped<IContentDeleter, ZoneItemDeleter>();
+        // Fills widget config fields bound to "inherit from parent" from what the item's ancestors render.
+        // It reads only relation rows at the read context, so a rendering-only host resolves bindings too.
+        services.AddScoped<Services.WidgetInheritance.IWidgetInheritanceResolver, Services.WidgetInheritance.WidgetInheritanceResolver>();
 
         // Every content store also registers its content type (IContentTypeRegistry). The names are the
         // registrations' starting names, matching the admin's labels; admins can change them.

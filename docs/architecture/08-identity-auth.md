@@ -196,7 +196,18 @@ services.ConfigureApplicationCookie(cookieOptions =>
 - **Lockout** — 5 failed attempts locks the account for 15 minutes, including brand-new users.
 - **Auth cookie** — `HttpOnly` (no JS access), `Secure` always (never sent over plain HTTP), and
   `SameSite=Lax` (sent on top-level cross-site navigations — required for OAuth redirect chains — but
-  withheld on cross-site POSTs; see [Area 13](13-security.md)).
+  withheld on cross-site POSTs; see [Area 13](13-security.md)). Its lifetime is configurable (below).
+
+**Auth cookie lifetime (`AuthCookie` section, `AuthCookieOptions`):**
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `AuthCookie:LifetimeHours` | `int` | `8` | How long a sign-in stays valid: the authentication ticket's lifetime, and the cookie's expiry when "Remember me" is ticked (otherwise it is a browser-session cookie). 1–720. |
+| `AuthCookie:SlidingExpiration` | `bool` | `true` | When true, a request past the halfway point renews the cookie, so the lifetime is an idle timeout; when false, the user signs in again `LifetimeHours` after signing in. |
+
+`LifetimeHours` is validated at startup (`ValidateOnStart`), so a value outside 1–720 stops the host from
+booting. Independently of the lifetime, the security stamp is re-validated every 30 minutes, so a lock,
+sign-out-everywhere or role change reaches an existing session within that interval.
 
 ---
 

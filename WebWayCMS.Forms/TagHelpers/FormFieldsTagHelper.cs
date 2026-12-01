@@ -70,6 +70,15 @@ public class FormFieldsTagHelper : TagHelper
     [HtmlAttributeName("display-mode")]
     public WidgetDisplayMode? DisplayMode { get; set; }
 
+    /// <summary>ViewData key: per property name, the "inherit from parent" options of a widget configuration form.</summary>
+    public const string InheritOptionsViewDataKey = "DynamicForm:InheritOptions";
+
+    /// <summary>ViewData key: per property name, the inherit bindings stored on a widget configuration.</summary>
+    public const string InheritBindingsViewDataKey = "DynamicForm:InheritBindings";
+
+    /// <summary>ViewData key: true when fields with inherit options start in inherit mode (a widget being added).</summary>
+    public const string InheritByDefaultViewDataKey = "DynamicForm:InheritByDefault";
+
     public override async Task ProcessAsync(TagHelperContext context, TagHelperOutput output)
     {
         output.TagName = null;
@@ -97,6 +106,14 @@ public class FormFieldsTagHelper : TagHelper
 
         if (properties.Count == 0)
             return;
+
+        // Widget configuration forms carry, per relation property, the "inherit from parent" choices and
+        // the stored bindings (DynamicConfigurationForm.Render); every other form has neither.
+        var inheritOptions = ViewContext.ViewData[InheritOptionsViewDataKey]
+            as IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>>;
+        var inheritBindings = ViewContext.ViewData[InheritBindingsViewDataKey]
+            as IReadOnlyDictionary<string, InheritBinding>;
+        var inheritByDefault = ViewContext.ViewData[InheritByDefaultViewDataKey] is true;
 
         var vch = ViewContext.HttpContext.RequestServices.GetRequiredService<IViewComponentHelper>();
         ((IViewContextAware)vch).Contextualize(ViewContext);
@@ -134,7 +151,7 @@ public class FormFieldsTagHelper : TagHelper
                 while (i < properties.Count)
                 {
                     var groupProp = properties[i];
-                    var fieldContext = BuildFieldContext(groupProp, model, componentName);
+                    var fieldContext = BuildFieldContext(groupProp, model, componentName, inheritOptions, inheritBindings, inheritByDefault);
                     var componentInfo = _resolver.Resolve(groupProp);
 
                     if (componentInfo != null)
@@ -167,7 +184,7 @@ public class FormFieldsTagHelper : TagHelper
             }
             else
             {
-                var fieldContext = BuildFieldContext(prop, model, componentName);
+                var fieldContext = BuildFieldContext(prop, model, componentName, inheritOptions, inheritBindings, inheritByDefault);
                 var componentInfo = _resolver.Resolve(prop);
 
                 if (componentInfo != null)
@@ -194,7 +211,13 @@ public class FormFieldsTagHelper : TagHelper
         output.Content.SetHtmlContent(sb.ToString());
     }
 
-    private FormFieldContext BuildFieldContext(FormPropertyInfo prop, object model, string componentName)
+    private FormFieldContext BuildFieldContext(
+        FormPropertyInfo prop,
+        object model,
+        string componentName,
+        IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>>? inheritOptions,
+        IReadOnlyDictionary<string, InheritBinding>? inheritBindings,
+        bool inheritByDefault)
     {
         var value = GetModelValue(model, prop.Name);
         var nameAttr = Binding == FormFieldBinding.Model ? prop.Name : string.Empty;
@@ -208,7 +231,10 @@ public class FormFieldsTagHelper : TagHelper
             ComponentName = componentName,
             InputName = nameAttr,
             ElementId = prop.Name,
-            JsonBound = Binding == FormFieldBinding.Json
+            JsonBound = Binding == FormFieldBinding.Json,
+            InheritOptions = inheritOptions?.GetValueOrDefault(prop.Name) ?? [],
+            InheritBinding = inheritBindings?.GetValueOrDefault(prop.Name),
+            InheritByDefault = inheritByDefault
         };
     }
 

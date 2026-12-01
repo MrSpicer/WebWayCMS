@@ -8,6 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Forms;
+using WebWayCMS.Models;
 using WebWayCMS.Services;
 using WebWayCMS.ViewComponents.SlotDiscovery;
 
@@ -31,6 +33,12 @@ namespace WebWayCMS.ViewComponents;
 ///
 /// A list-capable widget (<c>[ContentZoneComponent(SupportsList = true)]</c>) calls
 /// <see cref="DisplayModeFor"/> to decide whether to load one item or a collection.
+///
+/// <see cref="ModeView{TModel}"/> also pushes this item's frame onto the <see cref="WidgetContext"/> its view
+/// (and every zone nested in it) inherits: the content it renders, so a nested widget can bind a field to
+/// "inherit from parent". Configured relations are subjects automatically, and so is the content item the view
+/// model is (or holds), so a widget that picks its item from the URL needs no code; <see cref="ProvideSubject"/>
+/// names a runtime subject explicitly instead.
 /// </summary>
 public abstract class WidgetViewComponent : ViewComponent
 {
@@ -40,6 +48,7 @@ public abstract class WidgetViewComponent : ViewComponent
     private const string ParentPageNodeIdToken = "ParentPageNodeId";
 
     private IWidgetViewResolver? _viewResolver;
+    private readonly List<WidgetContextSubject> _runtimeSubjects = [];
 
     /// <summary>
     /// The widget's component name, computed the way MVC names it: <c>[ViewComponent(Name = ...)]</c>
@@ -63,7 +72,17 @@ public abstract class WidgetViewComponent : ViewComponent
         // here rather than relying on each ContentZone view, so a host override of those views can't
         // drop it.
         if (config?.ZoneItemNodeId is Guid itemNodeId)
+        {
             ViewData[ParentItemViewDataKey] = itemNodeId;
+            ViewData[WidgetContext.ViewDataKey] = WidgetContext.Push(new WidgetContextFrame
+            {
+                Kind = WidgetContextFrameKind.Item,
+                NodeId = itemNodeId,
+                ComponentName = ComponentName,
+                Configuration = config,
+                Subjects = [.. RuntimeSubjects(config, model), .. ConfiguredSubjects(config)]
+            });
+        }
 
         var mode = GetContextMode(config);
         var resolution = ViewResolver.Resolve(ComponentName, mode, config);
@@ -74,6 +93,64 @@ public abstract class WidgetViewComponent : ViewComponent
             WidgetViewResolutionKind.Empty => Content(string.Empty),
             _ => View(resolution.ViewName!, model)
         };
+    }
+
+    /// <summary>What this widget's ancestors render (the zone tree above it); empty outside a zone.</summary>
+    protected WidgetContext WidgetContext
+        => ViewData[WidgetContext.ViewDataKey] as WidgetContext ?? WidgetContext.Empty;
+
+    /// <summary>
+    /// Names content this widget found at runtime (e.g. the item a URL slug selected), so a nested widget bound
+    /// to "inherit from parent" follows it. Call before <see cref="ModeView{TModel}"/>; a runtime subject wins
+    /// over a configured one of the same type.
+    /// </summary>
+    /// <param name="nodeId">The content node.</param>
+    /// <param name="contentType">Its content type key, e.g. <c>"articles"</c>.</param>
+    protected void ProvideSubject(Guid nodeId, string contentType)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+        if (nodeId != Guid.Empty)
+            _runtimeSubjects.Add(new WidgetContextSubject(nodeId, contentType));
+    }
+
+    /// <summary>
+    /// The content this widget found at runtime: what it named with <see cref="ProvideSubject"/>, else (single
+    /// display mode) the content item its view model is — or holds in a property — so a widget that picks its item
+    /// from the URL needs no code for nested widgets to follow it. An inferred subject's type is looked up when a
+    /// binding needs it.
+    /// </summary>
+    private IEnumerable<WidgetContextSubject> RuntimeSubjects<TModel>(WidgetConfiguration config, TModel model)
+    {
+        if (_runtimeSubjects.Count > 0)
+            return _runtimeSubjects;
+        return DisplayModeFor(config) == WidgetDisplayMode.Single && InferredNode(model) is { } nodeId
+            ? [new WidgetContextSubject(nodeId, null)]
+            : [];
+    }
+
+    /// <summary>The node id of <paramref name="model"/> when it is a content view model, else of its first content view model property.</summary>
+    internal static Guid? InferredNode(object? model)
+    {
+        if (model == null)
+            return null;
+        if (model is BaseContentViewModel content)
+            return content.NodeId is { } id && id != Guid.Empty ? id : null;
+
+        return model.GetType()
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.CanRead && p.GetIndexParameters().Length == 0 && typeof(BaseContentViewModel).IsAssignableFrom(p.PropertyType))
+            .Select(p => (p.GetValue(model) as BaseContentViewModel)?.NodeId)
+            .FirstOrDefault(id => id is { } value && value != Guid.Empty);
+    }
+
+    /// <summary>Every non-empty <c>[ContentRelation]</c> value of <paramref name="config"/>, in declaration order.</summary>
+    private static IEnumerable<WidgetContextSubject> ConfiguredSubjects(WidgetConfiguration config)
+    {
+        var declared = RelationProperties.Describe(config.GetType());
+        return RelationProperties.Read(config).Select(value => new WidgetContextSubject(
+            value.TargetNodeId,
+            declared.First(d => d.Name == value.Name).Attribute.TargetContentType,
+            value.Name));
     }
 
     /// <summary>
@@ -96,10 +173,15 @@ public abstract class WidgetViewComponent : ViewComponent
     /// <summary>
     /// True when the request matched a widget route (any zone item's, on the page being rendered) rather
     /// than the page's own route — e.g. <c>/blog/my-post</c> rather than <c>/blog</c>. A list widget
-    /// yields on such a request so the single-item widget that owns the route takes the page over.
+    /// yields on such a request so the single-item widget that owns the route takes the page over. A route
+    /// owned by one of this widget's ancestors (a container rendering it) does not count: that ancestor is
+    /// the page's subject, and this widget renders inside it.
     /// </summary>
     protected bool IsWidgetRouteRequest()
     {
+        if (MatchedRoute?.OwningContentNodeId is Guid owner && WidgetContext.IsAncestorItem(owner))
+            return false;
+
         var tokensJson = MatchedRoute?.DataTokensJson;
         if (string.IsNullOrWhiteSpace(tokensJson))
             return false;

@@ -102,7 +102,12 @@ public class WidgetRegistry : IWidgetRegistry
         => ValidateConfiguration(componentName, configuration, null);
 
     public IReadOnlyList<string> ValidateConfiguration(string componentName, object configuration, WidgetDisplayMode? displayMode)
+        => ValidateConfiguration(componentName, configuration, displayMode, Array.Empty<string>());
+
+    public IReadOnlyList<string> ValidateConfiguration(
+        string componentName, object configuration, WidgetDisplayMode? displayMode, IReadOnlyCollection<string> requiredExempt)
     {
+        ArgumentNullException.ThrowIfNull(requiredExempt);
         var errors = new List<string>();
         var info = GetByName(componentName);
 
@@ -148,7 +153,8 @@ public class WidgetRegistry : IWidgetRegistry
 
             var value = prop.GetValue(configObj);
 
-            if (propInfo.IsRequired && FormPropertyConstraints.IsMissing(value))
+            if (propInfo.IsRequired && FormPropertyConstraints.IsMissing(value)
+                && !requiredExempt.Contains(propInfo.Name, StringComparer.OrdinalIgnoreCase))
                 errors.Add($"{propInfo.Label} is required.");
 
             errors.AddRange(FormPropertyConstraints.Check(propInfo, value));

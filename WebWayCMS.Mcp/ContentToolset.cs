@@ -108,7 +108,7 @@ public sealed class ContentToolset
             : info;
 
     [McpServerTool(Name = "describe_content_type", ReadOnly = true, OpenWorld = false)]
-    [Description("Describes the editable fields (name, label, editor type, whether required) for a content type's create/edit form. A field that links to other content carries a relation block { kind, target, many, required }: send the target item's id (or an array of ids when many). Call this before create_content or update_content to learn which fields to send.")]
+    [Description("Describes the editable fields (name, label, editor type, whether required) for a content type's create/edit form. A field that links to other content carries a relation block { kind, target, many, required }: send the target item's id (or an array of ids when many). Call this before create_content or update_content to learn which fields to send. For a content zone item, componentPropertiesJson is the widget's configuration (get_registry_properties on \"widgets\" lists its fields); a relation field there can inherit from the item's ancestors instead of naming an item: send \"{field}@inherit\": { \"type\": \"<content type>\", \"relation\": \"<relation name>\" or null } in place of the id.")]
     public McpContentTypeDescription DescribeContentType(
         [Description("The content type, e.g. \"contentblocks\" or \"pages\".")] string contentType)
     {
@@ -266,7 +266,7 @@ public sealed class ContentToolset
     }
 
     [McpServerTool(Name = "get_registry_properties", ReadOnly = true, OpenWorld = false)]
-    [Description("Gets the configurable properties for a single registry entry (e.g. a page controller's configuration fields).")]
+    [Description("Gets the configurable properties for a single registry entry (e.g. a page controller's configuration fields). A widget field marked inheritable (a content relation) can take its value from the item's ancestors: in the item's componentPropertiesJson send \"{name}@inherit\": { \"type\": \"faqs\", \"relation\": \"FaqTopicId\" } (the nearest ancestor rendering that type, then its relation; relation null = the item itself) instead of an id; a binding with no providing ancestor renders empty.")]
     public object GetRegistryProperties(
         [Description("The content type whose registry to query.")] string contentType,
         [Description("The registry entry name.")] string name)

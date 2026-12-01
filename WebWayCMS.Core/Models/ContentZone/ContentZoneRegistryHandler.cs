@@ -84,7 +84,10 @@ internal sealed class ContentZoneRegistryHandler : IAdminRegistryHandler
                 viewComponentName = p.ViewComponentName,
                 min = p.Min,
                 max = p.Max,
-                maxLength = p.MaxLength
+                maxLength = p.MaxLength,
+                // A relation field can be bound to "inherit from parent" instead of naming an item: send
+                // "{name}@inherit": { "type": "<content type>", "relation": "<relation>" | null } in the config JSON.
+                inheritable = p.RelationKind != null
             };
         }).OrderBy(p => p.order).ToList();
 
@@ -101,7 +104,16 @@ internal sealed class ContentZoneRegistryHandler : IAdminRegistryHandler
     public IActionResult GetForm(string name, string? valuesJson) => GetForm(name, valuesJson, null);
 
     public IActionResult GetForm(string name, string? valuesJson, WidgetDisplayMode? displayMode)
+        => GetForm(name, valuesJson, displayMode, new Dictionary<string, IReadOnlyList<WidgetInheritOption>>(), inheritByDefault: false);
+
+    public IActionResult GetForm(
+        string name,
+        string? valuesJson,
+        WidgetDisplayMode? displayMode,
+        IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>> inheritOptions,
+        bool inheritByDefault)
     {
+        ArgumentNullException.ThrowIfNull(inheritOptions);
         if (string.IsNullOrWhiteSpace(name))
             return new BadRequestObjectResult(new { error = "Component name is required." });
 
@@ -110,13 +122,19 @@ internal sealed class ContentZoneRegistryHandler : IAdminRegistryHandler
             return new NotFoundObjectResult(new { error = $"Component '{name}' not found." });
 
         object? instance = null;
+        IReadOnlyDictionary<string, InheritBinding> bindings = new Dictionary<string, InheritBinding>();
         if (!string.IsNullOrWhiteSpace(component.ConfigurationTypeName))
         {
             var configType = ClrTypeResolver.Resolve(component.ConfigurationTypeName);
             if (configType != null)
+            {
                 instance = WebWayCMS.Forms.DynamicConfigurationForm.Materialize(configType, valuesJson);
+                bindings = ContentZoneModel.ReadInheritBindings(configType, valuesJson);
+            }
         }
 
-        return WebWayCMS.Forms.DynamicConfigurationForm.Render(instance, name, displayMode);
+        return WebWayCMS.Forms.DynamicConfigurationForm.Render(
+            instance, name, displayMode, inheritOptions: inheritOptions, inheritBindings: bindings,
+            inheritByDefault: inheritByDefault);
     }
 }

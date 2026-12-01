@@ -272,7 +272,10 @@ A `zone` locator on any other content type (including `"contentzones"`) is skipp
 - **Fields** — `ContentZoneItemUpsertViewModel` in camelCase. `contentZoneNodeId` is stripped (placement
   comes only from the locator). **Set `"isActive": true`**: the upsert model defaults it to `false`, and
   the seeder adds no zone-specific defaults. `componentPropertiesJson` is the widget config as a JSON
-  string with PascalCase keys (the zone editor's format), and may carry `@seed:` tokens.
+  string with PascalCase keys (the zone editor's format), and may carry `@seed:` tokens. A relation field of
+  an item in a nested zone may carry an inherit binding instead of an id,
+  `"TopicId@inherit": { "type": "faqs", "relation": "FaqTopicId" }` (checked like every other zone-item write;
+  see the [widget docs](../widget-system.md#widget-context-and-inherited-fields)).
 - **Ordering** — top-level items and zone items share one deferred-retry loop, with every top-level item
   ahead of every zone item in each pass, so pages, blocks, images and so on referenced by a locator or a
   widget config resolve in the first pass (and a top-level item may reference a zone item: it resolves on

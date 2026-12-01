@@ -222,9 +222,19 @@ function initContentZones() {
             }
 
             try {
-                // Single and List have different configuration fields.
+                // Single and List have different configuration fields. The item (editing) or the zone (adding)
+                // places the form in the zone tree, so relation fields can offer "inherit from parent".
+                const query = new URLSearchParams();
+                if (selectedSupportsList()) query.set('displayMode', displayMode.toLowerCase());
+                const zoneIdField = czOwnElements(container, '.zone-id-field')[0];
+                if (editingItemId) {
+                    query.set('itemId', editingItemId);
+                } else if (zoneIdField && !window.WebWayAdmin.isEmptyGuid(zoneIdField.value)) {
+                    query.set('zoneId', zoneIdField.value);
+                }
+                const queryString = query.toString();
                 const formUrl = '/wadmin/widgets/registry/' + encodeURIComponent(componentName) + '/form'
-                    + (selectedSupportsList() ? '?displayMode=' + encodeURIComponent(displayMode.toLowerCase()) : '');
+                    + (queryString ? '?' + queryString : '');
                 const html = await window.WebWayAdmin.fetchText(formUrl, {
                     method: 'POST',
                     json: propsJsonInput ? propsJsonInput.value : '{}',

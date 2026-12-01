@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Caching;
 
 namespace WebWayCMS.Data.Services;
 
@@ -9,10 +10,20 @@ namespace WebWayCMS.Data.Services;
 public sealed class ContentRelations : IContentRelations
 {
     private readonly CmsDbContext _context;
+    private readonly IContentReadContext? _readContext;
+    private readonly IContentReadCache? _readCache;
 
-    public ContentRelations(CmsDbContext context)
+    /// <param name="context">The CMS database.</param>
+    /// <param name="readContext">
+    /// Which versions <see cref="GetTargetsAtReadContextAsync"/> reads; the other queries are live-version
+    /// queries and ignore it. Registered in both deployment modes.
+    /// </param>
+    /// <param name="readCache">Caches published-mode target reads; null when caching is disabled.</param>
+    public ContentRelations(CmsDbContext context, IContentReadContext? readContext = null, IContentReadCache? readCache = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _readContext = readContext;
+        _readCache = readCache;
     }
 
     public async Task<IReadOnlyList<RelationReferrer>> GetLiveReferrersAsync(
@@ -67,6 +78,47 @@ public sealed class ContentRelations : IContentRelations
             .OrderBy(r => r.Ordinal)
             .Select(r => (Guid?)r.TargetNodeId)
             .FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<Guid>> GetCurrentDraftTargetsAsync(Guid sourceNodeId, string name, CancellationToken ct = default)
+        => await _context.Set<ContentVersion>()
+            .AsNoTracking()
+            .IgnoreAutoIncludes()
+            .CurrentDrafts()
+            .Where(v => v.NodeId == sourceNodeId)
+            .SelectMany(v => v.Relations.Where(r => r.Name == name))
+            .OrderBy(r => r.Ordinal)
+            .Select(r => r.TargetNodeId)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Guid>> GetTargetsAtReadContextAsync(
+        Guid sourceNodeId, string relationName, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(relationName);
+        var ctx = _readContext
+            ?? throw new InvalidOperationException("Reading relations at the read context needs an IContentReadContext.");
+
+        // Published reads go through the read cache like every store read; never while a transaction is
+        // open (it may see uncommitted writes, and must see its own).
+        if (ctx.Mode == ContentReadMode.Published && _readCache != null && !_context.HasOpenTransaction)
+            return await _readCache.GetOrCreateAsync(
+                $"relations:{sourceNodeId}:{relationName}:{ctx.Culture}:{ctx.Segment}",
+                async token => await LoadTargetsAsync(ctx, sourceNodeId, relationName, token),
+                ct);
+
+        return await LoadTargetsAsync(ctx, sourceNodeId, relationName, ct);
+    }
+
+    private Task<List<Guid>> LoadTargetsAsync(
+        IContentReadContext ctx, Guid sourceNodeId, string relationName, CancellationToken ct)
+        => _context.Set<ContentVersion>()
+            .AsNoTracking()
+            .IgnoreAutoIncludes()
+            .AtReadContext(ctx)
+            .Where(v => v.NodeId == sourceNodeId)
+            .SelectMany(v => v.Relations.Where(r => r.Name == relationName))
+            .OrderBy(r => r.Ordinal)
+            .Select(r => r.TargetNodeId)
+            .ToListAsync(ct);
 
     public async Task<IReadOnlyDictionary<Guid, RelationNode>> GetNodesAsync(IEnumerable<Guid> nodeIds, CancellationToken ct = default)
     {

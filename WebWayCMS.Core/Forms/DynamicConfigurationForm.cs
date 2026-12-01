@@ -70,11 +70,22 @@ public static class DynamicConfigurationForm
     /// (<see cref="FormPropertyInfo.DisplayModes"/>) are rendered.
     /// </param>
     /// <param name="excludedProperties">Property names to leave out of the form entirely.</param>
+    /// <param name="inheritOptions">
+    /// Per relation property, the "inherit from parent" choices the item's ancestors offer (widget
+    /// configuration forms); the Entity Picker renders a Select item / Inherit from parent toggle for them.
+    /// </param>
+    /// <param name="inheritBindings">Per relation property, the inherit binding stored on the configuration.</param>
+    /// <param name="inheritByDefault">
+    /// A widget being added to a parent's zone: fields with options and nothing stored start in inherit mode.
+    /// </param>
     public static PartialViewResult Render(
         object? instance,
         string? componentName = null,
         WidgetDisplayMode? displayMode = null,
-        IReadOnlyCollection<string>? excludedProperties = null)
+        IReadOnlyCollection<string>? excludedProperties = null,
+        IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>>? inheritOptions = null,
+        IReadOnlyDictionary<string, InheritBinding>? inheritBindings = null,
+        bool inheritByDefault = false)
     {
         var viewData = new ViewDataDictionary(
             new EmptyModelMetadataProvider(),
@@ -91,6 +102,15 @@ public static class DynamicConfigurationForm
 
         if (excludedProperties is { Count: > 0 })
             viewData["DynamicForm:ExcludedProperties"] = excludedProperties;
+
+        if (inheritOptions is { Count: > 0 })
+            viewData[WebWayCMS.TagHelpers.FormFieldsTagHelper.InheritOptionsViewDataKey] = inheritOptions;
+
+        if (inheritBindings is { Count: > 0 })
+            viewData[WebWayCMS.TagHelpers.FormFieldsTagHelper.InheritBindingsViewDataKey] = inheritBindings;
+
+        if (inheritByDefault)
+            viewData[WebWayCMS.TagHelpers.FormFieldsTagHelper.InheritByDefaultViewDataKey] = true;
 
         return new PartialViewResult
         {

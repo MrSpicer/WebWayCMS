@@ -5,6 +5,68 @@
         initAllEntityPickers();
     });
 
+    // A relation field of a widget configuration in a nested zone can "inherit from parent" instead of
+    // naming an item (the Entity Picker's Select item / Inherit from parent toggle). Delegated, because the
+    // configuration forms are injected after load.
+    document.addEventListener('click', function (event) {
+        var toggle = event.target.closest ? event.target.closest('.entity-picker-inherit-toggle') : null;
+        if (!toggle) return;
+        var container = toggle.closest('.entity-picker-inherit');
+        if (!container) return;
+        setInheritMode(container, toggle.dataset.inheritModeValue === 'inherit' ? 'inherit' : 'select');
+        // Lets a listening form (the zone editor) re-serialize its values.
+        container.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    // Choosing another source shows that source's Item choice (single fields only).
+    document.addEventListener('change', function (event) {
+        if (!event.target.matches || !event.target.matches('.entity-picker-inherit-select')) return;
+        showInheritItems(event.target.closest('.entity-picker-inherit'));
+    });
+
+    function showInheritItems(container) {
+        if (!container) return;
+        var select = container.querySelector('.entity-picker-inherit-select');
+        var value = select ? select.value : '';
+        container.querySelectorAll('.entity-picker-inherit-item-field').forEach(function (field) {
+            field.classList.toggle('is-hidden', field.dataset.inheritBinding !== value);
+        });
+    }
+
+    function setInheritMode(container, mode) {
+        container.dataset.inheritMode = mode;
+        container.querySelectorAll('.entity-picker-inherit-toggle').forEach(function (btn) {
+            var active = btn.dataset.inheritModeValue === mode;
+            btn.classList.toggle('is-primary', active);
+            btn.classList.toggle('is-selected', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        var source = container.querySelector('.entity-picker-inherit-source');
+        if (source) source.classList.toggle('is-hidden', mode !== 'inherit');
+        var field = container.parentElement;
+        var picker = field ? (field.querySelector('.entity-picker-multi') || field.querySelector('.entity-picker-actions')) : null;
+        if (picker) picker.classList.toggle('is-hidden', mode === 'inherit');
+    }
+
+    function readInheritBinding(container) {
+        var select = container.querySelector('.entity-picker-inherit-select');
+        var parsed;
+        try {
+            parsed = JSON.parse(select && select.value ? select.value : 'null');
+        } catch (e) {
+            return null;
+        }
+        if (!parsed || typeof parsed !== 'object' || !parsed.type) return null;
+        var binding = { type: parsed.type, relation: parsed.relation || null };
+        // The picked related item (single fields), when not the default first one.
+        var itemField = Array.prototype.find.call(container.querySelectorAll('.entity-picker-inherit-item-field'), function (field) {
+            return field.dataset.inheritBinding === select.value;
+        });
+        var item = itemField ? itemField.querySelector('.entity-picker-inherit-item') : null;
+        if (item && item.value) binding.item = item.value;
+        return binding;
+    }
+
     function initAllEntityPickers() {
         document.querySelectorAll('select.entity-picker').forEach(function (select) {
             if (select.dataset.entityPickerInitialized) return;
@@ -288,6 +350,15 @@
             } else {
                 config[name] = el.value || null;
             }
+        });
+        // Inherit mode stores "{Field}@inherit" and clears the field's own id; select mode stores a null
+        // binding, so a merge over the stored configuration (the zone editor) drops an old one.
+        container.querySelectorAll('.entity-picker-inherit').forEach(function (el) {
+            var name = el.dataset.inheritProp;
+            if (!name) return;
+            var binding = el.dataset.inheritMode === 'inherit' ? readInheritBinding(el) : null;
+            config[name + '@inherit'] = binding;
+            if (binding) config[name] = null;
         });
         return JSON.stringify(config);
     }

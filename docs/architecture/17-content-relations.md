@@ -168,7 +168,13 @@ Read-context aware queries live on the store:
 
 `IContentRelations` answers the cross-type, **live-only** (current draft and published) questions the delete
 policy and binder need: `GetLiveReferrersAsync(target, kind?)`, `GetLiveChildrenAsync(parent)`,
-`GetLiveOwnedTargetsAsync(source)`, `GetCurrentDraftTargetAsync(source, name)` and `GetNodesAsync(ids)`.
+`GetLiveOwnedTargetsAsync(source)`, `GetCurrentDraftTargetAsync(source, name)` (the first target),
+`GetCurrentDraftTargetsAsync(source, name)` (every target, by ordinal) and `GetNodesAsync(ids)`.
+One read follows the read context instead: `GetTargetsAtReadContextAsync(source, name)` — the targets of the
+source's version as a store read would select it (published, current draft in a preview, the captured version
+in a snapshot; through `IContentReadCache` in Published mode, never inside a transaction), used to resolve a
+widget's inherited fields. It selects versions with the version-level `ContentQueryExtensions.AtReadContext`
+overload, which shares its predicate with the content-type one.
 There is no relation cache: relations are auto-included with `ContentVersion`, and referrer lookups use the
 `(TargetNodeId, Name)` index.
 
@@ -321,6 +327,9 @@ See [Area 12 §5](12-mcp-server.md#5-tool-surface) and [Area 15 §10](15-content
   `update_content` and `get_content` cover them. `describe_content_type` advertises each relation's kind,
   target type, cardinality and `Required`. The child tools (`list_children`, `create_child`,
   `reorder_children`, `move_child`, …) are generic over containment declarations.
+- **Inherit bindings are not relations.** A widget configuration field bound to "inherit from parent"
+  (`"{Field}@inherit"` in the item's configuration JSON) stores no `config.*` row; its target is resolved at
+  render time from the item's ancestors ([widget docs](../widget-system.md#widget-context-and-inherited-fields)).
 - **Seeding:** relation fields carry `@seed:{guid}` references, resolved by `SeedReferenceResolver` with
   the deferred retry pass. Zone items seed as `contentzoneitems` with a `zone` locator, and any containment
   child seeds through its relation field like any other top-level item.

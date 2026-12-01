@@ -52,6 +52,22 @@ public sealed class FormFieldContext
     /// </summary>
     public bool JsonBound { get; init; }
 
+    /// <summary>
+    /// The "inherit from parent" choices for a relation field on a widget configuration form: what the
+    /// widget's ancestors render (computed by the admin from the item's ancestry). Empty for every other field.
+    /// </summary>
+    public IReadOnlyList<WidgetInheritOption> InheritOptions { get; init; } = [];
+
+    /// <summary>The field's stored inherit binding (<c>"{Field}@inherit"</c>), or null when it names an item.</summary>
+    public InheritBinding? InheritBinding { get; init; }
+
+    /// <summary>
+    /// True for a widget being added to a parent's zone: a field with inherit options and nothing stored starts
+    /// in inherit mode on the first option (a list field then shows all the related content, a single field the
+    /// first related item).
+    /// </summary>
+    public bool InheritByDefault { get; init; }
+
     // ─── Convenience properties delegating to Property ──────────────────────
 
     public string Name => Property.Name;

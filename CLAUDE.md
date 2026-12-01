@@ -468,10 +468,28 @@
   path there), so a widget reads route values only via `WidgetViewComponent.IsOwnWidgetRoute(config)`
   (the matched `CMS:RouteData` route is owned by this item), and a list yields to another item's route
   with `IsWidgetRouteRequest()` (the matched route is a widget route, marked by its `ParentPageNodeId`
-  data token). `ArticleViewComponent` (core) and the TestHost `Faq` are the reference implementations.
+  data token; a route owned by one of the widget's **ancestor** items does not count, so a list nested in a
+  single-item widget keeps rendering on that widget's own route). `ArticleViewComponent` (core) and the TestHost `Faq` are the reference implementations.
   A route parameter may not use an ASP.NET reserved name (`action`/`area`/`controller`/`handler`/`page`):
   the transformer passes matched values through as route values, so e.g. `{page}` makes MVC look for a
   Razor Page and 404s. `CMSRouteService.UpsertAsync` rejects such patterns (use `{pageNumber}`).
+- **Widget context (inherited fields):** a widget dropped into a parent widget's drop zone shows the parent's
+  related content with no code on either side. A `WidgetContext` (ContentZones; immutable frames page → zone →
+  item …) travels down the render tree in ViewData (`ContentZone:WidgetContext`): the page's outermost
+  `ContentZone` starts it (the page as `pages` + its config relations), `WidgetViewComponent.ModeView` pushes an
+  item frame (subjects: the content item its view model is or holds, **inferred** in Single mode, or one named with
+  `ProvideSubject`; then its configured relations), each zone a zone frame. A `[ContentRelation]` config field bound
+  to inherit is stored as `"{Field}@inherit": { "type": "faqs", "relation": "TopicIds" | null, "item"?: id }`
+  (`InheritBindingJson`; attached as `WidgetConfiguration.InheritBindings`). Each zone resolves its items' bindings
+  before rendering (`IWidgetInheritanceResolver`, both modes): nearest item/page frame with a subject of the type,
+  one hop via `IContentRelations.GetTargetsAtReadContextAsync`; a many field gets every target, a single field the
+  picked `item` or the first. The bound id is not stored and the field skips `Required`; writes check shape only
+  (`WidgetInheritBindingJson.Normalize`). The config form (`?itemId=`/`?zoneId=`) offers
+  `IWidgetInheritOptionsProvider` choices (item itself, then many relations, then single; with the related items)
+  from the saved ancestors (`IWidgetAncestry`) as an Entity Picker **Select item / Inherit from parent** toggle +
+  Item choice; a widget being **added** starts in inherit mode on the first option. A container's drop zone is
+  edited in place only through its `edit.*` view (the generic edit card renders no zones → Unplaced panel).
+  TestHost example: `/inherit`. See [docs/widget-system.md](docs/widget-system.md) → Widget Context and Inherited Fields.
 - See [docs/widget-system.md](docs/widget-system.md) → Render Modes.
 
 ## Form Field Render Modes
@@ -786,7 +804,9 @@
   `RegisterConfirmation` is scaffolded (no user lookup, no raw link). The TestHost compose runs smtp4dev
   (UI/API `:45852`, SMTP `:45853`) and its Playwright `account.write.spec.ts` reads the mail from it.
 - **Identity hardening:** explicit account lockout (5 attempts / 15 min) and auth-cookie flags
-  (`HttpOnly`, `Secure=Always`, `SameSite=Lax`) are set in `ConfigureAuthorization`. `Lax` (not
+  (`HttpOnly`, `Secure=Always`, `SameSite=Lax`) are set in `ConfigureAuthorization`. The auth cookie's lifetime
+  is the `AuthCookie` section (`AuthCookieOptions`: `LifetimeHours` default 8, 1–720, `ValidateOnStart`;
+  `SlidingExpiration` default true) — the ticket lifetime and the "Remember me" cookie's expiry. `Lax` (not
   `Strict`) is required so OAuth sign-in redirect chains are not treated cross-site; it still withholds
   the cookie on cross-site POSTs, which is what keeps the passkey minimal-API endpoints safe without
   antiforgery middleware.

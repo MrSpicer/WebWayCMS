@@ -18,9 +18,14 @@ public sealed class RelationBinder : IRelationBinder
         _relations = relations ?? throw new ArgumentNullException(nameof(relations));
     }
 
-    public async Task<AdminSaveResult?> ValidateAsync(object model, string displayName, CancellationToken ct = default)
+    public Task<AdminSaveResult?> ValidateAsync(object model, string displayName, CancellationToken ct = default)
+        => ValidateAsync(model, displayName, [], ct);
+
+    public async Task<AdminSaveResult?> ValidateAsync(
+        object model, string displayName, IReadOnlyCollection<string> requiredExempt, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(requiredExempt);
 
         var declared = RelationProperties.Describe(model.GetType());
         if (declared.Count == 0)
@@ -32,7 +37,7 @@ public sealed class RelationBinder : IRelationBinder
         foreach (var relation in declared)
         {
             var targets = values.Where(v => v.Name == relation.Name).Select(v => v.TargetNodeId).ToList();
-            if (relation.Attribute.Required && targets.Count == 0)
+            if (relation.Attribute.Required && targets.Count == 0 && !requiredExempt.Contains(relation.Name))
                 return Error(relation, displayName, missing: true);
 
             foreach (var target in targets)

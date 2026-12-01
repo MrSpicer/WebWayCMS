@@ -70,6 +70,19 @@ public static class RelationProperties
         }
     }
 
+    /// <summary>
+    /// Sets one relation property of <paramref name="model"/> to <paramref name="targets"/> in order, leaving
+    /// every other property alone: a single-valued property takes the first target (cleared when there is
+    /// none), a many property takes them all.
+    /// </summary>
+    public static void SetTargets(object model, RelationPropertyInfo relation, IReadOnlyList<Guid> targets)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(relation);
+        ArgumentNullException.ThrowIfNull(targets);
+        relation.Property.SetValue(model, ToPropertyValue(relation, targets.ToList()));
+    }
+
     private static object? ToPropertyValue(RelationPropertyInfo relation, List<Guid> targets)
     {
         if (relation.IsMany)

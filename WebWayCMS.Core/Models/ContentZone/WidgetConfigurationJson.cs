@@ -58,6 +58,17 @@ public static class WidgetConfigurationJson
         IWidgetRegistry registry, string componentName, string? json, WidgetDisplayMode displayMode)
         => registry.ValidateConfiguration(componentName, string.IsNullOrWhiteSpace(json) ? "{}" : json, displayMode);
 
+    /// <summary>
+    /// <see cref="Validate(IWidgetRegistry, string, string?, WidgetDisplayMode)"/>, where the properties in
+    /// <paramref name="requiredExempt"/> (fields bound to "inherit from parent") skip the required check.
+    /// </summary>
+    public static IReadOnlyList<string> Validate(
+        IWidgetRegistry registry, string componentName, string? json, WidgetDisplayMode displayMode,
+        IReadOnlyCollection<string> requiredExempt)
+        => requiredExempt.Count == 0
+            ? Validate(registry, componentName, json, displayMode)
+            : registry.ValidateConfiguration(componentName, string.IsNullOrWhiteSpace(json) ? "{}" : json, displayMode, requiredExempt);
+
     /// <summary>The registered configuration type for <paramref name="componentName"/>, if it resolves.</summary>
     public static Type? ResolveConfigurationType(IWidgetRegistry registry, string componentName)
     {

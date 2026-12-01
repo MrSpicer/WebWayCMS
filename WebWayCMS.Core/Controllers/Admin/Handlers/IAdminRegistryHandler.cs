@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Attributes;
+using WebWayCMS.Forms;
 
 namespace WebWayCMS.Controllers.Admin.Handlers;
 
@@ -30,4 +31,20 @@ public interface IAdminRegistryHandler
     /// whose entries have no display modes (page controllers).
     /// </summary>
     IActionResult GetForm(string name, string? valuesJson, WidgetDisplayMode? displayMode) => GetForm(name, valuesJson);
+
+    /// <summary>
+    /// The form endpoint for a widget configuration with its "inherit from parent" choices
+    /// (<paramref name="inheritOptions"/>, per property name, from the item's ancestors). With
+    /// <paramref name="inheritByDefault"/> (a widget being added to a parent's zone) a field with options and
+    /// nothing stored starts in inherit mode on its first option. Default ignores both and delegates to
+    /// <see cref="GetForm(string, string?, WidgetDisplayMode?)"/>, for registries whose entries never inherit
+    /// (page controllers: a page is the root).
+    /// </summary>
+    IActionResult GetForm(
+        string name,
+        string? valuesJson,
+        WidgetDisplayMode? displayMode,
+        IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>> inheritOptions,
+        bool inheritByDefault)
+        => GetForm(name, valuesJson, displayMode);
 }

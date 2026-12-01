@@ -5,6 +5,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Services;
@@ -28,9 +29,21 @@ public class ContentZoneApiController : ControllerBase
     private readonly IRouteRegistrationService _routeRegistration;
     private readonly IWidgetRegistry _widgetRegistry;
     private readonly IRelationBinder _relationBinder;
+    private readonly IContentTypeRegistry? _contentTypes;
+    private readonly ContentRelationRegistry? _relations;
 
-    public ContentZoneApiController(IContentZoneService service, IContentZoneModel model, IRouteRegistrationService routeRegistration, IWidgetRegistry widgetRegistry, IRelationBinder relationBinder)
+    public ContentZoneApiController(
+        IContentZoneService service,
+        IContentZoneModel model,
+        IRouteRegistrationService routeRegistration,
+        IWidgetRegistry widgetRegistry,
+        IRelationBinder relationBinder,
+        IContentTypeRegistry? contentTypes = null,
+        ContentRelationRegistry? relations = null)
     {
+        // The registries an inherit binding is checked against (WidgetInheritBindingJson.Normalize).
+        _contentTypes = contentTypes;
+        _relations = relations;
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _routeRegistration = routeRegistration ?? throw new ArgumentNullException(nameof(routeRegistration));
@@ -65,11 +78,19 @@ public class ContentZoneApiController : ControllerBase
                 return BadRequest(new { error = metadataError.ErrorMessage });
         }
 
+        // Inherit bindings first ("{Field}@inherit"): a bound field's own id is dropped, and the field is exempt
+        // from the required checks (its value is resolved from the item's ancestors at render time).
+        var (configJson, bindingErrors, bound) = WidgetInheritBindingJson.Normalize(
+            _widgetRegistry, _contentTypes, _relations, request.ComponentName, request.ComponentPropertiesJson);
+        if (bindingErrors.Count > 0)
+            return BadRequest(new { error = string.Join(" ", bindingErrors) });
+        request.ComponentPropertiesJson = configJson;
+
         // Relation ids move out of the config JSON and onto the item's version as config.* rows; the
         // binder validates them (target exists as the declared type, Required) before anything is written.
         var configType = WidgetConfigurationJson.ResolveConfigurationType(_widgetRegistry, request.ComponentName);
         var (strippedJson, relations) = WidgetConfigurationJson.ExtractRelations(configType, request.ComponentPropertiesJson);
-        var relationError = await ValidateConfigRelationsAsync(configType, relations, request.ComponentName, ct);
+        var relationError = await ValidateConfigRelationsAsync(configType, relations, request.ComponentName, bound, ct);
         if (relationError != null)
             return BadRequest(new { error = relationError.ErrorMessage, field = relationError.ErrorField });
 
@@ -127,7 +148,7 @@ public class ContentZoneApiController : ControllerBase
                 if (StaleCheck(existingItem, request.ExpectedVersionNumber) is { } stale)
                     return stale;
 
-                if (ConfigurationError(request, existingItem.MetadataJson) is { } updateConfigError)
+                if (ConfigurationError(request, existingItem.MetadataJson, bound) is { } updateConfigError)
                     return updateConfigError;
 
                 // Update existing item — the service keeps the stored zone and ordinal
@@ -156,7 +177,7 @@ public class ContentZoneApiController : ControllerBase
             }
             else
             {
-                if (ConfigurationError(request, createMetadataJson) is { } createConfigError)
+                if (ConfigurationError(request, createMetadataJson, bound) is { } createConfigError)
                     return createConfigError;
 
                 // Create new item - ID is auto-generated; ordinal 0 makes AddItemAsync place it last
@@ -288,15 +309,16 @@ public class ContentZoneApiController : ControllerBase
     /// unstripped JSON) for the display mode the item renders in: a create's chosen metadata, an update's
     /// stored metadata (this endpoint never changes it). Null when the payload is valid.
     /// </summary>
-    private IActionResult? ConfigurationError(SaveItemRequest request, string? metadataJson)
+    private IActionResult? ConfigurationError(SaveItemRequest request, string? metadataJson, IReadOnlyCollection<string> inheritBound)
     {
         var errors = WidgetConfigurationJson.Validate(_widgetRegistry, request.ComponentName, request.ComponentPropertiesJson,
-            WidgetMetadataJson.EffectiveDisplayMode(metadataJson, _widgetRegistry.GetByName(request.ComponentName)));
+            WidgetMetadataJson.EffectiveDisplayMode(metadataJson, _widgetRegistry.GetByName(request.ComponentName)), inheritBound);
         return errors.Count == 0 ? null : BadRequest(new { error = string.Join(" ", errors) });
     }
 
     private async Task<AdminSaveResult?> ValidateConfigRelationsAsync(
-        Type? configType, IReadOnlyList<RelationValue> relations, string componentName, CancellationToken ct)
+        Type? configType, IReadOnlyList<RelationValue> relations, string componentName,
+        IReadOnlyCollection<string> inheritBound, CancellationToken ct)
     {
         if (configType == null)
             return null;
@@ -304,7 +326,9 @@ public class ContentZoneApiController : ControllerBase
         var config = Activator.CreateInstance(configType)!;
         RelationProperties.Write(config, relations, ContentRelationRegistry.ConfigPrefix);
         var displayName = _widgetRegistry.GetByName(componentName)?.DisplayName ?? componentName;
-        return await _relationBinder.ValidateAsync(config, displayName, ct);
+        return inheritBound.Count == 0
+            ? await _relationBinder.ValidateAsync(config, displayName, ct)
+            : await _relationBinder.ValidateAsync(config, displayName, inheritBound, ct);
     }
 
     /// <summary>

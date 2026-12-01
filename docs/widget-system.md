@@ -10,6 +10,7 @@ Content Zones are named, database-backed regions in a view that an admin can pop
 - [Editing and Publishing a Page's Zones](#editing-and-publishing-a-pages-zones)
 - [Render Modes](#render-modes)
 - [How to Add a New Widget](#how-to-add-a-new-widget)
+- [Widget Context and Inherited Fields](#widget-context-and-inherited-fields)
 - [Routable Widgets](#routable-widgets)
 
 ---
@@ -372,6 +373,116 @@ Two consequences worth knowing:
 
 ---
 
+## Widget Context and Inherited Fields
+
+A widget can show the content **related to its parent widget**. A parent (e.g. a single-FAQ widget) only renders
+a drop zone in its view (and in its `edit.*` view, so the zone is edited in place; see below). A widget dropped
+into that zone shows the parent's related content by default — a FAQ Topic widget dropped under a FAQ shows that
+FAQ's topics — and any other relation the parent's content has works the same way (an Author widget would show
+the FAQ's author). Neither widget needs inheritance code: every `[ContentRelation]` configuration field can be
+**inherited from the parent** instead of naming an item.
+
+- A **List** widget (a many field, `IEnumerable<Guid>`) shows **all** the related items.
+- A **Single** widget shows the **first** related item, or one picked in its settings.
+
+### The context
+
+As the page renders, a `WidgetContext` (ContentZones) travels down the render tree in ViewData
+(`WidgetContext.ViewDataKey`, `ContentZone:WidgetContext`). It is an immutable chain of frames, outermost first:
+
+- **Page** — pushed by the page's outermost `ContentZone`: the page itself (type `pages`) plus the targets of
+  its configuration's relations (the page's `config.*` rows, typed by the page controller's configuration type).
+- **Zone** — pushed by every `ContentZone` after it resolved its items' bindings: the zone, its slot and its
+  items (each widget's siblings, as their stored configuration).
+- **Item** — pushed by `WidgetViewComponent.ModeView`: the item, its component, its configuration and its
+  **subjects**, i.e. the content it renders: first its runtime subject, then every non-empty configuration
+  relation in declaration order.
+
+**The runtime subject is inferred.** In Single display mode, `ModeView` takes the content item the widget's view
+model *is* (a `BaseContentViewModel` with a node id) or *holds* in a property (e.g. `FaqDetailViewModel.Faq`). So a
+widget that picks its item from the URL — the FAQ on `/inherit/{slug}` — needs no code for its children to follow
+that item; the item's content type is looked up when a binding needs it. `ProvideSubject(nodeId, contentType)`
+names a runtime subject explicitly instead, for a model the rule doesn't fit. Each push is onto a copy, so a widget
+sees exactly its own ancestors. A widget reads them through the protected `WidgetContext` property.
+
+### Bindings
+
+A binding is stored inside the item's `ComponentPropertiesJson` as a sibling key of the field:
+
+```json
+{ "TopicIds@inherit": { "type": "faqs", "relation": "TopicIds" } }
+{ "TopicId@inherit": { "type": "faqs", "relation": "TopicIds", "item": "5b1e…" } }
+{ "FaqId@inherit": { "type": "faqs", "relation": null } }
+```
+
+- `type` is the parent's content type; `relation` is one of that type's own relations (one hop,
+  "FAQ › Topics"), or `null` for the parent's item itself ("FAQ").
+- `item` (single-valued fields only) picks one of the relation's targets instead of the first.
+- Configuration deserialization ignores the key; `ContentZoneModel` attaches the parsed bindings as
+  `WidgetConfiguration.InheritBindings` (by property name) beside `Metadata` and `ZoneItemNodeId`.
+- While a binding is present the field's own id is not stored, and the field is exempt from the `Required`
+  checks (`IWidgetRegistry.ValidateConfiguration`'s exempt overload, `IRelationBinder`'s).
+
+### Resolution
+
+`ContentZoneViewComponent` resolves each item's bindings (`IWidgetInheritanceResolver`, Core, registered in
+both deployment modes) before rendering it, and writes the ids into the bound properties:
+
+- walk the item and page frames **nearest first** (zone frames hold no subjects); the first frame with a
+  subject of the bound type wins — its runtime subject if it has one, else its first configured one;
+- `relation` null → the subject itself; otherwise its relation targets, read from the subject's version at the
+  current read context (`IContentRelations.GetTargetsAtReadContextAsync`: published, current draft in a
+  preview, the captured version in a history snapshot; cached in Published mode);
+- a many field takes every target; a single field takes the picked `item` when it is one of them, else the first;
+- a nearest matching frame whose relation is empty resolves the field **empty** and stops; no matching frame
+  at all also leaves it empty. The widget's own empty state applies.
+
+Resolution needs only relation names, never the admin relation registry, so a rendering-only host resolves
+bindings too. The widget loads the targets through its own store, which applies containment visibility.
+
+### In the zone editor
+
+**A container needs an `edit.*` view.** The zone editor renders a widget through its `edit.*` view; without one
+it shows the generic edit card, which renders none of the widget's zones, so its children land in the Unplaced
+content panel. A widget with a drop zone therefore ships an `edit.{variant}` view that renders the same
+`ContentZone` (Layout does; the TestHost's `Faq/edit.WithRelated.cshtml` is the minimal example).
+
+The configuration form places itself in the zone tree (`POST /wadmin/widgets/registry/{name}/form` with `?itemId=`
+when editing, `?zoneId=` when adding). `IWidgetInheritOptionsProvider` lists, per relation field, what the item's
+**saved** ancestors (current drafts, `IWidgetAncestry`) offer: the parent's item itself when it is the field's
+target type, and each of its type's own (non-`config.*`) relations whose target is the field's type. Options are
+ordered the item itself, then relations with **many** targets, then single ones; a relation option also lists the
+items it resolves to for the parent's configured content (its current draft), so a single field can pick one.
+
+The Entity Picker shows a **Select item / Inherit from parent** toggle with the options, and for a single field
+an **Item** choice ("First related item", then the related items). **A widget being added** into a parent's zone
+starts every field that has options in inherit mode on the first option, so it shows the related content without
+any configuration: a List widget all of it, a Single widget the first item. A top-level item has no ancestors and
+gets no toggle.
+
+Writes check only the **shape** (`WidgetInheritBindingJson.Normalize`, on every zone-item config write: the
+zone editor, the item form, MCP, the content seed): the field must be a `[ContentRelation]` property, `type` a
+registered content type, `relation` one of its relations to the field's target, and a `null` relation needs the
+type itself to be the target. A valid binding is rewritten canonically (a singular type becomes its key; an `item`
+is kept only on a single field with a relation); a `null` binding (the form switched back to Select item) is
+dropped. Whether an ancestor provides the binding is not checked: an item can be moved, and a missing parent
+renders empty.
+
+### Lists and routes
+
+`IsWidgetRouteRequest()` does not count a route owned by one of the widget's **ancestors**: on the parent's own
+`{slug}` route the list widgets in its zone keep rendering (they follow that item), while a route owned by any
+other widget still makes them step aside.
+
+**Limits:** one hop only; the nearest matching ancestor always wins; only relation fields inherit. In the zone
+editor a parent whose item comes only from the URL has none, so its children show their empty state there.
+
+The TestHost's `/inherit` page is the worked example: a Single `Faq` (`view.WithRelated` / `edit.WithRelated`)
+renders a `Related` drop zone holding a List `FaqTopic` (all of the FAQ's Topics) and a Single `FaqTopic` (the first
+topic's FAQs).
+
+---
+
 ## Routable Widgets
 
 A widget can own **routes**: it implements `IRoutableViewComponent` and declares the route patterns
@@ -388,7 +499,8 @@ in the same zone as everything else.
   zone item (`OwningContentNodeId == config.ZoneItemNodeId`), so its route values are addressed to it.
 - `IsWidgetRouteRequest()` — the matched route is *some* widget route (it carries the `ParentPageNodeId`
   data token `RouteRegistrationService` stamps on widget routes) rather than the page's own route. A list
-  widget returns nothing on such a request so the single-item widget that owns the route takes over.
+  widget returns nothing on such a request so the single-item widget that owns the route takes over. A route
+  owned by one of the widget's ancestors does not count (see [Widget Context](#lists-and-routes)).
 
 ### The interface
 
