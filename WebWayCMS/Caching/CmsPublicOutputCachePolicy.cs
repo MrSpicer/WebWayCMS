@@ -17,7 +17,8 @@ namespace WebWayCMS.Caching;
 /// Excluded paths never enter the cache: the admin area (<c>/wadmin</c>, segment boundary, like
 /// Presentation's internal <c>AdminPathPrefix</c>), the draft preview (<c>/_preview</c>), Identity
 /// (per-user), <c>/api</c> (per-user JSON), the MCP endpoint (bearer tokens), <c>/media</c>
-/// (immutable bytes with ETag), and <c>/.well-known</c> (discovery). A response is stored only if
+/// (immutable bytes with ETag), <c>/.well-known</c> (discovery), and the health endpoints
+/// (<see cref="CmsHealthCheckOptions"/>: a readiness answer must always be live). A response is stored only if
 /// it is 200, sets no <c>Set-Cookie</c>, is not marked <c>no-store</c>/<c>private</c>, was not
 /// turned into a draft or snapshot read while it rendered (the route transformer marks those
 /// after <see cref="CacheRequestAsync"/> ran), and the generation did not move meanwhile.
@@ -33,15 +34,18 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
     private readonly ICmsCacheGeneration _generation;
     private readonly CacheOptions _options;
     private readonly string _mcpPath;
+    private readonly CmsHealthCheckOptions _healthOptions;
 
     public CmsPublicOutputCachePolicy(
         ICmsCacheGeneration generation,
         IOptions<CacheOptions> options,
-        IOptions<McpOptions> mcpOptions)
+        IOptions<McpOptions> mcpOptions,
+        IOptions<CmsHealthCheckOptions>? healthOptions = null)
     {
         _generation = generation ?? throw new ArgumentNullException(nameof(generation));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _mcpPath = mcpOptions?.Value.Path ?? throw new ArgumentNullException(nameof(mcpOptions));
+        _healthOptions = healthOptions?.Value ?? new CmsHealthCheckOptions();
     }
 
     public ValueTask CacheRequestAsync(OutputCacheContext context, CancellationToken cancellationToken = default)
@@ -105,7 +109,8 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
             || OnSegment(path, "/api")
             || OnSegment(path, _mcpPath)
             || OnSegment(path, "/media")
-            || OnSegment(path, "/.well-known");
+            || OnSegment(path, "/.well-known")
+            || _healthOptions.IsHealthPath(path.Value);
 
     /// <summary>Segment-boundary prefix match: <c>/wadmin</c> excludes <c>/wadmin/users</c>, not <c>/wadmin-x</c>.</summary>
     private static bool OnSegment(PathString path, string prefix)

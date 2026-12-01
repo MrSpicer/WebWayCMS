@@ -209,6 +209,28 @@ services.ConfigureApplicationCookie(cookieOptions =>
 booting. Independently of the lifetime, the security stamp is re-validated every 30 minutes, so a lock,
 sign-out-everywhere or role change reaches an existing session within that interval.
 
+### Data Protection key ring
+
+Auth cookies, antiforgery tokens, TempData and the Identity token providers (invitation — `InvitationTokenProvider`
+is a `DataProtectorTokenProvider` — password reset, email confirmation, email change) are all protected with the
+ASP.NET Core Data Protection key ring. `CmsDataProtectionRegistration` (both modes) persists that ring to the CMS
+database (`DataProtectionKeys`, via `PersistKeysToDbContext<CmsDbContext>`) under one application name, so:
+
+- a redeploy or container rebuild keeps everyone signed in, and emailed links stay valid;
+- the admin host and a rendering-only host (and any number of instances of either) accept each other's cookies and
+  tokens.
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `DataProtection:ApplicationName` | `string` | `WebWayCMS` | The application discriminator. Hosts that must share cookies use the same name; two sites on one database that must not trust each other's cookies use different names. Must not be empty (`ValidateOnStart`). |
+| `DataProtection:PersistToDatabase` | `bool` | `true` | When false the CMS configures nothing and the framework default (a per-machine key directory) applies, unless the host configures its own key storage. |
+
+The keys are stored **unencrypted** (the framework logs "No XML encryptor configured" at first key creation), as
+with the file-system default on Linux, so database access implies the ability to forge cookies. A host that wants
+them encrypted at rest adds `services.AddDataProtection().ProtectKeysWithCertificate(…)` (or another
+`ProtectKeysWith*`) after `AddWebWayCms*`. The table belongs to the CMS: host migration contexts
+(`CmsExtensionDbContext`) exclude it like the other CMS and Identity tables.
+
 ---
 
 ## 6. Auth Endpoint Rate Limiting

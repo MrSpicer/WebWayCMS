@@ -91,6 +91,8 @@ internal static class CmsMiddlewarePipeline
 
     private static void MapCmsEndpoints(this WebApplication app)
     {
+        app.MapCmsHealthChecks();
+
         app.MapRazorPages();
 
         app.MapControllers();

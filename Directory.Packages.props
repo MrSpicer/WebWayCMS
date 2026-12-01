@@ -31,6 +31,10 @@
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.11" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.UI" Version="10.0.11" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" Version="10.0.11" />
+    <!-- Data Protection key ring in the CMS database (shared by every host: cookies, antiforgery, emailed tokens) -->
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.11" />
+    <!-- Readiness health check that probes the CMS database -->
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.11" />
 
     <!-- External-login OAuth providers (official Microsoft packages version-matched to the 10.0.11 stack) -->
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.Google" Version="10.0.11" />

@@ -367,4 +367,36 @@ public class CmsPublicOutputCachePolicyTests
 
         Assert.That(context.AllowCacheStorage, Is.False);
     }
+
+    [TestCase("/healthz/live")]
+    [TestCase("/healthz/ready")]
+    public async Task CacheRequestAsync_DefaultHealthPath_DisablesCaching(string path)
+    {
+        var context = NewContext(path);
+
+        await _policy.CacheRequestAsync(context);
+
+        Assert.That(context.EnableOutputCaching, Is.False, $"path: {path}");
+    }
+
+    [Test]
+    public async Task CacheRequestAsync_ConfiguredHealthPath_DisablesCachingOnlyThere()
+    {
+        var policy = new CmsPublicOutputCachePolicy(
+            _generation,
+            Options.Create(new CacheOptions()),
+            Options.Create(new McpOptions()),
+            Options.Create(new CmsHealthCheckOptions { LivePath = "/up", ReadyPath = "/ready" }));
+        var health = NewContext("/ready");
+        var oldDefault = NewContext("/healthz/ready");
+
+        await policy.CacheRequestAsync(health);
+        await policy.CacheRequestAsync(oldDefault);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(health.EnableOutputCaching, Is.False);
+            Assert.That(oldDefault.EnableOutputCaching, Is.True);
+        });
+    }
 }

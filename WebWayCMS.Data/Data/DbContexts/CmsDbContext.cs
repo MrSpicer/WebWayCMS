@@ -1,12 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace WebWayCMS.Data.DbContexts;
 
-public class CmsDbContext : IdentityDbContext
+public class CmsDbContext : IdentityDbContext, IDataProtectionKeyContext
 {
     private readonly IEnumerable<ICmsModelExtension> _modelExtensions;
 
@@ -30,6 +31,13 @@ public class CmsDbContext : IdentityDbContext
     /// </summary>
     [ExcludeFromCodeCoverage]
     public virtual bool HasOpenTransaction => Database.CurrentTransaction is not null;
+
+    /// <summary>
+    /// The ASP.NET Core Data Protection key ring. Every host on the database (admin and rendering-only) reads
+    /// and writes the same keys, so auth cookies, antiforgery tokens and emailed account tokens (invitation,
+    /// password reset, email confirmation) survive a redeploy and are valid on every host.
+    /// </summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     internal IReadOnlyList<Type> ModelExtensionTypes => _modelExtensions.Select(e => e.GetType()).ToArray();
 

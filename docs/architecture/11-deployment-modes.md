@@ -52,6 +52,20 @@ therefore appears on the rendering instances within one poll interval, and on th
 within milliseconds. The cache TTLs (`Caching:*Expiration`, default 10 min) are the backstop for
 failed bumps and database outages; draft-only saves and direct SQL writes do not invalidate.
 
+### Shared cookies and tokens across hosts
+
+Both modes persist the Data Protection key ring to the shared database under one application name
+(`DataProtection:ApplicationName`, default `WebWayCMS`), so a sign-in, an antiforgery token or an emailed
+invitation/password-reset link issued by one host is valid on every other host, and all of them survive a
+redeploy. Give two hosts different names only when they must not trust each other's cookies. See
+[08-identity-auth](08-identity-auth.md#data-protection-key-ring).
+
+### Health endpoints
+
+Both modes map `/healthz/live` (liveness, no checks) and `/healthz/ready` (readiness: the shared database is
+reachable), anonymous and never cached; see [07-cms-bootstrap](07-cms-bootstrap.md#2-addwebwaycmsrendering--di-registration-catalog).
+A rendering-only host's readiness therefore tracks the database it shares with the admin host.
+
 ---
 
 ## 2. What Each Mode Registers
@@ -59,8 +73,8 @@ failed bumps and database outages; draft-only saves and direct SQL writes do not
 `AddWebWayCmsAdmin` calls `AddWebWayCmsRendering` first, so the admin mode is strictly additive.
 
 **`AddWebWayCmsRendering`** — the database, forwarded headers, all content services and registries,
-all domain models under their **domain interfaces**, the mapper, Identity + cookie hardening, rate
-limiting, `CspOptions`, and the `WebWayCMS.Core` / `.Forms` / `.Presentation` application parts.
+all domain models under their **domain interfaces**, the mapper, Identity + cookie hardening, the
+database-backed Data Protection key ring, the health checks, rate limiting, `CspOptions`, and the `WebWayCMS.Core` / `.Forms` / `.Presentation` application parts.
 Full catalog in [07-cms-bootstrap](07-cms-bootstrap.md#2-addwebwaycmsrendering--di-registration-catalog).
 
 **`AddWebWayCmsAdmin` adds:**

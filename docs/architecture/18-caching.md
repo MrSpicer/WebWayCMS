@@ -133,7 +133,8 @@ string (`QueryKeys = "*"`, admin-adjacent pages pass `?role=` and friends) and i
 
 **Excluded paths** (segment-boundary match, so `/wadmin` excludes `/wadmin/users` but not
 `/wadmin-x`): `/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP endpoint, `/media` (immutable
-bytes with ETag), `/.well-known`.
+bytes with ETag), `/.well-known`, and the two health paths (`HealthChecks:LivePath`/`ReadyPath`, default
+`/healthz/live` and `/healthz/ready`).
 
 **Store-time re-checks** (a hit never skips the pipeline, so these run after `CacheRequestAsync`):
 the response is stored only if it is `200`, sets no `Set-Cookie`, is not `no-store`/`private`, the

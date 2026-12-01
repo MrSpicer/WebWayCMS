@@ -654,7 +654,7 @@
   200 GET/HEAD on public paths only; key varies by generation `Key` (`VaryByValues["gen"]`) so a
   bump moves the key before the tag eviction lands, plus `QueryKeys = "*"`; tag `cms-public`.
   Excluded paths (segment boundary): `/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP path,
-  `/media`, `/.well-known`. Store-time re-checks: 200, no `Set-Cookie`, no `no-store`/`private`,
+  `/media`, `/.well-known`, the health paths. Store-time re-checks: 200, no `Set-Cookie`, no `no-store`/`private`,
   generation unmoved, and the request was not turned into a draft/snapshot read while rendering
   (the route transformer can mark those after `CacheRequestAsync`). Middleware order:
   `UseAuthentication` → `UseOutputCache` → `UseRouting` (a hit skips the transformer/rate limiting
@@ -787,6 +787,17 @@
   **except** responses under `/_preview` (`PreviewConstants.PathPrefix`), which send `SAMEORIGIN` /
   `frame-ancestors 'self'` (`CspPolicyBuilder.BuildForPreview`; a host `frame-ancestors` override still
   wins) so the page zone editor can embed the draft preview. The policy string is built by the unit-tested `CspPolicyBuilder`.
+- **Data Protection keys live in the database** (both modes, `CmsDataProtectionRegistration`):
+  `PersistKeysToDbContext<CmsDbContext>` (`DataProtectionKeys`, `CmsDbContext : IDataProtectionKeyContext`) under
+  `DataProtection:ApplicationName` (default `WebWayCMS`; `PersistToDatabase=false` leaves the framework default), so
+  cookies, antiforgery tokens and emailed invite/reset/confirm links survive a redeploy and work on every host. Keys
+  are stored unencrypted (a host adds `ProtectKeysWith*`). `ExcludeCmsOwnedTablesFromMigrations` also excludes the
+  Data Protection EF assembly's entity, since it is not in the CMS or Identity assembly.
+- **Health checks** (both modes, `CmsHealthCheckRegistration`, `HealthChecks` section / `CmsHealthCheckOptions`):
+  anonymous `/healthz/live` (no checks) and `/healthz/ready` (`AddDbContextCheck<CmsDbContext>`, tag `ready`; 503 when
+  the DB is down), plain text, no-store, excluded from the output cache, mapped first in `MapCmsEndpoints` (literal
+  routes outrank the CMS catch-all). Startup finishes before the host listens, so ready also means "booted". The
+  TestHost compose probes `/healthz/ready` for both hosts.
 - **Forwarded headers** are trusted from loopback only by default; a host behind a remote proxy sets
   `ForwardedHeaders:KnownProxies`/`KnownIPNetworks`, or `TrustAllProxies` (for a proxy in its own
   container with no fixed address).

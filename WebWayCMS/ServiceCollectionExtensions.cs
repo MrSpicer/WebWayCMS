@@ -27,6 +27,8 @@ public static class ServiceCollectionExtensions
         CmsRenderingRegistration.AddRenderingCoreTypes(services, builder.Profiles, builder.Assemblies);
         CmsCachingRegistration.ConfigureCaching(services, configuration);
         CmsIdentityRegistration.ConfigureAuthorization(services, configuration);
+        CmsDataProtectionRegistration.ConfigureDataProtection(services, configuration);
+        CmsHealthCheckRegistration.ConfigureHealthChecks(services, configuration);
         CmsHttpInfrastructureRegistration.ConfigureRateLimiting(services, configuration);
         services.Configure<CspOptions>(configuration.GetSection(CspOptions.SectionName));
         services.Configure<MediaOptions>(configuration.GetSection(MediaOptions.SectionName));

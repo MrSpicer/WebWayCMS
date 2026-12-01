@@ -86,6 +86,26 @@ They become admin handlers in `MapAdminTypes` (§3).
 
 **Identity** (`ConfigureAuthorization`) — see [Area 8](08-identity-auth.md) for the policy values.
 
+**Data Protection** (`CmsDataProtectionRegistration.ConfigureDataProtection`) — the key ring is persisted to the
+CMS database (`DataProtectionKeys`, `CmsDbContext : IDataProtectionKeyContext`) under one application name
+(`DataProtection:ApplicationName`, default `WebWayCMS`), so every host on the database shares cookies, antiforgery
+tokens and emailed account tokens. See [Area 8](08-identity-auth.md#data-protection-key-ring).
+
+**Health checks** (`CmsHealthCheckRegistration.ConfigureHealthChecks`) — `AddHealthChecks()` with a
+`database` check (`AddDbContextCheck<CmsDbContext>`, tag `ready`); the endpoints are mapped by
+`MapCmsEndpoints` (§8). Config section `HealthChecks` (`CmsHealthCheckOptions`, `ValidateOnStart`):
+
+| Key | Default | Description |
+|---|---|---|
+| `HealthChecks:Enabled` | `true` | Map the two endpoints. |
+| `HealthChecks:LivePath` | `/healthz/live` | Liveness: answers `Healthy` (200) whenever the process serves requests; runs no checks. |
+| `HealthChecks:ReadyPath` | `/healthz/ready` | Readiness: runs the `ready` checks (the CMS database is reachable); `Healthy` 200 or `Unhealthy` 503. |
+
+Both are anonymous, plain text with no exception details, `Cache-Control: no-store`, and excluded from the output
+cache. Migrations and seeding run before the host listens, so any answer also means startup finished: point a
+container/orchestrator readiness probe at `ReadyPath` and a liveness probe at `LivePath` (a liveness probe on the
+database would restart every instance during a database outage).
+
 **Rate limiting** (`ConfigureRateLimiting`):
 - `AddRateLimiter` with `RejectionStatusCode = 429` and a global partitioned limiter driven by
   `AuthRateLimiting.GetPartition`
@@ -300,6 +320,7 @@ Then `ConfigureAdminPipeline` calls `app.MapWebWayCmsMcp()` — the rendering pi
 and both call `MapCmsEndpoints`:
 
 ```
+MapCmsHealthChecks()           — /healthz/live + /healthz/ready (unless HealthChecks:Enabled = false)
 MapRazorPages()                — Identity UI pages
 MapControllers()               — attribute-routed controllers (incl. all /wadmin routes)
 MapDynamicControllerRoute<CMSRouteTransformer>("{**slug}")  — database-backed CMS routing

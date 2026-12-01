@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -136,6 +137,38 @@ public class ModelExtensionTests
             Assert.That(model.FindEntityType(typeof(IdentityUser))!.IsTableExcludedFromMigrations(), Is.True);
             Assert.That(model.FindEntityType(typeof(HostEntity))!.IsTableExcludedFromMigrations(), Is.False);
         });
+    }
+
+    [Test]
+    public void CmsDbContext_Model_ContainsDataProtectionKeyRing()
+    {
+        using var db = new CmsDbContext(CmsOptions());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(db.Model.FindEntityType(typeof(DataProtectionKey)), Is.Not.Null);
+            Assert.That(((IDataProtectionKeyContext)db).DataProtectionKeys, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void CmsExtensionDbContext_ExcludesDataProtectionKeyRing()
+    {
+        using var db = new TestExtensionDbContext(ExtensionOptions(), Array.Empty<ICmsModelExtension>());
+
+        var model = db.GetService<IDesignTimeModel>().Model;
+        Assert.That(model.FindEntityType(typeof(DataProtectionKey))!.IsTableExcludedFromMigrations(), Is.True);
+    }
+
+    [Test]
+    public void ExcludeCmsOwnedTablesFromMigrations_ExcludesDataProtectionKeyRing()
+    {
+        var modelBuilder = new ModelBuilder();
+        modelBuilder.Entity<DataProtectionKey>();
+
+        modelBuilder.ExcludeCmsOwnedTablesFromMigrations();
+
+        Assert.That(modelBuilder.Model.FindEntityType(typeof(DataProtectionKey))!.IsTableExcludedFromMigrations(), Is.True);
     }
 
     private sealed class RecordingExtension : ICmsModelExtension

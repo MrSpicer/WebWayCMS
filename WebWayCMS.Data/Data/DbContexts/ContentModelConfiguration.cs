@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -41,8 +42,8 @@ public static class ContentModelConfiguration
     }
 
     /// <summary>
-    /// Marks every entity whose CLR type lives in the <c>WebWayCMS.Data</c> assembly or the
-    /// ASP.NET Identity stores assembly as excluded from migrations. Used by
+    /// Marks every entity whose CLR type lives in the <c>WebWayCMS.Data</c> assembly, the
+    /// ASP.NET Identity stores assembly or the Data Protection EF assembly (the key ring) as excluded from migrations. Used by
     /// <see cref="CmsExtensionDbContext{TSelf}"/> so a host's migrations-only context leaves the
     /// CMS-owned and Identity tables alone (the CMS migrates those itself, first) and only ever
     /// emits the tables the host contributed. Assembly-based rather than a hardcoded list, so it
@@ -52,11 +53,13 @@ public static class ContentModelConfiguration
     {
         var cmsAssembly = typeof(ContentModelConfiguration).Assembly;
         var identityAssembly = typeof(IdentityUser).Assembly;
+        var dataProtectionAssembly = typeof(DataProtectionKey).Assembly;
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             var clrType = entityType.ClrType;
-            if (clrType.Assembly == cmsAssembly || clrType.Assembly == identityAssembly)
+            if (clrType.Assembly == cmsAssembly || clrType.Assembly == identityAssembly
+                || clrType.Assembly == dataProtectionAssembly)
             {
                 entityType.SetIsTableExcludedFromMigrations(true);
             }
