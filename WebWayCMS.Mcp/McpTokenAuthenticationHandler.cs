@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Hosting;
 
 namespace WebWayCMS.Mcp;
 
@@ -44,6 +45,7 @@ internal sealed class McpTokenAuthenticationHandler : AuthenticationHandler<Auth
     private readonly UserManager<IdentityUser> _users;
     private readonly IUserClaimsPrincipalFactory<IdentityUser> _principals;
     private readonly McpAuthFailureThrottle _throttle;
+    private readonly IPublicUrlBuilder _publicUrls;
 
     public McpTokenAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -52,13 +54,15 @@ internal sealed class McpTokenAuthenticationHandler : AuthenticationHandler<Auth
         IApiTokenService tokens,
         UserManager<IdentityUser> users,
         IUserClaimsPrincipalFactory<IdentityUser> principals,
-        McpAuthFailureThrottle throttle)
+        McpAuthFailureThrottle throttle,
+        IPublicUrlBuilder publicUrls)
         : base(options, logger, encoder)
     {
         _tokens = tokens ?? throw new ArgumentNullException(nameof(tokens));
         _users = users ?? throw new ArgumentNullException(nameof(users));
         _principals = principals ?? throw new ArgumentNullException(nameof(principals));
         _throttle = throttle ?? throw new ArgumentNullException(nameof(throttle));
+        _publicUrls = publicUrls ?? throw new ArgumentNullException(nameof(publicUrls));
     }
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -88,6 +92,11 @@ internal sealed class McpTokenAuthenticationHandler : AuthenticationHandler<Auth
         var user = await _users.FindByIdAsync(token.UserId);
         if (user == null || await _users.IsLockedOutAsync(user))
             return AuthenticateResult.Fail("The token's user is missing or locked out.");
+
+        // Same rule as a cookie sign-in (RequireConfirmedEmail): an admin email change unconfirms the account,
+        // and its tokens stop working until the new address is confirmed.
+        if (!await _users.IsEmailConfirmedAsync(user))
+            return AuthenticateResult.Fail("The token's user has not confirmed their email address.");
 
         var principal = await _principals.CreateAsync(user);
         var identity = new ClaimsIdentity(
@@ -124,7 +133,7 @@ internal sealed class McpTokenAuthenticationHandler : AuthenticationHandler<Auth
 
     private string BearerChallenge(string? error)
     {
-        var metadata = $"{Request.Scheme}://{Request.Host}{Request.PathBase}{ResourceMetadataPath}";
+        var metadata = _publicUrls.Absolute(ResourceMetadataPath);
         return error == null
             ? $"Bearer resource_metadata=\"{metadata}\""
             : $"Bearer error=\"{error}\", resource_metadata=\"{metadata}\"";

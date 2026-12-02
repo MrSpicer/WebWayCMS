@@ -1,0 +1,55 @@
+namespace WebWayCMS.Hosting;
+
+/// <summary>
+/// The site's public address, bound from the "PublicUrl" configuration section. Every absolute link the CMS sends
+/// out of band (account emails: invitation, confirm-email, password reset; the MCP resource-metadata URL and the
+/// API-token snippet) is built from <see cref="BaseUrl"/>, never from the request's <c>Host</c> header, which a
+/// client chooses: a password-reset request with a forged <c>Host</c> would otherwise mail the victim a valid
+/// reset token on a link to the attacker's site. Required outside Development (checked at startup); in
+/// Development an unset value falls back to the request's own origin.
+/// </summary>
+public sealed class PublicUrlOptions
+{
+    /// <summary>Configuration section name.</summary>
+    public const string SectionName = "PublicUrl";
+
+    /// <summary>The startup validation message.</summary>
+    public const string ValidationMessage =
+        "'PublicUrl:BaseUrl' must be an absolute http(s) URL with no query or fragment (e.g. https://www.example.com), " +
+        "and it is required outside Development.";
+
+    /// <summary>
+    /// The public origin plus any base path the site is served under, e.g. <c>https://www.example.com</c> or
+    /// <c>https://example.com/cms</c>. A trailing slash is ignored. Unset means "use the request" (Development only).
+    /// </summary>
+    public string? BaseUrl { get; set; }
+
+    /// <summary>
+    /// Whether the value is usable: unset (allowed only when <paramref name="isDevelopment"/>), or an absolute
+    /// http/https URL without a query string, fragment or user info.
+    /// </summary>
+    public bool IsValid(bool isDevelopment)
+    {
+        if (string.IsNullOrWhiteSpace(BaseUrl))
+            return isDevelopment;
+
+        return TryParse(BaseUrl) != null;
+    }
+
+    /// <summary>
+    /// <see cref="BaseUrl"/> without its trailing slash, or null when it is unset or invalid.
+    /// </summary>
+    public string? NormalizedBaseUrl() => string.IsNullOrWhiteSpace(BaseUrl) ? null : TryParse(BaseUrl);
+
+    private static string? TryParse(string value)
+    {
+        if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            || !string.IsNullOrEmpty(uri.Query)
+            || !string.IsNullOrEmpty(uri.Fragment)
+            || !string.IsNullOrEmpty(uri.UserInfo))
+            return null;
+
+        return uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+    }
+}

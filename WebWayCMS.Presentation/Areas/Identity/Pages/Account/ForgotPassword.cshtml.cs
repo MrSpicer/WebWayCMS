@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 
 using WebWayCMS.Data.Services.Users;
+using WebWayCMS.Hosting;
 using WebWayCMS.Identity;
 
 namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
@@ -24,16 +25,18 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
     public class ForgotPasswordModel : PageModel
     {
         private readonly UserManager<IdentityUser> _userManager;
+        private readonly IPublicUrlBuilder _publicUrls;
         private readonly IEmailSender _emailSender;
         private readonly IUserAdminService _userAdmin;
         private readonly ILogger<ForgotPasswordModel> _logger;
 
-        public ForgotPasswordModel(UserManager<IdentityUser> userManager, IEmailSender emailSender, IUserAdminService userAdmin, ILogger<ForgotPasswordModel> logger)
+        public ForgotPasswordModel(UserManager<IdentityUser> userManager, IEmailSender emailSender, IUserAdminService userAdmin, ILogger<ForgotPasswordModel> logger, IPublicUrlBuilder publicUrls)
         {
             _userManager = userManager;
             _emailSender = emailSender;
             _userAdmin = userAdmin;
             _logger = logger;
+            _publicUrls = publicUrls ?? throw new ArgumentNullException(nameof(publicUrls));
         }
 
         /// <summary>
@@ -79,11 +82,10 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
                 // visit https://go.microsoft.com/fwlink/?LinkID=532713
                 var code = await _userManager.GeneratePasswordResetTokenAsync(user);
                 code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-                var callbackUrl = Url.Page(
+                var callbackUrl = _publicUrls.AbsoluteFromRequestPath(Url.Page(
                     "/Account/ResetPassword",
                     pageHandler: null,
-                    values: new { area = "Identity", code },
-                    protocol: Request.Scheme);
+                    values: new { area = "Identity", code })!);
 
                 await _emailSender.TrySendEmailAsync(
                     Input.Email,

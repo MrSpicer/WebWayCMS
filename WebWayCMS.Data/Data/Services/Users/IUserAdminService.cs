@@ -52,6 +52,12 @@ public interface IUserAdminService
     /// <summary>Hard-deletes a soft-deleted user (roles, logins, passkeys, tokens and profile go with it), freeing the email.</summary>
     Task<UserAdminResult> PurgeAsync(string userId, string actorId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Whether a user may delete their own account (Account → Personal data → Delete): refused when it would leave no
+    /// active Admin, the same rule every admin delete, lock and role change follows.
+    /// </summary>
+    Task<UserAdminResult> CanSelfDeleteAsync(string userId, CancellationToken ct = default);
+
     Task<UserAdminResult> CreateRoleAsync(string name, string actorId, CancellationToken ct = default);
 
     Task<UserAdminResult> RenameRoleAsync(string name, string newName, string actorId, CancellationToken ct = default);

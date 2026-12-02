@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Hosting;
 
 namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
 {
@@ -126,7 +127,8 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
         private string BuildMcpJson(string token)
         {
             var path = _configuration["Mcp:Path"];
-            var url = $"{Request.Scheme}://{Request.Host}{Request.PathBase}{(string.IsNullOrEmpty(path) ? "/mcp" : path)}";
+            var url = HttpContext.RequestServices.GetRequiredService<IPublicUrlBuilder>()
+                .Absolute(string.IsNullOrEmpty(path) ? "/mcp" : path);
             var config = new Dictionary<string, object>
             {
                 ["mcpServers"] = new Dictionary<string, object>

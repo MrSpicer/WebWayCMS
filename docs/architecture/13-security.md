@@ -131,6 +131,7 @@ is host-configurable through the `"Csp"` section.
 | `Csp:Enabled` | `bool` | `true` | Emit the header at all |
 | `Csp:ReportOnly` | `bool` | `false` | Emit `Content-Security-Policy-Report-Only` instead — monitor without enforcing |
 | `Csp:Directives` | `Dictionary<string,string>` | `{}` | Per-directive overrides merged over the CMS defaults |
+| `Csp:FormActionSources` | `List<string>` | `[]` | Sources appended to the default `form-action 'self'`; the CMS adds each configured external login provider's origin |
 
 ### CMS defaults
 
@@ -139,7 +140,7 @@ is host-configurable through the `"Csp"` section.
 | Directive | Value |
 |---|---|
 | `default-src` | `'self'` |
-| `script-src` | `'self' https://cdn.ckeditor.com` |
+| `script-src` | `'self' https://cdn.ckeditor.com/ckeditor5/46.1.1/` (`CspPolicyBuilder.CkEditorScriptSource`) |
 | `style-src` | `'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.ckeditor.com` |
 | `img-src` | `'self' data: https://cdn.ckeditor.com` |
 | `font-src` | `'self' https://cdnjs.cloudflare.com` |
@@ -147,10 +148,18 @@ is host-configurable through the `"Csp"` section.
 | `object-src` | `'none'` |
 | `base-uri` | `'self'` |
 | `frame-ancestors` | `'none'` |
+| `form-action` | `'self'` + `FormActionSources` |
 
 These are chosen so the admin UI works with zero configuration: CKEditor from its CDN and Font Awesome
 from cdnjs. Bulma is served locally (`~/_content/WebWayCMS.Presentation/css/bulma.min.css`), so it
-needs no CDN allowance.
+needs no CDN allowance. Scripts from the CKEditor CDN are limited to the pinned release path, so no other
+(older, possibly vulnerable) script on that host can run.
+
+**`form-action`.** Forms may only post to the site. A sign-in with an external provider posts to the site,
+which redirects the browser to the provider, and browsers check that redirect against `form-action`, so
+`CmsIdentityRegistration` adds each **configured** provider's origin to `Csp:FormActionSources`
+(`https://accounts.google.com`, `https://login.microsoftonline.com`, `https://github.com`). A host
+`Directives["form-action"]` replaces the whole directive, those sources included.
 
 **Framing exceptions.** Responses under `/_preview` (`PreviewConstants.PathPrefix`, the Admin/Editor-only
 draft preview) use `CspPolicyBuilder.BuildForPreview`; reference-picker modal forms
@@ -179,7 +188,7 @@ inline `style` attributes.
 ```jsonc
 "Csp": {
   "Directives": {
-    "script-src": "'self' https://cdn.ckeditor.com https://my-cdn.example",  // override
+    "script-src": "'self' https://cdn.ckeditor.com/ckeditor5/46.1.1/ https://my-cdn.example",  // override
     "frame-ancestors": "",                                                   // drop
     "report-uri": "https://csp.example/report"                               // add
   }
@@ -246,7 +255,11 @@ sliding unless `AuthCookie:SlidingExpiration` is false; see
 ## 8. CKEditor License Key
 
 The admin editor loads CKEditor 5 from `https://cdn.ckeditor.com/ckeditor5/46.1.1/`, and only on
-views that define the `CKEditor` Razor section.
+views that define the `CKEditor` Razor section. Both the stylesheet and the UMD bundle carry Subresource
+Integrity hashes (`integrity="sha384-…" crossorigin="anonymous"`; the CDN sends
+`Access-Control-Allow-Origin: *`), so a changed file on the CDN fails closed instead of running in the
+admin. Upgrading CKEditor means new hashes in `_AdminLayout.cshtml` and a new
+`CspPolicyBuilder.CkEditorScriptSource`.
 
 The license key is supplied by the **host** through `CKEditor:LicenseKey`. There is no options
 class and no DI wiring: `_AdminLayout.cshtml` injects `IConfiguration` and emits
@@ -267,7 +280,10 @@ regardless, so — unlike an MCP personal access token — it is not a server-si
 ## 9. Checklist for a Production Host
 
 - [ ] `ConnectionStrings:DefaultConnection` in user-secrets or environment, not `appsettings.json`
-- [ ] `AdminUser:Password` in user-secrets or environment; rotate after first boot
+- [ ] `PublicUrl:BaseUrl` set to the site's public address (required outside Development; account-email links
+      are built on it)
+- [ ] `AdminUser:Password` in user-secrets or environment for the first boot only; remove it once the admin
+      exists (a boot that finds the account logs a warning) and rotate the password
 - [ ] `Mcp:Enabled` left `false` unless you genuinely need it; if enabled, give personal access tokens an
       expiry, revoke unused ones at `/wadmin/apitokens`, and restrict network access to the endpoint
 - [ ] No `Mcp:SeedTokens` and no `Mcp:AllowSeedTokensOutsideDevelopment` on a real deployment

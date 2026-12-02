@@ -324,12 +324,14 @@ MapCmsHealthChecks()           — /healthz/live + /healthz/ready (unless Health
 MapRazorPages()                — Identity UI pages
 MapControllers()               — attribute-routed controllers (incl. all /wadmin routes)
 MapDynamicControllerRoute<CMSRouteTransformer>("{**slug}")  — database-backed CMS routing
-MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}")  — fallback MVC
+MapPasskeyEndpoints()          — passkey minimal-API endpoints
 ```
 
 Order matters: attribute-routed controllers are mapped **before** the dynamic catch-all, so
 `AdminContentController`'s `wadmin/{contentType}` out-ranks it. If `CMSRouteTransformer` returns
-`null!`, routing falls through to the conventional route and then to a 404. Keeping both
+`null!`, the request is a 404. There is no conventional `{controller}/{action}` route: page controllers
+(no attribute routes) are reachable only through the CMS route table, so a page controller can never be
+requested directly around the transformer's published, visibility and preview checks. Keeping these
 registrations inside the CMS makes the package self-contained — the Web project only calls
 `UseWebWayCms()`.
 

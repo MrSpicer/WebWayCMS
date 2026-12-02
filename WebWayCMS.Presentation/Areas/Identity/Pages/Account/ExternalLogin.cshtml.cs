@@ -20,6 +20,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Hosting;
 using WebWayCMS.Identity;
 using WebWayCMS.Users;
 
@@ -28,6 +29,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
     public class ExternalLoginModel : PageModel
     {
         private readonly SignInManager<IdentityUser> _signInManager;
+        private readonly IPublicUrlBuilder _publicUrls;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly IUserStore<IdentityUser> _userStore;
         private readonly IUserEmailStore<IdentityUser> _emailStore;
@@ -43,7 +45,8 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             IUserStore<IdentityUser> userStore,
             ILogger<ExternalLoginModel> logger,
             IEmailSender emailSender,
-            IOptions<IdentityRegistrationOptions> registration)
+            IOptions<IdentityRegistrationOptions> registration,
+            IPublicUrlBuilder publicUrls)
         {
             _registration = registration.Value;
             _signInManager = signInManager;
@@ -52,6 +55,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             _emailStore = GetEmailStore();
             _logger = logger;
             _emailSender = emailSender;
+            _publicUrls = publicUrls ?? throw new ArgumentNullException(nameof(publicUrls));
         }
 
         /// <summary>
@@ -204,11 +208,10 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
                         var userId = await _userManager.GetUserIdAsync(user);
                         var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
                         code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-                        var callbackUrl = Url.Page(
+                        var callbackUrl = _publicUrls.AbsoluteFromRequestPath(Url.Page(
                             "/Account/ConfirmEmail",
                             pageHandler: null,
-                            values: new { area = "Identity", userId = userId, code = code },
-                            protocol: Request.Scheme);
+                            values: new { area = "Identity", userId = userId, code = code })!);
 
                         await _emailSender.TrySendEmailAsync(Input.Email, "Confirm your email",
                             $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.",

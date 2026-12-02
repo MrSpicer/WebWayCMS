@@ -14,6 +14,8 @@ using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Authentication;
 using ModelContextProtocol.Server;
 
+using WebWayCMS.Hosting;
+
 namespace WebWayCMS.Mcp;
 
 /// <summary>
@@ -46,10 +48,11 @@ public static class McpServiceCollectionExtensions
                 o.ResourceMetadataUri = new Uri(McpTokenAuthenticationHandler.ResourceMetadataPath, UriKind.Relative);
                 o.Events.OnResourceMetadataRequest = ctx =>
                 {
-                    var request = ctx.HttpContext.Request;
+                    // The configured public base URL, never the client-chosen Host header.
+                    var urls = ctx.HttpContext.RequestServices.GetRequiredService<IPublicUrlBuilder>();
                     ctx.ResourceMetadata = new ProtectedResourceMetadata
                     {
-                        Resource = $"{request.Scheme}://{request.Host}{request.PathBase}{path}",
+                        Resource = urls.Absolute(path),
                         BearerMethodsSupported = ["header"],
                         ResourceName = "WebWayCMS",
                     };

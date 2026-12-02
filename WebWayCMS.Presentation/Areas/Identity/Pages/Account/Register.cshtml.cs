@@ -22,6 +22,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Hosting;
 using WebWayCMS.Identity;
 using WebWayCMS.Users;
 
@@ -30,6 +31,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
     public class RegisterModel : PageModel
     {
         private readonly SignInManager<IdentityUser> _signInManager;
+        private readonly IPublicUrlBuilder _publicUrls;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly IUserStore<IdentityUser> _userStore;
         private readonly IUserEmailStore<IdentityUser> _emailStore;
@@ -43,7 +45,8 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             SignInManager<IdentityUser> signInManager,
             ILogger<RegisterModel> logger,
             IEmailSender emailSender,
-            IOptions<IdentityRegistrationOptions> registration)
+            IOptions<IdentityRegistrationOptions> registration,
+            IPublicUrlBuilder publicUrls)
         {
             _registration = registration.Value;
             _userManager = userManager;
@@ -52,6 +55,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             _signInManager = signInManager;
             _logger = logger;
             _emailSender = emailSender;
+            _publicUrls = publicUrls ?? throw new ArgumentNullException(nameof(publicUrls));
         }
 
         /// <summary>
@@ -93,7 +97,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
             [Required]
-            [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+            [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 12)]
             [DataType(DataType.Password)]
             [Display(Name = "Password")]
             public string Password { get; set; }
@@ -152,11 +156,10 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
                     var userId = await _userManager.GetUserIdAsync(user);
                     var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
                     code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-                    var callbackUrl = Url.Page(
+                    var callbackUrl = _publicUrls.AbsoluteFromRequestPath(Url.Page(
                         "/Account/ConfirmEmail",
                         pageHandler: null,
-                        values: new { area = "Identity", userId = userId, code = code, returnUrl = returnUrl },
-                        protocol: Request.Scheme);
+                        values: new { area = "Identity", userId = userId, code = code, returnUrl = returnUrl })!);
 
                     await _emailSender.TrySendEmailAsync(Input.Email, "Confirm your email",
                         $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.",

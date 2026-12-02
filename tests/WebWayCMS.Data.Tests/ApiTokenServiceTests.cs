@@ -319,21 +319,58 @@ public class ApiTokenServiceTests
     }
 
     [Test]
-    public async Task UpsertSeedTokenAsync_RevokedExpiredOrChanged_IsRepointedAndRevived()
+    public async Task UpsertSeedTokenAsync_ExpiredOrChanged_IsRepointed()
     {
         await NewService().UpsertSeedTokenAsync(UserId, "Dev", SeedPlain);
         var id = (await NewService().ListForUserAsync(UserId)).Single().Id;
-        await UpdateAsync(id, t => { t.RevokedUtc = DateTime.UtcNow; t.ExpiresUtc = DateTime.UtcNow.AddDays(1); });
+        await UpdateAsync(id, t => t.ExpiresUtc = DateTime.UtcNow.AddDays(1));
 
         await NewService().UpsertSeedTokenAsync(UserId, "Dev", SeedPlain);
-        var revived = await StoredAsync(id);
+        var refreshed = await StoredAsync(id);
         await NewService().UpsertSeedTokenAsync(UserId, "Dev", SeedPlain + "-changed");
 
         Assert.Multiple(async () =>
         {
-            Assert.That((revived.RevokedUtc, revived.ExpiresUtc), Is.EqualTo(((DateTime?)null, (DateTime?)null)));
+            Assert.That(refreshed.ExpiresUtc, Is.Null);
             Assert.That(await NewService().ValidateAsync(SeedPlain), Is.Null, "the old plaintext no longer works");
             Assert.That((await NewService().ValidateAsync(SeedPlain + "-changed"))?.Id, Is.EqualTo(id));
+        });
+    }
+
+    [Test]
+    public async Task UpsertSeedTokenAsync_RevokedPlaintext_StaysRevoked()
+    {
+        await NewService().UpsertSeedTokenAsync(UserId, "Dev", SeedPlain);
+        var id = (await NewService().ListForUserAsync(UserId)).Single().Id;
+        await NewService().RevokeAsync(id, UserId, false);
+
+        var result = await NewService().UpsertSeedTokenAsync(UserId, "Dev", SeedPlain);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result, Is.EqualTo((false, (string?)ApiTokenService.RevokedSeedTokenMessage)));
+            Assert.That((await StoredAsync(id)).RevokedUtc, Is.Not.Null);
+            Assert.That(await NewService().ValidateAsync(SeedPlain), Is.Null);
+            Assert.That(await NewService().ListForUserAsync(UserId), Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task UpsertSeedTokenAsync_NewPlaintextAfterARevoke_CreatesANewToken()
+    {
+        await NewService().UpsertSeedTokenAsync(UserId, "Dev", SeedPlain);
+        var revokedId = (await NewService().ListForUserAsync(UserId)).Single().Id;
+        await NewService().RevokeAsync(revokedId, UserId, false);
+
+        var result = await NewService().UpsertSeedTokenAsync(UserId, "Dev", SeedPlain + "-new");
+
+        var live = await NewService().ValidateAsync(SeedPlain + "-new");
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result, Is.EqualTo((true, (string?)null)));
+            Assert.That(live?.Id, Is.Not.EqualTo(revokedId));
+            Assert.That(live?.Name, Is.EqualTo("Dev"));
+            Assert.That((await StoredAsync(revokedId)).RevokedUtc, Is.Not.Null, "the revoked token is never revived");
         });
     }
 
@@ -359,7 +396,6 @@ public class ApiTokenServiceTests
     {
         await NewService().UpsertSeedTokenAsync(UserId, "Integration host", SeedPlain);
         var id = (await NewService().ListForUserAsync(UserId)).Single().Id;
-        await NewService().RevokeAsync(id, UserId, false);
 
         var renamed = await NewService().UpsertSeedTokenAsync(UserId, "CI", SeedPlain);
 

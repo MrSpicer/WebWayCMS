@@ -36,9 +36,10 @@ public interface IApiTokenService
 
     /// <summary>
     /// Makes <paramref name="plainToken"/> a live token named <paramref name="name"/> for the user
-    /// (development seeding). Idempotent: the row already holding that plaintext is renamed and revived
-    /// (refused when it belongs to another user); otherwise an existing token of that name is re-pointed
-    /// at the plaintext and un-revoked. Any other live token holding the name is revoked.
+    /// (development seeding). Idempotent: the row already holding that plaintext is renamed (refused when it
+    /// belongs to another user, or when it was revoked: a revocation is never undone by a boot); otherwise the
+    /// newest live token of that name is re-pointed at the plaintext, or a new token is created. Any other live
+    /// token holding the name is revoked.
     /// </summary>
     Task<(bool Success, string? ErrorMessage)> UpsertSeedTokenAsync(
         string userId, string name, string plainToken, CancellationToken ct = default);

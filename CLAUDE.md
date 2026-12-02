@@ -7,11 +7,26 @@
 ## Commands
 
 - **Build:** `dotnet build`
-- **Rebuild Ef Migrations (destructive):** `./scripts/RebuildEFMigrations.sh`
+- **Rebuild Ef Migrations (destructive, do not use for schema changes any more, see Database Migrations):** `./scripts/RebuildEFMigrations.sh`
+- **Add a migration:** `dotnet tool restore && dotnet ef migrations add <Name> -p WebWayCMS.Data/WebWayCMS.Data.csproj -s WebWayCMS.Data/WebWayCMS.Data.csproj -c CmsDbContext -o Migrations`
 - **Run all tests + coverage gate:** `./scripts/RunTests.sh` (or `dotnet test WebWayCMS.sln`)
 - **Run one project's tests:** `dotnet test tests/WebWayCMS.Core.Tests/WebWayCMS.Core.Tests.csproj`
 - **Run integration host end-to-end (dev secrets + docker compose; builds the libraries from source via project references, polls `http://localhost:45847`; tears down any existing stack and its DB volume first, so every start is a fresh database — add `-p`/`--persist` to keep the existing volume):** `./scripts/StartIntegrationHost.sh`
 - **Tear down integration host (drops the DB volume; add `-p`/`--persist` to keep it):** `./scripts/TearDownIntegrationhost.sh`
+
+## Database Migrations (beta: production databases exist)
+
+- The project is leaving alpha and production servers run (or will soon run) the software, so
+  **every schema change is a new, additive EF migration** on top of the existing ones. Never regenerate
+  `InitialCreate`, delete or edit an existing migration, or run `RebuildEFMigrations.sh` for a schema change:
+  a rebuilt migration history cannot be applied to a live database.
+- Write migrations so existing data survives: add columns as nullable or with a default, backfill in the
+  migration (`migrationBuilder.Sql(...)`) when needed, and split a rename/type change/drop into steps that
+  preserve data. Review the generated `Up`/`Down` before keeping it (EF may emit a drop + add for a rename).
+- **Each schema change bumps the version by 0.0.1** (`<Version>` in `Directory.Build.props`, e.g. 0.0.2 → 0.0.3),
+  in the same change as the migration.
+- Host migration contexts (`CmsExtensionDbContext<TSelf>`, e.g. the TestHost's) follow the same rule for their
+  own tables.
 
 ## Deployment Modes
 
@@ -711,7 +726,8 @@
   plaintext shown once with a `.mcp.json` snippet); Admins revoke anyone's at `/wadmin/apitokens`
   (`AdminApiTokensController`, navbar Advanced). The token service is admin-mode only.
 - **The token acts as its user** with the user's current roles: `McpTokenAuthenticationHandler` (scheme `McpToken`,
-  never a default, so cookies can't reach `/mcp`) builds the principal via `IUserClaimsPrincipalFactory`, so MCP writes
+  never a default, so cookies can't reach `/mcp`; a locked-out or email-unconfirmed user's token is refused) builds the
+  principal via `IUserClaimsPrincipalFactory`, so MCP writes
   get a real `CreatedBy`. The endpoint policy requires the **Admin** role (mirrors the Admin-only UI), and every write
   tool also checks its type's `WriteRoles`/`PublishRoles` via `IMcpCaller` + `RoleAccess.Allows` (Core; the rule
   `AdminContentController` uses: null ⇒ Admin; child tools check the child type; page-history writes need Admin).
@@ -720,7 +736,8 @@
   (no authorization servers). `McpAuthFailureThrottle` answers 429 to a failed token after 10 failures per IP per minute (checked only
   after validation fails, so valid tokens from that IP still work).
 - **Seed tokens:** `Mcp:SeedTokens` (`UserEmail`/`Name`/`Token`, ≥32 chars) are upserted at boot by `McpTokenSeeder`,
-  only in Development unless `Mcp:AllowSeedTokensOutsideDevelopment` is set. The integration host
+  only in Development unless `Mcp:AllowSeedTokensOutsideDevelopment` is set. A revoked seed plaintext stays
+  revoked (`ApiTokenService.RevokedSeedTokenMessage`, logged as a warning); configure a new token instead. The integration host
   (a separate repo at [WebWayCMS.TestHost](https://github.com/MrSpicer/WebWayCMS.TestHost)) seeds a throwaway
   localhost token for the seeded admin (its compose runs as Production, so it sets the opt-in).
 - To connect Claude Code to a running instance, add to `.mcp.json` once the server is enabled:
@@ -734,7 +751,9 @@
 
 - The admin rich-text editor is CKEditor 5, loaded from `https://cdn.ckeditor.com/ckeditor5/46.1.1/`
   by `WebWayCMS.Admin/Views/Shared/_AdminLayout.cshtml`. The CDN stylesheet and UMD bundle are only
-  emitted when a view defines the `CKEditor` Razor section, so non-editor admin pages don't pay for it.
+  emitted when a view defines the `CKEditor` Razor section, so non-editor admin pages don't pay for it. Both carry
+  SRI hashes (`integrity`, `crossorigin="anonymous"`); an upgrade needs new hashes and a new
+  `CspPolicyBuilder.CkEditorScriptSource`.
 - **The license key is supplied by the host**, from the `"CKEditor"` config section:
   `CKEditor:LicenseKey`. There is no options class and no DI wiring — `_AdminLayout.cshtml` injects
   `IConfiguration` and emits the value into a `<meta name="ckeditor-license-key">` tag, which
@@ -778,7 +797,7 @@
   double-encoding bugs cannot creep in through per-view string concatenation.
 - **Content-Security-Policy** is emitted by the middleware in `WebWayCMS/Startup/CmsMiddlewarePipeline.cs` and is
   **host-configurable via the `"Csp"` config section** (`CspOptions`): `Enabled` (default true),
-  `ReportOnly` (default false), and a `Directives` map. The CMS ships secure defaults that keep the
+  `ReportOnly` (default false), a `Directives` map and `FormActionSources`. The CMS ships secure defaults that keep the
   admin UI working (CKEditor/FontAwesome CDNs; Bulma is served locally from
   `_content/WebWayCMS.Presentation/css/bulma.min.css`); a host overrides or adds individual directives,
   and directives it does not mention keep the CMS default (set a directive to empty to drop it). The
@@ -787,6 +806,22 @@
   **except** responses under `/_preview` (`PreviewConstants.PathPrefix`), which send `SAMEORIGIN` /
   `frame-ancestors 'self'` (`CspPolicyBuilder.BuildForPreview`; a host `frame-ancestors` override still
   wins) so the page zone editor can embed the draft preview. The policy string is built by the unit-tested `CspPolicyBuilder`.
+  `script-src` admits only the pinned CKEditor release path (`CspPolicyBuilder.CkEditorScriptSource`), and
+  `form-action 'self'` limits form posts to the site plus `CspOptions.FormActionSources`, to which
+  `CmsIdentityRegistration` adds each **configured** external login provider's origin (the provider redirect
+  after the site's sign-in POST is checked against `form-action`).
+- **Public base URL:** every absolute link that leaves the request (account emails: invitation, confirm, reset;
+  MCP `resource_metadata`/`resource` and the API-token `.mcp.json` snippet) is built by `IPublicUrlBuilder`
+  (`WebWayCMS.Core/Hosting`) on `PublicUrl:BaseUrl` (`PublicUrlOptions`), never the client-chosen `Host` header (a
+  forged `Host` on ForgotPassword would otherwise mail a valid reset token on an attacker's link). Required
+  outside Development (`ValidateOnStart`); in Development an unset value falls back to the request. Identity pages
+  pass `Url.Page(...)` to `AbsoluteFromRequestPath`. The TestHost compose sets it per host.
+- **No conventional route:** `MapCmsEndpoints` maps no `{controller}/{action}` route, so page controllers (no
+  attribute routes) are reachable only through CMS routes (the transformer's published/visibility/preview checks).
+- **Account guards outside user management:** `Manage/DeletePersonalData` re-checks the password with
+  `CheckPasswordSignInAsync(lockoutOnFailure: true)` and refuses the last active Admin
+  (`IUserAdminService.CanSelfDeleteAsync`). The `AdminUser:*` seed only **creates** the first admin (with the
+  Admin role); an existing account is never re-granted Admin, and a boot that finds it warns to remove the password.
 - **Data Protection keys live in the database** (both modes, `CmsDataProtectionRegistration`):
   `PersistKeysToDbContext<CmsDbContext>` (`DataProtectionKeys`, `CmsDbContext : IDataProtectionKeyContext`) under
   `DataProtection:ApplicationName` (default `WebWayCMS`; `PersistToDatabase=false` leaves the framework default), so

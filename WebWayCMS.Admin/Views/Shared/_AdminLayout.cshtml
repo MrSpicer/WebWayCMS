@@ -22,7 +22,8 @@
 
 	@if (IsSectionDefined("CKEditor"))
 	{
-		<link rel="stylesheet" href="https://cdn.ckeditor.com/ckeditor5/46.1.1/ckeditor5.css" />
+		@* Subresource Integrity: a CDN-side change to the pinned release fails closed. Upgrading CKEditor means new hashes here and CspPolicyBuilder.CkEditorScriptSource. *@
+		<link rel="stylesheet" href="https://cdn.ckeditor.com/ckeditor5/46.1.1/ckeditor5.css" integrity="sha384-zOIjplPt4xZSzE/zYwuxyHVCdujCBkow625DQPxKbKJGeTF/rsxF2cmkNFpsaVFL" crossorigin="anonymous" />
 	}
 
 	@await RenderSectionAsync("Styles", required: false)
@@ -74,7 +75,7 @@
 
 	@if (IsSectionDefined("CKEditor"))
 	{
-		<script src="https://cdn.ckeditor.com/ckeditor5/46.1.1/ckeditor5.umd.js"></script>
+		<script src="https://cdn.ckeditor.com/ckeditor5/46.1.1/ckeditor5.umd.js" integrity="sha384-SBi/ZXWmXy5W6pZRjWVRs4DxodGIezh37tuAyha/B7Kxmn956vHPbBB/LCDStfO5" crossorigin="anonymous"></script>
 	}
 	<script src="~/_content/WebWayCMS.Admin/js/admin.js" asp-append-version="true"></script>
 	<script src="~/_content/WebWayCMS.Admin/js/form-components.js" asp-append-version="true"></script>

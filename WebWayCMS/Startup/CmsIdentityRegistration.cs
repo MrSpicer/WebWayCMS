@@ -12,10 +12,12 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Services.Users;
+using WebWayCMS.Hosting;
 using WebWayCMS.Identity;
 using WebWayCMS.Users;
 
@@ -88,6 +90,15 @@ internal static class CmsIdentityRegistration
     private static void ConfigureUserManagement(IServiceCollection services, IConfiguration configuration)
     {
         services.AddHttpContextAccessor();
+
+        // The public base URL every out-of-band link (account emails, MCP metadata) is built on, never the
+        // client-chosen Host header. Required outside Development.
+        services.AddOptions<PublicUrlOptions>()
+            .Bind(configuration.GetSection(PublicUrlOptions.SectionName))
+            .Validate<IHostEnvironment>((o, env) => o.IsValid(env.IsDevelopment()), PublicUrlOptions.ValidationMessage)
+            .ValidateOnStart();
+        services.AddScoped<IPublicUrlBuilder, PublicUrlBuilder>();
+
         services.AddScoped<IUserAdminService, UserAdminService>();
         // The invitation-acceptance logic behind the AcceptInvitation page (both modes; a rendering-only
         // host still serves the page, it just has no one inviting).
@@ -124,6 +135,7 @@ internal static class CmsIdentityRegistration
                 options.ClientId = google.ClientId;
                 options.ClientSecret = google.ClientSecret;
             });
+            AllowFormRedirectTo(services, "https://accounts.google.com");
         }
 
         if (!string.IsNullOrEmpty(microsoft.ClientId) && !string.IsNullOrEmpty(microsoft.ClientSecret))
@@ -133,6 +145,7 @@ internal static class CmsIdentityRegistration
                 options.ClientId = microsoft.ClientId;
                 options.ClientSecret = microsoft.ClientSecret;
             });
+            AllowFormRedirectTo(services, "https://login.microsoftonline.com");
         }
 
         if (!string.IsNullOrEmpty(github.ClientId) && !string.IsNullOrEmpty(github.ClientSecret))
@@ -142,8 +155,16 @@ internal static class CmsIdentityRegistration
                 options.ClientId = github.ClientId;
                 options.ClientSecret = github.ClientSecret;
             });
+            AllowFormRedirectTo(services, "https://github.com");
         }
     }
+
+    /// <summary>
+    /// The CSP's <c>form-action</c> must admit a configured provider: its sign-in form posts to the site, which
+    /// redirects the browser to the provider, and browsers check that redirect against <c>form-action</c>.
+    /// </summary>
+    private static void AllowFormRedirectTo(IServiceCollection services, string origin) =>
+        services.PostConfigure<CspOptions>(csp => csp.FormActionSources.Add(origin));
 
     private static void ConfigureEmailSender(IServiceCollection services, IConfiguration configuration)
     {

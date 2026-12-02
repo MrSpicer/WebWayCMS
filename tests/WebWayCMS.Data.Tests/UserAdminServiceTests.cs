@@ -756,6 +756,26 @@ public class UserAdminServiceTests
     }
 
     [Test]
+    public async Task CanSelfDeleteAsync_RefusesOnlyTheLastActiveAdmin()
+    {
+        var member = await CreateUserAsync("member@example.com", UserProfileRules.DefaultRole);
+
+        var lone = await _service.CanSelfDeleteAsync(_actorId);
+        var plainUser = await _service.CanSelfDeleteAsync(member.Id);
+        var missing = await _service.CanSelfDeleteAsync("missing");
+        await CreateUserAsync("second-admin@example.com", UserProfileRules.AdminRole);
+        var withAnotherAdmin = await _service.CanSelfDeleteAsync(_actorId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(lone, Is.EqualTo(UserAdminResult.Fail(UserManagementGuards.LastAdminMessage)));
+            Assert.That(plainUser, Is.EqualTo(UserAdminResult.Ok(member.Id)));
+            Assert.That(missing.Success, Is.False);
+            Assert.That(withAnotherAdmin, Is.EqualTo(UserAdminResult.Ok(_actorId)));
+        });
+    }
+
+    [Test]
     public async Task SoftDeleteAsync_UserWithProfile_KeepsProfileFields()
     {
         var user = await CreateUserAsync("keep@example.com");

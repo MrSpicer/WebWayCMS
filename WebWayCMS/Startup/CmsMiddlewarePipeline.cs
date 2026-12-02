@@ -97,11 +97,10 @@ internal static class CmsMiddlewarePipeline
 
         app.MapControllers();
 
+        // Page controllers (no attribute routes) are reached only through the CMS route table. There is no
+        // conventional {controller}/{action} route: it would expose every page controller directly, outside the
+        // transformer's published/visibility/preview checks.
         app.MapDynamicControllerRoute<CMSRouteTransformer>("{**slug}");
-
-        app.MapControllerRoute(
-            name: "default",
-            pattern: "{controller=Home}/{action=Index}/{id?}");
 
         app.MapPasskeyEndpoints();
     }

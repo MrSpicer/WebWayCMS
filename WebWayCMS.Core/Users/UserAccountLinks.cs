@@ -1,21 +1,20 @@
-using Microsoft.AspNetCore.Http;
+using WebWayCMS.Hosting;
 
 namespace WebWayCMS.Users;
 
 /// <summary>
-/// Builds the links from the current request's scheme, host and path base, the same origin the scaffolded
-/// Register / ForgotPassword pages put in their emails. Every caller (an admin form post, an MCP call) is an
-/// HTTP request.
+/// Builds the links on the configured public base URL (<see cref="IPublicUrlBuilder"/>), the same origin the
+/// Register / ForgotPassword pages put in their emails — never the request's <c>Host</c> header.
 /// </summary>
 public sealed class UserAccountLinks : IUserAccountLinks
 {
     internal const string AccountPath = "/Identity/Account/";
 
-    private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly IPublicUrlBuilder _urls;
 
-    public UserAccountLinks(IHttpContextAccessor httpContextAccessor)
+    public UserAccountLinks(IPublicUrlBuilder urls)
     {
-        _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
+        _urls = urls ?? throw new ArgumentNullException(nameof(urls));
     }
 
     public string ConfirmEmail(string userId, string code) =>
@@ -29,9 +28,7 @@ public sealed class UserAccountLinks : IUserAccountLinks
 
     private string Build(string page, params (string Name, string Value)[] query)
     {
-        var request = _httpContextAccessor.HttpContext?.Request
-            ?? throw new InvalidOperationException("Account links can only be built during an HTTP request.");
         var queryString = string.Join("&", query.Select(q => $"{q.Name}={Uri.EscapeDataString(q.Value)}"));
-        return $"{request.Scheme}://{request.Host}{request.PathBase}{AccountPath}{page}?{queryString}";
+        return _urls.Absolute($"{AccountPath}{page}?{queryString}");
     }
 }

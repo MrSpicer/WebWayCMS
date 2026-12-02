@@ -20,6 +20,10 @@ public sealed class ApiTokenService : IApiTokenService
     /// <summary>A use is recorded only when the last one is older than this, so a busy agent doesn't write per call.</summary>
     internal static readonly TimeSpan LastUsedResolution = TimeSpan.FromMinutes(1);
 
+    /// <summary>Why a seed token whose plaintext an Admin revoked is not brought back.</summary>
+    public const string RevokedSeedTokenMessage =
+        "That seed token was revoked and stays revoked. Remove it from configuration or configure a new token.";
+
     private readonly CmsDbContext _context;
 
     public ApiTokenService(CmsDbContext context)
@@ -155,14 +159,17 @@ public sealed class ApiTokenService : IApiTokenService
         if (existing != null && existing.UserId != userId)
             return (false, "That seed token is already issued to another user.");
 
-        // Otherwise a live token of that name wins over revoked ones, which the unique index lets share the name.
+        // A revocation is final: a boot never revives a token an Admin revoked. Configure a new token instead.
+        if (existing?.RevokedUtc != null)
+            return (false, RevokedSeedTokenMessage);
+
+        // Otherwise the newest live token of that name is repointed; revoked ones of the name are left alone.
         existing ??= await _context.Set<ApiTokenDTO>()
-            .Where(t => t.UserId == userId && t.Name == name)
-            .OrderBy(t => t.RevokedUtc != null)
-            .ThenByDescending(t => t.CreatedUtc)
+            .Where(t => t.UserId == userId && t.Name == name && t.RevokedUtc == null)
+            .OrderByDescending(t => t.CreatedUtc)
             .FirstOrDefaultAsync(ct);
 
-        if (existing != null && (existing.Name != name || existing.RevokedUtc.HasValue))
+        if (existing != null && existing.Name != name)
         {
             // The row is about to hold the name live: retire any other live token holding it first, in its
             // own save, so the (UserId, Name) unique index never sees both.
@@ -186,13 +193,11 @@ public sealed class ApiTokenService : IApiTokenService
                 CreatedUtc = DateTime.UtcNow,
             });
         }
-        else if (existing.Name != name || existing.TokenHash != hash || existing.RevokedUtc.HasValue
-                 || existing.ExpiresUtc.HasValue)
+        else if (existing.Name != name || existing.TokenHash != hash || existing.ExpiresUtc.HasValue)
         {
             existing.Name = name;
             existing.TokenHash = hash;
             existing.Prefix = DisplayPrefix(plainToken);
-            existing.RevokedUtc = null;
             existing.ExpiresUtc = null;
         }
         else

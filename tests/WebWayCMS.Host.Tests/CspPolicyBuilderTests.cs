@@ -121,4 +121,55 @@ public class CspPolicyBuilderTests
     {
         Assert.That(CspPolicyBuilder.Build(new CspOptions()), Does.Contain("frame-ancestors 'none'"));
     }
+
+    [Test]
+    public void Build_Defaults_PinCKEditorScriptsToTheLoadedRelease()
+    {
+        Assert.That(CspPolicyBuilder.Build(new CspOptions()),
+            Does.Contain("script-src 'self' https://cdn.ckeditor.com/ckeditor5/46.1.1/;"));
+    }
+
+    [Test]
+    public void Build_Defaults_LimitFormsToTheSite()
+    {
+        Assert.That(CspPolicyBuilder.Build(new CspOptions()), Does.EndWith("form-action 'self'"));
+    }
+
+    [Test]
+    public void Build_FormActionSources_AreAppendedOnceEach()
+    {
+        var options = new CspOptions
+        {
+            FormActionSources = { "https://accounts.google.com", " https://github.com ", "HTTPS://ACCOUNTS.GOOGLE.COM", " " },
+        };
+
+        Assert.That(CspPolicyBuilder.Build(options),
+            Does.EndWith("form-action 'self' https://accounts.google.com https://github.com"));
+    }
+
+    [Test]
+    public void Build_HostFormActionDirective_ReplacesTheSources()
+    {
+        var options = new CspOptions
+        {
+            FormActionSources = { "https://accounts.google.com" },
+            Directives = { ["form-action"] = "'self' https://sso.example" },
+        };
+
+        var policy = CspPolicyBuilder.Build(options);
+
+        Assert.That(policy, Does.Contain("form-action 'self' https://sso.example"));
+        Assert.That(policy, Does.Not.Contain("accounts.google.com"));
+    }
+
+    [Test]
+    public void Build_HostAddsADirectiveTheCmsLacks_AppendsItLast()
+    {
+        var options = new CspOptions
+        {
+            Directives = { ["report-uri"] = "/csp-report" },
+        };
+
+        Assert.That(CspPolicyBuilder.Build(options), Does.EndWith("form-action 'self'; report-uri /csp-report"));
+    }
 }

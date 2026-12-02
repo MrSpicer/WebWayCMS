@@ -93,8 +93,13 @@ effect on the next call. Admins see and revoke every user's tokens at `/wadmin/a
   (`McpTokenSeeder`, after the admin user is seeded): only in the Development environment, or when
   `Mcp:AllowSeedTokensOutsideDevelopment` is set (logged as a warning), because the plaintext lives in
   configuration. The TestHost compose uses the opt-in. An entry is matched first by its plaintext (so renaming
-  a seed entry renames its token instead of inserting a duplicate hash), then by name; another live token
-  holding the name is revoked, and a plaintext already issued to a different user is refused.
+  a seed entry renames its token instead of inserting a duplicate hash), then by the newest live token of that
+  name; another live token holding the name is revoked, and a plaintext already issued to a different user is
+  refused. **A revocation is final:** a plaintext an Admin revoked is never revived by a boot (logged as a
+  warning); configure a new token instead.
+- **Public URLs.** The `WWW-Authenticate` `resource_metadata` URL, the protected-resource document's `resource`
+  and the Manage page's `.mcp.json` snippet are built on `PublicUrl:BaseUrl` (`IPublicUrlBuilder`), never the
+  request's `Host` header.
 - **Admin mode only.** `MapWebWayCmsMcp()` is called from `ConfigureAdminPipeline`, never from the rendering
   pipeline, and the token service is registered in admin mode only (the Manage page 404s and its nav link hides
   on a rendering-only host). See [Area 11](11-deployment-modes.md).

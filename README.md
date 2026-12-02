@@ -107,6 +107,16 @@ and is linked as a git submodule:
 git submodule update --init --recursive
 ```
 
+### Public base URL (required in production)
+
+Account emails (invitations, email confirmation, password reset) carry absolute links. They are built on
+`PublicUrl:BaseUrl`, never on the request's `Host` header, which a client could forge to send a valid reset
+token to someone else's site. Outside the Development environment startup fails until it is set:
+
+```json
+"PublicUrl": { "BaseUrl": "https://www.example.com" }
+```
+
 ### Content-Security-Policy configuration
 
 The CMS emits a `Content-Security-Policy` header with secure defaults that keep the admin UI working
@@ -118,7 +128,7 @@ CMS code. Directives you don't list keep the CMS default; set one to an empty st
   "Enabled": true,        // set false to disable the header entirely
   "ReportOnly": false,    // true emits Content-Security-Policy-Report-Only (monitor without enforcing)
   "Directives": {
-    "script-src": "'self' https://cdn.ckeditor.com https://my-cdn.example",
+    "script-src": "'self' https://cdn.ckeditor.com/ckeditor5/46.1.1/ https://my-cdn.example",
     "img-src": "'self' data: https://my-cdn.example"
   }
 }

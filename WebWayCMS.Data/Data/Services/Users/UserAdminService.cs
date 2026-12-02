@@ -507,6 +507,18 @@ public sealed class UserAdminService : IUserAdminService
         return UserAdminResult.Ok(user.Id);
     }
 
+    public async Task<UserAdminResult> CanSelfDeleteAsync(string userId, CancellationToken ct = default)
+    {
+        var user = await FindUserAsync(userId);
+        if (user == null)
+            return UserAdminResult.Fail(NotFoundMessage);
+
+        var profile = await ProfileAsync(user.Id, ct);
+        return await LastActiveAdminAsync(user, profile, ct) is { } guard
+            ? UserAdminResult.Fail(guard)
+            : UserAdminResult.Ok(user.Id);
+    }
+
     // ----- roles -----------------------------------------------------------------------------------------------
 
     public async Task<UserAdminResult> CreateRoleAsync(string name, string actorId, CancellationToken ct = default)

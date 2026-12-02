@@ -11,6 +11,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
 
+using WebWayCMS.Data.Services.Users;
+
 namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
 {
     public class DeletePersonalDataModel : PageModel
@@ -18,15 +20,18 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
         private readonly UserManager<IdentityUser> _userManager;
         private readonly SignInManager<IdentityUser> _signInManager;
         private readonly ILogger<DeletePersonalDataModel> _logger;
+        private readonly IUserAdminService _userAdmin;
 
         public DeletePersonalDataModel(
             UserManager<IdentityUser> userManager,
             SignInManager<IdentityUser> signInManager,
-            ILogger<DeletePersonalDataModel> logger)
+            ILogger<DeletePersonalDataModel> logger,
+            IUserAdminService userAdmin)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _logger = logger;
+            _userAdmin = userAdmin ?? throw new ArgumentNullException(nameof(userAdmin));
         }
 
         /// <summary>
@@ -80,11 +85,23 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
             RequirePassword = await _userManager.HasPasswordAsync(user);
             if (RequirePassword)
             {
-                if (!await _userManager.CheckPasswordAsync(user, Input.Password))
+                // Counts toward lockout, like every other password re-entry: a stolen session can't guess forever.
+                var check = await _signInManager.CheckPasswordSignInAsync(user, Input.Password, lockoutOnFailure: true);
+                if (!check.Succeeded)
                 {
-                    ModelState.AddModelError(string.Empty, "Incorrect password.");
+                    ModelState.AddModelError(string.Empty, check.IsLockedOut
+                        ? "Too many failed attempts. Try again later."
+                        : "Incorrect password.");
                     return Page();
                 }
+            }
+
+            // Never leave the site without an active Admin (the same guard as an admin delete).
+            var allowed = await _userAdmin.CanSelfDeleteAsync(user.Id);
+            if (!allowed.Success)
+            {
+                ModelState.AddModelError(string.Empty, allowed.ErrorMessage);
+                return Page();
             }
 
             var result = await _userManager.DeleteAsync(user);

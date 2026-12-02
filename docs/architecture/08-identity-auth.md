@@ -121,6 +121,16 @@ same whether or not the account exists); the user retries with Resend / Forgot p
 Both pages treat a **soft-deleted** user as absent (`IUserAdminService.IsDeletedAsync`): the same answer, no
 email.
 
+**Link origin (`PublicUrl:BaseUrl`):** every link an account email carries (invitation, confirm email, password
+reset — from the `Register`, `ExternalLogin`, `ForgotPassword` and `ResendEmailConfirmation` pages and from
+`UserAccountLinks` for admin/MCP-sent mail) is built by `IPublicUrlBuilder` (`WebWayCMS.Core/Hosting`) on the
+configured `PublicUrl:BaseUrl`, never on the request's `Host` header. The `Host` header is chosen by the client:
+built from it, an anonymous `POST ForgotPassword` with `Host: attacker.example` would mail the victim a valid
+reset token on a link to the attacker's site. `PublicUrlOptions` requires the setting outside Development
+(`ValidateOnStart`; an absolute http(s) URL, optional base path, no query/fragment/user info); in Development an
+unset value falls back to the request's origin. The pages pass `Url.Page(...)` (relative, with `PathBase`) to
+`AbsoluteFromRequestPath`, which swaps the `PathBase` for the base URL.
+
 **Integration host:** `WebWayCMS.TestHost`'s compose stack runs an smtp4dev mail catcher (UI + REST API
 on `http://localhost:45852`) and points `Smtp:*` at it; the Playwright `account.write.spec.ts` walks
 register → confirm → login, unconfirmed login, resend confirmation, and forgot → reset password by
@@ -134,8 +144,12 @@ reading the mail through the smtp4dev API.
 
 1. Creates roles `Admin`, `Editor`, `User` if they do not exist
 2. Reads `AdminUser:Email` and `AdminUser:Password` from configuration (user-secrets in development)
-3. Creates the admin user with `EmailConfirmed = true` if the email is not already registered
-4. Adds the admin user to the `Admin` role if not already assigned
+3. Creates the admin user with `EmailConfirmed = true` and adds it to the `Admin` role, **only when the
+   email is not already registered**
+
+An existing account is never touched: removing its Admin role, or deleting it, is not undone at the next
+restart, so the configuration entry can't serve as a standing way back into Admin. A boot that finds the
+account logs a warning that `AdminUser:Password` is still configured and should be removed.
 
 **Required secrets:**
 ```
@@ -494,7 +508,9 @@ and it 404s (its `_ManageNav` link hidden) on a rendering-only host, where `IApi
 A new token's plaintext is rendered straight from the create POST (never through TempData) with copy buttons
 (`wwwroot/js/api-tokens.js`) and a ready-to-paste `.mcp.json`. Tokens live in the `ApiTokens` table (hash only,
 FK to `AspNetUsers` with cascade delete). The token itself authenticates through the `McpToken` scheme, which
-only the `/mcp` endpoint uses; see [Area 12](12-mcp-server.md).
+only the `/mcp` endpoint uses; see [Area 12](12-mcp-server.md). A token stops working while its user is locked
+out or has an unconfirmed email (the same rule as a cookie sign-in), so an admin email change suspends it until
+the new address is confirmed.
 
 ---
 
@@ -584,3 +600,13 @@ context so a later save in the same request doesn't retry it.
 `[PersonalData]`-tagged properties, appends the user's external login provider keys and authenticator
 key, serializes the result to JSON, and returns it as a file download (`Content-Disposition:
 attachment; filename=PersonalData.json`).
+
+## 14. Deleting Your Own Account
+
+`Manage/DeletePersonalData` hard-deletes the signed-in user (`UserManager.DeleteAsync`; profile, roles, logins,
+passkeys and API tokens cascade). Two guards apply before the delete:
+
+- The password re-entry goes through `SignInManager.CheckPasswordSignInAsync(..., lockoutOnFailure: true)`, so
+  failed attempts count toward the account lockout like any other password check.
+- `IUserAdminService.CanSelfDeleteAsync` refuses when the user is the last **active** Admin
+  (`UserManagementGuards.LastAdminMessage`), the same rule an admin delete, lock or role change follows.

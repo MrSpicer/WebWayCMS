@@ -130,8 +130,14 @@ rather than an assembly boundary.
 
 - `ConnectionStrings:DefaultConnection` — PostgreSQL connection (**required**;
   `AddWebWayCmsRendering` throws at startup if it is missing).
-- `AdminUser:Email` / `AdminUser:Password` — seeded on first run into the `Admin`
-  role. Password must satisfy the Identity policy (≥12 chars, upper/lower/digit/symbol).
+- `AdminUser:Email` / `AdminUser:Password` — the first admin, created on first run in the `Admin`
+  role. Password must satisfy the Identity policy (≥12 chars, upper/lower/digit/symbol). Only
+  creation uses it: an existing account is left as it is (a removed Admin role stays removed), and a boot
+  that finds the account logs a warning to remove the password from configuration.
+- `PublicUrl:BaseUrl` — the site's public address (e.g. `https://www.example.com`), which every emailed
+  account link (invitation, confirm email, password reset) and the MCP metadata URL are built on, never the
+  request's `Host` header. **Required outside Development** (startup fails without it); in Development
+  an unset value falls back to the request's origin.
 - `CKEditor:LicenseKey` — for the admin rich-text editor. Empty ⇒ evaluation mode.
 - `Csp` — tunes the Content-Security-Policy header. Directives you don't list keep
   the CMS default; set one to an empty string to drop it. See

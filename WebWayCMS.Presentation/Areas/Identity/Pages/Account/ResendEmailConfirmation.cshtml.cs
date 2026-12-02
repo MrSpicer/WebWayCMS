@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 
 using WebWayCMS.Data.Services.Users;
+using WebWayCMS.Hosting;
 using WebWayCMS.Identity;
 
 namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
@@ -30,16 +31,18 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
     public class ResendEmailConfirmationModel : PageModel
     {
         private readonly UserManager<IdentityUser> _userManager;
+        private readonly IPublicUrlBuilder _publicUrls;
         private readonly IEmailSender _emailSender;
         private readonly ILogger<ResendEmailConfirmationModel> _logger;
         private readonly IUserAdminService _userAdmin;
 
-        public ResendEmailConfirmationModel(UserManager<IdentityUser> userManager, IEmailSender emailSender, ILogger<ResendEmailConfirmationModel> logger, IUserAdminService userAdmin)
+        public ResendEmailConfirmationModel(UserManager<IdentityUser> userManager, IEmailSender emailSender, ILogger<ResendEmailConfirmationModel> logger, IUserAdminService userAdmin, IPublicUrlBuilder publicUrls)
         {
             _userManager = userManager;
             _emailSender = emailSender;
             _logger = logger;
             _userAdmin = userAdmin;
+            _publicUrls = publicUrls ?? throw new ArgumentNullException(nameof(publicUrls));
         }
 
         /// <summary>
@@ -86,11 +89,10 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             var userId = await _userManager.GetUserIdAsync(user);
             var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
             code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-            var callbackUrl = Url.Page(
+            var callbackUrl = _publicUrls.AbsoluteFromRequestPath(Url.Page(
                 "/Account/ConfirmEmail",
                 pageHandler: null,
-                values: new { userId = userId, code = code },
-                protocol: Request.Scheme);
+                values: new { userId = userId, code = code })!);
             await _emailSender.TrySendEmailAsync(
                 Input.Email,
                 "Confirm your email",

@@ -54,25 +54,30 @@ internal static class CmsIdentitySeeder
                 return app;
             }
 
+            // The configured admin is created once. Only the account this boot created gets the Admin role: an
+            // existing one is left as the admins have made it, so removing its Admin role (or deleting it) is not
+            // undone at the next restart — otherwise the config entry would be a standing way back into Admin.
             var admin = userManager.FindByEmailAsync(adminEmail).GetAwaiter().GetResult();
-            if (admin == null)
+            if (admin != null)
             {
-                admin = new IdentityUser { UserName = adminEmail, Email = adminEmail, EmailConfirmed = true };
-                var cr = userManager.CreateAsync(admin, adminPassword).GetAwaiter().GetResult();
-                if (!cr.Succeeded)
-                {
-                    logger.Warning("Failed to create admin user {Email}: {Errors}", adminEmail, string.Join(", ", cr.Errors.Select(e => e.Description)));
-                }
+                logger.Warning(
+                    "AdminUser:Password is still configured but the admin user {Email} already exists. It is used only to create the first admin; remove it from configuration.",
+                    adminEmail);
+                return app;
             }
 
-            var inRole = userManager.IsInRoleAsync(admin, UserProfileRules.AdminRole).GetAwaiter().GetResult();
-            if (!inRole)
+            admin = new IdentityUser { UserName = adminEmail, Email = adminEmail, EmailConfirmed = true };
+            var cr = userManager.CreateAsync(admin, adminPassword).GetAwaiter().GetResult();
+            if (!cr.Succeeded)
             {
-                var ar = userManager.AddToRoleAsync(admin, UserProfileRules.AdminRole).GetAwaiter().GetResult();
-                if (!ar.Succeeded)
-                {
-                    logger.Warning("Failed to add admin user {Email} to Admin role: {Errors}", adminEmail, string.Join(", ", ar.Errors.Select(e => e.Description)));
-                }
+                logger.Warning("Failed to create admin user {Email}: {Errors}", adminEmail, string.Join(", ", cr.Errors.Select(e => e.Description)));
+                return app;
+            }
+
+            var ar = userManager.AddToRoleAsync(admin, UserProfileRules.AdminRole).GetAwaiter().GetResult();
+            if (!ar.Succeeded)
+            {
+                logger.Warning("Failed to add admin user {Email} to Admin role: {Errors}", adminEmail, string.Join(", ", ar.Errors.Select(e => e.Description)));
             }
         }
         catch (Exception ex)

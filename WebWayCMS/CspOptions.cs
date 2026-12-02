@@ -26,4 +26,12 @@ public sealed class CspOptions
     /// lists.
     /// </summary>
     public Dictionary<string, string> Directives { get; set; } = new();
+
+    /// <summary>
+    /// Sources added to the default <c>form-action 'self'</c>. The CMS adds the sign-in origin of every configured
+    /// external login provider (a Login form posts to the site, which redirects the browser to the provider, and
+    /// browsers check that redirect against <c>form-action</c>); a host may add more. A <c>form-action</c> entry in
+    /// <see cref="Directives"/> replaces the whole directive, these included.
+    /// </summary>
+    public List<string> FormActionSources { get; set; } = new();
 }

@@ -149,7 +149,7 @@ app.Run();
 
 **Step 1** must happen before step 2 so Web-project DI registrations can be overridden or extended by the CMS.
 
-Route registration lives inside `UseWebWayCms()` (specifically its `MapCmsEndpoints` step), so the Web project never maps the dynamic CMS route or the conventional fallback itself — it just calls `UseWebWayCms()`. The dynamic catch-all `{**slug}` matches everything not already claimed by an attribute-routed controller; if `CMSRouteTransformer` returns `null!`, routing falls through to the conventional `{controller=Home}/{action=Index}/{id?}` route. See [07-cms-bootstrap](07-cms-bootstrap.md) for the registration details and ordering.
+Route registration lives inside `UseWebWayCms()` (specifically its `MapCmsEndpoints` step), so the Web project never maps the dynamic CMS route itself — it just calls `UseWebWayCms()`. The dynamic catch-all `{**slug}` matches everything not already claimed by an attribute-routed controller; if `CMSRouteTransformer` returns `null!`, the request is a 404. There is no conventional `{controller}/{action}` route, so a host's page controllers are reachable only through CMS routes. See [07-cms-bootstrap](07-cms-bootstrap.md) for the registration details and ordering.
 
 A host that should render published content but never serve the admin UI calls
 `AddWebWayCmsRendering` / `UseWebWayCmsRendering` instead — see [Area 11](11-deployment-modes.md).

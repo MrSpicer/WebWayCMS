@@ -390,12 +390,13 @@ sealed configuration class in `WebWayCMS.Data/Data/EntityConfiguration/`:
 | `ContentSeedRecordDTOEntityConfiguration` | `ContentSeedRecords` |
 | `CacheGenerationDTOEntityConfiguration` | `CacheGenerations` |
 
-Migrations live in `WebWayCMS.Data/Migrations/`; `./scripts/RebuildEFMigrations.sh` wipes and
-regenerates a single `InitialCreate` (destructive, not additive). Because the schema is kept as one
-regenerated `InitialCreate`, a regenerated migration carries a **new timestamp** — any database that
-already applied the previous `InitialCreate` holds a stale `__EFMigrationsHistory` row and must be
-rebuilt (or its history row updated by hand) before `Database.Migrate()` can run again; the rebuild
-script is the supported path.
+Migrations live in `WebWayCMS.Data/Migrations/`, starting from `InitialCreate`. Production databases
+exist, so **every schema change is a new, additive migration** (`dotnet ef migrations add <Name> -p
+WebWayCMS.Data/WebWayCMS.Data.csproj -s WebWayCMS.Data/WebWayCMS.Data.csproj -c CmsDbContext -o Migrations`)
+that preserves existing data, and each one bumps `<Version>` in `Directory.Build.props` by 0.0.1. Existing
+migrations are never edited or regenerated: `./scripts/RebuildEFMigrations.sh` (wipes and regenerates a single
+`InitialCreate`) produces a history a deployed database cannot apply, so it is only for throwaway
+development databases.
 
 ---
 
@@ -610,7 +611,7 @@ admin child CRUD, MCP).
    `AddWebWayCms(config, cms => cms.AddApplicationAssembly(assembly))` — no CMS source edit. See
    [14-host-extensibility](14-host-extensibility.md).
 
-3. **Add a migration** (or run `./scripts/RebuildEFMigrations.sh` to regenerate).
+3. **Add a migration** (additive, never a regenerated `InitialCreate`) and bump the version by 0.0.1.
 
 4. **Register the store in DI** (`CmsRenderingRegistration.AddContentServices`):
    ```csharp
