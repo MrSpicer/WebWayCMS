@@ -29,6 +29,7 @@
         })
             .then(function (html) {
                 configFields.innerHTML = html;
+                window.WebWayAdmin.initRichTextEditors(configFields);
                 configArea.classList.remove('is-hidden');
                 var heading = document.getElementById('configurationHeading');
                 if (heading) {

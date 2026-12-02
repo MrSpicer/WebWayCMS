@@ -130,6 +130,13 @@ public class CspPolicyBuilderTests
     }
 
     [Test]
+    public void Build_Defaults_AllowCKEditorLicenseValidation()
+    {
+        Assert.That(CspPolicyBuilder.Build(new CspOptions()),
+            Does.Contain("connect-src 'self' https://proxy-event.ckeditor.com;"));
+    }
+
+    [Test]
     public void Build_Defaults_LimitFormsToTheSite()
     {
         Assert.That(CspPolicyBuilder.Build(new CspOptions()), Does.EndWith("form-action 'self'"));

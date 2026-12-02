@@ -241,6 +241,7 @@ function initContentZones() {
                     fallbackError: 'Failed to load form'
                 });
                 dynamicProperties.innerHTML = html;
+                window.WebWayAdmin.initRichTextEditors(dynamicProperties);
                 dynamicContainer.style.display = 'block';
 
                 // Mode-based field visibility (Article widget specific) – run synchronously

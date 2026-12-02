@@ -288,18 +288,63 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // ── CKEditor (rich text editor) ────────────────────────────
-// Loaded on every admin page; the CKEditor CDN script is only present when a
-// view defines the "CKEditor" section, so guard on the CKEDITOR global.
-function initRichTextEditor() {
+// _AdminLayout loads the CKEditor CDN bundle on every admin page. Every textarea.rich-text-editor
+// becomes an editor: the page's on load, and a form inserted later (page config fields, the zone
+// editor's widget form) when its script calls WebWayAdmin.initRichTextEditors(container).
+// Each editor writes its HTML back to its textarea on every change and fires a bubbling `input`
+// event, so code that reads the textarea (a form post, serializeDataProps) always sees the
+// current content.
+const richTextEditors = new Map(); // textarea → Promise<editor>
+let richTextLicenseWarned = false;
+
+function richTextLicenseKey() {
+	// License key injected server-side via the ckeditor-license-key meta tag (see _AdminLayout).
+	// window.__APP_CONFIG__ is still honored if a host chooses to set it.
+	return (window.__APP_CONFIG__ && window.__APP_CONFIG__.ckEditorLicenseKey)
+		|| (document.querySelector('meta[name="ckeditor-license-key"]')?.content)
+		|| '';
+}
+
+function initRichTextEditors(root) {
 	if (typeof CKEDITOR === 'undefined') {
-		return; // CKEditor CDN not loaded on this page.
+		return; // CKEditor CDN failed to load.
 	}
 
-	const editorElement = document.querySelector('.rich-text-editor');
-	if (!editorElement) {
-		return; // No editor on this page.
+	// Editors whose textarea was replaced (a re-rendered config form) are destroyed.
+	richTextEditors.forEach((pending, element) => {
+		if (!element.isConnected) {
+			richTextEditors.delete(element);
+			pending.then(editor => editor.destroy()).catch(() => { });
+		}
+	});
+
+	const elements = Array.from((root || document).querySelectorAll('textarea.rich-text-editor'))
+		.filter(element => !richTextEditors.has(element));
+	if (elements.length === 0) {
+		return;
 	}
 
+	// The CDN build has no evaluation mode: without a key create() throws license-key-missing.
+	const licenseKey = richTextLicenseKey();
+	if (!licenseKey) {
+		if (!richTextLicenseWarned) {
+			richTextLicenseWarned = true;
+			console.warn('CKEditor license key not configured (CKEditor:LicenseKey); rich-text fields stay plain textareas.');
+		}
+		return;
+	}
+
+	elements.forEach(element => {
+		const pending = createRichTextEditor(element, licenseKey);
+		richTextEditors.set(element, pending);
+		pending.catch(error => {
+			richTextEditors.delete(element);
+			console.error('CKEditor failed to start:', error);
+		});
+	});
+}
+
+function createRichTextEditor(editorElement, licenseKey) {
 	const {
 		ClassicEditor,
 		Essentials,
@@ -333,20 +378,9 @@ function initRichTextEditor() {
 		GeneralHtmlSupport
 	} = CKEDITOR;
 
-	// License key injected server-side via the ckeditor-license-key meta tag (see _AdminLayout).
-	// window.__APP_CONFIG__ is still honored if a host chooses to set it.
-	const ckLicenseKey = (window.__APP_CONFIG__ && window.__APP_CONFIG__.ckEditorLicenseKey)
-		|| (document.querySelector('meta[name="ckeditor-license-key"]')?.content)
-		|| '';
-
-	if (!ckLicenseKey) {
-		console.warn('CKEditor license key not configured. Proceeding without it.');
-		return;
-	}
-
-	ClassicEditor
+	return ClassicEditor
 		.create(editorElement, {
-			licenseKey: ckLicenseKey,
+			licenseKey: licenseKey,
 			plugins: [
 				Essentials, Bold, Italic, Underline, Strikethrough, Code, BlockQuote,
 				Heading, Link, List, Indent, IndentBlock, Paragraph,
@@ -383,14 +417,13 @@ function initRichTextEditor() {
 			}
 		})
 		.then(editor => {
-			const form = editorElement.closest('form');
-			if (form) {
-				form.addEventListener('submit', () => {
-					editor.updateSourceElement();
-				});
-			}
-		})
-		.catch(error => console.log(error));
+			editor.model.document.on('change:data', () => {
+				editor.updateSourceElement();
+				editorElement.dispatchEvent(new Event('input', { bubbles: true }));
+			});
+			return editor;
+		});
 }
 
-window.WebWayAdmin.ready(initRichTextEditor);
+window.WebWayAdmin.initRichTextEditors = initRichTextEditors;
+window.WebWayAdmin.ready(() => initRichTextEditors(document));

@@ -3,7 +3,8 @@
 # Runs the Integration-Host example end-to-end as a scriptable smoke test:
 #   1. builds and starts the self-contained docker compose stack (web + rendering +
 #      postgres). All config is hardcoded (see docker-compose.yml); the only value
-#      taken from the environment is the optional CKEDITOR_LICENSE_KEY. The image
+#      taken from the environment is the optional CKEDITOR_LICENSE_KEY, which falls
+#      back to the TestHost's dotnet user-secret CKEditor:LicenseKey. The image
 #      builds the WebWayCMS libraries from source (project references) — no packing
 #      step is required. The rendering service is a rendering-only host on
 #      http://localhost:45854 sharing the same database (WEBWAYCMS_DEPLOYMENT_MODE=
@@ -60,9 +61,21 @@ fi
 # --- Step 1: bring up the compose stack ---------------------------------------
 # All config is hardcoded in docker-compose.yml (these are the matching values, used
 # only for the success summary below). The CKEditor license key is the one value taken
-# from the environment; export it (empty unless the operator set it) so compose
+# from the environment: CKEDITOR_LICENSE_KEY wins, else the TestHost's user-secret
+# CKEditor:LicenseKey (`dotnet user-secrets set "CKEditor:LicenseKey" "<key>" --project
+# WebWayCMS.TestHost/Integration-Host.csproj`). The compose stack runs as Production, so the
+# app never reads user secrets itself. Exported (empty when neither is set) so compose
 # substitution stays quiet.
+if [[ -z "${CKEDITOR_LICENSE_KEY:-}" ]] && command -v dotnet >/dev/null 2>&1; then
+    CKEDITOR_LICENSE_KEY="$(dotnet user-secrets list --project "$HOST_DIR/Integration-Host.csproj" 2>/dev/null \
+        | sed -n 's/^CKEditor:LicenseKey = //p' || true)"
+fi
 export CKEDITOR_LICENSE_KEY="${CKEDITOR_LICENSE_KEY:-}"
+if [[ -z "$CKEDITOR_LICENSE_KEY" ]]; then
+    echo "==> No CKEditor license key (CKEDITOR_LICENSE_KEY or user-secret CKEditor:LicenseKey); rich text stays a plain textarea."
+else
+    echo "==> CKEditor license key found."
+fi
 
 cd "$HOST_DIR"
 

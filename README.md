@@ -183,7 +183,8 @@ a separate repository linked as a git submodule. It boots the full CMS against a
 Postgres in Docker, referencing the WebWayCMS libraries directly (project references) so the
 image builds the CMS from source — no packing step. Being a throwaway test stack, all config
 is hardcoded (see `WebWayCMS.TestHost/docker-compose.yml`); the only value taken from the
-environment is the optional `CKEDITOR_LICENSE_KEY`. One script runs the whole flow
+environment is the optional `CKEDITOR_LICENSE_KEY` (`StartIntegrationHost.sh` falls back to the
+TestHost's user-secret `CKEditor:LicenseKey`). One script runs the whole flow
 non-interactively and exits with a meaningful return code: it builds and starts the compose
 stack, then polls `http://localhost:45847` until it answers `200`. Every run starts from a clean
 database: any existing stack is torn down together with its Postgres data volume first. Pass

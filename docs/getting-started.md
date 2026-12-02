@@ -138,7 +138,7 @@ rather than an assembly boundary.
   account link (invitation, confirm email, password reset) and the MCP metadata URL are built on, never the
   request's `Host` header. **Required outside Development** (startup fails without it); in Development
   an unset value falls back to the request's origin.
-- `CKEditor:LicenseKey` — for the admin rich-text editor. Empty ⇒ evaluation mode.
+- `CKEditor:LicenseKey` — for the admin rich-text editor. Empty ⇒ no editor (rich-text fields stay plain textareas; the CDN build needs a key).
 - `Csp` — tunes the Content-Security-Policy header. Directives you don't list keep
   the CMS default; set one to an empty string to drop it. See
   [architecture/13-security.md](architecture/13-security.md).

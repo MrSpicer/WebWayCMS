@@ -13,7 +13,8 @@ public static class CspPolicyBuilder
     /// <c>'unsafe-inline'</c> because CKEditor injects styles at runtime and views use inline style
     /// attributes; the CDNs used by the admin layout (CKEditor, Font Awesome; Bulma is served locally)
     /// are permitted for styles/fonts/images. Scripts from the CKEditor CDN are limited to the pinned release
-    /// (<see cref="CkEditorScriptSource"/>), so no other script on that host can run. Forms may post only to the
+    /// (<see cref="CkEditorScriptSource"/>), so no other script on that host can run. Fetches may go to the site and
+    /// CKEditor's license-validation endpoint (<see cref="CkEditorLicenseEndpoint"/>). Forms may post only to the
     /// site (<c>form-action 'self'</c>, plus <see cref="CspOptions.FormActionSources"/>).
     /// </summary>
     private static readonly (string Directive, string Value)[] Defaults =
@@ -23,7 +24,7 @@ public static class CspPolicyBuilder
         ("style-src", "'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.ckeditor.com"),
         ("img-src", "'self' data: https://cdn.ckeditor.com"),
         ("font-src", "'self' https://cdnjs.cloudflare.com"),
-        ("connect-src", "'self'"),
+        ("connect-src", "'self' " + CkEditorLicenseEndpoint),
         ("object-src", "'none'"),
         ("base-uri", "'self'"),
         ("frame-ancestors", "'none'"),
@@ -34,6 +35,12 @@ public static class CspPolicyBuilder
     /// The CKEditor release the admin layout loads (<c>_AdminLayout.cshtml</c>); keep the two in step when upgrading.
     /// </summary>
     public const string CkEditorScriptSource = "https://cdn.ckeditor.com/ckeditor5/46.1.1/";
+
+    /// <summary>
+    /// The endpoint a licensed CKEditor 5 calls to validate its license key and report usage; blocked, the
+    /// editor logs <c>license-key-validation-endpoint-not-reachable</c>.
+    /// </summary>
+    public const string CkEditorLicenseEndpoint = "https://proxy-event.ckeditor.com";
 
     /// <summary>The header name to emit for the given options.</summary>
     public static string HeaderName(CspOptions options) =>

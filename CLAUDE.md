@@ -11,7 +11,7 @@
 - **Add a migration:** `dotnet tool restore && dotnet ef migrations add <Name> -p WebWayCMS.Data/WebWayCMS.Data.csproj -s WebWayCMS.Data/WebWayCMS.Data.csproj -c CmsDbContext -o Migrations`
 - **Run all tests + coverage gate:** `./scripts/RunTests.sh` (or `dotnet test WebWayCMS.sln`)
 - **Run one project's tests:** `dotnet test tests/WebWayCMS.Core.Tests/WebWayCMS.Core.Tests.csproj`
-- **Run integration host end-to-end (dev secrets + docker compose; builds the libraries from source via project references, polls `http://localhost:45847`; tears down any existing stack and its DB volume first, so every start is a fresh database — add `-p`/`--persist` to keep the existing volume):** `./scripts/StartIntegrationHost.sh`
+- **Run integration host end-to-end (dev secrets — the CKEditor key from `CKEDITOR_LICENSE_KEY` or the TestHost user-secret `CKEditor:LicenseKey` — + docker compose; builds the libraries from source via project references, polls `http://localhost:45847`; tears down any existing stack and its DB volume first, so every start is a fresh database — add `-p`/`--persist` to keep the existing volume):** `./scripts/StartIntegrationHost.sh`
 - **Tear down integration host (drops the DB volume; add `-p`/`--persist` to keep it):** `./scripts/TearDownIntegrationhost.sh`
 
 ## Database Migrations (beta: production databases exist)
@@ -757,15 +757,22 @@
 ## CKEditor License
 
 - The admin rich-text editor is CKEditor 5, loaded from `https://cdn.ckeditor.com/ckeditor5/46.1.1/`
-  by `WebWayCMS.Admin/Views/Shared/_AdminLayout.cshtml`. The CDN stylesheet and UMD bundle are only
-  emitted when a view defines the `CKEditor` Razor section, so non-editor admin pages don't pay for it. Both carry
+  by `WebWayCMS.Admin/Views/Shared/_AdminLayout.cshtml`. The CDN stylesheet and UMD bundle are emitted
+  on every admin page, so any rich-text field gets the editor. Both carry
   SRI hashes (`integrity`, `crossorigin="anonymous"`); an upgrade needs new hashes and a new
   `CspPolicyBuilder.CkEditorScriptSource`.
 - **The license key is supplied by the host**, from the `"CKEditor"` config section:
   `CKEditor:LicenseKey`. There is no options class and no DI wiring — `_AdminLayout.cshtml` injects
   `IConfiguration` and emits the value into a `<meta name="ckeditor-license-key">` tag, which
   `WebWayCMS.Admin/wwwroot/js/admin.js` reads client-side (falling back to
-  `window.__APP_CONFIG__.ckEditorLicenseKey`). Empty or missing ⇒ CKEditor evaluation mode.
+  `window.__APP_CONFIG__.ckEditorLicenseKey`). Empty or missing ⇒ no editor: the CDN build has no evaluation mode (`create()` throws
+  `license-key-missing`), so rich-text fields stay plain textareas and `admin.js` warns once.
+- `admin.js` turns **every** `textarea.rich-text-editor` into an editor on load; a script that inserts a
+  form later (`PageUpsert.js` page config fields, the zone editor's widget form in `edit.js`) calls
+  `WebWayAdmin.initRichTextEditors(container)`. Each editor writes its HTML back to the textarea on every change
+  and fires a bubbling `input` event, so form posts and `serializeDataProps` read current content; an editor
+  whose textarea left the DOM is destroyed on the next call. CSP `connect-src` admits
+  `CspPolicyBuilder.CkEditorLicenseEndpoint` (`https://proxy-event.ckeditor.com`) for license validation.
 - The meta tag exists specifically so the key never needs an inline `<script>`, which would force
   `'unsafe-inline'` into the CSP `script-src`.
 - A CKEditor license key is a JWT that ships to the browser regardless, so it is not a server-side
@@ -886,7 +893,7 @@
   Edit only the `Views/**` source — a hand-edit to a `wwwroot` copy is silently reverted by the next build.
   Shared client helpers live on `window.WebWayAdmin` in `wwwroot/js/admin.js` (loaded first by `_AdminLayout`):
   `token()` (the layout's `csrf-token` meta), `request`/`fetchJson`/`fetchText` (antiforgery header, `{ json }`
-  bodies, throw the server's `{ error }`), `ready`, `isEmptyGuid`; `admin.js` also handles every
+  bodies, throw the server's `{ error }`), `ready`, `isEmptyGuid`, `initRichTextEditors(container)`; `admin.js` also handles every
   `form[data-confirm]`. Use them instead of a local token lookup or fetch wrapper. A view-level script that runs
   before the layout's scripts (the zone editor's) loads with `defer`.
 - **Admin screens are built from shared partials** in `WebWayCMS.Admin/Views/Shared` (models are records in

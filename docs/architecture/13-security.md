@@ -144,7 +144,7 @@ is host-configurable through the `"Csp"` section.
 | `style-src` | `'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.ckeditor.com` |
 | `img-src` | `'self' data: https://cdn.ckeditor.com` |
 | `font-src` | `'self' https://cdnjs.cloudflare.com` |
-| `connect-src` | `'self'` |
+| `connect-src` | `'self' https://proxy-event.ckeditor.com` (`CspPolicyBuilder.CkEditorLicenseEndpoint`: CKEditor's license validation) |
 | `object-src` | `'none'` |
 | `base-uri` | `'self'` |
 | `frame-ancestors` | `'none'` |
@@ -254,8 +254,8 @@ sliding unless `AuthCookie:SlidingExpiration` is false; see
 
 ## 8. CKEditor License Key
 
-The admin editor loads CKEditor 5 from `https://cdn.ckeditor.com/ckeditor5/46.1.1/`, and only on
-views that define the `CKEditor` Razor section. Both the stylesheet and the UMD bundle carry Subresource
+The admin editor loads CKEditor 5 from `https://cdn.ckeditor.com/ckeditor5/46.1.1/` on every admin
+page. Both the stylesheet and the UMD bundle carry Subresource
 Integrity hashes (`integrity="sha384-…" crossorigin="anonymous"`; the CDN sends
 `Access-Control-Allow-Origin: *`), so a changed file on the CDN fails closed instead of running in the
 admin. Upgrading CKEditor means new hashes in `_AdminLayout.cshtml` and a new
@@ -269,7 +269,10 @@ class and no DI wiring: `_AdminLayout.cshtml` injects `IConfiguration` and emits
 ```
 
 which `WebWayCMS.Admin/wwwroot/js/admin.js` reads (falling back to
-`window.__APP_CONFIG__.ckEditorLicenseKey`). Empty or missing ⇒ CKEditor evaluation mode.
+`window.__APP_CONFIG__.ckEditorLicenseKey`). Empty or missing ⇒ no editor: the CDN build has no
+evaluation mode (`create()` throws `license-key-missing`), so rich-text fields stay plain textareas.
+A licensed editor validates its key against `https://proxy-event.ckeditor.com`, which the default
+`connect-src` admits (`CspPolicyBuilder.CkEditorLicenseEndpoint`).
 
 The meta tag exists precisely so the key never needs an inline `<script>`, which would force
 `'unsafe-inline'` into `script-src`. A CKEditor license key is a JWT that ships to the browser
