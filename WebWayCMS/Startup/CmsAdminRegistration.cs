@@ -39,6 +39,9 @@ internal static class CmsAdminRegistration
         services.AddScoped<Services.WidgetInheritance.IWidgetAncestry, Services.WidgetInheritance.WidgetAncestry>();
         services.AddScoped<Services.WidgetInheritance.IWidgetInheritOptionsProvider, Services.WidgetInheritance.WidgetInheritOptionsProvider>();
         services.AddScoped<Models.PageHistory.IPageHistoryModel, Models.PageHistory.PageHistoryModel>();
+        // The /wadmin Dashboard: per-type counts and recent changes over every registered content type.
+        services.AddScoped<WebWayCMS.Data.Services.ContentTypes.IContentOverviewService, WebWayCMS.Data.Services.ContentTypes.ContentOverviewService>();
+        services.AddScoped<Models.Dashboard.IDashboardModel, Models.Dashboard.DashboardModel>();
 
         // Replace the rendering-only published read context with the preview-aware one.
         services.AddScoped<WebWayCMS.Data.Services.IContentReadContext, PreviewAwareReadContext>();

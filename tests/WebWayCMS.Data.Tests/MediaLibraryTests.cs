@@ -163,6 +163,22 @@ public class MediaLibraryTests
     }
 
     [Test]
+    public async Task GetSummaryAsync_CountsBlobsAndSumsTheirSizes()
+    {
+        var empty = await _library.GetSummaryAsync();
+        await _library.AddAsync([1, 2], "image/png", "one.png", 1, 1);
+        await _library.AddAsync([3, 4, 5], "image/png", "two.png", 1, 1);
+
+        var summary = await _library.GetSummaryAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(empty, Is.EqualTo(new MediaLibrarySummary(0, 0)));
+            Assert.That(summary, Is.EqualTo(new MediaLibrarySummary(2, 5)));
+        });
+    }
+
+    [Test]
     public async Task DeleteAsync_BlankHash_Fails()
     {
         var result = await _library.DeleteAsync(" ");

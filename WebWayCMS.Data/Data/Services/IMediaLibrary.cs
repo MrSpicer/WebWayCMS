@@ -19,6 +19,9 @@ public interface IMediaLibrary
 
     Task<List<MediaBlobDTO>> ListAsync(int skip = 0, int take = 100, CancellationToken ct = default);
 
+    /// <summary>The number of cataloged blobs and their total size (catalog metadata only, no bytes read).</summary>
+    Task<MediaLibrarySummary> GetSummaryAsync(CancellationToken ct = default);
+
     Task<byte[]?> GetBytesAsync(string hash, CancellationToken ct = default);
 
     /// <summary>Removes a blob and its catalog row. Refused while any image version references it.</summary>

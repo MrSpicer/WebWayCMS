@@ -12,14 +12,10 @@
 
     // The Content dropdown lists every published content type registration with an admin handler (a store-only
     // type has no /wadmin/{key} page), except the types the Advanced dropdown links to, ordered by the
-    // registration's Order, then its plural name.
-    // TODO: temporary — replace with a generic admin navigation mechanism.
-    var advancedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        "widgets", "pagetypes", "contentzones", "contenttypes", "contentzoneitems", "routes"
-    };
+    // registration's Order, then its plural name. The Advanced set is shared with the Dashboard
+    // (AdminNavigationGroups, which carries the "temporary" TODO).
     var contentTypes = names.Values
-        .Where(r => !advancedKeys.Contains(r.ContentTypeKey) && AdminHandlers.GetHandler(r.ContentTypeKey) != null)
+        .Where(r => !AdminNavigationGroups.IsAdvanced(r.ContentTypeKey) && AdminHandlers.GetHandler(r.ContentTypeKey) != null)
         .Select(r => (Key: r.ContentTypeKey, Name: names.PluralDisplayNameOr(r.ContentTypeKey, r.ContentTypeKey), r.Order))
         .OrderBy(t => t.Order)
         .ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase)

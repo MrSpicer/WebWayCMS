@@ -114,7 +114,14 @@
   + `ContentTypeRegistrationNames.DisplayNameOr/PluralDisplayNameOr(key, fallback)`: the admin navbar (its **Content**
   dropdown lists every published registration with an admin handler, minus the Advanced dropdown's types, by `Order` then name),
   children panel heading/"New X", entity picker "New X"/"Edit X" and its JS placeholders (`data-type-name`/
-  `data-type-plural`), MCP `list_content_types`.
+  `data-type-plural`), MCP `list_content_types`, and the `/wadmin` Dashboard.
+- **Dashboard** (`GenericAdminPage/Dashboard.cshtml` → `IDashboardModel`, Core `Models/Dashboard`): a card per
+  `IContentTypeRegistry` type (registration name/`IconClass` (blank → `fas fa-cube`)/`Order`; counts total/live/draft
+  only/changes pending from `IContentOverviewService`, Data `Services/ContentTypes`), split into **Content** (exactly the
+  navbar's Content dropdown) and **System** (the rest, store-only types unlinked). The Advanced set is one list,
+  `AdminNavigationGroups.AdvancedContentTypeKeys` (Core), shared by navbar and Dashboard. Plus recent changes of the
+  Content types, Create New / Manage links (every handler, `IsContentType = false` ones too), and routes / users
+  (`IUserAdminService.ListAsync` totals) / media (`IMediaLibrary.GetSummaryAsync`) summaries.
 
 ## Content Versioning (Node/Version model)
 

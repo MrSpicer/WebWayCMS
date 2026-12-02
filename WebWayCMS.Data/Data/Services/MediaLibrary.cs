@@ -81,6 +81,14 @@ public sealed class MediaLibrary : IMediaLibrary
             .Take(take < 1 ? 1 : take)
             .ToListAsync(ct);
 
+    public async Task<MediaLibrarySummary> GetSummaryAsync(CancellationToken ct = default)
+    {
+        var blobs = _context.Set<MediaBlobDTO>().AsNoTracking();
+        var count = await blobs.CountAsync(ct);
+        var totalBytes = count == 0 ? 0 : await blobs.SumAsync(b => b.ByteLength, ct);
+        return new MediaLibrarySummary(count, totalBytes);
+    }
+
     public Task<byte[]?> GetBytesAsync(string hash, CancellationToken ct = default) =>
         _blobStore.GetAsync(hash, ct);
 

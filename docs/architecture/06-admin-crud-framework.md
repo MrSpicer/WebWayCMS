@@ -42,8 +42,14 @@ and restores them; create and delete are refused (admin and MCP), and a row whos
 flagged "Orphaned". The **published** registration's names (`IContentTypeRegistrationService`, read once per
 request; `ContentTypeRegistrationNames.DisplayNameOr/PluralDisplayNameOr` with the caller's fallback) label the
 admin navbar's content items, the children panel heading ("Posts") and its New button ("New Post"), the entity
-picker's New/Edit buttons and placeholders ("New Article List", "-- Select Article List --"), and MCP
-`list_content_types`.
+picker's New/Edit buttons and placeholders ("New Article List", "-- Select Article List --"), MCP
+`list_content_types`, and the `/wadmin` **Dashboard** (`IDashboardModel`, Core `Models/Dashboard`): a stat card per
+registered type (`IContentTypeRegistry`, so host and store-only types too) with its registration's plural name,
+`IconClass` (blank → `fas fa-cube`) and `Order`, counts from `IContentOverviewService` (total / live / draft only /
+changes pending, deleted nodes left out), a **Content** section that matches the navbar's Content dropdown and a
+**System** section for the rest (the Advanced set is one list, `AdminNavigationGroups`, shared with the navbar),
+recent changes of the Content types, Create New / Manage links for every handler, and the routes, users and media
+summaries.
 
 **The same registry backs the MCP server.** `WebWayCMS.Mcp`'s toolsets resolve
 `IAdminHandlerRegistry` and drive the identical handler methods, so any content type reachable in
