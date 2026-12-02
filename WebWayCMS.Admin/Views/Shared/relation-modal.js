@@ -1,5 +1,6 @@
 // Reference picker modal: "New"/"Edit" open the target type's form in an iframe with its own save.
-// The iframe posts its form with fetch, then messages the parent with { id, title }; the parent adds or
+// The iframe's form posts normally (a failed save re-renders it with 422, a fresh page load); a successful
+// save renders the saved view, whose { id, title } this script messages to the parent, which adds or
 // updates the picker entry and closes. Loaded on every admin page (no-op outside a picker/modal).
 (function () {
     var messageType = 'webwaycms:relation-saved';
@@ -14,56 +15,26 @@
 
     // ─── Inside the modal iframe ────────────────────────────────────────────
     function initModalDocument() {
+        var saved = document.querySelector('[data-relation-saved]');
+        if (saved) {
+            window.parent.postMessage(
+                { type: messageType, id: saved.dataset.id, title: saved.dataset.title },
+                window.location.origin);
+            return;
+        }
+
         var form = document.querySelector('main form[method="post"]') || document.querySelector('form[method="post"]');
         if (!form) return;
 
-        // The POST must carry ?modal=1 (the server answers JSON on it); a form rendered from the
-        // modal URL does not necessarily include the query in its action.
+        // The POST must carry ?modal=1 (the server answers with the modal views on it); a form rendered
+        // from the modal URL does not necessarily include the query in its action.
         ensureModalQuery(form);
-
-        form.addEventListener('submit', function (event) {
-            event.preventDefault();
-            submitModalForm(form);
-        });
     }
 
     function ensureModalQuery(form) {
         var url = new URL(form.getAttribute('action') || window.location.href, window.location.origin);
         url.searchParams.set('modal', '1');
         form.setAttribute('action', url.toString());
-    }
-
-    async function submitModalForm(form) {
-        try {
-            var response = await fetch(form.getAttribute('action') || window.location.href, {
-                method: 'POST',
-                body: new FormData(form),
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            });
-
-            if (response.status === 422) {
-                var html = await response.text();
-                document.open();
-                document.write(html);
-                document.close();
-                return;
-            }
-
-            var contentType = response.headers.get('content-type') || '';
-            if (response.ok && contentType.indexOf('application/json') >= 0) {
-                var saved = await response.json();
-                window.parent.postMessage(
-                    { type: messageType, id: saved.id, title: saved.title },
-                    window.location.origin);
-                return;
-            }
-
-            // Unexpected response: let the browser show it rather than silently losing the save.
-            window.location.href = response.url;
-        } catch (error) {
-            console.error('Relation modal save failed:', error);
-        }
     }
 
     // ─── On the source form ────────────────────────────────────────────────

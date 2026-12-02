@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.AspNetCore.StaticAssets;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.Services;
@@ -17,9 +18,10 @@ namespace WebWayCMS.Caching;
 /// Excluded paths never enter the cache: the admin area (<c>/wadmin</c>, segment boundary, like
 /// Presentation's internal <c>AdminPathPrefix</c>), the draft preview (<c>/_preview</c>), Identity
 /// (per-user), <c>/api</c> (per-user JSON), the MCP endpoint (bearer tokens), <c>/media</c>
-/// (immutable bytes with ETag), <c>/.well-known</c> (discovery), and the health endpoints
-/// (<see cref="CmsHealthCheckOptions"/>: a readiness answer must always be live). A response is stored only if
-/// it is 200, sets no <c>Set-Cookie</c>, is not marked <c>no-store</c>/<c>private</c>, was not
+/// (immutable bytes with ETag), <c>/_content</c> (package static assets), <c>/.well-known</c> (discovery), and the
+/// health endpoints (<see cref="CmsHealthCheckOptions"/>: a readiness answer must always be live). A response is
+/// stored only if it is not a static asset (an endpoint carrying a <see cref="StaticAssetDescriptor"/>: fingerprinted,
+/// browser-cached as immutable, and served precompressed from disk), it is 200, sets no <c>Set-Cookie</c>, is not marked <c>no-store</c>/<c>private</c>, was not
 /// turned into a draft or snapshot read while it rendered (the route transformer marks those
 /// after <see cref="CacheRequestAsync"/> ran), and the generation did not move meanwhile.
 /// </summary>
@@ -86,6 +88,7 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
         var httpContext = context.HttpContext;
         var items = httpContext.Items!;
         var cacheable = context.EnableOutputCaching
+            && httpContext.GetEndpoint()?.Metadata.GetMetadata<StaticAssetDescriptor>() is null
             && httpContext.Response.StatusCode == StatusCodes.Status200OK
             && !httpContext.Response.Headers.ContainsKey("Set-Cookie")
             && !HasNoStoreOrPrivate(httpContext.Response.Headers["Cache-Control"].ToString())
@@ -109,6 +112,7 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
             || OnSegment(path, "/api")
             || OnSegment(path, _mcpPath)
             || OnSegment(path, "/media")
+            || OnSegment(path, "/_content")
             || OnSegment(path, "/.well-known")
             || _healthOptions.IsHealthPath(path.Value);
 

@@ -676,11 +676,19 @@
   200 GET/HEAD on public paths only; key varies by generation `Key` (`VaryByValues["gen"]`) so a
   bump moves the key before the tag eviction lands, plus `QueryKeys = "*"`; tag `cms-public`.
   Excluded paths (segment boundary): `/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP path,
-  `/media`, `/.well-known`, the health paths. Store-time re-checks: 200, no `Set-Cookie`, no `no-store`/`private`,
+  `/media`, `/_content`, `/.well-known`, the health paths. Store-time re-checks: not a static asset (endpoint has a
+  `StaticAssetDescriptor`), 200, no `Set-Cookie`, no `no-store`/`private`,
   generation unmoved, and the request was not turned into a draft/snapshot read while rendering
   (the route transformer can mark those after `CacheRequestAsync`). Middleware order:
   `UseAuthentication` → `UseOutputCache` → `UseRouting` (a hit skips the transformer/rate limiting
   — safe because only anonymous 200s are stored).
+- **Static assets are fingerprinted at build time** (`MapStaticAssets()` in `MapCmsEndpoints`, plus
+  `WithStaticAssets()` on `MapRazorPages`/`MapControllers`): the SDK's `{ApplicationName}.staticwebassets.endpoints.json`
+  maps every host `wwwroot` and RCL `_content/**` file at `name.{hash}.ext` with `max-age=31536000, immutable`, an ETag and
+  (on publish) gzip/brotli variants. A `~/` `<link>`/`<script>` with `asp-append-version="true"` (every CMS view has
+  it) renders the fingerprinted URL, on CMS pages from the dynamic route too. `UseStaticFiles` stays before routing as
+  the fallback for plain names and runtime-only files. With no manifest (e.g. a test host; `MapStaticAssets` throws on
+  a missing one) both are skipped and `asp-append-version` falls back to a runtime `?v=` hash.
 - **Data read cache:** `IContentReadCache.GetOrCreateAsync` is the read-through seam
   (`ContentStore.PublishedCachedAsync`, `ContentZoneService.PublishedCachedAsync`); keys are
   `{typeKey}:{suffix}:{culture}:{segment}` / `zonesvc:{suffix}:{culture}:{segment}`, prefixed with
@@ -891,6 +899,13 @@
 - Admin scripts exist in two places: the `Views/**/{edit,drag,PageZonesEdit,PageUpsert,form-components,relation-modal,relation-children}.js`
   sources and the `wwwroot/js/*` copies the `CopyViewScripts` MSBuild target generates on every build.
   Edit only the `Views/**` source — a hand-edit to a `wwwroot` copy is silently reverted by the next build.
+  All admin styles are SCSS in **Presentation** (`WebWayCMS.Presentation/Styles/`, so the Identity layout serves its
+  own asset): `admin.scss` (partials in `Styles/admin/`, in cascade order; `_variables.scss` feeds the `--admin-*`
+  custom properties) and `content-zone-edit.scss` are compiled (compressed) into Presentation's `wwwroot/css/admin.css` /
+  `content-zone-edit.css` (`~/_content/WebWayCMS.Presentation/css/…`) by its `CompileSass` target on every build
+  (`npx sass`, Node needed); never hand-edit the CSS. The generated files stay committed (the `wwwroot` glob is evaluated
+  before any target runs). Both targets run `BeforeTargets="BeforeBuild"`, ahead of the static web asset targets, so the
+  build-time fingerprint/ETag/length matches the generated file; keep them there.
   Shared client helpers live on `window.WebWayAdmin` in `wwwroot/js/admin.js` (loaded first by `_AdminLayout`):
   `token()` (the layout's `csrf-token` meta), `request`/`fetchJson`/`fetchText` (antiforgery header, `{ json }`
   bodies, throw the server's `{ error }`), `ready`, `isEmptyGuid`, `initRichTextEditors(container)`; `admin.js` also handles every
@@ -904,14 +919,13 @@
   Razor templates (`ItemsBefore = @<a …>…</a>`). Flash messages use `TempData.FlashSuccess/FlashError/Flash`
   (`FlashKeys`); local return URLs use `Url.LocalOrDefault`.
 - The admin is deliberately **dense**: `_AdminLayout` sets `<html class="admin-html">` (14px base) and
-  `admin.css` → "Density" tightens Bulma's variables under `.admin-shell`. An admin page header is one row:
+  `admin.css` → "Density" (Presentation `Styles/admin/_density.scss`) tightens Bulma's variables under `.admin-shell`. An admin page header is one row:
   `.admin-page-header` > `.admin-page-title-row` > `.admin-page-heading` (the ancestor crumbs in a `.breadcrumb`,
   no `is-active` crumb, then `<h1 class="title is-5">`; CSS draws the separator) plus any `is-small` actions.
   The body is `<div class="container[ is-fluid] admin-page-body">`, not a `<section class="section">`.
 - `TempData["Success"]`/`TempData["Error"]` flashes are rendered once by `_AdminLayout` (above the page header,
   not in a modal frame) for every admin view; views must not render them again.
-- **Identity pages wear the admin shell.** `_IdentityLayout` (Presentation) loads `admin.css` (by URL; Presentation
-  does not reference Admin), sets `admin-html`/`admin-shell identity-shell`, and renders the one-row page header from
+- **Identity pages wear the admin shell.** `_IdentityLayout` (Presentation) loads `admin.css` (Presentation's own asset), sets `admin-html`/`admin-shell identity-shell`, and renders the one-row page header from
   `ViewData["Title"]` (plus an optional `ViewData["IdentityCrumb"]`/`IdentityCrumbUrl` crumb), so pages render only
   their body: `<div class="container is-fluid admin-page-body">` for `Account/*`, bare content for `Account/Manage/*`
   (`Manage/_Layout` adds the "Account" crumb and the `_ManageNav` sidebar). There is **no navbar** on Identity

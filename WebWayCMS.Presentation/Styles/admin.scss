@@ -1,0 +1,11 @@
+// Admin stylesheet. Compiled by WebWayCMS.Presentation.csproj's CompileSass target into
+// wwwroot/css/admin.css on every build: edit these sources, never the generated file.
+// Partials are listed in cascade order; reordering them changes the output.
+@use "admin/tokens";
+@use "admin/density";
+@use "admin/shell";
+@use "admin/page-header";
+@use "admin/components";
+@use "admin/bulma-dark";
+@use "admin/bulma-variants";
+@use "admin/admin-list";

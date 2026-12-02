@@ -1,0 +1,222 @@
+@use "variables" as *;
+
+/* =============================================================
+   Bulma Dark-Mode Overrides
+   ============================================================= */
+
+@mixin raised-surface {
+  background-color: $v-surface-raised;
+  color: $v-text;
+}
+
+// Typography
+.title,
+.subtitle {
+  color: $v-text;
+}
+
+.label {
+  color: $v-text;
+}
+
+// Form controls
+.input,
+.textarea,
+.select select {
+  background-color: $v-surface-raised;
+  color: $v-text;
+  border-color: $v-border;
+}
+
+.input,
+.textarea {
+  &::placeholder {
+    color: $v-text-muted;
+  }
+}
+
+.input,
+.textarea,
+.select select {
+  &:focus {
+    border-color: $v-primary;
+    box-shadow: 0 0 0 0.125em tint($admin-primary, 0.25);
+  }
+}
+
+.select::after {
+  border-color: $v-text-muted;
+}
+
+// Box & Card
+.box {
+  @include raised-surface;
+  border: 1px solid $v-border;
+  box-shadow: $v-shadow-sm;
+}
+
+.card {
+  @include raised-surface;
+  box-shadow: $v-shadow-sm;
+}
+
+.card-header {
+  background-color: $v-surface-raised;
+  border-bottom: 1px solid $v-border;
+  box-shadow: none;
+}
+
+.card-header-title {
+  color: $v-text;
+}
+
+.card-content {
+  @include raised-surface;
+}
+
+.card-footer {
+  background-color: $v-surface-raised;
+  border-top: 1px solid $v-border;
+}
+
+.card-footer-item {
+  border-right-color: $v-border;
+  color: $v-text;
+}
+
+// Tables
+.table {
+  background-color: transparent;
+  color: $v-text;
+  border-color: $v-border;
+
+  th {
+    color: $v-text-muted;
+    border-color: $v-border;
+  }
+
+  td {
+    color: $v-text;
+    border-color: $v-border;
+  }
+
+  thead {
+    td,
+    th {
+      color: $v-text-muted;
+      border-bottom-color: $v-border;
+    }
+  }
+
+  tbody tr:last-child {
+    td,
+    th {
+      border-bottom: none;
+    }
+  }
+
+  tr:hover td {
+    background-color: $overlay-hover;
+  }
+
+  &.is-striped tbody tr:not(.is-selected):nth-child(even) {
+    background-color: $overlay-subtle;
+  }
+
+  &.is-hoverable tbody tr:not(.is-selected):hover {
+    background-color: $overlay-hover;
+  }
+}
+
+// Modal
+.modal-card {
+  background-color: $v-surface-raised;
+}
+
+.modal-card-head {
+  background-color: $v-surface-raised;
+  border-bottom-color: $v-border;
+}
+
+.modal-card-title {
+  color: $v-text;
+}
+
+.modal-card-body {
+  @include raised-surface;
+}
+
+.modal-card-foot {
+  background-color: $v-surface;
+  border-top-color: $v-border;
+}
+
+// Tags
+.tag:not(body) {
+  background-color: $v-primary-light;
+  color: $v-text;
+}
+
+// Notification
+.notification {
+  @include raised-surface;
+}
+
+// Breadcrumb
+.breadcrumb {
+  a {
+    color: $v-primary;
+
+    &:hover {
+      color: $v-primary-dark;
+    }
+  }
+
+  li.is-active a {
+    color: $v-text-muted;
+  }
+
+  li + li::before {
+    color: $v-text-muted;
+  }
+}
+
+// Help text
+.help {
+  color: $v-text-muted;
+}
+
+// Checkbox & Radio
+.checkbox,
+.radio {
+  color: $v-text;
+}
+
+// Menu (sidebar)
+.menu-label {
+  color: $v-text-muted;
+}
+
+// Bulma 1.x sets background-color via HSL variables; reset to transparent
+.menu-list {
+  a,
+  button {
+    background-color: transparent;
+    color: $v-text;
+
+    &:hover {
+      background-color: $overlay-menu-hover;
+      color: $v-text;
+    }
+  }
+
+  a.is-active {
+    background-color: $v-primary-light;
+    color: $v-primary;
+  }
+}
+
+// Divider / horizontal rule
+hr {
+  background-color: $v-border;
+}

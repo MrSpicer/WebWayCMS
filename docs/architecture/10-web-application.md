@@ -180,17 +180,22 @@ files for it:
 
 | Asset | Served from |
 |---|---|
-| `admin.css`, `admin.js`, `content-zone-edit.css/js`, `page-upsert.js`, `page-zones-edit.js` | `~/_content/WebWayCMS.Admin/...` |
-| `bulma.min.css` (Bulma 1.0.4, the single copy both the admin and Identity layouts load), `validation.js` | `~/_content/WebWayCMS.Presentation/...` |
+| `admin.js`, `content-zone-edit.js`, `page-upsert.js`, `page-zones-edit.js` | `~/_content/WebWayCMS.Admin/...` |
+| `bulma.min.css` (Bulma 1.0.4, the single copy both the admin and Identity layouts load), `admin.css` (both layouts too), `content-zone-edit.css`, `validation.js` | `~/_content/WebWayCMS.Presentation/...` |
 | CKEditor 5, Font Awesome | CDNs, allow-listed by the default CSP |
 
 So a host's `wwwroot/` contains only its own branding — site CSS/JS, fonts, icons, favicon,
 `robots.txt`. There is no CMS-mandated structure and no CMS-provided Sass pipeline for it; compile
 site styles however the host prefers.
 
-**Sass inside the CMS.** `WebWayCMS.Admin.csproj` has a `CompileSass` build target that runs
-`npx sass` over `Views/Shared/Components/ContentZone/edit.scss`, plus a `CopyViewScripts` target
-that copies view-adjacent JS into `wwwroot/js/`. That is a CMS build concern, not a host one.
+**Sass inside the CMS.** `WebWayCMS.Presentation.csproj` has a `CompileSass` build target that runs
+`npx sass` over `Styles/admin.scss` (→ `wwwroot/css/admin.css`) and `Styles/content-zone-edit.scss`
+(→ `content-zone-edit.css`), both compressed; `WebWayCMS.Admin.csproj` has a `CopyViewScripts` target
+that copies view-adjacent JS into `wwwroot/js/`. Both run `BeforeTargets="BeforeBuild"`, ahead of the static web
+asset targets, so the build-time manifest (hash, ETag, length, fingerprinted URL) describes the file just generated.
+The outputs stay committed: the `wwwroot` glob is evaluated before any target runs, so a generated file that is not on
+disk at evaluation is not an asset. That is a CMS build concern, not a host one; a host's own `wwwroot` files are
+fingerprinted the same way with nothing to configure.
 
 **JS conventions:** No jQuery. Vanilla JS only. The zone editor's widget CRUD lives in
 `content-zone-edit.js` and its drag-and-drop/keyboard moves in `content-zone-drag.js` (Pointer Events,

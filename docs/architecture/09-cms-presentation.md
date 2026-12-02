@@ -35,8 +35,9 @@ The Web project uses runtime Razor compilation in development (`AddRazorRuntimeC
 **View resolution precedence:** ASP.NET Core searches the Web project's `Views/` folder before falling back to the CMS libraries' compiled views. To override any CMS view, create a file at the same relative path in the Web project.
 
 **Static assets** are served from each library's `wwwroot` via the RCL convention:
-`~/_content/WebWayCMS.Admin/css/admin.css`, `~/_content/WebWayCMS.Presentation/js/validation.js`,
-and so on.
+`~/_content/WebWayCMS.Presentation/css/admin.css`, `~/_content/WebWayCMS.Presentation/js/validation.js`,
+and so on. Every local `<link>`/`<script>` carries `asp-append-version="true"`, which renders the build-time
+fingerprinted URL (`admin.{hash}.css`, served `immutable`; see [07-cms-bootstrap](07-cms-bootstrap.md)).
 
 ---
 
@@ -51,9 +52,11 @@ and so on.
 | `Views/Shared/_DeleteConfirmModal.cshtml` | Reusable delete confirmation modal, rendered once by the layout |
 | `Views/AdminShared/VersionHistory.cshtml` | Shared version history list view used by all content types |
 
-Admin assets referenced by the layout: `~/_content/WebWayCMS.Admin/css/admin.css` and
-`~/_content/WebWayCMS.Admin/js/admin.js`. The project's `.csproj` compiles
-`Views/Shared/Components/ContentZone/edit.scss` into `wwwroot/css/content-zone-edit.css` and copies
+Assets referenced by the layout: `~/_content/WebWayCMS.Presentation/css/admin.css` (shared with
+`_IdentityLayout`) and `~/_content/WebWayCMS.Admin/js/admin.js`. All admin SCSS lives in Presentation
+(`WebWayCMS.Presentation/Styles/`): its `.csproj` compiles `admin.scss` (an entry file over the per-section
+partials in `Styles/admin/`) into `wwwroot/css/admin.css` and `content-zone-edit.scss` (the zone editor,
+loaded by `ContentZone/edit.cshtml`) into `wwwroot/css/content-zone-edit.css`. The Admin `.csproj` copies
 the view-adjacent `edit.js` / `PageUpsert.js` / `PageZonesEdit.js` into `wwwroot/js/` as part of the build.
 
 Each admin view folder carries its own `_ViewStart.cshtml` pointing at `_AdminLayout`, so individual
@@ -195,7 +198,7 @@ Located in `WebWayCMS.Admin`:
 |---------|-------------|
 | `Views/Shared/_DeleteConfirmModal.cshtml` | Bulma modal for delete confirmation; renders a form POST to the delete route |
 | `Views/AdminShared/VersionHistory.cshtml` | Full version list view with restore and delete-version actions |
-| `Views/Shared/Components/ContentZone/edit.cshtml` | The inline zone editor, with its own `edit.scss` and `edit.js` |
+| `Views/Shared/Components/ContentZone/edit.cshtml` | The inline zone editor, with its own `edit.js` (styles: Presentation `Styles/content-zone-edit.scss`) |
 
 The public components directory (`WebWayCMS.Presentation/Views/Shared/Components/`) contains the default views for each built-in ViewComponent (e.g. `ContentZone/Default.cshtml`, `ContentBlock/view.default.cshtml`). Widget edit-mode views (`edit.*.cshtml`, rendered only by the admin zone editor) and the generic edit card (`Views/Shared/_WidgetEditCard.cshtml`) ship in `WebWayCMS.Admin`. Widget view files are named `{mode}.{variant}.cshtml`; see [widget-system.md → Render Modes](../widget-system.md).
 

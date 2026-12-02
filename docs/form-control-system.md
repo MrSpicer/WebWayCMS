@@ -264,9 +264,9 @@ the discovered views as an option, so an edit load keeps the selection instead o
 (`IEnumerable<Guid>`) as a list of chosen entries with remove/reorder controls; the stored value is a
 JSON array (config forms) or repeated indexed inputs (model-bound forms). When the current user may
 write the target type, **New**/**Edit** open the target's upsert form in an iframe modal
-(`?modal=1`): the modal form posts with `fetch`, the server answers `{ id, title }` JSON (or re-renders
-with 422), and `relation-modal.js` messages the parent, which adds or updates the picker entry. The
-source form is not saved by the modal.
+(`?modal=1`): the modal form posts normally inside the iframe (a failed save re-renders it with 422), a
+successful save renders the `RelationModalSaved` view, and `relation-modal.js` reads its `{ id, title }` and
+messages the parent, which adds or updates the picker entry. The source form is not saved by the modal.
 
 **Inherit from parent.** On a widget configuration form in a parent widget's drop zone, a relation field can take
 its value from the parent's related content (see [Widget Context and Inherited Fields](widget-system.md#widget-context-and-inherited-fields)).

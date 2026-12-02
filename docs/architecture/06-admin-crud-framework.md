@@ -367,7 +367,7 @@ Adding or removing an item also calls `IRouteRegistrationService.TryRegisterWidg
 ### List page pattern
 
 Every admin list (Pages, Content Blocks, Images, Zones, Articles, Routes, the registries) uses one row layout,
-styled by the "Admin List Pattern" section of `WebWayCMS.Admin/wwwroot/css/admin.css`:
+styled by `WebWayCMS.Presentation/Styles/admin/_admin-list.scss` (compiled into `admin.css`):
 
 - **Title cell** (`td.admin-list-main`): the title is an `a.admin-list-title` linking to the item's main editing
   screen (a page → its zone editor, a zone → the zone editor, an article list → the Articles page filtered to it, everything else → Edit).

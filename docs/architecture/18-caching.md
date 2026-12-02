@@ -133,11 +133,13 @@ string (`QueryKeys = "*"`, admin-adjacent pages pass `?role=` and friends) and i
 
 **Excluded paths** (segment-boundary match, so `/wadmin` excludes `/wadmin/users` but not
 `/wadmin-x`): `/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP endpoint, `/media` (immutable
-bytes with ETag), `/.well-known`, and the two health paths (`HealthChecks:LivePath`/`ReadyPath`, default
+bytes with ETag), `/_content` (package static assets), `/.well-known`, and the two health paths (`HealthChecks:LivePath`/`ReadyPath`, default
 `/healthz/live` and `/healthz/ready`).
 
 **Store-time re-checks** (a hit never skips the pipeline, so these run after `CacheRequestAsync`):
-the response is stored only if it is `200`, sets no `Set-Cookie`, is not `no-store`/`private`, the
+the response is stored only if it is not a static asset (its endpoint carries a `StaticAssetDescriptor`: a
+fingerprinted `MapStaticAssets` file, including a host's own `wwwroot` ones outside `/_content`; those are
+`immutable` in the browser and served precompressed from disk, so the output cache would only duplicate them), it is `200`, sets no `Set-Cookie`, is not `no-store`/`private`, the
 generation did not move meanwhile (the transformer can bump it mid-render via a write), and the
 request was not turned into a draft (`PreviewConstants.DraftRequestItemKey`) or snapshot read while
 it rendered.

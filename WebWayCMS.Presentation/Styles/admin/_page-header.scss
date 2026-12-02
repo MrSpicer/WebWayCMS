@@ -1,0 +1,116 @@
+@use "variables" as *;
+
+/* =============================================================
+   Page Header
+   ============================================================= */
+@mixin touch-gutter {
+  padding-left: 0.75rem !important;
+  padding-right: 0.75rem !important;
+}
+
+.admin-page-header {
+  background: $v-surface-raised;
+  border-bottom: 1px solid $v-border;
+  padding: 0.75rem 0;
+  margin-bottom: 0;
+
+  // Older two-line headers (breadcrumb above the title) still used by host views.
+  > .container > .breadcrumb {
+    margin-bottom: 0.15rem;
+  }
+
+  .title {
+    margin-bottom: 0 !important;
+  }
+}
+
+.admin-page-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0;
+
+  .buttons {
+    margin-bottom: 0;
+
+    .button {
+      margin-bottom: 0;
+    }
+  }
+}
+
+// One-row header: ancestor crumbs, then the page title as the current crumb.
+.admin-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+
+  .breadcrumb {
+    margin: 0;
+
+    ul {
+      flex-wrap: wrap;
+    }
+
+    + .title::before {
+      content: "/";
+      color: $v-text-muted;
+      font-weight: 400;
+      // The last crumb link already carries Bulma's right padding.
+      padding: 0 0.75em 0 0;
+    }
+  }
+}
+
+// Below desktop a plain .container has no gutter (the old .section supplied one), and a fluid
+// one keeps Bulma's 32px; give both the same modest gutter.
+@media screen and (max-width: $touch-max) {
+  .admin-page-header > .container,
+  .admin-page-body.container {
+    @include touch-gutter;
+  }
+}
+
+// Phones: crumbs on their own line above the title, no separator.
+@media screen and (max-width: $mobile-max) {
+  .admin-page-heading {
+    flex-direction: column;
+    align-items: flex-start;
+
+    .breadcrumb + .title::before {
+      content: none;
+    }
+  }
+
+  .admin-page-header .admin-page-heading .subtitle {
+    margin-left: 0 !important;
+  }
+}
+
+// A subtitle (item id, description) sits on the title row after the title.
+.admin-page-heading .subtitle {
+  margin: 0 0 0 0.75rem !important;
+}
+
+.admin-page-body {
+  padding-top: 1rem;
+}
+
+// _AdminLayout's TempData flash, above the page header.
+.admin-flash {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+
+  .notification:not(:last-child) {
+    margin-bottom: 0.5rem;
+  }
+}
+
+@media screen and (max-width: $touch-max) {
+  .admin-flash.container {
+    @include touch-gutter;
+  }
+}

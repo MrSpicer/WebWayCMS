@@ -14,4 +14,10 @@
     <ProjectReference Include="..\WebWayCMS.ContentZones\WebWayCMS.ContentZones.csproj" />
     <ProjectReference Include="..\WebWayCMS.Identity\WebWayCMS.Identity.csproj" />
   </ItemGroup>
+
+  <!-- Admin styles (admin.css: admin + Identity layouts; content-zone-edit.css: the zone editor).
+       The outputs are committed too: static web assets are globbed from wwwroot before this target runs. -->
+  <Target Name="CompileSass" BeforeTargets="BeforeBuild">
+    <Exec Command="npx sass Styles/admin.scss:wwwroot/css/admin.css Styles/content-zone-edit.scss:wwwroot/css/content-zone-edit.css --no-source-map --style=compressed" />
+  </Target>
 </Project>

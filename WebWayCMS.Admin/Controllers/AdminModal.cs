@@ -5,7 +5,7 @@ namespace WebWayCMS.Controllers.Admin;
 
 /// <summary>
 /// Marks a create/edit request as one rendered inside the reference picker's modal: the layout drops
-/// the admin chrome, and a successful POST answers <c>{ id, title }</c> JSON instead of redirecting.
+/// the admin chrome, and a successful POST renders the saved view (<c>RelationModalSaved</c>) instead of redirecting.
 /// </summary>
 public static class AdminModal
 {

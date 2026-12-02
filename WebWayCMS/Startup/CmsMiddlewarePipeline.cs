@@ -67,6 +67,8 @@ internal static class CmsMiddlewarePipeline
             await next();
         });
 
+        // Fallback for files only known at runtime (not in the build-time static asset manifest). Fingerprinted
+        // URLs are not on disk, so they pass through to MapStaticAssets' endpoints.
         app.UseStaticFiles();
 
         // Authentication runs BEFORE UseRouting so that HttpContext.User is populated when the
@@ -93,9 +95,23 @@ internal static class CmsMiddlewarePipeline
     {
         app.MapCmsHealthChecks();
 
-        app.MapRazorPages();
+        // Build-time static assets (the CMS packages' _content/** and the host's wwwroot) from the
+        // {App}.staticwebassets.endpoints.json manifest: fingerprinted URLs (admin.{hash}.css) served with
+        // immutable caching, ETags and precompressed variants. Literal routes, so they outrank the CMS catch-all.
+        // WithStaticAssets gives the views the asset collection, so asp-append-version resolves to the
+        // fingerprinted names. A host without a manifest (MapStaticAssets throws on a missing one) keeps
+        // UseStaticFiles alone, and asp-append-version falls back to a runtime ?v= hash.
+        var hasStaticAssetManifest = HasStaticAssetManifest(app);
+        if (hasStaticAssetManifest)
+            app.MapStaticAssets();
 
-        app.MapControllers();
+        var razorPages = app.MapRazorPages();
+        var controllers = app.MapControllers();
+        if (hasStaticAssetManifest)
+        {
+            razorPages.WithStaticAssets();
+            controllers.WithStaticAssets();
+        }
 
         // Page controllers (no attribute routes) are reached only through the CMS route table. There is no
         // conventional {controller}/{action} route: it would expose every page controller directly, outside the
@@ -103,5 +119,16 @@ internal static class CmsMiddlewarePipeline
         app.MapDynamicControllerRoute<CMSRouteTransformer>("{**slug}");
 
         app.MapPasskeyEndpoints();
+    }
+
+    /// <summary>The manifest <c>MapStaticAssets()</c> loads by default: <c>{ApplicationName}.staticwebassets.endpoints.json</c> beside the app.</summary>
+    private static bool HasStaticAssetManifest(WebApplication app)
+    {
+        var manifest = Path.Combine(AppContext.BaseDirectory, $"{app.Environment.ApplicationName}.staticwebassets.endpoints.json");
+        if (File.Exists(manifest))
+            return true;
+        Log.ForContext(typeof(CmsMiddlewarePipeline))
+            .Information("No static asset manifest at {Manifest}; serving static files without build-time fingerprints", manifest);
+        return false;
     }
 }

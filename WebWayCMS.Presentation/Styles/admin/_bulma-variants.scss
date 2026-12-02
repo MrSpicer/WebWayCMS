@@ -1,0 +1,157 @@
+@use "sass:list";
+@use "sass:map";
+@use "variables" as *;
+
+/* =============================================================
+   Bulma Color Variant Overrides (dark theme)
+   ============================================================= */
+
+// The token color of a variant (for tints) and its custom-property reference.
+@function variant-color($name) {
+  @return list.nth(map.get($variant-colors, $name), 1);
+}
+
+@function variant-var($name) {
+  @return list.nth(map.get($variant-colors, $name), 2);
+}
+
+// Text utility classes
+@each $class, $value in (
+  "grey": $v-text-muted,
+  "grey-light": $v-text-muted,
+  "grey-dark": $v-text,
+  "dark": $v-text,
+  "black": $v-text,
+  "info": $v-info,
+  "success": $v-success,
+  "warning": $v-warning,
+  "danger": $v-danger,
+  "primary": $v-primary,
+  "link": $v-primary,
+) {
+  .has-text-#{$class} { color: $value !important; }
+}
+
+// Background utility classes
+.has-background-white,
+.has-background-white-bis,
+.has-background-white-ter,
+.has-background-light { background-color: $v-surface-raised !important; }
+
+// ── Buttons: is-light variant ──
+.button.is-light {
+  background-color: $v-surface-raised;
+  border-color: $v-border;
+  color: $v-text;
+
+  &:hover,
+  &:focus {
+    background-color: $overlay-active;
+    border-color: $v-border;
+    color: $v-text;
+  }
+}
+
+// ── Buttons: color + is-light combos ──
+@each $name, $colors in $variant-colors {
+  // Info's light tint is fainter than the others'.
+  $base-alpha: 0.15;
+  $hover-alpha: 0.25;
+
+  @if $name == "info" {
+    $base-alpha: 0.08;
+    $hover-alpha: 0.18;
+  }
+
+  .button.is-#{$name}.is-light {
+    background-color: tint(variant-color($name), $base-alpha);
+    color: variant-var($name);
+    border-color: transparent;
+
+    &:hover { background-color: tint(variant-color($name), $hover-alpha); }
+  }
+}
+
+// ── Buttons: solid color overrides (ensure readable on dark) ──
+@each $name in ("info", "success", "warning") {
+  .button.is-#{$name} {
+    background-color: variant-var($name);
+    color: $on-color-text;
+    border-color: transparent;
+  }
+}
+
+// ── Buttons: outlined variants ──
+.button.is-outlined { background-color: transparent; border-color: $v-border; color: $v-text; }
+
+@each $name in ("primary", "info", "success", "warning", "danger") {
+  .button.is-#{$name}.is-outlined { border-color: variant-var($name); color: variant-var($name); }
+}
+
+// ── Tags: color variants ──
+@each $name in ("success", "warning", "danger", "info", "primary") {
+  .tag.is-#{$name}:not(body) { background-color: tint(variant-color($name), 0.2); color: variant-var($name); }
+}
+
+.tag.is-light:not(body) { background-color: $v-surface-raised; color: $v-text-muted; }
+.tag.is-dark:not(body) { background-color: $v-border; color: $v-text; }
+
+// ── Notifications: color variants ──
+@each $name in ("info", "success", "warning", "danger", "primary") {
+  .notification.is-#{$name} {
+    background-color: tint(variant-color($name), 0.12);
+    color: $v-text;
+    border-left: 3px solid variant-var($name);
+  }
+}
+
+// ── Dropdown menus ──
+.dropdown-menu .dropdown-content {
+  background-color: $v-surface-raised;
+  border: 1px solid $v-border;
+  box-shadow: $v-shadow-md;
+}
+
+.dropdown-item {
+  &,
+  a { color: $v-text; }
+
+  &:hover,
+  &.is-active {
+    background-color: $v-primary-light;
+    color: $v-primary;
+  }
+}
+
+.dropdown-divider { background-color: $v-border; }
+
+// ── Panel ──
+.panel { border-color: $v-border; }
+
+@mixin panel-surface {
+  background-color: $v-surface-raised;
+  color: $v-text;
+  border-bottom-color: $v-border;
+}
+
+.panel-heading { @include panel-surface; }
+.panel-block { @include panel-surface; }
+
+.panel-block:hover { background-color: $overlay-hover; }
+
+// ── Progress bar ──
+.progress { background-color: $v-border; }
+
+// ── Tabs ──
+.tabs {
+  border-bottom-color: $v-border;
+
+  a {
+    color: $v-text-muted;
+    border-bottom-color: $v-border;
+
+    &:hover { color: $v-text; border-bottom-color: $v-text; }
+  }
+
+  li.is-active a { color: $v-primary; border-bottom-color: $v-primary; }
+}

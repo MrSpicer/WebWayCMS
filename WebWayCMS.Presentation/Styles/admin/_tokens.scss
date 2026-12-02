@@ -1,0 +1,26 @@
+@use "variables" as *;
+
+/* =============================================================
+   Admin Design Tokens
+   ============================================================= */
+:root {
+  --admin-primary: #{$admin-primary};
+  --admin-primary-dark: #{$admin-primary-dark};
+  --admin-primary-light: #{$admin-primary-light};
+  --admin-surface: #{$admin-surface};
+  --admin-surface-raised: #{$admin-surface-raised};
+  --admin-border: #{$admin-border};
+  --admin-text: #{$admin-text};
+  --admin-text-muted: #{$admin-text-muted};
+  --admin-danger: #{$admin-danger};
+  --admin-success: #{$admin-success};
+  --admin-warning: #{$admin-warning};
+  --admin-info: #{$admin-info};
+  --admin-navbar-bg: #{$admin-navbar-bg};
+  --admin-navbar-text: #{$admin-navbar-text};
+  --admin-navbar-height: #{$admin-navbar-height};
+  --admin-radius: #{$admin-radius};
+  --admin-radius-sm: #{$admin-radius-sm};
+  --admin-shadow-sm: #{$admin-shadow-sm};
+  --admin-shadow-md: #{$admin-shadow-md};
+}

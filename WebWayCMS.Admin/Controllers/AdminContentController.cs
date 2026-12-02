@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
+using WebWayCMS.Admin.Partials;
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
@@ -18,6 +19,9 @@ namespace WebWayCMS.Controllers.Admin;
 public class AdminContentController : Controller
 {
     private static readonly Serilog.ILogger Logger = Serilog.Log.ForContext<AdminContentController>();
+
+    /// <summary>The view a successful save inside the reference picker's modal renders.</summary>
+    public const string RelationModalSavedViewPath = "~/Views/AdminShared/RelationModalSaved.cshtml";
 
     /// <summary>The flash when a Save and Publish saved the draft but the caller lacks the type's publish roles.</summary>
     public const string PublishDeniedMessage = "Saved as a draft; you are not allowed to publish this content.";
@@ -210,15 +214,18 @@ public class AdminContentController : Controller
             var title = new[] { "Title", "Pattern", "NavigationName", "Name" }
                 .Select(name => model.GetType().GetProperty(name)?.GetValue(model) as string)
                 .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
-            return Json(new { id = result.NodeId, title = title ?? string.Empty });
+            // A page, not JSON: the modal form posts natively inside the iframe, and relation-modal.js reads the
+            // saved item from this view and messages the source form's picker.
+            ViewData[AdminModal.ViewDataKey] = true;
+            return View(RelationModalSavedViewPath, new RelationModalSavedViewModel(result.NodeId, title ?? string.Empty));
         }
 
         return RedirectToLocalOrIndex(contentType, returnUrl);
     }
 
     /// <summary>
-    /// A validation/save failure inside the picker modal re-renders the form in place with 422 (the
-    /// iframe's script swaps the document); outside it, the ordinary full-page form.
+    /// A validation/save failure inside the picker modal re-renders the modal form with 422 (an ordinary
+    /// page load in the iframe); outside it, the ordinary full-page form.
     /// </summary>
     private IActionResult ModalOrView(IAdminCrudHandler handler, object model, bool isModal)
     {

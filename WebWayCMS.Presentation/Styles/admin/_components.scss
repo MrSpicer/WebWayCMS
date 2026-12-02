@@ -1,0 +1,77 @@
+@use "variables" as *;
+
+/* =============================================================
+   Tables
+   ============================================================= */
+table thead th {
+  color: $v-text-muted;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+/* =============================================================
+   Empty State
+   ============================================================= */
+.admin-empty-state {
+  border: 2px dashed $v-border !important;
+  background: $v-surface-raised !important;
+  border-radius: $v-radius !important;
+}
+
+/* =============================================================
+   Form Group Section (from FormFieldsTagHelper)
+   ============================================================= */
+.form-group-section {
+  border-left: 3px solid $v-primary-light;
+  padding-left: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+/* =============================================================
+   Delete Confirm Modal
+   ============================================================= */
+#deleteConfirmModal {
+  .modal-card {
+    border-radius: $v-radius;
+    box-shadow: $v-shadow-md;
+  }
+
+  .modal-card-head {
+    background: $v-surface-raised;
+    border-bottom: 1px solid $v-border;
+  }
+
+  .modal-card-foot {
+    background: $v-surface;
+    border-top: 1px solid $v-border;
+    gap: 0.5rem;
+  }
+}
+
+/* =============================================================
+   Relation Modal (relation-modal.js: a picker's New/Edit form in an iframe)
+   ============================================================= */
+.modal-content.relation-modal-content {
+  width: min(1100px, calc(100vw - 2rem));
+  max-height: none;
+  overflow: visible;
+}
+
+.relation-modal-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 6rem);
+  border: 0;
+  border-radius: $v-radius;
+  background: $v-surface;
+  box-shadow: $v-shadow-md;
+}
+
+/* =============================================================
+   Validation Summary
+   ============================================================= */
+.validation-summary-valid {
+  display: none;
+}

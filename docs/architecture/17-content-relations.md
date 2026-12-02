@@ -308,9 +308,12 @@ See [Area 6 §3](06-admin-crud-framework.md#3-containment--children-reorder-move
 - The EntityPicker is single-select for `Guid` and **multi-select for `IEnumerable<Guid>`**.
 - **New** and **Edit** buttons open the target type's upsert form in a **modal with its own save**:
   - The form is rendered with the minimal admin layout (`GET /wadmin/{contentType}/create?modal=1`).
-  - The modal save returns `{ id, title }` JSON; the picker adds or updates that entry.
+  - The modal form posts normally inside the iframe, so every response is a fresh page load: a failed save
+    re-renders the form with 422, and a successful one renders `RelationModalSaved`
+    (`AdminShared/RelationModalSaved.cshtml`, `{ id, title }` in `data-*` attributes), which
+    `relation-modal.js` messages to the parent; the picker adds or updates that entry.
   - The source form is not saved by the modal; the user saves it separately.
-  - The modal is sized by `admin.css` → "Relation Modal" (`.relation-modal-content` up to 1100px wide,
+  - The modal is sized by `admin.css` → "Relation Modal" (Presentation `Styles/admin/_components.scss`) (`.relation-modal-content` up to 1100px wide,
     `.relation-modal-frame` the viewport height less a margin); without those rules the iframe falls back
     to the browser's 300×150px default.
 - A **containment** picker on an existing item's form (`data-exclude-subtree`) asks its list for

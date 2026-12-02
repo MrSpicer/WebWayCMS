@@ -1,0 +1,72 @@
+// Admin palette and sizes. These feed the --admin-* custom properties in _tokens.scss
+// (what views and hosts read at runtime) and the tints computed at build time.
+@use "sass:color";
+
+$admin-primary: #818cf8;
+$admin-primary-dark: #6366f1;
+$admin-primary-light: #2d3562;
+$admin-surface: #1e2433;
+$admin-surface-raised: #252d3d;
+$admin-border: #3a4460;
+$admin-text: #e2e8f0;
+$admin-text-muted: #94a3b8;
+$admin-danger: #f87171;
+$admin-success: #4ade80;
+$admin-warning: #fbbf24;
+$admin-info: #38bdf8;
+$admin-navbar-bg: #141824;
+$admin-navbar-text: #f1f5f9;
+$admin-navbar-height: 44px;
+$admin-radius: 8px;
+$admin-radius-sm: 4px;
+// Strings, so the custom property keeps the exact text (custom-property values are emitted verbatim).
+$admin-shadow-sm: "0 1px 3px rgba(0, 0, 0, 0.30)";
+$admin-shadow-md: "0 4px 12px rgba(0, 0, 0, 0.40)";
+
+// Literals that are not tokens.
+$white: #fff;
+$on-color-text: #0c1a24; // text on solid info/success/warning buttons
+$current-page-bg: rgba(79, 70, 229, 0.35); // navbar item for the current page
+$overlay-subtle: rgba(255, 255, 255, 0.03);
+$overlay-hover: rgba(255, 255, 255, 0.04);
+$overlay-menu-hover: rgba(255, 255, 255, 0.06);
+$overlay-active: rgba(255, 255, 255, 0.08);
+$overlay-navbar-hover: rgba(255, 255, 255, 0.1);
+
+@function tint($color, $alpha) {
+  @return color.change($color, $alpha: $alpha);
+}
+
+// CSS custom-property references, so rules read the runtime token.
+$v-primary: var(--admin-primary);
+$v-primary-dark: var(--admin-primary-dark);
+$v-primary-light: var(--admin-primary-light);
+$v-surface: var(--admin-surface);
+$v-surface-raised: var(--admin-surface-raised);
+$v-border: var(--admin-border);
+$v-text: var(--admin-text);
+$v-text-muted: var(--admin-text-muted);
+$v-danger: var(--admin-danger);
+$v-success: var(--admin-success);
+$v-warning: var(--admin-warning);
+$v-info: var(--admin-info);
+$v-navbar-bg: var(--admin-navbar-bg);
+$v-navbar-text: var(--admin-navbar-text);
+$v-navbar-height: var(--admin-navbar-height);
+$v-radius: var(--admin-radius);
+$v-radius-sm: var(--admin-radius-sm);
+$v-shadow-sm: var(--admin-shadow-sm);
+$v-shadow-md: var(--admin-shadow-md);
+
+// Bulma color variants: name → (token color, var reference). Map order is output order.
+$variant-colors: (
+  "info": ($admin-info, $v-info),
+  "primary": ($admin-primary, $v-primary),
+  "success": ($admin-success, $v-success),
+  "warning": ($admin-warning, $v-warning),
+  "danger": ($admin-danger, $v-danger),
+);
+
+// Breakpoints (Bulma's touch/mobile edges).
+$touch-max: 1023px;
+$mobile-max: 768px;

@@ -19,11 +19,7 @@
     <EmbeddedResource Include="ContentSeed\*.contentseed.json" />
   </ItemGroup>
 
-  <Target Name="CompileSass" BeforeTargets="Build">
-    <Exec Command="npx sass Views/Shared/Components/ContentZone/edit.scss:wwwroot/css/content-zone-edit.css --no-source-map --style=compressed" />
-  </Target>
-
-  <Target Name="CopyViewScripts" BeforeTargets="Build">
+  <Target Name="CopyViewScripts" BeforeTargets="BeforeBuild">
     <Copy SourceFiles="Views/Shared/Components/ContentZone/edit.js"
           DestinationFiles="wwwroot/js/content-zone-edit.js" />
     <Copy SourceFiles="Views/Shared/Components/ContentZone/drag.js"

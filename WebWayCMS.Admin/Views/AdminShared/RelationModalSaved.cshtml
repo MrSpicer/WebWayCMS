@@ -1,0 +1,7 @@
+@* Rendered inside the reference picker's modal iframe after a successful save. relation-modal.js reads the
+   data attributes and messages the source form (no inline script, so the CSP needs no 'unsafe-inline'). *@
+@model WebWayCMS.Admin.Partials.RelationModalSavedViewModel
+
+<div class="container is-fluid admin-page-body" data-relation-saved data-id="@Model.Id" data-title="@Model.Title">
+    <p>Saved.</p>
+</div>

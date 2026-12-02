@@ -2,6 +2,7 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.AspNetCore.StaticAssets;
 using Microsoft.Extensions.Options;
 
 using NUnit.Framework;
@@ -127,6 +128,7 @@ public class CmsPublicOutputCachePolicyTests
     [TestCase("/api/contentzones")]
     [TestCase("/mcp")]
     [TestCase("/media/deadbeef/image.png")]
+    [TestCase("/_content/WebWayCMS.Presentation/css/admin.abc123.css")]
     [TestCase("/.well-known/oauth-protected-resource")]
     public async Task CacheRequestAsync_ExcludedPath_DisablesCaching(string path)
     {
@@ -205,6 +207,39 @@ public class CmsPublicOutputCachePolicyTests
         var context = NewContext("/");
         context.EnableOutputCaching = true;
         await _policy.CacheRequestAsync(context);
+        context.HttpContext.Response.StatusCode = StatusCodes.Status200OK;
+
+        await _policy.ServeResponseAsync(context);
+
+        Assert.That(context.AllowCacheStorage, Is.True);
+    }
+
+    [Test]
+    public async Task ServeResponseAsync_StaticAssetEndpoint_DisallowsStorage()
+    {
+        var context = NewContext("/css/site.abc123.css");
+        await _policy.CacheRequestAsync(context);
+        context.HttpContext.SetEndpoint(new Endpoint(
+            null,
+            new EndpointMetadataCollection(new StaticAssetDescriptor
+            {
+                Route = "css/site.abc123.css",
+                AssetPath = "css/site.css",
+            }),
+            "static asset"));
+        context.HttpContext.Response.StatusCode = StatusCodes.Status200OK;
+
+        await _policy.ServeResponseAsync(context);
+
+        Assert.That(context.AllowCacheStorage, Is.False);
+    }
+
+    [Test]
+    public async Task ServeResponseAsync_NonStaticAssetEndpoint_AllowsStorage()
+    {
+        var context = NewContext("/");
+        await _policy.CacheRequestAsync(context);
+        context.HttpContext.SetEndpoint(new Endpoint(null, EndpointMetadataCollection.Empty, "page"));
         context.HttpContext.Response.StatusCode = StatusCodes.Status200OK;
 
         await _policy.ServeResponseAsync(context);

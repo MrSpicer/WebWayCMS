@@ -298,7 +298,9 @@ UseSerilogRequestLogging()     — (conditional) one summary line per request, o
                                    Referrer-Policy: strict-origin-when-cross-origin
                                    Permissions-Policy: geolocation=(), microphone=(), camera=()
                                    Content-Security-Policy (see below)
-UseStaticFiles()               — serve wwwroot and _content assets
+UseStaticFiles()               — serve wwwroot and _content files by their plain names (the fallback for
+                                 files not in the build-time manifest; fingerprinted URLs are not on disk
+                                 and fall through to MapStaticAssets)
 UseAuthentication()            — populate HttpContext.User BEFORE UseRouting: the route transformer
                                  resolves the draft-vs-published read context from the user's role
                                  + the /_preview draft-read mark during endpoint matching (inside UseRouting)
@@ -321,11 +323,23 @@ and both call `MapCmsEndpoints`:
 
 ```
 MapCmsHealthChecks()           — /healthz/live + /healthz/ready (unless HealthChecks:Enabled = false)
-MapRazorPages()                — Identity UI pages
-MapControllers()               — attribute-routed controllers (incl. all /wadmin routes)
+MapStaticAssets()              — build-time static assets, fingerprinted (only when the manifest exists)
+MapRazorPages().WithStaticAssets()   — Identity UI pages
+MapControllers().WithStaticAssets()  — attribute-routed controllers (incl. all /wadmin routes)
 MapDynamicControllerRoute<CMSRouteTransformer>("{**slug}")  — database-backed CMS routing
 MapPasskeyEndpoints()          — passkey minimal-API endpoints
 ```
+
+**Static assets are fingerprinted at build time.** `MapStaticAssets()` reads the host's
+`{ApplicationName}.staticwebassets.endpoints.json` (written by the SDK on build and publish; it covers the host's
+`wwwroot` and every referenced RCL's `_content/**`) and maps each asset at a content-hashed URL
+(`admin.{hash}.css`). It sends `Cache-Control: max-age=31536000, immutable`, an ETag, and on publish a
+precompressed gzip/brotli variant by `Accept-Encoding`; in Development the SDK's dev handler serves `no-cache`.
+`WithStaticAssets()` puts the asset collection on the Razor Page and controller endpoints, so a `<link>`/`<script>`
+`~/…` URL with `asp-append-version="true"` renders as the fingerprinted name. CMS pages on the dynamic route get it
+too. A new build of a changed file gets a new URL, so a browser never serves a stale admin script or stylesheet. A host
+without the manifest (e.g. a test host) skips `MapStaticAssets`/`WithStaticAssets` (`MapStaticAssets` throws on
+a missing manifest; a startup log line records it) and `asp-append-version` falls back to a runtime `?v=` hash.
 
 Order matters: attribute-routed controllers are mapped **before** the dynamic catch-all, so
 `AdminContentController`'s `wadmin/{contentType}` out-ranks it. If `CMSRouteTransformer` returns

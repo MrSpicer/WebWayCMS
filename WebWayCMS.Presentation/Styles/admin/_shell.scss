@@ -1,0 +1,143 @@
+@use "variables" as *;
+
+/* =============================================================
+   Skip to Content
+   ============================================================= */
+.skip-to-content {
+  position: absolute;
+  top: -100%;
+  left: 1rem;
+  background: $v-primary;
+  color: $white;
+  padding: 0.5rem 1rem;
+  border-radius: $v-radius-sm;
+  font-weight: 600;
+  z-index: 9999;
+  text-decoration: none;
+
+  &:focus {
+    top: 0.5rem;
+  }
+}
+
+/* =============================================================
+   Admin Shell
+   ============================================================= */
+body.admin-shell {
+  background: $v-surface;
+  min-height: 100vh;
+  margin: 0;
+}
+
+/* =============================================================
+   Admin Navbar
+   ============================================================= */
+@mixin navbar-highlight($bg-property, $bg) {
+  #{$bg-property}: $bg !important;
+  color: $white !important;
+}
+
+.admin-navbar {
+  --bulma-navbar-height: #{$v-navbar-height};
+  --bulma-navbar-item-img-max-height: 1.5rem;
+  background: $v-navbar-bg !important;
+  min-height: $v-navbar-height !important;
+  box-shadow: $v-shadow-sm;
+
+  .navbar-brand .admin-logo {
+    color: $v-navbar-text !important;
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: 0.02em;
+    padding: 0 1.25rem;
+  }
+
+  .navbar-item,
+  .navbar-link {
+    color: $v-navbar-text !important;
+  }
+
+  .navbar-burger span {
+    background-color: $v-navbar-text !important;
+  }
+
+  .navbar-item,
+  .navbar-link {
+    &:hover,
+    &:focus {
+      @include navbar-highlight(background, $overlay-navbar-hover);
+    }
+  }
+
+  .navbar-item[aria-current="page"] {
+    @include navbar-highlight(background, $current-page-bg);
+  }
+
+  .navbar-dropdown {
+    background-color: $v-surface-raised !important;
+    border-top: 1px solid $v-border;
+    box-shadow: $v-shadow-md;
+
+    .navbar-item {
+      background-color: transparent !important;
+      color: $v-navbar-text !important;
+
+      &:hover,
+      &:focus {
+        @include navbar-highlight(background-color, $overlay-navbar-hover);
+      }
+
+      &[aria-current="page"] {
+        @include navbar-highlight(background, $current-page-bg);
+      }
+    }
+  }
+}
+
+/* Identity pages (_IdentityLayout) have no navbar, and carry plain text (admin views always class
+   theirs), which would otherwise keep Bulma's dark body colour. Scoped here so the zone editor's
+   light canvas is untouched. */
+.identity-shell .admin-main {
+  min-height: 100vh;
+  color: $v-text;
+
+  a:not(.button, .breadcrumb a, .menu-list a) {
+    color: $v-primary;
+
+    &:hover {
+      color: $v-text;
+    }
+  }
+}
+
+// Mobile burger toggle background
+@media screen and (max-width: $touch-max) {
+  .admin-navbar .navbar-menu.is-active {
+    background: $v-navbar-bg;
+  }
+}
+
+/* =============================================================
+   Admin Main Content
+   ============================================================= */
+.admin-main {
+  background: $v-surface;
+  min-height: calc(100vh - #{$v-navbar-height});
+  padding: 0 0 1.5rem;
+}
+
+/* =============================================================
+   Focus Rings (Visible for Keyboard Users)
+   ============================================================= */
+.button,
+.input,
+.textarea,
+.select select,
+.navbar-item,
+a,
+[tabindex] {
+  &:focus-visible {
+    outline: 3px solid $v-primary;
+    outline-offset: 2px;
+  }
+}

@@ -5,6 +5,7 @@ using NSubstitute;
 
 using NUnit.Framework;
 
+using WebWayCMS.Admin.Partials;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Controllers.Admin.Handlers;
@@ -87,9 +88,10 @@ public class AdminModalTests
     }
 
     [Test]
-    public async Task EditPost_ModalSuccess_ReturnsJson()
+    public async Task EditPost_ModalSuccess_RendersSavedView()
     {
         var id = Guid.NewGuid();
+        _handler.CreateEmptyUpsertViewModel().Returns(_ => new ModalModel { Title = "Saved note" });
         _handler.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>())
             .Returns(new AdminSaveResult(true, NodeId: id));
         _controller.ModelState.Clear();
@@ -98,13 +100,26 @@ public class AdminModalTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result, Is.InstanceOf<JsonResult>());
-            Assert.That(Property(((JsonResult)result).Value!, "id"), Is.EqualTo(id));
+            AssertSavedView(result, id);
+            Assert.That(SavedModel(result).Title, Is.EqualTo("Saved note"));
+            Assert.That(_controller.ViewData[AdminModal.ViewDataKey], Is.True);
         });
     }
 
     [Test]
-    public async Task EditPost_ModalPublish_PublishesAndStillReturnsJson()
+    public async Task EditPost_ModalSuccessWithoutATitle_RendersAnEmptyTitle()
+    {
+        _handler.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(true, NodeId: Guid.NewGuid()));
+        _controller.ModelState.Clear();
+
+        var result = await _controller.EditPost("notes", null, default);
+
+        Assert.That(SavedModel(result).Title, Is.Empty);
+    }
+
+    [Test]
+    public async Task EditPost_ModalPublish_PublishesAndStillRendersSavedView()
     {
         var id = Guid.NewGuid();
         _handler.SupportsPublishing.Returns(true);
@@ -117,8 +132,7 @@ public class AdminModalTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(result, Is.InstanceOf<JsonResult>());
-            Assert.That(Property(((JsonResult)result).Value!, "id"), Is.EqualTo(id));
+            AssertSavedView(result, id);
             Assert.That(_controller.TempData["Error"], Is.Null);
         });
         await _handler.Received(1).PublishAsync(id, Arg.Any<CancellationToken>());
@@ -135,11 +149,7 @@ public class AdminModalTests
 
         var result = await _controller.EditPost("notes", null, default);
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(result, Is.InstanceOf<JsonResult>());
-            Assert.That(Property(((JsonResult)result).Value!, "id"), Is.EqualTo(id));
-        });
+        AssertSavedView(result, id);
         await _handler.DidNotReceive().PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
@@ -173,6 +183,13 @@ public class AdminModalTests
         });
     }
 
-    private static object? Property(object value, string name)
-        => value.GetType().GetProperty(name)?.GetValue(value);
+    private static RelationModalSavedViewModel SavedModel(IActionResult result)
+        => (RelationModalSavedViewModel)((ViewResult)result).Model!;
+
+    private static void AssertSavedView(IActionResult result, Guid id)
+    {
+        Assert.That(result, Is.InstanceOf<ViewResult>());
+        Assert.That(((ViewResult)result).ViewName, Is.EqualTo(AdminContentController.RelationModalSavedViewPath));
+        Assert.That(SavedModel(result).Id, Is.EqualTo(id));
+    }
 }
