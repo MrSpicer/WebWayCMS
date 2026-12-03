@@ -561,7 +561,8 @@ This is unrelated to
 ## 12. Built-in Page Types
 
 **`GenericPageController`** — `[PageController(DisplayName = "Generic Page", Order = 0)]`
-- `PageControllerBase<GenericPageConfiguration>`
+- `PageControllerBase<GenericPageConfiguration>` (`GenericPageConfiguration : PageConfiguration`, the shared SEO/head
+  fields; see [page-system.md → Page Head and SEO](../page-system.md#page-head-and-seo))
 - Renders `Views/GenericPage/Index.cshtml` (shipped in `WebWayCMS.Presentation`)
 - The controller of the seeded home page at `/`
 

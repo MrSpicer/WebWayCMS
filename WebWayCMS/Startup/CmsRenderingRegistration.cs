@@ -154,6 +154,8 @@ internal static class CmsRenderingRegistration
     {
         services.AddScoped<ImageModel>();
         services.AddScoped<IImageModel>(sp => sp.GetRequiredService<ImageModel>());
+        // The page <head> (title, SEO, Open Graph) the layouts' <cms-page-head> tag helper emits.
+        services.AddScoped<WebWayCMS.Pages.IPageHeadBuilder, WebWayCMS.Pages.PageHeadBuilder>();
         services.AddScoped<ContentBlockModel>();
         services.AddScoped<IContentBlockModel>(sp => sp.GetRequiredService<ContentBlockModel>());
 

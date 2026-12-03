@@ -55,14 +55,15 @@ covered by construction** — including content types added later.
 Fields declared `EditorType.TextArea` deliberately bypass the save-time pipeline above (they are
 intended for plain text, code, or raw markup a site author controls), so the *"safe to render with
 `@Html.Raw`"* guarantee does **not** hold for them at save time. One model in the CMS uses such
-fields with `@Html.Raw` output: `GenericPageConfiguration.Meta` and `GenericPageConfiguration.Style`
-(Area 3). Both are injected into the page head by `GenericPage/Index.cshtml` and
-`GenericAdminPage/Index.cshtml` via `@Html.Raw`.
+fields with raw output: `PageConfiguration.Meta` and `PageConfiguration.Style` (the optional base of every page
+configuration, `GenericPageConfiguration` included; Area 3). On public pages the layout's `<cms-page-head>` tag helper
+emits them into the page head; `GenericAdminPage/Index.cshtml` injects them via `@Html.Raw`.
 
-To close the stored-XSS gap this creates, both controllers hand the view
-`GenericPageConfiguration.SanitizedForRender()`, a copy whose fields went through
-`HeadMarkupSanitizer` (`WebWayCMS.Core/Security/HeadMarkupSanitizer.cs`) **at render time**, so values
-stored earlier are covered too. The stored value is untouched. Each field gets rules for what it
+To close the stored-XSS gap this creates, both paths sanitize them with `HeadMarkupSanitizer`
+(`WebWayCMS.Core/Security/HeadMarkupSanitizer.cs`) **at render time**, so values stored earlier are covered too:
+`PageHeadBuilder` (which feeds the tag helper) and the generic admin page controller's
+`GenericPageConfiguration.SanitizedForRender()`. Every other head value the tag helper writes (title, description,
+canonical, Open Graph) is plain text and attribute-encoded. The stored value is untouched. Each field gets rules for what it
 holds — `RichTextSanitizer`'s body-content allow-list would strip every `<meta>` and HTML-encode CSS:
 
 - **`Meta` → `SanitizeMeta`**: a dedicated `HtmlSanitizer` that keeps only `<meta>` and `<link>` with

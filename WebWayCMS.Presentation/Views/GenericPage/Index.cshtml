@@ -1,23 +1,5 @@
 @model WebWayCMS.Controllers.GenericPageConfiguration
 
-@{
-    ViewData["Title"] = ViewContext.RouteData.Values["title"]?.ToString() ?? "Page";
-}
-
-@if (!string.IsNullOrWhiteSpace(Model.Meta))
-{
-    @section Meta {
-        @Html.Raw(Model.Meta)
-    }
-}
-
-@if (!string.IsNullOrWhiteSpace(Model.Style))
-{
-    @section Styles {
-        <style>
-            @Html.Raw(Model.Style)
-        </style>
-    }
-}
+@* The title, SEO tags, additional head tags and custom CSS come from the layout's <cms-page-head>. *@
 
 @await Component.InvokeAsync("ContentZone", new { zoneName = "Main" })

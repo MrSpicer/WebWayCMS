@@ -107,10 +107,18 @@ public sealed class ContentRelationRegistry
         IEnumerable<Type> configurationTypes)
     {
         var declarations = bySource.GetValueOrDefault(sourceContentType)?.ToList() ?? [];
+        // A relation inherited from a shared base (e.g. PageConfiguration.SocialImageNodeId) is one relation,
+        // whichever configuration types inherit it: it is declared once, on the type that declares the property.
+        // Two different properties with the same name still collide in Check.
+        var seen = new HashSet<(Type, string)>();
         foreach (var type in configurationTypes.Distinct())
         {
-            declarations.AddRange(RelationProperties.Describe(type)
-                .Select(p => new ContentRelationDeclaration(sourceContentType, type, p, ConfigPrefix + p.Name)));
+            foreach (var p in RelationProperties.Describe(type))
+            {
+                var declaringType = p.Property.DeclaringType!;
+                if (seen.Add((declaringType, p.Name)))
+                    declarations.Add(new ContentRelationDeclaration(sourceContentType, declaringType, p, ConfigPrefix + p.Name));
+            }
         }
         if (declarations.Count > 0)
             bySource[sourceContentType] = declarations;

@@ -1,29 +1,18 @@
-using WebWayCMS.Attributes;
 using WebWayCMS.Security;
 
 namespace WebWayCMS.Controllers;
 
 /// <summary>
-/// Configuration model for generic pages.
+/// Configuration model for generic pages: the shared <see cref="PageConfiguration"/> fields.
 /// </summary>
-public class GenericPageConfiguration
+public class GenericPageConfiguration : PageConfiguration
 {
-    [FormProperty("Custom CSS", EditorType.TextArea,
-        HelpText = "Inline CSS styles to be injected into the page head. Do not include <style> tags.",
-        Order = 10,
-        FormComponent = "TextArea")]
-    public string Style { get; set; } = string.Empty;
-
-    [FormProperty("Meta Tags", EditorType.TextArea,
-        HelpText = "HTML meta tags for SEO and social media. Include full tags, e.g., <meta name=\"description\" content=\"...\">",
-        Order = 30,
-        FormComponent = "TextArea")]
-    public string Meta { get; set; } = string.Empty;
-
     /// <summary>
-    /// A copy safe to hand to the view, which injects both fields into the page head with
-    /// <c>@Html.Raw</c>. They are TextArea fields, outside the save-time rich-text pipeline, so they
-    /// are neutralized at render time (which also covers values stored before this existed).
+    /// A copy safe to hand to a view that injects <see cref="PageConfiguration.Style"/> and
+    /// <see cref="PageConfiguration.Meta"/> into the page head with <c>@Html.Raw</c> (the generic admin page does;
+    /// public pages get them from <c>&lt;cms-page-head&gt;</c>, which sanitizes them itself). They are TextArea fields,
+    /// outside the save-time rich-text pipeline, so they are neutralized at render time (which also covers values
+    /// stored before this existed).
     /// </summary>
     public GenericPageConfiguration SanitizedForRender() => new()
     {

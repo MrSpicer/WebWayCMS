@@ -419,6 +419,25 @@
   security and delete/restore/purge tools, role CRUD.
 - See [docs/architecture/08-identity-auth.md](docs/architecture/08-identity-auth.md) → User Management.
 
+## Page Configuration and SEO
+
+- **`PageConfiguration`** (Core, `Controllers/`) is the **optional** base of page configuration types
+  (`GenericPageConfiguration` and the TestHost's three derive from it; `PageControllerBase<TConfig>` does not require it).
+  Its fields (orders 1000+, after a type's own): **Search** `SeoTitle`, `MetaDescription`, `Keywords`, `CanonicalUrl`,
+  `NoIndex`/`NoFollow`; **Social** `SocialTitle`, `SocialDescription`, `SocialImageNodeId` (`[ContentRelation("images")]`,
+  Restrict); **Advanced** `Style` (custom CSS) and `Meta` (additional head tags). JSON only: no migration.
+- **Layouts emit the head, not page views:** `<cms-page-head title-suffix=" - Site" />` (`PageHeadTagHelper`, Core
+  `TagHelpers/`; `@addTagHelper *, WebWayCMS.Core`) replaces the layout's `<title>` (Presentation fallback `_Layout`,
+  TestHost `_Layout`; a host `_Layout` adds it; admin/Identity layouts don't use it). `IPageHeadBuilder`/`PageHeadBuilder`
+  (Core `Pages/`, scoped, both modes) reads `CMS:PageData`/`CMS:PageConfig`: title = `SeoTitle` → `ViewData["Title"]` →
+  page title; canonical/`og:url` = an absolute http(s) `CanonicalUrl` → request path on `IPublicUrlBuilder`; OG falls
+  back to the SEO values; social image = absolute `MediaUrl`; preview/snapshot requests get `noindex, nofollow` and no
+  canonical; off a CMS page only the title. Values are attribute-encoded; `Meta`/`Style` are sanitized there.
+- **Inherited config relations are one relation:** `ContentRelationRegistry.AddConfigDeclarations` declares a
+  `[ContentRelation]` property once per declaring type (`ModelType` = the declaring type), so several config types can
+  inherit `SocialImageNodeId`; two *different* properties with one name still collide.
+- See [docs/page-system.md](docs/page-system.md) → Page Head and SEO.
+
 ## Widget Render Modes
 
 - Widget views are split by **render mode**: files are named `{mode}.{variant}.cshtml` (mode
@@ -807,8 +826,9 @@
   enforces the `FormProperty` bounds (required, min, max, max length, pattern) on content-type upsert
   fields at the top-level choke point. The bounds are one implementation, `FormPropertyConstraints` (Forms),
   shared with both registries; `Pattern` has HTML `pattern` semantics (empty passes, whole-value match, 1 s timeout). The raw page-head TextArea fields
-  (`GenericPageConfiguration.Meta`/`Style`) are neutralized at render time by `HeadMarkupSanitizer`
-  via `SanitizedForRender()` (`<meta>`/`<link>` allow-list; CSS verbatim except `</` → `<\/`).
+  (`PageConfiguration.Meta`/`Style`) are neutralized at render time by `HeadMarkupSanitizer`
+  (in `PageHeadBuilder` for `<cms-page-head>`, via `SanitizedForRender()` for the generic admin page; `<meta>`/`<link>`
+  allow-list; CSS verbatim except `</` → `<\/`).
   **Required-field validation**
   (`ModelValidator`, also `WebWayCMS.Core/Security/`) joins sanitization at
   `AdminCrudModel.SaveUpsertAsync` (plus the CMS-route and zone-item save paths), so a

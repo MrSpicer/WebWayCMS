@@ -15,6 +15,7 @@ The page system drives dynamic URL routing — every database-managed page is di
 - [Creating a Custom Page Type](#creating-a-custom-page-type)
 - [Accessing Page Data in Your Controller](#accessing-page-data-in-your-controller)
 - [Placing Content Zones in Your View](#placing-content-zones-in-your-view)
+- [Page Head and SEO](#page-head-and-seo)
 - [\[PageController\] Attribute Reference](#pagecontroller-attribute-reference)
 
 ---
@@ -63,10 +64,11 @@ Configuration properties appear as form fields in the admin page-edit UI. Omit t
 
 ```csharp
 using WebWayCMS.Attributes;
+using WebWayCMS.Controllers;
 
 namespace MySite.Pages;
 
-public class MyPageConfiguration
+public class MyPageConfiguration : PageConfiguration
 {
     [FormProperty(Label = "Heading", EditorType = EditorType.Text, Order = 1)]
     public string Heading { get; set; } = string.Empty;
@@ -77,6 +79,10 @@ public class MyPageConfiguration
 ```
 
 Properties without `[FormProperty]` are ignored by both the admin form generator and the JSON deserialiser.
+
+Deriving from `PageConfiguration` (optional) adds the shared search, social and head-markup fields to the page's form
+(see [Page Head and SEO](#page-head-and-seo)). A configuration that doesn't derive from it still gets the default head
+tags. Give your own fields orders below 1000, so they come before the shared ones.
 
 ### Step 2 — Create the controller
 
@@ -120,10 +126,6 @@ public class MyPageController : PageControllerBase<MyPageConfiguration>
 ```cshtml
 @model MySite.Pages.MyPageConfiguration
 
-@{
-    ViewData["Title"] = ViewContext.RouteData.Values["title"]?.ToString() ?? "Page";
-}
-
 <h1>@Model.Heading</h1>
 
 @await Component.InvokeAsync("ContentZone", new { zoneName = "Main" })
@@ -134,7 +136,8 @@ public class MyPageController : PageControllerBase<MyPageConfiguration>
 }
 ```
 
-The view name must be `Index.cshtml` and the folder name must match the controller name without the `Controller` suffix (i.e. `MyPage` for `MyPageController`).
+The view needs no head code: the layout's `<cms-page-head>` emits the title (the page's title unless the view sets
+`ViewData["Title"]` or an SEO title is configured) and the SEO tags. The view name must be `Index.cshtml` and the folder name must match the controller name without the `Controller` suffix (i.e. `MyPage` for `MyPageController`).
 
 ### Multiple views per page type
 
@@ -281,3 +284,55 @@ See [`docs/widget-system.md`](widget-system.md) for full ContentZone documentati
 ---
 
 *For architectural reference — the matching algorithm and pattern syntax, `[CmsRoute]`, reserved routes, registry internals, the `HttpContext.Items` contract, `NotReservedConstraint`, and built-in page types — see [docs/architecture/03-page-routing.md](architecture/03-page-routing.md).*
+
+---
+
+## Page Head and SEO
+
+A page's `<head>` tags come from the layout, not from the page's view. The layout calls the
+`<cms-page-head>` tag helper (`PageHeadTagHelper`, `WebWayCMS.Core/TagHelpers`) in place of its `<title>`:
+
+```cshtml
+@addTagHelper *, WebWayCMS.Core   @* in _ViewImports.cshtml *@
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    @await RenderSectionAsync("Meta", required: false)
+    <cms-page-head title-suffix=" - My Site" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+```
+
+The shipped fallback `_Layout` (Presentation) and the TestHost layout do this; a host that overrides `_Layout` adds the
+same line. The admin and Identity layouts don't use it.
+
+`IPageHeadBuilder` (`PageHeadBuilder`, `WebWayCMS.Core/Pages`, scoped, both modes) builds the tags from the page and
+configuration the route transformer stored in `HttpContext.Items`. The fields come from the optional base class
+`PageConfiguration` (`WebWayCMS.Core/Controllers`, which `GenericPageConfiguration` derives from):
+
+| Group | Field | Tag(s) | When empty |
+|-------|-------|--------|------------|
+| Search | `SeoTitle` | `<title>` (+ the layout's `title-suffix`) | the view's `ViewData["Title"]`, then the page title |
+| Search | `MetaDescription` | `<meta name="description">` | no tag |
+| Search | `Keywords` | `<meta name="keywords">` | no tag |
+| Search | `CanonicalUrl` | `<link rel="canonical">`, `og:url` | the request path on `PublicUrl:BaseUrl` (an entry that is not an absolute http(s) URL is ignored) |
+| Search | `NoIndex`, `NoFollow` | `<meta name="robots">` | no tag |
+| Social | `SocialTitle` | `og:title` | the resolved title (without the suffix) |
+| Social | `SocialDescription` | `og:description` | the meta description |
+| Social | `SocialImageNodeId` | `og:image` (absolute media URL), `og:image:alt`, `twitter:card=summary_large_image` | no image, `twitter:card=summary` |
+| Advanced | `Meta` | the page's additional `<meta>`/`<link>` tags, sanitized (`HeadMarkupSanitizer.SanitizeMeta`) | — |
+| Advanced | `Style` | `<style>` with the page's custom CSS, sanitized (`HeadMarkupSanitizer.SanitizeCss`) | — |
+
+`og:type` is always `website` on a CMS page. Every value is attribute-encoded; only the two sanitized fields are emitted
+raw. A draft or page-history preview (`/_preview/...`) gets `noindex, nofollow` and no canonical/`og:url`. Off a CMS
+page (a code route, a non-CMS view) the tag helper emits only the title from `ViewData["Title"]`.
+
+`SocialImageNodeId` is a `[ContentRelation("images")]` config relation (stored as a `config.SocialImageNodeId` row on the
+page's version, Restrict on delete: an image used as a page's social image can't be deleted). Every page configuration
+type that inherits it shares that one relation: `ContentRelationRegistry` declares an inherited relation once, on its
+declaring type, so several page types can derive from `PageConfiguration` without a name collision.
+
+Page configuration is JSON, so all of this needs no migration. Note that the whole configuration (the SEO fields
+included) shares the 4000-character `ConfigurationJson` limit.
+

@@ -22,7 +22,7 @@ apm.ApplicationParts.Add(new CompiledRazorAssemblyPart(asm)); // pre-compiled .c
 
 | Assembly | Registered by | Contains |
 |---|---|---|
-| `WebWayCMS.Presentation` | `AddWebWayCmsRendering` | Public ViewComponents and their views, the fallback `_Layout`, the error view, and the Identity Razor Pages area |
+| `WebWayCMS.Presentation` | `AddWebWayCmsRendering` | Public ViewComponents and their views, the fallback `_Layout` (its head is `<cms-page-head>`, see [page-system.md → Page Head and SEO](../page-system.md#page-head-and-seo)), the error view, and the Identity Razor Pages area |
 | `WebWayCMS.Admin` | `AddWebWayCmsAdmin` | All `/wadmin` views, the admin layout and partials, and the admin CSS/JS |
 
 A rendering-only host therefore has no admin views at all — see [Area 11](11-deployment-modes.md).

@@ -12,7 +12,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     @await RenderSectionAsync("Meta", required: false)
-    <title>@ViewData["Title"] - WebWayCMS</title>
+    @* The title plus the page's SEO / Open Graph tags, additional head tags and custom CSS (PageHeadTagHelper). *@
+    <cms-page-head title-suffix=" - WebWayCMS" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>

@@ -44,6 +44,28 @@ public class ContentRelationRegistryConfigTests
     {
     }
 
+    private class SharedBaseConfig
+    {
+        [ContentRelation("images")]
+        public Guid? SharedImageId { get; set; }
+    }
+
+    private sealed class FirstDerivedConfig : SharedBaseConfig
+    {
+    }
+
+    private sealed class SecondDerivedConfig : SharedBaseConfig
+    {
+        [ContentRelation("faqs")]
+        public Guid? OwnFaqId { get; set; }
+    }
+
+    private sealed class OtherSharedImageConfig
+    {
+        [ContentRelation("images")]
+        public Guid? SharedImageId { get; set; }
+    }
+
     private static IAdminCrudHandler Handler(string contentType, object upsertModel = null!)
     {
         var handler = Substitute.For<IAdminCrudHandler>();
@@ -143,5 +165,32 @@ public class ContentRelationRegistryConfigTests
             Assert.That(registry.Get(ContentRelationRegistry.ContentZoneItemContentType), Is.Empty);
             Assert.That(registry.Get("pages"), Is.Empty);
         });
+    }
+
+    [Test]
+    public void InheritedRelation_OnSeveralConfigurationTypes_IsDeclaredOnceOnTheDeclaringType()
+    {
+        var registry = Registry(null, Pages(typeof(FirstDerivedConfig), typeof(SecondDerivedConfig)),
+            Handler("pages"), Handler("images"), Handler("faqs"));
+
+        registry.Validate();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(registry.Get("pages").Select(d => d.Name),
+                Is.EquivalentTo(new[] { "config.SharedImageId", "config.OwnFaqId" }));
+            Assert.That(registry.Find("pages", "config.SharedImageId")!.ModelType, Is.EqualTo(typeof(SharedBaseConfig)));
+            Assert.That(registry.Find("pages", "config.OwnFaqId")!.ModelType, Is.EqualTo(typeof(SecondDerivedConfig)));
+        });
+    }
+
+    [Test]
+    public void DifferentPropertiesWithTheSameName_StillFailTheBoot()
+    {
+        var registry = Registry(null, Pages(typeof(FirstDerivedConfig), typeof(OtherSharedImageConfig)),
+            Handler("pages"), Handler("images"));
+
+        Assert.That(() => registry.Validate(),
+            Throws.InvalidOperationException.With.Message.Contains("shares its name"));
     }
 }
