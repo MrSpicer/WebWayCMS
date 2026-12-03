@@ -11,7 +11,7 @@
 - **Add a migration:** `dotnet tool restore && dotnet ef migrations add <Name> -p WebWayCMS.Data/WebWayCMS.Data.csproj -s WebWayCMS.Data/WebWayCMS.Data.csproj -c CmsDbContext -o Migrations`
 - **Run all tests + coverage gate:** `./scripts/RunTests.sh` (or `dotnet test WebWayCMS.sln`)
 - **Run one project's tests:** `dotnet test tests/WebWayCMS.Core.Tests/WebWayCMS.Core.Tests.csproj`
-- **Run integration host end-to-end (dev secrets — the CKEditor key from `CKEDITOR_LICENSE_KEY` or the TestHost user-secret `CKEditor:LicenseKey` — + docker compose; builds the libraries from source via project references, polls `http://localhost:45847`; tears down any existing stack and its DB volume first, so every start is a fresh database — add `-p`/`--persist` to keep the existing volume):** `./scripts/StartIntegrationHost.sh`
+- **Run integration host end-to-end (dev secrets — the CKEditor key from `CKEDITOR_LICENSE_KEY` or the TestHost user-secret `CKEditor:LicenseKey` — + docker compose; builds the libraries from source via project references, polls `http://localhost:45847`; tears down any existing stack and its DB volume first, so every start is a fresh database — add `-p`/`--persist` to keep the existing volume, or `-u`/`--update` to rebuild and redeploy only the web + rendering containers of a running stack, keeping postgres/smtp4dev and the data):** `./scripts/StartIntegrationHost.sh`
 - **Tear down integration host (drops the DB volume; add `-p`/`--persist` to keep it):** `./scripts/TearDownIntegrationhost.sh`
 
 ## Database Migrations (beta: production databases exist)
@@ -864,6 +864,8 @@
   `CheckPasswordSignInAsync(lockoutOnFailure: true)` and refuses the last active Admin
   (`IUserAdminService.CanSelfDeleteAsync`). The `AdminUser:*` seed only **creates** the first admin (with the
   Admin role); an existing account is never re-granted Admin, and a boot that finds it warns to remove the password.
+  A failed create (e.g. a password that fails the policy) fails startup with Identity's errors as the message; a
+  failed role grant removes the new account first so the next boot retries.
 - **Data Protection keys live in the database** (both modes, `CmsDataProtectionRegistration`):
   `PersistKeysToDbContext<CmsDbContext>` (`DataProtectionKeys`, `CmsDbContext : IDataProtectionKeyContext`) under
   `DataProtection:ApplicationName` (default `WebWayCMS`; `PersistToDatabase=false` leaves the framework default), so

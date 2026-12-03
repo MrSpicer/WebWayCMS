@@ -188,7 +188,8 @@ TestHost's user-secret `CKEditor:LicenseKey`). One script runs the whole flow
 non-interactively and exits with a meaningful return code: it builds and starts the compose
 stack, then polls `http://localhost:45847` until it answers `200`. Every run starts from a clean
 database: any existing stack is torn down together with its Postgres data volume first. Pass
-`-p` (`--persist`) to keep the existing volume instead.
+`-p` (`--persist`) to keep the existing volume instead, or `-u` (`--update`) to rebuild and
+redeploy only the web and rendering containers of a running stack (database and data kept).
 
 ```
 ./scripts/StartIntegrationHost.sh

@@ -17,6 +17,12 @@
 # together with its postgres data volume first. Pass -p/--persist to keep the volume
 # (a running stack is then updated in place and the existing data reused).
 #
+# Pass -u/--update for a faster restart of an already running stack: it keeps the
+# database (implies -p), leaves postgres and smtp4dev untouched, rebuilds the image and
+# redeploys only the web (admin) and rendering containers, in that order (the rendering
+# host is recreated after the admin host is healthy, so migrations still never run
+# concurrently). It fails if postgres is not running; start the stack normally first.
+#
 # On failure (startup error or timeout) the script dumps the compose logs, tears
 # the stack down (dropping volumes unless -p), and exits non-zero. On success the
 # stack is left running so you can browse to http://localhost:45847 and log in with
@@ -25,18 +31,23 @@
 # Usage:
 #   ./scripts/StartIntegrationHost.sh        # tear down any existing stack + DB volume, start fresh
 #   ./scripts/StartIntegrationHost.sh -p     # (--persist) keep the existing DB volume
+#   ./scripts/StartIntegrationHost.sh -u     # (--update) rebuild + redeploy only web/rendering
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 usage() {
-    echo "Usage: $0 [-p|--persist]"
+    echo "Usage: $0 [-p|--persist] [-u|--update]"
     echo "  -p, --persist   keep the existing postgres data volume (default: start from a clean database)"
+    echo "  -u, --update    rebuild and redeploy only the web + rendering containers of a running stack"
+    echo "                  (keeps the database, postgres and smtp4dev; implies --persist)"
 }
 
 PERSIST=false
+UPDATE=false
 for arg in "$@"; do
     case "$arg" in
         -p|--persist) PERSIST=true ;;
+        -u|--update) UPDATE=true; PERSIST=true ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown option: $arg" >&2; usage >&2; exit 2 ;;
     esac
@@ -91,10 +102,19 @@ teardown_on_failure() {
     fi
 }
 
-echo "==> Building and starting the compose stack ..."
-if ! docker compose up --build -d; then
-    teardown_on_failure
-    exit 1
+if [[ "$UPDATE" == true ]]; then
+    # Only the app containers are redeployed, so the database must already be up.
+    if ! docker compose ps --status running --services | grep -qx db; then
+        echo "ERROR: --update needs a running stack (postgres is not running)." >&2
+        echo "       Start it with ./scripts/StartIntegrationHost.sh (add -p to keep the existing DB volume)." >&2
+        exit 1
+    fi
+    echo "==> Rebuilding the web + rendering images ..."
+    if ! docker compose build web rendering; then
+        # Nothing was redeployed yet: the running stack is untouched.
+        echo "ERROR: image build failed; the running stack was left as it was." >&2
+        exit 1
+    fi
 fi
 
 # --- Step 2: poll the test URLs -----------------------------------------------
@@ -128,8 +148,30 @@ wait_for() {
     exit 1
 }
 
-wait_for "$TEST_URL"
-wait_for "$RENDERING_URL"
+if [[ "$UPDATE" == true ]]; then
+    # Admin host first (it runs migrations + seeding); --no-deps leaves db/smtp4dev alone and
+    # keeps compose from touching the rendering container yet.
+    echo "==> Redeploying the web (admin) container ..."
+    if ! docker compose up -d --no-deps web; then
+        teardown_on_failure
+        exit 1
+    fi
+    wait_for "$TEST_URL"
+    echo "==> Redeploying the rendering container ..."
+    if ! docker compose up -d --no-deps rendering; then
+        teardown_on_failure
+        exit 1
+    fi
+    wait_for "$RENDERING_URL"
+else
+    echo "==> Building and starting the compose stack ..."
+    if ! docker compose up --build -d; then
+        teardown_on_failure
+        exit 1
+    fi
+    wait_for "$TEST_URL"
+    wait_for "$RENDERING_URL"
+fi
 
 echo ""
 echo "Integration host is up at $TEST_URL (admin) and $RENDERING_URL (rendering-only)"

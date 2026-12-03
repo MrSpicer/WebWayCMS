@@ -151,6 +151,11 @@ An existing account is never touched: removing its Admin role, or deleting it, i
 restart, so the configuration entry can't serve as a standing way back into Admin. A boot that finds the
 account logs a warning that `AdminUser:Password` is still configured and should be removed.
 
+A failed create stops the seeding and fails startup (with `throwOnError`, the admin default) with an
+`InvalidOperationException` that names the email and Identity's errors, usually a password that fails the
+policy. A failed Admin role grant removes the just-created account first so the next boot retries, so no
+partial admin account is left behind.
+
 **Required secrets:**
 ```
 AdminUser:Email     = admin@example.com

@@ -133,7 +133,8 @@ rather than an assembly boundary.
 - `AdminUser:Email` / `AdminUser:Password` — the first admin, created on first run in the `Admin`
   role. Password must satisfy the Identity policy (≥12 chars, upper/lower/digit/symbol). Only
   creation uses it: an existing account is left as it is (a removed Admin role stays removed), and a boot
-  that finds the account logs a warning to remove the password from configuration.
+  that finds the account logs a warning to remove the password from configuration. A password that fails
+  the policy stops startup with Identity's errors as the reason.
 - `PublicUrl:BaseUrl` — the site's public address (e.g. `https://www.example.com`), which every emailed
   account link (invitation, confirm email, password reset) and the MCP metadata URL are built on, never the
   request's `Host` header. **Required outside Development** (startup fails without it); in Development

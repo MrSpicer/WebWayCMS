@@ -70,14 +70,24 @@ internal static class CmsIdentitySeeder
             var cr = userManager.CreateAsync(admin, adminPassword).GetAwaiter().GetResult();
             if (!cr.Succeeded)
             {
-                logger.Warning("Failed to create admin user {Email}: {Errors}", adminEmail, string.Join(", ", cr.Errors.Select(e => e.Description)));
-                return app;
+                // Nothing was saved, so stop here: the role grant below would fail on the unsaved user with a
+                // foreign-key error that hides the real cause (usually a password that fails the policy).
+                throw new InvalidOperationException(
+                    $"Could not create the admin user {adminEmail} from AdminUser:Email/AdminUser:Password: {Describe(cr)} " +
+                    "Fix AdminUser:Password (it must meet the password policy) and restart.");
             }
 
             var ar = userManager.AddToRoleAsync(admin, UserProfileRules.AdminRole).GetAwaiter().GetResult();
             if (!ar.Succeeded)
             {
-                logger.Warning("Failed to add admin user {Email} to Admin role: {Errors}", adminEmail, string.Join(", ", ar.Errors.Select(e => e.Description)));
+                // An existing account is never re-granted Admin, so an admin left without the role would stay
+                // that way. Remove it so the next boot creates it again.
+                var dr = userManager.DeleteAsync(admin).GetAwaiter().GetResult();
+                var cleanup = dr.Succeeded
+                    ? "The account was removed so the next boot retries."
+                    : $"Removing the account also failed: {Describe(dr)} Delete it before restarting.";
+                throw new InvalidOperationException(
+                    $"Could not add the admin user {adminEmail} to the {UserProfileRules.AdminRole} role: {Describe(ar)} {cleanup}");
             }
         }
         catch (Exception ex)
@@ -91,4 +101,7 @@ internal static class CmsIdentitySeeder
 
         return app;
     }
+
+    // Identity's descriptions are sentences ("Passwords must be at least 12 characters."), so join them with spaces.
+    private static string Describe(IdentityResult result) => string.Join(" ", result.Errors.Select(e => e.Description));
 }
