@@ -24,5 +24,5 @@ public sealed class ImageViewModel : BaseContentViewModel
     public bool ShowCaption { get; set; }
 
     /// <summary>The public, immutably cacheable URL for the referenced blob.</summary>
-    public string Url => MediaUrl.For(BlobHash, OriginalFileName);
+    public string Url => MediaUrl.For(BlobHash, OriginalFileName, ContentType);
 }

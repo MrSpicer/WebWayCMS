@@ -32,6 +32,29 @@ public class MediaUrlTests
     public void For_ReplacesSpacesWithHyphens() =>
         Assert.That(MediaUrl.For(Hash, "my holiday photo.jpg"), Is.EqualTo($"/media/{Hash}/my-holiday-photo.jpg"));
 
+    [TestCase("photo", "image/png", "photo.png")]
+    [TestCase("photo", "image/jpeg", "photo.jpg")]
+    [TestCase("photo", "image/gif", "photo.gif")]
+    [TestCase("photo", "image/webp", "photo.webp")]
+    [TestCase("photo", " IMAGE/PNG ", "photo.png")]
+    [TestCase("photo.png", "image/png", "photo.png")]
+    [TestCase("photo.PNG", "image/png", "photo.PNG")]
+    [TestCase("photo.jpeg", "image/jpeg", "photo.jpeg")]
+    [TestCase("photo.png", "image/webp", "photo.png.webp")]
+    [TestCase("photo", "application/octet-stream", "photo")]
+    [TestCase("photo", null, "photo")]
+    [TestCase("photo", "", "photo")]
+    public void WithExtension_AddsTheContentTypesExtensionWhenMissing(string fileName, string? contentType, string expected) =>
+        Assert.That(MediaUrl.WithExtension(fileName, contentType), Is.EqualTo(expected));
+
+    [Test]
+    public void For_NoFileNameWithContentType_GivesTheFallbackAnExtension() =>
+        Assert.That(MediaUrl.For(Hash, null, "image/png"), Is.EqualTo($"/media/{Hash}/{MediaUrl.FallbackFileName}.png"));
+
+    [Test]
+    public void For_ExtensionlessFileNameWithContentType_AppendsExtension() =>
+        Assert.That(MediaUrl.For(Hash, "my photo", "image/jpeg"), Is.EqualTo($"/media/{Hash}/my-photo.jpg"));
+
     [Test]
     public void SafeFileName_StripsDirectoryComponents()
     {

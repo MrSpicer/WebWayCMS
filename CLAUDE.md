@@ -672,7 +672,8 @@
   the CMS stores width/height with **no imaging-library dependency**. EXIF is **not** stripped
   (deferred; GPS in phone photos is served verbatim).
 - Serving is `GET /media/{hash}/{fileName?}` (`MediaController`, in Core so rendering-only hosts
-  serve it), `immutable` cache + ETag + 304. No CSP change needed — `img-src 'self'` covers it. The
+  serve it), `immutable` cache + ETag + 304. `MediaUrl.For(hash, name, contentType)` appends the sniffed type's
+  extension when the name lacks one, so a CDN (Cloudflare caches by extension) treats the URL as static. No CSP change needed — `img-src 'self'` covers it. The
   literal path outranks the `{**slug}` catch-all; `[CmsRoute("/media", IsReserved = true)]` also
   reserves the pattern.
 - The admin picker is `FormImagePicker`, selected by **name** (`FormComponent = "ImagePicker"`) like

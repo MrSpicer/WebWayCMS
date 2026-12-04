@@ -74,7 +74,7 @@ public class MediaApiController : ControllerBase
                 height = blob.Height,
                 byteLength = blob.ByteLength,
                 originalFileName = blob.OriginalFileName,
-                url = MediaUrl.For(blob.Hash, blob.OriginalFileName)
+                url = MediaUrl.For(blob.Hash, blob.OriginalFileName, blob.ContentType)
             });
         }
         catch (Exception ex)
@@ -100,7 +100,7 @@ public class MediaApiController : ControllerBase
                 byteLength = b.ByteLength,
                 originalFileName = b.OriginalFileName,
                 createdUtc = b.CreatedUtc,
-                url = MediaUrl.For(b.Hash, b.OriginalFileName)
+                url = MediaUrl.For(b.Hash, b.OriginalFileName, b.ContentType)
             }));
         }
         catch (Exception ex)

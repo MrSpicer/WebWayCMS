@@ -36,7 +36,7 @@ public sealed class MediaToolset
         return blobs
             .Select(b => new McpMediaInfo(
                 b.Hash, b.ContentType, b.ByteLength, b.Width, b.Height,
-                b.OriginalFileName, b.CreatedUtc, MediaUrl.For(b.Hash, b.OriginalFileName)))
+                b.OriginalFileName, b.CreatedUtc, MediaUrl.For(b.Hash, b.OriginalFileName, b.ContentType)))
             .ToList();
     }
 }

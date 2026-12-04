@@ -83,7 +83,11 @@ and no licensing question.
 - `Cache-Control: public, max-age=31536000, immutable` and an `ETag` of the hash; `If-None-Match`
   returns `304`. Content-addressing is what makes `immutable` correct.
 - The trailing file name is cosmetic and ignored — the hash alone identifies the blob. It is
-  sanitized to a conservative character set by `MediaUrl.SafeFileName`.
+  sanitized to a conservative character set by `MediaUrl.SafeFileName`. When the caller passes the
+  blob's sniffed content type (`MediaUrl.For(hash, fileName, contentType)`, as every public and MCP
+  caller does), the name gets that type's extension unless it already ends in one (`photo` →
+  `photo.png`; `image` fallback → `image.jpg`). CDNs such as Cloudflare cache a path as a static file
+  by its extension alone, so an extensionless tail would send every request to the origin.
 - `X-Content-Type-Options: nosniff` is already applied globally by the middleware pipeline.
 - **No CSP change is needed**: `img-src 'self'` already covers a same-origin endpoint. This is a
   concrete advantage over referencing images on a third-party host.
