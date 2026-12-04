@@ -46,9 +46,17 @@
 - A package host can define a content type with its own EF table entirely in its own project — no CMS
   source changes. The entry point is a builder callback on the `Add*` overloads:
   `AddWebWayCms(config, cms => …)` / `AddWebWayCmsAdmin` / `AddWebWayCmsRendering`.
-- `IWebWayCmsBuilder` methods: `AddApplicationAssembly(asm)` (EF model scan + the four seeders + MVC
-  parts), `AddModelConfiguration`/`ConfigureModel`, `AddContentType<T>(key, displayName?, pluralDisplayName?)`
-  (registers `IContentStore<T>` and the type's `ContentTypeDescriptor`, see Content Type Registry), `AddMappingProfile(Profile)`, `AddMigrationsContext<TContext>(historyTable)`.
+- `IWebWayCmsBuilder` methods: `AddApplicationAssembly(asm)` (EF model scan — only if the assembly has an
+  `IEntityTypeConfiguration<T>` — + the registration seeders + MVC parts), `AddModelConfiguration`/`ConfigureModel`,
+  `AddContentType<T>(key, displayName?, pluralDisplayName?)` (registers `IContentStore<T>` and the type's
+  `ContentTypeDescriptor`, see Content Type Registry), `AddMappingProfile(Profile)`, `AddMigrationsContext<TContext>(historyTable)`,
+  `AddModule<T>()`/`AddModule(module)`.
+- **Self-registering modules:** a package implements `IWebWayCmsModule.Configure(IWebWayCmsBuilder)` and declares
+  `[assembly: WebWayCmsModule(typeof(MyModule))]`; `CmsModuleDiscovery` (umbrella `Startup/`) finds it in
+  `AddWebWayCmsRendering` (so every configured `Add*` overload) **before** the host's callback (host registrations
+  win) and before `RegisterCatalogs`. Candidates: the entry assembly, the assemblies its SDK-generated
+  `[assembly: ApplicationPart]` attributes name, and loaded assemblies; ordered by assembly then type name, once
+  per module type (`AddModule` de-duplicates). A test host whose entry assembly isn't the app calls `AddModule`.
 - Host model contribution flows through `ICmsModelExtension` singletons (shipped:
   `AssemblyModelExtension`, `DelegateModelExtension`), applied by `CmsDbContext.OnModelCreating` in
   registration order. `CmsModelCacheKeyFactory` keeps distinct extension sets from sharing a stale model.
@@ -438,6 +446,25 @@
   inherit `SocialImageNodeId`; two *different* properties with one name still collide.
 - See [docs/page-system.md](docs/page-system.md) → Page Head and SEO.
 
+## Built-in Widgets Package
+
+- The built-in **content** widgets — Content Block, Layout, Page Navigation (`Page`), Image, Article — live in the
+  optional, self-registering **`WebWayCMS.Widgets`** RCL (references the umbrella; the umbrella does **not**
+  reference it): view components (`WebWayCMS.Widgets.ViewComponents`), configurations
+  (`WebWayCMS.Widgets.Configuration`), `PageNavigationViewModel`/`Item` (`WebWayCMS.Widgets.Models`) and **all**
+  their views (`view.*`, `list.*`, `edit.*`). `WidgetsModule` adds the assembly and registers `ArticleViewComponent`
+  as `IRoutableViewComponent`. A host references the package to get them; the TestHost does.
+- What stays in the core: the content types those widgets show (articles, article lists, images, content blocks,
+  pages: models, DTOs, admin CRUD, shared view models), and the admin's own widgets **RouteNavigation** (admin
+  navbar), **Users** and **UserRoles** (Presentation; views in Admin). `AdminPathPrefix` (Presentation) is public
+  for the Page widget.
+- Dropping the package from a database that used it leaves its registrations and zone items (no runtime
+  handling; rendering such an item fails): deactivate/remove them first.
+- `WidgetRegistrations.ConfigurationTypeName` (+ `PropertyDefinitionsJson`) is a **code-owned** column for widgets
+  declared with `[ContentZoneComponent]`: the boot sync (`CmsWidgetRegistrationSeeder.Sync`) rewrites it, so a moved
+  configuration class needs no migration. It stays admin-editable for manually created registrations.
+- Tests: `tests/WebWayCMS.Widgets.Tests` (own copies of `ViewComponentHarness`/`WidgetComponentHarness`).
+
 ## Widget Render Modes
 
 - Widget views are split by **render mode**: files are named `{mode}.{variant}.cshtml` (mode
@@ -510,7 +537,7 @@
   (the matched `CMS:RouteData` route is owned by this item), and a list yields to another item's route
   with `IsWidgetRouteRequest()` (the matched route is a widget route, marked by its `ParentPageNodeId`
   data token; a route owned by one of the widget's **ancestor** items does not count, so a list nested in a
-  single-item widget keeps rendering on that widget's own route). `ArticleViewComponent` (core) and the TestHost `Faq` are the reference implementations.
+  single-item widget keeps rendering on that widget's own route). `ArticleViewComponent` (`WebWayCMS.Widgets`) and the TestHost `Faq` are the reference implementations.
   A route parameter may not use an ASP.NET reserved name (`action`/`area`/`controller`/`handler`/`page`):
   the transformer passes matched values through as route values, so e.g. `{page}` makes MVC look for a
   Razor Page and 404s. `CMSRouteService.UpsertAsync` rejects such patterns (use `{pageNumber}`).
@@ -578,8 +605,8 @@
   card links (`ArticleListViewModel.DetailBaseUrl` + `/{slug}`) work. It yields on another item's widget
   route. A List and a Single Article on one page claim the same pattern, so the page publish reports a
   route collision; use one per page. In a draft preview the cards link to the published page URL (no link
-  if the page was never published). Views: `view.default`, `list.default`, `_NotFound` (Presentation),
-  `edit.default` (Admin).
+  if the page was never published). The widget is in the `WebWayCMS.Widgets` package (see Built-in Widgets
+  Package) with all its views: `view.default`, `list.default`, `_NotFound`, `edit.default`.
 
 ## Content Seeding (JSON)
 

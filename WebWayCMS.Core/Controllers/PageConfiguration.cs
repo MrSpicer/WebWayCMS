@@ -55,7 +55,7 @@ public class PageConfiguration
         Group = SocialGroup, Order = 1011, MaxLength = 320, FormComponent = "TextArea")]
     public string? SocialDescription { get; set; }
 
-    /// <remarks>Nullable deliberately: the editor writes null for an empty picker (see ImageContentZoneConfiguration).</remarks>
+    /// <remarks>Nullable deliberately: the editor writes null for an empty picker (as on every nullable picker field).</remarks>
     [FormProperty(Label = "Social Image", Group = SocialGroup, Order = 1012,
         HelpText = "The image shown when the page is shared.")]
     [ContentRelation("images")]

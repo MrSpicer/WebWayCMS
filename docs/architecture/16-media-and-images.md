@@ -5,10 +5,12 @@
 - `WebWayCMS.Data.Services` — `IMediaBlobStore` / `MediaBlobStore`, `IMediaLibrary` / `MediaLibrary`
 - `WebWayCMS.Security` — `ImageValidator`, `ImageValidationResult`
 - `WebWayCMS.Media` — `MediaOptions`, `MediaUrl`
-- `WebWayCMS.Models.Image` — `ImageModel`, the view models, `ImageContentZoneConfiguration`
+- `WebWayCMS.Models.Image` — `ImageModel`, the view models
 - `WebWayCMS.Controllers` — `MediaController` (public byte serving)
 - `WebWayCMS.Controllers.Api` — `MediaApiController` (admin upload/list/delete)
-- `WebWayCMS.ViewComponents` — `ImageViewComponent`, `FormImagePicker`
+- `WebWayCMS.ViewComponents` — `FormImagePicker`
+- `WebWayCMS.Widgets.ViewComponents` / `.Configuration` (optional `WebWayCMS.Widgets` package) — `ImageViewComponent`,
+  `ImageContentZoneConfiguration`
 - `WebWayCMS.Services.ContentSeeding` — `SeedMediaResolver`
 - `WebWayCMS.Mcp` — `MediaToolset`
 

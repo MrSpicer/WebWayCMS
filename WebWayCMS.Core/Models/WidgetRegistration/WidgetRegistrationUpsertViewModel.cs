@@ -30,7 +30,7 @@ public sealed class WidgetRegistrationUpsertViewModel : BaseContentViewModel
     public int Order { get; init; }
 
     [FormProperty(Label = "Configuration Type", EditorType = EditorType.Text, Order = 9,
-        HelpText = "Fully qualified type name of the configuration class. Properties are auto-discovered on save.",
+        HelpText = "Fully qualified type name of the configuration class. Properties are auto-discovered on save. For a widget declared in code it is reset from the code on every boot.",
         FormComponent = "Text")]
     public string? ConfigurationTypeName { get; init; }
 

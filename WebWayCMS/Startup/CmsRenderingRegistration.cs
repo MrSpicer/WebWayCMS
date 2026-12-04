@@ -175,8 +175,6 @@ internal static class CmsRenderingRegistration
         services.AddScoped<FormComponentRegistrationModel>();
         services.AddScoped<Models.Route.RouteModel>();
 
-        services.AddScoped<ArticleViewComponent>();
-        services.AddScoped<IRoutableViewComponent>(sp => sp.GetRequiredService<ArticleViewComponent>());
         // The Users widget owns its edit/{userId:guid} management route (registered when its page publishes).
         services.AddScoped<UsersViewComponent>();
         services.AddScoped<IRoutableViewComponent>(sp => sp.GetRequiredService<UsersViewComponent>());

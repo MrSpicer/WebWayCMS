@@ -22,8 +22,8 @@ public interface IWebWayCmsBuilder
     IServiceCollection Services { get; }
 
     /// <summary>
-    /// Registers the assembly's entity configurations into the EF model, enrolls it in the four
-    /// content-type seeders, and adds it as an MVC application part (controllers, view components,
+    /// Registers the assembly's entity configurations into the EF model (when it has any), enrolls it in the
+    /// registration seeders, and adds it as an MVC application part (controllers, view components,
     /// compiled Razor views). One call covers all three.
     /// </summary>
     IWebWayCmsBuilder AddApplicationAssembly(Assembly assembly);
@@ -72,4 +72,13 @@ public interface IWebWayCmsBuilder
     /// always stays in the database.
     /// </summary>
     IWebWayCmsBuilder AddMediaStore<TStore>() where TStore : class, IMediaBlobStore;
+
+    /// <summary>
+    /// Configures a self-registering module (<see cref="IWebWayCmsModule"/>) once: a module type already added,
+    /// explicitly or by startup discovery of <see cref="WebWayCmsModuleAttribute"/>, is skipped.
+    /// </summary>
+    IWebWayCmsBuilder AddModule<TModule>() where TModule : IWebWayCmsModule, new();
+
+    /// <summary>Configures the given module instance once per module type (see <see cref="AddModule{TModule}"/>).</summary>
+    IWebWayCmsBuilder AddModule(IWebWayCmsModule module);
 }

@@ -16,7 +16,7 @@ namespace WebWayCMS.Caching;
 /// old responses stop matching; <see cref="CmsCacheInvalidation"/> additionally evicts the
 /// <see cref="Tag"/> locally on every bump.
 /// Excluded paths never enter the cache: the admin area (<c>/wadmin</c>, segment boundary, like
-/// Presentation's internal <c>AdminPathPrefix</c>), the draft preview (<c>/_preview</c>), Identity
+/// Presentation's <c>AdminPathPrefix</c>), the draft preview (<c>/_preview</c>), Identity
 /// (per-user), <c>/api</c> (per-user JSON), the MCP endpoint (bearer tokens), <c>/media</c>
 /// (immutable bytes with ETag), <c>/_content</c> (package static assets), <c>/.well-known</c> (discovery), and the
 /// health endpoints (<see cref="CmsHealthCheckOptions"/>: a readiness answer must always be live). A response is

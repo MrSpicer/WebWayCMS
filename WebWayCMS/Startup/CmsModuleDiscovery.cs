@@ -1,0 +1,94 @@
+using System.Reflection;
+
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
+
+namespace WebWayCMS.Startup;
+
+/// <summary>
+/// Finds the self-registering modules (<see cref="WebWayCmsModuleAttribute"/>) a host references and configures
+/// them on the builder. Candidates are the entry assembly, every assembly its SDK-generated
+/// <see cref="ApplicationPartAttribute"/>s name (one per referenced MVC/Razor assembly, transitive ones included)
+/// and every already loaded assembly. No package or dependency-model scan is needed.
+/// </summary>
+internal static class CmsModuleDiscovery
+{
+    private static readonly Serilog.ILogger Logger = Serilog.Log.ForContext(typeof(CmsModuleDiscovery));
+
+    /// <summary>Configures every module the running app references.</summary>
+    internal static void Apply(IWebWayCmsBuilder builder)
+        => Apply(builder, CandidateAssemblies(
+            Assembly.GetEntryAssembly(), Assembly.Load, AppDomain.CurrentDomain.GetAssemblies()));
+
+    /// <summary>Configures every module the given assemblies declare, in a stable order (assembly, then type name).</summary>
+    internal static void Apply(IWebWayCmsBuilder builder, IEnumerable<Assembly> assemblies)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        foreach (var moduleType in ModuleTypes(assemblies))
+            builder.AddModule(Create(moduleType));
+    }
+
+    /// <summary>
+    /// The entry assembly, the assemblies it names as application parts (loaded with <paramref name="load"/>; one
+    /// that fails to load is logged and skipped) and the <paramref name="loaded"/> ones, distinct.
+    /// </summary>
+    internal static IReadOnlyList<Assembly> CandidateAssemblies(
+        Assembly? entry, Func<AssemblyName, Assembly> load, IEnumerable<Assembly> loaded)
+    {
+        var candidates = new List<Assembly>();
+        if (entry != null)
+        {
+            candidates.Add(entry);
+            foreach (var part in entry.GetCustomAttributes<ApplicationPartAttribute>())
+            {
+                try
+                {
+                    candidates.Add(load(new AssemblyName(part.AssemblyName)));
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warning(ex, "Could not load application part {Assembly} while looking for WebWayCMS modules",
+                        part.AssemblyName);
+                }
+            }
+        }
+
+        candidates.AddRange(loaded);
+        return candidates.Distinct().ToList();
+    }
+
+    /// <summary>The distinct module types the assemblies declare, ordered by assembly name then type name.</summary>
+    internal static IReadOnlyList<Type> ModuleTypes(IEnumerable<Assembly> assemblies)
+        => assemblies
+            .Distinct()
+            .OrderBy(a => a.FullName, StringComparer.Ordinal)
+            .SelectMany(a => DeclaredModules(a).OrderBy(t => t.FullName, StringComparer.Ordinal))
+            .Distinct()
+            .ToList();
+
+    /// <summary>Instantiates a declared module type; one that is not a usable module fails startup.</summary>
+    internal static IWebWayCmsModule Create(Type moduleType)
+    {
+        if (!typeof(IWebWayCmsModule).IsAssignableFrom(moduleType) || moduleType.IsAbstract)
+            throw new InvalidOperationException(
+                $"WebWayCMS module '{moduleType.FullName}' must be a concrete class implementing {nameof(IWebWayCmsModule)}.");
+        if (moduleType.GetConstructor(Type.EmptyTypes) == null)
+            throw new InvalidOperationException(
+                $"WebWayCMS module '{moduleType.FullName}' must have a public parameterless constructor.");
+
+        return (IWebWayCmsModule)Activator.CreateInstance(moduleType)!;
+    }
+
+    private static IEnumerable<Type> DeclaredModules(Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetCustomAttributes<WebWayCmsModuleAttribute>().Select(a => a.ModuleType).ToList();
+        }
+        catch (Exception ex)
+        {
+            // An assembly whose attributes cannot be read (e.g. a missing dependency) declares no module.
+            Logger.Debug(ex, "Skipped {Assembly} while looking for WebWayCMS modules", assembly.FullName);
+            return [];
+        }
+    }
+}

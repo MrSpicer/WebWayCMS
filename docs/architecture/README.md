@@ -16,6 +16,7 @@ The libraries are distributed as NuGet packages: a host references the single um
 | `WebWayCMS.Core` | Controllers, Domain Models, ViewModels, MappingProfile, RichTextSanitizer, ImageValidator, admin handler contracts |
 | `WebWayCMS.Presentation` | Public ViewComponents, Views, Identity Areas, wwwroot |
 | `WebWayCMS.Admin` | Admin controllers, admin Razor views, AdminHandlerRegistry, admin wwwroot |
+| `WebWayCMS.Widgets` | Optional, self-registering: the built-in content widgets (Content Block, Layout, Page Navigation, Image, Article), their configurations and views |
 | `WebWayCMS.Mcp` | MCP server: toolsets, transport wiring, API-key filter |
 | `WebWayCMS` | Bootstrap: ServiceCollectionExtensions, WebWayCmsApplicationBuilderExtensions, SerilogExtensions, CspOptions/CspPolicyBuilder, AuthRateLimiting |
 | `WebWayCMS.Startup` | Internal startup classes: CmsMiddlewarePipeline, CmsMigrationRunner, CmsIdentitySeeder, CmsDefaultPageSeeder, CmsWidgetRegistrationSeeder, CmsPageControllerSeeder, CmsRouteSeeder, CmsStartupHelpers, CmsDatabaseRegistration, CmsRenderingRegistration, CmsAdminRegistration, CmsIdentityRegistration, CmsHttpInfrastructureRegistration |
@@ -34,6 +35,7 @@ Project references between them (nothing else — dependencies only flow downwar
 | `WebWayCMS.Presentation` | Core, ContentZones, Identity |
 | `WebWayCMS.Admin` | Core, Presentation, Mcp |
 | `WebWayCMS` | all of the above |
+| `WebWayCMS.Widgets` | WebWayCMS (a host references it next to the umbrella; the umbrella does not reference it) |
 
 ---
 
@@ -105,9 +107,9 @@ Project references between them (nothing else — dependencies only flow downwar
 
 ┌─────────────────────────────────────────────────────────────────────┐
 │  CMS View Components & Presentation  (cross-cutting rendering layer)│
-│  PageViewComponent · ContentBlockViewComponent                      │
-│  ArticleViewComponent · LayoutViewComponent                         │
 │  RouteNavigationViewComponent · Admin Razor views                   │
+│  WebWayCMS.Widgets (optional): Page · ContentBlock · Article ·      │
+│    Layout · Image view components                                   │
 │  IViewDiscoveryService                                              │
 └─────────────────────────────────────────────────────────────────────┘
 ```

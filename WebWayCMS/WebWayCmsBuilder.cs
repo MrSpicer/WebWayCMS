@@ -20,6 +20,7 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
     private readonly List<Profile> _profiles = new();
     private readonly List<string> _contentSeedFiles = new();
     private readonly List<Assembly> _contentSeedAssemblies = new();
+    private readonly HashSet<Type> _moduleTypes = new();
 
     public WebWayCmsBuilder(IServiceCollection services, IConfiguration configuration)
     {
@@ -46,8 +47,28 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
             return this;
 
         _assemblies.Add(assembly);
-        Services.AddSingleton<ICmsModelExtension>(new AssemblyModelExtension(assembly));
+        // Only an assembly that has entity configurations joins the EF model: EF warns on every model build about
+        // a scanned assembly without any (e.g. a widgets-only package).
+        if (HasEntityConfigurations(assembly))
+            Services.AddSingleton<ICmsModelExtension>(new AssemblyModelExtension(assembly));
         return this;
+    }
+
+    /// <summary>Whether the assembly declares a concrete <c>IEntityTypeConfiguration&lt;T&gt;</c>, as EF's scan looks for.</summary>
+    internal static bool HasEntityConfigurations(Assembly assembly)
+    {
+        Type?[] types;
+        try
+        {
+            types = assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            types = ex.Types;
+        }
+
+        return types.Any(t => t is { IsAbstract: false, IsGenericTypeDefinition: false }
+            && t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEntityTypeConfiguration<>)));
     }
 
     public IWebWayCmsBuilder AddModelConfiguration<TConfig>() where TConfig : class, ICmsModelExtension
@@ -118,6 +139,17 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
             return this;
 
         _contentSeedAssemblies.Add(assembly);
+        return this;
+    }
+
+    public IWebWayCmsBuilder AddModule<TModule>() where TModule : IWebWayCmsModule, new()
+        => AddModule(new TModule());
+
+    public IWebWayCmsBuilder AddModule(IWebWayCmsModule module)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        if (_moduleTypes.Add(module.GetType()))
+            module.Configure(this);
         return this;
     }
 

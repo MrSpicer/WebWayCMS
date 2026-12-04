@@ -244,22 +244,6 @@ function initContentZones() {
                 window.WebWayAdmin.initRichTextEditors(dynamicProperties);
                 dynamicContainer.style.display = 'block';
 
-                // Mode-based field visibility (Article widget specific) – run synchronously
-                var modeSelect = dynamicProperties.querySelector('[data-prop="Mode"]');
-                if (modeSelect) {
-                    function updateModeVisibility() {
-                        var mode = modeSelect.value;
-                        var idField = dynamicProperties.querySelector('[data-prop="Id"]');
-                        var listField = dynamicProperties.querySelector('[data-prop="ArticleListId"]');
-                        var idContainer = idField ? idField.closest('.field') : null;
-                        var listContainer = listField ? listField.closest('.field') : null;
-                        if (idContainer) idContainer.style.display = (mode === 'List') ? 'none' : '';
-                        if (listContainer) listContainer.style.display = (mode === 'Single') ? 'none' : '';
-                    }
-                    modeSelect.addEventListener('change', updateModeVisibility);
-                    updateModeVisibility();
-                }
-
                 updatePropertiesJson();
 
             } catch (error) {

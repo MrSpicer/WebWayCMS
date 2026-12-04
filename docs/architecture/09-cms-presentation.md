@@ -24,6 +24,7 @@ apm.ApplicationParts.Add(new CompiledRazorAssemblyPart(asm)); // pre-compiled .c
 |---|---|---|
 | `WebWayCMS.Presentation` | `AddWebWayCmsRendering` | Public ViewComponents and their views, the fallback `_Layout` (its head is `<cms-page-head>`, see [page-system.md → Page Head and SEO](../page-system.md#page-head-and-seo)), the error view, and the Identity Razor Pages area |
 | `WebWayCMS.Admin` | `AddWebWayCmsAdmin` | All `/wadmin` views, the admin layout and partials, and the admin CSS/JS |
+| `WebWayCMS.Widgets` (optional package) | its module (`WidgetsModule`, discovered at startup) | The built-in content widgets (Content Block, Layout, Page Navigation, Image, Article) with all their views, `edit.*` included; see [widget-system.md → Built-in Widgets Package](../widget-system.md#built-in-widgets-package) |
 
 A rendering-only host therefore has no admin views at all — see [Area 11](11-deployment-modes.md).
 
@@ -65,6 +66,11 @@ views do not set `Layout` themselves.
 ---
 
 ## 3. Built-in View Components
+
+`ContentZone`, `RouteNavigation` and the user-management widgets ship in Presentation (their admin views in
+Admin). `PageViewComponent`, `ContentBlockViewComponent`, `ArticleViewComponent`, `LayoutViewComponent` and
+`ImageViewComponent` ship in the optional `WebWayCMS.Widgets` package (namespace `WebWayCMS.Widgets.ViewComponents`,
+configurations in `WebWayCMS.Widgets.Configuration`), with every render mode's views.
 
 ### `PageViewComponent`
 
@@ -200,7 +206,7 @@ Located in `WebWayCMS.Admin`:
 | `Views/AdminShared/VersionHistory.cshtml` | Full version list view with restore and delete-version actions |
 | `Views/Shared/Components/ContentZone/edit.cshtml` | The inline zone editor, with its own `edit.js` (styles: Presentation `Styles/content-zone-edit.scss`) |
 
-The public components directory (`WebWayCMS.Presentation/Views/Shared/Components/`) contains the default views for each built-in ViewComponent (e.g. `ContentZone/Default.cshtml`, `ContentBlock/view.default.cshtml`). Widget edit-mode views (`edit.*.cshtml`, rendered only by the admin zone editor) and the generic edit card (`Views/Shared/_WidgetEditCard.cshtml`) ship in `WebWayCMS.Admin`. Widget view files are named `{mode}.{variant}.cshtml`; see [widget-system.md → Render Modes](../widget-system.md).
+The public components directory (`WebWayCMS.Presentation/Views/Shared/Components/`) contains the default views for the core ViewComponents (e.g. `ContentZone/Default.cshtml`, `RouteNavigation/view.default.cshtml`). Their edit-mode views (`edit.*.cshtml`, rendered only by the admin zone editor) and the generic edit card (`Views/Shared/_WidgetEditCard.cshtml`) ship in `WebWayCMS.Admin`. The `WebWayCMS.Widgets` package carries both kinds for its widgets in its own `Views/Shared/Components/{Name}/` (e.g. `ContentBlock/view.default.cshtml`, `ContentBlock/edit.default.cshtml`). Widget view files are named `{mode}.{variant}.cshtml`; see [widget-system.md → Render Modes](../widget-system.md).
 
 ---
 

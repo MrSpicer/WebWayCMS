@@ -28,18 +28,19 @@ The seam has two halves, which keep the CMS's own migrations untouched:
 ## 3. The Builder
 
 `AddWebWayCms`, `AddWebWayCmsAdmin`, and `AddWebWayCmsRendering` each have an overload taking
-`Action<IWebWayCmsBuilder>? configure`. The callback runs **first**; its effects are recorded in plain
-catalogs that the existing registration reads.
+`Action<IWebWayCmsBuilder>? configure`. Discovered [modules](#modules) run first, then the callback, both before
+the rest of the registration; their effects are recorded in plain catalogs that the existing registration reads.
 
 | Method | Effect |
 |---|---|
-| `AddApplicationAssembly(Assembly)` | one call → EF model scan **+** the four seeders **+** MVC `AssemblyPart`/`CompiledRazorAssemblyPart` |
+| `AddApplicationAssembly(Assembly)` | one call → EF model scan (only when the assembly has an `IEntityTypeConfiguration<T>`) **+** the registration seeders **+** MVC `AssemblyPart`/`CompiledRazorAssemblyPart` |
 | `AddModelConfiguration<TConfig>()` / `AddModelConfiguration(ICmsModelExtension)` / `ConfigureModel(Action<ModelBuilder>)` | explicit model contribution |
 | `AddContentType<T>(string key, string? displayName = null, string? pluralDisplayName = null)` | registers `IContentStore<T>` and a `ContentTypeDescriptor` (the type joins `IContentTypeRegistry` and gets a content type registration at boot; the names are its starting names) |
 | `AddMappingProfile(Profile)` | contributes to the `IMapper` singleton |
 | `AddMigrationsContext<TContext>(string historyTable)` | `AddDbContext<TContext>` over Npgsql with that history table, and enrolls it in the migration runner |
 | `AddContentSeedFile(string path)` | registers a JSON content seed file applied at startup (admin mode only) |
 | `AddContentSeedAssembly(Assembly)` | registers an assembly whose embedded `*.contentseed.json` resources are applied at startup (admin mode only) |
+| `AddModule<TModule>()` / `AddModule(IWebWayCmsModule)` | configures a [module](#modules) once per module type |
 | `Services` | escape hatch |
 
 `AddApplicationAssembly` and the three `AddModelConfiguration*` forms all register an
@@ -48,6 +49,26 @@ catalogs that the existing registration reads.
 registration order** after the CMS's own `ApplyConfigurationsFromAssembly`. `CmsModelCacheKeyFactory`
 folds the extension types into EF's model cache key, so two `CmsDbContext` instances with different
 extension sets in one process don't share a stale model.
+
+### Modules
+
+A package can register itself: it implements `IWebWayCmsModule` (`void Configure(IWebWayCmsBuilder cms)`, making
+the same builder calls a host would) and declares it with `[assembly: WebWayCmsModule(typeof(MyModule))]` (a
+concrete type with a public parameterless constructor, else startup fails). A host then only references the
+package. `AddWebWayCmsRendering` (and so every `AddWebWayCms*` overload with a configuration) runs
+`CmsModuleDiscovery` **before** the host's callback, so the host's own registrations come last and win:
+
+- **Candidates:** the entry assembly, every assembly named by its `[assembly: ApplicationPart]` attributes (the Web
+  SDK generates one per referenced MVC/Razor assembly, transitive references included) and every already loaded
+  assembly. A part that fails to load is logged and skipped; an assembly whose attributes cannot be read declares
+  nothing.
+- **Order:** by assembly name, then module type name. Each module type is configured once, whether discovered or
+  added explicitly with `AddModule` (a host whose entry assembly is not the app, e.g. a test host, adds it that way).
+- A module typically calls `AddApplicationAssembly` for its own assembly, so its widgets, page types, form components
+  and routes are seeded and its views are MVC parts.
+
+The built-in widgets ship this way: `WebWayCMS.Widgets` (`WidgetsModule`; see
+[Built-in Widgets Package](../widget-system.md#built-in-widgets-package)).
 
 ## 4. Target Host Experience
 
@@ -198,7 +219,7 @@ both the host view locations and the compiled package application parts, so a ho
 views before Razor class libraries) — this is how a host overrides a built-in widget's rendering
 without touching the package. `WebWayCMS.TestHost` carries worked examples: the list-capable `Faq`
 widget (Single = one FAQ by slug or configured id, List = the FAQ list), `FaqCount` / `FaqTopic`, and `Views/Shared/Components/Layout/view.*.cshtml`
-files that override the CMS `Layout` widget's views.
+files that override the `Layout` widget's views (from the `WebWayCMS.Widgets` package, which the TestHost references).
 
 ### Host-contributed form components
 

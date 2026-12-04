@@ -21,7 +21,7 @@ which uses project references instead of the package feed.
 
 Add a `nuget.config` next to your host with the feed that hosts the WebWayCMS
 packages. For local development against packages built from this repo
-(`dotnet pack -c Release -o ./local-nuget`):
+(`./scripts/PackLocalPackages.sh`, which packs every library into `./local-nuget`):
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -53,6 +53,9 @@ For real distribution, point at GitHub Packages instead (requires a
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WebWayCMS" Version="0.0.2" />
+    <!-- Optional: the built-in content widgets (Content Block, Layout, Page Navigation, Image, Article).
+         Self-registering: the reference is all it takes; leave it out to go without them. -->
+    <PackageReference Include="WebWayCMS.Widgets" Version="0.0.2" />
     <!-- Optional: pick up .cshtml branding edits without a rebuild in Development -->
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" Version="10.0.0" />
   </ItemGroup>

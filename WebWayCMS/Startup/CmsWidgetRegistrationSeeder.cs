@@ -23,7 +23,8 @@ internal static class CmsWidgetRegistrationSeeder
 {
     /// <summary>
     /// One registration per <c>[ContentZoneComponent]</c> view component. <see cref="WidgetRegistrationDTO.SupportsList"/>
-    /// is a code capability, so it is the code-owned column kept in line on every boot.
+    /// and the configuration type (<see cref="WidgetRegistrationDTO.ConfigurationTypeName"/> with its property
+    /// definitions) come from code, so they are the code-owned columns kept in line on every boot (<see cref="Sync"/>).
     /// </summary>
     internal static WebApplication EnsureWidgetRegistrationsSeeded(this WebApplication app, bool throwOnError = false)
         => app.EnsureRegistrationsSynced(
@@ -43,34 +44,57 @@ internal static class CmsWidgetRegistrationSeeder
                      assemblies, t => typeof(ViewComponent).IsAssignableFrom(t), logger))
         {
             var componentName = GetWidgetComponentName(type);
-            var supportsList = attribute.SupportsList;
             yield return new RegistrationSyncItem<WidgetRegistrationDTO>(
                 componentName,
                 () => Create(componentName, attribute, logger),
-                row =>
-                {
-                    if (row.SupportsList == supportsList)
-                        return false;
-                    row.SupportsList = supportsList;
-                    return true;
-                });
+                row => Sync(row, componentName, attribute, logger));
+        }
+    }
+
+    /// <summary>
+    /// Brings a row's code-owned columns in line with the widget's code: <c>SupportsList</c>, and the
+    /// configuration type (its name and the property definitions built from it), so a configuration class that
+    /// moved assembly or namespace is picked up at the next boot. True when anything changed.
+    /// </summary>
+    internal static bool Sync(WidgetRegistrationDTO row, string componentName, ContentZoneComponentAttribute attribute, ILogger logger)
+    {
+        var changed = false;
+        if (row.SupportsList != attribute.SupportsList)
+        {
+            row.SupportsList = attribute.SupportsList;
+            changed = true;
+        }
+
+        var configurationTypeName = attribute.ConfigurationType?.FullName;
+        if (!string.Equals(row.ConfigurationTypeName, configurationTypeName, StringComparison.Ordinal))
+        {
+            row.ConfigurationTypeName = configurationTypeName;
+            row.PropertyDefinitionsJson = BuildPropertyDefinitions(componentName, attribute, logger);
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    private static string BuildPropertyDefinitions(string componentName, ContentZoneComponentAttribute attribute, ILogger logger)
+    {
+        if (attribute.ConfigurationType == null)
+            return PropertyDefinitionsJson.Empty;
+
+        try
+        {
+            return PropertyDefinitionsJson.Build(attribute.ConfigurationType);
+        }
+        catch (Exception ex)
+        {
+            logger.Warning(ex, "Failed to build property definitions for widget '{ComponentName}'", componentName);
+            return PropertyDefinitionsJson.Empty;
         }
     }
 
     private static WidgetRegistrationDTO Create(string componentName, ContentZoneComponentAttribute attribute, ILogger logger)
     {
-        var propertyDefinitionsJson = PropertyDefinitionsJson.Empty;
-        if (attribute.ConfigurationType != null)
-        {
-            try
-            {
-                propertyDefinitionsJson = PropertyDefinitionsJson.Build(attribute.ConfigurationType);
-            }
-            catch (Exception ex)
-            {
-                logger.Warning(ex, "Failed to build property definitions for widget '{ComponentName}'", componentName);
-            }
-        }
+        var propertyDefinitionsJson = BuildPropertyDefinitions(componentName, attribute, logger);
 
         var displayName = string.IsNullOrEmpty(attribute.DisplayName)
             ? FormPropertyBuilder.InsertSpaces(componentName)

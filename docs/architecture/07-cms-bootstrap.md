@@ -45,6 +45,11 @@ Runs in this order:
   instances carrying different `ICmsModelExtension` sets don't share a stale cached model
 - `AddDatabaseDeveloperPageExceptionFilter()` in `DEBUG` builds only
 
+**Modules, then the host's builder callback** (`CmsModuleDiscovery.Apply`, then `configure`): every referenced
+self-registering module (`[assembly: WebWayCmsModule]`, e.g. `WebWayCMS.Widgets`) is configured on the builder, then
+the host's callback runs; `RegisterCatalogs()` follows, so both reach every seeder and the MVC part list. See
+[Host Extensibility → Modules](14-host-extensibility.md#modules).
+
 **Forwarded headers** (`ConfigureForwardedHeaders`):
 - Honours `X-Forwarded-For` and `X-Forwarded-Proto` from loopback only by default; a host widens the
   trust list with `ForwardedHeaders:KnownProxies` / `KnownIPNetworks`, or `TrustAllProxies`. See [Area 13](13-security.md#forwarded-headers)
@@ -71,7 +76,7 @@ Runs in this order:
 | `ArticleListModel` / `IArticleListModel` | scoped |
 | `ContentZoneModel` / `IContentZoneModel` | scoped |
 | `WidgetRegistrationModel`, `PageControllerRegistrationModel`, `CMSRouteModel` | scoped |
-| `ArticleViewComponent` / `IRoutableViewComponent` | scoped |
+| `UsersViewComponent` / `IRoutableViewComponent` | scoped (the `ArticleViewComponent` one comes from the `WebWayCMS.Widgets` module) |
 | `ArticleModel` / `IArticleModel` | scoped |
 | `ICmsTransaction` → `CmsTransaction` | scoped (runs multi-store writes, e.g. an article list delete, in one transaction) |
 | `IMapper` from `new MapperConfiguration(cfg => cfg.AddProfile(new MappingProfile()))` | singleton |
@@ -83,6 +88,8 @@ They become admin handlers in `MapAdminTypes` (§3).
 - `AssemblyPart(WebWayCMS.Core)` — controllers and ViewComponents
 - `AssemblyPart(WebWayCMS.Forms)` — tag helpers (`FormFieldsTagHelper`)
 - `AssemblyPart(WebWayCMS.Presentation)` + `CompiledRazorAssemblyPart(WebWayCMS.Presentation)`
+- `AssemblyPart` + `CompiledRazorAssemblyPart` for each `AddApplicationAssembly` assembly (the host's, a module's
+  such as `WebWayCMS.Widgets`)
 
 **Identity** (`ConfigureAuthorization`) — see [Area 8](08-identity-auth.md) for the policy values.
 
@@ -175,7 +182,7 @@ code-owned columns) and `CmsRegistrationSync.EnsureRegistrationsSynced` hands th
 (published) row; a declared key with rows gets its **code-owned** columns set on every version row in place
 (no new version, so an admin's pending draft is never published by a boot) and its admin-edited columns
 left alone; a row the code no longer declares is logged as an orphan and never deleted. Code-owned columns:
-content types `ClrTypeName`; widgets `SupportsList`; page types `ConfigurationTypeName` +
+content types `ClrTypeName`; widgets `SupportsList`, `ConfigurationTypeName` + `PropertyDefinitionsJson`; page types `ConfigurationTypeName` +
 `PropertyDefinitionsJson`; form components `DataTypeNamesJson`, `EditorTypeAlias`, `IsDefaultForType`,
 `ViewComponentName`. The content type seeder reads `IContentTypeRegistry` (the DI descriptors, no assembly
 scan), starts each registration's names from the descriptor, else the type's admin handler, else the CLR
@@ -231,7 +238,8 @@ scaffolding migrations.
 ### Assemblies each seeder scans
 
 Each seeder scans its CMS core assemblies, then the host's entry assembly, then any assemblies
-registered via `cms.AddApplicationAssembly` (`CmsAssemblyCatalog`), distinct and null-free:
+registered via `cms.AddApplicationAssembly` (`CmsAssemblyCatalog`; by the host or a module, e.g. the
+`WebWayCMS.Widgets` built-in widgets), distinct and null-free:
 
 | Seeder | Assemblies |
 |---|---|

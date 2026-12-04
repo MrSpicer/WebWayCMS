@@ -19,9 +19,28 @@ Content Zones are named, database-backed regions in a view that an admin can pop
 
 - A **Content Zone** is a named slot in a Razor view. Each zone stores an ordered list of widget instances in the database.
 - The `ContentZone` view component renders all widgets assigned to a zone path. When an admin is viewing the page it also renders an inline "Add Widget" button and edit controls.
-- **Widgets** are ViewComponent classes decorated with `[ContentZoneComponent]`. At startup the CMS reflects over the `WebWayCMS.Presentation` assembly and the entry assembly (`MySite`) and **seeds a row per widget** into the `WidgetRegistrations` table. From then on the runtime registry, `IWidgetRegistry`, serves widget metadata from the database — so widgets can be renamed, re-categorised, or deactivated from the admin UI at `/wadmin/widgets` with no code change.
+- **Widgets** are ViewComponent classes decorated with `[ContentZoneComponent]`. At startup the CMS reflects over the `WebWayCMS.Presentation` assembly, the entry assembly (`MySite`) and every assembly added with `AddApplicationAssembly` (by the host or by a module such as the [built-in widgets package](#built-in-widgets-package)) and **seeds a row per widget** into the `WidgetRegistrations` table. From then on the runtime registry, `IWidgetRegistry`, serves widget metadata from the database — so widgets can be renamed, re-categorised, or deactivated from the admin UI at `/wadmin/widgets` with no code change.
 - Each widget can declare a typed **configuration class** deriving from `WidgetConfiguration`. Properties on that class decorated with `[FormProperty]` are rendered as form fields in the admin "Add Widget" modal; the base class contributes the per-mode view pickers.
 - Widgets participate in **render modes**: their views are named `{mode}.{variant}.cshtml` (public `view.*`/`list.*`, admin-page `admin.*`/`adminlist.*`, zone-editor `edit.*`); the active mode is derived from where the widget renders and the item's Single/List display mode. See [Render Modes](#render-modes).
+
+## Built-in Widgets Package
+
+The CMS's built-in content widgets — **Content Block**, **Layout**, **Page Navigation** (`Page`), **Image** and
+**Article** — ship in their own package, `WebWayCMS.Widgets`: the view components, their configuration classes
+(`WebWayCMS.Widgets.Configuration`), and every render mode's views (`view.*`, `list.*`, `edit.*`). It is
+**self-registering**: the assembly declares `[assembly: WebWayCmsModule(typeof(WidgetsModule))]`, the CMS discovers
+the module at startup (see [Host Extensibility → Modules](architecture/14-host-extensibility.md#modules)) and the
+module adds the assembly (widget seeding, MVC parts) and registers the Article widget's route. A host references
+the package next to `WebWayCMS` to get the widgets and leaves it out to go without them. The umbrella package does
+not reference it.
+
+The content types these widgets show (content blocks, pages, images, articles and article lists) stay in the core:
+only the widgets are in the package. The admin's own widgets — **RouteNavigation** (the admin navbar), **Users** and
+**User Roles** — also stay in the core (Presentation, with their views in Admin).
+
+**Removing the package from a host that used it** leaves its `WidgetRegistrations` rows and any zone items that use
+those widgets in the database; nothing cleans them up, and rendering an item whose view component is gone fails.
+Deactivate the registrations and remove those items before dropping the reference.
 
 ---
 
@@ -186,7 +205,8 @@ JSON verbatim.
 
 ### Built-in list-capable widget: Article
 
-`ArticleViewComponent` is the core's list-capable, routable widget (`SupportsList = true`):
+`ArticleViewComponent` (in the [built-in widgets package](#built-in-widgets-package)) is a list-capable, routable
+widget (`SupportsList = true`):
 
 - **Single** renders the article named by the URL slug when the request matched the item's own
   `{slug}` route, else the configured `ArticleId`, else nothing. A lookup that was attempted and failed
@@ -362,12 +382,18 @@ leftovers). A mode with no views resolves through the fallback chain in
 At startup the CMS scans `Assembly.GetEntryAssembly()` (i.e. `MySite`) and seeds a
 `WidgetRegistrations` row for your widget. No changes to `ServiceCollectionExtensions.cs` or
 `Program.cs` are needed, and the widget appears in the "Add Widget" dropdown on the next request.
+Widgets in another assembly (a shared widget library) need that assembly added with
+`cms.AddApplicationAssembly(...)`, or a [module](architecture/14-host-extensibility.md#modules) in the library that
+adds it, as `WebWayCMS.Widgets` does.
 
 Two consequences worth knowing:
 
-- **Seeding only inserts.** If you later change the attribute's `DisplayName`, `Category`, `Order`,
-  or `ConfigurationType`, the stored row is *not* updated. Edit the widget at `/wadmin/widgets`, or
-  delete its row and restart to re-seed. `WEBWAYCMS_SKIP_DEFAULTWIDGETS=true` suppresses seeding.
+- **Only the code-owned columns follow the code.** `SupportsList` and the `ConfigurationType` (its full type
+  name, and the property definitions built from it) are rewritten on every boot, so renaming or moving a
+  configuration class needs nothing else. The admin-edited columns (`DisplayName`, `Category`, `Order`,
+  `Description`, `IconClass`, `IsActive`) are set only when the row is first created: edit them at
+  `/wadmin/widgets`. A row whose widget is gone is kept (a warning is logged). `WEBWAYCMS_SKIP_DEFAULTWIDGETS=true`
+  suppresses the sync.
 - **Widgets can be turned off without a deploy.** Clearing `IsActive` on the registration row
   removes the widget from the picker while leaving existing placements intact.
 
@@ -613,7 +639,7 @@ The `ContentZoneDTO.Name` field now stores a human-readable slot name (e.g. `"Ma
 
 ## The Image widget
 
-`ImageViewComponent` (category "Media") renders an image content item chosen with an entity picker.
+`ImageViewComponent` (category "Media", in the [built-in widgets package](#built-in-widgets-package)) renders an image content item chosen with an entity picker.
 Its configuration declares `[ContentRelation("images")] Guid? ImageNodeId` — the id is stored as a
 `config.ImageNodeId` relation on the zone item's version, not in the config JSON. The property is
 **nullable on purpose**: a non-nullable value type in a widget configuration silently discards the

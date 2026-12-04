@@ -20,6 +20,9 @@ public static class ServiceCollectionExtensions
         var builder = new WebWayCmsBuilder(services, configuration);
 
         CmsDatabaseRegistration.ConfigureDatabaseServices(services, configuration);
+        // Referenced self-registering modules (e.g. WebWayCMS.Widgets) first, so the host's callback runs last
+        // and its registrations win; both before the catalogs, which every seeder and MVC part list read.
+        CmsModuleDiscovery.Apply(builder);
         configure?.Invoke(builder);
         builder.RegisterCatalogs();
 
