@@ -1,0 +1,8 @@
+@model WebWayCMS.Widgets.Configuration.RichTextContentZoneConfiguration
+@* The HTML is sanitized on every zone-item write, so it is safe to emit raw. *@
+@if (!string.IsNullOrWhiteSpace(Model?.Content))
+{
+    <div class="cms-rich-text content">
+        @Html.Raw(Model.Content)
+    </div>
+}

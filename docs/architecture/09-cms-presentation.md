@@ -24,7 +24,7 @@ apm.ApplicationParts.Add(new CompiledRazorAssemblyPart(asm)); // pre-compiled .c
 |---|---|---|
 | `WebWayCMS.Presentation` | `AddWebWayCmsRendering` | Public ViewComponents and their views, the fallback `_Layout` (its head is `<cms-page-head>`, see [page-system.md → Page Head and SEO](../page-system.md#page-head-and-seo)), the error view, and the Identity Razor Pages area |
 | `WebWayCMS.Admin` | `AddWebWayCmsAdmin` | All `/wadmin` views, the admin layout and partials, and the admin CSS/JS |
-| `WebWayCMS.Widgets` (optional package) | its module (`WidgetsModule`, discovered at startup) | The built-in content widgets (Content Block, Layout, Page Navigation, Image, Article) with all their views, `edit.*` included; see [widget-system.md → Built-in Widgets Package](../widget-system.md#built-in-widgets-package) |
+| `WebWayCMS.Widgets` (optional package) | its module (`WidgetsModule`, discovered at startup) | The built-in content widgets (Content Block, Rich Text, Layout, Page Navigation, Image, Article) with all their views, `edit.*` included; see [widget-system.md → Built-in Widgets Package](../widget-system.md#built-in-widgets-package) |
 
 A rendering-only host therefore has no admin views at all — see [Area 11](11-deployment-modes.md).
 

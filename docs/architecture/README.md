@@ -16,7 +16,7 @@ The libraries are distributed as NuGet packages: a host references the single um
 | `WebWayCMS.Core` | Controllers, Domain Models, ViewModels, MappingProfile, RichTextSanitizer, ImageValidator, admin handler contracts |
 | `WebWayCMS.Presentation` | Public ViewComponents, Views, Identity Areas, wwwroot |
 | `WebWayCMS.Admin` | Admin controllers, admin Razor views, AdminHandlerRegistry, admin wwwroot |
-| `WebWayCMS.Widgets` | Optional, self-registering: the built-in content widgets (Content Block, Layout, Page Navigation, Image, Article), their configurations and views |
+| `WebWayCMS.Widgets` | Optional, self-registering: the built-in content widgets (Content Block, Rich Text, Layout, Page Navigation, Image, Article), their configurations and views |
 | `WebWayCMS.Mcp` | MCP server: toolsets, transport wiring, API-key filter |
 | `WebWayCMS` | Bootstrap: ServiceCollectionExtensions, WebWayCmsApplicationBuilderExtensions, SerilogExtensions, CspOptions/CspPolicyBuilder, AuthRateLimiting |
 | `WebWayCMS.Startup` | Internal startup classes: CmsMiddlewarePipeline, CmsMigrationRunner, CmsIdentitySeeder, CmsDefaultPageSeeder, CmsWidgetRegistrationSeeder, CmsPageControllerSeeder, CmsRouteSeeder, CmsStartupHelpers, CmsDatabaseRegistration, CmsRenderingRegistration, CmsAdminRegistration, CmsIdentityRegistration, CmsHttpInfrastructureRegistration |

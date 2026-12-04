@@ -25,8 +25,8 @@ Content Zones are named, database-backed regions in a view that an admin can pop
 
 ## Built-in Widgets Package
 
-The CMS's built-in content widgets — **Content Block**, **Layout**, **Page Navigation** (`Page`), **Image** and
-**Article** — ship in their own package, `WebWayCMS.Widgets`: the view components, their configuration classes
+The CMS's built-in content widgets — **Content Block**, **Rich Text**, **Layout**, **Page Navigation** (`Page`),
+**Image** and **Article** — ship in their own package, `WebWayCMS.Widgets`: the view components, their configuration classes
 (`WebWayCMS.Widgets.Configuration`), and every render mode's views (`view.*`, `list.*`, `edit.*`). It is
 **self-registering**: the assembly declares `[assembly: WebWayCmsModule(typeof(WidgetsModule))]`, the CMS discovers
 the module at startup (see [Host Extensibility → Modules](architecture/14-host-extensibility.md#modules)) and the
@@ -648,3 +648,14 @@ deserialization throws, and the zone model falls back to an empty configuration 
 shipped config pickers (Article, Article List, Content Block) work the same way; see doc 17.
 
 See [architecture/16-media-and-images](architecture/16-media-and-images.md).
+
+## The Rich Text widget
+
+`RichTextViewComponent` (category "Content", in the [built-in widgets package](#built-in-widgets-package)) renders
+formatted text entered in the widget itself. Its configuration (`RichTextContentZoneConfiguration`) is one CKEditor
+field, `Content` (`EditorType.RichText`, `FormComponent = "RichText"`), stored inline in the zone item's
+configuration JSON — unlike Content Block, which references a reusable `contentblocks` item. Every zone-item write
+sanitizes the value (`WidgetConfigurationJson.Sanitize`), so `view.default` and `edit.default` emit it with
+`@Html.Raw`. The whole configuration is capped at the 4000-character config column (a longer save gets the friendly
+length error); use a Content Block for long or reusable content. Blank content renders nothing on public pages and a
+"No content." placeholder in the zone editor.

@@ -53,7 +53,7 @@ For real distribution, point at GitHub Packages instead (requires a
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WebWayCMS" Version="0.0.2" />
-    <!-- Optional: the built-in content widgets (Content Block, Layout, Page Navigation, Image, Article).
+    <!-- Optional: the built-in content widgets (Content Block, Rich Text, Layout, Page Navigation, Image, Article).
          Self-registering: the reference is all it takes; leave it out to go without them. -->
     <PackageReference Include="WebWayCMS.Widgets" Version="0.0.2" />
     <!-- Optional: pick up .cshtml branding edits without a rebuild in Development -->

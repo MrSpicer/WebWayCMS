@@ -448,7 +448,7 @@
 
 ## Built-in Widgets Package
 
-- The built-in **content** widgets — Content Block, Layout, Page Navigation (`Page`), Image, Article — live in the
+- The built-in **content** widgets — Content Block, Rich Text, Layout, Page Navigation (`Page`), Image, Article — live in the
   optional, self-registering **`WebWayCMS.Widgets`** RCL (references the umbrella; the umbrella does **not**
   reference it): view components (`WebWayCMS.Widgets.ViewComponents`), configurations
   (`WebWayCMS.Widgets.Configuration`), `PageNavigationViewModel`/`Item` (`WebWayCMS.Widgets.Models`) and **all**
