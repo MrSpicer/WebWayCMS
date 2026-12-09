@@ -159,7 +159,9 @@ function initContentZones() {
                         fallbackError: 'Failed to delete'
                     });
 
-                    zoneObject.remove();
+                    // Reload like every other zone edit, so the page editor's toolbar (status,
+                    // Publish, Discard) reflects the removal.
+                    window.location.reload();
                 } catch (error) {
                     console.error('Error deleting widget:', error);
                     alert('Failed to delete widget: ' + error.message);
