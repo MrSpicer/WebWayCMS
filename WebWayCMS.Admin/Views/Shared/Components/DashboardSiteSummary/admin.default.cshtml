@@ -1,0 +1,80 @@
+@model WebWayCMS.Models.Dashboard.DashboardSiteSummary
+@using WebWayCMS.Models.Dashboard
+@* The Dashboard's Site section: CMS routes, users by account state and the media library. *@
+<h2 class="title is-6 mb-2">Site</h2>
+<div class="columns mb-3 stats-row" data-testid="dashboard-site-summary">
+    <div class="column is-4">
+        <div class="box">
+            <div class="level is-mobile">
+                <div class="level-left">
+                    <div>
+                        <p class="heading"><a href="/wadmin/cmsroutes">CMS Routes</a></p>
+                        <p class="title">@Model.ActiveRouteCount</p>
+                    </div>
+                </div>
+                <div class="level-right">
+                    <span class="icon is-large has-text-primary">
+                        <i class="fas fa-2x fa-route" aria-hidden="true"></i>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="column is-4">
+        <div class="box">
+            <div class="level is-mobile">
+                <div class="level-left">
+                    <div>
+                        <p class="heading"><a href="/wadmin/users">Users</a></p>
+                        <p class="title">@Model.Users.Total</p>
+                        <div class="tags mt-2">
+                            <span class="tag is-success">@Model.Users.Active active</span>
+                            @if (Model.Users.Unconfirmed > 0)
+                            {
+                                <span class="tag is-warning">@Model.Users.Unconfirmed unconfirmed</span>
+                            }
+                            @if (Model.Users.Locked > 0)
+                            {
+                                <span class="tag is-danger">@Model.Users.Locked locked</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="level-right">
+                    <span class="icon is-large has-text-link">
+                        <i class="fas fa-2x fa-users" aria-hidden="true"></i>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="column is-4">
+        <div class="box">
+            <div class="level is-mobile">
+                <div class="level-left">
+                    <div>
+                        <p class="heading">
+                            @if (Model.MediaHref != null)
+                            {
+                                <a href="@Model.MediaHref">Media</a>
+                            }
+                            else
+                            {
+                                @:Media
+                            }
+                        </p>
+                        <p class="title">@Model.Media.Count</p>
+                        <div class="tags mt-2">
+                            <span class="tag is-link">@DashboardFormat.Bytes(Model.Media.TotalBytes) stored</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="level-right">
+                    <span class="icon is-large has-text-danger">
+                        <i class="fas fa-2x fa-images" aria-hidden="true"></i>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

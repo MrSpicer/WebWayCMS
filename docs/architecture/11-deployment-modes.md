@@ -148,7 +148,7 @@ contains MVC views only — no Razor Pages; the Identity pages stayed in `WebWay
 `AdminCrudModel<T>` stay in `WebWayCMS.Core` so the domain models don't depend on this assembly).
 
 **Views** — `AdminArticle/`, `AdminCMSRoute/`, `AdminContentBlock/`, `AdminContentZone/`,
-`AdminPage/`, `AdminShared/`, `GenericAdminPage/` (including `Dashboard.cshtml`),
+`AdminPage/`, `AdminShared/`, `GenericAdminPage/`,
 `PageControllerRegistration/`, `WidgetRegistration/`, and `Shared/` (`_AdminLayout`,
 `_AdminNavbar`, `_DeleteConfirmModal`).
 

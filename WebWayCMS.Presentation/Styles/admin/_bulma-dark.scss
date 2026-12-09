@@ -15,6 +15,12 @@
   color: $v-text;
 }
 
+// Headings inside rich text (.content, e.g. the Rich Text widget on an admin page) use Bulma's light-theme
+// heading colour unless overridden.
+.content {
+  --bulma-content-heading-color: #{$v-text};
+}
+
 .label {
   color: $v-text;
 }

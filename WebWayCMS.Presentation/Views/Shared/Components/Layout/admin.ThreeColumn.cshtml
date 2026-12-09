@@ -1,0 +1,16 @@
+@*
+    Admin-page counterpart of view.ThreeColumn: the same slots without the public section/container
+    wrappers, so it sits flush in the admin page body like the rest of the admin.
+*@
+
+<div class="columns mb-3">
+    <div class="column is-4">
+        @await Component.InvokeAsync("ContentZone", new { zoneName = "Column1" })
+    </div>
+    <div class="column is-4">
+        @await Component.InvokeAsync("ContentZone", new { zoneName = "Column2" })
+    </div>
+    <div class="column is-4">
+        @await Component.InvokeAsync("ContentZone", new { zoneName = "Column3" })
+    </div>
+</div>

@@ -1,6 +1,6 @@
 using WebWayCMS.ContentZones;
 
-namespace WebWayCMS.Widgets.Configuration;
+namespace WebWayCMS.ContentZones.Configuration;
 
 /// <summary>
 /// Configuration model for the Layout ViewComponent when used within a content zone.

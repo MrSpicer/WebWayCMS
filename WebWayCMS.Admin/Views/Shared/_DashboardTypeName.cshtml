@@ -1,0 +1,10 @@
+@model WebWayCMS.Models.Dashboard.DashboardContentTypeCard
+@* A Dashboard type card's name: a link to its admin list, plain text for a store-only type (no /wadmin page). *@
+@if (Model.Href != null)
+{
+    <a href="@Model.Href">@Model.Name</a>
+}
+else
+{
+    @Model.Name
+}

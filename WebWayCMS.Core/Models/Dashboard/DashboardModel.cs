@@ -10,15 +10,14 @@ namespace WebWayCMS.Models.Dashboard;
 /// Every content type comes from <see cref="IContentTypeRegistry"/> (CMS and host types alike), named, iconed and
 /// ordered by its published registration. The Content section holds exactly what the navbar's Content dropdown
 /// lists (a published registration, an admin handler, not an <see cref="AdminNavigationGroups"/> Advanced type);
-/// every other type, store-only ones included, goes in System.
+/// every other type, store-only ones included, goes in System. The Create New and Manage quick actions and Recent
+/// Changes cover the Content section only. Each Dashboard widget calls its own method; the described types are
+/// memoized, so a page showing several widgets reads the registrations and counts once.
 /// </remarks>
 public sealed class DashboardModel : IDashboardModel
 {
     /// <summary>The icon of a type whose registration names none.</summary>
     public const string DefaultIconClass = "fas fa-cube";
-
-    /// <summary>The icon of a Manage link to an admin surface that is not a content type.</summary>
-    public const string AdminSurfaceIconClass = "fas fa-cog";
 
     /// <summary>How many Recent Changes rows the dashboard shows.</summary>
     public const int RecentCount = 10;
@@ -30,6 +29,7 @@ public sealed class DashboardModel : IDashboardModel
     private readonly ICMSRouteService _routes;
     private readonly IUserAdminService _users;
     private readonly IMediaLibrary _media;
+    private Task<IReadOnlyList<TypeEntry>>? _types;
 
     public DashboardModel(
         IContentTypeRegistry contentTypes,
@@ -49,31 +49,17 @@ public sealed class DashboardModel : IDashboardModel
         _media = media ?? throw new ArgumentNullException(nameof(media));
     }
 
-    public async Task<DashboardViewModel> GetAsync(CancellationToken ct = default)
+    public async Task<DashboardQuickActions> GetQuickActionsAsync(CancellationToken ct = default)
     {
-        var published = await _registrations.GetPublishedByKeyAsync(ct);
-        var counts = await _overview.GetCountsByTypeAsync(ct);
+        var content = Content(await TypesAsync(ct));
+        return new DashboardQuickActions(
+            CreateLinks(content),
+            content.Select(t => new DashboardLink(t.Card.Name, t.Card.Href!, t.Card.IconClass)).ToList());
+    }
 
-        var types = _contentTypes.All
-            .Select(d => Describe(d, published, counts))
-            .OrderBy(t => t.Order)
-            .ThenBy(t => t.Card.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        var content = types.Where(t => t.IsContent).ToList();
-        var system = types.Where(t => !t.IsContent).ToList();
-
-        var createLinks = content
-            .Select(t => new DashboardLink("New " + t.SingularName, $"/wadmin/{t.Card.Key}/create", "fas fa-plus"))
-            .ToList();
-        var manageLinks = content.Concat(system)
-            .Where(t => t.Card.Href != null)
-            .Select(t => new DashboardLink(t.Card.Name, t.Card.Href!, t.Card.IconClass))
-            .Concat(_handlers.All
-                .Where(h => !h.IsContentType)
-                .OrderBy(h => h.DisplayName, StringComparer.OrdinalIgnoreCase)
-                .Select(h => new DashboardLink(
-                    ContentTypeDescriptor.Pluralize(h.DisplayName), "/wadmin/" + h.ContentType, AdminSurfaceIconClass)))
-            .ToList();
+    public async Task<DashboardRecentChanges> GetRecentChangesAsync(CancellationToken ct = default)
+    {
+        var content = Content(await TypesAsync(ct));
 
         // The overview matches keys case-insensitively, so every row's type is one of these.
         var contentByKey = content.ToDictionary(t => t.Card.Key, StringComparer.OrdinalIgnoreCase);
@@ -86,26 +72,49 @@ public sealed class DashboardModel : IDashboardModel
                     $"/wadmin/{type.Card.Key}/edit/{r.NodeId}");
             })
             .ToList();
+        return new DashboardRecentChanges(recent, CreateLinks(content).FirstOrDefault());
+    }
 
+    public async Task<IReadOnlyList<DashboardContentTypeCard>> GetContentTypesAsync(CancellationToken ct = default)
+        => Content(await TypesAsync(ct)).Select(t => t.Card).ToList();
+
+    public async Task<IReadOnlyList<DashboardContentTypeCard>> GetSystemTypesAsync(CancellationToken ct = default)
+        => (await TypesAsync(ct)).Where(t => !t.IsContent).Select(t => t.Card).ToList();
+
+    public async Task<DashboardSiteSummary> GetSiteSummaryAsync(CancellationToken ct = default)
+    {
         var routeCount = (await _routes.GetActiveRoutesAsync(ct)).Count;
         var userSummary = new DashboardUserSummary(
             await CountUsersAsync(UserStatus.Active, ct),
             await CountUsersAsync(UserStatus.Unconfirmed, ct),
             await CountUsersAsync(UserStatus.Locked, ct));
         var media = await _media.GetSummaryAsync(ct);
-        var images = types.FirstOrDefault(t => string.Equals(t.Card.Key, "images", StringComparison.OrdinalIgnoreCase));
-
-        return new DashboardViewModel(
-            content.Select(t => t.Card).ToList(),
-            system.Select(t => t.Card).ToList(),
-            recent,
-            createLinks,
-            manageLinks,
-            routeCount,
-            userSummary,
-            media,
-            images?.Card.Href);
+        var images = (await TypesAsync(ct)).FirstOrDefault(t => string.Equals(t.Card.Key, "images", StringComparison.OrdinalIgnoreCase));
+        return new DashboardSiteSummary(routeCount, userSummary, media, images?.Card.Href);
     }
+
+    /// <summary>Every registered type, described and ordered; built once per model (one per request).</summary>
+    private Task<IReadOnlyList<TypeEntry>> TypesAsync(CancellationToken ct)
+        => _types ??= DescribeTypesAsync(ct);
+
+    private async Task<IReadOnlyList<TypeEntry>> DescribeTypesAsync(CancellationToken ct)
+    {
+        var published = await _registrations.GetPublishedByKeyAsync(ct);
+        var counts = await _overview.GetCountsByTypeAsync(ct);
+
+        return _contentTypes.All
+            .Select(d => Describe(d, published, counts))
+            .OrderBy(t => t.Order)
+            .ThenBy(t => t.Card.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static List<TypeEntry> Content(IReadOnlyList<TypeEntry> types) => types.Where(t => t.IsContent).ToList();
+
+    private static List<DashboardLink> CreateLinks(IEnumerable<TypeEntry> content)
+        => content
+            .Select(t => new DashboardLink("New " + t.SingularName, $"/wadmin/{t.Card.Key}/create", "fas fa-plus"))
+            .ToList();
 
     private TypeEntry Describe(
         ContentTypeDescriptor descriptor,

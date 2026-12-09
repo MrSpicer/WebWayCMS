@@ -34,7 +34,7 @@ internal static class WidgetComponentHarness
                 .Returns(x => { x[3] = view; return true; });
     }
 
-    public static Context Attach(ViewComponent component)
+    public static Context Attach(ViewComponent component, Action<IServiceCollection>? configure = null)
     {
         var discovery = Substitute.For<IViewDiscoveryService>();
         var registry = Substitute.For<IWidgetRegistry>();
@@ -47,6 +47,7 @@ internal static class WidgetComponentHarness
             services.AddSingleton<IWidgetViewResolver>(resolver);
             services.AddSingleton<IWidgetRegistry>(registry);
             services.AddSingleton<ICompositeViewEngine>(Substitute.For<ICompositeViewEngine>());
+            configure?.Invoke(services);
         });
 
         return new Context(discovery, registry);

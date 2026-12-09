@@ -4,10 +4,9 @@ using NUnit.Framework;
 
 using WebWayCMS.Attributes;
 using WebWayCMS.ViewComponents;
-using WebWayCMS.Widgets.Configuration;
-using WebWayCMS.Widgets.ViewComponents;
+using WebWayCMS.ContentZones.Configuration;
 
-namespace WebWayCMS.Widgets.Tests;
+namespace WebWayCMS.Presentation.Tests;
 
 [TestFixture]
 public class LayoutViewComponentTests

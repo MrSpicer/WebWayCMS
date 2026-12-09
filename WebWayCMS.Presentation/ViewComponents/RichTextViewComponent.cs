@@ -1,10 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Attributes;
-using WebWayCMS.ViewComponents;
-using WebWayCMS.Widgets.Configuration;
+using WebWayCMS.ContentZones.Configuration;
 
-namespace WebWayCMS.Widgets.ViewComponents;
+namespace WebWayCMS.ViewComponents;
 
 /// <summary>
 /// Renders the formatted text entered directly in the widget's configuration.
@@ -21,7 +20,7 @@ public class RichTextViewComponent : WidgetViewComponent
 {
     /// <remarks>
     /// Exactly one parameter, nullable with a default: the zone renderer binds the deserialized
-    /// configuration directly only to a single assignable parameter (see <see cref="ImageViewComponent"/>).
+    /// configuration directly only to a single assignable parameter (the Image widget does the same).
     /// </remarks>
     public IViewComponentResult Invoke(RichTextContentZoneConfiguration? config = null)
     {

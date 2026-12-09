@@ -16,7 +16,7 @@ The libraries are distributed as NuGet packages: a host references the single um
 | `WebWayCMS.Core` | Controllers, Domain Models, ViewModels, MappingProfile, RichTextSanitizer, ImageValidator, admin handler contracts |
 | `WebWayCMS.Presentation` | Public ViewComponents, Views, Identity Areas, wwwroot |
 | `WebWayCMS.Admin` | Admin controllers, admin Razor views, AdminHandlerRegistry, admin wwwroot |
-| `WebWayCMS.Widgets` | Optional, self-registering: the built-in content widgets (Content Block, Rich Text, Layout, Page Navigation, Image, Article), their configurations and views |
+| `WebWayCMS.Widgets` | Optional, self-registering: the built-in content widgets (Content Block, Page Navigation, Image, Article), their configurations and views |
 | `WebWayCMS.Mcp` | MCP server: toolsets, transport wiring, API-key filter |
 | `WebWayCMS` | Bootstrap: ServiceCollectionExtensions, WebWayCmsApplicationBuilderExtensions, SerilogExtensions, CspOptions/CspPolicyBuilder, AuthRateLimiting |
 | `WebWayCMS.Startup` | Internal startup classes: CmsMiddlewarePipeline, CmsMigrationRunner, CmsIdentitySeeder, CmsDefaultPageSeeder, CmsWidgetRegistrationSeeder, CmsPageControllerSeeder, CmsRouteSeeder, CmsStartupHelpers, CmsDatabaseRegistration, CmsRenderingRegistration, CmsAdminRegistration, CmsIdentityRegistration, CmsHttpInfrastructureRegistration |
@@ -107,9 +107,10 @@ Project references between them (nothing else — dependencies only flow downwar
 
 ┌─────────────────────────────────────────────────────────────────────┐
 │  CMS View Components & Presentation  (cross-cutting rendering layer)│
-│  RouteNavigationViewComponent · Admin Razor views                   │
+│  RouteNavigation · Layout · RichText · Dashboard* · Users · Admin   │
+│    Razor views                                                      │
 │  WebWayCMS.Widgets (optional): Page · ContentBlock · Article ·      │
-│    Layout · Image view components                                   │
+│    Image view components                                            │
 │  IViewDiscoveryService                                              │
 └─────────────────────────────────────────────────────────────────────┘
 ```
@@ -143,7 +144,7 @@ The composition root. `AddWebWayCmsRendering` registers the single `CmsDbContext
 Three roles: `Admin` (full access), `Editor` (content write access on permitted types), `User` (authenticated, no admin access). `UserService` singleton provides `IsUserAdmin`/`IsUserAuthor` for view-layer role checks. Admin user is seeded from `AdminUser:Email`/`AdminUser:Password` secrets at startup. Password policy requires 12+ characters with digits, upper, lower, and non-alphanumeric characters, backed by account lockout, hardened auth cookies, and per-IP rate limiting on the auth endpoints.
 
 ### [Area 9: CMS View Components & Presentation](09-cms-presentation.md)
-CMS ships pre-compiled Razor views via `CompiledRazorAssemblyPart`. Built-in ViewComponents: `PageViewComponent`, `ContentBlockViewComponent`, `ArticleViewComponent`, `LayoutViewComponent` (11 column/layout variants). Admin layout partials are in `Views/Shared/`. `IViewDiscoveryService` scans the filesystem to populate `ViewPicker` dropdowns and available controller view lists. Web project views override CMS views by path precedence.
+CMS ships pre-compiled Razor views via `CompiledRazorAssemblyPart`. Built-in ViewComponents: `LayoutViewComponent` (11 column/layout variants), `RichTextViewComponent`, the Dashboard and user-management widgets, and (optional `WebWayCMS.Widgets` package) `PageViewComponent`, `ContentBlockViewComponent`, `ArticleViewComponent`, `ImageViewComponent`. Admin layout partials are in `Views/Shared/`. `IViewDiscoveryService` scans the filesystem to populate `ViewPicker` dropdowns and available controller view lists. Web project views override CMS views by path precedence.
 
 ### [Area 10: Web Application Layer](10-web-application.md)
 The host project is the top of the dependency graph. It provides five extension surfaces: custom page types (`PageControllerBase<TConfig>` + `[PageController]`), custom widgets (`ViewComponent` + `[ContentZoneComponent]`), custom content types (DTO + entity configuration + `AdminCrudModel<T>`), code-based routes (`[CmsRoute]`), and custom mapping profiles. `ErrorController` handles both exception handler and status code page routes.

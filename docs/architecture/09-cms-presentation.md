@@ -24,7 +24,7 @@ apm.ApplicationParts.Add(new CompiledRazorAssemblyPart(asm)); // pre-compiled .c
 |---|---|---|
 | `WebWayCMS.Presentation` | `AddWebWayCmsRendering` | Public ViewComponents and their views, the fallback `_Layout` (its head is `<cms-page-head>`, see [page-system.md → Page Head and SEO](../page-system.md#page-head-and-seo)), the error view, and the Identity Razor Pages area |
 | `WebWayCMS.Admin` | `AddWebWayCmsAdmin` | All `/wadmin` views, the admin layout and partials, and the admin CSS/JS |
-| `WebWayCMS.Widgets` (optional package) | its module (`WidgetsModule`, discovered at startup) | The built-in content widgets (Content Block, Rich Text, Layout, Page Navigation, Image, Article) with all their views, `edit.*` included; see [widget-system.md → Built-in Widgets Package](../widget-system.md#built-in-widgets-package) |
+| `WebWayCMS.Widgets` (optional package) | its module (`WidgetsModule`, discovered at startup) | The built-in content widgets (Content Block, Page Navigation, Image, Article) with all their views, `edit.*` included; see [widget-system.md → Built-in Widgets Package](../widget-system.md#built-in-widgets-package) |
 
 A rendering-only host therefore has no admin views at all — see [Area 11](11-deployment-modes.md).
 
@@ -67,9 +67,10 @@ views do not set `Layout` themselves.
 
 ## 3. Built-in View Components
 
-`ContentZone`, `RouteNavigation` and the user-management widgets ship in Presentation (their admin views in
-Admin). `PageViewComponent`, `ContentBlockViewComponent`, `ArticleViewComponent`, `LayoutViewComponent` and
-`ImageViewComponent` ship in the optional `WebWayCMS.Widgets` package (namespace `WebWayCMS.Widgets.ViewComponents`,
+`ContentZone`, `RouteNavigation`, the user-management widgets and the five Dashboard widgets ship in Presentation
+(their admin views in Admin). `LayoutViewComponent` and `RichTextViewComponent` ship in Presentation too, with all
+their views (configurations in `WebWayCMS.ContentZones.Configuration`). `PageViewComponent`,
+`ContentBlockViewComponent`, `ArticleViewComponent` and `ImageViewComponent` ship in the optional `WebWayCMS.Widgets` package (namespace `WebWayCMS.Widgets.ViewComponents`,
 configurations in `WebWayCMS.Widgets.Configuration`), with every render mode's views.
 
 ### `PageViewComponent`
@@ -124,6 +125,10 @@ parent therefore lets its children rise a level — so a named child of an **unn
 top level — mirroring how `PageViewComponent` drops nodes without a `PageNodeId`. The site root `/` is
 never treated as a parent, so it does not swallow every other link.
 
+**Order:** every level (root items and each item's children) is sorted by `NavigationName`, case-insensitive, then by
+pattern. Route rows carry no position, and the registry returns them in match order, so a publish that rewrites route
+rows can't reshuffle the menu.
+
 **Parameter:** `RouteNavigationConfiguration? config` — `AdminRoutes`, `IncludeReserved`, plus the
 inherited `WidgetConfiguration` view picker (`ViewName`, over the `view.*` files in
 `Views/Shared/Components/RouteNavigation/`).
@@ -175,6 +180,9 @@ for how that host re-skins the view for Bootstrap.
 **Purpose:** Renders a multi-column layout by composing multiple `ContentZone` components. The layout variant determines how columns are arranged.
 
 **Parameter:** `LayoutContentZoneConfiguration config` — specifies the layout variant.
+
+Every variant has `view.*` (public: `section`/`container`-wrapped Bulma columns), `admin.*` (the same slots, flush in
+an admin page body) and `edit.*` (the zone editor) views.
 
 **Available layout variants:**
 

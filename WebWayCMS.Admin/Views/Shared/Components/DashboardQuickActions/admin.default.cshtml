@@ -1,0 +1,44 @@
+@model WebWayCMS.Models.Dashboard.DashboardQuickActions
+@using WebWayCMS.Models.Dashboard
+@* The Dashboard's Quick Actions card: Create New and Manage links of the Content menu's types. *@
+<div class="card" data-testid="dashboard-quick-actions">
+    <div class="card-header">
+        <p class="card-header-title">Quick Actions</p>
+    </div>
+    <div class="card-content">
+        <aside class="menu">
+            @if (Model.CreateLinks.Any())
+            {
+                <p class="menu-label">Create New</p>
+                <ul class="menu-list">
+                    @foreach (var link in Model.CreateLinks)
+                    {
+                        <li>@{ RenderLink(link); }</li>
+                    }
+                </ul>
+            }
+            @if (Model.ManageLinks.Any())
+            {
+                <p class="menu-label">Manage</p>
+                <ul class="menu-list">
+                    @foreach (var link in Model.ManageLinks)
+                    {
+                        <li>@{ RenderLink(link); }</li>
+                    }
+                </ul>
+            }
+        </aside>
+    </div>
+</div>
+
+@functions {
+    void RenderLink(DashboardLink link)
+    {
+        <a href="@link.Href">
+            <span class="icon-text">
+                <span class="icon"><i class="@link.IconClass" aria-hidden="true"></i></span>
+                <span>@link.Name</span>
+            </span>
+        </a>
+    }
+}

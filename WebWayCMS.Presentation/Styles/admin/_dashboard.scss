@@ -1,0 +1,6 @@
+/* =============================================================
+   Dashboard widgets (Dashboard* view components): stat card rows
+   ============================================================= */
+.stats-row .box { height: 100%; margin-bottom: 0; }
+.stats-row .level-left { flex-shrink: 1; min-width: 0; }
+.stats-row .heading a { color: inherit; }

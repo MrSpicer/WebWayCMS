@@ -1,0 +1,64 @@
+@model IReadOnlyList<WebWayCMS.Models.Dashboard.DashboardContentTypeCard>
+@using WebWayCMS.Models.Dashboard
+@*
+    The Dashboard's Content section: a card per type in the navbar's Content menu. Names, icons and order are the
+    published content type registrations' (/wadmin/contenttypes).
+*@
+@{
+    // The old dashboard's stat icon colours, cycled over the cards.
+    string[] iconColors = ["has-text-info", "has-text-success", "has-text-warning", "has-text-danger", "has-text-primary", "has-text-link"];
+}
+<h2 class="title is-6 mb-2">Content</h2>
+@if (!Model.Any())
+{
+    <div class="notification is-info">No content types are registered.</div>
+}
+else
+{
+    <div class="columns is-multiline mb-3 stats-row" data-testid="dashboard-content-types">
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            var card = Model[i];
+            <div class="column is-3-desktop is-6-tablet">
+                <div class="box">
+                    <div class="level is-mobile">
+                        <div class="level-left">
+                            <div>
+                                <p class="heading"><partial name="_DashboardTypeName" model="card" /></p>
+                                <p class="title">@card.Counts.Total</p>
+                                @{ RenderCountTags(card); }
+                            </div>
+                        </div>
+                        <div class="level-right">
+                            <span class="icon is-large @iconColors[i % iconColors.Length]">
+                                <i class="@card.IconClass fa-2x" aria-hidden="true"></i>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@functions {
+    void RenderCountTags(DashboardContentTypeCard card)
+    {
+        if (card.Counts.Total == 0)
+            return;
+        <div class="tags mt-2">
+            @if (card.Counts.Live > 0)
+            {
+                <span class="tag is-success">@card.Counts.Live live</span>
+            }
+            @if (card.Counts.DraftOnly > 0)
+            {
+                <span class="tag is-warning">@card.Counts.DraftOnly draft</span>
+            }
+            @if (card.Counts.Pending > 0)
+            {
+                <span class="tag is-info">@card.Counts.Pending pending</span>
+            }
+        </div>
+    }
+}

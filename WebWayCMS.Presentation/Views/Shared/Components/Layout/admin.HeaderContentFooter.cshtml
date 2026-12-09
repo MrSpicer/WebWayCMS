@@ -1,0 +1,14 @@
+@*
+    Admin-page counterpart of view.HeaderContentFooter: the same slots without the public section/container
+    wrappers, so it sits flush in the admin page body like the rest of the admin.
+*@
+
+<div class="mb-3">
+    @await Component.InvokeAsync("ContentZone", new { zoneName = "Header" })
+</div>
+<div class="mb-3">
+    @await Component.InvokeAsync("ContentZone", new { zoneName = "Content" })
+</div>
+<div class="mb-3">
+    @await Component.InvokeAsync("ContentZone", new { zoneName = "Footer" })
+</div>

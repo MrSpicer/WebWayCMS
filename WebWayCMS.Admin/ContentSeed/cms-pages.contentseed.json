@@ -18,7 +18,9 @@
         "slug": "home",
         "controllerName": "GenericPage",
         "configurationJson": "{}",
-        "routeIds": [ "@seed:c5ed0000-0000-4000-8000-000000000001" ]
+        "routeIds": [
+          "@seed:c5ed0000-0000-4000-8000-000000000001"
+        ]
       }
     },
     {
@@ -29,7 +31,7 @@
         "title": "Dashboard",
         "slug": "wadmin",
         "controllerName": "GenericAdminPage",
-        "viewName": "Dashboard",
+        "viewName": "Index",
         "configurationJson": "{}"
       }
     },
@@ -49,7 +51,10 @@
     {
       "id": "c5ed0000-0000-4000-8000-000000000005",
       "contentType": "contentzoneitems",
-      "zone": { "page": "@seed:c5ed0000-0000-4000-8000-000000000004", "slot": "Main" },
+      "zone": {
+        "page": "@seed:c5ed0000-0000-4000-8000-000000000004",
+        "slot": "Main"
+      },
       "fields": {
         "componentName": "Users",
         "componentPropertiesJson": "{}",
@@ -73,9 +78,103 @@
     {
       "id": "c5ed0000-0000-4000-8000-000000000007",
       "contentType": "contentzoneitems",
-      "zone": { "page": "@seed:c5ed0000-0000-4000-8000-000000000006", "slot": "Main" },
+      "zone": {
+        "page": "@seed:c5ed0000-0000-4000-8000-000000000006",
+        "slot": "Main"
+      },
       "fields": {
         "componentName": "UserRoles",
+        "componentPropertiesJson": "{}",
+        "isActive": true
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000008",
+      "contentType": "contentzoneitems",
+      "zone": {
+        "page": "@seed:c5ed0000-0000-4000-8000-000000000003",
+        "slot": "Main"
+      },
+      "fields": {
+        "componentName": "RichText",
+        "componentPropertiesJson": "{\"Content\":\"<div class=\\\"level mb-3\\\"><div class=\\\"level-left\\\"><div><h1 class=\\\"title is-4\\\">Dashboard</h1><p class=\\\"subtitle is-6\\\">Welcome to WebWay CMS!</p></div></div><div class=\\\"level-right\\\"><a class=\\\"button is-light\\\" href=\\\"/\\\" target=\\\"_blank\\\"><span class=\\\"icon\\\"><i class=\\\"fas fa-external-link-alt\\\"></i></span><span>View Site</span></a></div></div>\"}",
+        "isActive": true
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000009",
+      "contentType": "contentzoneitems",
+      "zone": {
+        "page": "@seed:c5ed0000-0000-4000-8000-000000000003",
+        "slot": "Main"
+      },
+      "fields": {
+        "componentName": "Layout",
+        "componentPropertiesJson": "{\"ViewName\":\"OneThirdTwoThird\"}",
+        "isActive": true
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-00000000000a",
+      "contentType": "contentzoneitems",
+      "zone": {
+        "item": "@seed:c5ed0000-0000-4000-8000-000000000009",
+        "slot": "Sidebar"
+      },
+      "fields": {
+        "componentName": "DashboardQuickActions",
+        "componentPropertiesJson": "{}",
+        "isActive": true
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-00000000000b",
+      "contentType": "contentzoneitems",
+      "zone": {
+        "item": "@seed:c5ed0000-0000-4000-8000-000000000009",
+        "slot": "Main"
+      },
+      "fields": {
+        "componentName": "DashboardRecentChanges",
+        "componentPropertiesJson": "{}",
+        "isActive": true
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-00000000000c",
+      "contentType": "contentzoneitems",
+      "zone": {
+        "page": "@seed:c5ed0000-0000-4000-8000-000000000003",
+        "slot": "Main"
+      },
+      "fields": {
+        "componentName": "DashboardContentTypes",
+        "componentPropertiesJson": "{}",
+        "isActive": true
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-00000000000d",
+      "contentType": "contentzoneitems",
+      "zone": {
+        "page": "@seed:c5ed0000-0000-4000-8000-000000000003",
+        "slot": "Main"
+      },
+      "fields": {
+        "componentName": "DashboardSiteSummary",
+        "componentPropertiesJson": "{}",
+        "isActive": true
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-00000000000e",
+      "contentType": "contentzoneitems",
+      "zone": {
+        "page": "@seed:c5ed0000-0000-4000-8000-000000000003",
+        "slot": "Main"
+      },
+      "fields": {
+        "componentName": "DashboardSystemTypes",
         "componentPropertiesJson": "{}",
         "isActive": true
       }

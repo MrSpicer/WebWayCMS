@@ -20,7 +20,7 @@ namespace WebWayCMS.Security;
 /// </remarks>
 public static class RichTextSanitizer
 {
-    private static readonly HtmlSanitizer Sanitizer = new();
+    private static readonly HtmlSanitizer Sanitizer = CreateSanitizer();
 
     // Reflection results are stable per type; cache the rich-text properties we need to rewrite.
     private static readonly Dictionary<Type, PropertyInfo[]> RichTextPropertyCache = new();
@@ -40,6 +40,17 @@ public static class RichTextSanitizer
             if (prop.GetValue(viewModel) is string value && value.Length > 0)
                 prop.SetValue(viewModel, SanitizeHtml(value));
         }
+    }
+
+    /// <summary>
+    /// The library defaults plus <c>class</c>: CKEditor's General HTML Support keeps classes, and content may use the
+    /// site's (or Bulma's) classes, e.g. the seeded Dashboard header. A class carries no script or URL.
+    /// </summary>
+    private static HtmlSanitizer CreateSanitizer()
+    {
+        var sanitizer = new HtmlSanitizer();
+        sanitizer.AllowedAttributes.Add("class");
+        return sanitizer;
     }
 
     /// <summary>Sanitizes a single HTML fragment, stripping scripts, event handlers and unsafe URIs.</summary>

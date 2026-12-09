@@ -85,4 +85,19 @@ public class RichTextSanitizerTests
         Assert.That(result, Does.Contain("link"));
         Assert.That(result, Does.Contain("ok"));
     }
+
+    [Test]
+    public void SanitizeHtml_KeepsClassAttributes()
+    {
+        var html = RichTextSanitizer.SanitizeHtml(
+            "<div class=\"level\"><a class=\"button is-light\" href=\"/\" onclick=\"x()\"><i class=\"fas fa-link\"></i>Go</a></div>");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(html, Does.Contain("<div class=\"level\">"));
+            Assert.That(html, Does.Contain("class=\"button is-light\""));
+            Assert.That(html, Does.Contain("<i class=\"fas fa-link\"></i>"));
+            Assert.That(html, Does.Not.Contain("onclick"));
+        });
+    }
 }

@@ -123,12 +123,18 @@
   dropdown lists every published registration with an admin handler, minus the Advanced dropdown's types, by `Order` then name),
   children panel heading/"New X", entity picker "New X"/"Edit X" and its JS placeholders (`data-type-name`/
   `data-type-plural`), MCP `list_content_types`, and the `/wadmin` Dashboard.
-- **Dashboard** (`GenericAdminPage/Dashboard.cshtml` → `IDashboardModel`, Core `Models/Dashboard`): a card per
+- **Dashboard** (a seeded `GenericAdminPage` on the default `Index` view, built from widgets → `IDashboardModel`,
+  Core `Models/Dashboard`): five **Dashboard** widgets (Presentation, `DashboardWidgetViewComponent` base; `admin.default` +
+  `edit.default` views in Admin; Admin role only; `IDashboardModel` resolved from request services, so a rendering-only
+  host renders nothing), one per section, each calling its own `IDashboardModel` method (`GetQuickActionsAsync`,
+  `GetRecentChangesAsync`, `GetContentTypesAsync`, `GetSiteSummaryAsync`, `GetSystemTypesAsync`; the described types are
+  memoized per request). The seed lays them out: a Rich Text header, a `OneThirdTwoThird` Layout (Quick Actions |
+  Recent Changes), then Content, Site, System in the page's `Main`. A type card per
   `IContentTypeRegistry` type (registration name/`IconClass` (blank → `fas fa-cube`)/`Order`; counts total/live/draft
   only/changes pending from `IContentOverviewService`, Data `Services/ContentTypes`), split into **Content** (exactly the
   navbar's Content dropdown) and **System** (the rest, store-only types unlinked). The Advanced set is one list,
   `AdminNavigationGroups.AdvancedContentTypeKeys` (Core), shared by navbar and Dashboard. Plus recent changes of the
-  Content types, Create New / Manage links (every handler, `IsContentType = false` ones too), and routes / users
+  Content types, Create New / Manage links (the Content section's types only), and routes / users
   (`IUserAdminService.ListAsync` totals) / media (`IMediaLibrary.GetSummaryAsync`) summaries.
 
 ## Content Versioning (Node/Version model)
@@ -448,15 +454,18 @@
 
 ## Built-in Widgets Package
 
-- The built-in **content** widgets — Content Block, Rich Text, Layout, Page Navigation (`Page`), Image, Article — live in the
+- The built-in **content** widgets — Content Block, Page Navigation (`Page`), Image, Article — live in the
   optional, self-registering **`WebWayCMS.Widgets`** RCL (references the umbrella; the umbrella does **not**
   reference it): view components (`WebWayCMS.Widgets.ViewComponents`), configurations
   (`WebWayCMS.Widgets.Configuration`), `PageNavigationViewModel`/`Item` (`WebWayCMS.Widgets.Models`) and **all**
   their views (`view.*`, `list.*`, `edit.*`). `WidgetsModule` adds the assembly and registers `ArticleViewComponent`
   as `IRoutableViewComponent`. A host references the package to get them; the TestHost does.
 - What stays in the core: the content types those widgets show (articles, article lists, images, content blocks,
-  pages: models, DTOs, admin CRUD, shared view models), and the admin's own widgets **RouteNavigation** (admin
-  navbar), **Users** and **UserRoles** (Presentation; views in Admin). `AdminPathPrefix` (Presentation) is public
+  pages: models, DTOs, admin CRUD, shared view models), the admin's own widgets **RouteNavigation** (admin
+  navbar), **Users**, **UserRoles** and the five **Dashboard** widgets (Presentation; views in Admin), and
+  **Layout** and **Rich Text** (Presentation, with their views; configurations in `WebWayCMS.ContentZones.Configuration`),
+  which the seeded Dashboard uses. Layout ships an `admin.*` view per variant (the `view.*` slots without the public
+  `section`/`container` wrappers). `AdminPathPrefix` (Presentation) is public
   for the Page widget.
 - Dropping the package from a database that used it leaves its registrations and zone items (no runtime
   handling; rendering such an item fails): deactivate/remove them first.
@@ -836,7 +845,8 @@
 ## Security
 
 - **Rich-text sanitization:** CKEditor HTML is sanitized server-side on save (`RichTextSanitizer` in
-  `WebWayCMS.Core`, using `HtmlSanitizer`/`Ganss.Xss`). It runs generically at the top-level save choke
+  `WebWayCMS.Core`, using `HtmlSanitizer`/`Ganss.Xss`; library defaults plus the `class` attribute, which CKEditor's
+  General HTML Support keeps). It runs generically at the top-level save choke
   point (`AdminCrudModel.SaveUpsertAsync` → `SaveUpsertCoreAsync`), covering both the admin UI and the
   MCP tools, on every `string`
   property marked `[FormProperty(EditorType = EditorType.RichText)]`.

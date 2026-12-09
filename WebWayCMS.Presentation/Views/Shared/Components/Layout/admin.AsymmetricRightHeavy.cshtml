@@ -1,0 +1,13 @@
+@*
+    Admin-page counterpart of view.AsymmetricRightHeavy: the same slots without the public section/container
+    wrappers, so it sits flush in the admin page body like the rest of the admin.
+*@
+
+<div class="columns mb-3">
+    <div class="column is-4">
+        @await Component.InvokeAsync("ContentZone", new { zoneName = "Sidebar" })
+    </div>
+    <div class="column is-8">
+        @await Component.InvokeAsync("ContentZone", new { zoneName = "Main" })
+    </div>
+</div>

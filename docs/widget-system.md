@@ -25,8 +25,7 @@ Content Zones are named, database-backed regions in a view that an admin can pop
 
 ## Built-in Widgets Package
 
-The CMS's built-in content widgets — **Content Block**, **Rich Text**, **Layout**, **Page Navigation** (`Page`),
-**Image** and **Article** — ship in their own package, `WebWayCMS.Widgets`: the view components, their configuration classes
+The CMS's built-in content widgets — **Content Block**, **Page Navigation** (`Page`), **Image** and **Article** — ship in their own package, `WebWayCMS.Widgets`: the view components, their configuration classes
 (`WebWayCMS.Widgets.Configuration`), and every render mode's views (`view.*`, `list.*`, `edit.*`). It is
 **self-registering**: the assembly declares `[assembly: WebWayCmsModule(typeof(WidgetsModule))]`, the CMS discovers
 the module at startup (see [Host Extensibility → Modules](architecture/14-host-extensibility.md#modules)) and the
@@ -35,8 +34,22 @@ the package next to `WebWayCMS` to get the widgets and leaves it out to go witho
 not reference it.
 
 The content types these widgets show (content blocks, pages, images, articles and article lists) stay in the core:
-only the widgets are in the package. The admin's own widgets — **RouteNavigation** (the admin navbar), **Users** and
-**User Roles** — also stay in the core (Presentation, with their views in Admin).
+only the widgets are in the package. The admin's own widgets — **RouteNavigation** (the admin navbar), **Users**,
+**User Roles** and the five **Dashboard** widgets — also stay in the core (Presentation, with their views in Admin), as do
+**Layout** and **Rich Text** (Presentation, with their views), which the seeded `/wadmin` Dashboard is built from. Layout
+ships an `admin.{variant}` view for every variant: the `view.*` slots without the public `section`/`container` wrappers,
+so a Layout sits flush on an admin page.
+
+### Dashboard widgets
+
+The `/wadmin` Dashboard is a seeded `GenericAdminPage` (default `Index` view) whose `Main` zone holds a Rich Text header,
+a `OneThirdTwoThird` Layout with **Quick Actions** (`DashboardQuickActions`) and **Recent Changes**
+(`DashboardRecentChanges`), then **Content** (`DashboardContentTypes`), **Site** (`DashboardSiteSummary`) and **System**
+(`DashboardSystemTypes`). The five widgets (category "Dashboard", no configuration) derive from
+`DashboardWidgetViewComponent`: each loads one `IDashboardModel` method (the described content types are memoized per
+request), ships only `admin.default` and `edit.default` (a description card), and renders nothing on a public page, for
+anyone but an Admin, or on a rendering-only host (no `IDashboardModel` there). They can be rearranged, removed or added
+to any admin page in the zone editor like any widget.
 
 **Removing the package from a host that used it** leaves its `WidgetRegistrations` rows and any zone items that use
 those widgets in the database; nothing cleans them up, and rendering an item whose view component is gone fails.
@@ -651,7 +664,7 @@ See [architecture/16-media-and-images](architecture/16-media-and-images.md).
 
 ## The Rich Text widget
 
-`RichTextViewComponent` (category "Content", in the [built-in widgets package](#built-in-widgets-package)) renders
+`RichTextViewComponent` (category "Content", in the core, Presentation) renders
 formatted text entered in the widget itself. Its configuration (`RichTextContentZoneConfiguration`) is one CKEditor
 field, `Content` (`EditorType.RichText`, `FormComponent = "RichText"`), stored inline in the zone item's
 configuration JSON — unlike Content Block, which references a reusable `contentblocks` item. Every zone-item write

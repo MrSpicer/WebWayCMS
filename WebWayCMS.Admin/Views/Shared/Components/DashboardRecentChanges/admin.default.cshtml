@@ -1,0 +1,75 @@
+@model WebWayCMS.Models.Dashboard.DashboardRecentChanges
+@* The Dashboard's Recent Changes card: the latest changes of the Content menu's types. *@
+<div class="card" data-testid="dashboard-recent-changes">
+    <div class="card-header">
+        <p class="card-header-title">Recent Changes</p>
+    </div>
+    <div class="card-content p-0">
+        @if (!Model.Items.Any())
+        {
+            <div class="notification is-info m-4">
+                No content yet.
+                @if (Model.FirstCreateLink != null)
+                {
+                    <a href="@Model.FirstCreateLink.Href">@Model.FirstCreateLink.Name</a>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="table-container">
+                <table class="table is-fullwidth is-striped">
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Type</th>
+                            <th>Change</th>
+                            <th>Status</th>
+                            <th>Modified</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Items)
+                        {
+                            <tr>
+                                <td>@(string.IsNullOrWhiteSpace(item.Title) ? "(untitled)" : item.Title)</td>
+                                <td>@item.TypeName</td>
+                                <td>
+                                    @if (string.IsNullOrWhiteSpace(item.ChangeNote))
+                                    {
+                                        <span class="has-text-grey-light is-italic">—</span>
+                                    }
+                                    else
+                                    {
+                                        @item.ChangeNote
+                                    }
+                                </td>
+                                <td>
+                                    @if (item.State == ContentVersionState.Published)
+                                    {
+                                        <span class="tag is-success">Published</span>
+                                    }
+                                    else if (item.IsLive)
+                                    {
+                                        <span class="tag is-info">Changes pending</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="tag is-warning">@item.State</span>
+                                    }
+                                </td>
+                                <td>@item.ChangedUtc.ToString("MMM d, yyyy")</td>
+                                <td>
+                                    <div class="buttons are-small">
+                                        <a href="@item.EditHref" class="button is-light">Edit</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

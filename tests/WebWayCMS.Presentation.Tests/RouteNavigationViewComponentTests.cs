@@ -54,7 +54,7 @@ public class RouteNavigationViewComponentTests
         => Assert.That(() => new RouteNavigationViewComponent(null!), Throws.ArgumentNullException);
 
     [Test]
-    public void Invoke_NullConfig_ExcludesParameterizedPatterns_AndKeepsRegistryOrder()
+    public void Invoke_NullConfig_ExcludesParameterizedPatterns_AndSortsByName()
     {
         Routes(
             Route("/home"),
@@ -68,8 +68,8 @@ public class RouteNavigationViewComponentTests
         Assert.Multiple(() =>
         {
             Assert.That(ViewComponentHarness.ViewName(result), Is.EqualTo("view.Default"));
-            Assert.That(vm.Items.Select(i => i.Path), Is.EqualTo(new[] { "/home", "/about" }));
-            Assert.That(vm.Items.Select(i => i.Title), Is.EqualTo(new[] { "/home", "/about" }));
+            Assert.That(vm.Items.Select(i => i.Path), Is.EqualTo(new[] { "/about", "/home" }));
+            Assert.That(vm.Items.Select(i => i.Title), Is.EqualTo(new[] { "/about", "/home" }));
         });
     }
 
@@ -96,7 +96,7 @@ public class RouteNavigationViewComponentTests
 
         var vm = Invoke(new RouteNavigationConfiguration { IncludeReserved = true });
 
-        Assert.That(vm.Items.Select(i => i.Path), Is.EqualTo(new[] { "/home", "/blocked" }));
+        Assert.That(vm.Items.Select(i => i.Path), Is.EqualTo(new[] { "/blocked", "/home" }));
     }
 
     [Test]
@@ -209,6 +209,27 @@ public class RouteNavigationViewComponentTests
         Routes(Route("/home"), Route("/home"));
 
         Assert.That(Invoke().Items.Select(i => i.Path), Is.EqualTo(new[] { "/home" }));
+    }
+
+    [Test]
+    public void Invoke_SortsEveryLevelByNameCaseInsensitively_ThenByPath()
+    {
+        Routes(
+            Route("/wadmin", navigationName: "Dashboard"),
+            Route("/wadmin/users", navigationName: "Users"),
+            Route("/wadmin/roles", navigationName: "roles"),
+            Route("/zeta", navigationName: "Same"),
+            Route("/alpha", navigationName: "same"),
+            Route("/apples", navigationName: "Apples"));
+
+        var vm = Invoke(new RouteNavigationConfiguration { AdminRoutes = false });
+        var admin = Invoke(new RouteNavigationConfiguration { AdminRoutes = true });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.Items.Select(i => i.Path), Is.EqualTo(new[] { "/apples", "/alpha", "/zeta" }));
+            Assert.That(admin.Items.Single().Children.Select(i => i.Title), Is.EqualTo(new[] { "roles", "Users" }));
+        });
     }
 
     [Test]

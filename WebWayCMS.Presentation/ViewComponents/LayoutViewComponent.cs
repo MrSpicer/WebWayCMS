@@ -1,10 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Attributes;
-using WebWayCMS.ViewComponents;
-using WebWayCMS.Widgets.Configuration;
+using WebWayCMS.ContentZones.Configuration;
 
-namespace WebWayCMS.Widgets.ViewComponents;
+namespace WebWayCMS.ViewComponents;
 
 /// <summary>
 /// Renders a layout view template. The variant is picked with the configuration's view picker

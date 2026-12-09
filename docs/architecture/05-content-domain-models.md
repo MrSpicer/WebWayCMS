@@ -190,7 +190,8 @@ Each built-in content type that can contain zones (as a page, a layout region, e
 | `ContentBlockContentZoneConfiguration` | Zone slots within content block views |
 | `LayoutContentZoneConfiguration` | Zone slots in the shared layout |
 
-`RouteNavigationConfiguration` is in Core (`WebWayCMS.Models.CMSRoute`); the other four ship with their widgets in
+`RouteNavigationConfiguration` is in Core (`WebWayCMS.Models.CMSRoute`); `LayoutContentZoneConfiguration` ships with
+the Layout widget in Presentation (`WebWayCMS.ContentZones.Configuration`); the other three ship with their widgets in
 the optional `WebWayCMS.Widgets` package (`WebWayCMS.Widgets.Configuration`). These are passed as page controller `ConfigurationType` or referenced in view templates. Each contains `[FormProperty]`-decorated properties for the zone slot names editors can configure.
 
 ---

@@ -20,7 +20,8 @@ CKEditor HTML is sanitized **server-side on save**, so stored content is safe to
 `@Html.Raw`.
 
 `RichTextSanitizer` (`WebWayCMS.Core/Security/RichTextSanitizer.cs`) is a static class wrapping a
-single reused `Ganss.Xss.HtmlSanitizer`. `Sanitize(object viewModel)` reflects over the model and
+single reused `Ganss.Xss.HtmlSanitizer` (library defaults plus the `class` attribute: CKEditor's General HTML
+Support keeps classes, and content may use site/Bulma classes; a class carries no script or URL). `Sanitize(object viewModel)` reflects over the model and
 rewrites, in place, every property that is:
 
 - a `string`

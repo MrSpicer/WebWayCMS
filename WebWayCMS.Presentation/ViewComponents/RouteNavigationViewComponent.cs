@@ -42,7 +42,8 @@ public class RouteNavigationViewComponent : WidgetViewComponent
     }
 
     /// <summary>
-    /// Nests the surviving routes by path segment: a route becomes a child of its nearest
+    /// Nests the surviving routes by path segment, each level sorted by navigation name (case-insensitive, then path):
+    /// a route becomes a child of its nearest
     /// surviving ancestor pattern, or a root item when it has none. Filtering happens before
     /// nesting, so a filtered-out parent's children rise to the top level.
     /// </summary>
@@ -63,6 +64,13 @@ public class RouteNavigationViewComponent : WidgetViewComponent
             };
             ordered.Add(route.Pattern);
         }
+
+        // Route rows come back in match order (ties between same-length patterns are arbitrary), so every level is
+        // sorted by its label, then path: the menu stays stable when a publish rewrites route rows.
+        ordered = ordered
+            .OrderBy(p => byPattern[p].Title, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(p => p, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         var roots = new List<RouteNavigationItem>();
         foreach (var pattern in ordered)

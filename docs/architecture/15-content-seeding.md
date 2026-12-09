@@ -320,7 +320,10 @@ assembly, which §4 scans), applied by this seeder like any host file:
 |---|---|
 | `…001` | `routes` item: Explicit `/`, navigation name "Home" |
 | `…002` | Home page (`GenericPage`), owning route `…001` |
-| `…003` | Dashboard page (`GenericAdminPage`, view `Dashboard`, slug `wadmin` → `/wadmin`) |
+| `…003` | Dashboard page (`GenericAdminPage`, view `Index`, slug `wadmin` → `/wadmin`) |
+| `…008` | Its header: a `RichText` widget in `Main` |
+| `…009` / `…00a` / `…00b` | A `OneThirdTwoThird` `Layout` in `Main`, with `DashboardQuickActions` (Sidebar) and `DashboardRecentChanges` (Main) |
+| `…00c` / `…00d` / `…00e` | `DashboardContentTypes`, `DashboardSiteSummary`, `DashboardSystemTypes` in `Main` |
 | `…004` / `…005` | Users page (child of the Dashboard → `/wadmin/users`) and its `Users` widget in List mode |
 | `…006` / `…007` | Roles page (`/wadmin/roles`) and its `UserRoles` widget |
 

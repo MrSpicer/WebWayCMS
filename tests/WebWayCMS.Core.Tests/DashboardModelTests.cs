@@ -92,7 +92,7 @@ public class DashboardModelTests
     }
 
     [Test]
-    public async Task GetAsync_SplitsNamesOrdersAndLinksEveryRegisteredType()
+    public async Task SectionMethods_SplitNamesOrderAndLinkEveryRegisteredType()
     {
         _contentTypes.All.Returns(new List<ContentTypeDescriptor>
         {
@@ -117,41 +117,42 @@ public class DashboardModelTests
             {
                 ["pages"] = new(3, 2, 1),
             });
+        var model = Model();
 
-        var dashboard = await Model().GetAsync();
+        var contentTypes = await model.GetContentTypesAsync();
+        var systemTypes = await model.GetSystemTypesAsync();
+        var quickActions = await model.GetQuickActionsAsync();
+        var site = await model.GetSiteSummaryAsync();
 
         Assert.Multiple(() =>
         {
-            Assert.That(dashboard.ContentTypes, Is.EqualTo(new[]
+            Assert.That(contentTypes, Is.EqualTo(new[]
             {
                 new DashboardContentTypeCard("articles", "Articles", DashboardModel.DefaultIconClass, "/wadmin/articles", ContentTypeCounts.Empty),
                 new DashboardContentTypeCard("pages", "Web Pages", "fas fa-file", "/wadmin/pages", new ContentTypeCounts(3, 2, 1)),
             }));
-            Assert.That(dashboard.SystemTypes.Select(t => (t.Key, t.Name, t.Href)), Is.EqualTo(new[]
+            Assert.That(systemTypes.Select(t => (t.Key, t.Name, t.Href)), Is.EqualTo(new[]
             {
                 ("widgets", "Widgets", (string?)"/wadmin/widgets"),
                 ("storeonly", "Content Blocks", null),
                 ("images", "Images", "/wadmin/images"),
             }));
-            Assert.That(dashboard.CreateLinks, Is.EqualTo(new[]
+            Assert.That(quickActions.CreateLinks, Is.EqualTo(new[]
             {
                 new DashboardLink("New Article", "/wadmin/articles/create", "fas fa-plus"),
                 new DashboardLink("New Web Page", "/wadmin/pages/create", "fas fa-plus"),
             }));
-            Assert.That(dashboard.ManageLinks.Select(l => (l.Name, l.Href, l.IconClass)), Is.EqualTo(new[]
+            Assert.That(quickActions.ManageLinks.Select(l => (l.Name, l.Href, l.IconClass)), Is.EqualTo(new[]
             {
                 ("Articles", "/wadmin/articles", DashboardModel.DefaultIconClass),
                 ("Web Pages", "/wadmin/pages", "fas fa-file"),
-                ("Widgets", "/wadmin/widgets", DashboardModel.DefaultIconClass),
-                ("Images", "/wadmin/images", DashboardModel.DefaultIconClass),
-                ("CMS Routes", "/wadmin/cmsroutes", DashboardModel.AdminSurfaceIconClass),
             }));
-            Assert.That(dashboard.MediaHref, Is.EqualTo("/wadmin/images"));
+            Assert.That(site.MediaHref, Is.EqualTo("/wadmin/images"));
         });
     }
 
     [Test]
-    public async Task GetAsync_RecentChangesCoverTheContentSectionAndLinkToTheEditor()
+    public async Task GetRecentChangesAsync_CoversTheContentSectionAndLinksToTheEditor()
     {
         var nodeId = Guid.NewGuid();
         var changed = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -169,16 +170,20 @@ public class DashboardModelTests
                 new(nodeId, "Pages", "About", "Edited", ContentVersionState.Draft, changed, true),
             });
 
-        var dashboard = await Model().GetAsync();
+        var recent = await Model().GetRecentChangesAsync();
 
-        Assert.That(dashboard.Recent, Is.EqualTo(new[]
+        Assert.Multiple(() =>
         {
-            new DashboardRecentItem("About", "Page", "Edited", ContentVersionState.Draft, changed, true, $"/wadmin/pages/edit/{nodeId}"),
-        }));
+            Assert.That(recent.Items, Is.EqualTo(new[]
+            {
+                new DashboardRecentItem("About", "Page", "Edited", ContentVersionState.Draft, changed, true, $"/wadmin/pages/edit/{nodeId}"),
+            }));
+            Assert.That(recent.FirstCreateLink, Is.EqualTo(new DashboardLink("New Page", "/wadmin/pages/create", "fas fa-plus")));
+        });
     }
 
     [Test]
-    public async Task GetAsync_SummarisesRoutesUsersAndMedia()
+    public async Task SectionMethods_SummariseRoutesUsersAndMedia_WithNoTypes()
     {
         _contentTypes.All.Returns(new List<ContentTypeDescriptor>());
         _routes.GetActiveRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO> { new(), new() });
@@ -190,17 +195,40 @@ public class DashboardModelTests
             .Returns(new UserListPage([], 1, 0, 1));
         _media.GetSummaryAsync(Arg.Any<CancellationToken>()).Returns(new MediaLibrarySummary(3, 2048));
 
-        var dashboard = await Model().GetAsync();
+        var model = Model();
+
+        var site = await model.GetSiteSummaryAsync();
+        var contentTypes = await model.GetContentTypesAsync();
+        var recent = await model.GetRecentChangesAsync();
 
         Assert.Multiple(() =>
         {
-            Assert.That(dashboard.ActiveRouteCount, Is.EqualTo(2));
-            Assert.That(dashboard.Users, Is.EqualTo(new DashboardUserSummary(4, 2, 1)));
-            Assert.That(dashboard.Users.Total, Is.EqualTo(7));
-            Assert.That(dashboard.Media, Is.EqualTo(new MediaLibrarySummary(3, 2048)));
-            Assert.That(dashboard.MediaHref, Is.Null);
-            Assert.That(dashboard.ContentTypes, Is.Empty);
-            Assert.That(dashboard.Recent, Is.Empty);
+            Assert.That(site.ActiveRouteCount, Is.EqualTo(2));
+            Assert.That(site.Users, Is.EqualTo(new DashboardUserSummary(4, 2, 1)));
+            Assert.That(site.Users.Total, Is.EqualTo(7));
+            Assert.That(site.Media, Is.EqualTo(new MediaLibrarySummary(3, 2048)));
+            Assert.That(site.MediaHref, Is.Null);
+            Assert.That(contentTypes, Is.Empty);
+            Assert.That(recent.Items, Is.Empty);
+            Assert.That(recent.FirstCreateLink, Is.Null);
         });
+    }
+
+    [Test]
+    public async Task SectionMethods_ReadRegistrationsAndCountsOncePerModel()
+    {
+        _contentTypes.All.Returns(new List<ContentTypeDescriptor> { new("pages", typeof(PageDTO), "Page", "Pages") });
+        Handlers(Handler("pages", "Page"));
+        Registrations(Registration("pages", "Page", "Pages"));
+        var model = Model();
+
+        await model.GetQuickActionsAsync();
+        await model.GetRecentChangesAsync();
+        await model.GetContentTypesAsync();
+        await model.GetSystemTypesAsync();
+        await model.GetSiteSummaryAsync();
+
+        await _registrations.Received(1).GetPublishedByKeyAsync(Arg.Any<CancellationToken>());
+        await _overview.Received(1).GetCountsByTypeAsync(Arg.Any<CancellationToken>());
     }
 }

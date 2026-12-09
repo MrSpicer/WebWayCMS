@@ -1,0 +1,8 @@
+@*
+    Admin-page counterpart of view.default: the same slots without the public section/container
+    wrappers, so it sits flush in the admin page body like the rest of the admin.
+*@
+
+<div class="mb-3">
+    @await Component.InvokeAsync("ContentZone", new { zoneName = "Main" })
+</div>

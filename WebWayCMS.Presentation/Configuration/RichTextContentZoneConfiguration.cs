@@ -1,7 +1,7 @@
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 
-namespace WebWayCMS.Widgets.Configuration;
+namespace WebWayCMS.ContentZones.Configuration;
 
 /// <summary>
 /// Configuration for the Rich Text content-zone widget: one CKEditor field whose HTML is stored inline

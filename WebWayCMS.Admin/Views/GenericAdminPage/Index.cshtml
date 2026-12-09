@@ -1,7 +1,10 @@
 @model WebWayCMS.Controllers.GenericPageConfiguration
 
 @{
-    ViewData["Title"] = ViewContext.RouteData.Values["title"]?.ToString() ?? "Page";
+    // The tab title: a route's title value, else the CMS page's own title.
+    ViewData["Title"] = ViewContext.RouteData.Values["title"]?.ToString()
+        ?? (Context.Items[WebWayCMS.Routing.CMSRouteTransformer.PageDataItemKey] as PageDTO)?.Version.Title
+        ?? "Page";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
 }
 
