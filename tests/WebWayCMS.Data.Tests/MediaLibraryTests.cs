@@ -1,3 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+
 using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
@@ -9,6 +14,7 @@ namespace WebWayCMS.Data.Tests;
 [TestFixture]
 public class MediaLibraryTests
 {
+    private string _db = null!;
     private CmsDbContext _ctx = null!;
     private MediaBlobStore _blobStore = null!;
     private MediaLibrary _library = null!;
@@ -18,9 +24,10 @@ public class MediaLibraryTests
     [SetUp]
     public void SetUp()
     {
-        _ctx = TestContexts.Cms(TestContexts.NewDb());
+        _db = TestContexts.NewDb();
+        _ctx = TestContexts.Cms(_db);
         _blobStore = new MediaBlobStore(_ctx);
-        _library = new MediaLibrary(_ctx, _blobStore);
+        _library = new MediaLibrary(_ctx, _blobStore, new CmsTransaction(_ctx));
     }
 
     [TearDown]
@@ -31,8 +38,9 @@ public class MediaLibraryTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new MediaLibrary(null!, _blobStore), Throws.ArgumentNullException);
-            Assert.That(() => new MediaLibrary(_ctx, null!), Throws.ArgumentNullException);
+            Assert.That(() => new MediaLibrary(null!, _blobStore, new CmsTransaction(_ctx)), Throws.ArgumentNullException);
+            Assert.That(() => new MediaLibrary(_ctx, null!, new CmsTransaction(_ctx)), Throws.ArgumentNullException);
+            Assert.That(() => new MediaLibrary(_ctx, _blobStore, null!), Throws.ArgumentNullException);
         });
     }
 
@@ -116,7 +124,7 @@ public class MediaLibraryTests
     [Test]
     public async Task AddAsync_BlobStoreFailure_ReportsAndCatalogsNothing()
     {
-        var library = new MediaLibrary(_ctx, new FailingBlobStore());
+        var library = new MediaLibrary(_ctx, new FailingBlobStore(), new CmsTransaction(_ctx));
 
         var result = await library.AddAsync(Bytes, "image/png", "a.png", 1, 1);
 
@@ -126,6 +134,46 @@ public class MediaLibraryTests
             Assert.That(result.ErrorMessage, Is.EqualTo("disk on fire"));
             Assert.That(_ctx.Set<MediaBlobDTO>().Count(), Is.Zero);
         });
+    }
+
+    [Test]
+    public async Task AddAsync_ConcurrentUploadCatalogsFirst_ReturnsTheWinnersRow()
+    {
+        var hash = _library.ComputeHash(Bytes);
+        await using var ctx = TestContexts.Cms(_db, new RacingSaveInterceptor(async () =>
+        {
+            await using var other = TestContexts.Cms(_db);
+            other.Set<MediaBlobDTO>().Add(new MediaBlobDTO
+            {
+                Hash = hash, ContentType = "image/png", ByteLength = Bytes.Length, OriginalFileName = "winner.png",
+                CreatedUtc = DateTime.UtcNow
+            });
+            await other.SaveChangesAsync();
+        }));
+        var store = Substitute.For<IMediaBlobStore>();
+        store.PutAsync(hash, Bytes, Arg.Any<CancellationToken>()).Returns((true, (string?)null));
+        var library = new MediaLibrary(ctx, store, new CmsTransaction(ctx));
+
+        var result = await library.AddAsync(Bytes, "image/png", "loser.png", 1, 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((result.Success, result.ErrorMessage), Is.EqualTo((true, (string?)null)));
+            Assert.That(result.Blob!.OriginalFileName, Is.EqualTo("winner.png"));
+            Assert.That(ctx.ChangeTracker.Entries<MediaBlobDTO>(), Is.Empty, "the failed insert isn't left tracked");
+            Assert.That(ctx.Set<MediaBlobDTO>().Count(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task AddAsync_CatalogSaveFailsWithNoConcurrentRow_Rethrows()
+    {
+        await using var ctx = TestContexts.Cms(_db, new RacingSaveInterceptor());
+        var store = Substitute.For<IMediaBlobStore>();
+        store.PutAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>()).Returns((true, (string?)null));
+        var library = new MediaLibrary(ctx, store, new CmsTransaction(ctx));
+
+        Assert.That(() => library.AddAsync(Bytes, "image/png", "a.png", 1, 1), Throws.InstanceOf<DbUpdateException>());
     }
 
     [Test]
@@ -208,17 +256,64 @@ public class MediaLibraryTests
     }
 
     [Test]
+    public async Task DeleteAsync_ByteDeleteFails_StillSucceedsWithTheCatalogRowGone()
+    {
+        var added = await _library.AddAsync(Bytes, "image/png", "a.png", 1, 1);
+        var store = Substitute.For<IMediaBlobStore>();
+        store.DeleteAsync(added.Blob!.Hash, Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("disk on fire"));
+        var library = new MediaLibrary(_ctx, store, new CmsTransaction(_ctx));
+
+        var result = await library.DeleteAsync(added.Blob.Hash);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((result.Success, result.ErrorMessage), Is.EqualTo((true, (string?)null)));
+            Assert.That(_ctx.Set<MediaBlobDTO>().Count(), Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task DeleteAsync_CatalogSaveFails_LeavesTheBytes()
+    {
+        var added = await _library.AddAsync(Bytes, "image/png", "a.png", 1, 1);
+        await using var ctx = TestContexts.Cms(_db, new RacingSaveInterceptor());
+        var store = Substitute.For<IMediaBlobStore>();
+        var library = new MediaLibrary(ctx, store, new CmsTransaction(ctx));
+
+        Assert.That(() => library.DeleteAsync(added.Blob!.Hash), Throws.InstanceOf<DbUpdateException>());
+        await store.DidNotReceiveWithAnyArgs().DeleteAsync(default!, default);
+        Assert.That(_ctx.Set<MediaBlobDTO>().AsNoTracking().Count(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task DeleteAsync_ImageSaveWinsAfterTheCheck_ForeignKeyRefusalIsReportedAsReferenced()
+    {
+        var added = await _library.AddAsync(Bytes, "image/png", "a.png", 1, 1);
+        await using var ctx = TestContexts.Cms(_db, new RacingSaveInterceptor(async () =>
+        {
+            await using var other = TestContexts.Cms(_db);
+            other.Set<ImageDTO>().Add(Image(added.Blob!.Hash));
+            await other.SaveChangesAsync();
+        }));
+        var store = Substitute.For<IMediaBlobStore>();
+        var library = new MediaLibrary(ctx, store, new CmsTransaction(ctx));
+
+        var result = await library.DeleteAsync(added.Blob!.Hash);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That((result.Success, result.ErrorMessage), Is.EqualTo((false, (string?)MediaLibrary.ReferencedMessage)));
+            await store.DidNotReceiveWithAnyArgs().DeleteAsync(default!, default);
+            Assert.That(_ctx.Set<MediaBlobDTO>().AsNoTracking().Count(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
     public async Task DeleteAsync_StillReferencedByAnyImageVersion_IsRefused()
     {
         var added = await _library.AddAsync(Bytes, "image/png", "a.png", 1, 1);
 
-        _ctx.Set<ImageDTO>().Add(new ImageDTO
-        {
-            VersionId = Guid.NewGuid(),
-            BlobHash = added.Blob!.Hash,
-            AltText = "alt",
-            Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } }
-        });
+        _ctx.Set<ImageDTO>().Add(Image(added.Blob!.Hash));
         await _ctx.SaveChangesAsync();
 
         var result = await _library.DeleteAsync(added.Blob.Hash);
@@ -230,6 +325,14 @@ public class MediaLibraryTests
             Assert.That(_ctx.Set<MediaBlobDTO>().Count(), Is.EqualTo(1));
         });
     }
+
+    private static ImageDTO Image(string hash) => new()
+    {
+        VersionId = Guid.NewGuid(),
+        BlobHash = hash,
+        AltText = "alt",
+        Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } }
+    };
 
     private sealed class FailingBlobStore : IMediaBlobStore
     {

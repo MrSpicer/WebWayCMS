@@ -18,7 +18,10 @@ public interface IMediaBlobStore
 
     Task<bool> ExistsAsync(string hash, CancellationToken ct = default);
 
-    /// <summary>Stores bytes under the given hash. Storing an existing hash succeeds as a no-op.</summary>
+    /// <summary>
+    /// Stores bytes under the given hash. Storing an existing hash succeeds as a no-op, including when a
+    /// concurrent write of the same hash lands first.
+    /// </summary>
     Task<(bool Success, string? ErrorMessage)> PutAsync(string hash, byte[] bytes, CancellationToken ct = default);
 
     /// <summary>Removes the bytes. Returns <c>false</c> when the hash was not present.</summary>

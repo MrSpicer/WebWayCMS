@@ -50,8 +50,22 @@ public sealed class MediaBlobStore : IMediaBlobStore
         if (await _context.Set<MediaBlobBytesDTO>().AnyAsync(b => b.Hash == hash, ct))
             return (true, null);
 
-        _context.Set<MediaBlobBytesDTO>().Add(new MediaBlobBytesDTO { Hash = hash, Bytes = bytes });
-        await _context.SaveChangesAsync(ct);
+        var row = new MediaBlobBytesDTO { Hash = hash, Bytes = bytes };
+        _context.Set<MediaBlobBytesDTO>().Add(row);
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        // A concurrent upload of the same file won the insert: the database reports the primary key
+        // (DbUpdateException); the InMemory provider throws from its store or the change tracker instead.
+        // Content-addressed, so the winner's row holds these very bytes and this write succeeded too.
+        catch (Exception ex) when (ex is DbUpdateException or ArgumentException or InvalidOperationException)
+        {
+            _context.Entry(row).State = EntityState.Detached;
+            if (!await _context.Set<MediaBlobBytesDTO>().AnyAsync(b => b.Hash == hash, ct))
+                throw;
+        }
+
         return (true, null);
     }
 

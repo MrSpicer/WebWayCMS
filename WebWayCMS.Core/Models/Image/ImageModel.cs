@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
@@ -14,6 +15,9 @@ public sealed class ImageModel : AdminCrudModel<ImageDTO>, IImageModel
     private readonly IContentStore<ImageDTO> _store;
     private readonly IMapper _mapper;
     private readonly IMediaLibrary _mediaLibrary;
+    private readonly ICmsTransaction _transaction;
+
+    internal const string BlobMissingMessage = "That image file could not be found. Upload the image again.";
 
     protected override IContentStore<ImageDTO> Store => _store;
 
@@ -22,13 +26,14 @@ public sealed class ImageModel : AdminCrudModel<ImageDTO>, IImageModel
     public override string IndexViewPath => "~/Views/AdminImage/Images.cshtml";
     public override string UpsertViewPath => "~/Views/AdminImage/ImageUpsert.cshtml";
 
-    public ImageModel(IContentStore<ImageDTO> store, IMapper mapper, IMediaLibrary mediaLibrary, IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder, IContentDeleteService deletes)
+    public ImageModel(IContentStore<ImageDTO> store, IMapper mapper, IMediaLibrary mediaLibrary, ICmsTransaction transaction,
+        IChangeSetScope changeSetScope, IRelationBinder relationBinder, IContentDeleteService deletes)
         : base(changeSetScope, relationBinder, deletes)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         _mediaLibrary = mediaLibrary ?? throw new ArgumentNullException(nameof(mediaLibrary));
+        _transaction = transaction ?? throw new ArgumentNullException(nameof(transaction));
     }
 
     public async Task<ImageViewModel?> GetViewModelByNodeIdAsync(Guid nodeId, CancellationToken ct = default)
@@ -85,8 +90,29 @@ public sealed class ImageModel : AdminCrudModel<ImageDTO>, IImageModel
         // an MCP client or a seed file can set it to anything.
         var blob = await _mediaLibrary.GetMetadataAsync(vm.BlobHash, ct);
         if (blob == null)
-            return new AdminSaveResult(false, "That image file could not be found. Upload the image again.");
+            return new AdminSaveResult(false, BlobMissingMessage);
 
-        return await SaveDraftAsync(_mapper.Map<ImageDTO>(vm), vm, "An error occurred while saving the image.", ct);
+        // The foreign key from Images.BlobHash refuses the save when a media delete removed the blob after
+        // the check above. The save runs in a transaction so that failure is rolled back with a clean change
+        // tracker; it is then reported as the missing file it is, not as a concurrent edit or an error.
+        AdminSaveResult? saved = null;
+        try
+        {
+            await _transaction.RunAsync(async token =>
+            {
+                saved = await SaveDraftAsync(_mapper.Map<ImageDTO>(vm), vm, "An error occurred while saving the image.", token);
+                return saved.Success;
+            }, ct);
+        }
+        catch (DbUpdateException)
+        {
+            if (await _mediaLibrary.GetMetadataAsync(vm.BlobHash, ct) == null)
+                return new AdminSaveResult(false, BlobMissingMessage);
+            throw;
+        }
+
+        if (!saved!.Success && await _mediaLibrary.GetMetadataAsync(vm.BlobHash, ct) == null)
+            return new AdminSaveResult(false, BlobMissingMessage);
+        return saved;
     }
 }

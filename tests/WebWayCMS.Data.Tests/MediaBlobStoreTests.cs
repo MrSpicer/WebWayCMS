@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+
 using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
@@ -9,6 +11,7 @@ namespace WebWayCMS.Data.Tests;
 [TestFixture]
 public class MediaBlobStoreTests
 {
+    private string _db = null!;
     private CmsDbContext _ctx = null!;
     private MediaBlobStore _store = null!;
 
@@ -17,7 +20,8 @@ public class MediaBlobStoreTests
     [SetUp]
     public void SetUp()
     {
-        _ctx = TestContexts.Cms(TestContexts.NewDb());
+        _db = TestContexts.NewDb();
+        _ctx = TestContexts.Cms(_db);
         _store = new MediaBlobStore(_ctx);
     }
 
@@ -80,6 +84,34 @@ public class MediaBlobStoreTests
             Assert.That(second.Success, Is.True);
             Assert.That(_ctx.Set<MediaBlobBytesDTO>().Count(), Is.EqualTo(1));
         });
+    }
+
+    [Test]
+    public async Task PutAsync_ConcurrentWriteOfTheSameHashLandsFirst_Succeeds()
+    {
+        await using var ctx = TestContexts.Cms(_db, new RacingSaveInterceptor(async () =>
+        {
+            await using var other = TestContexts.Cms(_db);
+            other.Set<MediaBlobBytesDTO>().Add(new MediaBlobBytesDTO { Hash = Hash, Bytes = [1, 2] });
+            await other.SaveChangesAsync();
+        }));
+
+        var put = await new MediaBlobStore(ctx).PutAsync(Hash, [1, 2]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(put, Is.EqualTo((true, (string?)null)));
+            Assert.That(ctx.ChangeTracker.Entries<MediaBlobBytesDTO>(), Is.Empty, "the failed insert isn't left tracked");
+            Assert.That(ctx.Set<MediaBlobBytesDTO>().Count(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task PutAsync_SaveFailsWithNoConcurrentRow_Rethrows()
+    {
+        await using var ctx = TestContexts.Cms(_db, new RacingSaveInterceptor());
+
+        Assert.That(() => new MediaBlobStore(ctx).PutAsync(Hash, [1]), Throws.InstanceOf<DbUpdateException>());
     }
 
     [Test]

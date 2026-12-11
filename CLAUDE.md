@@ -677,6 +677,11 @@
 - Three tables: `MediaBlobs` (catalog metadata, unversioned, `Hash` PK), `MediaBlobBytes`
   (`bytea`, split out so catalog queries never materialize megabytes), and `Images` (versioned
   `IVersionedContent` + `BlobHash`/`AltText`/`Caption`).
+- Concurrent same-file uploads both succeed (the duplicate-key loser re-reads the winner's row, portable EF).
+  Delete removes the catalog row in a transaction (reference re-check inside), then the bytes after commit
+  (a failed byte delete leaves harmless orphan bytes). `Images.BlobHash` (`character(64)`) has a Restrict FK to
+  `MediaBlobs.Hash`, so an image save racing a delete loses at the database: the delete then reports "still used",
+  the image save (`ImageModel`, in an `ICmsTransaction`) "could not be found".
 - **Bytes never touch a view model.** `ContentFieldMerger` JSON round-trips the whole upsert view
   model on every MCP update and seed apply, so `ImageUpsertViewModel` carries a `BlobHash` string
   and upload goes through `POST /api/media/upload` separately. Widget config is capped at 4000

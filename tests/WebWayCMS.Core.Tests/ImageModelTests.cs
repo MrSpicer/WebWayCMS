@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 using NUnit.Framework;
 
@@ -29,7 +31,7 @@ public class ImageModelTests
         _changeSetScope = Substitute.For<IChangeSetScope>();
         _library = Substitute.For<IMediaLibrary>();
         _mapper = TestSupport.CreateMapper();
-        _model = new ImageModel(_store, _mapper, _library, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
+        _model = new ImageModel(_store, _mapper, _library, TestSupport.PassThroughTransaction(), _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
     }
 
     private static ImageDTO Dto(Guid? nodeId = null, int version = 0, string title = "T") => new()
@@ -64,9 +66,10 @@ public class ImageModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ImageModel(null!, _mapper, _library, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new ImageModel(_store, null!, _library, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new ImageModel(_store, _mapper, null!, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(null!, _mapper, _library, TestSupport.PassThroughTransaction(), _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(_store, null!, _library, TestSupport.PassThroughTransaction(), _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(_store, _mapper, null!, TestSupport.PassThroughTransaction(), _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(_store, _mapper, _library, null!, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
         });
     }
 
@@ -196,6 +199,51 @@ public class ImageModelTests
             Assert.That(success, Is.False);
             Assert.That(error, Is.EqualTo("changed by someone else"));
         });
+    }
+
+    [Test]
+    public async Task SaveUpsertAsync_StoreFailureAfterTheBlobWasDeleted_ReportsTheMissingFile()
+    {
+        // A media delete removed the blob between the check and the save: the foreign key refused the
+        // edit, which the store reports as a conflict.
+        _library.GetMetadataAsync(Hash, Arg.Any<CancellationToken>()).Returns(Blob(), (MediaBlobDTO?)null);
+        _store.SaveDraftAsync(Arg.Any<ImageDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
+            .Returns(new ContentWriteResult(false, "changed by someone else"));
+
+        var (success, error, _, _) = await _model.SaveUpsertAsync(new ImageUpsertViewModel { Title = "T", BlobHash = Hash, AltText = "a" });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.False);
+            Assert.That(error, Is.EqualTo(ImageModel.BlobMissingMessage));
+        });
+    }
+
+    [Test]
+    public async Task SaveUpsertAsync_CreateRefusedAfterTheBlobWasDeleted_ReportsTheMissingFile()
+    {
+        _library.GetMetadataAsync(Hash, Arg.Any<CancellationToken>()).Returns(Blob(), (MediaBlobDTO?)null);
+        _store.SaveDraftAsync(Arg.Any<ImageDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new DbUpdateException("foreign key violation"));
+
+        var (success, error, _, _) = await _model.SaveUpsertAsync(new ImageUpsertViewModel { Title = "T", BlobHash = Hash, AltText = "a" });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(success, Is.False);
+            Assert.That(error, Is.EqualTo(ImageModel.BlobMissingMessage));
+        });
+    }
+
+    [Test]
+    public void SaveUpsertAsync_DatabaseFailureWithTheBlobPresent_Rethrows()
+    {
+        _library.GetMetadataAsync(Hash, Arg.Any<CancellationToken>()).Returns(Blob());
+        _store.SaveDraftAsync(Arg.Any<ImageDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new DbUpdateException("connection lost"));
+
+        Assert.That(() => _model.SaveUpsertAsync(new ImageUpsertViewModel { Title = "T", BlobHash = Hash, AltText = "a" }),
+            Throws.InstanceOf<DbUpdateException>());
     }
 
     [Test]

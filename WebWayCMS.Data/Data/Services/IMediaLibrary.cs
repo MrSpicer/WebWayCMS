@@ -10,7 +10,8 @@ public interface IMediaLibrary
 {
     /// <summary>
     /// Stores bytes and catalogs them, returning the content hash. Bytes already present are not
-    /// stored twice — the existing hash is returned instead.
+    /// stored twice — the existing hash is returned instead, also when a concurrent upload of the same
+    /// bytes cataloged them first.
     /// </summary>
     Task<(bool Success, string? ErrorMessage, MediaBlobDTO? Blob)> AddAsync(
         byte[] bytes, string contentType, string originalFileName, int width, int height, CancellationToken ct = default);
@@ -24,7 +25,12 @@ public interface IMediaLibrary
 
     Task<byte[]?> GetBytesAsync(string hash, CancellationToken ct = default);
 
-    /// <summary>Removes a blob and its catalog row. Refused while any image version references it.</summary>
+    /// <summary>
+    /// Removes a blob's catalog row, then its bytes. Refused while any image version references it
+    /// (enforced by a foreign key, so an image save racing the delete is refused too). The
+    /// bytes go only after the catalog delete committed, so a failure never leaves a catalog row without
+    /// bytes; a failed byte delete leaves orphan bytes (harmless, re-cataloged by a re-upload).
+    /// </summary>
     Task<(bool Success, string? ErrorMessage)> DeleteAsync(string hash, CancellationToken ct = default);
 
     /// <summary>Computes the lowercase hex SHA-256 used as a blob's content address.</summary>

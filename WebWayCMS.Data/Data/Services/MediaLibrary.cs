@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 
 using Microsoft.EntityFrameworkCore;
@@ -16,13 +17,16 @@ public sealed class MediaLibrary : IMediaLibrary
 {
     internal const string ReferencedMessage = "This image is still used by one or more content items.";
 
+    private readonly Serilog.ILogger _logger = Serilog.Log.ForContext<MediaLibrary>();
     private readonly CmsDbContext _context;
     private readonly IMediaBlobStore _blobStore;
+    private readonly ICmsTransaction _transaction;
 
-    public MediaLibrary(CmsDbContext context, IMediaBlobStore blobStore)
+    public MediaLibrary(CmsDbContext context, IMediaBlobStore blobStore, ICmsTransaction transaction)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _blobStore = blobStore ?? throw new ArgumentNullException(nameof(blobStore));
+        _transaction = transaction ?? throw new ArgumentNullException(nameof(transaction));
     }
 
     public string ComputeHash(byte[] bytes)
@@ -63,7 +67,23 @@ public sealed class MediaLibrary : IMediaLibrary
         };
 
         _context.Set<MediaBlobDTO>().Add(blob);
-        await _context.SaveChangesAsync(ct);
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        // A concurrent upload of the same file cataloged it first: the database reports the primary key
+        // (DbUpdateException); the InMemory provider throws from its store or the change tracker instead.
+        // The winner's row describes the same bytes, so it is this upload's result too.
+        catch (Exception ex) when (ex is DbUpdateException or ArgumentException or InvalidOperationException)
+        {
+            _context.Entry(blob).State = EntityState.Detached;
+            var winner = await _context.Set<MediaBlobDTO>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(b => b.Hash == hash, ct);
+            if (winner == null)
+                throw;
+            return (true, null, winner);
+        }
 
         return (true, null, blob);
     }
@@ -92,22 +112,61 @@ public sealed class MediaLibrary : IMediaLibrary
     public Task<byte[]?> GetBytesAsync(string hash, CancellationToken ct = default) =>
         _blobStore.GetAsync(hash, ct);
 
+    /// <remarks>
+    /// The reference check and the catalog delete run in one transaction; the bytes go only after it
+    /// committed (the blob store may not be the database), so a failed catalog save never strands a row
+    /// without bytes. The check gives the friendly answer; the foreign key from <c>Images.BlobHash</c> is
+    /// what decides a delete racing an image save: the database refuses the delete, which is then
+    /// reported as still referenced.
+    /// </remarks>
     public async Task<(bool Success, string? ErrorMessage)> DeleteAsync(string hash, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(hash)) return (false, "A media blob hash is required.");
 
-        // Any version referencing the blob counts, not just the published one — an editor can still
-        // restore an older version, and that version's image must not have been deleted underneath it.
-        if (await _context.Set<ImageDTO>().AnyAsync(i => i.BlobHash == hash, ct))
-            return (false, ReferencedMessage);
+        DbUpdateException? refused = null;
+        var removed = await _transaction.RunWithResultAsync(async token =>
+        {
+            // Any version referencing the blob counts, not just the published one — an editor can still
+            // restore an older version, and that version's image must not have been deleted underneath it.
+            if (await _context.Set<ImageDTO>().AnyAsync(i => i.BlobHash == hash, token))
+                return (false, ReferencedMessage);
 
-        var blob = await _context.Set<MediaBlobDTO>().FirstOrDefaultAsync(b => b.Hash == hash, ct);
-        if (blob == null) return (false, "That image no longer exists.");
+            var blob = await _context.Set<MediaBlobDTO>().FirstOrDefaultAsync(b => b.Hash == hash, token);
+            if (blob == null) return (false, "That image no longer exists.");
 
-        await _blobStore.DeleteAsync(hash, ct);
+            _context.Set<MediaBlobDTO>().Remove(blob);
+            try
+            {
+                await _context.SaveChangesAsync(token);
+            }
+            catch (DbUpdateException ex)
+            {
+                // Rolled back by the transaction; whether an image save won is only readable after that.
+                refused = ex;
+                return (false, null);
+            }
+            return (true, (string?)null);
+        }, ct);
 
-        _context.Set<MediaBlobDTO>().Remove(blob);
-        await _context.SaveChangesAsync(ct);
+        if (refused != null)
+        {
+            if (await _context.Set<ImageDTO>().AnyAsync(i => i.BlobHash == hash, ct))
+                return (false, ReferencedMessage);
+            ExceptionDispatchInfo.Throw(refused);
+        }
+
+        if (!removed.Success)
+            return removed;
+
+        // The catalog row is gone for good; a cancellation now would only strand the bytes.
+        try
+        {
+            await _blobStore.DeleteAsync(hash, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning(ex, "Media blob {Hash} was removed from the catalog but its bytes could not be deleted.", hash);
+        }
 
         return (true, null);
     }

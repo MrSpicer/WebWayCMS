@@ -821,7 +821,8 @@ namespace WebWayCMS.Data.Migrations
                     b.Property<string>("BlobHash")
                         .IsRequired()
                         .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
+                        .HasColumnType("character(64)")
+                        .IsFixedLength();
 
                     b.Property<string>("Caption")
                         .HasMaxLength(1000)
@@ -1451,6 +1452,12 @@ namespace WebWayCMS.Data.Migrations
 
             modelBuilder.Entity("WebWayCMS.Data.Models.ImageDTO", b =>
                 {
+                    b.HasOne("WebWayCMS.Data.Models.MediaBlobDTO", null)
+                        .WithMany()
+                        .HasForeignKey("BlobHash")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("WebWayCMS.Data.Models.ContentVersion", "Version")
                         .WithOne()
                         .HasForeignKey("WebWayCMS.Data.Models.ImageDTO", "VersionId")

@@ -44,7 +44,7 @@ Bytes are stored in Postgres (`bytea`), content-addressed by the SHA-256 of the 
 |---|---|---|
 | `MediaBlobs` | no | `Hash` (PK, `character(64)`), `ContentType`, `ByteLength`, `Width`, `Height`, `OriginalFileName`, `CreatedUtc` |
 | `MediaBlobBytes` | no | `Hash` (PK) + `Bytes` (`bytea`) |
-| `Images` | yes | `IVersionedContent` + `BlobHash`, `AltText`, `Caption` |
+| `Images` | yes | `IVersionedContent` + `BlobHash` (`character(64)`, FK → `MediaBlobs.Hash`, Restrict), `AltText`, `Caption` |
 
 ## 3. Two design constraints
 
@@ -117,6 +117,26 @@ multipart limit, so without it an upload endpoint would silently inherit Kestrel
 
 Deletion checks **every** version, not just the published one: an editor can still restore an older
 version, and that version's image must not have been deleted from underneath it.
+
+Concurrent uploads of the same file both succeed. `MediaLibrary.AddAsync` and `MediaBlobStore.PutAsync`
+check for the hash before inserting; when another upload inserts it between the check and the save,
+the duplicate-key failure is caught, the losing entity is detached and the winner's row is returned
+(content addressing means it holds the same bytes). This is portable EF, not provider-specific
+`ON CONFLICT` SQL; a save failure with no row present is rethrown.
+
+Deletion removes the **catalog row first**: the reference check and the row delete run in one
+`ICmsTransaction`, and the bytes are deleted only after it committed (the blob store need not be the
+database). A failed catalog save therefore never leaves a row without bytes. A failed byte delete is
+logged and the delete still succeeds; the orphan bytes are harmless, and re-uploading the same file
+re-catalogs them (`PutAsync` is a no-op on existing bytes).
+
+An image save and a media delete that overlap are decided by the database: `Images.BlobHash` has a
+foreign key to `MediaBlobs.Hash` (`Restrict`), so whichever commits second is refused. Both code paths
+check first for a friendly answer and map the refusal to the same answer: a refused delete reports
+`ReferencedMessage` (re-checked after the rollback), and a refused image save (`ImageModel`, which runs
+the save in an `ICmsTransaction` so the failure rolls back with a clean change tracker) reports "That
+image file could not be found" when the blob is gone. The migration that added the key stops with the
+offending hashes if an image version already named a missing blob; re-uploading the file re-catalogs it.
 
 ## 7. The picker
 
@@ -193,4 +213,4 @@ is registered with `TryAdd`, so an explicit host choice wins regardless of regis
   Stripping it would require re-encoding, and therefore an imaging library.
 - **No derivatives or `srcset`.** Originals are served at full size.
 - **No orphan collection.** A blob whose referencing image versions were all hard-deleted stays in
-  the library until deleted explicitly.
+  the library until deleted explicitly, and bytes whose post-commit delete failed stay in the blob store.

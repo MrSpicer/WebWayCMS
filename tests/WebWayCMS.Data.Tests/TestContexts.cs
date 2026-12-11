@@ -10,6 +10,14 @@ internal static class TestContexts
     public static CmsDbContext Cms(string db) =>
         new(Options<CmsDbContext>(db));
 
+    /// <summary>A context over <paramref name="db"/> with the given save interceptors.</summary>
+    public static CmsDbContext Cms(string db, params IInterceptor[] interceptors) =>
+        new(new DbContextOptionsBuilder<CmsDbContext>()
+            .UseInMemoryDatabase(db)
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+            .AddInterceptors(interceptors)
+            .Options);
+
     /// <summary>A context over <paramref name="db"/> that reports an open transaction.</summary>
     public static CmsDbContext CmsInTransaction(string db) =>
         new InTransactionCmsDbContext(Options<CmsDbContext>(db));
