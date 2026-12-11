@@ -240,20 +240,41 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         // Archive prior published versions in their own SaveChanges so the promotion below never
         // transiently coexists with another Published row — the filtered unique index
         // UX_ContentVersion_PublishedVariant is checked per-statement, and EF Core does not
-        // guarantee the order of UPDATEs within a single SaveChanges.
-        if (otherPublished.Count > 0)
+        // guarantee the order of UPDATEs within a single SaveChanges. Both saves run in one
+        // transaction (joining the caller's when one is open; Npgsql has none nested), so a failure
+        // between them never leaves the node with nothing live.
+        var ambient = _context.Database.CurrentTransaction != null;
+        await using var transaction = ambient ? null : await _context.Database.BeginTransactionAsync(ct);
+        try
         {
-            foreach (var v in otherPublished)
-                v.State = ContentVersionState.Archived;
+            if (otherPublished.Count > 0)
+            {
+                foreach (var v in otherPublished)
+                    v.State = ContentVersionState.Archived;
+                await SaveChangesAsync(ct);
+            }
+
+            currentDraft.State = ContentVersionState.Published;
+            currentDraft.PublishedBy = _userContext.CurrentUserId;
+            currentDraft.PublishedUtc = now;
+            currentDraft.ChangeSetId = _changeSetScope.Current;
+
             await SaveChangesAsync(ct);
+
+            if (!ambient)
+                await transaction!.CommitAsync(ct);
         }
-
-        currentDraft.State = ContentVersionState.Published;
-        currentDraft.PublishedBy = _userContext.CurrentUserId;
-        currentDraft.PublishedUtc = now;
-        currentDraft.ChangeSetId = _changeSetScope.Current;
-
-        await SaveChangesAsync(ct);
+        catch (DbUpdateException)
+        {
+            // The scoped context is shared, so the abandoned state flips are detached before the next
+            // SaveChanges would replay them (the rollback restores only the rows).
+            if (!ambient)
+                await transaction!.RollbackAsync(CancellationToken.None);
+            _context.Entry(currentDraft).State = EntityState.Detached;
+            foreach (var v in otherPublished)
+                _context.Entry(v).State = EntityState.Detached;
+            return new ContentWriteResult(false, StaleVersionMessage);
+        }
 
         // Report the version this publish archived (at most one Published per variant), so a caller
         // whose follow-up step fails can hand it to RevertPublishAsync.
@@ -265,6 +286,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     {
         using var _ = EnsureScope(ChangeSetKind.Unpublish, nodeId);
 
+        // Every branch below writes in a single SaveChanges, so an unpublish is atomic on its own.
         var currentDraft = await FindCurrentDraftAsync(nodeId, ct);
         if (currentDraft == null)
             return new ContentWriteResult(false, NotFoundMessage);

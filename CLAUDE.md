@@ -151,7 +151,9 @@
   aware) plus `GetCurrentDraftAsync`/`GetAllCurrentDraftsAsync` (admin) and `GetAllVersionsAsync` (history).
   Writes are `SaveDraftAsync(entity, expectedVersionNumber)`, `PublishAsync`, `UnpublishAsync`,
   `RestoreAsync`, `DeleteAsync`, `DeleteVersionAsync` and return `ContentWriteResult`; a conflicting write
-  maps to the shared `StaleVersionMessage`. There is no draft discard in the store (nothing deletes a draft
+  maps to the shared `StaleVersionMessage`. `PublishAsync`'s archive-the-old + promote-the-draft saves run in one
+  transaction (joining an open one), so a failure between them never leaves nothing live; a DB conflict returns
+  `StaleVersionMessage`. There is no draft discard in the store (nothing deletes a draft
   any more; a page "Discard changes" is a revert to what is live, see page-set history). `RevertPublishAsync(nodeId, publishedVersionId,
   displacedVersionId)` undoes one publish (from `PublishAsync`'s `VersionId`/`DisplacedVersionId`) when a
   follow-up step such as route registration fails; `PublishPageAsync` skips it when the page was already live.

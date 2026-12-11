@@ -478,7 +478,11 @@ later `SaveChanges` in the same request replays them. In both, the demotion and 
 as two `SaveChanges` calls inside one transaction — the filtered `UX_ContentVersion_DraftVariant`
 index is checked per-statement and EF Core does not order INSERTs before UPDATEs within one
 `SaveChanges` — and the transaction is skipped when the caller already opened one (Npgsql has no
-nested transactions).
+nested transactions). `PublishAsync` works the same way: archiving the prior published version and
+promoting the draft are two `SaveChanges` calls (the filtered `UX_ContentVersion_PublishedVariant` index is
+checked per-statement) inside one transaction, joining a caller's, so a failure between them never leaves the
+node with nothing live; a `DbUpdateException` (e.g. a concurrent publish) rolls back, detaches the state flips
+and returns the stale-version message. `UnpublishAsync` writes each case in a single `SaveChanges`.
 
 `ICmsTransaction` (`CmsTransaction`) is the shared helper for other multi-save writes: `RunAsync` commits when the
 work returns `true`, `RunWithResultAsync` when it returns `(Success: true, …)`; otherwise (or on an exception) it

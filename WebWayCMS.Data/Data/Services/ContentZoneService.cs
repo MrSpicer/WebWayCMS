@@ -360,7 +360,11 @@ public sealed class ContentZoneService : IContentZoneService
                     return (false, save.ErrorMessage ?? "Failed to add content zone item.");
 
                 if (!await IsPageOwnedZoneAsync(zoneNodeId, ct))
-                    await _itemStore.PublishAsync(save.NodeId, ct);
+                {
+                    var published = await _itemStore.PublishAsync(save.NodeId, ct);
+                    if (!published.Success)
+                        return (false, published.ErrorMessage ?? "Failed to add content zone item.");
+                }
             }
             return (true, null);
         }, ct);
@@ -465,8 +469,8 @@ public sealed class ContentZoneService : IContentZoneService
                 if (!save.Success)
                     return false;
 
-                if (publish)
-                    await _itemStore.PublishAsync(nodeId, ct);
+                if (publish && !(await _itemStore.PublishAsync(nodeId, ct)).Success)
+                    return false;
             }
 
             await RecordAsync(existing.ContentZoneNodeId, $"{updated.ComponentName}: {note}", ct);
@@ -486,7 +490,11 @@ public sealed class ContentZoneService : IContentZoneService
                 return (false, save.ErrorMessage);
 
             if (publish)
-                await _itemStore.PublishAsync(nodeId, ct);
+            {
+                var published = await _itemStore.PublishAsync(nodeId, ct);
+                if (!published.Success)
+                    return (false, published.ErrorMessage);
+            }
 
             var moves = await PrepareMovesAsync(nodeId, remap, ct);
             moved = moves.Count > 0;
@@ -578,8 +586,9 @@ public sealed class ContentZoneService : IContentZoneService
             if (!save.Success)
                 return false;
 
-            if (!await IsPageOwnedZoneAsync(current.ContentZoneNodeId, ct))
-                await _itemStore.PublishAsync(itemNodeId, ct);
+            if (!await IsPageOwnedZoneAsync(current.ContentZoneNodeId, ct)
+                && !(await _itemStore.PublishAsync(itemNodeId, ct)).Success)
+                return false;
         }
 
         await RecordAsync(current.ContentZoneNodeId, $"Removed {current.ComponentName}", ct);
@@ -883,7 +892,13 @@ public sealed class ContentZoneService : IContentZoneService
                     : notes.FailureMessage);
 
             if (publish)
-                await _itemStore.PublishAsync(current.Version.NodeId, ct);
+            {
+                var published = await _itemStore.PublishAsync(current.Version.NodeId, ct);
+                if (!published.Success)
+                    return (false, published.ErrorMessage == ContentStore<ContentZoneItemDTO>.StaleVersionMessage
+                        ? published.ErrorMessage
+                        : notes.FailureMessage);
+            }
         }
 
         return (true, null);
@@ -1009,7 +1024,9 @@ public sealed class ContentZoneService : IContentZoneService
             throw new InvalidOperationException(save.ErrorMessage ?? "Failed to create content zone.");
         }
 
-        await _zoneStore.PublishAsync(zoneNodeId, ct);
+        var published = await _zoneStore.PublishAsync(zoneNodeId, ct);
+        if (!published.Success)
+            throw new InvalidOperationException(published.ErrorMessage ?? "Failed to publish content zone.");
         return (zone, owned);
     }
 
@@ -1149,7 +1166,9 @@ public sealed class ContentZoneService : IContentZoneService
         var save = await _zoneStore.SaveDraftAsync(zone, null, ct);
         if (!save.Success)
             throw new InvalidOperationException(save.ErrorMessage ?? "Failed to create content zone.");
-        await _zoneStore.PublishAsync(save.NodeId, ct);
+        var published = await _zoneStore.PublishAsync(save.NodeId, ct);
+        if (!published.Success)
+            throw new InvalidOperationException(published.ErrorMessage ?? "Failed to publish content zone.");
         return zone;
     }
 

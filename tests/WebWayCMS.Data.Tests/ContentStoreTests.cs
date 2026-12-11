@@ -603,6 +603,62 @@ public class ContentStoreTests
         Assert.That(result.DisplacedVersionId, Is.EqualTo(Guid.Empty));
     }
 
+    [TestCase(1, TestName = "PublishAsync_ArchiveSaveFails_ReturnsStaleAndDetaches")]
+    [TestCase(2, TestName = "PublishAsync_PromotionSaveFails_ReturnsStaleAndDetaches")]
+    public async Task PublishAsync_SaveFails_ReturnsStaleAndDetaches(int failOnSave)
+    {
+        var nodeId = await CreatePublishedAsync("v0");
+        var store = NewStore();
+        var current = (await store.GetAsync(nodeId))!;
+        await store.SaveDraftAsync(current with { Version = current.Version with { Title = "v1" } }, 0);
+        var ctx = NewContext();
+
+        var result = await new FailingNthSaveStore<ContentBlockDTO>(ctx, failOnSave).PublishAsync(nodeId);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.ErrorMessage, Is.EqualTo(ContentStore<ContentBlockDTO>.StaleVersionMessage));
+            Assert.That(ctx.ChangeTracker.Entries<ContentVersion>(), Is.Empty, "the abandoned state flips must never be replayed by a later save");
+            // InMemory has no real transactions, so only a failure before any write leaves the rows untouched here.
+            if (failOnSave == 1)
+            {
+                var versions = await NewStore().GetAllVersionsAsync(nodeId);
+                Assert.That(versions.Single(v => v.Version.State == ContentVersionState.Published).Version.VersionNumber, Is.EqualTo(0));
+                Assert.That(versions.Single(v => v.Version.VersionNumber == 1).Version.State, Is.EqualTo(ContentVersionState.Draft));
+            }
+        });
+    }
+
+    [Test]
+    public async Task PublishAsync_FirstPublish_SaveFails_ReturnsStaleAndLeavesDraft()
+    {
+        var dto = NewBlock("T");
+        await NewStore().SaveDraftAsync(dto, null);
+        var nodeId = dto.Version.Node!.Id;
+        var ctx = NewContext();
+
+        var result = await new FailingNthSaveStore<ContentBlockDTO>(ctx, 1).PublishAsync(nodeId);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.ErrorMessage, Is.EqualTo(ContentStore<ContentBlockDTO>.StaleVersionMessage));
+            Assert.That(ctx.ChangeTracker.Entries<ContentVersion>(), Is.Empty);
+            Assert.That((await NewStore().GetCurrentDraftAsync(nodeId))!.Version.State, Is.EqualTo(ContentVersionState.Draft));
+        });
+    }
+
+    [Test]
+    public async Task PublishAsync_SaveThrowsNonDbException_Propagates()
+    {
+        var dto = NewBlock("T");
+        await NewStore().SaveDraftAsync(dto, null);
+        var store = new FailingNthSaveStore<ContentBlockDTO>(NewContext(), 1, () => new InvalidOperationException("boom"));
+
+        Assert.That(async () => await store.PublishAsync(dto.Version.Node!.Id), Throws.InvalidOperationException);
+    }
+
     // ─── RevertPublishAsync ───────────────────────────────────────────────────
 
     // v0 published, v1 the current draft; returns the node and both version ids.
