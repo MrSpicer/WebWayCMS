@@ -25,11 +25,13 @@ Content Zones are named, database-backed regions in a view that an admin can pop
 
 ## Built-in Widgets Package
 
-The CMS's built-in content widgets — **Content Block**, **Page Navigation** (`Page`), **Image** and **Article** — ship in their own package, `WebWayCMS.Widgets`: the view components, their configuration classes
-(`WebWayCMS.Widgets.Configuration`), and every render mode's views (`view.*`, `list.*`, `edit.*`). It is
+The CMS's built-in content widgets — **Content Block**, **Page Navigation** (`Page`), **Image** and **Article** — and the
+**Log Viewer** ship in their own package, `WebWayCMS.Widgets`: the view components, their configuration classes
+(`WebWayCMS.Widgets.Configuration`), their view models (`WebWayCMS.Widgets.Models`) and every render mode's views. It is
 **self-registering**: the assembly declares `[assembly: WebWayCmsModule(typeof(WidgetsModule))]`, the CMS discovers
 the module at startup (see [Host Extensibility → Modules](architecture/14-host-extensibility.md#modules)) and the
-module adds the assembly (widget seeding, MVC parts) and registers the Article widget's route. A host references
+module adds the assembly (widget seeding, MVC parts), registers the Article and Log Viewer widgets' routes, and adds
+the assembly's embedded content seed (`ContentSeed/widgets-pages.contentseed.json`: the `/wadmin/logs` page). A host references
 the package next to `WebWayCMS` to get the widgets and leaves it out to go without them. The umbrella package does
 not reference it.
 
@@ -236,6 +238,16 @@ widget (`SupportsList = true`):
 - An article (single or listed) is only visible while its article list is visible in the same read
   context. Views: `view.default`, `list.default`, `_NotFound`, and `edit.default` (one edit view for
   both modes; it receives an `ArticleViewModel` or an `ArticleListViewModel`).
+
+### Built-in Log Viewer widget
+
+**`LogViewerViewComponent`** (category **System**, `SupportsList = true`, routable, read-only, Admin only) shows the
+database log through `ILogEntryStore` (see [07 → Database logging](architecture/07-cms-bootstrap.md#database-logging)).
+The `WebWayCMS.Widgets` package ships it and seeds it in List mode on `/wadmin/logs`. **List** renders the entry table (newest first; `?level=` minimum
+level, `?from=`/`?to=` UTC times, `?q=` text over message, exception and category; `?skip=` paging; page size from
+`PageSize`, default 50, max 200) and owns `entry/{logId:long}`, where it renders that entry (exception and
+properties) with the `admin.*` view; **Single** renders only the entry on its own route. Only `admin.*`,
+`adminlist.*` and `edit.*` views ship (Widgets `Components/LogViewer/`), so it renders nothing on a public page.
 
 ### Built-in user-management widgets: Users and User Roles
 
@@ -611,7 +623,7 @@ normalises the result. A `Faq` widget under a page at `/faq-test` therefore prod
 Put constraints in the pattern itself — `Pattern = "{slug:regex(^[a-z0-9-]+$)}"` — not in
 `CMSRouteDTO.ConstraintsJson`. Route matching (`CMSRouteService.TryMatchPattern`) parses constraints
 out of the pattern text and **never reads `ConstraintsJson`**, so a constraint declared there is
-silently unenforced. Supported inline constraints are `int`, `guid`, `bool` and `regex(...)`.
+silently unenforced. Supported inline constraints are `int`, `long`, `guid`, `bool` and `regex(...)`.
 
 ### Reserved parameter names
 

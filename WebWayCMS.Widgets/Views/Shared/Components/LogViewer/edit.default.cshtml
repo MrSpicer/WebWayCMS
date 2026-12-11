@@ -1,0 +1,24 @@
+@model WebWayCMS.Widgets.Configuration.LogViewerWidgetConfiguration
+@using WebWayCMS.Attributes
+@*
+    Zone-editor card: what the widget does in this item's display mode, never real log entries.
+*@
+@{
+    var isList = Model.Metadata.DisplayMode == WidgetDisplayMode.List;
+}
+<div class="box" data-testid="logs-widget-edit">
+    <p class="has-text-weight-semibold">
+        <span class="icon"><i class="fas fa-list-alt" aria-hidden="true"></i></span>
+        Log Viewer @(isList ? "(list)" : "(single entry)")
+    </p>
+    <p class="is-size-7 has-text-grey">
+        @if (isList)
+        {
+            @:@Model.EffectivePageSize entries per page, newest first. Opens each entry at entry/{logId} under this page.
+        }
+        else
+        {
+            @:Shows the log entry named by the URL (entry/{logId}).
+        }
+    </p>
+</div>

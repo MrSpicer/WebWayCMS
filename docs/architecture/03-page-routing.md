@@ -163,7 +163,7 @@ ASP.NET Core's route parser, and it supports a deliberately small subset:
 | `/literal/path` | Exact match, case-insensitive per segment |
 | `{param}` | Captures one segment |
 | `{param?}` | Optional trailing segment |
-| `{param:int}` / `{param:guid}` / `{param:bool}` | Type constraints |
+| `{param:int}` / `{param:long}` / `{param:guid}` / `{param:bool}` | Type constraints |
 | `{param:regex(^[a-z]+$)}` | Regex constraint; an invalid regex fails closed |
 | `{**catchall}` | Greedy — captures all remaining segments and returns immediately |
 | `page-{slug}` / `{slug}-page` | A literal and **one** parameter in a single segment |

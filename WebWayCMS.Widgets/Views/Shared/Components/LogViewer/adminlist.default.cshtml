@@ -1,0 +1,112 @@
+@model WebWayCMS.Widgets.Models.LogListViewModel
+@using System.Globalization
+@using Microsoft.Extensions.Logging
+@using WebWayCMS.Widgets.Models
+@*
+    The Log Viewer widget in List mode on an admin page: level / time / text filters (a GET form on the page URL), the
+    entry table (newest first) and a pager. Each row opens the entry on the widget's own entry/{logId} route.
+    Times are UTC. Read-only.
+*@
+@{
+    var listPage = Model.Page;
+    var first = listPage.Total == 0 ? 0 : Model.Skip + 1;
+    var last = Model.Skip + listPage.Items.Count;
+    var levels = new[] { LogLevel.Trace, LogLevel.Debug, LogLevel.Information, LogLevel.Warning, LogLevel.Error, LogLevel.Critical };
+    string Time(DateTimeOffset? value) => value?.UtcDateTime.ToString(LogViewerRoutes.FilterTimeFormat, CultureInfo.InvariantCulture) ?? string.Empty;
+}
+
+<section class="mb-5" data-testid="logs-widget">
+    <h2 class="title is-5">Logs</h2>
+
+    <form method="get" action="@Model.ListUrl" class="mb-3" data-testid="log-filters">
+        <div class="field is-grouped is-grouped-multiline">
+            <div class="control">
+                <div class="select is-small">
+                    <select name="level" aria-label="Minimum level">
+                        <option value="">All levels</option>
+                        @foreach (var level in levels)
+                        {
+                            <option value="@level.ToString().ToLowerInvariant()" selected="@(Model.Filter.Level == level)">@level and above</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="control">
+                <input class="input is-small" type="datetime-local" name="from" value="@Time(Model.Filter.From)" aria-label="From (UTC)" title="From (UTC)" />
+            </div>
+            <div class="control">
+                <input class="input is-small" type="datetime-local" name="to" value="@Time(Model.Filter.To)" aria-label="To (UTC)" title="To (UTC)" />
+            </div>
+            <div class="control">
+                <input class="input is-small" type="search" name="q" value="@Model.Filter.Text" placeholder="Search message, exception, source" aria-label="Search" />
+            </div>
+            <div class="control"><button type="submit" class="button is-small">Filter</button></div>
+            @if (Model.Filter.IsActive)
+            {
+                <div class="control"><a class="button is-small is-text" href="@Model.ListUrl">Clear filter</a></div>
+            }
+        </div>
+    </form>
+
+    @if (listPage.Items.Count == 0)
+    {
+        <div class="card admin-empty-state">
+            <div class="card-content has-text-centered py-5">
+                <span class="icon is-large has-text-grey-light mb-3"><i class="fas fa-list-alt fa-2x" aria-hidden="true"></i></span>
+                <p class="title is-6">No log entries match</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="table-container admin-list-container">
+            <table class="table is-fullwidth is-hoverable admin-list-table" data-testid="logs-table">
+                <caption class="is-sr-only">Log entries</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Time (UTC)</th>
+                        <th scope="col">Level</th>
+                        <th scope="col">Message</th>
+                        <th scope="col" class="is-hidden-mobile">Source</th>
+                        <th scope="col" class="is-hidden-mobile">Host</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var stored in listPage.Items)
+                    {
+                        var entry = stored.Entry;
+                        <tr data-testid="log-row" data-log-id="@stored.Id">
+                            <td class="is-size-7 has-text-grey" style="white-space: nowrap">@entry.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)</td>
+                            <td><partial name="~/Views/Shared/Components/LogViewer/_LogLevelTag.cshtml" model="entry.Level" /></td>
+                            <td class="admin-list-main">
+                                <a href="@Model.DetailUrl(stored.Id)" class="admin-list-title">@(entry.Message.Length > 200 ? entry.Message[..200] + "…" : entry.Message)</a>
+                                @if (entry.Exception != null)
+                                {
+                                    <span class="tag is-danger is-light ml-1">exception</span>
+                                }
+                            </td>
+                            <td class="is-hidden-mobile is-size-7">@entry.Category</td>
+                            <td class="is-hidden-mobile is-size-7">@entry.MachineName</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <nav class="level mt-3" aria-label="Log pages" data-testid="logs-pager">
+        <div class="level-left">
+            <p class="level-item is-size-7 has-text-grey">Showing @first–@last of @listPage.Total</p>
+        </div>
+        <div class="level-right">
+            @if (Model.PreviousPageUrl != null)
+            {
+                <a class="level-item button is-small" href="@Model.PreviousPageUrl" rel="prev">Newer</a>
+            }
+            @if (Model.NextPageUrl != null)
+            {
+                <a class="level-item button is-small" href="@Model.NextPageUrl" rel="next">Older</a>
+            }
+        </div>
+    </nav>
+</section>

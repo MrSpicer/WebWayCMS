@@ -256,6 +256,15 @@ role (§3), so an Admin's agent can publish. The tool annotations reflect the sa
 non-destructive; and `update_*`, `delete_*`, `publish_content`, and `unpublish_content` keep the
 `Destructive` default, with `publish_content` additionally `Idempotent`.
 
+**`LogToolset`** — the application log the CMS keeps in its `ILogEntryStore` (what `/wadmin/logs` shows; see
+[07 → Database logging](07-cms-bootstrap.md#database-logging)). Admin only, read-only. Only levels at or above
+`DatabaseLogging:MinimumLevel` (Warning by default) are stored.
+
+| Tool | Purpose |
+|---|---|
+| `list_logs(minLevel?, fromUtc?, toUtc?, text?, category?, skip?, take?)` | Entries newest first: time, level, message, template, category, request path, trace id, host, and the exception cut to 4 KB (`exceptionTruncated`). `text` matches message, exception and category; `category` only the category; times are ISO 8601 (no offset = UTC). Paged: `take` default 50, max 200; returns `total` (`ReadOnly`) |
+| `get_log(id)` | One entry with its whole exception and every property (`ReadOnly`) |
+
 Because `list_content_types` reads the handler registrations, the content-type keys an agent sees
 are the admin URL segments: `pages`, `contentblocks`, `images`, `articlelists`, `articles`,
 `contentzones`, `contentzoneitems`, `widgets`, `pagetypes`, `contenttypes`, `formcomponents`, `cmsroutes`,

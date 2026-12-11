@@ -76,7 +76,8 @@ the host's callback runs; `RegisterCatalogs()` follows, so both reach every seed
 | `ArticleListModel` / `IArticleListModel` | scoped |
 | `ContentZoneModel` / `IContentZoneModel` | scoped |
 | `WidgetRegistrationModel`, `PageControllerRegistrationModel`, `CMSRouteModel` | scoped |
-| `UsersViewComponent` / `IRoutableViewComponent` | scoped (the `ArticleViewComponent` one comes from the `WebWayCMS.Widgets` module) |
+| `UsersViewComponent` / `IRoutableViewComponent` | scoped (the `ArticleViewComponent` and `LogViewerViewComponent` ones come from the `WebWayCMS.Widgets` module) |
+| `ILogEntryStore` → `EfLogEntryStore` | scoped, `TryAdd` (a host's own store wins); read by the Log Viewer widget and MCP, written by database logging (§7) |
 | `ArticleModel` / `IArticleModel` | scoped |
 | `ICmsTransaction` → `CmsTransaction` | scoped (runs multi-store writes, e.g. an article list delete, in one transaction) |
 | `IMapper` from `new MapperConfiguration(cfg => cfg.AddProfile(new MappingProfile()))` | singleton |
@@ -112,6 +113,10 @@ Both are anonymous, plain text with no exception details, `Cache-Control: no-sto
 cache. Migrations and seeding run before the host listens, so any answer also means startup finished: point a
 container/orchestrator readiness probe at `ReadyPath` and a liveness probe at `LivePath` (a liveness probe on the
 database would restart every instance during a database outage).
+
+**Database logging** (`CmsLoggingRegistration.ConfigureDatabaseLogging`) — the `DatabaseLogging` options
+(`ValidateOnStart`) and, when `DatabaseLogging:Enabled`, the `LogEntryQueue` (`ILogEntryQueue`, singleton) and the
+`LogEntryFlushService` hosted service. See §7.
 
 **Rate limiting** (`ConfigureRateLimiting`):
 - `AddRateLimiter` with `RejectionStatusCode = 429` and a global partitioned limiter driven by
@@ -200,7 +205,8 @@ continue by default.
 > `WebWayCMS.Admin/ContentSeed/cms-pages.contentseed.json`, embedded in the admin assembly, which the
 > JSON content seeder scans like any host assembly. A new CMS page is a new entry in that file, never
 > a new seeder. A rendering-only host seeds no content; it relies on the admin host that shares its
-> database (see [Area 11](11-deployment-modes.md)).
+> database (see [Area 11](11-deployment-modes.md)). A package seeds its own pages the same way: `WebWayCMS.Widgets`
+> embeds the `/wadmin/logs` page and adds its assembly with `AddContentSeedAssembly`.
 
 ---
 
@@ -213,7 +219,9 @@ backoff (starting at 3s, capping at 30s) when a `SocketException` is detected in
 the signal that the database container is not yet available.
 
 Each context has its own history table (`__EFMigrationsHistory` for `CmsDbContext`, a host-chosen name
-per host context), so the host's migrations never touch the CMS history table.
+per host context), so the host's migrations never touch the CMS history table. The runner creates a
+context's history table (`IHistoryRepository.CreateIfNotExists`) before reading it, so a first boot on an
+empty database logs no failed history query; a concurrent creation by another host is ignored.
 
 ---
 
@@ -267,6 +275,9 @@ loggerConfig.MinimumLevel.Override("Microsoft", LogEventLevel.Information);
 loggerConfig.MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning);
 loggerConfig.WriteTo.Console();
 
+// Database logging adapter (a no-op when the DatabaseLogging services are not registered)
+loggerConfig.WriteTo.Sink(SerilogLogEntrySink.FromServices(services));
+
 // File sink only outside containers
 if (!runningInContainer)
     loggerConfig.WriteTo.File("Logs/log-.txt", rollingInterval: RollingInterval.Day);
@@ -280,6 +291,48 @@ top: `MinimumLevel.Override("Microsoft", Information)` and `WriteTo.Console()`. 
 sinks are **additive** (a host that also configures a console sink gets two), and the Microsoft-level
 override wins over config rather than losing to it. Use `Serilog:` keys in `appsettings.json` to
 change the minimum level or add sinks.
+
+### Database logging
+
+Log events are also written to the database (table `LogEntries`), in both deployment modes, so the admin host and
+rendering-only hosts log into one place (each row carries its `MachineName`). Nothing in the pipeline depends on
+Serilog or on the database provider:
+
+```
+Serilog ──► SerilogLogEntrySink ──► ILogEntryQueue ──► LogEntryFlushService ──► ILogEntryStore ──► LogEntries
+(adapter: LogEvent → CmsLogEntry)   (level filter,     (batches every              (EfLogEntryStore,
+                                     bounded buffer)    FlushInterval)              portable EF)
+```
+
+- **`CmsLogEntry`** (Data, `Services/Logging`) is the framework-neutral record: time, `LogLevel` (the
+  `Microsoft.Extensions.Logging` scale), rendered message (strings unquoted, like the console's `{Message:lj}`),
+  template, exception text, category, request path, trace id, machine name and the remaining properties as strings.
+- **`SerilogLogEntrySink`** is the only Serilog-aware piece. Replacing Serilog means writing another adapter that
+  feeds `ILogEntryQueue` (e.g. a `Microsoft.Extensions.Logging` `ILoggerProvider`).
+- **`LogEntryQueue`** applies `DatabaseLogging:MinimumLevel` and holds at most `QueueLimit` entries; more are dropped
+  (never blocks the logging call). Entries logged before the host starts (startup, migrations) wait in it and are
+  written once the flush service runs, after the migrations created the table.
+- **`LogEntryFlushService`** writes the queue every `FlushInterval`, `BatchSize` entries per write, each write in its
+  own scope and inside **`LogWriteScope`**: anything logged on that flow (EF Core's own command or error logs) is
+  refused by the adapter and the queue, so a log write never produces another one. A failed write drops its batch
+  and is reported once per failure streak on stderr (not through the logger); logging never fails the app. On
+  shutdown the queue is drained.
+- **`ILogEntryStore`** (`WriteAsync`, `ListAsync(LogEntryQuery)`, `GetAsync(id)`) is the storage seam;
+  `EfLogEntryStore` uses only portable LINQ (no provider functions or column types). A host keeps logs elsewhere by
+  registering its own `ILogEntryStore` (the default is `TryAdd`).
+- **Reading:** the MCP `list_logs` / `get_log` tools and, when the optional `WebWayCMS.Widgets` package is
+  referenced, its seeded `/wadmin/logs` page (Log Viewer widget, Admin only), both through `ILogEntryStore`.
+- **No pruning:** the CMS never deletes log rows; the table grows until someone deletes old rows.
+
+Config section `DatabaseLogging` (`DatabaseLoggingOptions`, `ValidateOnStart`):
+
+| Key | Default | Description |
+|---|---|---|
+| `DatabaseLogging:Enabled` | `true` | Write log events to the store. When false, nothing is queued or written (the viewer still reads older rows). |
+| `DatabaseLogging:MinimumLevel` | `Warning` | Lowest level written (`Trace` … `Critical`). Serilog's own minimum level and overrides apply first, so a level below them never arrives. |
+| `DatabaseLogging:BatchSize` | `100` | Most entries per write (1–10 000). |
+| `DatabaseLogging:FlushInterval` | `00:00:02` | Time between writes (100 ms – 1 min). |
+| `DatabaseLogging:QueueLimit` | `10000` | Most entries waiting to be written; more are dropped and counted (1 – 1 000 000). |
 
 Request logging is separate from the logger configuration: `ConfigureSharedMiddleware` calls
 `UseSerilogRequestLogging()` only when a `DiagnosticContext` is present in DI — which is registered

@@ -685,6 +685,20 @@ public class CMSRouteServiceTests
     }
 
     [Test]
+    public void TryMatchPattern_LongConstraint_MatchesLong()
+    {
+        var result = CMSRouteService.TryMatchPattern("/entry/{logId:long}", "/entry/9876543210");
+        Assert.That(result!["logId"], Is.EqualTo("9876543210"));
+    }
+
+    [Test]
+    public void TryMatchPattern_LongConstraint_RejectsNonNumber()
+    {
+        var result = CMSRouteService.TryMatchPattern("/entry/{logId:long}", "/entry/abc");
+        Assert.That(result, Is.Null);
+    }
+
+    [Test]
     public void TryMatchPattern_BoolConstraint_MatchesTrue()
     {
         var result = CMSRouteService.TryMatchPattern("/flag/{val:bool}", "/flag/true");

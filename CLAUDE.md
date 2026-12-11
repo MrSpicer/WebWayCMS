@@ -454,12 +454,15 @@
 
 ## Built-in Widgets Package
 
-- The built-in **content** widgets — Content Block, Page Navigation (`Page`), Image, Article — live in the
-  optional, self-registering **`WebWayCMS.Widgets`** RCL (references the umbrella; the umbrella does **not**
+- The built-in **content** widgets — Content Block, Page Navigation (`Page`), Image, Article — and the **Log Viewer**
+  live in the optional, self-registering **`WebWayCMS.Widgets`** RCL (references the umbrella; the umbrella does **not**
   reference it): view components (`WebWayCMS.Widgets.ViewComponents`), configurations
-  (`WebWayCMS.Widgets.Configuration`), `PageNavigationViewModel`/`Item` (`WebWayCMS.Widgets.Models`) and **all**
-  their views (`view.*`, `list.*`, `edit.*`). `WidgetsModule` adds the assembly and registers `ArticleViewComponent`
-  as `IRoutableViewComponent`. A host references the package to get them; the TestHost does.
+  (`WebWayCMS.Widgets.Configuration`), view models (`PageNavigationViewModel`/`Item`, the `Log*` models and
+  `LogViewerRoutes`; `WebWayCMS.Widgets.Models`) and **all** their views (`view.*`, `list.*`, `admin.*`, `adminlist.*`,
+  `edit.*`). `WidgetsModule` adds the assembly, registers `ArticleViewComponent` and `LogViewerViewComponent` as
+  `IRoutableViewComponent`, and adds the assembly as a **content seed assembly**: its embedded
+  `ContentSeed/widgets-pages.contentseed.json` seeds the `/wadmin/logs` page (a child of the CMS seed's Dashboard, via
+  a cross-file `@seed:` reference). A host references the package to get them; the TestHost does.
 - What stays in the core: the content types those widgets show (articles, article lists, images, content blocks,
   pages: models, DTOs, admin CRUD, shared view models), the admin's own widgets **RouteNavigation** (admin
   navbar), **Users**, **UserRoles** and the five **Dashboard** widgets (Presentation; views in Admin), and
@@ -625,7 +628,8 @@
 - **The CMS's own pages are seed content too** — there is no page seeder. Home (`/`, via an Explicit `routes`
   item in its `routeIds`), the `/wadmin` Dashboard and the `/wadmin/users` / `/wadmin/roles` pages with their
   widgets are entries in `WebWayCMS.Admin/ContentSeed/cms-pages.contentseed.json` (an `<EmbeddedResource>`; the
-  admin assembly is a scanned seed assembly). A new CMS page is a new entry there, never a new seeder or
+  admin assembly is a scanned seed assembly). A package's own pages ship in the package (`AddContentSeedAssembly`
+  from its module; e.g. `WebWayCMS.Widgets` seeds `/wadmin/logs`). A new CMS page is a new entry there, never a new seeder or
   startup step. A rendering-only host seeds nothing (its admin host does).
   The seed **owns `/` and `/wadmin`** (no "URL taken" check): a host adapts the seeded Home rather than adding
   its own page at `/` (that collides and retries every boot), and turning seeding off leaves no Home/Dashboard.
@@ -764,6 +768,29 @@
   demanded). The integration host (`scripts/StartIntegrationHost.sh`, admin on 45847 + rendering-only
   on 45854, one DB) verifies the full loop e2e.
 
+## Logging (database log, provider-neutral)
+
+- `UseCmsSerilog()` writes to the console, a rolling `Logs/log-.txt` file (outside containers) **and the database**
+  (table `LogEntries`, both modes; `MachineName` tells the hosts apart). Nothing but the adapter knows Serilog, and
+  nothing knows the database provider: **Serilog → `SerilogLogEntrySink`** (the only Serilog-aware type: `LogEvent` →
+  framework-neutral `CmsLogEntry`, MEL `LogLevel`, strings unquoted like `{Message:lj}`) **→ `ILogEntryQueue`**
+  (`LogEntryQueue`: `DatabaseLogging:MinimumLevel` filter, bounded, drops rather than blocks) **→ `LogEntryFlushService`**
+  (batches every `FlushInterval`, a scope per write) **→ `ILogEntryStore`** (`EfLogEntryStore`, portable LINQ only;
+  `TryAdd`, so a host's store wins). Contracts live in Data `Services/Logging`; queue/flush/options/adapter in the
+  umbrella `Logging/`. Replacing Serilog = a new adapter feeding the queue; replacing storage = a new `ILogEntryStore`.
+- **Recursion guard:** each store write runs inside `LogWriteScope` (AsyncLocal); the adapter and the queue refuse
+  anything logged on that flow, so EF's own logs of a log write never loop. A failed write drops its batch and is
+  reported once per failure streak on stderr; logging never fails the app. Startup/migration logs wait in the queue
+  and are written once the flush service starts (after migrations).
+- Config `DatabaseLogging` (`DatabaseLoggingOptions`, `ValidateOnStart`): `Enabled` (true), `MinimumLevel` (Warning;
+  Serilog's own level/overrides apply first), `BatchSize` (100), `FlushInterval` (2 s), `QueueLimit` (10 000).
+  **No pruning**: rows accumulate.
+- Read through `ILogEntryStore` only: the **`/wadmin/logs`** page (**LogViewer** widget and its seed page, both from the
+  optional `WebWayCMS.Widgets` package, so a host without it has database logging and MCP but no Logs page; Admin only; List = filters `?level=`/`?from=`/`?to=` (UTC)/`?q=`, `?skip=` paging, owns
+  `entry/{logId:long}` for the detail) and MCP `list_logs` / `get_log`. (The widget is not named "Logs": `.gitignore`
+  ignores every `**/Logs/` folder.) CMS routes support a `long` inline constraint.
+- See [docs/architecture/07-cms-bootstrap.md](docs/architecture/07-cms-bootstrap.md) → Database logging.
+
 ## Testing
 
 - Test projects live under `tests/`, one per source project (NUnit + NSubstitute). Each references
@@ -782,6 +809,7 @@
   `create_child`, `reorder_children`, `move_child` take `parentType` + `parentKey` (node id) + `childType`
   (+ `relation` when the child type has several containments to that parent); `get_child`, `update_child`,
   `delete_child`, `list_child_versions`, `restore_child_version`, `delete_child_version` take `childType` + id.
+  `list_logs`/`get_log` read the database log (Admin, read-only).
   `list_content_types` reports each type's `childTypes`. Its tools delegate to the same `IAdminHandlerRegistry` /
   `IAdminCrudHandler` dispatch the admin UI uses, so every current and future content type is covered
   generically — there is no per-type tool code.

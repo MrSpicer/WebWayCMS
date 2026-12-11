@@ -1,0 +1,68 @@
+@model WebWayCMS.Widgets.Models.LogDetailViewModel
+@using System.Globalization
+@*
+    One log entry (the Log Viewer widget on its entry/{logId} route): level, time, source, request, host, the full
+    message, the exception and the remaining properties. Read-only.
+*@
+@{
+    var stored = Model.Entry;
+    var listUrl = string.IsNullOrEmpty(Model.ListUrl) ? null : Model.ListUrl;
+}
+
+<section class="mb-5" data-testid="log-detail">
+    @if (listUrl != null)
+    {
+        <p class="mb-2"><a href="@listUrl">&larr; All log entries</a></p>
+    }
+
+    @if (stored == null)
+    {
+        <div class="notification is-warning" data-testid="log-not-found">Log entry not found.</div>
+        return;
+    }
+
+    @{ var entry = stored.Entry; }
+
+    <div class="is-flex is-align-items-center mb-4">
+        <partial name="~/Views/Shared/Components/LogViewer/_LogLevelTag.cshtml" model="entry.Level" />
+        <h2 class="title is-5 mb-0 ml-3">Log entry @stored.Id</h2>
+    </div>
+
+    <table class="table is-narrow mb-4">
+        <tbody>
+            <tr><th scope="row">Time (UTC)</th><td>@entry.Timestamp.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture)</td></tr>
+            <tr><th scope="row">Source</th><td>@entry.Category</td></tr>
+            <tr><th scope="row">Request</th><td>@entry.RequestPath</td></tr>
+            <tr><th scope="row">Trace id</th><td><code>@entry.TraceId</code></td></tr>
+            <tr><th scope="row">Host</th><td>@entry.MachineName</td></tr>
+        </tbody>
+    </table>
+
+    <h3 class="title is-6">Message</h3>
+    <pre class="mb-4" data-testid="log-message" style="white-space: pre-wrap">@entry.Message</pre>
+
+    @if (entry.MessageTemplate != null && entry.MessageTemplate != entry.Message)
+    {
+        <h3 class="title is-6">Template</h3>
+        <pre class="mb-4" style="white-space: pre-wrap">@entry.MessageTemplate</pre>
+    }
+
+    @if (entry.Exception != null)
+    {
+        <h3 class="title is-6">Exception</h3>
+        <pre class="mb-4" data-testid="log-exception" style="white-space: pre-wrap">@entry.Exception</pre>
+    }
+
+    @if (entry.Properties.Count > 0)
+    {
+        <h3 class="title is-6">Properties</h3>
+        <table class="table is-narrow is-fullwidth" data-testid="log-properties">
+            <tbody>
+                @foreach (var (name, value) in entry.Properties.OrderBy(p => p.Key, StringComparer.Ordinal))
+                {
+                    <tr><th scope="row" class="is-size-7">@name</th><td class="is-size-7" style="word-break: break-all">@value</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>

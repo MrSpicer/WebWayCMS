@@ -334,6 +334,12 @@ not recreated until the shipped entry changes, and `WEBWAYCMS_SKIP_CONTENTSEED` 
 off therefore has **no Home page and no `/wadmin` Dashboard, Users or Roles page** (the admin content screens
 under `/wadmin/{contentType}` still work). A rendering-only host seeds nothing (§2).
 
+An optional package ships its own pages the same way, from its module: `WebWayCMS.Widgets` embeds
+`ContentSeed/widgets-pages.contentseed.json` and calls `AddContentSeedAssembly` in `WidgetsModule`. Its seed ids
+continue the CMS's range — `…00f` / `…010`: the Logs page (child of the Dashboard `…003` through a cross-file
+`@seed:` reference → `/wadmin/logs`) and its `LogViewer` widget in List mode — so a host without the package has
+no Logs page (database logging and the MCP log tools still work).
+
 **The CMS seed owns `/` and `/wadmin`.** There is no "URL already taken" check (deliberately: the removed
 `DefaultContentSeeder` had one, the generic seeder has none). A database that already has a page at one of
 these URLs — one created by that old seeder, or a host page or seed item of its own at `/` — gets a second

@@ -2,7 +2,11 @@ using System.Diagnostics.CodeAnalysis;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+
+using Npgsql;
 
 using Serilog;
 
@@ -70,6 +74,12 @@ internal static class CmsMigrationRunner
             logger.Warning("DbContext {Context} not registered; skipping migrations.", contextType.Name);
             return;
         }
+
+        // On a new database the history table doesn't exist yet: Npgsql's history read then runs a SELECT
+        // that fails (and EF logs the failure at Error) before it creates the table. Creating the table first
+        // keeps a first boot free of those error logs.
+        EnsureHistoryTable(context.GetService<IHistoryRepository>(), contextType, logger);
+
         var pending = context.Database.GetPendingMigrations().ToList();
         if (pending.Count == 0)
         {
@@ -80,6 +90,21 @@ internal static class CmsMigrationRunner
             logger.Information("Applying {Count} migrations for {Context}: {Migrations}", pending.Count, contextType.Name, string.Join(", ", pending));
         }
         context.Database.Migrate();
+    }
+
+    private static void EnsureHistoryTable(IHistoryRepository history, Type contextType, ILogger logger)
+    {
+        // Not guarded by history.Exists(): Npgsql's Exists() reports whether the database exists, not the
+        // table. CreateIfNotExists is CREATE TABLE IF NOT EXISTS, so it is a quiet no-op on later boots.
+        try
+        {
+            history.CreateIfNotExists();
+        }
+        catch (PostgresException ex) when (ex.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.DuplicateTable)
+        {
+            // Another host created it at the same moment (concurrent CREATE TABLE IF NOT EXISTS races on pg_type).
+            logger.Debug("Migrations history table for {Context} was created concurrently.", contextType.Name);
+        }
     }
 
     internal static bool IsTransientDbStartupException(Exception ex)

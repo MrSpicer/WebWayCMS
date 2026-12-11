@@ -25,6 +25,10 @@ public static class SerilogExtensions
             // Always log to console
             loggerConfig.WriteTo.Console();
 
+            // Database logging: the adapter feeds the CMS's framework-neutral queue (a no-op when the
+            // DatabaseLogging services are not registered).
+            loggerConfig.WriteTo.Sink(SerilogLogEntrySink.FromServices(services));
+
             // Preserve local rolling file sink for developers
             if (!runningInContainer)
             {

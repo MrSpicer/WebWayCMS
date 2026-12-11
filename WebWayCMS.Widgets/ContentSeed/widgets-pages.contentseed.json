@@ -1,0 +1,31 @@
+{
+  "items": [
+    {
+      "id": "c5ed0000-0000-4000-8000-00000000000f",
+      "contentType": "pages",
+      "publish": true,
+      "fields": {
+        "title": "Logs",
+        "slug": "logs",
+        "parentNodeId": "@seed:c5ed0000-0000-4000-8000-000000000003",
+        "controllerName": "GenericAdminPage",
+        "viewName": "Index",
+        "configurationJson": "{}"
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000010",
+      "contentType": "contentzoneitems",
+      "zone": {
+        "page": "@seed:c5ed0000-0000-4000-8000-00000000000f",
+        "slot": "Main"
+      },
+      "fields": {
+        "componentName": "LogViewer",
+        "componentPropertiesJson": "{}",
+        "metadataJson": "{\"DisplayMode\":\"List\"}",
+        "isActive": true
+      }
+    }
+  ]
+}

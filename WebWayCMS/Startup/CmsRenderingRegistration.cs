@@ -116,6 +116,10 @@ internal static class CmsRenderingRegistration
         services.TryAddScoped<IMediaBlobStore, MediaBlobStore>();
         services.AddScoped<IMediaLibrary, MediaLibrary>();
 
+        // Database logging's store (both modes; TryAdd, so a host's own ILogEntryStore wins). The writer side
+        // (queue + flush service) is CmsLoggingRegistration's; the Log Viewer widget and MCP only read.
+        services.TryAddScoped<WebWayCMS.Data.Services.Logging.ILogEntryStore, WebWayCMS.Data.Services.Logging.EfLogEntryStore>();
+
         services.AddScoped<ICmsTransaction, CmsTransaction>();
         services.AddScoped<IContentZoneService, ContentZoneService>();
         services.AddScoped<PageZoneTree>();

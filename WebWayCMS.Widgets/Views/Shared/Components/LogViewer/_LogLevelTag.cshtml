@@ -1,0 +1,12 @@
+@model Microsoft.Extensions.Logging.LogLevel
+@using Microsoft.Extensions.Logging
+@{
+    var css = Model switch
+    {
+        LogLevel.Critical or LogLevel.Error => "is-danger",
+        LogLevel.Warning => "is-warning",
+        LogLevel.Information => "is-info is-light",
+        _ => "is-light"
+    };
+}
+<span class="tag @css" data-testid="log-level">@Model</span>

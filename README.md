@@ -87,12 +87,12 @@ consume the whole thing as a NuGet package.
 | **Built-in security defaults (CSP, sanitization, auth rate limiting)** | Yes — configurable CSP, server-side rich-text sanitization, account lockout + per-IP auth throttling | Partial (configurable security headers) | No — manual / add-ons | Partial — via packages | Partial |
 | **Output caching** | Yes - .net output/hybrid caching | Yes | Yes | Yes | Yes |
 | **User role-based permissions** | Coming Soon!* | Yes | Yes | Yes | Yes |
-| **Content approval/workflow engine** | Coming Soon!* | Yes, configurable | Yes, configurable | Yes, configurable | Yes, configurable |
-| **Scheduled publishing** | Coming Soon!* | Yes | Yes | Yes | Yes |
-| **Localization / multilingual content** | Coming Soon!* | Yes | Yes | Yes | Yes |
-| **Personalization / A-B testing** | Coming Soon!* | Yes, first-class | Yes, first-class | Limited, via marketplace packages | Yes, first-class |
-| **Headless** | Coming Soon!*  | Yes | Yes (native for XM Cloud) | Yes (Content Delivery API) | Yes |
 | **Multi-site / multi-tenant** | Coming Soon!* | Yes | Yes | Yes | Yes |
+| **Scheduled publishing** | Coming Soon!* | Yes | Yes | Yes | Yes |
+| **Content approval/workflow engine** | Coming Later!* | Yes, configurable | Yes, configurable | Yes, configurable | Yes, configurable |
+| **Localization / multilingual content** | Coming Later* | Yes | Yes | Yes | Yes |
+| **Personalization / A-B testing** | Coming Later* | Yes, first-class | Yes, first-class | Limited, via marketplace packages | Yes, first-class |
+| **Headless** | Coming Later*  | Yes | Yes (native for XM Cloud) | Yes (Content Delivery API) | Yes |
 
 *maybe
 

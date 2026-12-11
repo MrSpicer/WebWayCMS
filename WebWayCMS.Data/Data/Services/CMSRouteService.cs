@@ -340,6 +340,9 @@ public sealed class CMSRouteService : ICMSRouteService
         if (constraint == "int")
             return int.TryParse(value, out _);
 
+        if (constraint == "long")
+            return long.TryParse(value, out _);
+
         if (constraint == "guid")
             return Guid.TryParse(value, out _);
 
