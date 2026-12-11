@@ -12,8 +12,11 @@ public record ContentNode
     /// <summary>The content type this node belongs to, e.g. "pages", "articles", "contentzones".</summary>
     public string ContentTypeKey { get; set; } = string.Empty;
 
-    /// <summary>Multi-site seam; null = default site.</summary>
-    public Guid? SiteId { get; set; }
+    /// <summary>
+    /// The <see cref="SiteDTO"/> the node belongs to. Set once, when the node is created (the current site); a save
+    /// never changes it.
+    /// </summary>
+    public Guid SiteId { get; set; }
 
     public DateTime CreatedUtc { get; set; }
 
@@ -21,6 +24,7 @@ public record ContentNode
 
     public bool IsDeleted { get; set; }
 
+    /// <summary>Set when the node is created; a save never changes it.</summary>
     public bool IsArchived { get; set; }
 
     public bool IsHidden { get; set; }

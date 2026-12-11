@@ -28,6 +28,7 @@ public static class ServiceCollectionExtensions
 
         CmsHttpInfrastructureRegistration.ConfigureForwardedHeaders(services, configuration);
         CmsRenderingRegistration.AddRenderingCoreTypes(services, builder.Profiles, builder.Assemblies);
+        CmsSiteRegistration.ConfigureSites(services, configuration);
         CmsCachingRegistration.ConfigureCaching(services, configuration);
         CmsIdentityRegistration.ConfigureAuthorization(services, configuration);
         CmsDataProtectionRegistration.ConfigureDataProtection(services, configuration);

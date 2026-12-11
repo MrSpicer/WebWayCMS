@@ -156,24 +156,28 @@ It calls `AddWebWayCmsRendering` first, then:
 UseWebWayCmsRendering                 UseWebWayCmsAdmin
 ─────────────────────                 ─────────────────────
 1. ApplyCmsPendingMigrations          1. ApplyCmsPendingMigrations
-                                      2. EnsureContentRelationsValid
-                                      3. EnsureCmsRolesAndAdminSeeded
-                                      4. EnsureMcpSeedTokens
-2. EnsureContentTypeRegistrations     5. EnsureContentTypeRegistrations
+2. EnsureDefaultSite                  2. EnsureDefaultSite
+                                      3. EnsureContentRelationsValid
+                                      4. EnsureCmsRolesAndAdminSeeded
+                                      5. EnsureMcpSeedTokens
+3. EnsureContentTypeRegistrations     6. EnsureContentTypeRegistrations
      Seeded                                Seeded
-3. EnsureWidgetRegistrationsSeeded    6. EnsureWidgetRegistrationsSeeded
-4. EnsureFormComponentRegistrations   7. EnsureFormComponentRegistrations
+4. EnsureWidgetRegistrationsSeeded    7. EnsureWidgetRegistrationsSeeded
+5. EnsureFormComponentRegistrations   8. EnsureFormComponentRegistrations
      Seeded                                Seeded
-5. EnsurePageControllerRegistrations   8. EnsurePageControllerRegistrations
+6. EnsurePageControllerRegistrations   9. EnsurePageControllerRegistrations
      Seeded                                Seeded
-6. EnsureCodeBasedRoutesSeeded        9. EnsureCodeBasedRoutesSeeded
-                                     10. EnsureJsonContentSeeded
-7. ConfigureRenderingPipeline        11. ConfigureAdminPipeline
+7. EnsureCodeBasedRoutesSeeded       10. EnsureCodeBasedRoutesSeeded
+                                     11. EnsureJsonContentSeeded
+8. ConfigureRenderingPipeline        12. ConfigureAdminPipeline
 ```
 
 `UseWebWayCms(app)` simply calls `UseWebWayCmsAdmin(app)`.
 
 Every step is idempotent — calling `UseWebWayCms*` on a fully-initialized database is safe and fast.
+
+`EnsureDefaultSite` (both modes) makes sure the default site exists before anything writes a node or a
+route: from the content seed's `site` block, else generated (see [Area 19](19-sites.md)).
 
 `EnsureContentRelationsValid` (admin mode) checks the content type keys the code declares: every admin
 handler with `IsContentType` (all but `cmsroutes` and `formcomponents`) must name a key registered with a
@@ -235,11 +239,12 @@ empty database logs no failed history query; a concurrent creation by another ho
 | `WEBWAYCMS_SKIP_DEFAULTWIDGETS=true` | Skip seeding widget registrations from `[ContentZoneComponent]` |
 | `WEBWAYCMS_SKIP_DEFAULTPAGECONTROLLERS=true` | Skip seeding page-type registrations from `[PageController]` |
 | `WEBWAYCMS_SKIP_CODEBASEDROUTES=true` | Skip seeding routes from `[CmsRoute]` |
+| `WEBWAYCMS_SKIP_DEFAULTSITE=true` | Skip ensuring the default site (hosts with no database, e.g. tests; content writes then fail) |
 | `WEBWAYCMS_SKIP_CONTENTSEED=true` | Skip JSON content seeding (admin mode only), including the CMS's own pages |
 
 All comparisons are case-insensitive. These variables are read at startup, not cached.
 
-An eighth variable applies to the EF design-time tooling rather than the running app:
+A ninth variable applies to the EF design-time tooling rather than the running app:
 `WEBWAYCMS_DESIGNTIME_CONNECTION` overrides the connection string `CmsDbContextFactory` uses when
 scaffolding migrations.
 

@@ -81,6 +81,12 @@ One shape, no variants:
 `nodeId` and `expectedVersionNumber` are stripped from `fields` before overlay (case-insensitively) —
 the seeder owns identity and must never let a file trigger a stale-version failure or hijack a node.
 
+A document may also carry a top-level **`site`** block (`id`, optional `name` and `hostnames`): the site
+the installation's content belongs to. The seeder ignores it. The boot site step reads it, in **both**
+modes and before any content: with no default site yet, the first declared site (in source-name order)
+becomes the default site under that id; an existing default site with that id takes its name and host
+names. See [Area 19: Sites](19-sites.md). Seeded items get the current (default) site like any other write.
+
 ## 4. Discovery Order
 
 Sources are collected from three providers, then processed in one deterministic pass ordered by

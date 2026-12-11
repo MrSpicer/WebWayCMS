@@ -269,6 +269,12 @@ non-destructive; and `update_*`, `delete_*`, `publish_content`, and `unpublish_c
 | `list_logs(minLevel?, fromUtc?, toUtc?, text?, category?, skip?, take?)` | Entries newest first: time, level, message, template, category, request path, trace id, host, and the exception cut to 4 KB (`exceptionTruncated`). `text` matches message, exception and category; `category` only the category; times are ISO 8601 (no offset = UTC). Paged: `take` default 50, max 200; returns `total` (`ReadOnly`) |
 | `get_log(id)` | One entry with its whole exception and every property (`ReadOnly`) |
 
+**`SiteToolset`** — the sites ([Area 19](19-sites.md)). Read-only; sites are created at boot, never over MCP.
+
+| Tool | Purpose |
+|---|---|
+| `list_sites()` | Every site, the default first: id, name, `isDefault`, `isCurrent` (the site every other tool reads and writes), host names, primary first (`ReadOnly`) |
+
 Because `list_content_types` reads the handler registrations, the content-type keys an agent sees
 are the admin URL segments: `pages`, `contentblocks`, `images`, `articlelists`, `articles`,
 `contentzones`, `contentzoneitems`, `widgets`, `pagetypes`, `contenttypes`, `formcomponents`, `cmsroutes`,

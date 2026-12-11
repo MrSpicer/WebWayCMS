@@ -12,6 +12,10 @@ public sealed class ContentNodeEntityConfiguration : IEntityTypeConfiguration<Co
         entity.HasKey(e => e.Id);
         entity.Property(e => e.ContentTypeKey).IsRequired().HasMaxLength(64);
         entity.HasIndex(e => e.SiteId);
+        entity.HasOne<SiteDTO>()
+              .WithMany()
+              .HasForeignKey(e => e.SiteId)
+              .OnDelete(DeleteBehavior.Restrict);
         entity.ToTable("ContentNodes");
     }
 }

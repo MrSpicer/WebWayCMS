@@ -1,6 +1,7 @@
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Users;
 
 namespace WebWayCMS.Models.Dashboard;
@@ -29,6 +30,8 @@ public sealed class DashboardModel : IDashboardModel
     private readonly ICMSRouteService _routes;
     private readonly IUserAdminService _users;
     private readonly IMediaLibrary _media;
+    private readonly ISiteService? _sites;
+    private readonly ISiteContext? _siteContext;
     private Task<IReadOnlyList<TypeEntry>>? _types;
 
     public DashboardModel(
@@ -38,7 +41,9 @@ public sealed class DashboardModel : IDashboardModel
         IContentOverviewService overview,
         ICMSRouteService routes,
         IUserAdminService users,
-        IMediaLibrary media)
+        IMediaLibrary media,
+        ISiteService? sites = null,
+        ISiteContext? siteContext = null)
     {
         _contentTypes = contentTypes ?? throw new ArgumentNullException(nameof(contentTypes));
         _registrations = registrations ?? throw new ArgumentNullException(nameof(registrations));
@@ -47,6 +52,8 @@ public sealed class DashboardModel : IDashboardModel
         _routes = routes ?? throw new ArgumentNullException(nameof(routes));
         _users = users ?? throw new ArgumentNullException(nameof(users));
         _media = media ?? throw new ArgumentNullException(nameof(media));
+        _sites = sites;
+        _siteContext = siteContext;
     }
 
     public async Task<DashboardQuickActions> GetQuickActionsAsync(CancellationToken ct = default)
@@ -90,8 +97,16 @@ public sealed class DashboardModel : IDashboardModel
             await CountUsersAsync(UserStatus.Locked, ct));
         var media = await _media.GetSummaryAsync(ct);
         var images = (await TypesAsync(ct)).FirstOrDefault(t => string.Equals(t.Card.Key, "images", StringComparison.OrdinalIgnoreCase));
-        return new DashboardSiteSummary(routeCount, userSummary, media, images?.Card.Href);
+        return new DashboardSiteSummary(routeCount, userSummary, media, images?.Card.Href)
+        {
+            SiteName = await CurrentSiteNameAsync(ct)
+        };
     }
+
+    private async Task<string?> CurrentSiteNameAsync(CancellationToken ct)
+        => _sites != null && _siteContext?.SiteId is { } siteId
+            ? (await _sites.GetAsync(siteId, ct))?.Name
+            : null;
 
     /// <summary>Every registered type, described and ordered; built once per model (one per request).</summary>
     private Task<IReadOnlyList<TypeEntry>> TypesAsync(CancellationToken ct)

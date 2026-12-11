@@ -137,10 +137,36 @@
   Content types, Create New / Manage links (the Content section's types only), and routes / users
   (`IUserAdminService.ListAsync` totals) / media (`IMediaLibrary.GetSummaryAsync`) summaries.
 
+## Sites (multi-site building blocks)
+
+- **Every node and route row belongs to a site:** `ContentNodes.SiteId` and `CMSRoutes.SiteId` are required FKs to
+  `Sites` (`SiteDTO`: `Id`, `Name`, `IsDefault` (at most one, `UX_Sites_Default`), `CreatedUtc`; not versioned, not a
+  node). `SiteHostnames` (`Hostname` lowercase, unique across sites, `IsPrimary`) is stored only. **One site today,
+  the default site**: no host-based resolution, no site admin, no cross-site moves.
+- **Current site:** `ISiteContext` (Data `Services/Sites`; `DefaultSiteContext`, `TryAdd`, answers the default site) over
+  the singleton `ISiteRegistry` (memoizes the default id once one exists; primed at boot). `CmsDbContext` takes an
+  optional `ISiteContext`: `CurrentSiteId`, `SiteFilterEnabled` (false without one: design time, unit tests),
+  `SiteIdForNewRow(preferred)` (preferred, else current; throws with a site context but no site).
+- **Reads:** the named EF query filter `CmsQueryFilters.Site` (added last in `OnModelCreating`, so host types too) on
+  `ContentNode`, `ContentVersion` (via `Node`), every `IVersionedContent` root (via `Version.Node`) and `CMSRouteDTO`.
+  Global checks opt out with `IgnoreQueryFilters([CmsQueryFilters.Site])`: `CreateWithNodeIdAsync`, the route pattern
+  collision / route-item ownership checks (the pattern index is still global), the media "blob still used" checks.
+- **Writes:** `ContentStore` stamps a new node's site; **a save never changes `SiteId` or `IsArchived`**
+  (`ApplyNodeFields` carries only `IsHidden`; view models don't carry the others). `CMSRouteService.UpsertAsync` gives
+  a new row its owner node's site, else the current site. The data read cache keys end with `:{site}`.
+- **Boot (both modes):** `EnsureDefaultSite` (`CmsSiteSeeder`, right after migrations; `WEBWAYCMS_SKIP_DEFAULTSITE`):
+  with no default site, the first content seed **`site` block** (`{ "site": { "id", "name", "hostnames" } }`, read by
+  `ContentSeedSiteReader` from the seed sources, which are registered in both modes; nothing when seeding is off)
+  becomes it under its id, else one is generated ("Default site"); an existing default with the declared id gets its
+  name/host names; another id is kept with a warning; a concurrent boot loses on the index and reads the winner. The
+  `AddSites` migration gives a database that already has nodes/routes a generated default site and backfills them.
+- MCP `list_sites` (read-only); the Dashboard's Site heading shows the current site's name.
+- See [docs/architecture/19-sites.md](docs/architecture/19-sites.md).
+
 ## Content Versioning (Node/Version model)
 
 - Content identity and version are **split**. A logical item is one `ContentNode`
-  (`Id`, `ContentTypeKey`, `SiteId`, `CreatedUtc`, `CreatedBy`, `IsDeleted/IsArchived/IsHidden`);
+  (`Id`, `ContentTypeKey`, `SiteId` (see Sites), `CreatedUtc`, `CreatedBy`, `IsDeleted/IsArchived/IsHidden`);
   its mutable data lives on `ContentVersion` rows (`NodeId`, `VersionNumber`, `Culture`, `Segment`,
   `State` (`Draft/InReview/Approved/Published/Archived`), `IsCurrentDraft`, `Title`, `Slug`,
   `PublishStartUtc/EndUtc` (scheduling seam, not yet filtered), `ChangeNote`, `ChangeSetId`, `CustomFields`).
@@ -759,7 +785,7 @@
   a missing one) both are skipped and `asp-append-version` falls back to a runtime `?v=` hash.
 - **Data read cache:** `IContentReadCache.GetOrCreateAsync` is the read-through seam
   (`ContentStore.PublishedCachedAsync`, `ContentZoneService.PublishedCachedAsync`); keys are
-  `{typeKey}:{suffix}:{culture}:{segment}` / `zonesvc:{suffix}:{culture}:{segment}`, prefixed with
+  `{typeKey}:{suffix}:{culture}:{segment}:{site}` / `zonesvc:{suffix}:{culture}:{segment}:{site}`, prefixed with
   the generation `Key` (`cms:{gen}:{key}`) so a factory racing a publish lands under a dead key.
   **No caching while a transaction is open** (`CmsDbContext.HasOpenTransaction`): an in-transaction
   read may see uncommitted writes (a rollback never bumps) and must see its own writes.

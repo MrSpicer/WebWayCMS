@@ -105,7 +105,7 @@ public sealed class ContentZoneService : IContentZoneService
     private Task<TValue> PublishedCachedAsync<TValue>(
         string suffix, Func<CancellationToken, ValueTask<TValue>> load, CancellationToken ct)
         => _readContext.Mode == ContentReadMode.Published && _readCache != null && !_context.HasOpenTransaction
-            ? _readCache.GetOrCreateAsync($"zonesvc:{suffix}:{_readContext.Culture}:{_readContext.Segment}", load, ct)
+            ? _readCache.GetOrCreateAsync($"zonesvc:{suffix}:{_readContext.Culture}:{_readContext.Segment}:{_context.CurrentSiteId}", load, ct)
             : load(ct).AsTask();
 
     // ─── owned zones ──────────────────────────────────────────────────────────

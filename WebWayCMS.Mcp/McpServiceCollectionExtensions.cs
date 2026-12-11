@@ -65,6 +65,7 @@ public static class McpServiceCollectionExtensions
         services.AddScoped<VersionToolset>();
         services.AddScoped<ChildContentToolset>();
         services.AddScoped<MediaToolset>();
+        services.AddScoped<SiteToolset>();
         services.AddScoped<PageHistoryToolset>();
         services.AddScoped<UserToolset>();
         services.AddScoped<LogToolset>();
@@ -92,6 +93,7 @@ public static class McpServiceCollectionExtensions
             .Concat(ToolsFrom<VersionToolset>(toolOptions))
             .Concat(ToolsFrom<ChildContentToolset>(toolOptions))
             .Concat(ToolsFrom<MediaToolset>(toolOptions))
+            .Concat(ToolsFrom<SiteToolset>(toolOptions))
             .Concat(ToolsFrom<PageHistoryToolset>(toolOptions))
             .Concat(ToolsFrom<UserToolset>(toolOptions))
             .Concat(ToolsFrom<LogToolset>(toolOptions))

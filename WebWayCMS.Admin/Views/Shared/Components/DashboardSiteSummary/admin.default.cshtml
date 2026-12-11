@@ -1,7 +1,13 @@
 @model WebWayCMS.Models.Dashboard.DashboardSiteSummary
 @using WebWayCMS.Models.Dashboard
-@* The Dashboard's Site section: CMS routes, users by account state and the media library. *@
-<h2 class="title is-6 mb-2">Site</h2>
+@* The Dashboard's Site section: the current site's name, CMS routes, users by account state and the media library. *@
+<h2 class="title is-6 mb-2">
+    Site
+    @if (!string.IsNullOrEmpty(Model.SiteName))
+    {
+        <span class="has-text-weight-normal has-text-grey" data-testid="dashboard-site-name">· @Model.SiteName</span>
+    }
+</h2>
 <div class="columns mb-3 stats-row" data-testid="dashboard-site-summary">
     <div class="column is-4">
         <div class="box">

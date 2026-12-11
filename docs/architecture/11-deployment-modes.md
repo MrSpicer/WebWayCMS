@@ -98,6 +98,7 @@ simply never exposed as admin handlers, and no controller can reach them.
 UseWebWayCmsRendering                  UseWebWayCmsAdmin
 ─────────────────────                  ─────────────────────
 ApplyCmsPendingMigrations              ApplyCmsPendingMigrations
+EnsureDefaultSite                      EnsureDefaultSite
                                        EnsureContentRelationsValid
                                        EnsureCmsRolesAndAdminSeeded
                                        EnsureMcpSeedTokens
@@ -115,7 +116,9 @@ creates every page the CMS ships, Home and the `/wadmin` pages included), and
 its pipeline calls `MapWebWayCmsMcp()` before mapping endpoints. Both pipelines run the identical
 `ConfigureSharedMiddleware` and `MapCmsEndpoints`.
 
-Note that **both modes run the registration seeders**, and both apply migrations. A
+Note that **both modes run the registration seeders and the default-site step** (which reads the content
+seed's `site` block in both modes, so whichever host boots first creates the same site; see
+[Area 19](19-sites.md)), and both apply migrations. A
 rendering-only instance is therefore not read-only against the database — it will migrate the
 schema and insert registration rows on startup. (It will **not** seed JSON content — that is
 admin-mode only.) If that is not what you want (for example, several
@@ -123,6 +126,7 @@ rendering replicas behind a load balancer), set the skip variables:
 
 ```
 WEBWAYCMS_SKIP_MIGRATIONS=true
+WEBWAYCMS_SKIP_DEFAULTSITE=true
 WEBWAYCMS_SKIP_DEFAULTCONTENTTYPES=true
 WEBWAYCMS_SKIP_DEFAULTWIDGETS=true
 WEBWAYCMS_SKIP_DEFAULTPAGECONTROLLERS=true

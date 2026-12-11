@@ -173,6 +173,9 @@ A single version-owned `ContentRelation` record that carries every content-to-co
 ### [Area 18: Caching](18-caching.md)
 Anonymous public output caching and a Published-mode data read cache (both per-process) evicted by a single-row cross-host generation stamp in the database: an EF interceptor bumps it at commit of every public save, and a background poller (default 5 s) picks up other hosts' bumps. TTLs are the backstop; draft-only saves and direct SQL writes do not invalidate.
 
+### [Area 19: Sites](19-sites.md)
+Every content node and CMS route row belongs to a site (`Sites`, with host names in `SiteHostnames`). A named EF query filter scopes every content and route read to the current site, and new rows are stamped with it. One default site today, created at boot in both modes from a content seed `site` block or generated. These are the pieces full multi-site will build on.
+
 ---
 
 ## Dependency Direction Guide

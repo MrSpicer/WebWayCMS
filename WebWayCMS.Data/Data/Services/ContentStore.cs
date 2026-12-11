@@ -126,7 +126,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private Task<TValue> PublishedCachedAsync<TValue>(
         string suffix, Func<CancellationToken, ValueTask<TValue>> load, CancellationToken ct)
         => _readContext.Mode == ContentReadMode.Published && _readCache != null && !_context.HasOpenTransaction
-            ? _readCache.GetOrCreateAsync($"{_contentTypeKey}:{suffix}:{_readContext.Culture}:{_readContext.Segment}", load, ct)
+            ? _readCache.GetOrCreateAsync($"{_contentTypeKey}:{suffix}:{_readContext.Culture}:{_readContext.Segment}:{_context.CurrentSiteId}", load, ct)
             : load(ct).AsTask();
 
     // ─── version-explicit ─────────────────────────────────────────────────────
@@ -548,7 +548,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (nodeId == Guid.Empty) throw new ArgumentException("A node id is required.", nameof(nodeId));
 
         using var _ = EnsureScope(ChangeSetKind.Save, nodeId);
-        if (await _nodes.AnyAsync(n => n.Id == nodeId, ct))
+        // Node ids are global (one key across every site), so the check looks past the site filter.
+        if (await _nodes.IgnoreQueryFilters(CmsQueryFilters.SiteOnly).AnyAsync(n => n.Id == nodeId, ct))
             return new ContentWriteResult(false, AlreadyExistsMessage);
 
         try
@@ -574,7 +575,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         {
             Id = nodeId ?? Guid.NewGuid(),
             ContentTypeKey = _contentTypeKey,
-            SiteId = entity.Version.Node?.SiteId,
+            SiteId = _context.SiteIdForNewRow(entity.Version.Node?.SiteId),
             IsHidden = entity.Version.Node?.IsHidden ?? false,
             IsArchived = entity.Version.Node?.IsArchived ?? false,
             IsDeleted = entity.Version.Node?.IsDeleted ?? false,
@@ -749,6 +750,12 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         _context.Set<PageSetSnapshot>().RemoveRange(snapshots);
     }
 
+    /// <summary>
+    /// Carries a save's node-level edits onto the node. Only <see cref="ContentNode.IsHidden"/> is editable:
+    /// <see cref="ContentNode.SiteId"/> and <see cref="ContentNode.IsArchived"/> are set when the node is created and
+    /// never change on a save (view models do not carry them, so copying them would reset them). Moving a node to
+    /// another site is a dedicated operation, not a save.
+    /// </summary>
     private static void ApplyNodeFields(ContentNode target, ContentNode? source)
     {
         if (source == null) return;

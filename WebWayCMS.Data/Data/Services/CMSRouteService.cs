@@ -110,7 +110,9 @@ public sealed class CMSRouteService : ICMSRouteService
         var routeId = route.Id;
 
         // A row that holds this pattern under a *different* owner is a collision: never steal it.
+        // The pattern index is global (every site), so the check looks past the site filter.
         var conflictQuery = _context.Set<CMSRouteDTO>()
+            .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
             .Where(r => r.Pattern == pattern && r.Id != routeId);
         conflictQuery = owner.HasValue
             ? conflictQuery.Where(r => r.OwningContentNodeId == null || r.OwningContentNodeId != owner.Value)
@@ -121,7 +123,8 @@ public sealed class CMSRouteService : ICMSRouteService
 
         // A route item has one owner: its row under another owner is that owner's URL, never replaced here.
         if (route.RouteNodeId is { } routeNodeId
-            && await _context.Set<CMSRouteDTO>().AnyAsync(r => r.RouteNodeId == routeNodeId && r.OwningContentNodeId != owner, ct))
+            && await _context.Set<CMSRouteDTO>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+                   .AnyAsync(r => r.RouteNodeId == routeNodeId && r.OwningContentNodeId != owner, ct))
             return (false, "This route belongs to another content item.", null);
 
         // Replace only this route's own row(s): same (owner, pattern) identity, plus the row being
@@ -164,6 +167,13 @@ public sealed class CMSRouteService : ICMSRouteService
         // one is open (a page publish projects all its routes in one; Npgsql has no nested transactions).
         if (route.Id == Guid.Empty)
             route.Id = Guid.NewGuid();
+
+        // The row belongs to its owner's site (looked up past the site filter), else the current site.
+        var ownerSite = owner.HasValue
+            ? await _context.Set<ContentNode>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+                  .Where(n => n.Id == owner.Value).Select(n => (Guid?)n.SiteId).FirstOrDefaultAsync(ct)
+            : null;
+        route.SiteId = _context.SiteIdForNewRow(ownerSite);
 
         var ambient = _context.Database.CurrentTransaction != null;
         await using var transaction = ambient ? null : await _context.Database.BeginTransactionAsync(ct);

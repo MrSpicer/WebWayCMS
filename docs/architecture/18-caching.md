@@ -162,8 +162,9 @@ two read engines:
   rollback never bumps) and must see them (a cached pre-transaction value would hide them from the
   writer, e.g. the global-zone create's in-transaction re-read).
 
-Key format: `{contentTypeKey}:{suffix}:{culture}:{segment}` for store reads, `zonesvc:{suffix}:{culture}:{segment}`
-for zone reads. `HybridContentReadCache` prefixes every key with the **current generation**
+Key format: `{contentTypeKey}:{suffix}:{culture}:{segment}:{site}` for store reads,
+`zonesvc:{suffix}:{culture}:{segment}:{site}` for zone reads (the site is the current site, see
+[Area 19](19-sites.md)). `HybridContentReadCache` prefixes every key with the **current generation**
 (`cms:{generation Key}:{key}`): a factory that races a publish lands under a dead key and is evicted by
 the tag anyway, so a render racing a publish can never be served under the new generation.
 

@@ -387,6 +387,9 @@ namespace WebWayCMS.Data.Migrations
                     b.Property<Guid?>("RouteNodeId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OwningContentNodeId");
@@ -395,6 +398,8 @@ namespace WebWayCMS.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("RouteNodeId");
+
+                    b.HasIndex("SiteId");
 
                     b.ToTable("CMSRoutes", (string)null);
                 });
@@ -481,7 +486,7 @@ namespace WebWayCMS.Data.Migrations
                     b.Property<bool>("IsHidden")
                         .HasColumnType("boolean");
 
-                    b.Property<Guid?>("SiteId")
+                    b.Property<Guid>("SiteId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -1124,6 +1129,59 @@ namespace WebWayCMS.Data.Migrations
                     b.ToTable("Routes", (string)null);
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.SiteDTO", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDefault")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Sites_Default")
+                        .HasFilter("\"IsDefault\"");
+
+                    b.ToTable("Sites", (string)null);
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.SiteHostnameDTO", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Hostname")
+                        .IsRequired()
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Hostname")
+                        .IsUnique();
+
+                    b.HasIndex("SiteId");
+
+                    b.ToTable("SiteHostnames", (string)null);
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.UserProfileDTO", b =>
                 {
                     b.Property<string>("UserId")
@@ -1356,6 +1414,15 @@ namespace WebWayCMS.Data.Migrations
                     b.Navigation("Version");
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.CMSRouteDTO", b =>
+                {
+                    b.HasOne("WebWayCMS.Data.Models.SiteDTO", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.ContentBlockDTO", b =>
                 {
                     b.HasOne("WebWayCMS.Data.Models.ContentVersion", "Version")
@@ -1365,6 +1432,15 @@ namespace WebWayCMS.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Version");
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.ContentNode", b =>
+                {
+                    b.HasOne("WebWayCMS.Data.Models.SiteDTO", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.ContentRelation", b =>
@@ -1530,6 +1606,15 @@ namespace WebWayCMS.Data.Migrations
                     b.Navigation("Version");
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.SiteHostnameDTO", b =>
+                {
+                    b.HasOne("WebWayCMS.Data.Models.SiteDTO", null)
+                        .WithMany("Hostnames")
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.UserProfileDTO", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
@@ -1558,6 +1643,11 @@ namespace WebWayCMS.Data.Migrations
             modelBuilder.Entity("WebWayCMS.Data.Models.PageSetSnapshot", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.SiteDTO", b =>
+                {
+                    b.Navigation("Hostnames");
                 });
 #pragma warning restore 612, 618
         }

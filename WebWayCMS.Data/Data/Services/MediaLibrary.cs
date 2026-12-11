@@ -128,7 +128,7 @@ public sealed class MediaLibrary : IMediaLibrary
         {
             // Any version referencing the blob counts, not just the published one — an editor can still
             // restore an older version, and that version's image must not have been deleted underneath it.
-            if (await _context.Set<ImageDTO>().AnyAsync(i => i.BlobHash == hash, token))
+            if (await _context.Set<ImageDTO>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly).AnyAsync(i => i.BlobHash == hash, token))
                 return (false, ReferencedMessage);
 
             var blob = await _context.Set<MediaBlobDTO>().FirstOrDefaultAsync(b => b.Hash == hash, token);
@@ -150,7 +150,7 @@ public sealed class MediaLibrary : IMediaLibrary
 
         if (refused != null)
         {
-            if (await _context.Set<ImageDTO>().AnyAsync(i => i.BlobHash == hash, ct))
+            if (await _context.Set<ImageDTO>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly).AnyAsync(i => i.BlobHash == hash, ct))
                 return (false, ReferencedMessage);
             ExceptionDispatchInfo.Throw(refused);
         }

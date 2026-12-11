@@ -19,6 +19,7 @@ public static class WebWayCmsApplicationBuilderExtensions
         // constructor and subscribes it to the generation's Changed event (nothing else resolves it).
         app.Services.GetRequiredService<CmsCacheInvalidation>();
         app.ApplyCmsPendingMigrations(throwOnError);
+        app.EnsureDefaultSite(throwOnError);
         app.EnsureContentTypeRegistrationsSeeded(throwOnError);
         app.EnsureWidgetRegistrationsSeeded(throwOnError);
         app.EnsureFormComponentRegistrationsSeeded(throwOnError);
@@ -38,6 +39,7 @@ public static class WebWayCmsApplicationBuilderExtensions
         // admin host; see UseWebWayCmsRendering).
         app.Services.GetRequiredService<CmsCacheInvalidation>();
         app.ApplyCmsPendingMigrations(throwOnError);
+        app.EnsureDefaultSite(throwOnError);
         app.EnsureContentRelationsValid(throwOnError);
         app.EnsureCmsRolesAndAdminSeeded(throwOnError);
         app.EnsureMcpSeedTokens(throwOnError);

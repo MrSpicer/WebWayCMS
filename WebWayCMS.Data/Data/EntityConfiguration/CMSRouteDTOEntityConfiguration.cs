@@ -18,6 +18,11 @@ public sealed class CMSRouteDTOEntityConfiguration : IEntityTypeConfiguration<CM
         entity.Property(e => e.DataTokensJson).HasMaxLength(2000);
         entity.HasIndex(e => e.OwningContentNodeId);
         entity.HasIndex(e => e.RouteNodeId);
+        entity.HasIndex(e => e.SiteId);
+        entity.HasOne<SiteDTO>()
+              .WithMany()
+              .HasForeignKey(e => e.SiteId)
+              .OnDelete(DeleteBehavior.Restrict);
         entity.ToTable("CMSRoutes");
     }
 }

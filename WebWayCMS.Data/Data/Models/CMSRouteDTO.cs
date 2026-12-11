@@ -30,6 +30,12 @@ public record CMSRouteDTO
 
     public Guid? OwningContentNodeId { get; set; }
 
+    /// <summary>
+    /// The <see cref="SiteDTO"/> the row belongs to: its owning node's site, else the current site. Set when the
+    /// row is written.
+    /// </summary>
+    public Guid SiteId { get; set; }
+
     public string? OwningContentType { get; set; }
 
     /// <summary>

@@ -29,7 +29,12 @@ internal static class CmsDatabaseRegistration
         services.AddDbContext<CmsDbContext>((sp, options) =>
             options.UseNpgsql(connectionString, b => b.MigrationsHistoryTable("__EFMigrationsHistory"))
                    .ReplaceService<IModelCacheKeyFactory, CmsModelCacheKeyFactory>()
-                   .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning))
+                   .ConfigureWarnings(w => w.Ignore(
+                       RelationalEventId.PendingModelChangesWarning,
+                       // The Site filter is on nodes, versions and content rows, not on the rows that hang off a
+                       // version or node by id (relations, page-history snapshots, seed records); those are always
+                       // reached through an id that is already in the current site.
+                       CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning))
                    .AddInterceptors(sp.GetRequiredService<PublicContentChangeInterceptor>()));
 
 #if DEBUG

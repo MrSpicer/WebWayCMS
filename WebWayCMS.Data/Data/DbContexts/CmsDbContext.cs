@@ -5,22 +5,55 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
+using WebWayCMS.Data.Services.Sites;
+
 namespace WebWayCMS.Data.DbContexts;
 
 public class CmsDbContext : IdentityDbContext, IDataProtectionKeyContext
 {
-    private readonly IEnumerable<ICmsModelExtension> _modelExtensions;
+    internal const string NoCurrentSiteMessage = "There is no current site: the default site has not been created yet.";
 
-    public CmsDbContext(DbContextOptions<CmsDbContext> options, IEnumerable<ICmsModelExtension>? modelExtensions = null)
+    private readonly IEnumerable<ICmsModelExtension> _modelExtensions;
+    private readonly ISiteContext? _siteContext;
+
+    public CmsDbContext(
+        DbContextOptions<CmsDbContext> options,
+        IEnumerable<ICmsModelExtension>? modelExtensions = null,
+        ISiteContext? siteContext = null)
         : base(options)
     {
         _modelExtensions = modelExtensions ?? Array.Empty<ICmsModelExtension>();
+        _siteContext = siteContext;
     }
 
-    protected CmsDbContext(DbContextOptions options, IEnumerable<ICmsModelExtension>? modelExtensions)
+    protected CmsDbContext(DbContextOptions options, IEnumerable<ICmsModelExtension>? modelExtensions, ISiteContext? siteContext = null)
         : base(options)
     {
         _modelExtensions = modelExtensions ?? Array.Empty<ICmsModelExtension>();
+        _siteContext = siteContext;
+    }
+
+    /// <summary>
+    /// True when the context was given a site context (every host registers one): the <see cref="CmsQueryFilters.Site"/>
+    /// filter is on. A context built without one (design time, unit tests) reads every site.
+    /// </summary>
+    public bool SiteFilterEnabled => _siteContext != null;
+
+    /// <summary>The site reads are scoped to and new rows are stamped with; null with no site context or no site yet.</summary>
+    public Guid? CurrentSiteId => _siteContext?.SiteId;
+
+    /// <summary>
+    /// The site a new node or route row belongs to: <paramref name="preferred"/> when one is given, else the current
+    /// site. Throws when the context has a site context but no site exists yet; without a site context (unit tests)
+    /// it is <see cref="Guid.Empty"/>.
+    /// </summary>
+    public Guid SiteIdForNewRow(Guid? preferred = null)
+    {
+        if (preferred is { } site && site != Guid.Empty)
+            return site;
+        if (!SiteFilterEnabled)
+            return Guid.Empty;
+        return CurrentSiteId ?? throw new InvalidOperationException(NoCurrentSiteMessage);
     }
 
     /// <summary>
@@ -49,5 +82,7 @@ public class CmsDbContext : IdentityDbContext, IDataProtectionKeyContext
         {
             extension.Configure(modelBuilder);
         }
+
+        CmsQueryFilters.ApplySite(modelBuilder, this);
     }
 }

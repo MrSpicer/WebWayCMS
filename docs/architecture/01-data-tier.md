@@ -80,7 +80,7 @@ public record ContentNode
     public string ContentTypeKey { get; set; } // "pages", "articles", "contentzones", ...
     // no parent column: parentage is a containment relation on the version (a page's parent page, an
     // article's list, a zone item's zone), so it is versioned like any other field
-    public Guid? SiteId { get; set; }          // multi-site seam; null = default site
+    public Guid SiteId { get; set; }           // the node's site (FK → Sites); set at create, never by a save
     public DateTime CreatedUtc { get; set; }
     public Guid? CreatedBy { get; set; }
     public bool IsDeleted { get; set; }
@@ -89,7 +89,10 @@ public record ContentNode
 }
 ```
 
-Every cross-entity foreign key points at `ContentNode.Id` (never at a version row).
+Every cross-entity foreign key points at `ContentNode.Id` (never at a version row). `SiteId` and
+`IsArchived` are fixed when the node is created (a save carries only `IsHidden`). Reads of nodes,
+versions and content rows are scoped to the current site by the `Site` query filter (see
+[Area 19: Sites](19-sites.md)).
 
 ### `ContentVersion` — one row per version, per variant
 

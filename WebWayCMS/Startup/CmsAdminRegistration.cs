@@ -70,16 +70,9 @@ internal static class CmsAdminRegistration
         services.AddScoped<WebWayCMS.Data.Services.IApiTokenService, WebWayCMS.Data.Services.ApiTokenService>();
 
         // JSON content seeding (admin mode only — a rendering-only host has no IAdminHandlerRegistry).
-        services.Configure<ContentSeedOptions>(configuration.GetSection(ContentSeedOptions.SectionName));
+        // The seed sources and ContentSeedOptions are registered in both modes (CmsSiteRegistration), which read
+        // the seed's site block.
         services.AddScoped<WebWayCMS.Data.Services.IContentSeedRecordService, WebWayCMS.Data.Services.ContentSeedRecordService>();
-        // The admin assembly ships the CMS's own pages (Home, Dashboard, Users, Roles) as embedded seed content.
-        services.AddScoped<IContentSeedSourceProvider>(sp => new AssemblyContentSeedSourceProvider(
-            CmsStartupHelpers.SeedAssemblies(sp, typeof(AdminContentController).Assembly).Concat(sp.GetService<CmsContentSeedCatalog>()?.Assemblies ?? []).Distinct(),
-            sp.GetRequiredService<IOptions<ContentSeedOptions>>()));
-        services.AddScoped<IContentSeedSourceProvider>(sp => new FileContentSeedSourceProvider(
-            sp.GetRequiredService<IWebHostEnvironment>(),
-            sp.GetRequiredService<IOptions<ContentSeedOptions>>(),
-            sp.GetService<CmsContentSeedCatalog>()?.Files ?? []));
         // Lets a seed file ship an image beside it via an @media:{path} token.
         services.AddScoped(sp => new SeedMediaResolver(
             sp.GetRequiredService<IMediaLibrary>(),
