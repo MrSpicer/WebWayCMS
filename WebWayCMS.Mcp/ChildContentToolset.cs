@@ -103,7 +103,7 @@ public sealed class ChildContentToolset
         [Description("The parent's content type, e.g. \"contentzones\".")] string parentType,
         [Description("The parent's node id.")] Guid parentKey,
         [Description("The child content type, e.g. \"contentzoneitems\".")] string childType,
-        [Description("A JSON object of field values.")] JsonElement fields,
+        [Description("A JSON object of field values. An unknown field name is rejected.")] JsonElement fields,
         [Description("Optional: the containment's name, needed only when the child type has several to this parent type.")] string? relation = null,
         CancellationToken ct = default)
     {
@@ -121,7 +121,7 @@ public sealed class ChildContentToolset
     public async Task<AdminSaveResult> UpdateChild(
         [Description("The child content type.")] string childType,
         [Description("The id of the child to update.")] Guid id,
-        [Description("A JSON object of field values to change.")] JsonElement fields,
+        [Description("A JSON object of field values to change. An unknown field name is rejected.")] JsonElement fields,
         CancellationToken ct = default)
     {
         var child = McpToolHelpers.ResolveHandler(_registry, childType);

@@ -83,6 +83,16 @@ public class McpToolHelpersTests
     }
 
     [Test]
+    public void Merge_WhenFieldIsUnknown_ThrowsNamingItWithAHint()
+    {
+        var baseModel = new FakeUpsertViewModel { Title = "orig" };
+
+        Assert.That(() => McpToolHelpers.Merge(baseModel, Json("{\"tilte\":\"new\"}")),
+            Throws.TypeOf<McpException>().With.Message.EqualTo(
+                "Unknown field 'tilte' (did you mean 'title'?). describe_content_type lists the fields."));
+    }
+
+    [Test]
     public void Merge_WhenFieldsAreStringEncodedObject_OverlaysProvidedFields()
     {
         var baseModel = new FakeUpsertViewModel { Title = "orig", Body = "keep" };

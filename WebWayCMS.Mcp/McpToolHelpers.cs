@@ -106,12 +106,13 @@ internal static class McpToolHelpers
     /// <summary>
     /// Produces a new instance of <paramref name="baseModel"/>'s type with the supplied
     /// <paramref name="fields"/> overlaid on top. Serializing then deserializing handles
-    /// <c>init</c>-only view-model properties and allows partial updates.
+    /// <c>init</c>-only view-model properties and allows partial updates. A non-object payload or a
+    /// field name the model does not have (a typo) is a protocol error, never a silent no-op.
     /// </summary>
     public static object Merge(object baseModel, JsonElement fields)
     {
-        return ContentFieldMerger.TryMerge(baseModel, fields)
-            ?? throw new McpException("fields must be a JSON object");
+        var (model, error) = ContentFieldMerger.TryMerge(baseModel, fields);
+        return model ?? throw new McpException(error!);
     }
 
     /// <summary>

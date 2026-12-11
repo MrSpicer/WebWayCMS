@@ -144,6 +144,15 @@ public class JsonContentSeederZoneTests
     }
 
     [Test]
+    public async Task Seed_ZoneItemUnknownField_SkipsItemWithoutSavingOrRecording()
+    {
+        await Seeder(Document(ZoneItem(fields: "{\"componentName\":\"FaqCount\",\"isActive\":true,\"componentNmae\":\"x\"}"))).SeedAsync();
+
+        AssertNothingSaved();
+        await _pageModel.DidNotReceive().PublishZoneItemsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task Seed_PageSlotItem_LivePage_PublishesOnlyTheItem()
     {
         await Seeder(Document(ZoneItem(fields: "{\"componentName\":\"FaqCount\",\"componentPropertiesJson\":\"{}\",\"isActive\":true,\"contentZoneNodeId\":\"" + Guid.NewGuid() + "\"}"))).SeedAsync();
@@ -193,7 +202,7 @@ public class JsonContentSeederZoneTests
         var pageNode = Guid.NewGuid();
         _ledger.Remove(PageSeedId);
         _pages.SupportsVersionHistory.Returns(true);
-        _pages.CreateEmptyUpsertViewModel().Returns(new object());
+        _pages.CreateEmptyUpsertViewModel().Returns(new SeedFakeUpsert());
         _pages.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true, NodeId: pageNode));
         var page = "{\"id\":\"" + pageSeed + "\",\"contentType\":\"pages\",\"publish\":false,\"fields\":{\"title\":\"P\"}}";
         var zone = "{\"page\":\"@seed:" + pageSeed + "\",\"slot\":\"Main\"}";
@@ -216,7 +225,7 @@ public class JsonContentSeederZoneTests
         var blockNode = Guid.NewGuid();
         _registry.GetHandler("blocks").Returns(blocks);
         blocks.SupportsVersionHistory.Returns(true);
-        blocks.CreateEmptyUpsertViewModel().Returns(new object());
+        blocks.CreateEmptyUpsertViewModel().Returns(new SeedFakeUpsert());
         blocks.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true, NodeId: blockNode));
         var blockSeed = Guid.Parse("33333333-0000-4000-8000-000000000001");
         var block = "{\"id\":\"" + blockSeed + "\",\"contentType\":\"blocks\",\"publish\":false,\"fields\":{\"title\":\"@seed:" + ItemSeedId + "\"}}";

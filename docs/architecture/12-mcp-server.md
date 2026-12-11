@@ -23,6 +23,10 @@ advertises as `required` is actually enforced on the MCP write path (see [Area 1
 so `create_content("contentblocks", fields={})` fails with an `errorField`/`errorMessage` instead of
 silently storing an empty row. The same choke point runs the relation binder, so a relation field naming a
 missing node or the wrong type (e.g. a bogus `articleListId`) comes back as a field error, not a 500.
+A `fields` key the type's upsert view model does not have (compared case-insensitively, as binding is) is
+refused before anything is saved: the tool fails with "Unknown field 'titel' (did you mean 'title'?)",
+so a misspelled field never reports success. Every key `get_content`/`get_child` returns is accepted
+back.
 
 ---
 

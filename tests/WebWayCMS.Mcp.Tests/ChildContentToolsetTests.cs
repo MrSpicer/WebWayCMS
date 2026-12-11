@@ -162,6 +162,18 @@ public class ChildContentToolsetTests
     }
 
     [Test]
+    public void UpdateChild_UnknownField_ThrowsAndDoesNotSave()
+    {
+        var id = Guid.NewGuid();
+        _items.GetUpsertViewModelAsync(id, Arg.Any<IQueryCollection>(), Arg.Any<CancellationToken>())
+            .Returns(new ListedItem { Title = "Old", ListId = Guid.NewGuid() });
+
+        Assert.That(async () => await _tools.UpdateChild("items", id, Json("{\"titel\":\"New\"}")),
+            Throws.TypeOf<McpException>().With.Message.Contains("Unknown field 'titel'"));
+        _ = _items.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task DeleteChild_ReportsTheOutcome()
     {
         _items.TryDeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())

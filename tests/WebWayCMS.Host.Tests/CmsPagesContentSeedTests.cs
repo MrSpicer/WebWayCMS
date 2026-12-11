@@ -21,7 +21,9 @@ public class CmsPagesContentSeedTests
 {
     private const string ResourceSuffix = "cms-pages.contentseed.json";
 
-    private static ContentSeedSource LoadCmsPagesSource()
+    private static ContentSeedSource LoadCmsPagesSource() => LoadCmsPagesSeed().Source;
+
+    private static (ContentSeedSource Source, Dictionary<string, object> EmptyModels) LoadCmsPagesSeed()
     {
         var builder = WebApplication.CreateBuilder();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -32,9 +34,14 @@ public class CmsPagesContentSeedTests
         using var app = builder.Build();
         using var scope = app.Services.CreateScope();
 
-        return scope.ServiceProvider.GetServices<IContentSeedSourceProvider>()
+        var source = scope.ServiceProvider.GetServices<IContentSeedSourceProvider>()
             .SelectMany(p => p.GetSources())
             .Single(s => s.Name.EndsWith(ResourceSuffix, StringComparison.Ordinal));
+        var registry = scope.ServiceProvider.GetRequiredService<Controllers.Admin.Handlers.IAdminHandlerRegistry>();
+        var document = JsonSerializer.Deserialize<ContentSeedDocument>(source.Json, ContentFieldMerger.JsonOptions)!;
+        var models = document.Items!.Select(i => i.ContentType).Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(t => t, t => registry.GetHandler(t)!.CreateEmptyUpsertViewModel(), StringComparer.OrdinalIgnoreCase);
+        return (source, models);
     }
 
     [Test]
@@ -43,6 +50,30 @@ public class CmsPagesContentSeedTests
         var source = LoadCmsPagesSource();
 
         Assert.That(source.Assembly, Is.SameAs(typeof(Controllers.Admin.AdminContentController).Assembly));
+    }
+
+    [Test]
+    public void CmsPagesSeed_EveryFieldNamesAPropertyOfItsUpsertViewModel()
+    {
+        // The seeder refuses an item with an unknown field name, so a stale or misspelled key would keep a CMS page
+        // from seeding. Compared the way ContentFieldMerger does: against the serialized model, case-insensitively.
+        var (source, models) = LoadCmsPagesSeed();
+        var document = JsonSerializer.Deserialize<ContentSeedDocument>(source.Json, ContentFieldMerger.JsonOptions)!;
+
+        var unknown = document.Items!
+            .SelectMany(item =>
+            {
+                var model = models[item.ContentType];
+                var known = JsonSerializer.SerializeToNode(model, model.GetType(), ContentFieldMerger.JsonOptions)!.AsObject()
+                    .Select(p => p.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                return JsonNode.Parse(item.Fields.GetRawText())!.AsObject()
+                    .Select(p => p.Key)
+                    .Where(k => !known.Contains(k))
+                    .Select(k => $"{item.Id}: {item.ContentType}.{k}");
+            })
+            .ToList();
+
+        Assert.That(unknown, Is.Empty);
     }
 
     [Test]

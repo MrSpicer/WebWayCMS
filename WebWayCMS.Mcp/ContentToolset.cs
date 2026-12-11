@@ -166,7 +166,7 @@ public sealed class ContentToolset
     [Description("Creates a new content item. Supply the fields described by describe_content_type as a JSON object.")]
     public async Task<AdminSaveResult> CreateContent(
         [Description("The content type to create.")] string contentType,
-        [Description("A JSON object of field values, e.g. { \"title\": \"Hello\", \"content\": \"<p>Hi</p>\" }.")] JsonElement fields,
+        [Description("A JSON object of field values, e.g. { \"title\": \"Hello\", \"content\": \"<p>Hi</p>\" }. An unknown field name is rejected.")] JsonElement fields,
         CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
@@ -180,7 +180,7 @@ public sealed class ContentToolset
     public async Task<AdminSaveResult> UpdateContent(
         [Description("The content type.")] string contentType,
         [Description("The id of the item to update.")] Guid id,
-        [Description("A JSON object of field values to change.")] JsonElement fields,
+        [Description("A JSON object of field values to change. An unknown field name is rejected.")] JsonElement fields,
         CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);

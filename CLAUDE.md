@@ -640,7 +640,8 @@
   explicit files via `IWebWayCmsBuilder.AddContentSeedFile` / `AddContentSeedAssembly`.
 - Each item carries a stable Guid `id` (the *seed key*), `contentType`, optional `publish` (default
   true), and a camelCase `fields` object matching the type's upsert view model (`describe_content_type`
-  is the authoring reference). `nodeId`/`expectedVersionNumber` are stripped from `fields`.
+  is the authoring reference). `nodeId`/`expectedVersionNumber` are stripped from `fields`. An unknown
+  `fields` key is refused (`ContentFieldMerger`, see MCP Server): the item is skipped with an Error log and retried every boot.
 - Reuses the MCP dispatch generically (`IAdminHandlerRegistry` → `CreateEmptyUpsertViewModel` /
   `GetUpsertViewModelAsync` → `ContentFieldMerger.TryMerge` → `SaveUpsertAsync` → `PublishAsync`),
   so it inherits rich-text sanitization, required-field validation, and route writing on publish.
@@ -817,7 +818,9 @@
   (+ `relation` when the child type has several containments to that parent); `get_child`, `update_child`,
   `delete_child`, `list_child_versions`, `restore_child_version`, `delete_child_version` take `childType` + id.
   `list_logs`/`get_log` read the database log (Admin, read-only).
-  `list_content_types` reports each type's `childTypes`. Its tools delegate to the same `IAdminHandlerRegistry` /
+  `list_content_types` reports each type's `childTypes`. `ContentFieldMerger.TryMerge` (Core, shared with the seeder)
+  refuses a `fields` key the upsert view model has no property for (case-insensitive, by the serializer's property list,
+  so get-only keys from `get_content` round-trip), with a "did you mean" hint (`ContentFieldSuggester`); nothing is saved. Its tools delegate to the same `IAdminHandlerRegistry` /
   `IAdminCrudHandler` dispatch the admin UI uses, so every current and future content type is covered
   generically — there is no per-type tool code.
 - Wired into the host in `WebWayCMS/ServiceCollectionExtensions.cs` (`AddWebWayCmsMcp`, called from

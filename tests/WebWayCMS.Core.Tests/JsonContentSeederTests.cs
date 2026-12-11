@@ -69,7 +69,7 @@ public class JsonContentSeederTests
         _handler.ContentType.Returns(contentType);
         _handler.SupportsPublishing.Returns(supportsPublishing);
         _handler.SupportsVersionHistory.Returns(true);
-        _handler.CreateEmptyUpsertViewModel().Returns(new object());
+        _handler.CreateEmptyUpsertViewModel().Returns(new SeedFakeUpsert());
         _handler.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>())
             .Returns(new AdminSaveResult(true, NodeId: NodeId));
         _handler.PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -159,6 +159,19 @@ public class JsonContentSeederTests
     }
 
     [Test]
+    public async Task Seed_UnknownField_SkipsItemWithoutSavingOrRecording()
+    {
+        StubHandler();
+        var seeder = NewSeeder(Provider(Source("a.json", ItemJson(fields: "{\"title\":\"About\",\"tilte\":\"x\"}"))));
+
+        await seeder.SeedAsync();
+
+        await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+        await _handler.DidNotReceive().PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _records.DidNotReceive().UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task Seed_NewItem_SavesPublishesAndRecords()
     {
         StubHandler();
@@ -220,7 +233,7 @@ public class JsonContentSeederTests
                 AppliedUtc = DateTime.UtcNow,
             });
         _handler.GetUpsertViewModelAsync(NodeId, Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
-            .Returns(new object());
+            .Returns(new SeedFakeUpsert());
         _handler.ClearReceivedCalls();
         _records.ClearReceivedCalls();
 
@@ -300,7 +313,7 @@ public class JsonContentSeederTests
     {
         await BootWithFailedPublishAsync(ItemJson());
         _handler.GetUpsertViewModelAsync(NodeId, Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
-            .Returns(new object());
+            .Returns(new SeedFakeUpsert());
         _handler.PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true));
         ContentSeedRecordDTO? recorded = null;
         _records.UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>())
@@ -324,7 +337,7 @@ public class JsonContentSeederTests
     {
         await BootWithFailedPublishAsync(ItemJson());
         _handler.GetUpsertViewModelAsync(NodeId, Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
-            .Returns(new object());
+            .Returns(new SeedFakeUpsert());
 
         await NewSeeder(Provider(Source("a.json", ItemJson()))).SeedAsync();
 
@@ -337,7 +350,7 @@ public class JsonContentSeederTests
     {
         await BootWithFailedPublishAsync(ItemJson());
         _handler.GetUpsertViewModelAsync(NodeId, Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
-            .Returns(new object());
+            .Returns(new SeedFakeUpsert());
         _handler.PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true));
 
         // A changed seed item is an ordinary update of the recorded node (merged, not created afresh).
@@ -579,7 +592,7 @@ public class JsonContentSeederTests
                 AppliedUtc = DateTime.UtcNow,
             });
         _handler.GetUpsertViewModelAsync(NodeId, Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
-            .Returns(new object());
+            .Returns(new SeedFakeUpsert());
         var seeder = NewSeeder(Provider(Source("a.json", ItemJson())));
 
         await seeder.SeedAsync();

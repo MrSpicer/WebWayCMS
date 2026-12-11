@@ -264,7 +264,9 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         if (await ResolveTokensAsync(item, source, overlay, null, ct) is { } tokenOutcome)
             return tokenOutcome;
 
-        var model = ContentFieldMerger.TryMerge(existing ?? handler.CreateEmptyUpsertViewModel(), overlay)!;
+        var (model, mergeError) = ContentFieldMerger.TryMerge(existing ?? handler.CreateEmptyUpsertViewModel(), overlay);
+        if (model == null)
+            return SkipUnmergeable(item, mergeError);
 
         var result = await handler.SaveUpsertAsync(model, ct);
         if (!result.Success)
@@ -413,7 +415,9 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         // update never moves it, which the move above did).
         overlay[ZoneKeyField] = zone.ZoneNodeId.ToString();
         var existing = stored == null ? null : await handler.GetUpsertViewModelAsync(stored.Version.Node.Id, EmptyQuery, ct);
-        var model = ContentFieldMerger.TryMerge(existing ?? handler.CreateEmptyUpsertViewModel(), overlay)!;
+        var (model, mergeError) = ContentFieldMerger.TryMerge(existing ?? handler.CreateEmptyUpsertViewModel(), overlay);
+        if (model == null)
+            return SkipUnmergeable(item, mergeError);
 
         var result = await handler.SaveUpsertAsync(model, ct);
         if (!result.Success)
@@ -645,6 +649,16 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             _logger.Warning(ex, "Malformed content seed JSON in source '{Source}'; skipping.", source.Name);
             return null;
         }
+    }
+
+    /// <summary>
+    /// A seed item whose fields do not merge (e.g. a misspelled field name) is a permanent content problem:
+    /// logged as an error and skipped without recording its hash, so it is retried until the file is fixed.
+    /// </summary>
+    private ApplyOutcome SkipUnmergeable(ContentSeedItem item, string? error)
+    {
+        _logger.Error("Content seed item '{SeedId}' was not saved: {ErrorMessage} Fix the seed file (the item is retried on every boot until then).", item.Id, error);
+        return ApplyOutcome.Skipped;
     }
 
     private static void StripIdentityKeys(JsonObject overlay)

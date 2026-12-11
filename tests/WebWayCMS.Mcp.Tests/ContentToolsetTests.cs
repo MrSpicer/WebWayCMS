@@ -189,6 +189,16 @@ public class ContentToolsetTests
     }
 
     [Test]
+    public void CreateContent_UnknownField_ThrowsAndDoesNotSave()
+    {
+        _handler.CreateEmptyUpsertViewModel().Returns(new FakeUpsertViewModel());
+
+        Assert.That(async () => await _tools.CreateContent("contentblocks", Json("{\"tilte\":\"New\"}")),
+            Throws.TypeOf<McpException>().With.Message.Contains("Unknown field 'tilte'"));
+        _ = _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task UpdateContent_WhenFound_MergesOntoExistingAndSaves()
     {
         _handler.GetUpsertViewModelAsync(Arg.Any<Guid?>(), Arg.Any<IQueryCollection>(), Arg.Any<CancellationToken>())

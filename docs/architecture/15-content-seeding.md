@@ -71,7 +71,9 @@ One shape, no variants:
 - `fields` — required; a JSON object of camelCase field values matching the type's upsert view model.
   A missing or non-object `fields` value is a warning and the item is skipped. This is exactly what
   MCP's `describe_content_type` advertises, so `describe_content_type` doubles as the authoring
-  reference.
+  reference. A key the view model has no property for (compared case-insensitively, e.g. a typo such
+  as `titel`) is an **error**: the item is not saved, its hash is not recorded, and it is retried on
+  every boot until the file is fixed; the log names the key with a "did you mean" hint.
 - `@seed:{guid}` — a string field value may reference another seeded item's id with an `@seed:`
   token, which is replaced with the referenced item's generated node id at apply time (see §7
   Cross-item references).
@@ -124,6 +126,7 @@ refs = collect @seed:{guid} tokens from overlay
 for each ref: map[ref] = ledger[ref].NodeId when present and != Guid.Empty
 overlay = substitute @seed tokens using map         -> any unresolved: defer (skip, hash NOT recorded)
 model = merge(overlay) over (existing ?? handler.CreateEmptyUpsertViewModel())
+                                                   -> unknown field: error, skip (hash NOT recorded)
 save = handler.SaveUpsertAsync(model)             -> !Success: skip (hash NOT recorded;
                                                      a field error logs at Error — it is a
                                                      permanent content problem the retry
