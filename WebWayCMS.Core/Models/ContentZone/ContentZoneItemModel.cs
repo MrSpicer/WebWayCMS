@@ -6,6 +6,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Models.PageHistory;
+using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Security;
 using WebWayCMS.Services.Relations;
@@ -69,38 +70,96 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
     /// <summary>The query key that names the zone to list (the relation property, as a "New" link sets it).</summary>
     public const string ZoneQueryKey = nameof(ContentZoneItemUpsertViewModel.ContentZoneNodeId);
 
-    /// <summary>With no zone named there is nothing to list: the index asks for one.</summary>
+    /// <summary>
+    /// An empty list: the admin index always goes through <see cref="GetIndexViewModelAsync(IQueryCollection, CancellationToken)"/>,
+    /// which this handler implements, so nothing reads this overload.
+    /// </summary>
     public Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
         => Task.FromResult<object>(new ContentZoneItemsIndexViewModel());
 
+    /// <summary>
+    /// Every zone item's current draft (removed ones included, so they can be edited or restored), with its zone,
+    /// slot, owner and publish state; only the named zone's when the query names an existing one.
+    /// </summary>
     public async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
     {
         var key = query.Keys.FirstOrDefault(k => string.Equals(k, ZoneQueryKey, StringComparison.OrdinalIgnoreCase));
-        if (key == null || !Guid.TryParse(query[key].FirstOrDefault(), out var zoneNodeId))
-            return new ContentZoneItemsIndexViewModel();
+        var zone = key != null && Guid.TryParse(query[key].FirstOrDefault(), out var zoneNodeId)
+            ? await _model.GetByIdAsync(zoneNodeId, ct)
+            : null;
 
-        var zone = await _model.GetByIdAsync(zoneNodeId, ct);
-        if (zone == null)
-            return new ContentZoneItemsIndexViewModel();
+        var items = zone != null
+            ? await _model.GetAllCurrentDraftItemsInZoneAsync(zone.Version.Node.Id, ct)
+            : await _model.GetAllCurrentDraftItemsAsync(ct);
+        var zones = zone != null
+            ? new Dictionary<Guid, ContentZoneDTO> { [zone.Version.Node.Id] = zone }
+            : (await _model.GetAllZonesAsync(ct)).ToDictionary(z => z.Version.Node.Id);
+        var owners = await _model.GetZoneOwnerSummariesAsync(items.Select(i => i.ContentZoneNodeId).Distinct().ToList(), ct);
+        var published = await _model.GetPublishedItemNodeIdsAsync(ct);
+        // By content, as the Pages list: a draft left equal to what is live (a discard, a revert) is not pending.
+        var pending = await _model.GetItemsWithUnpublishedChangesAsync(items.Select(i => i.Version.Node.Id).ToList(), ct);
 
-        var items = await _model.GetItemsAsync(zoneNodeId, ct);
+        // A container owner is labelled like any item: from the list when it is in it, else loaded.
+        var labels = items.ToDictionary(i => i.Version.Node.Id, ContentZoneModel.ItemLabel);
+        foreach (var ownerId in owners.Values
+                     .Where(o => o.OwnerContentTypeKey == ZoneRelations.ItemContentType && !labels.ContainsKey(o.OwnerNodeId))
+                     .Select(o => o.OwnerNodeId)
+                     .Distinct()
+                     .ToList())
+        {
+            var owner = await _model.GetItemByNodeIdAsync(ownerId, ct);
+            labels[ownerId] = owner != null ? ContentZoneModel.ItemLabel(owner) : string.Empty;
+        }
+
+        var rows = items.Select(i =>
+            {
+                var nodeId = i.Version.Node.Id;
+                var owner = owners.GetValueOrDefault(i.ContentZoneNodeId);
+                var kind = OwnerKind(owner?.OwnerContentTypeKey);
+                var isLive = i.Version.State == ContentVersionState.Published;
+                return new ContentZoneItemRowViewModel
+                {
+                    Id = nodeId,
+                    Label = labels[nodeId],
+                    ComponentName = i.ComponentName,
+                    ZoneId = i.ContentZoneNodeId,
+                    ZoneName = zones.GetValueOrDefault(i.ContentZoneNodeId)?.Name ?? string.Empty,
+                    SlotName = owner?.SlotName ?? string.Empty,
+                    OwnerKind = kind,
+                    OwnerNodeId = kind == ZoneItemOwnerKind.None ? null : owner!.OwnerNodeId,
+                    OwnerTitle = kind == ZoneItemOwnerKind.Item ? labels[owner!.OwnerNodeId] : owner?.OwnerTitle ?? string.Empty,
+                    Ordinal = i.Ordinal,
+                    IsActive = i.IsActive,
+                    IsPublished = isLive || published.Contains(nodeId),
+                    HasPendingChanges = pending.Contains(nodeId),
+                    ModifiedUtc = i.Version.CreatedUtc,
+                    VersionNumber = i.Version.VersionNumber,
+                };
+            })
+            .OrderBy(r => r.OwnerTitle, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(r => r.OwnerNodeId)
+            .ThenBy(r => r.SlotName, StringComparer.Ordinal)
+            .ThenBy(r => r.ZoneId)
+            .ThenBy(r => r.Ordinal)
+            .ToList();
+
         return new ContentZoneItemsIndexViewModel
         {
-            ZoneId = zone.Version.Node.Id,
-            ZoneName = zone.Name,
-            ZoneDescription = zone.Description,
-            Items = items.Select(i => new ContentZoneItemViewModel
-            {
-                Id = i.Version.Node.Id,
-                ZoneId = i.ContentZoneNodeId,
-                ComponentName = i.ComponentName,
-                ComponentPropertiesJson = i.ComponentPropertiesJson,
-                MetadataJson = i.MetadataJson,
-                Ordinal = i.Ordinal,
-                IsActive = i.IsActive
-            }).ToList()
+            ZoneId = zone?.Version.Node.Id ?? Guid.Empty,
+            ZoneName = zone?.Name ?? string.Empty,
+            ZoneDescription = zone?.Description ?? string.Empty,
+            Items = rows,
         };
     }
+
+    /// <summary>The owner kind for a zone owner's content type key (null: no owner, or a vanished one).</summary>
+    private static ZoneItemOwnerKind OwnerKind(string? ownerContentTypeKey) => ownerContentTypeKey switch
+    {
+        null => ZoneItemOwnerKind.None,
+        ZoneRelations.ItemContentType => ZoneItemOwnerKind.Item,
+        PageLayoutModel.ContentTypeKey => ZoneItemOwnerKind.PageLayout,
+        _ => ZoneItemOwnerKind.Page,
+    };
 
     /// <summary>
     /// The item's form, or an empty one for a create (the admin controller preselects the zone from the

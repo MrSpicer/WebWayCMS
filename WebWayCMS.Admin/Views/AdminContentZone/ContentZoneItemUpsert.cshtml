@@ -6,15 +6,15 @@
     var isNew = Model.NodeId == null || Model.NodeId == Guid.Empty;
     ViewData["Title"] = isNew ? "New Item" : "Edit Item";
     var zoneName = Model.ZoneName ?? "Zone";
-    var zoneItemsUrl = Url.Action("Index", "AdminContent", new { contentType = "contentzoneitems" })
-        + "?" + ContentZoneItemModel.ZoneQueryKey + "=" + Model.ContentZoneNodeId;
+    var allItemsUrl = Url.Action("Index", "AdminContent", new { contentType = "contentzoneitems" })!;
+    var zoneItemsUrl = allItemsUrl + "?" + ContentZoneItemModel.ZoneQueryKey + "=" + Model.ContentZoneNodeId;
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
         Fluid = false,
         NodeId = Model.NodeId,
         Crumbs =
         [
-            new AdminCrumb("Content Zones", Url.Action("Index", "AdminContent", new { contentType = "contentzones" })!),
+            new AdminCrumb("Content Zone Items", allItemsUrl),
             new AdminCrumb(zoneName, zoneItemsUrl),
         ],
     };

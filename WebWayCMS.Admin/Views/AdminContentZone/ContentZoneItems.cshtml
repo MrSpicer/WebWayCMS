@@ -2,59 +2,107 @@
 @model ContentZoneItemsIndexViewModel
 
 @{
-    var hasZone = Model.ZoneId != Guid.Empty;
-    ViewData["Title"] = hasZone ? $"Items in: {Model.ZoneName}" : "Content Zone Items";
+    var isFiltered = Model.ZoneId != Guid.Empty;
+    var allItemsUrl = Url.Action("Index", "AdminContent", new { contentType = "contentzoneitems" })!;
+    ViewData["Title"] = isFiltered ? $"Items in: {Model.ZoneName}" : "Content Zone Items";
     var listUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
-        Crumbs = [new AdminCrumb("Content Zones", Url.Action("Index", "AdminContent", new { contentType = "contentzones" })!)],
-        Subtitle = Model.ZoneDescription,
+        Crumbs = isFiltered ? [new AdminCrumb("Content Zone Items", allItemsUrl)] : [],
+        Subtitle = isFiltered ? Model.ZoneDescription : null,
     };
 }
 
+@* No "New": an item needs a zone; widgets are added in a page's or page layout's zone editor. *@
 <partial name="_AdminPageHeader" model="header" />
 
 <div class="container is-fluid admin-page-body">
 
-        @if (!hasZone)
+        @if (isFiltered)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-puzzle-piece", "Choose a zone") { Subtitle = "Zone items are listed per zone: open one from Content Zones." }' />
+            <div class="message is-info">
+                <div class="message-body">
+                    Filtered by zone: @Model.ZoneName
+                    <a href="@allItemsUrl" class="ml-3 button is-small">Clear filter</a>
+                </div>
+            </div>
         }
-        else if (!Model.Items.Any())
+
+        @if (!Model.Items.Any())
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-puzzle-piece", "No items in this zone yet") { Subtitle = "Use the zone editor to add components." }' />
+            var empty = new EmptyStateModel("fa-puzzle-piece", isFiltered ? "No items in this zone yet" : "No zone items yet")
+            {
+                Subtitle = "Add widgets in a page's or page layout's zone editor.",
+            };
+            <partial name="_EmptyState" model="empty" />
         }
         else
         {
             <div class="table-container admin-list-container">
                 <table class="table is-fullwidth is-hoverable admin-list-table" id="items-table">
-                    <caption class="is-sr-only">Items in content zone @Model.ZoneName</caption>
+                    <caption class="is-sr-only">List of content zone items</caption>
                     <thead>
                         <tr>
-                            <th scope="col" style="width: 60px;">Order</th>
-                            <th scope="col">Component</th>
-                            <th scope="col" class="is-hidden-mobile">Properties</th>
+                            <th scope="col">Widget</th>
+                            <th scope="col">Zone</th>
+                            <th scope="col" class="is-hidden-mobile">Owner</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="is-hidden-mobile">Modified</th>
+                            <th scope="col" class="is-hidden-mobile">Version</th>
                             <th scope="col">Active</th>
                             <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var item in Model.Items.OrderBy(i => i.Ordinal))
+                        @foreach (var item in Model.Items)
                         {
                             <tr data-item-id="@item.Id">
-                                <td><span class="tag">@item.Ordinal</span></td>
                                 <td class="admin-list-main">
-                                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzoneitems" asp-route-id="@item.Id" asp-route-returnUrl="@listUrl" class="admin-list-title">@item.ComponentName</a>
+                                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzoneitems" asp-route-id="@item.Id" asp-route-returnUrl="@listUrl" class="admin-list-title">@item.Label</a>
+                                    @if (!string.Equals(item.Label, item.ComponentName, StringComparison.Ordinal))
+                                    {
+                                        <span class="admin-list-sub">@item.ComponentName</span>
+                                    }
                                 </td>
-                                <td class="is-hidden-mobile"><code class="is-size-7">@(item.ComponentPropertiesJson.Length > 50 ? item.ComponentPropertiesJson.Substring(0, 50) + "..." : item.ComponentPropertiesJson)</code></td>
+                                <td>
+                                    <a href="@allItemsUrl?@ContentZoneItemModel.ZoneQueryKey=@item.ZoneId">@(string.IsNullOrEmpty(item.ZoneName) ? "(unnamed)" : item.ZoneName)</a>
+                                    @if (!string.IsNullOrEmpty(item.SlotName) && !string.Equals(item.SlotName, item.ZoneName, StringComparison.Ordinal))
+                                    {
+                                        <span class="admin-list-sub">@item.SlotName</span>
+                                    }
+                                    <span class="tag is-light ml-1" title="Position in the zone">#@item.Ordinal</span>
+                                </td>
+                                <td class="is-hidden-mobile">
+                                    @switch (item.OwnerKind)
+                                    {
+                                        case ZoneItemOwnerKind.Page:
+                                            <a href="/wadmin/contentzones/page/@item.OwnerNodeId" title="Edit the page's zones">@item.OwnerTitle</a>
+                                            <span class="admin-list-sub">Page</span>
+                                            break;
+                                        case ZoneItemOwnerKind.PageLayout:
+                                            <a href="/wadmin/contentzones/layout/@item.OwnerNodeId" title="Edit the layout's zones">@item.OwnerTitle</a>
+                                            <span class="admin-list-sub">Page layout</span>
+                                            break;
+                                        case ZoneItemOwnerKind.Item:
+                                            <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzoneitems" asp-route-id="@item.OwnerNodeId" asp-route-returnUrl="@listUrl">@item.OwnerTitle</a>
+                                            <span class="admin-list-sub">Widget</span>
+                                            break;
+                                        default:
+                                            <span class="tag is-warning" title="Nothing renders this item's zone.">None</span>
+                                            break;
+                                    }
+                                </td>
+                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(item.IsPublished, item.HasPendingChanges, item.Id)" /></td>
+                                <td class="is-hidden-mobile"><time data-utc-time="@item.ModifiedUtc.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture)">@item.ModifiedUtc.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) UTC</time></td>
+                                <td class="is-hidden-mobile"><span class="tag is-light">v@(item.VersionNumber)</span></td>
                                 <td>
                                     @if (item.IsActive)
                                     {
-                                        <span class="tag is-success">Yes</span>
+                                        <span class="tag is-success is-light">Yes</span>
                                     }
                                     else
                                     {
-                                        <span class="tag is-warning">No</span>
+                                        <span class="tag is-warning" title="Removed from its zone; restore it from its version history.">Removed</span>
                                     }
                                 </td>
                                 <td>
@@ -63,7 +111,7 @@
                                             <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
                                             <span>Edit</span>
                                         </a>
-                                        <partial name="_RowMenu" model='new RowMenuModel("contentzoneitems", item.Id.ToString(), item.ComponentName) { ShowHistory = false, DeleteReturnUrl = listUrl }' />
+                                        <partial name="_RowMenu" model='new RowMenuModel("contentzoneitems", item.Id.ToString(), item.Label) { DeleteReturnUrl = listUrl }' />
                                     </div>
                                 </td>
                             </tr>
@@ -72,8 +120,4 @@
                 </table>
             </div>
         }
-
-        <div class="mt-4">
-            <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="contentzones" class="button">Back to Zones</a>
-        </div>
 </div>

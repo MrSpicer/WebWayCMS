@@ -500,13 +500,28 @@ public class ContentZoneModelTests
             ["contentzonenodeid"] = value
         });
 
+    /// <summary>Stubs the unfiltered index's reads: every item and zone, their owners and the published items.</summary>
+    private void StubItemIndex(List<ContentZoneItemDTO> items, List<ContentZoneDTO> zones,
+        Dictionary<Guid, ZoneOwnerSummary>? owners = null, HashSet<Guid>? published = null, HashSet<Guid>? pending = null)
+    {
+        _service.GetItemsWithUnpublishedChangesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(pending ?? []);
+        _itemStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(items);
+        _zoneStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(zones);
+        _service.GetZoneOwnerSummariesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(owners ?? []);
+        _itemStore.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns(published ?? []);
+    }
+
     [Test]
     public async Task ItemModel_Index_ListsTheNamedZonesItems()
     {
         var zone = Zone();
         var item = Item("C", "{}");
         _zoneStore.GetCurrentDraftAsync(zone.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(zone);
-        _service.GetItemsAsync(zone.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(new List<ContentZoneItemDTO> { item });
+        _itemStore.FindCurrentDraftsRelatedAsync(ZoneRelations.Zone, zone.Version.Node.Id, Arg.Any<CancellationToken>())
+            .Returns(new List<ContentZoneItemDTO> { item });
+        StubItemIndex([], []);
 
         Assert.Multiple(async () =>
         {
@@ -518,6 +533,92 @@ public class ContentZoneModelTests
             Assert.That(index.ZoneId, Is.EqualTo(zone.Version.Node.Id));
             Assert.That(index.ZoneName, Is.EqualTo("Zone"));
             Assert.That(index.Items.Single().Id, Is.EqualTo(item.Version.Node.Id));
+        });
+    }
+
+    [Test]
+    public async Task ItemModel_Index_NoZone_ListsEveryCurrentDraftWithItsLocationAndState()
+    {
+        var pageZone = Zone(name: "Main");
+        var layoutZone = Zone(name: "Footer");
+        var nestedZone = Zone(name: "Left");
+        var outsideOwnerZone = Zone(name: "Right");
+        var goneOwnerZone = Zone(name: "Gone");
+        var ownerless = Zone(name: "Old");
+        var unknownZone = Guid.NewGuid();
+
+        var pageId = Guid.NewGuid();
+        var layoutId = Guid.NewGuid();
+        var outsideOwner = Item("Tabs", "{}");
+        var goneOwnerId = Guid.NewGuid();
+
+        var container = Item("Layout", "{}", ordinal: 1).In(pageZone.Version.Node.Id, 1);
+        var live = Item("RichText", "{}").In(pageZone.Version.Node.Id, 0);
+        live.Version.State = ContentVersionState.Published;
+        var pending = Item("Image", "{}").In(layoutZone.Version.Node.Id);
+        var removed = (Item("Article", "{}") with { IsActive = false }).In(nestedZone.Version.Node.Id);
+        var inOutsideOwner = Item("Faq", "{}").In(outsideOwnerZone.Version.Node.Id);
+        var inGoneOwner = Item("Gallery", "{}").In(goneOwnerZone.Version.Node.Id);
+        var inOwnerless = Item("Legacy", "{}").In(ownerless.Version.Node.Id);
+        var inUnknown = Item("Stray", "{}").In(unknownZone);
+
+        ZoneOwnerSummary Owner(ContentZoneDTO zone, Guid owner, string? type, string? title, string slot) => new()
+        {
+            ZoneNodeId = zone.Version.Node.Id, SlotName = slot, OwnerNodeId = owner, OwnerContentTypeKey = type, OwnerTitle = title
+        };
+        StubItemIndex(
+            [container, live, pending, removed, inOutsideOwner, inGoneOwner, inOwnerless, inUnknown],
+            [pageZone, layoutZone, nestedZone, outsideOwnerZone, goneOwnerZone, ownerless],
+            new Dictionary<Guid, ZoneOwnerSummary>
+            {
+                [pageZone.Version.Node.Id] = Owner(pageZone, pageId, "pages", "Home", "Main"),
+                [layoutZone.Version.Node.Id] = Owner(layoutZone, layoutId, "pagelayouts", "Default", "Footer"),
+                [nestedZone.Version.Node.Id] = Owner(nestedZone, container.Version.Node.Id, ZoneRelations.ItemContentType, "", "Left"),
+                [outsideOwnerZone.Version.Node.Id] = Owner(outsideOwnerZone, outsideOwner.Version.Node.Id, ZoneRelations.ItemContentType, "", "Right"),
+                [goneOwnerZone.Version.Node.Id] = Owner(goneOwnerZone, goneOwnerId, ZoneRelations.ItemContentType, "", "Gone"),
+                [inUnknown.ContentZoneNodeId] = Owner(pageZone, Guid.NewGuid(), null, null, "Lost"),
+            },
+            [live.Version.Node.Id, pending.Version.Node.Id],
+            [pending.Version.Node.Id]);
+        _itemStore.GetCurrentDraftAsync(outsideOwner.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(outsideOwner);
+        _itemStore.GetCurrentDraftAsync(goneOwnerId, Arg.Any<CancellationToken>()).Returns((ContentZoneItemDTO?)null);
+
+        var index = (ContentZoneItemsIndexViewModel)await Items.GetIndexViewModelAsync(NoQuery);
+        var rows = index.Items.ToDictionary(r => r.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(index.ZoneId, Is.EqualTo(Guid.Empty));
+            Assert.That(index.ZoneName, Is.Empty);
+            Assert.That(index.Items, Has.Count.EqualTo(8));
+
+            var c = rows[container.Version.Node.Id];
+            Assert.That((c.Label, c.ComponentName, c.ZoneName, c.SlotName, c.Ordinal), Is.EqualTo(("Layout", "Layout", "Main", "Main", 1)));
+            Assert.That((c.OwnerKind, c.OwnerNodeId, c.OwnerTitle), Is.EqualTo((ZoneItemOwnerKind.Page, (Guid?)pageId, "Home")));
+            Assert.That((c.IsPublished, c.HasPendingChanges, c.IsActive), Is.EqualTo((false, false, true)), "never published: a draft");
+
+            var l = rows[live.Version.Node.Id];
+            Assert.That((l.IsPublished, l.HasPendingChanges), Is.EqualTo((true, false)), "the current draft is live");
+
+            var p = rows[pending.Version.Node.Id];
+            Assert.That((p.OwnerKind, p.OwnerTitle), Is.EqualTo((ZoneItemOwnerKind.PageLayout, "Default")));
+            Assert.That((p.IsPublished, p.HasPendingChanges), Is.EqualTo((true, true)), "a draft that differs from the live version");
+
+            var r = rows[removed.Version.Node.Id];
+            Assert.That((r.OwnerKind, r.OwnerNodeId, r.OwnerTitle, r.IsActive), Is.EqualTo((ZoneItemOwnerKind.Item, (Guid?)container.Version.Node.Id, "Layout", false)));
+
+            Assert.That(rows[inOutsideOwner.Version.Node.Id].OwnerTitle, Is.EqualTo("Tabs"), "an owner outside the list is loaded");
+            Assert.That(rows[inGoneOwner.Version.Node.Id].OwnerTitle, Is.Empty, "an owner item that is gone");
+
+            var o = rows[inOwnerless.Version.Node.Id];
+            Assert.That((o.OwnerKind, o.OwnerNodeId, o.OwnerTitle, o.SlotName), Is.EqualTo((ZoneItemOwnerKind.None, (Guid?)null, "", "")));
+
+            var u = rows[inUnknown.Version.Node.Id];
+            Assert.That((u.OwnerKind, u.ZoneName, u.SlotName), Is.EqualTo((ZoneItemOwnerKind.None, "", "Lost")));
+
+            // Grouped by owner, then slot, then position: Home's Main holds the live widget before the container.
+            Assert.That(index.Items.Where(i => i.OwnerTitle == "Home").Select(i => i.Id),
+                Is.EqualTo(new[] { live.Version.Node.Id, container.Version.Node.Id }));
         });
     }
 

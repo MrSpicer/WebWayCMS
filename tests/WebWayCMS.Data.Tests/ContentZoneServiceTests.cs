@@ -2911,4 +2911,78 @@ public class ContentZoneServiceTests
             Assert.That(await NewService().GetItemOwnedZonesForPageAsync(Guid.NewGuid()), Is.Empty);
         });
     }
+
+    [Test]
+    public async Task GetZoneOwnerSummariesAsync_DescribesEachZonesSlotAndOwner()
+    {
+        var pageNodeId = Guid.NewGuid();
+        var pageZone = await SeedPageZoneAsync(pageNodeId, "Main");
+        var container = Item(pageZone, component: "Layout");
+        await SeedItemsAsync(container);
+        var nested = await SeedOwnedZoneAsync(container.Version.NodeId, "Left");
+        var ownerless = Guid.NewGuid();
+        await SeedZonesAsync(Zone(ownerless));
+
+        // An owner node that is gone: the Owner row stays, the node does not.
+        var vanishedZone = Guid.NewGuid();
+        var vanishedOwner = Guid.NewGuid();
+        var vanished = Zone(vanishedZone);
+        vanished.Version.Relations.Add(new ContentRelation
+        {
+            Id = Guid.NewGuid(), SourceVersionId = vanished.VersionId, TargetNodeId = vanishedOwner,
+            Name = ZoneRelations.Owner, Qualifier = "Footer", Kind = RelationKind.Containment
+        });
+        await SeedZonesAsync(vanished);
+
+        var summaries = await NewService().GetZoneOwnerSummariesAsync([pageZone, nested, ownerless, vanishedZone, pageZone]);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(summaries.Keys, Is.EquivalentTo(new[] { pageZone, nested, vanishedZone }));
+            Assert.That(summaries[pageZone], Is.EqualTo(new ZoneOwnerSummary
+            {
+                ZoneNodeId = pageZone, SlotName = "Main", OwnerNodeId = pageNodeId, OwnerContentTypeKey = "pages", OwnerTitle = "Page"
+            }));
+            Assert.That(summaries[nested].OwnerNodeId, Is.EqualTo(container.Version.NodeId));
+            Assert.That(summaries[nested].SlotName, Is.EqualTo("Left"));
+            Assert.That(summaries[nested].OwnerContentTypeKey, Is.EqualTo(ZoneRelations.ItemContentType));
+            Assert.That(summaries[vanishedZone].OwnerNodeId, Is.EqualTo(vanishedOwner));
+            Assert.That(summaries[vanishedZone].OwnerContentTypeKey, Is.Null);
+            Assert.That(summaries[vanishedZone].OwnerTitle, Is.Null);
+            Assert.That(await NewService().GetZoneOwnerSummariesAsync([]), Is.Empty);
+            Assert.That(await NewService().GetZoneOwnerSummariesAsync([ownerless]), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task GetItemsWithUnpublishedChangesAsync_ListsDraftsThatDifferFromWhatIsLive()
+    {
+        var zone = Guid.NewGuid();
+        var live = Item(zone);
+
+        (ContentZoneItemDTO Live, ContentZoneItemDTO Draft) OverLive(string draftComponent)
+        {
+            var published = Item(zone, version: 0, currentDraft: false);
+            var draft = Item(zone, published.Version.NodeId, version: 1, component: draftComponent, state: ContentVersionState.Draft);
+            draft.Version.Node = published.Version.Node;
+            return (published, draft);
+        }
+        var changed = OverLive("RichText");
+        var unchanged = OverLive("ContentBlock");
+        var neverPublished = Item(zone, state: ContentVersionState.Draft);
+        await SeedItemsAsync(live, changed.Live, changed.Draft, unchanged.Live, unchanged.Draft, neverPublished);
+
+        var pending = await NewService().GetItemsWithUnpublishedChangesAsync(
+        [
+            live.Version.NodeId, changed.Draft.Version.NodeId, unchanged.Draft.Version.NodeId,
+            neverPublished.Version.NodeId, changed.Draft.Version.NodeId
+        ]);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(pending, Is.EquivalentTo(new[] { changed.Draft.Version.NodeId }));
+            Assert.That(await NewService().GetItemsWithUnpublishedChangesAsync([]), Is.Empty);
+            Assert.That(await NewService().GetItemsWithUnpublishedChangesAsync([live.Version.NodeId]), Is.Empty, "no drafts");
+        });
+    }
 }

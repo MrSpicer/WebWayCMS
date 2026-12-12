@@ -236,6 +236,76 @@ public sealed class ContentZoneService : IContentZoneService
         return result;
     }
 
+    public async Task<Dictionary<Guid, ZoneOwnerSummary>> GetZoneOwnerSummariesAsync(
+        IReadOnlyCollection<Guid> zoneNodeIds, CancellationToken ct = default)
+    {
+        if (zoneNodeIds.Count == 0)
+            return [];
+
+        var zoneIds = zoneNodeIds.Distinct().ToList();
+        var owned = await _tree.ZoneOwners()
+            .Where(a => zoneIds.Contains(a.ZoneNodeId))
+            .ToListAsync(ct);
+        if (owned.Count == 0)
+            return [];
+
+        var ownerIds = owned.Select(OwnerOf).Distinct().ToList();
+        var owners = (await _context.Set<ContentVersion>()
+                .AsNoTracking()
+                .CurrentDrafts()
+                .Where(v => ownerIds.Contains(v.NodeId))
+                .Select(v => new { v.NodeId, v.Node.ContentTypeKey, v.Title })
+                .ToListAsync(ct))
+            .GroupBy(o => o.NodeId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        return owned
+            .GroupBy(a => a.ZoneNodeId)
+            .Select(g => g.First())
+            .ToDictionary(a => a.ZoneNodeId, a =>
+            {
+                var ownerId = OwnerOf(a);
+                var owner = owners.GetValueOrDefault(ownerId);
+                return new ZoneOwnerSummary
+                {
+                    ZoneNodeId = a.ZoneNodeId,
+                    SlotName = a.SlotName,
+                    OwnerNodeId = ownerId,
+                    OwnerContentTypeKey = owner?.ContentTypeKey,
+                    OwnerTitle = owner?.Title,
+                };
+            });
+
+        static Guid OwnerOf(OwnedZone a) => a.ParentPageNodeId ?? a.ParentItemNodeId!.Value;
+    }
+
+    public async Task<HashSet<Guid>> GetItemsWithUnpublishedChangesAsync(
+        IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
+    {
+        if (itemNodeIds.Count == 0)
+            return [];
+
+        var ids = itemNodeIds.Distinct().ToList();
+        var drafts = await _tree.CurrentDraftItems()
+            .Where(i => ids.Contains(i.Version.NodeId) && i.Version.State != ContentVersionState.Published)
+            .ToListAsync(ct);
+        if (drafts.Count == 0)
+            return [];
+
+        var draftIds = drafts.Select(i => i.Version.NodeId).ToList();
+        var published = (await _context.Set<ContentZoneItemDTO>()
+                .AsNoTracking()
+                .DefaultVariant()
+                .Where(i => draftIds.Contains(i.Version.NodeId) && i.Version.State == ContentVersionState.Published)
+                .ToListAsync(ct))
+            .ToDictionary(i => i.Version.NodeId);
+
+        return drafts
+            .Where(d => published.TryGetValue(d.Version.NodeId, out var live) && !PageSetEquality.ItemsEqual(live, d))
+            .Select(d => d.Version.NodeId)
+            .ToHashSet();
+    }
+
     public async Task<List<ItemOwnedZone>> GetItemOwnedZonesForPageAsync(Guid pageNodeId, CancellationToken ct = default)
     {
         var owners = (await _tree.GetDraftTreeItemsAsync(pageNodeId, ct)).ToDictionary(i => i.Version.NodeId);

@@ -36,6 +36,12 @@ public interface IContentZoneService
     // the zones owned by the page's active widgets that hold at least one active current-draft widget
     Task<List<ItemOwnedZone>> GetItemOwnedZonesForPageAsync(Guid pageNodeId, CancellationToken ct = default);
 
+    // each listed zone's slot and owner (type key + current-draft title), for admin lists; ownerless zones are absent
+    Task<Dictionary<Guid, ZoneOwnerSummary>> GetZoneOwnerSummariesAsync(IReadOnlyCollection<Guid> zoneNodeIds, CancellationToken ct = default);
+    // the listed items whose current draft differs by content (PageSetEquality.ItemsEqual) from their live version;
+    // a never-published item is not listed, nor a draft left equal to what is live (a discard or a revert)
+    Task<HashSet<Guid>> GetItemsWithUnpublishedChangesAsync(IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default);
+
     // zones with no owner: global zones of an older release, which nothing renders or edits any more
     Task<int> CountOwnerlessZonesAsync(CancellationToken ct = default);
 

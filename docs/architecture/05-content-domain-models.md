@@ -140,7 +140,11 @@ Subclasses override what they need; everything else inherits the sensible defaul
 - **ContentType:** `"contentzoneitems"` — **DisplayName:** `"Content Zone Item"`; Admin only; `SupportsPublishing = false` (items go live with their page or page layout)
 - Its upsert view model's `ContentZoneNodeId` is the ordered `Zone` containment (hidden, `ShowInParentAdmin = false`); create places the item last in that zone, an update never moves it
 - `DeleteAsync` **removes** the item (an inactive version); `MoveRelatedAsync`/`ReorderRelatedAsync` are the zone service's move/reorder; restore is one step (content, metadata, active state, zone and position); a version in page history cannot be deleted; a container's history is the combined timeline
-- Index: one zone's items (`/wadmin/contentzoneitems?ContentZoneNodeId={zone}`)
+- Index (`/wadmin/contentzoneitems`, navbar Advanced): every item's current draft, removed ones included (tagged
+  Removed, restorable from their history), with zone, slot, owner (page / page layout / container widget, from
+  `IContentZoneService.GetZoneOwnerSummariesAsync`), status ("Changes pending" by content, as the Pages list:
+  `GetItemsWithUnpublishedChangesAsync` over `PageSetEquality.ItemsEqual`), modified and version; `?ContentZoneNodeId={zone}` narrows it
+  to one zone (Content Zones → Items (advanced))
 
 ### `WidgetRegistrationModel`
 

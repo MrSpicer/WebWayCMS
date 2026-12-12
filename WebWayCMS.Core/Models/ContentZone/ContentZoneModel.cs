@@ -273,6 +273,30 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     internal async Task<List<ContentZoneItemDTO>> GetCurrentDraftItemsAsync(Guid zoneNodeId, CancellationToken ct = default)
         => (await _itemStore.FindCurrentDraftsRelatedAsync(ZoneRelations.Zone, zoneNodeId, ct)).Where(i => i.IsActive).ToList();
 
+    /// <summary>Every zone item's current draft, removed ones included (the admin list).</summary>
+    internal Task<List<ContentZoneItemDTO>> GetAllCurrentDraftItemsAsync(CancellationToken ct = default)
+        => _itemStore.GetAllCurrentDraftsAsync(ct);
+
+    /// <summary>The zone's items as current drafts, removed ones included (the admin list filtered by zone).</summary>
+    internal Task<List<ContentZoneItemDTO>> GetAllCurrentDraftItemsInZoneAsync(Guid zoneNodeId, CancellationToken ct = default)
+        => _itemStore.FindCurrentDraftsRelatedAsync(ZoneRelations.Zone, zoneNodeId, ct);
+
+    /// <summary>The zone items that have a published version.</summary>
+    internal Task<HashSet<Guid>> GetPublishedItemNodeIdsAsync(CancellationToken ct = default)
+        => _itemStore.GetPublishedNodeIdsAsync(ct);
+
+    /// <summary><see cref="IContentZoneService.GetItemsWithUnpublishedChangesAsync"/>.</summary>
+    internal Task<HashSet<Guid>> GetItemsWithUnpublishedChangesAsync(IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
+        => _service.GetItemsWithUnpublishedChangesAsync(itemNodeIds, ct);
+
+    /// <summary>Every zone's current draft.</summary>
+    internal Task<List<ContentZoneDTO>> GetAllZonesAsync(CancellationToken ct = default)
+        => _zoneStore.GetAllCurrentDraftsAsync(ct);
+
+    /// <summary><see cref="IContentZoneService.GetZoneOwnerSummariesAsync"/>.</summary>
+    internal Task<Dictionary<Guid, ZoneOwnerSummary>> GetZoneOwnerSummariesAsync(IReadOnlyCollection<Guid> zoneNodeIds, CancellationToken ct = default)
+        => _service.GetZoneOwnerSummariesAsync(zoneNodeIds, ct);
+
     public async Task<List<ContentZoneItemDTO>> GetItemsAsync(Guid zoneNodeId, CancellationToken ct = default)
         => await _service.GetItemsAsync(zoneNodeId, ct);
 
