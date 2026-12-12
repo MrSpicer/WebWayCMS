@@ -14,9 +14,8 @@ public sealed class FixtureFaqModel : AdminCrudModel<FixtureFaqDTO>
     private readonly IContentStore<FixtureFaqDTO> _store;
     private readonly IMapper _mapper;
 
-    public FixtureFaqModel(IContentStore<FixtureFaqDTO> store, IMapper mapper, IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder, IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+    public FixtureFaqModel(IContentStore<FixtureFaqDTO> store, IMapper mapper, AdminCrudServices services)
+        : base(services)
     {
         _store = store;
         _mapper = mapper;

@@ -8,6 +8,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Data.Services.Lifecycle;
 
 namespace WebWayCMS.Mcp;
 
@@ -21,6 +22,7 @@ public sealed class ContentToolset
     private readonly IAdminHandlerRegistry _registry;
     private readonly IEnumerable<IAdminCrudHandler> _handlers;
     private readonly IMcpCaller _caller;
+    private readonly IContentLifecycle? _lifecycle;
     private readonly ContentRelationRegistry? _relations;
     private readonly IContentTypeRegistry? _contentTypes;
     private readonly IContentTypeRegistrationService? _registrations;
@@ -31,8 +33,10 @@ public sealed class ContentToolset
         IMcpCaller caller,
         ContentRelationRegistry? relations = null,
         IContentTypeRegistry? contentTypes = null,
-        IContentTypeRegistrationService? registrations = null)
+        IContentTypeRegistrationService? registrations = null,
+        IContentLifecycle? lifecycle = null)
     {
+        _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _handlers = handlers ?? throw new ArgumentNullException(nameof(handlers));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
@@ -170,7 +174,7 @@ public sealed class ContentToolset
         CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
-        McpToolHelpers.RequireWrite(handler, _caller);
+        await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Save, null, _caller, _lifecycle, ct);
         var model = McpToolHelpers.Merge(handler.CreateEmptyUpsertViewModel(), fields);
         return await handler.SaveUpsertAsync(model, ct);
     }
@@ -184,7 +188,7 @@ public sealed class ContentToolset
         CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
-        McpToolHelpers.RequireWrite(handler, _caller);
+        await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Save, id, _caller, _lifecycle, ct);
         var existing = await handler.GetUpsertViewModelAsync(id, McpToolHelpers.EmptyQuery, ct);
         if (existing == null)
             throw new McpException($"No '{contentType}' item found with id '{id}'.");
@@ -200,7 +204,7 @@ public sealed class ContentToolset
         CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
-        McpToolHelpers.RequireWrite(handler, _caller);
+        await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Delete, id, _caller, _lifecycle, ct);
         var result = await handler.TryDeleteAsync(id, ct);
         if (!result.Success && result.ErrorMessage != null)
             throw new McpException(result.ErrorMessage);
@@ -215,7 +219,7 @@ public sealed class ContentToolset
         CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
-        McpToolHelpers.RequirePublish(handler, _caller);
+        await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Publish, nodeId, _caller, _lifecycle, ct);
         if (!handler.SupportsPublishing)
             throw new McpException($"Content type '{contentType}' does not support publishing.");
         return await handler.PublishAsync(nodeId, ct);
@@ -229,7 +233,7 @@ public sealed class ContentToolset
         CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
-        McpToolHelpers.RequirePublish(handler, _caller);
+        await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Unpublish, nodeId, _caller, _lifecycle, ct);
         if (!handler.SupportsPublishing)
             throw new McpException($"Content type '{contentType}' does not support publishing.");
         return await handler.UnpublishAsync(nodeId, ct);

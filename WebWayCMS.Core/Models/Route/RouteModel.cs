@@ -37,10 +37,8 @@ public sealed class RouteModel : AdminCrudModel<RouteDTO>
         IContentStore<RouteDTO> store,
         ICMSRouteService routeService,
         IMapper mapper,
-        IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder,
-        IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+        AdminCrudServices services)
+        : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));

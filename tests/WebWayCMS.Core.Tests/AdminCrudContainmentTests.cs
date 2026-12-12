@@ -7,6 +7,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -30,7 +31,7 @@ public class AdminCrudContainmentTests
         _store = Substitute.For<IContentStore<FixtureFaqDTO>>();
         _scope = Substitute.For<IChangeSetScope>();
         var mapper = new MapperConfiguration(c => c.AddProfile(new FixtureFaqProfile())).CreateMapper();
-        _model = new FixtureFaqModel(_store, mapper, _scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
+        _model = new FixtureFaqModel(_store, mapper, new AdminCrudServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
         _store.SaveDraftAsync(Arg.Any<FixtureFaqDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new ContentWriteResult(true, NodeId: Guid.NewGuid()));
     }

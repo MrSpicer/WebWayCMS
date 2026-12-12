@@ -18,6 +18,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
 using WebWayCMS.Mapping;
@@ -82,6 +83,15 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IContentUserContext, HttpContentUserContext>();
         services.AddScoped<IChangeSetScope, ChangeSetScope>();
 
+        // The content lifecycle gate (both modes: the registration sync and zone creation write on either host):
+        // guards before every content action, handlers after it committed. It is also every store's recorder.
+        services.TryAddScoped<IContentActorContext, HttpContentActorContext>();
+        services.AddScoped<ContentLifecycle>();
+        services.AddScoped<IContentLifecycle>(sp => sp.GetRequiredService<ContentLifecycle>());
+        services.AddScoped<IContentChangeRecorder>(sp => sp.GetRequiredService<ContentLifecycle>());
+        // What every AdminCrudModel is built from (the models are registered in both modes).
+        services.AddScoped<Models.Shared.AdminCrudServices>();
+
         // Content relations: one containment filter per request (shared by every store, so each node's
         // visibility is looked up once), the cross-type queries, save-time validation and the delete
         // cascade. Registered in both modes because every AdminCrudModel depends on the last two.
@@ -143,7 +153,8 @@ internal static class CmsRenderingRegistration
             sp.GetRequiredService<IContentUserContext>(),
             contentTypeKey,
             sp.GetRequiredService<ContainmentVisibility>(),
-            sp.GetRequiredService<IContentReadCache>()));
+            sp.GetRequiredService<IContentReadCache>(),
+            sp.GetRequiredService<IContentChangeRecorder>()));
     }
 
     private static void AddRoutingServices(IServiceCollection services)

@@ -8,6 +8,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Data.Services.Lifecycle;
 
 namespace WebWayCMS.Mcp;
 
@@ -23,9 +24,12 @@ public sealed class ChildContentToolset
     private readonly IAdminHandlerRegistry _registry;
     private readonly ContentRelationRegistry _relations;
     private readonly IMcpCaller _caller;
+    private readonly IContentLifecycle? _lifecycle;
 
-    public ChildContentToolset(IAdminHandlerRegistry registry, ContentRelationRegistry relations, IMcpCaller caller)
+    public ChildContentToolset(
+        IAdminHandlerRegistry registry, ContentRelationRegistry relations, IMcpCaller caller, IContentLifecycle? lifecycle = null)
     {
+        _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _relations = relations ?? throw new ArgumentNullException(nameof(relations));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
@@ -108,7 +112,7 @@ public sealed class ChildContentToolset
         CancellationToken ct = default)
     {
         var (child, name) = ResolveContainment(parentType, childType, relation);
-        McpToolHelpers.RequireWrite(child, _caller);
+        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Save, null, _caller, _lifecycle, ct);
         var model = McpToolHelpers.Merge(child.CreateEmptyUpsertViewModel(), fields);
         RelationProperties.Write(model, RelationProperties.Read(model)
             .Where(v => v.Name != name)
@@ -125,7 +129,7 @@ public sealed class ChildContentToolset
         CancellationToken ct = default)
     {
         var child = McpToolHelpers.ResolveHandler(_registry, childType);
-        McpToolHelpers.RequireWrite(child, _caller);
+        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Save, id, _caller, _lifecycle, ct);
         var existing = await child.GetUpsertViewModelAsync(id, McpToolHelpers.EmptyQuery, ct)
             ?? throw new McpException($"No '{childType}' item found with id '{id}'.");
         return await child.SaveUpsertAsync(McpToolHelpers.Merge(existing, fields), ct);
@@ -139,7 +143,7 @@ public sealed class ChildContentToolset
         CancellationToken ct = default)
     {
         var child = McpToolHelpers.ResolveHandler(_registry, childType);
-        McpToolHelpers.RequireWrite(child, _caller);
+        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Delete, id, _caller, _lifecycle, ct);
         var result = await child.TryDeleteAsync(id, ct);
         if (!result.Success && result.ErrorMessage != null)
             throw new McpException(result.ErrorMessage);
@@ -157,7 +161,7 @@ public sealed class ChildContentToolset
         CancellationToken ct = default)
     {
         var (child, name) = ResolveContainment(parentType, childType, relation);
-        McpToolHelpers.RequireWrite(child, _caller);
+        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Reorder, parentKey, _caller, _lifecycle, ct);
         var (success, errorMessage) = await child.ReorderRelatedAsync(name, parentKey, orderedIds, ct);
         if (!success)
             throw new McpException(errorMessage ?? "The reorder failed.");
@@ -177,7 +181,7 @@ public sealed class ChildContentToolset
         CancellationToken ct = default)
     {
         var (child, name) = ResolveContainment(parentType, childType, relation);
-        McpToolHelpers.RequireWrite(child, _caller);
+        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Move, childId, _caller, _lifecycle, ct);
         var (success, errorMessage) = await child.MoveRelatedAsync(name, childId, targetParentKey, position, expectedVersionNumber, ct);
         if (!success)
             throw new McpException(errorMessage ?? "The move failed.");
@@ -205,7 +209,7 @@ public sealed class ChildContentToolset
         CancellationToken ct = default)
     {
         var child = ResolveVersioned(childType);
-        McpToolHelpers.RequireWrite(child, _caller);
+        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Restore, null, _caller, _lifecycle, ct);
         return await McpToolHelpers.RestoreVersionAsync(child, versionId, expectedVersionNumber, ct);
     }
 
@@ -217,7 +221,7 @@ public sealed class ChildContentToolset
         CancellationToken ct = default)
     {
         var child = ResolveVersioned(childType);
-        McpToolHelpers.RequireWrite(child, _caller);
+        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.DeleteVersion, null, _caller, _lifecycle, ct);
         return McpToolHelpers.DeleteResult(await child.TryDeleteVersionAsync(versionId, ct));
     }
 }

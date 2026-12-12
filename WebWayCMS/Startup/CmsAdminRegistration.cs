@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Controllers.Admin;
@@ -29,6 +30,8 @@ internal static class CmsAdminRegistration
             o.ConstraintMap[AdminContentTypeConstraint.Name] = typeof(AdminContentTypeConstraint);
         });
         services.AddScoped<IAdminHandlerRegistry, AdminHandlerRegistry>();
+        // The handlers' role rule, asked by the content lifecycle gate before every content action.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<WebWayCMS.Data.Services.Lifecycle.IContentLifecycleGuard, RoleLifecycleGuard>());
         // The constraint's key set, read once instead of building every handler per /wadmin/* request.
         services.AddSingleton<AdminContentTypeKeys>();
         // A CMS route at /wadmin/{registered content type} would be shadowed by AdminContentController.

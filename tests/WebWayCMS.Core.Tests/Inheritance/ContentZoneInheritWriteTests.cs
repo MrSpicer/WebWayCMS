@@ -12,6 +12,7 @@ using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Services;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests.Inheritance;
 
@@ -44,7 +45,7 @@ public class ContentZoneInheritWriteTests
         var history = Substitute.For<IPageHistoryService>();
         _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, Substitute.For<IViewDiscoveryService>(),
             Substitute.For<ICMSRouteService>(), Substitute.For<IRouteRegistrationService>(), history,
-            Substitute.For<IWidgetSlotDiscovery>(), Substitute.For<IChangeSetScope>(), _binder, TestSupport.PassThroughDeletes());
+            Substitute.For<IWidgetSlotDiscovery>(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), _binder, TestSupport.PassThroughDeletes()));
 
         // Built before stubbing: configuring substitutes inside another substitute's Returns(...) throws.
         var contentTypes = InheritanceTestSupport.ContentTypes();

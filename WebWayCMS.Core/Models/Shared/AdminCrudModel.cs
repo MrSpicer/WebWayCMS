@@ -4,6 +4,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Forms;
 using WebWayCMS.Security;
 using WebWayCMS.Services.Relations;
@@ -15,22 +16,42 @@ namespace WebWayCMS.Models.Shared;
 /// <see cref="IContentDeleter"/> for their content type).
 /// Extends VersionedModel and provides sensible defaults for all versioning-related handler members.
 /// </summary>
+/// <remarks>
+/// Every public write (save, publish, unpublish, restore, delete, version delete, reorder, move) runs through the
+/// content lifecycle gate (<see cref="IContentLifecycle"/>): guards are asked first, handlers told after it
+/// committed. A content type customizes a write by overriding its protected <c>…CoreAsync</c> hook, which runs
+/// inside the gate.
+/// </remarks>
 public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHandler, IContentDeleter
     where TDto : class, IVersionedContent
 {
     private readonly IChangeSetScope _changeSetScope;
     private readonly IRelationBinder _relationBinder;
     private readonly IContentDeleteService _deletes;
+    private readonly IContentLifecycle _lifecycle;
 
-    protected AdminCrudModel(IChangeSetScope changeSetScope, IRelationBinder relationBinder, IContentDeleteService deletes)
+    protected AdminCrudModel(AdminCrudServices services)
     {
-        _changeSetScope = changeSetScope ?? throw new ArgumentNullException(nameof(changeSetScope));
-        _relationBinder = relationBinder ?? throw new ArgumentNullException(nameof(relationBinder));
-        _deletes = deletes ?? throw new ArgumentNullException(nameof(deletes));
+        ArgumentNullException.ThrowIfNull(services);
+        _changeSetScope = services.ChangeSetScope;
+        _relationBinder = services.RelationBinder;
+        _deletes = services.Deletes;
+        _lifecycle = services.Lifecycle;
     }
 
     /// <summary>Ambient change-set scoping, for derived models that group several writes into one entry.</summary>
     protected IChangeSetScope ChangeSetScope => _changeSetScope;
+
+    /// <summary>The content lifecycle gate, for derived models with write entry points of their own.</summary>
+    protected IContentLifecycle Lifecycle => _lifecycle;
+
+    /// <summary>
+    /// Runs <paramref name="work"/> as <paramref name="action"/> on <paramref name="nodeId"/> of this content type
+    /// through the lifecycle gate; a refusal becomes a failed <see cref="AdminSaveResult"/> with the guard's reason.
+    /// </summary>
+    protected Task<AdminSaveResult> RunGatedAsync(
+        ContentLifecycleAction action, Guid? nodeId, Func<CancellationToken, Task<AdminSaveResult>> work, CancellationToken ct)
+        => _lifecycle.RunAsync(new ContentOperation(action, ContentType, nodeId), work, reason => new AdminSaveResult(false, reason), ct);
 
     /// <summary>The relation validator, for derived models that save relations outside the upsert view model (config JSON).</summary>
     protected IRelationBinder RelationBinder => _relationBinder;
@@ -63,9 +84,17 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     /// required fields and its <c>[ContentRelation]</c> targets, then delegates to
     /// <see cref="SaveUpsertCoreAsync"/> within a change-set scope. This is the single save choke point
     /// for both the admin UI and the MCP tools, so every content type's rich-text content is sanitized
-    /// on save and every write is grouped under one change set.
+    /// on save and every write is grouped under one change set. It runs through the lifecycle gate as a
+    /// <see cref="ContentLifecycleAction.Save"/> of the model's node (none for a create).
     /// </summary>
-    public async Task<AdminSaveResult> SaveUpsertAsync(object model, CancellationToken ct = default)
+    public Task<AdminSaveResult> SaveUpsertAsync(object model, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var nodeId = model is BaseContentViewModel { NodeId: { } id } && id != Guid.Empty ? id : (Guid?)null;
+        return RunGatedAsync(ContentLifecycleAction.Save, nodeId, c => SaveUpsertGatedAsync(model, c), ct);
+    }
+
+    private async Task<AdminSaveResult> SaveUpsertGatedAsync(object model, CancellationToken ct)
     {
         RichTextSanitizer.Sanitize(model);
 
@@ -85,12 +114,19 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
         => (await TryDeleteAsync(id, ct)).Success;
 
+    /// <summary>Deletes the item through the lifecycle gate (see <see cref="TryDeleteCoreAsync"/>).</summary>
+    public Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteAsync(Guid id, CancellationToken ct = default)
+        => _lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Delete, ContentType, id),
+            c => TryDeleteCoreAsync(id, c),
+            reason => (false, (string?)reason, 0), ct);
+
     /// <summary>
     /// Deletes the item through the relation engine: its containment descendants and owned targets go
     /// with it in one transaction, and a reference to it from elsewhere blocks the delete or is removed,
     /// per the referrer's declaration. The item itself is deleted by <see cref="DeleteSelfAsync"/>.
     /// </summary>
-    public virtual Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteAsync(Guid id, CancellationToken ct = default)
+    protected virtual Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteCoreAsync(Guid id, CancellationToken ct = default)
         => _deletes.DeleteAsync(id, DeleteSelfAsync, ct);
 
     /// <summary>
@@ -138,10 +174,21 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     }
 
     /// <summary>
+    /// Reorders an ordered containment's children through the lifecycle gate (a
+    /// <see cref="ContentLifecycleAction.Reorder"/> of this type's children under <paramref name="parentNodeId"/>).
+    /// </summary>
+    public Task<(bool Success, string? ErrorMessage)> ReorderRelatedAsync(
+        string relationName, Guid parentNodeId, IReadOnlyList<Guid> orderedNodeIds, CancellationToken ct = default)
+        => _lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Reorder, ContentType, parentNodeId),
+            c => ReorderRelatedCoreAsync(relationName, parentNodeId, orderedNodeIds, c),
+            reason => (false, (string?)reason), ct);
+
+    /// <summary>
     /// Reorders an ordered containment's children: each child whose position changed is saved as a new
     /// draft with its new ordinal ("Position changed"), checked against the version it was read at.
     /// </summary>
-    public virtual async Task<(bool Success, string? ErrorMessage)> ReorderRelatedAsync(
+    protected virtual async Task<(bool Success, string? ErrorMessage)> ReorderRelatedCoreAsync(
         string relationName, Guid parentNodeId, IReadOnlyList<Guid> orderedNodeIds, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(orderedNodeIds);
@@ -172,12 +219,21 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
         return (true, null);
     }
 
+    /// <summary>Moves a child under another parent through the lifecycle gate (see <see cref="MoveRelatedCoreAsync"/>).</summary>
+    public Task<(bool Success, string? ErrorMessage)> MoveRelatedAsync(
+        string relationName, Guid childNodeId, Guid targetParentNodeId, int? position, int? expectedVersionNumber,
+        CancellationToken ct = default)
+        => _lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Move, ContentType, childNodeId),
+            c => MoveRelatedCoreAsync(relationName, childNodeId, targetParentNodeId, position, expectedVersionNumber, c),
+            reason => (false, (string?)reason), ct);
+
     /// <summary>
     /// Moves a child by saving its upsert view model with the containment pointing at the new parent (so
     /// validation, the cycle guard and the mapper all apply), then, for an ordered relation, puts it at
     /// <paramref name="position"/> among its new siblings.
     /// </summary>
-    public virtual async Task<(bool Success, string? ErrorMessage)> MoveRelatedAsync(
+    protected virtual async Task<(bool Success, string? ErrorMessage)> MoveRelatedCoreAsync(
         string relationName, Guid childNodeId, Guid targetParentNodeId, int? position, int? expectedVersionNumber,
         CancellationToken ct = default)
     {
@@ -291,39 +347,66 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
         return (historical, current.Version.VersionNumber);
     }
 
-    public virtual async Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default)
-    {
-        return AdminSaveResult.FromWrite(await Store.PublishAsync(nodeId, ct));
-    }
+    /// <summary>Publishes the item through the lifecycle gate (see <see cref="PublishCoreAsync"/>).</summary>
+    public Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default)
+        => RunGatedAsync(ContentLifecycleAction.Publish, nodeId, c => PublishCoreAsync(nodeId, c), ct);
 
-    public virtual async Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)
-    {
-        return AdminSaveResult.FromWrite(await Store.UnpublishAsync(nodeId, ct));
-    }
+    /// <summary>Puts the item's current draft live; runs inside the gate.</summary>
+    protected virtual async Task<AdminSaveResult> PublishCoreAsync(Guid nodeId, CancellationToken ct = default)
+        => AdminSaveResult.FromWrite(await Store.PublishAsync(nodeId, ct));
 
-    public virtual async Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, CancellationToken ct = default)
-    {
-        return AdminSaveResult.FromWrite(await Store.RestoreAsync(versionId, ct));
-    }
+    /// <summary>Unpublishes the item through the lifecycle gate (see <see cref="UnpublishCoreAsync"/>).</summary>
+    public Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)
+        => RunGatedAsync(ContentLifecycleAction.Unpublish, nodeId, c => UnpublishCoreAsync(nodeId, c), ct);
 
-    /// <summary>The restore, refused with the stale-version message when the current draft moved past <paramref name="expectedVersionNumber"/>.</summary>
-    public virtual async Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, int? expectedVersionNumber, CancellationToken ct = default)
+    /// <summary>Takes the item off the live site; runs inside the gate.</summary>
+    protected virtual async Task<AdminSaveResult> UnpublishCoreAsync(Guid nodeId, CancellationToken ct = default)
+        => AdminSaveResult.FromWrite(await Store.UnpublishAsync(nodeId, ct));
+
+    /// <summary>Restores a version through the lifecycle gate (see <see cref="RestoreVersionCoreAsync"/>).</summary>
+    public Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, CancellationToken ct = default)
+        => RestoreVersionAsync(versionId, null, ct);
+
+    /// <summary>
+    /// The restore through the lifecycle gate, refused with the stale-version message when the current draft moved
+    /// past <paramref name="expectedVersionNumber"/>.
+    /// </summary>
+    public async Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, int? expectedVersionNumber, CancellationToken ct = default)
     {
-        if (expectedVersionNumber.HasValue)
+        var historical = await Store.GetVersionAsync(versionId, ct);
+        return await RunGatedAsync(ContentLifecycleAction.Restore, historical?.Version.NodeId, async c =>
         {
-            var historical = await Store.GetVersionAsync(versionId, ct);
-            if (historical == null)
-                return new AdminSaveResult(false, IAdminCrudHandler.VersionNotFoundMessage);
-            var current = await Store.GetCurrentDraftAsync(historical.Version.Node.Id, ct);
-            if (current?.Version.VersionNumber != expectedVersionNumber.Value)
-                return new AdminSaveResult(false, ContentStore<TDto>.StaleVersionMessage);
-        }
-        return await RestoreVersionAsync(versionId, ct);
+            if (expectedVersionNumber.HasValue)
+            {
+                if (historical == null)
+                    return new AdminSaveResult(false, IAdminCrudHandler.VersionNotFoundMessage);
+                var current = await Store.GetCurrentDraftAsync(historical.Version.NodeId, c);
+                if (current?.Version.VersionNumber != expectedVersionNumber.Value)
+                    return new AdminSaveResult(false, ContentStore<TDto>.StaleVersionMessage);
+            }
+            return await RestoreVersionCoreAsync(versionId, c);
+        }, ct);
     }
 
-    public virtual Task<bool> DeleteVersionAsync(Guid id, CancellationToken ct = default)
-        => DeleteVersionCoreAsync(id, ct);
+    /// <summary>Makes the version the new current draft; runs inside the gate.</summary>
+    protected virtual async Task<AdminSaveResult> RestoreVersionCoreAsync(Guid versionId, CancellationToken ct = default)
+        => AdminSaveResult.FromWrite(await Store.RestoreAsync(versionId, ct));
 
-    public virtual async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionAsync(Guid id, CancellationToken ct = default)
-        => await DeleteVersionAsync(id, ct) ? (true, null) : (false, IAdminCrudHandler.VersionNotDeletedMessage);
+    /// <summary><see cref="TryDeleteVersionAsync"/>, reporting only whether the version was deleted.</summary>
+    public async Task<bool> DeleteVersionAsync(Guid id, CancellationToken ct = default)
+        => (await TryDeleteVersionAsync(id, ct)).Success;
+
+    /// <summary>Deletes one historical version through the lifecycle gate (see <see cref="TryDeleteVersionCoreAsync"/>).</summary>
+    public async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionAsync(Guid id, CancellationToken ct = default)
+    {
+        var version = await Store.GetVersionAsync(id, ct);
+        return await _lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.DeleteVersion, ContentType, version?.Version.NodeId),
+            c => TryDeleteVersionCoreAsync(id, c),
+            reason => (false, (string?)reason), ct);
+    }
+
+    /// <summary>Deletes one historical version (<see cref="VersionedModel{TDto}.DeleteVersionCoreAsync"/>); runs inside the gate.</summary>
+    protected virtual async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionCoreAsync(Guid id, CancellationToken ct = default)
+        => await DeleteVersionCoreAsync(id, ct) ? (true, null) : (false, IAdminCrudHandler.VersionNotDeletedMessage);
 }

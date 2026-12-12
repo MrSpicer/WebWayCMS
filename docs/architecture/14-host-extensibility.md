@@ -41,6 +41,7 @@ the rest of the registration; their effects are recorded in plain catalogs that 
 | `AddContentSeedFile(string path)` | registers a JSON content seed file applied at startup (admin mode only) |
 | `AddContentSeedAssembly(Assembly)` | registers an assembly whose embedded `*.contentseed.json` resources are applied at startup (admin mode only) |
 | `AddModule<TModule>()` / `AddModule(IWebWayCmsModule)` | configures a [module](#modules) once per module type |
+| `AddLifecycleGuard<TGuard>()` / `AddLifecycleHandler<THandler>()` | registers a content lifecycle guard (may refuse a content action) or handler (told after commit), scoped, once per type; see [Area 20](20-content-lifecycle.md) |
 | `Services` | escape hatch |
 
 `AddApplicationAssembly` and the three `AddModelConfiguration*` forms all register an
@@ -131,10 +132,13 @@ a store but no handler. An admin handler whose `ContentType` has no content stor
 
 ### The model contract
 
-A host model's constructor passes `(IChangeSetScope, IRelationBinder, IContentDeleteService)` to the
-`AdminCrudModel<T>` base (all three are registered by the CMS in both modes), and implements
-`DeleteSelfAsync(id)` — delete this one node — instead of `DeleteAsync`. The base's `DeleteAsync` /
-`TryDeleteAsync` route through the relation engine, which deletes the node's containment children with it.
+A host model's constructor takes one `AdminCrudServices` (registered by the CMS in both modes: the change-set
+scope, relation binder, delete service and [lifecycle gate](20-content-lifecycle.md)) and passes it to the
+`AdminCrudModel<T>` base (`: base(services)`), and implements `DeleteSelfAsync(id)` — delete this one node —
+instead of `DeleteAsync`. The base's `DeleteAsync` / `TryDeleteAsync` route through the relation engine, which
+deletes the node's containment children with it. The base's public writes (save, publish, unpublish, restore,
+delete, delete version, reorder, move) run through the lifecycle gate and are not overridable; a model changes
+one through its protected `…CoreAsync` hook (e.g. `PublishCoreAsync`).
 
 ### Admin views
 

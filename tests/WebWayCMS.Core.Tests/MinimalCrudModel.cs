@@ -14,9 +14,8 @@ namespace WebWayCMS.Core.Tests;
 /// </summary>
 internal sealed class MinimalCrudModel : AdminCrudModel<ContentBlockDTO>
 {
-    public MinimalCrudModel(IContentStore<ContentBlockDTO> store, IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder, IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+    public MinimalCrudModel(IContentStore<ContentBlockDTO> store, AdminCrudServices services)
+        : base(services)
     {
         _store = store;
     }

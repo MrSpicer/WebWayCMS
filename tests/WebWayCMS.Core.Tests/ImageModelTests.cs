@@ -10,6 +10,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Image;
+using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -31,7 +32,7 @@ public class ImageModelTests
         _changeSetScope = Substitute.For<IChangeSetScope>();
         _library = Substitute.For<IMediaLibrary>();
         _mapper = TestSupport.CreateMapper();
-        _model = new ImageModel(_store, _mapper, _library, TestSupport.PassThroughTransaction(), _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
+        _model = new ImageModel(_store, _mapper, _library, TestSupport.PassThroughTransaction(), new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
     }
 
     private static ImageDTO Dto(Guid? nodeId = null, int version = 0, string title = "T") => new()
@@ -66,10 +67,10 @@ public class ImageModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ImageModel(null!, _mapper, _library, TestSupport.PassThroughTransaction(), _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new ImageModel(_store, null!, _library, TestSupport.PassThroughTransaction(), _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new ImageModel(_store, _mapper, null!, TestSupport.PassThroughTransaction(), _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new ImageModel(_store, _mapper, _library, null!, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(null!, _mapper, _library, TestSupport.PassThroughTransaction(), new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(_store, null!, _library, TestSupport.PassThroughTransaction(), new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(_store, _mapper, null!, TestSupport.PassThroughTransaction(), new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(_store, _mapper, _library, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
         });
     }
 

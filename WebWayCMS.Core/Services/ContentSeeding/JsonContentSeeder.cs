@@ -13,6 +13,7 @@ using WebWayCMS.Content;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Models.Page;
 using WebWayCMS.Models.PageLayout;
@@ -125,6 +126,8 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
 
     public async Task SeedAsync(CancellationToken ct = default)
     {
+        // Seeded content is the CMS's own write: every save and publish passes the lifecycle gate as the system.
+        using var system = SystemActorScope.Begin();
         if (!_options.Enabled)
         {
             _logger.Information("Skipping JSON content seeding because ContentSeed:Enabled is false.");

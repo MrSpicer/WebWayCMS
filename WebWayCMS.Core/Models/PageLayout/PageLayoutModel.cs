@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.PageHistory;
@@ -47,10 +48,8 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
         IPageHistoryService pageHistory,
         ISiteService sites,
         ISiteContext siteContext,
-        IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder,
-        IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+        AdminCrudServices services)
+        : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
@@ -108,7 +107,7 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
     }
 
     /// <summary>A restored layout version is a change to the layout's set, so it is recorded in page history.</summary>
-    public override async Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, CancellationToken ct = default)
+    protected override async Task<AdminSaveResult> RestoreVersionCoreAsync(Guid versionId, CancellationToken ct = default)
     {
         using var _ = ChangeSetScope.Begin(ChangeSetKind.Restore, null, null);
         var result = await _store.RestoreAsync(versionId, ct);
@@ -120,13 +119,19 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
         return new AdminSaveResult(true);
     }
 
-    public override async Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default)
+    protected override async Task<AdminSaveResult> PublishCoreAsync(Guid nodeId, CancellationToken ct = default)
     {
         var (success, error) = await PublishLayoutAsync(nodeId, ct);
         return new AdminSaveResult(success, error);
     }
 
-    public async Task<(bool Success, string? ErrorMessage)> PublishLayoutAsync(Guid nodeId, CancellationToken ct = default)
+    public Task<(bool Success, string? ErrorMessage)> PublishLayoutAsync(Guid nodeId, CancellationToken ct = default)
+        => Lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Publish, ContentType, nodeId),
+            c => PublishLayoutCoreAsync(nodeId, c),
+            reason => (false, (string?)reason), ct);
+
+    private async Task<(bool Success, string? ErrorMessage)> PublishLayoutCoreAsync(Guid nodeId, CancellationToken ct)
     {
         using var _ = ChangeSetScope.Begin(ChangeSetKind.Publish, nodeId, null);
 
@@ -141,7 +146,13 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
             : (false, "Layout published; some zone changes failed: " + string.Join(" ", zones.Errors));
     }
 
-    public async Task<PageZonePublishResult> PublishZoneItemsAsync(Guid layoutNodeId, IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
+    public Task<PageZonePublishResult> PublishZoneItemsAsync(Guid layoutNodeId, IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
+        => Lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Publish, ContentType, layoutNodeId),
+            c => PublishZoneItemsCoreAsync(layoutNodeId, itemNodeIds, c),
+            reason => new PageZonePublishResult([], [reason]), ct);
+
+    private async Task<PageZonePublishResult> PublishZoneItemsCoreAsync(Guid layoutNodeId, IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct)
     {
         using var _ = ChangeSetScope.Begin(ChangeSetKind.Publish, layoutNodeId, null);
 
@@ -151,7 +162,7 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
     }
 
     /// <summary>A layout version a page-history entry captured cannot be deleted while that entry exists.</summary>
-    public override async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionAsync(Guid id, CancellationToken ct = default)
+    protected override async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionCoreAsync(Guid id, CancellationToken ct = default)
     {
         var entries = await _pageHistory.GetSnapshotsReferencingVersionAsync(id, ct);
         if (entries.Count > 0)
@@ -162,19 +173,16 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
             : (false, IAdminCrudHandler.VersionNotDeletedMessage);
     }
 
-    public override async Task<bool> DeleteVersionAsync(Guid id, CancellationToken ct = default)
-        => (await TryDeleteVersionAsync(id, ct)).Success;
-
     /// <summary>
     /// Refuses a layout a site uses as its default; otherwise deletes through the relation engine (a page that picks
     /// the layout blocks the delete, its zones go with it).
     /// </summary>
-    public override async Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteAsync(Guid id, CancellationToken ct = default)
+    protected override async Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteCoreAsync(Guid id, CancellationToken ct = default)
     {
         if ((await _sites.GetSitesUsingDefaultPageLayoutAsync(id, ct)).Count > 0)
             return (false, SiteDefaultDeleteMessage, 0);
 
-        return await base.TryDeleteAsync(id, ct);
+        return await base.TryDeleteCoreAsync(id, ct);
     }
 
     /// <summary>Deletes this layout and its zones (with their items).</summary>

@@ -33,10 +33,8 @@ public sealed class ContentTypeRegistrationModel : AdminCrudModel<ContentTypeReg
     public ContentTypeRegistrationModel(
         IContentStore<ContentTypeRegistrationDTO> store,
         IContentTypeRegistry contentTypes,
-        IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder,
-        IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+        AdminCrudServices services)
+        : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _contentTypes = contentTypes ?? throw new ArgumentNullException(nameof(contentTypes));
@@ -110,7 +108,7 @@ public sealed class ContentTypeRegistrationModel : AdminCrudModel<ContentTypeReg
         return await SaveDraftAsync(dto, vm, "Save failed.", ct);
     }
 
-    public override Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteAsync(Guid id, CancellationToken ct = default)
+    protected override Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteCoreAsync(Guid id, CancellationToken ct = default)
         => Task.FromResult<(bool, string?, int)>((false, DeleteRefusedMessage, 0));
 
     protected override Task<bool> DeleteSelfAsync(Guid id, CancellationToken ct = default)

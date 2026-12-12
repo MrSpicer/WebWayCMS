@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Lifecycle;
 
 namespace WebWayCMS.Data.Services;
 
@@ -16,6 +17,7 @@ public sealed class PageHistoryService : IPageHistoryService
     private readonly IChangeSetScope _changeSetScope;
     private readonly ICmsTransaction _transaction;
     private readonly IContentStore<PageLayoutDTO>? _layoutStore;
+    private readonly IContentLifecycle _lifecycle;
 
     /// <param name="layoutStore">The page layout store, for sets whose root is a page layout; null: pages only.</param>
     public PageHistoryService(
@@ -26,7 +28,8 @@ public sealed class PageHistoryService : IPageHistoryService
         IPageHistoryRecorder recorder,
         IChangeSetScope changeSetScope,
         ICmsTransaction transaction,
-        IContentStore<PageLayoutDTO>? layoutStore = null)
+        IContentStore<PageLayoutDTO>? layoutStore = null,
+        IContentLifecycle? lifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
@@ -36,6 +39,7 @@ public sealed class PageHistoryService : IPageHistoryService
         _changeSetScope = changeSetScope ?? throw new ArgumentNullException(nameof(changeSetScope));
         _transaction = transaction ?? throw new ArgumentNullException(nameof(transaction));
         _layoutStore = layoutStore;
+        _lifecycle = lifecycle ?? PassThroughContentLifecycle.Instance;
     }
 
     // ─── recording ────────────────────────────────────────────────────────────
@@ -239,6 +243,15 @@ public sealed class PageHistoryService : IPageHistoryService
         if (snapshot == null)
             return (false, IPageHistoryService.NotFoundMessage);
 
+        return await _lifecycle.RunAsync(
+            await RootOperationAsync(ContentLifecycleAction.Revert, snapshot.PageNodeId, ct),
+            c => RevertCoreAsync(snapshot, expectedStateToken, restorableMetadata, c),
+            reason => (false, (string?)reason), ct);
+    }
+
+    private async Task<(bool Success, string? ErrorMessage)> RevertCoreAsync(
+        PageSetSnapshot snapshot, string expectedStateToken, RestorableMetadata restorableMetadata, CancellationToken ct)
+    {
         var current = await GetCurrentStateAsync(snapshot.PageNodeId, ct);
         if (current == null)
             return (false, IPageHistoryService.NotFoundMessage);
@@ -255,6 +268,22 @@ public sealed class PageHistoryService : IPageHistoryService
     }
 
     public async Task<(bool Success, string? ErrorMessage)> DiscardUnpublishedChangesAsync(Guid pageNodeId, CancellationToken ct = default)
+        => await _lifecycle.RunAsync(
+            await RootOperationAsync(ContentLifecycleAction.Discard, pageNodeId, ct),
+            c => DiscardUnpublishedChangesCoreAsync(pageNodeId, c),
+            reason => (false, (string?)reason), ct);
+
+    /// <summary>A revert or discard of the set rooted at <paramref name="rootNodeId"/>, under the root's content type.</summary>
+    private async Task<ContentOperation> RootOperationAsync(ContentLifecycleAction action, Guid rootNodeId, CancellationToken ct)
+    {
+        var typeKey = await _context.Set<ContentNode>()
+            .Where(n => n.Id == rootNodeId)
+            .Select(n => n.ContentTypeKey)
+            .FirstOrDefaultAsync(ct);
+        return new ContentOperation(action, typeKey ?? string.Empty, rootNodeId);
+    }
+
+    private async Task<(bool Success, string? ErrorMessage)> DiscardUnpublishedChangesCoreAsync(Guid pageNodeId, CancellationToken ct)
     {
         var live = await _tree.GetRootPublishedAsync(pageNodeId, ct);
         if (live == null)

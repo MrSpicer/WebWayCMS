@@ -11,6 +11,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.Content;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Forms;
+using WebWayCMS.Data.Services.Lifecycle;
 
 namespace WebWayCMS.Mcp;
 
@@ -60,20 +61,22 @@ internal static class McpToolHelpers
     }
 
     /// <summary>
-    /// Refuses the call unless the caller holds one of the handler's <see cref="IAdminCrudHandler.WriteRoles"/>
-    /// (the rule <c>AdminContentController</c> applies, via <see cref="RoleAccess"/>).
+    /// Refuses the call unless the content lifecycle guards allow the caller <paramref name="action"/> on the
+    /// handler's type (the rule <c>AdminContentController</c> applies). Without a gate (unit tests) the handler's
+    /// role rule (<see cref="RoleLifecycleGuard.RolesFor"/>) is applied to the caller directly.
     /// </summary>
-    public static void RequireWrite(IAdminCrudHandler handler, IMcpCaller caller)
+    public static async Task RequireAsync(
+        IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, IMcpCaller caller,
+        IContentLifecycle? lifecycle, CancellationToken ct = default)
     {
-        if (!RoleAccess.Allows(handler.WriteRoles, caller.User))
-            throw new McpException($"You do not have permission to change '{handler.ContentType}' content.");
-    }
-
-    /// <summary>Refuses the call unless the caller holds one of the handler's <see cref="IAdminCrudHandler.PublishRoles"/>.</summary>
-    public static void RequirePublish(IAdminCrudHandler handler, IMcpCaller caller)
-    {
-        if (!RoleAccess.Allows(handler.PublishRoles, caller.User))
-            throw new McpException($"You do not have permission to publish '{handler.ContentType}' content.");
+        var publishing = action is ContentLifecycleAction.Publish or ContentLifecycleAction.Unpublish;
+        var allowed = lifecycle != null
+            ? (await lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct)).Allowed
+            : RoleAccess.Allows(RoleLifecycleGuard.RolesFor(handler, action), caller.User);
+        if (!allowed)
+            throw new McpException(publishing
+                ? $"You do not have permission to publish '{handler.ContentType}' content."
+                : $"You do not have permission to change '{handler.ContentType}' content.");
     }
 
     /// <summary>Refuses the call unless the caller is an Admin (tools whose admin screen is Admin-only).</summary>

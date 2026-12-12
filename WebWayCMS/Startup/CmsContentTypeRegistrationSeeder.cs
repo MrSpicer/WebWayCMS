@@ -9,6 +9,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Registrations;
 
@@ -32,7 +33,9 @@ internal static class CmsContentTypeRegistrationSeeder
             services => new VersionedRegistrationSyncTarget<ContentTypeRegistrationDTO>(
                 services.GetRequiredService<CmsDbContext>(),
                 services.GetRequiredService<IContentStore<ContentTypeRegistrationDTO>>(),
-                r => r.ContentTypeKey),
+                r => r.ContentTypeKey,
+                services.GetService<IContentLifecycle>(),
+                Models.ContentTypeRegistration.ContentTypeRegistrationModel.ContentTypeKey),
             (services, _) => Declared(
                 services.GetRequiredService<IContentTypeRegistry>(),
                 services.GetService<IAdminHandlerRegistry>()),

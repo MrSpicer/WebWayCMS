@@ -50,7 +50,7 @@
   `IEntityTypeConfiguration<T>` — + the registration seeders + MVC parts), `AddModelConfiguration`/`ConfigureModel`,
   `AddContentType<T>(key, displayName?, pluralDisplayName?)` (registers `IContentStore<T>` and the type's
   `ContentTypeDescriptor`, see Content Type Registry), `AddMappingProfile(Profile)`, `AddMigrationsContext<TContext>(historyTable)`,
-  `AddModule<T>()`/`AddModule(module)`.
+  `AddModule<T>()`/`AddModule(module)`, `AddLifecycleGuard<T>()`/`AddLifecycleHandler<T>()` (see Content Lifecycle Gate).
 - **Self-registering modules:** a package implements `IWebWayCmsModule.Configure(IWebWayCmsBuilder)` and declares
   `[assembly: WebWayCmsModule(typeof(MyModule))]`; `CmsModuleDiscovery` (umbrella `Startup/`) finds it in
   `AddWebWayCmsRendering` (so every configured `Add*` overload) **before** the host's callback (host registrations
@@ -68,8 +68,10 @@
 - A host content type relates to other content with **one attribute** (`[ContentRelation("<targetKey>")]`
   on a `Guid`/`Guid?`/`IEnumerable<Guid>` upsert view-model property; see Content Relations below): no FK
   column, no `HasOne<ContentNode>()`, nothing in the host migration. Every `AdminCrudModel<T>` constructor
-  passes `(IChangeSetScope, IRelationBinder, IContentDeleteService)` to the base, and implements
-  `DeleteSelfAsync` (its own node only) instead of `DeleteAsync` (the base's, through the relation engine).
+  takes one `AdminCrudServices` (change-set scope, relation binder, delete service, lifecycle gate) and passes it
+  to the base (`: base(services)`), and implements `DeleteSelfAsync` (its own node only) instead of `DeleteAsync`
+  (the base's, through the relation engine). The base's public writes are gated and not overridable; customize
+  one through its protected `…CoreAsync` hook (`PublishCoreAsync`, `RestoreVersionCoreAsync`, `TryDeleteCoreAsync`, …).
 - A host `AdminCrudModel<T>` registered as `IAdminCrudHandler` is served by `AdminContentController`
   and MCP-visible for free. Two handlers sharing a `ContentType` key throw at first registry resolution.
 - **Containment is the parent–child mechanism.** A containment shows on the parent's edit screen as a **children panel**
@@ -415,6 +417,38 @@
   `data-version`; `content-zone-edit.js`/`content-zone-drag.js` read it via `czItemVersion` and send it as
   `expectedVersionNumber` on the config save, the metadata save and the move.
  - See [docs/architecture/01-data-tier.md](docs/architecture/01-data-tier.md).
+
+## Content Lifecycle Gate
+
+- **Every content change passes one gate**, `IContentLifecycle` (Data `Services/Lifecycle`, scoped, both modes):
+  `RunAsync(ContentOperation(Action, ContentTypeKey, NodeId?, RootNodeId?), work, denied)` asks every
+  `IContentLifecycleGuard` first (first `Deny(reason)` wins → `denied(reason)`, work not run), then, **after the
+  outermost commit**, hands one `ContentLifecycleEvent` (request + the `ContentChange`s committed) to every
+  `IContentLifecycleHandler` on a fresh scope (a throwing handler is logged, never fails the write; nothing persisted).
+  Actions: `Save` (create/edit, zone item add/update/remove), `Publish`, `Unpublish`, `Restore`, `Delete`,
+  `DeleteVersion`, `Move`, `Reorder` (children's type, `NodeId` = the parent), `Revert`, `Discard`. **`InReview`/
+  `Approved` have no actions** (inert until granular permissions).
+- **Checked once per user action:** a `RunAsync` inside an active run (AsyncLocal) joins it, so a page publish's
+  zone/route cascade is covered by the page's check and its writes join its event. `AuthorizeAsync` asks without
+  running: `AdminContentController` (403; "Save and Publish" keeps the draft) and MCP `McpToolHelpers.RequireAsync`
+  use it, so a guard's decision is the one rule (no gate, i.e. unit tests: `RoleLifecycleGuard.RolesFor` directly).
+- **Gated entry points:** `AdminCrudModel` public writes (non-virtual; hooks `…CoreAsync`), `PageModel`
+  `PublishPageAsync`/`UnpublishPageAsync`/`PublishZoneItemsAsync`, `PageLayoutModel` `PublishLayoutAsync`/
+  `PublishZoneItemsAsync`, every `ContentZoneService` write (`RootNodeId` = owning page/layout),
+  `PageHistoryService` revert/discard, the registration syncs' inserts. A new write entry point wraps itself in
+  `Lifecycle.RunAsync` (or `RunGatedAsync` in a model).
+- **Changes come from the store:** `ContentStore<T>` reports each successful write to `IContentChangeRecorder` (the
+  scope's `ContentLifecycle`); in a transaction it waits for `ContentLifecycleTransactionInterceptor` (commit →
+  counts, rollback/failure → dropped). A write committed **outside any run** is dispatched with `IsGated: false`
+  and logged once per type + kind: "Content write outside the lifecycle gate: …" (check `list_logs` after
+  adding an entry point).
+- **Actors:** `HttpContentActorContext` (request user, cookie or MCP token); `ContentActor.System` inside
+  `IContentActorContext.UseSystem()` / `SystemActorScope` — the JSON seeder, registration sync inserts and zone
+  auto-creation run as the system **through** guards and events. The shipped guard `RoleLifecycleGuard` (admin mode)
+  allows the system and applies the handler's roles (`PublishRoles` for publish/unpublish, Admin for revert/discard,
+  `WriteRoles` otherwise, Admin only for a type with no handler, e.g. zone items).
+- Services built without the gate fall back to `PassThroughContentLifecycle.Instance` (tests, design time).
+- See [docs/architecture/20-content-lifecycle.md](docs/architecture/20-content-lifecycle.md).
 
 ## Page Layouts
 

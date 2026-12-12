@@ -9,6 +9,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -49,7 +50,7 @@ public class HostRelationFixtureTests
         var registry = new HandlerRegistryStub([TopicHandler()]);
         var sp = new ServiceCollection().AddSingleton<IAdminHandlerRegistry>(registry).BuildServiceProvider();
         var deletes = new ContentDeleteService(relations, transaction, Substitute.For<IChangeSetScope>(), sp);
-        var faqs = new FixtureFaqModel(store, mapper, Substitute.For<IChangeSetScope>(), new RelationBinder(relations), deletes);
+        var faqs = new FixtureFaqModel(store, mapper, new AdminCrudServices(Substitute.For<IChangeSetScope>(), new RelationBinder(relations), deletes));
         registry.Add(faqs);
         var topicDeleted = false;
 

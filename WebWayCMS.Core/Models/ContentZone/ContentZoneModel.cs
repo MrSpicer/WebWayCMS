@@ -9,6 +9,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.Shared;
@@ -51,10 +52,8 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
         IRouteRegistrationService routeRegistration,
         IPageHistoryService pageHistory,
         IWidgetSlotDiscovery slotDiscovery,
-        IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder,
-        IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+        AdminCrudServices services)
+        : base(services)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _slotDiscovery = slotDiscovery ?? throw new ArgumentNullException(nameof(slotDiscovery));
@@ -223,7 +222,11 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
 
     public async Task<bool> DeleteItemVersionAsync(Guid versionId, CancellationToken ct = default)
     {
-        return await _itemStore.DeleteVersionAsync(versionId, ct);
+        var version = await _itemStore.GetVersionAsync(versionId, ct);
+        return await Lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.DeleteVersion, ContentRelationRegistry.ContentZoneItemContentType, version?.Version.NodeId),
+            c => _itemStore.DeleteVersionAsync(versionId, c),
+            _ => false, ct);
     }
 
     protected override async Task<bool> DeleteSelfAsync(Guid nodeId, CancellationToken ct = default)

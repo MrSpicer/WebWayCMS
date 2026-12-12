@@ -11,6 +11,7 @@ using WebWayCMS.Mapping;
 using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests.PageLayouts;
 
@@ -45,7 +46,7 @@ public class PageLayoutModelTests
     }
 
     private PageLayoutModel NewModel()
-        => new(_store, _mapper, _zones, _history, _sites, _siteContext, _scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
+        => new(_store, _mapper, _zones, _history, _sites, _siteContext, new AdminCrudServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
     private static PageLayoutDTO Layout(string title, string viewName = "_Layout", Guid? nodeId = null)
     {
@@ -65,12 +66,12 @@ public class PageLayoutModelTests
         var deletes = TestSupport.PassThroughDeletes();
         Assert.Multiple(() =>
         {
-            Assert.That(() => new PageLayoutModel(null!, _mapper, _zones, _history, _sites, _siteContext, _scope, binder, deletes), Throws.ArgumentNullException);
-            Assert.That(() => new PageLayoutModel(_store, null!, _zones, _history, _sites, _siteContext, _scope, binder, deletes), Throws.ArgumentNullException);
-            Assert.That(() => new PageLayoutModel(_store, _mapper, null!, _history, _sites, _siteContext, _scope, binder, deletes), Throws.ArgumentNullException);
-            Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, null!, _sites, _siteContext, _scope, binder, deletes), Throws.ArgumentNullException);
-            Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, _history, null!, _siteContext, _scope, binder, deletes), Throws.ArgumentNullException);
-            Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, _history, _sites, null!, _scope, binder, deletes), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutModel(null!, _mapper, _zones, _history, _sites, _siteContext, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutModel(_store, null!, _zones, _history, _sites, _siteContext, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutModel(_store, _mapper, null!, _history, _sites, _siteContext, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, null!, _sites, _siteContext, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, _history, null!, _siteContext, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, _history, _sites, null!, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
         });
     }
 

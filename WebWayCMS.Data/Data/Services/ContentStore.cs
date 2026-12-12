@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Lifecycle;
 
 namespace WebWayCMS.Data.Services;
 
@@ -30,6 +31,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private readonly string _contentTypeKey;
     private readonly ContainmentVisibility _visibility;
     private readonly IContentReadCache? _readCache;
+    private readonly IContentChangeRecorder? _recorder;
 
     /// <param name="visibility">
     /// The request's shared containment filter; when omitted the store uses its own (same rule, its own memo).
@@ -38,6 +40,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     /// Caches the published-mode reads (see <see cref="PublishedCachedAsync{TValue}"/>); null when caching
     /// is disabled.
     /// </param>
+    /// <param name="recorder">
+    /// Told about every successful write (the content lifecycle gate); null records nothing.
+    /// </param>
     public ContentStore(
         CmsDbContext context,
         IContentReadContext readContext,
@@ -45,7 +50,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         IContentUserContext userContext,
         string contentTypeKey,
         ContainmentVisibility? visibility = null,
-        IContentReadCache? readCache = null)
+        IContentReadCache? readCache = null,
+        IContentChangeRecorder? recorder = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _readContext = readContext ?? throw new ArgumentNullException(nameof(readContext));
@@ -54,6 +60,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         _contentTypeKey = contentTypeKey ?? throw new ArgumentNullException(nameof(contentTypeKey));
         _visibility = visibility ?? new ContainmentVisibility(context, readContext);
         _readCache = readCache;
+        _recorder = recorder;
 
         _set = _context.Set<T>();
         _versions = _context.Set<ContentVersion>();
@@ -212,10 +219,12 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         var nodeId = entity.Version.Node?.Id ?? Guid.Empty;
         using var _ = EnsureScope(ChangeSetKind.Save, nodeId == Guid.Empty ? null : nodeId);
 
-        if (nodeId == Guid.Empty)
-            return await CreateDraftAsync(entity, ct);
-
-        return await EditDraftAsync(entity, nodeId, expectedVersionNumber, ct);
+        var result = nodeId == Guid.Empty
+            ? await CreateDraftAsync(entity, ct)
+            : await EditDraftAsync(entity, nodeId, expectedVersionNumber, ct);
+        if (result.Success)
+            await RecordAsync(result.NodeId, result.VersionId, nodeId == Guid.Empty ? ContentChangeKind.Created : ContentChangeKind.Edited, ct);
+        return result;
     }
 
     public async Task<ContentWriteResult> PublishAsync(Guid nodeId, CancellationToken ct = default)
@@ -276,6 +285,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             return new ContentWriteResult(false, StaleVersionMessage);
         }
 
+        await RecordAsync(nodeId, currentDraft.Id, ContentChangeKind.Published, ct);
+
         // Report the version this publish archived (at most one Published per variant), so a caller
         // whose follow-up step fails can hand it to RevertPublishAsync.
         return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId,
@@ -300,6 +311,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             foreach (var v in published)
                 v.State = ContentVersionState.Archived;
             await SaveChangesAsync(ct);
+            if (published.Count > 0)
+                await RecordAsync(nodeId, currentDraft.Id, ContentChangeKind.Unpublished, ct);
             return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
         }
 
@@ -308,6 +321,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             currentDraft.State = ContentVersionState.Draft;
             currentDraft.ChangeSetId = _changeSetScope.Current;
             await SaveChangesAsync(ct);
+            await RecordAsync(nodeId, currentDraft.Id, ContentChangeKind.Unpublished, ct);
             return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
         }
 
@@ -370,6 +384,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             return new ContentWriteResult(false, StaleVersionMessage);
         }
 
+        await RecordAsync(nodeId, published.Id, ContentChangeKind.PublishReverted, ct);
         return new ContentWriteResult(true, VersionId: displaced?.Id ?? published.Id);
     }
 
@@ -447,6 +462,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             throw;
         }
 
+        await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.Restored, ct);
         return new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId);
     }
 
@@ -462,6 +478,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         {
             node.IsDeleted = true;
             await SaveChangesAsync(ct);
+            await RecordAsync(nodeId, Guid.Empty, ContentChangeKind.Deleted, ct);
             return true;
         }
 
@@ -487,6 +504,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             _context.ChangeTracker.Clear();
             return false;
         }
+        await RecordAsync(nodeId, Guid.Empty, ContentChangeKind.Deleted, ct);
         return true;
     }
 
@@ -537,6 +555,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             _context.ChangeTracker.Clear();
             return false;
         }
+        await RecordAsync(entity.Version.NodeId, versionId, ContentChangeKind.VersionDeleted, ct);
         return true;
     }
 
@@ -552,9 +571,10 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (await _nodes.IgnoreQueryFilters(CmsQueryFilters.SiteOnly).AnyAsync(n => n.Id == nodeId, ct))
             return new ContentWriteResult(false, AlreadyExistsMessage);
 
+        ContentWriteResult created;
         try
         {
-            return await CreateDraftAsync(entity, ct, nodeId);
+            created = await CreateDraftAsync(entity, ct, nodeId);
         }
         // A concurrent create of the same node: Postgres reports the primary key (DbUpdateException); the
         // InMemory provider throws from its store or the change tracker instead.
@@ -566,6 +586,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
                 _context.Entry(entity.Version.Node).State = EntityState.Detached;
             return new ContentWriteResult(false, AlreadyExistsMessage);
         }
+
+        await RecordAsync(nodeId, created.VersionId, ContentChangeKind.Created, ct);
+        return created;
     }
 
     private async Task<ContentWriteResult> CreateDraftAsync(T entity, CancellationToken ct, Guid? nodeId = null)
@@ -724,6 +747,11 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         => await _set.DefaultVariant()
                .Where(e => e.Version.NodeId == nodeId)
                .MaxAsync(e => (int?)e.Version.VersionNumber, ct) ?? 0;
+
+    /// <summary>Reports one successful write to the lifecycle gate, under the change set open now.</summary>
+    private Task RecordAsync(Guid nodeId, Guid versionId, ContentChangeKind kind, CancellationToken ct)
+        => _recorder?.RecordAsync(new ContentChange(nodeId, _contentTypeKey, versionId, _changeSetScope.Current, kind), ct)
+           ?? Task.CompletedTask;
 
     private IDisposable? EnsureScope(ChangeSetKind kind, Guid? rootNodeId)
         => _changeSetScope.Current == Guid.Empty

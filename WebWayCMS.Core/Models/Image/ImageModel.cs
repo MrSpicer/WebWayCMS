@@ -27,8 +27,8 @@ public sealed class ImageModel : AdminCrudModel<ImageDTO>, IImageModel
     public override string UpsertViewPath => "~/Views/AdminImage/ImageUpsert.cshtml";
 
     public ImageModel(IContentStore<ImageDTO> store, IMapper mapper, IMediaLibrary mediaLibrary, ICmsTransaction transaction,
-        IChangeSetScope changeSetScope, IRelationBinder relationBinder, IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+        AdminCrudServices services)
+        : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));

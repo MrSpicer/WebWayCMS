@@ -89,8 +89,7 @@ public class ContentZoneConfigRelationTests
         });
 
         _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery,
-            _routeService, _routeRegistration, _pageHistory, _slotDiscovery, _changeSetScope, _binder,
-            TestSupport.PassThroughDeletes());
+            _routeService, _routeRegistration, _pageHistory, _slotDiscovery, new AdminCrudServices(_changeSetScope, _binder, TestSupport.PassThroughDeletes()));
     }
 
     private static ContentZoneItemDTO Item(Guid nodeId, string json, Guid? imageId = null)

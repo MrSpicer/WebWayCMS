@@ -176,6 +176,9 @@ Anonymous public output caching and a Published-mode data read cache (both per-p
 ### [Area 19: Sites](19-sites.md)
 Every content node and CMS route row belongs to a site (`Sites`, with host names in `SiteHostnames`). A named EF query filter scopes every content and route read to the current site, and new rows are stamped with it. One default site today, created at boot in both modes from a content seed `site` block or generated. These are the pieces full multi-site will build on.
 
+### [Area 20: Content Lifecycle Gate](20-content-lifecycle.md)
+Every content change runs through one gate (`IContentLifecycle`): registered guards may refuse it first (the shipped `RoleLifecycleGuard` is the admin role rule), and registered handlers get one event per action after the outermost commit. The CMS's own writes (seeder, registration sync, zone creation) run as the system actor; a write that skips the gate is logged. The seam for permissions, workflow, webhooks, audit and search.
+
 ---
 
 ## Dependency Direction Guide
@@ -197,8 +200,8 @@ Reading order for newcomers:
 
 Dependencies only flow downward in this list. A layer only references layers beneath it.
 
-Areas 11–19 (Deployment Modes, MCP Server, Security, Host Extensibility, JSON Content Seeding,
-Media and Images, Content Relations, Caching, Sites) are cross-cutting rather than layered — read them when
+Areas 11–20 (Deployment Modes, MCP Server, Security, Host Extensibility, JSON Content Seeding,
+Media and Images, Content Relations, Caching, Sites, Content Lifecycle Gate) are cross-cutting rather than layered — read them when
 you need them, in any order.
 
 ---

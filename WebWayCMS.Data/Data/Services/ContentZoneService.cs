@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Lifecycle;
 
 namespace WebWayCMS.Data.Services;
 
@@ -33,6 +34,13 @@ public sealed class ContentZoneService : IContentZoneService
     private readonly IContentReadCache? _readCache;
     // Built over the same scoped context (not injected): every zone write path shares its transaction semantics.
     private readonly ICmsTransaction _transaction;
+    private readonly IContentLifecycle _lifecycle;
+
+    /// <summary>The content type key of zone items (the lifecycle gate's key for item writes).</summary>
+    internal const string ItemTypeKey = "contentzoneitems";
+
+    /// <summary>The content type key of zones.</summary>
+    internal const string ZoneTypeKey = "contentzones";
 
     /// <summary>The change note of a widget renumbered because another widget moved past it.</summary>
     internal const string SiblingNote = "Position changed (moved by another widget)";
@@ -40,6 +48,9 @@ public sealed class ContentZoneService : IContentZoneService
     /// <param name="readCache">
     /// Caches the published-mode zone/item reads (see <see cref="PublishedCachedAsync{TValue}"/>); null when
     /// caching is disabled.
+    /// </param>
+    /// <param name="lifecycle">
+    /// The content lifecycle gate every public write runs through; null (unit tests) runs them ungated.
     /// </param>
     public ContentZoneService(
         CmsDbContext context,
@@ -50,7 +61,8 @@ public sealed class ContentZoneService : IContentZoneService
         ICMSRouteService routeService,
         PageZoneTree tree,
         IPageHistoryRecorder recorder,
-        IContentReadCache? readCache = null)
+        IContentReadCache? readCache = null,
+        IContentLifecycle? lifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _zoneStore = zoneStore ?? throw new ArgumentNullException(nameof(zoneStore));
@@ -62,6 +74,7 @@ public sealed class ContentZoneService : IContentZoneService
         _recorder = recorder ?? throw new ArgumentNullException(nameof(recorder));
         _readCache = readCache;
         _transaction = new CmsTransaction(_context);
+        _lifecycle = lifecycle ?? PassThroughContentLifecycle.Instance;
     }
 
     // ─── item resolution ──────────────────────────────────────────────────────
@@ -278,6 +291,26 @@ public sealed class ContentZoneService : IContentZoneService
     public async Task<Guid?> GetParentPageNodeForZoneAsync(Guid zoneNodeId, CancellationToken ct = default)
         => (await _tree.WalkUpAsync(zoneNodeId, ct)).PageNodeId;
 
+    // ─── lifecycle gate ───────────────────────────────────────────────────────
+
+    /// <summary>An item action, with the page or page layout whose tree holds the item (when it is in one).</summary>
+    private async Task<ContentOperation> ItemOperationAsync(ContentLifecycleAction action, Guid itemNodeId, CancellationToken ct)
+    {
+        var item = await _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
+        var root = item == null ? null : await GetParentPageNodeForZoneAsync(item.ContentZoneNodeId, ct);
+        return new ContentOperation(action, ItemTypeKey, itemNodeId, root);
+    }
+
+    /// <summary>An action on a page or page layout (the root of a zone tree), under its own content type.</summary>
+    private async Task<ContentOperation> RootOperationAsync(ContentLifecycleAction action, Guid rootNodeId, CancellationToken ct)
+    {
+        var typeKey = await _context.Set<ContentNode>()
+            .Where(n => n.Id == rootNodeId)
+            .Select(n => n.ContentTypeKey)
+            .FirstOrDefaultAsync(ct);
+        return new ContentOperation(action, typeKey ?? string.Empty, rootNodeId);
+    }
+
     // ─── page history ─────────────────────────────────────────────────────────
 
     /// <summary>
@@ -315,6 +348,15 @@ public sealed class ContentZoneService : IContentZoneService
     public async Task<ContentZoneItemDTO> AddItemAsync(Guid zoneNodeId, ContentZoneItemDTO item, CancellationToken ct = default)
     {
         if (item == null) throw new ArgumentNullException(nameof(item));
+
+        return await _lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Save, ItemTypeKey, null, await GetParentPageNodeForZoneAsync(zoneNodeId, ct)),
+            c => AddItemCoreAsync(zoneNodeId, item, c),
+            reason => throw new InvalidOperationException(reason), ct);
+    }
+
+    private async Task<ContentZoneItemDTO> AddItemCoreAsync(Guid zoneNodeId, ContentZoneItemDTO item, CancellationToken ct)
+    {
 
         var zone = await _zoneStore.GetCurrentDraftAsync(zoneNodeId, ct)
             ?? throw new InvalidOperationException($"Content zone with ID {zoneNodeId} not found.");
@@ -431,6 +473,16 @@ public sealed class ContentZoneService : IContentZoneService
         if (nodeId == Guid.Empty)
             return false;
 
+        return await _lifecycle.RunAsync(
+            await ItemOperationAsync(ContentLifecycleAction.Save, nodeId, ct),
+            c => UpdateItemGatedAsync(item, nodeId, expectedVersionNumber, remap, c),
+            _ => false, ct);
+    }
+
+    private async Task<bool> UpdateItemGatedAsync(
+        ContentZoneItemDTO item, Guid nodeId, int? expectedVersionNumber, SlotRemapPlan? remap, CancellationToken ct)
+    {
+
         var existing = await _itemStore.GetCurrentDraftAsync(nodeId, ct);
         if (existing == null)
             return false;
@@ -536,6 +588,12 @@ public sealed class ContentZoneService : IContentZoneService
     }
 
     public async Task<bool> RemoveItemAsync(Guid itemNodeId, CancellationToken ct = default)
+        => await _lifecycle.RunAsync(
+            await ItemOperationAsync(ContentLifecycleAction.Save, itemNodeId, ct),
+            c => RemoveItemCoreAsync(itemNodeId, c),
+            _ => false, ct);
+
+    private async Task<bool> RemoveItemCoreAsync(Guid itemNodeId, CancellationToken ct)
     {
         // Removal is never a delete: the item gets an inactive version, so its history stays and a restore
         // or a revert can bring it back. The item stays live until its page or page layout is published.
@@ -560,6 +618,12 @@ public sealed class ContentZoneService : IContentZoneService
     }
 
     public async Task<bool> ReorderItemsAsync(Guid zoneNodeId, List<Guid> itemNodeIdsInOrder, CancellationToken ct = default)
+        => await _lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Reorder, ItemTypeKey, zoneNodeId, await GetParentPageNodeForZoneAsync(zoneNodeId, ct)),
+            c => ReorderItemsCoreAsync(zoneNodeId, itemNodeIdsInOrder, c),
+            _ => false, ct);
+
+    private async Task<bool> ReorderItemsCoreAsync(Guid zoneNodeId, List<Guid> itemNodeIdsInOrder, CancellationToken ct)
     {
         // Resolve and validate every id up front so a bad id never causes a partial reorder. A reorder
         // that writes some ordinals and then reports failure is worse than a rejected one.
@@ -601,6 +665,13 @@ public sealed class ContentZoneService : IContentZoneService
 
     public async Task<(bool Success, string? ErrorMessage)> MoveItemAsync(
         Guid itemNodeId, Guid targetZoneNodeId, int position, CancellationToken ct = default, int? expectedVersionNumber = null)
+        => await _lifecycle.RunAsync(
+            await ItemOperationAsync(ContentLifecycleAction.Move, itemNodeId, ct),
+            c => MoveItemCoreAsync(itemNodeId, targetZoneNodeId, position, expectedVersionNumber, c),
+            reason => (false, (string?)reason), ct);
+
+    private async Task<(bool Success, string? ErrorMessage)> MoveItemCoreAsync(
+        Guid itemNodeId, Guid targetZoneNodeId, int position, int? expectedVersionNumber, CancellationToken ct)
     {
         var item = await _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
         if (item == null || !item.IsActive)
@@ -673,6 +744,19 @@ public sealed class ContentZoneService : IContentZoneService
     }
 
     private async Task<(bool Success, string? ErrorMessage)> RestoreItemVersionCoreAsync(
+        Guid versionId, string? metadataJson, int? expectedVersionNumber, SlotRemapPlan? remap, CancellationToken ct)
+    {
+        var nodeId = (await _itemStore.GetVersionAsync(versionId, ct))?.Version.NodeId;
+        var operation = nodeId is { } id
+            ? await ItemOperationAsync(ContentLifecycleAction.Restore, id, ct)
+            : new ContentOperation(ContentLifecycleAction.Restore, ItemTypeKey);
+        return await _lifecycle.RunAsync(
+            operation,
+            c => RestoreItemVersionGatedAsync(versionId, metadataJson, expectedVersionNumber, remap, c),
+            reason => (false, (string?)reason), ct);
+    }
+
+    private async Task<(bool Success, string? ErrorMessage)> RestoreItemVersionGatedAsync(
         Guid versionId, string? metadataJson, int? expectedVersionNumber, SlotRemapPlan? remap, CancellationToken ct)
     {
         var historical = await _itemStore.GetVersionAsync(versionId, ct);
@@ -898,14 +982,23 @@ public sealed class ContentZoneService : IContentZoneService
         => _tree.GetPagesWithPendingZoneChangesAsync(pageNodeIds, ct);
 
     public async Task<PageZonePublishResult> PublishPageZonesAsync(Guid pageNodeId, CancellationToken ct = default)
-        => await PublishItemsAsync(
-            await GetPendingItemNodeIdsAsync(await GetZoneTreeNodeIdsForPageAsync(pageNodeId, ct), ct), ct);
+        => await _lifecycle.RunAsync(
+            await RootOperationAsync(ContentLifecycleAction.Publish, pageNodeId, ct),
+            async c => await PublishItemsAsync(
+                await GetPendingItemNodeIdsAsync(await GetZoneTreeNodeIdsForPageAsync(pageNodeId, c), c), c),
+            DeniedPublish, ct);
 
     public async Task<PageZonePublishResult> PublishPageZoneItemsAsync(Guid pageNodeId, IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
-    {
-        var pendingIds = await GetPendingItemNodeIdsAsync(await GetZoneTreeNodeIdsForPageAsync(pageNodeId, ct), ct);
-        return await PublishItemsAsync(pendingIds.Where(itemNodeIds.Contains).ToList(), ct);
-    }
+        => await _lifecycle.RunAsync(
+            await RootOperationAsync(ContentLifecycleAction.Publish, pageNodeId, ct),
+            async c =>
+            {
+                var pendingIds = await GetPendingItemNodeIdsAsync(await GetZoneTreeNodeIdsForPageAsync(pageNodeId, c), c);
+                return await PublishItemsAsync(pendingIds.Where(itemNodeIds.Contains).ToList(), c);
+            },
+            DeniedPublish, ct);
+
+    private static PageZonePublishResult DeniedPublish(string reason) => new([], [reason]);
 
     private async Task<PageZonePublishResult> PublishItemsAsync(List<Guid> itemNodeIds, CancellationToken ct)
     {
@@ -965,6 +1058,17 @@ public sealed class ContentZoneService : IContentZoneService
 
         var zone = NewZone(slotName);
         ZoneRelations.Own(zone.Version, ownerNodeId, slotName);
+        // A zone is created by what renders it (often a GET of the zone editor), so it is the system's write.
+        return await _lifecycle.RunAsSystemAsync(
+            new ContentOperation(ContentLifecycleAction.Save, ZoneTypeKey, zoneNodeId, ownerIsPage ? ownerNodeId : null),
+            c => CreateOwnedZoneAsync(zone, zoneNodeId, owned, c),
+            reason => throw new InvalidOperationException(reason), ct);
+    }
+
+    /// <summary>Creates and publishes a new owned zone on its deterministic node id (or reads a concurrent winner's).</summary>
+    private async Task<(ContentZoneDTO Zone, OwnedZone Owner)> CreateOwnedZoneAsync(
+        ContentZoneDTO zone, Guid zoneNodeId, OwnedZone owned, CancellationToken ct)
+    {
         var save = await _zoneStore.CreateWithNodeIdAsync(zone, zoneNodeId, ct);
         if (!save.Success)
         {
@@ -980,8 +1084,11 @@ public sealed class ContentZoneService : IContentZoneService
         return (zone, owned);
     }
 
-    public Task<bool> DeleteZoneAsync(Guid zoneNodeId, CancellationToken ct = default)
-        => DeleteZoneCoreAsync(zoneNodeId, [], ct);
+    public async Task<bool> DeleteZoneAsync(Guid zoneNodeId, CancellationToken ct = default)
+        => await _lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Delete, ZoneTypeKey, zoneNodeId, await GetParentPageNodeForZoneAsync(zoneNodeId, ct)),
+            c => DeleteZoneCoreAsync(zoneNodeId, [], c),
+            _ => false, ct);
 
     /// <summary>
     /// Deletes one zone with its content. The zone's ownership is a relation on its own versions, so it
@@ -1049,8 +1156,11 @@ public sealed class ContentZoneService : IContentZoneService
         return await _zoneStore.DeleteAsync(zoneNodeId, softDelete: false, ct);
     }
 
-    public Task<bool> DeleteItemAsync(Guid itemNodeId, CancellationToken ct = default)
-        => DeleteItemCoreAsync(itemNodeId, [], ct);
+    public async Task<bool> DeleteItemAsync(Guid itemNodeId, CancellationToken ct = default)
+        => await _lifecycle.RunAsync(
+            await ItemOperationAsync(ContentLifecycleAction.Delete, itemNodeId, ct),
+            c => DeleteItemCoreAsync(itemNodeId, [], c),
+            _ => false, ct);
 
     private async Task<bool> DeleteItemCoreAsync(Guid itemNodeId, HashSet<Guid> visited, CancellationToken ct)
     {
@@ -1063,11 +1173,16 @@ public sealed class ContentZoneService : IContentZoneService
     }
 
     public async Task DeletePageZonesAsync(Guid pageNodeId, CancellationToken ct = default)
-    {
-        var visited = new HashSet<Guid>();
-        foreach (var owned in await GetOwnedZonesForPageAsync(pageNodeId, ct))
-            await DeleteZoneCoreAsync(owned.ZoneNodeId, visited, ct);
-    }
+        => await _lifecycle.RunAsync(
+            await RootOperationAsync(ContentLifecycleAction.Delete, pageNodeId, ct),
+            async c =>
+            {
+                var visited = new HashSet<Guid>();
+                foreach (var owned in await GetOwnedZonesForPageAsync(pageNodeId, c))
+                    await DeleteZoneCoreAsync(owned.ZoneNodeId, visited, c);
+                return true;
+            },
+            reason => throw new InvalidOperationException(reason), ct);
 
     /// <summary>
     /// Deletes the zones nested in an item (a container widget's slots) and, through them, their own

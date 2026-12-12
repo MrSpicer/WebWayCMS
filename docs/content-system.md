@@ -295,9 +295,8 @@ public sealed class MyContentModel : AdminCrudModel<MyContentDTO>
     public override string IndexViewPath => "~/Views/AdminMyContent/Index.cshtml";
     public override string UpsertViewPath => "~/Views/AdminMyContent/Upsert.cshtml";
 
-    public MyContentModel(IContentStore<MyContentDTO> store, IMapper mapper, IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder, IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+    public MyContentModel(IContentStore<MyContentDTO> store, IMapper mapper, AdminCrudServices services)
+        : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));

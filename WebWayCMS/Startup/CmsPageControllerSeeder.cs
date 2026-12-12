@@ -12,6 +12,7 @@ using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Registrations;
 using WebWayCMS.Forms;
 
@@ -32,7 +33,9 @@ internal static class CmsPageControllerSeeder
             services => new VersionedRegistrationSyncTarget<PageControllerRegistrationDTO>(
                 services.GetRequiredService<CmsDbContext>(),
                 services.GetRequiredService<IContentStore<PageControllerRegistrationDTO>>(),
-                p => p.ControllerName),
+                p => p.ControllerName,
+                services.GetService<IContentLifecycle>(),
+                "pagetypes"),
             (services, logger) => Declared(
                 CmsStartupHelpers.SeedAssemblies(
                     services,

@@ -3,10 +3,12 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Mapping;
 using WebWayCMS.Startup;
 
@@ -104,6 +106,18 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
         // The default is registered with TryAdd, so an explicit host choice registered here wins
         // regardless of the order the two registrations happen in.
         Services.AddScoped<IMediaBlobStore, TStore>();
+        return this;
+    }
+
+    public IWebWayCmsBuilder AddLifecycleGuard<TGuard>() where TGuard : class, IContentLifecycleGuard
+    {
+        Services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentLifecycleGuard, TGuard>());
+        return this;
+    }
+
+    public IWebWayCmsBuilder AddLifecycleHandler<THandler>() where THandler : class, IContentLifecycleHandler
+    {
+        Services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentLifecycleHandler, THandler>());
         return this;
     }
 

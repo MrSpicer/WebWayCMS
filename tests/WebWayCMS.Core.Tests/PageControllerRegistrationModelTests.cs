@@ -6,6 +6,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Models.PageControllerRegistration;
 using WebWayCMS.Pages;
+using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -23,7 +24,7 @@ public class PageControllerRegistrationModelTests
         _store = Substitute.For<IContentStore<PageControllerRegistrationDTO>>();
         _registry = RegistrySubstitutes.PageControllers();
         _changeSetScope = Substitute.For<IChangeSetScope>();
-        _model = new PageControllerRegistrationModel(_store, _registry, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
+        _model = new PageControllerRegistrationModel(_store, _registry, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
     }
 
     private static PageControllerRegistrationDTO Dto(
@@ -67,11 +68,11 @@ public class PageControllerRegistrationModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new PageControllerRegistrationModel(null!, _registry, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            Assert.That(() => new PageControllerRegistrationModel(null!, _registry, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new PageControllerRegistrationModel(_store, null!, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            Assert.That(() => new PageControllerRegistrationModel(_store, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new PageControllerRegistrationModel(_store, _registry, null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            Assert.That(() => new PageControllerRegistrationModel(_store, _registry, new AdminCrudServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
         });
     }

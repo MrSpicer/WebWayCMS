@@ -7,6 +7,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Article;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -27,7 +28,7 @@ public class ArticleListModelTests
         _articleStore = Substitute.For<IContentStore<ArticleDTO>>();
         _changeSetScope = Substitute.For<IChangeSetScope>();
         _mapper = TestSupport.CreateMapper();
-        _model = new ArticleListModel(_listStore, _articleStore, _mapper, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
+        _model = new ArticleListModel(_listStore, _articleStore, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
         _articles = new List<ArticleDTO>();
         _listStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ArticleListDTO>());
@@ -78,12 +79,12 @@ public class ArticleListModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ArticleListModel(null!, _articleStore, _mapper, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleListModel(_listStore, null!, _mapper, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleListModel(_listStore, _articleStore, null!, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleListModel(_listStore, _articleStore, _mapper, null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleListModel(_listStore, _articleStore, _mapper, _changeSetScope, null!, TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleListModel(_listStore, _articleStore, _mapper, _changeSetScope, TestSupport.AcceptingBinder(), null!), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListModel(null!, _articleStore, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListModel(_listStore, null!, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListModel(_listStore, _articleStore, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListModel(_listStore, _articleStore, _mapper, new AdminCrudServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListModel(_listStore, _articleStore, _mapper, new AdminCrudServices(_changeSetScope, null!, TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListModel(_listStore, _articleStore, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), null!)), Throws.ArgumentNullException);
         });
     }
 
@@ -161,7 +162,7 @@ public class ArticleListModelTests
         var listId = Guid.NewGuid();
         deletes.DeleteAsync(listId, Arg.Any<Func<Guid, CancellationToken, Task<bool>>>(), Arg.Any<CancellationToken>())
             .Returns((true, (string?)null, 2));
-        var model = new ArticleListModel(_listStore, _articleStore, _mapper, _changeSetScope, TestSupport.AcceptingBinder(), deletes);
+        var model = new ArticleListModel(_listStore, _articleStore, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), deletes));
 
         Assert.Multiple(async () =>
         {

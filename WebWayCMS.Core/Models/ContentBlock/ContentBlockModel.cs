@@ -21,9 +21,8 @@ public sealed class ContentBlockModel : AdminCrudModel<ContentBlockDTO>, IConten
     public override string IndexViewPath => "~/Views/AdminContentBlock/ContentBlocks.cshtml";
     public override string UpsertViewPath => "~/Views/AdminContentBlock/ContentBlockUpsert.cshtml";
 
-    public ContentBlockModel(IContentStore<ContentBlockDTO> store, IMapper mapper, IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder, IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+    public ContentBlockModel(IContentStore<ContentBlockDTO> store, IMapper mapper, AdminCrudServices services)
+        : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));

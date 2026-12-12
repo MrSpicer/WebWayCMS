@@ -9,6 +9,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Services.WidgetInheritance;
@@ -32,15 +33,22 @@ public class AdminContentController : Controller
     private readonly ContentRelationRegistry _relations;
     private readonly IContentTypeRegistrationService? _contentTypeRegistrations;
     private readonly IWidgetInheritOptionsProvider? _inheritOptions;
+    private readonly IContentLifecycle? _lifecycle;
 
+    /// <param name="lifecycle">
+    /// The content lifecycle gate whose guards decide every write action's 403; without one (unit tests) the
+    /// handler's role rule (<see cref="RoleLifecycleGuard.RolesFor"/>) is applied to the request's user directly.
+    /// </param>
     public AdminContentController(
         IAdminHandlerRegistry registry,
         IWidgetRegistry widgetRegistry,
         ContentRelationRegistry relations,
         IContentTypeRegistrationService? contentTypeRegistrations = null,
-        IWidgetInheritOptionsProvider? inheritOptions = null)
+        IWidgetInheritOptionsProvider? inheritOptions = null,
+        IContentLifecycle? lifecycle = null)
     {
         _inheritOptions = inheritOptions;
+        _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _widgetRegistry = widgetRegistry ?? throw new ArgumentNullException(nameof(widgetRegistry));
         _relations = relations ?? throw new ArgumentNullException(nameof(relations));
@@ -53,31 +61,35 @@ public class AdminContentController : Controller
         NotFound($"No admin handler registered for content type '{contentType}'.");
 
     /// <summary>
-    /// The checks every action starts with: the content type's handler must exist (404), support the action
-    /// (<paramref name="supports"/>, else 404), and the caller must hold the action's roles (<paramref name="roles"/>,
-    /// else 403). Returns the refusal, or null with <paramref name="handler"/> set.
+    /// The checks every action starts with: the content type's handler must exist (404) and support the action
+    /// (<paramref name="supports"/>, else 404). Returns the refusal, or null with <paramref name="handler"/> set.
+    /// A write action then asks <see cref="ForbidUnlessAllowedAsync"/>.
     /// </summary>
     private IActionResult? Guard(
         string contentType,
         out IAdminCrudHandler handler,
-        Func<IAdminCrudHandler, bool>? supports = null,
-        Func<IAdminCrudHandler, string[]?>? roles = null)
+        Func<IAdminCrudHandler, bool>? supports = null)
     {
         handler = _registry.GetHandler(contentType)!;
         if (handler == null) return HandlerNotFound(contentType);
         if (supports != null && !supports(handler)) return NotFound();
-        if (roles != null && !HasWriteAccess(roles(handler))) return Forbid();
         return null;
     }
 
-    private bool HasWriteAccess(string[]? writeRoles)
+    /// <summary>403 unless the lifecycle guards allow the request's user <paramref name="action"/> on the handler's type.</summary>
+    private async Task<IActionResult?> ForbidUnlessAllowedAsync(
+        IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, CancellationToken ct)
+        => await IsAllowedAsync(handler, action, nodeId, ct) ? null : Forbid();
+
+    private async Task<bool> IsAllowedAsync(IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, CancellationToken ct)
     {
-        var granted = RoleAccess.Allows(writeRoles, User);
+        var allowed = _lifecycle != null
+            ? (await _lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct)).Allowed
+            : RoleAccess.Allows(RoleLifecycleGuard.RolesFor(handler, action), User);
 
-        if (!granted)
+        if (!allowed)
             Logger.Warning("Denied admin write access to {Path}", Request.Path);
-
-        return granted;
+        return allowed;
     }
 
     // ─── Top-level CRUD ───────────────────────────────────────────────────────
@@ -158,7 +170,8 @@ public class AdminContentController : Controller
     public async Task<IActionResult> ReorderRelated(
         string contentType, string relationName, Guid parentNodeId, [FromBody] List<Guid> orderedIds, CancellationToken ct)
     {
-        if (Guard(contentType, out var handler, roles: h => h.WriteRoles) is { } denied) return denied;
+        if (Guard(contentType, out var handler) is { } denied) return denied;
+        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Reorder, parentNodeId, ct) is { } forbidden) return forbidden;
 
         var (success, errorMessage) = await handler.ReorderRelatedAsync(relationName, parentNodeId, orderedIds ?? [], ct);
         if (success)
@@ -175,7 +188,8 @@ public class AdminContentController : Controller
     public async Task<IActionResult> EditPost(
         string contentType, Guid? id, CancellationToken ct, string? submitAction = null, string? returnUrl = null)
     {
-        if (Guard(contentType, out var handler, roles: h => h.WriteRoles) is { } denied) return denied;
+        if (Guard(contentType, out var handler) is { } denied) return denied;
+        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Save, id, ct) is { } forbidden) return forbidden;
 
         var model = handler.CreateEmptyUpsertViewModel();
         await TryUpdateModelAsync(model, model.GetType(), prefix: "");
@@ -201,7 +215,7 @@ public class AdminContentController : Controller
             && handler.SupportsPublishing
             && result.NodeId.HasValue)
         {
-            if (!HasWriteAccess(handler.PublishRoles))
+            if (!await IsAllowedAsync(handler, ContentLifecycleAction.Publish, result.NodeId, ct))
             {
                 TempData.FlashError(PublishDeniedMessage);
             }
@@ -245,7 +259,8 @@ public class AdminContentController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(string contentType, Guid id, string? returnUrl, CancellationToken ct)
     {
-        if (Guard(contentType, out var handler, roles: h => h.WriteRoles) is { } denied) return denied;
+        if (Guard(contentType, out var handler) is { } denied) return denied;
+        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Delete, id, ct) is { } forbidden) return forbidden;
 
         var result = await handler.TryDeleteAsync(id, ct);
         if (!result.Success)
@@ -261,7 +276,8 @@ public class AdminContentController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Publish(string contentType, Guid nodeId, [FromForm] string? returnUrl, CancellationToken ct)
     {
-        if (Guard(contentType, out var handler, supports: h => h.SupportsPublishing, roles: h => h.PublishRoles) is { } denied) return denied;
+        if (Guard(contentType, out var handler, supports: h => h.SupportsPublishing) is { } denied) return denied;
+        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Publish, nodeId, ct) is { } forbidden) return forbidden;
 
         var result = await handler.PublishAsync(nodeId, ct);
         if (!result.Success)
@@ -276,7 +292,8 @@ public class AdminContentController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Unpublish(string contentType, Guid nodeId, [FromForm] string? returnUrl, CancellationToken ct)
     {
-        if (Guard(contentType, out var handler, supports: h => h.SupportsPublishing, roles: h => h.PublishRoles) is { } denied) return denied;
+        if (Guard(contentType, out var handler, supports: h => h.SupportsPublishing) is { } denied) return denied;
+        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Unpublish, nodeId, ct) is { } forbidden) return forbidden;
 
         var result = await handler.UnpublishAsync(nodeId, ct);
         if (!result.Success)
@@ -448,7 +465,8 @@ public class AdminContentController : Controller
     public async Task<IActionResult> RestoreVersion(
         string contentType, Guid nodeId, Guid id, int? expectedVersionNumber, string? returnUrl, CancellationToken ct)
     {
-        if (Guard(contentType, out var handler, supports: h => h.SupportsVersionHistory, roles: h => h.WriteRoles) is { } denied) return denied;
+        if (Guard(contentType, out var handler, supports: h => h.SupportsVersionHistory) is { } denied) return denied;
+        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Restore, nodeId, ct) is { } forbidden) return forbidden;
 
         var result = await handler.RestoreVersionAsync(id, expectedVersionNumber, ct);
         if (result.Success)
@@ -464,7 +482,8 @@ public class AdminContentController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> VersionDelete(string contentType, Guid nodeId, Guid id, string? returnUrl, CancellationToken ct)
     {
-        if (Guard(contentType, out var handler, supports: h => h.SupportsVersionHistory, roles: h => h.WriteRoles) is { } denied) return denied;
+        if (Guard(contentType, out var handler, supports: h => h.SupportsVersionHistory) is { } denied) return denied;
+        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.DeleteVersion, nodeId, ct) is { } forbidden) return forbidden;
 
         var (success, error) = await handler.TryDeleteVersionAsync(id, ct);
         if (!success)

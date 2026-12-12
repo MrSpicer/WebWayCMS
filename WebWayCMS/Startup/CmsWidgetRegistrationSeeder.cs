@@ -12,6 +12,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Registrations;
 using WebWayCMS.Forms;
 using WebWayCMS.ViewComponents;
@@ -34,7 +35,9 @@ internal static class CmsWidgetRegistrationSeeder
             services => new VersionedRegistrationSyncTarget<WidgetRegistrationDTO>(
                 services.GetRequiredService<CmsDbContext>(),
                 services.GetRequiredService<IContentStore<WidgetRegistrationDTO>>(),
-                w => w.ComponentName),
+                w => w.ComponentName,
+                services.GetService<IContentLifecycle>(),
+                "widgets"),
             (services, logger) => Declared(
                 CmsStartupHelpers.SeedAssemblies(services, typeof(ContentZoneViewComponent).Assembly), logger));
 

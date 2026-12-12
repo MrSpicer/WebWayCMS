@@ -11,6 +11,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.WidgetRegistration;
 using WebWayCMS.Services;
+using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -30,7 +31,7 @@ public class WidgetRegistrationModelTests
         _registry = RegistrySubstitutes.Widgets();
         _viewDiscovery = Substitute.For<IViewDiscoveryService>();
         _changeSetScope = Substitute.For<IChangeSetScope>();
-        _model = new WidgetRegistrationModel(_store, _registry, _viewDiscovery, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
+        _model = new WidgetRegistrationModel(_store, _registry, _viewDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
     }
 
     private static WidgetRegistrationDTO Dto(
@@ -72,13 +73,13 @@ public class WidgetRegistrationModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new WidgetRegistrationModel(null!, _registry, _viewDiscovery, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            Assert.That(() => new WidgetRegistrationModel(null!, _registry, _viewDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new WidgetRegistrationModel(_store, null!, _viewDiscovery, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            Assert.That(() => new WidgetRegistrationModel(_store, null!, _viewDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new WidgetRegistrationModel(_store, _registry, null!, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            Assert.That(() => new WidgetRegistrationModel(_store, _registry, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new WidgetRegistrationModel(_store, _registry, _viewDiscovery, null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            Assert.That(() => new WidgetRegistrationModel(_store, _registry, _viewDiscovery, new AdminCrudServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
         });
     }

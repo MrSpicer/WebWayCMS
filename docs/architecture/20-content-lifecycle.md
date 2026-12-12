@@ -1,0 +1,178 @@
+# Area 20: Content Lifecycle Gate (Guards and Events)
+
+**Namespaces:**
+- `WebWayCMS.Data.Services.Lifecycle` — `IContentLifecycle` / `ContentLifecycle` / `PassThroughContentLifecycle`,
+  `ContentOperation`, `ContentLifecycleAction`, `ContentLifecycleRequest`, `ContentActor`, `IContentActorContext` /
+  `DefaultContentActorContext`, `SystemActorScope`, `IContentLifecycleGuard`, `ContentGuardDecision`,
+  `IContentLifecycleHandler`, `ContentLifecycleEvent`, `ContentChange`, `ContentChangeKind`, `IContentChangeRecorder`,
+  `ContentLifecycleTransactionInterceptor`
+- `WebWayCMS.Controllers.Admin.Handlers` — `RoleLifecycleGuard` (the CMS's own guard)
+- `WebWayCMS.Models.Shared` — `AdminCrudServices` (how an `AdminCrudModel` receives the gate)
+- `WebWayCMS.Startup` — `HttpContentActorContext`
+
+**Depends on:** Data (`CmsDbContext`, `ContentStore<T>`), Core (admin handler registry, for the role guard)
+**Consumed by:** every content write: the admin UI, the zone editor API, MCP, the JSON content seeder, the
+registration syncs and zone auto-creation
+
+---
+
+## 1. Overview
+
+Every change to content passes through **one gate**. Before the change, the gate asks every registered
+**guard** whether it may happen. After the change has committed, it hands one **event** describing what was
+written to every registered **handler**.
+
+```
+caller ──► IContentLifecycle.RunAsync(operation, work, denied)
+              │
+              ├─ guards: IContentLifecycleGuard.CheckAsync(request) — first deny wins → denied(reason)
+              │
+              ├─ work(ct) — ContentStore writes report each change (IContentChangeRecorder)
+              │
+              └─ after the outermost commit: IContentLifecycleHandler.HandleAsync(event)
+```
+
+The gate is the seam for features that need to refuse or observe content changes: granular permissions,
+workflow, scheduled publishing, webhooks, audit logs, search indexing. The CMS ships one guard (the existing
+role rule, §4) and no handlers, so on its own the gate changes no behaviour.
+
+The `InReview` and `Approved` version states have **no actions** yet. They stay unused until granular
+permissions define who may edit and who may publish or approve.
+
+## 2. Actions and Operations
+
+A caller names an action as a `ContentOperation(Action, ContentTypeKey, NodeId?, RootNodeId?)`. The gate adds
+the **actor** to it, which makes it a `ContentLifecycleRequest`.
+
+| `ContentLifecycleAction` | Used for |
+|---|---|
+| `Save` | create or edit (`NodeId` null on a create); a zone item's add, update and remove |
+| `Publish` / `Unpublish` | publish or take down; a page's publish also covers its zone items |
+| `Restore` | restore a historical version (`NodeId` null when the version is unknown) |
+| `Delete` / `DeleteVersion` | delete an item (with its containment cascade) or one version |
+| `Move` | move a child under another parent, or a zone item to another zone |
+| `Reorder` | reorder children: `ContentTypeKey` is the children's type, `NodeId` is the **parent** (e.g. the zone) |
+| `Revert` / `Discard` | page-history revert to an entry, or discard unpublished changes (on the page or page layout) |
+
+`RootNodeId` names the page or page layout whose zone tree holds a zone item or zone, so a guard can decide
+on the page as well as the item.
+
+## 3. Runs: One Check per User Action
+
+`IContentLifecycle.RunAsync<T>(operation, work, denied, ct)` is the only way a write runs:
+
+- If no run is active on the current async flow, the gate asks the guards. A denial returns `denied(reason)`
+  without running `work`. A guard that denies without a reason gets `ContentLifecycle.DeniedMessage(action)`
+  ("You are not allowed to publish this content.").
+- If a run **is** active, the nested call **joins** it. The guards are not asked again, and its writes become
+  part of the outer event. A page publish therefore asks once, and its zone item publishes, route
+  publishes and descendant re-projections are covered by that check.
+- `RunAsSystemAsync` does the same as the system actor (§5).
+- `AuthorizeAsync(operation)` asks the guards without running anything. The admin controller uses it for its
+  403s, and MCP uses it for its tool errors.
+
+Every entry point is gated:
+
+- the public writes of `AdminCrudModel<T>`: save, publish, unpublish, restore, delete, delete version,
+  reorder and move;
+- `PageModel.PublishPageAsync` / `UnpublishPageAsync` / `PublishZoneItemsAsync`, and
+  `PageLayoutModel.PublishLayoutAsync` / `PublishZoneItemsAsync`;
+- every write of `ContentZoneService`;
+- `PageHistoryService.RevertAsync` / `DiscardUnpublishedChangesAsync`;
+- the registration syncs' inserts.
+
+The `AdminCrudModel` entry points are non-virtual. A model customizes the protected `…CoreAsync` hook behind
+each one (`PublishCoreAsync`, `UnpublishCoreAsync`, `RestoreVersionCoreAsync`, `TryDeleteCoreAsync`,
+`TryDeleteVersionCoreAsync`, `ReorderRelatedCoreAsync`, `MoveRelatedCoreAsync`, `SaveUpsertCoreAsync`), so
+an override can never skip the gate. A model with write entry points of its own wraps them in
+`Lifecycle.RunAsync` or `RunGatedAsync`.
+
+## 4. Guards
+
+```csharp
+public interface IContentLifecycleGuard
+{
+    Task<ContentGuardDecision> CheckAsync(ContentLifecycleRequest request, CancellationToken ct = default);
+}
+```
+
+Guards are scoped. They are resolved from the request's scope when they are asked, so a guard may depend on
+services that themselves depend on the gate. They run in registration order, and the first
+`ContentGuardDecision.Deny(reason)` wins. The caller shows the reason:
+
+| Caller | How a denial shows |
+|---|---|
+| Admin UI | 403 |
+| "Save and Publish" | keeps the saved draft with `PublishDeniedMessage` |
+| MCP tool | a tool error |
+| Zone API | `false`, or the reason |
+| Seeder | the item is skipped and retried |
+
+**`RoleLifecycleGuard`** is admin mode only. It allows the system actor. For everyone else it applies the
+role rule of the content type's admin handler: `PublishRoles` for `Publish`/`Unpublish`, Admin for
+`Revert`/`Discard`, and `WriteRoles` for everything else. A type with no handler (e.g. `contentzoneitems`,
+`contentzones`) is Admin only. The rule is `RoleLifecycleGuard.RolesFor(handler, action)`. A controller or
+toolset built without the gate (unit tests) applies the same rule directly.
+
+## 5. Actors and System Writes
+
+`IContentActorContext.Current` is a `ContentActor(UserId, Principal, IsSystem)`:
+
+- `HttpContentActorContext` (registered with `TryAdd`) answers with the request's signed-in user. For a
+  cookie session or an MCP token's principal, that includes its roles.
+- Anonymous when nobody is signed in, e.g. at boot.
+- `ContentActor.System` inside `UseSystem()` (`SystemActorScope`, an async-local flag).
+
+The CMS's own writes run as the system. These writes go through the guards and the events like any other:
+
+- the JSON content seeder (`SeedAsync` runs in a system scope);
+- the registration syncs' new rows (save, then publish);
+- a zone created on first render (`GetOrCreate…SlotAsync`).
+
+A guard decides whether to allow the system; `RoleLifecycleGuard` always does.
+
+## 6. Events
+
+```csharp
+public interface IContentLifecycleHandler
+{
+    Task HandleAsync(ContentLifecycleEvent lifecycleEvent, CancellationToken ct = default);
+}
+```
+
+A `ContentLifecycleEvent(Request, Changes, OccurredUtc, IsGated)` carries the action's request and the
+`ContentChange`s it committed. Each change records `NodeId`, `ContentTypeKey`, `VersionId`, `ChangeSetId` and
+`Kind`. The kinds are `Created`, `Edited`, `Published`, `Unpublished`, `PublishReverted`, `Restored`,
+`Deleted` and `VersionDeleted`. `ContentStore<T>` reports every successful write through
+`IContentChangeRecorder`, which is the scope's `ContentLifecycle`.
+
+- **After the commit, never before.** A write inside a transaction counts once the outermost transaction
+  commits. `ContentLifecycleTransactionInterceptor` drops it on a rollback or failure. Npgsql has no
+  nested transactions. A write outside a transaction counts at once.
+- **One event per action**, dispatched when the run ends and only if it wrote something. If a run's
+  transaction outlives the run, its writes are reported in a separate event, with the same request, when
+  that transaction commits.
+- **Handlers run in-process on a fresh DI scope**, in registration order, with `CancellationToken.None`. A
+  handler's writes therefore go through the gate as actions of their own. A handler that throws is logged
+  (Error) and skipped; it never fails the write that raised the event. Nothing is persisted or retried. A
+  handler that must not lose events keeps its own outbox.
+- **A write outside any run** still raises an event, with `IsGated: false` and an action derived from the
+  change's kind. It also logs a Warning once per content type and kind per process: "Content write outside
+  the lifecycle gate: {ContentChangeKind} of {ContentTypeKey} {NodeId}". A new entry point that forgets the
+  gate shows up in the log (`/wadmin/logs`, MCP `list_logs`) rather than silently.
+
+## 7. Registration
+
+| Registration | Where |
+|---|---|
+| `ContentLifecycle` (scoped), forwarded as `IContentLifecycle` and `IContentChangeRecorder`; `HttpContentActorContext`; `AdminCrudServices` | `CmsRenderingRegistration` (both modes) |
+| `ContentLifecycleTransactionInterceptor` (singleton, an EF interceptor on `CmsDbContext`) | `CmsDatabaseRegistration` |
+| `RoleLifecycleGuard` | `CmsAdminRegistration` (admin mode) |
+| a host's guard / handler | `IWebWayCmsBuilder.AddLifecycleGuard<T>()` / `AddLifecycleHandler<T>()` (scoped, once per type) |
+
+A service built without the gate (unit tests, design time) falls back to
+`PassThroughContentLifecycle.Instance`. It allows everything and raises nothing.
+
+`AdminCrudModel<T>` receives the gate through its one constructor parameter, `AdminCrudServices`. That
+parameter holds the change-set scope, the relation binder, the delete service and the lifecycle gate, so a
+host model is written `: base(services)`.

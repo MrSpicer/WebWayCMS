@@ -1,0 +1,19 @@
+namespace WebWayCMS.Data.Services.Lifecycle;
+
+/// <summary>A content action and who asks for it: what guards decide on and what an event reports.</summary>
+/// <param name="Action">What is asked.</param>
+/// <param name="ContentTypeKey">The content type of the item acted on.</param>
+/// <param name="NodeId">The item acted on; null for a create.</param>
+/// <param name="RootNodeId">The owning page or page layout of a zone item or zone; null otherwise.</param>
+/// <param name="Actor">Who asks.</param>
+public sealed record ContentLifecycleRequest(
+    ContentLifecycleAction Action,
+    string ContentTypeKey,
+    Guid? NodeId,
+    Guid? RootNodeId,
+    ContentActor Actor)
+{
+    /// <summary>The request for <paramref name="operation"/> by <paramref name="actor"/>.</summary>
+    public static ContentLifecycleRequest For(ContentOperation operation, ContentActor actor)
+        => new(operation.Action, operation.ContentTypeKey, operation.NodeId, operation.RootNodeId, actor);
+}

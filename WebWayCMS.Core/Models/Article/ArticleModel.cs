@@ -41,10 +41,8 @@ public sealed class ArticleModel : AdminCrudModel<ArticleDTO>, IArticleModel, IA
         IContentStore<ArticleDTO> store,
         IContentStore<ArticleListDTO> listStore,
         IMapper mapper,
-        IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder,
-        IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+        AdminCrudServices services)
+        : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _listStore = listStore ?? throw new ArgumentNullException(nameof(listStore));

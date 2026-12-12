@@ -27,10 +27,8 @@ public sealed class PageControllerRegistrationModel : AdminCrudModel<PageControl
     public PageControllerRegistrationModel(
         IContentStore<PageControllerRegistrationDTO> store,
         IPageControllerRegistry registry,
-        IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder,
-        IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+        AdminCrudServices services)
+        : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));

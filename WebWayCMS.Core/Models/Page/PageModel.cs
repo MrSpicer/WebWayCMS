@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Slugs;
 using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
@@ -64,10 +65,8 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         IContentStore<RouteDTO> routeStore,
         ICmsTransaction transaction,
         ICMSRouteRegistry routeRegistry,
-        IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder,
-        IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+        AdminCrudServices services)
+        : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
@@ -136,7 +135,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     }
 
     /// <summary>A restored page version is a change to the page set, so it is recorded in page history.</summary>
-    public override async Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, CancellationToken ct = default)
+    protected override async Task<AdminSaveResult> RestoreVersionCoreAsync(Guid versionId, CancellationToken ct = default)
     {
         // Opened here (the store would open its own and close it before the history entry is written), so
         // the entry belongs to the restore's change set.
@@ -173,7 +172,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         => (await TryDeleteVersionAsync(id, ct)).Success;
 
     /// <summary>A page version a page-history entry captured cannot be deleted while that entry exists.</summary>
-    public override async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionAsync(Guid id, CancellationToken ct = default)
+    protected override async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionCoreAsync(Guid id, CancellationToken ct = default)
     {
         var entries = await _pageHistory.GetSnapshotsReferencingVersionAsync(id, ct);
         if (entries.Count > 0)
@@ -184,7 +183,13 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
             : (false, IAdminCrudHandler.VersionNotDeletedMessage);
     }
 
-    public async Task<(bool Success, string? ErrorMessage, int DescendantsUpdated)> PublishPageAsync(Guid nodeId, CancellationToken ct = default)
+    public Task<(bool Success, string? ErrorMessage, int DescendantsUpdated)> PublishPageAsync(Guid nodeId, CancellationToken ct = default)
+        => Lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Publish, ContentType, nodeId),
+            c => PublishPageCoreAsync(nodeId, c),
+            reason => (false, (string?)reason, 0), ct);
+
+    private async Task<(bool Success, string? ErrorMessage, int DescendantsUpdated)> PublishPageCoreAsync(Guid nodeId, CancellationToken ct)
     {
         var draft = await _store.GetCurrentDraftAsync(nodeId, ct);
         if (draft == null) return (false, "Page not found.", 0);
@@ -538,7 +543,13 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
             || !string.Equals(old?.DefaultsJson, now?.DefaultsJson, StringComparison.Ordinal);
     }
 
-    public async Task<PageZonePublishResult> PublishZoneItemsAsync(Guid pageNodeId, IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
+    public Task<PageZonePublishResult> PublishZoneItemsAsync(Guid pageNodeId, IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
+        => Lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Publish, ContentType, pageNodeId),
+            c => PublishZoneItemsCoreAsync(pageNodeId, itemNodeIds, c),
+            reason => new PageZonePublishResult([], [reason]), ct);
+
+    private async Task<PageZonePublishResult> PublishZoneItemsCoreAsync(Guid pageNodeId, IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct)
     {
         using var _ = ChangeSetScope.Begin(ChangeSetKind.Publish, pageNodeId, null);
 
@@ -565,7 +576,13 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         return errors;
     }
 
-    public async Task<(bool Success, string? ErrorMessage)> UnpublishPageAsync(Guid nodeId, CancellationToken ct = default)
+    public Task<(bool Success, string? ErrorMessage)> UnpublishPageAsync(Guid nodeId, CancellationToken ct = default)
+        => Lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Unpublish, ContentType, nodeId),
+            c => UnpublishPageCoreAsync(nodeId, c),
+            reason => (false, (string?)reason), ct);
+
+    private async Task<(bool Success, string? ErrorMessage)> UnpublishPageCoreAsync(Guid nodeId, CancellationToken ct)
     {
         var result = await _store.UnpublishAsync(nodeId, ct);
         if (!result.Success) return (false, result.ErrorMessage);
@@ -762,7 +779,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         return subtree;
     }
 
-    public override async Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default)
+    protected override async Task<AdminSaveResult> PublishCoreAsync(Guid nodeId, CancellationToken ct = default)
     {
         var result = await PublishPageAsync(nodeId, ct);
         return result.Success
@@ -770,7 +787,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
             : new AdminSaveResult(false, result.ErrorMessage);
     }
 
-    public override async Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)
+    protected override async Task<AdminSaveResult> UnpublishCoreAsync(Guid nodeId, CancellationToken ct = default)
     {
         var result = await UnpublishPageAsync(nodeId, ct);
         return result.Success
@@ -787,9 +804,6 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         await PopulateParentageAsync(vm, loaded.Value.Historical, ct);
         return vm;
     }
-
-    public override Task<bool> DeleteVersionAsync(Guid id, CancellationToken ct = default)
-        => DeletePageVersionAsync(id, ct);
 
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private static List<PageTreeNode> BuildTree(List<PageDTO> pages, List<CMSRouteDTO> activeRoutes, HashSet<Guid> publishedNodeIds, HashSet<Guid> pendingPages)

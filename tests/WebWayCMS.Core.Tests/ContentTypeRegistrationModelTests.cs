@@ -10,6 +10,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Models.ContentTypeRegistration;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -30,7 +31,7 @@ public class ContentTypeRegistrationModelTests
             new ContentTypeDescriptor("articles", typeof(ArticleDTO)),
         ]);
         _changeSetScope = Substitute.For<IChangeSetScope>();
-        _model = new ContentTypeRegistrationModel(_store, _contentTypes, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
+        _model = new ContentTypeRegistrationModel(_store, _contentTypes, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
     }
 
     private static ContentTypeRegistrationDTO Dto(
@@ -66,9 +67,9 @@ public class ContentTypeRegistrationModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ContentTypeRegistrationModel(null!, _contentTypes, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            Assert.That(() => new ContentTypeRegistrationModel(null!, _contentTypes, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new ContentTypeRegistrationModel(_store, null!, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            Assert.That(() => new ContentTypeRegistrationModel(_store, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
         });
     }

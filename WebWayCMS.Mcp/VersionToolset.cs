@@ -5,6 +5,7 @@ using ModelContextProtocol.Server;
 
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Data.Services.Lifecycle;
 
 namespace WebWayCMS.Mcp;
 
@@ -17,9 +18,11 @@ public sealed class VersionToolset
 {
     private readonly IAdminHandlerRegistry _registry;
     private readonly IMcpCaller _caller;
+    private readonly IContentLifecycle? _lifecycle;
 
-    public VersionToolset(IAdminHandlerRegistry registry, IMcpCaller caller)
+    public VersionToolset(IAdminHandlerRegistry registry, IMcpCaller caller, IContentLifecycle? lifecycle = null)
     {
+        _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
     }
@@ -63,7 +66,7 @@ public sealed class VersionToolset
         CancellationToken ct = default)
     {
         var handler = ResolveVersioned(contentType);
-        McpToolHelpers.RequireWrite(handler, _caller);
+        await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Restore, null, _caller, _lifecycle, ct);
         return await McpToolHelpers.RestoreVersionAsync(handler, versionId, expectedVersionNumber, ct);
     }
 
@@ -75,7 +78,7 @@ public sealed class VersionToolset
         CancellationToken ct = default)
     {
         var handler = ResolveVersioned(contentType);
-        McpToolHelpers.RequireWrite(handler, _caller);
+        await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.DeleteVersion, null, _caller, _lifecycle, ct);
         return McpToolHelpers.DeleteResult(await handler.TryDeleteVersionAsync(versionId, ct));
     }
 }

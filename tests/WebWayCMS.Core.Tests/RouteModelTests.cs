@@ -24,7 +24,7 @@ public class RouteModelTests
         _store = Substitute.For<IContentStore<RouteDTO>>();
         _routeService = Substitute.For<ICMSRouteService>();
         _model = new RouteModel(_store, _routeService, TestSupport.CreateMapper(),
-            Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
+            new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
     }
 
     private static RouteDTO Route(string pattern = "/x", RouteMode mode = RouteMode.Explicit, Guid? nodeId = null)
@@ -47,9 +47,9 @@ public class RouteModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new RouteModel(null!, _routeService, TestSupport.CreateMapper(), Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new RouteModel(_store, null!, TestSupport.CreateMapper(), Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
-            Assert.That(() => new RouteModel(_store, _routeService, null!, Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), Throws.ArgumentNullException);
+            Assert.That(() => new RouteModel(null!, _routeService, TestSupport.CreateMapper(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new RouteModel(_store, null!, TestSupport.CreateMapper(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new RouteModel(_store, _routeService, null!, new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
         });
     }
 

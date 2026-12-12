@@ -359,8 +359,10 @@ Adding or removing an item also calls `IRouteRegistrationService.TryRegisterWidg
 ## 11. Registering a New Content Type
 
 1. Create the domain model extending `AdminCrudModel<TDto>` (see [Area 5](05-content-domain-models.md)).
-   Its constructor passes `(IChangeSetScope, IRelationBinder, IContentDeleteService)` to the base, and it
+   Its constructor takes one `AdminCrudServices` and passes it to the base (`: base(services)`), and it
    implements `DeleteSelfAsync` (delete this one node; the base `DeleteAsync` adds the relation cascade).
+   The base's public writes run through the [content lifecycle gate](20-content-lifecycle.md); customize one
+   through its protected `…CoreAsync` hook.
    A link to other content is a `[ContentRelation]` property on the upsert view model, not a column.
 2. Register in DI — in `Program.cs` or a custom extension method:
    ```csharp

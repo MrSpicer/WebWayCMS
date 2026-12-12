@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Mapping;
 using WebWayCMS.Startup;
 
@@ -72,6 +73,18 @@ public interface IWebWayCmsBuilder
     /// always stays in the database.
     /// </summary>
     IWebWayCmsBuilder AddMediaStore<TStore>() where TStore : class, IMediaBlobStore;
+
+    /// <summary>
+    /// Adds a content lifecycle guard (scoped): asked before every content action whether it may run, after the
+    /// CMS's own role guard (admin mode). A type is added once.
+    /// </summary>
+    IWebWayCmsBuilder AddLifecycleGuard<TGuard>() where TGuard : class, IContentLifecycleGuard;
+
+    /// <summary>
+    /// Adds a content lifecycle handler (scoped): told after every content action committed, in registration
+    /// order, on a fresh scope; its failures are logged and never fail the action. A type is added once.
+    /// </summary>
+    IWebWayCmsBuilder AddLifecycleHandler<THandler>() where THandler : class, IContentLifecycleHandler;
 
     /// <summary>
     /// Configures a self-registering module (<see cref="IWebWayCmsModule"/>) once: a module type already added,

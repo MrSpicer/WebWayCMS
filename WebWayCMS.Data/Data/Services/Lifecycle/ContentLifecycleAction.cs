@@ -1,0 +1,42 @@
+namespace WebWayCMS.Data.Services.Lifecycle;
+
+/// <summary>
+/// What a user (or the system) asks to do to content. Every content action passes the
+/// <see cref="IContentLifecycle"/> gate as one of these: guards are asked before it, handlers told after it.
+/// </summary>
+/// <remarks>
+/// <see cref="Models.ContentVersionState.InReview"/> and <see cref="Models.ContentVersionState.Approved"/> have no
+/// actions yet; the permission system will define review actions with their meaning.
+/// </remarks>
+public enum ContentLifecycleAction
+{
+    /// <summary>Create or edit an item (a zone item's add, update and remove too: a remove saves it inactive).</summary>
+    Save = 0,
+
+    /// <summary>Put the current draft live (and, for a page or page layout, its pending zone items).</summary>
+    Publish = 1,
+
+    /// <summary>Take the item off the live site.</summary>
+    Unpublish = 2,
+
+    /// <summary>Bring back an earlier version as the new current draft.</summary>
+    Restore = 3,
+
+    /// <summary>Delete the item (with what its relations take along).</summary>
+    Delete = 4,
+
+    /// <summary>Delete one historical version.</summary>
+    DeleteVersion = 5,
+
+    /// <summary>Move the item under another parent or into another zone.</summary>
+    Move = 6,
+
+    /// <summary>Change the order of a parent's children or a zone's items.</summary>
+    Reorder = 7,
+
+    /// <summary>Return a page or page layout and its zone items to a page-history entry.</summary>
+    Revert = 8,
+
+    /// <summary>Return a page or page layout and its zone items to what is live.</summary>
+    Discard = 9
+}

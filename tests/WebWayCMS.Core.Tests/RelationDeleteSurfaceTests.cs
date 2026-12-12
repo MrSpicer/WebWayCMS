@@ -6,6 +6,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -26,8 +27,7 @@ public class RelationDeleteSurfaceTests
         var binder = Substitute.For<IRelationBinder>();
         binder.ValidateAsync(Arg.Any<object>(), "Minimal Crud", Arg.Any<CancellationToken>())
             .Returns(new AdminSaveResult(false, "Choose the list.", "ListId"));
-        var model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), Substitute.For<IChangeSetScope>(),
-            binder, TestSupport.PassThroughDeletes());
+        var model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), binder, TestSupport.PassThroughDeletes()));
 
         var result = await model.SaveUpsertAsync(new Models.ContentBlock.ContentBlockUpsertViewModel { Title = "T", Content = "c" });
 
@@ -41,8 +41,7 @@ public class RelationDeleteSurfaceTests
     [Test]
     public async Task AdminCrudModel_IsTheDeleterForItsContentType()
     {
-        IContentDeleter model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), Substitute.For<IChangeSetScope>(),
-            TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
+        IContentDeleter model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
         Assert.Multiple(async () =>
         {

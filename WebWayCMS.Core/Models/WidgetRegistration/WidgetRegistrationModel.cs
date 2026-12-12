@@ -32,10 +32,8 @@ public sealed class WidgetRegistrationModel : AdminCrudModel<WidgetRegistrationD
         IContentStore<WidgetRegistrationDTO> store,
         IWidgetRegistry widgetRegistry,
         IViewDiscoveryService viewDiscoveryService,
-        IChangeSetScope changeSetScope,
-        IRelationBinder relationBinder,
-        IContentDeleteService deletes)
-        : base(changeSetScope, relationBinder, deletes)
+        AdminCrudServices services)
+        : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _widgetRegistry = widgetRegistry ?? throw new ArgumentNullException(nameof(widgetRegistry));

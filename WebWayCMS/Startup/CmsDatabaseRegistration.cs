@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Lifecycle;
 
 namespace WebWayCMS.Startup;
 
@@ -25,7 +26,9 @@ internal static class CmsDatabaseRegistration
         // part of the runtime model but are migrated by the host's own migrations-only context, not
         // by CmsDbContext — so the runtime model legitimately differs from the CMS migration history.
         // The interceptor flags public changes on every save and bumps the cross-host generation
-        // stamp at commit (CmsCachingRegistration registers it before this point).
+        // stamp at commit (CmsCachingRegistration registers it before this point). The lifecycle interceptor
+        // makes the content writes recorded inside a transaction count (or drops them) when it ends.
+        services.AddSingleton<ContentLifecycleTransactionInterceptor>();
         services.AddDbContext<CmsDbContext>((sp, options) =>
             options.UseNpgsql(connectionString, b => b.MigrationsHistoryTable("__EFMigrationsHistory"))
                    .ReplaceService<IModelCacheKeyFactory, CmsModelCacheKeyFactory>()
@@ -35,7 +38,9 @@ internal static class CmsDatabaseRegistration
                        // version or node by id (relations, page-history snapshots, seed records); those are always
                        // reached through an id that is already in the current site.
                        CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning))
-                   .AddInterceptors(sp.GetRequiredService<PublicContentChangeInterceptor>()));
+                   .AddInterceptors(
+                       sp.GetRequiredService<PublicContentChangeInterceptor>(),
+                       sp.GetRequiredService<ContentLifecycleTransactionInterceptor>()));
 
 #if DEBUG
         services.AddDatabaseDeveloperPageExceptionFilter();
