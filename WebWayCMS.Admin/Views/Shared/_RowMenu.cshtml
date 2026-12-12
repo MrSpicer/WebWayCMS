@@ -6,7 +6,7 @@
     var deleteUrl = Url.Action("Delete", "AdminContent", new { contentType = Model.ContentType, id = Model.Id, returnUrl = Model.DeleteReturnUrl });
 }
 
-<div class="dropdown is-right admin-row-menu">
+<div class="dropdown is-right admin-row-menu" data-editing-node="@Model.Id">
     <div class="dropdown-trigger">
         <button type="button" class="button is-small admin-row-menu-trigger" data-row-menu-trigger
                 aria-haspopup="true" aria-expanded="false" aria-controls="@menuId"

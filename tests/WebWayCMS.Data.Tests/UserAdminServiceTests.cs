@@ -986,4 +986,53 @@ public class UserAdminServiceTests
             Assert.That(UserAdminService.StatusOf(new IdentityUser(), null, now), Is.EqualTo(UserStatus.Unconfirmed));
         });
     }
+
+    // ----- display names ---------------------------------------------------------------------------------
+
+    [Test]
+    public void GetDisplayNamesAsync_NullIds_Throws() =>
+        Assert.That(() => _service.GetDisplayNamesAsync(null!), Throws.ArgumentNullException);
+
+    [Test]
+    public async Task GetDisplayNamesAsync_NoUsableIds_ReturnsEmpty()
+    {
+        var names = await _service.GetDisplayNamesAsync(["", null!]);
+        Assert.That(names, Is.Empty);
+    }
+
+    [Test]
+    public async Task GetDisplayNamesAsync_PrefersDisplayNameThenFullNameThenEmail_LeavesOutUnknown()
+    {
+        var display = await CreateUserAsync("display@example.com");
+        var full = await CreateUserAsync("full@example.com");
+        var first = await CreateUserAsync("first@example.com");
+        var plain = await CreateUserAsync("plain@example.com");
+        _context.Set<UserProfileDTO>().AddRange(
+            new UserProfileDTO { UserId = display.Id, DisplayName = " Jane ", FirstName = "Ignored" },
+            new UserProfileDTO { UserId = full.Id, DisplayName = " ", FirstName = "Bob", LastName = "Builder" },
+            new UserProfileDTO { UserId = first.Id, FirstName = "Ann" });
+        await _context.SaveChangesAsync();
+
+        var names = await _service.GetDisplayNamesAsync([display.Id, full.Id, first.Id, plain.Id, plain.Id, "missing"]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(names[display.Id], Is.EqualTo("Jane"));
+            Assert.That(names[full.Id], Is.EqualTo("Bob Builder"));
+            Assert.That(names[first.Id], Is.EqualTo("Ann"));
+            Assert.That(names[plain.Id.ToUpperInvariant()], Is.EqualTo("plain@example.com"));
+            Assert.That(names.ContainsKey("missing"), Is.False);
+        });
+    }
+
+    [Test]
+    public void NameOf_NoProfileNoEmail_FallsBackToUserNameThenId()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(UserAdminService.NameOf(null, null, "user-name", "id"), Is.EqualTo("user-name"));
+            Assert.That(UserAdminService.NameOf(null, " ", null, "id"), Is.EqualTo("id"));
+            Assert.That(UserAdminService.NameOf(new UserProfileDTO { LastName = "Solo" }, "e@x.com", null, "id"), Is.EqualTo("Solo"));
+        });
+    }
 }

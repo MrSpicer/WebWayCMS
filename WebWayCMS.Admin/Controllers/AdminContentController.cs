@@ -10,6 +10,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Models.Editing;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Services.WidgetInheritance;
@@ -34,7 +35,9 @@ public class AdminContentController : Controller
     private readonly IContentTypeRegistrationService? _contentTypeRegistrations;
     private readonly IWidgetInheritOptionsProvider? _inheritOptions;
     private readonly IContentLifecycle? _lifecycle;
+    private readonly IEditingAwarenessModel? _editing;
 
+    /// <param name="editing">Concurrent editing awareness of the edit form; none (unit tests) shows no presence.</param>
     /// <param name="lifecycle">
     /// The content lifecycle gate whose guards decide every write action's 403; without one (unit tests) the
     /// handler's role rule (<see cref="RoleLifecycleGuard.RolesFor"/>) is applied to the request's user directly.
@@ -45,10 +48,12 @@ public class AdminContentController : Controller
         ContentRelationRegistry relations,
         IContentTypeRegistrationService? contentTypeRegistrations = null,
         IWidgetInheritOptionsProvider? inheritOptions = null,
-        IContentLifecycle? lifecycle = null)
+        IContentLifecycle? lifecycle = null,
+        IEditingAwarenessModel? editing = null)
     {
         _inheritOptions = inheritOptions;
         _lifecycle = lifecycle;
+        _editing = editing;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _widgetRegistry = widgetRegistry ?? throw new ArgumentNullException(nameof(widgetRegistry));
         _relations = relations ?? throw new ArgumentNullException(nameof(relations));
@@ -122,9 +127,14 @@ public class AdminContentController : Controller
     {
         if (Guard(contentType, out var handler) is { } denied) return denied;
 
+        var isModal = AdminModal.IsModalRequest(Request);
+        // Before the form loads, so a change racing the load is reported rather than missed.
+        if (!isModal)
+            await AdminEditingScreens.DescribeAsync(this, _editing, handler.ContentType, id, EditorScreen.Form, ct: ct);
+
         var vm = await handler.GetUpsertViewModelAsync(id, Request.Query, ct);
         if (vm == null) return NotFound();
-        if (AdminModal.IsModalRequest(Request))
+        if (isModal)
             ViewData[AdminModal.ViewDataKey] = true;
         else
             ViewData[RelationChildrenPanelViewModel.ViewDataKey] = await RelationChildrenAsync(handler.ContentType, id, ct);
@@ -196,7 +206,7 @@ public class AdminContentController : Controller
 
         var isModal = AdminModal.IsModalRequest(Request);
         if (!ModelState.IsValid)
-            return ModalOrView(handler, model, isModal);
+            return await ModalOrViewAsync(handler, model, id, isModal, ct);
 
         var result = await handler.SaveUpsertAsync(model, ct);
         if (!result.Success)
@@ -204,7 +214,7 @@ public class AdminContentController : Controller
             ModelState.AddModelError(
                 result.ErrorField ?? string.Empty,
                 result.ErrorMessage ?? "An error occurred.");
-            return ModalOrView(handler, model, isModal);
+            return await ModalOrViewAsync(handler, model, id, isModal, ct);
         }
 
         // Publishing applies to the modal path too: the picker's Publish button must go live, not
@@ -243,12 +253,18 @@ public class AdminContentController : Controller
 
     /// <summary>
     /// A validation/save failure inside the picker modal re-renders the modal form with 422 (an ordinary
-    /// page load in the iframe); outside it, the ordinary full-page form.
+    /// page load in the iframe); outside it, the ordinary full-page form, which keeps showing who else edits the
+    /// item and what changed since the form was first loaded (the cursor the form posted back).
     /// </summary>
-    private IActionResult ModalOrView(IAdminCrudHandler handler, object model, bool isModal)
+    private async Task<IActionResult> ModalOrViewAsync(IAdminCrudHandler handler, object model, Guid? id, bool isModal, CancellationToken ct)
     {
         if (!isModal)
+        {
+            if (id is { } nodeId && nodeId != Guid.Empty)
+                await AdminEditingScreens.DescribeAsync(this, _editing, handler.ContentType, nodeId, EditorScreen.Form,
+                    AdminEditingScreens.PostedCursor(Request), ct);
             return View(handler.UpsertViewPath, model);
+        }
 
         ViewData[AdminModal.ViewDataKey] = true;
         Response.StatusCode = StatusCodes.Status422UnprocessableEntity;

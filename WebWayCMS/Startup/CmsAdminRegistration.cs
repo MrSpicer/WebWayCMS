@@ -45,6 +45,8 @@ internal static class CmsAdminRegistration
         // The /wadmin Dashboard: per-type counts and recent changes over every registered content type.
         services.AddScoped<WebWayCMS.Data.Services.ContentTypes.IContentOverviewService, WebWayCMS.Data.Services.ContentTypes.ContentOverviewService>();
         services.AddScoped<Models.Dashboard.IDashboardModel, Models.Dashboard.DashboardModel>();
+        // Concurrent editing awareness: presence, the change feed and its lifecycle handler.
+        CmsEditingRegistration.AddEditingAwareness(services, configuration);
 
         // Replace the rendering-only published read context with the preview-aware one.
         services.AddScoped<WebWayCMS.Data.Services.IContentReadContext, PreviewAwareReadContext>();

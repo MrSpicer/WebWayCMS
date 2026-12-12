@@ -249,6 +249,12 @@ All routes are prefixed with `/wadmin` and require `[Authorize(Roles = "Admin")]
 
 A child is edited under its own content type (e.g. a zone item at `/wadmin/contentzoneitems/edit/{id}`), see §3.
 
+**Concurrent editing awareness.** The `Edit` GET (outside the modal) and a failed save's re-render describe the form
+for [Area 21](21-editing-awareness.md) before the form loads (`AdminEditingScreens.DescribeAsync`, into
+`EditingAwarenessViewModel`). `_LayoutAdmin` then renders the banner region that `editing-awareness.js` fills with
+"Jane is also editing this" and "Bob saved this … reload before saving". `AdminEditingController`
+(`POST /wadmin/editing/heartbeat|leave|active`) serves it. The zone editors below do the same.
+
 The page-history screens live on their own controller, `AdminPageHistoryController`
 (`/wadmin/contentzones/page/{pageNodeId}/history…`) — see
 [04 → History in the Zone Editor](04-content-zone-framework.md#8b-history-in-the-zone-editor).
@@ -389,6 +395,8 @@ styled by `WebWayCMS.Presentation/Styles/admin/_admin-list.scss` (compiled into 
   visible — **View ↗** where the item has a public URL (live pages, literal non-reserved routes), exactly one of
   **Publish** (draft or pending changes) / **Unpublish** (live, nothing pending) for publishable types, and the type's
   primary button (**Edit zones** for pages, **Edit zone** for zones, **Articles** for article lists, **Edit** otherwise).
+  `_RowMenu` carries `data-editing-node="{id}"`, which `editing-awareness.js` uses to add a "Jane editing" tag to the
+  title cell while someone has the item (or, for a page, its zone editor) open ([Area 21](21-editing-awareness.md)).
   Then a `⋯` Bulma `dropdown is-right admin-row-menu` with a `[data-row-menu-trigger]` button holds the rest (Preview,
   Settings, Version history, …), with Delete (`data-delete-trigger`) — and, for a page with pending changes, Unpublish —
   after a `dropdown-divider`. `admin.js` wires every row menu: one open at

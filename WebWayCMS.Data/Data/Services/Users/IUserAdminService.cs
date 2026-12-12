@@ -73,4 +73,10 @@ public interface IUserAdminService
     /// which treat a deleted user as absent.
     /// </summary>
     Task<bool> IsDeletedAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The name to show for each of <paramref name="userIds"/> that exists: the profile's display name, else its
+    /// first and last name, else the email, else the user name. Unknown ids are left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(IReadOnlyCollection<string> userIds, CancellationToken ct = default);
 }

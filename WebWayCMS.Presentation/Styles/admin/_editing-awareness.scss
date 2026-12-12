@@ -1,0 +1,28 @@
+@use "variables" as *;
+
+/* =============================================================
+   Concurrent editing awareness (editing-awareness.js)
+   The editor banner above the page header and the list rows' "… editing" tag.
+   ============================================================= */
+.admin-editing-awareness {
+  padding-top: 0.75rem;
+
+  .admin-editing-notice {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+
+    &:not(:last-child) { margin-bottom: 0.5rem; }
+  }
+
+  .admin-editing-text { flex: 1 1 auto; }
+
+  .admin-editing-reload { flex: 0 0 auto; }
+}
+
+.admin-editing-tag {
+  gap: 0.3rem;
+  margin-left: 0.5rem;
+  vertical-align: middle;
+}

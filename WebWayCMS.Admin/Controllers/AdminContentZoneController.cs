@@ -6,6 +6,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Models.ContentZone;
+using WebWayCMS.Models.Editing;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Services.Relations;
 
@@ -22,7 +23,9 @@ public class AdminContentZoneController : Controller
     private readonly IContentStore<PageLayoutDTO> _layoutStore;
     private readonly ISiteService _sites;
     private readonly ISiteContext _siteContext;
+    private readonly IEditingAwarenessModel? _editing;
 
+    /// <param name="editing">Concurrent editing awareness of the zone editors; none (unit tests) shows no presence.</param>
     public AdminContentZoneController(
         IContentZoneModel model,
         IWidgetRegistry registry,
@@ -30,8 +33,10 @@ public class AdminContentZoneController : Controller
         IPageHistoryService pageHistory,
         IContentStore<PageLayoutDTO> layoutStore,
         ISiteService sites,
-        ISiteContext siteContext)
+        ISiteContext siteContext,
+        IEditingAwarenessModel? editing = null)
     {
+        _editing = editing;
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
@@ -51,6 +56,7 @@ public class AdminContentZoneController : Controller
     {
         PreviewConstants.MarkDraftRequest(HttpContext);
 
+        await AdminEditingScreens.DescribeAsync(this, _editing, "contentzones", id, EditorScreen.Zone, ct: ct);
         var zone = await _model.GetViewModelByIdAsync(id, ct);
         if (zone == null) return NotFound();
 
@@ -65,6 +71,7 @@ public class AdminContentZoneController : Controller
     [HttpGet("page/{pageNodeId:guid}")]
     public async Task<IActionResult> PageZones(Guid pageNodeId, CancellationToken ct)
     {
+        await AdminEditingScreens.DescribeAsync(this, _editing, "pages", pageNodeId, EditorScreen.PageZones, ct: ct);
         var page = await _pageStore.GetCurrentDraftAsync(pageNodeId, ct);
         if (page == null) return NotFound();
 
@@ -82,6 +89,7 @@ public class AdminContentZoneController : Controller
     [HttpGet("layout/{layoutNodeId:guid}")]
     public async Task<IActionResult> LayoutZones(Guid layoutNodeId, CancellationToken ct)
     {
+        await AdminEditingScreens.DescribeAsync(this, _editing, PageLayoutModel.ContentTypeKey, layoutNodeId, EditorScreen.LayoutZones, ct: ct);
         var layout = await _layoutStore.GetCurrentDraftAsync(layoutNodeId, ct);
         if (layout == null) return NotFound();
 

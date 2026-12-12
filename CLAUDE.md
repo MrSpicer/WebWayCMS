@@ -450,6 +450,33 @@
 - Services built without the gate fall back to `PassThroughContentLifecycle.Instance` (tests, design time).
 - See [docs/architecture/20-content-lifecycle.md](docs/architecture/20-content-lifecycle.md).
 
+## Concurrent Editing Awareness
+
+- **Advisory, admin mode only** (`CmsEditingRegistration`): presence ("Jane is also editing this") and change notices
+  ("Bob saved this 2 minutes ago, reload before saving") on the generic edit form, the page/layout zone editors and the
+  single-zone editor, plus a "Jane editing" tag on list rows. Never blocks a write: the version check still decides.
+- **Two tables** (Data, migration `AddEditingAwareness`): `EditorPresence` (one row per open editor *page load*,
+  `SessionId` PK, `NodeId`/`RootNodeId`/`Screen`/`LastSeenUtc`) and `ContentActivity` (the change feed; its `Id` is
+  the editors' cursor). Behind `IEditorPresenceStore`/`IContentActivityStore` (EF defaults, portable LINQ, `TryAdd`);
+  not content, no cache bump; pruned by `EditingAwarenessPruneService`.
+- **Feed = a lifecycle handler**, `ContentActivityLifecycleHandler`: one row per committed change and root, skipping
+  system/anonymous actors. The root (page or layout) comes from `IContentRootResolver` (`PageZoneTree`), not the
+  request (a joined run's `RootNodeId` may be null). Session and channel come from `IEditorSessionContext`
+  (`HttpEditorSessionContext`: header `X-WebWay-Editor-Session` or the read form's `__wwEditorSession`; MCP token
+  scheme ⇒ `Via = Mcp`).
+- **Rules live in `EditingAwarenessModel`** (Core `Models/Editing`). A screen is described before it loads
+  (`AdminEditingScreens.DescribeAsync`: cursor first, then root). The group is item + root, so a page's form, zone editor
+  and its zones' editors see each other. A form follows its own item; a zone editor follows its root's whole tree. A
+  page's own session rows are left out. `Created/Edited/Restored/PublishReverted/Deleted` make a screen stale;
+  publish/unpublish/version delete are info.
+- **Endpoints** `POST /wadmin/editing/heartbeat|leave|active` (`AdminEditingController`, Admin, antiforgery, 404 when
+  off or on a rendering-only host). Client: `editing-awareness.js` (Admin `wwwroot/js`, loaded by `_LayoutAdmin` with
+  `<meta name="editing-awareness">` and the `#editingAwareness` banner region), `WebWayAdmin.editorSessionId()` (random
+  per page load; `request()` sends it, local POST forms get it), `_RowMenu`'s `data-editing-node`.
+- Config `"EditingAwareness"`: `Enabled`, `HeartbeatSeconds` 15, `PresenceExpirySeconds` 45, `ActivityRetention` 7 d,
+  `PruneInterval` 10 min. MCP `list_active_editors(nodeId?)`.
+- See [docs/architecture/21-editing-awareness.md](docs/architecture/21-editing-awareness.md).
+
 ## Page Layouts
 
 - **A Page Layout** (`PageLayoutDTO`, key `pagelayouts`, `PageLayoutModel`, navbar **Content** → Page Layouts) is a title
@@ -907,7 +934,7 @@
   `create_child`, `reorder_children`, `move_child` take `parentType` + `parentKey` (node id) + `childType`
   (+ `relation` when the child type has several containments to that parent); `get_child`, `update_child`,
   `delete_child`, `list_child_versions`, `restore_child_version`, `delete_child_version` take `childType` + id.
-  `list_logs`/`get_log` read the database log (Admin, read-only).
+  `list_logs`/`get_log` read the database log (Admin, read-only); `list_active_editors` lists the open admin editors.
   `list_content_types` reports each type's `childTypes`. `ContentFieldMerger.TryMerge` (Core, shared with the seeder)
   refuses a `fields` key the upsert view model has no property for (case-insensitive, by the serializer's property list,
   so get-only keys from `get_content` round-trip), with a "did you mean" hint (`ContentFieldSuggester`); nothing is saved. Its tools delegate to the same `IAdminHandlerRegistry` /

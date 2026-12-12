@@ -413,6 +413,8 @@ public class PublicContentChangeDetectorTests
         ctx.Add(new UserProfileDTO { UserId = Guid.NewGuid().ToString() });
         ctx.Add(new ApiTokenDTO { Id = Guid.NewGuid(), UserId = Guid.NewGuid().ToString(), Name = "n", TokenHash = "t" });
         ctx.Add(new FormComponentRegistrationDTO { Id = Guid.NewGuid(), ComponentName = "c" });
+        ctx.Add(new EditorPresenceDTO { SessionId = Guid.NewGuid(), UserId = "u", ContentTypeKey = "pages" });
+        ctx.Add(new ContentActivityDTO { UserId = "u", ContentTypeKey = "pages" });
         Assert.That(Detect(ctx), Is.False);
     }
 

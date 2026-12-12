@@ -69,6 +69,7 @@ public static class McpServiceCollectionExtensions
         services.AddScoped<PageHistoryToolset>();
         services.AddScoped<UserToolset>();
         services.AddScoped<LogToolset>();
+        services.AddScoped<EditingToolset>();
 
         // The free-form "fields" parameters are typed as JsonElement, which produces an untyped
         // schema; some clients then send the value as a JSON string. Declaring those parameters as
@@ -97,6 +98,7 @@ public static class McpServiceCollectionExtensions
             .Concat(ToolsFrom<PageHistoryToolset>(toolOptions))
             .Concat(ToolsFrom<UserToolset>(toolOptions))
             .Concat(ToolsFrom<LogToolset>(toolOptions))
+            .Concat(ToolsFrom<EditingToolset>(toolOptions))
             .ToList();
 
         services.AddMcpServer()

@@ -19,7 +19,7 @@ The libraries are distributed as NuGet packages: a host references the single um
 | `WebWayCMS.Widgets` | Optional, self-registering: the built-in content widgets (Content Block, Page Navigation, Image, Article) and the Log Viewer, their configurations and views, and the `/wadmin/logs` seed page |
 | `WebWayCMS.Mcp` | MCP server: toolsets, transport wiring, personal-access-token authentication |
 | `WebWayCMS` | Bootstrap: ServiceCollectionExtensions, WebWayCmsApplicationBuilderExtensions, SerilogExtensions, CspOptions/CspPolicyBuilder, AuthRateLimiting |
-| `WebWayCMS.Startup` | Internal startup classes: CmsMiddlewarePipeline, CmsMigrationRunner, CmsSiteSeeder, CmsIdentitySeeder, CmsRegistrationSync and the registration seeders (widgets, page types, form components, content types), CmsRouteSeeder, CmsContentSeedRunner, McpTokenSeeder, CmsModuleDiscovery, CmsStartupHelpers and the `Cms*Registration` DI classes (database, rendering, admin, identity, HTTP infrastructure, caching, logging, data protection, health checks, sites) |
+| `WebWayCMS.Startup` | Internal startup classes: CmsMiddlewarePipeline, CmsMigrationRunner, CmsSiteSeeder, CmsIdentitySeeder, CmsRegistrationSync and the registration seeders (widgets, page types, form components, content types), CmsRouteSeeder, CmsContentSeedRunner, McpTokenSeeder, CmsModuleDiscovery, CmsStartupHelpers and the `Cms*Registration` DI classes (database, rendering, admin, identity, HTTP infrastructure, caching, logging, data protection, health checks, sites, editing awareness) |
 
 Project references between them (nothing else — dependencies only flow downward):
 
@@ -178,6 +178,9 @@ Every content node and CMS route row belongs to a site (`Sites`, with host names
 
 ### [Area 20: Content Lifecycle Gate](20-content-lifecycle.md)
 Every content change runs through one gate (`IContentLifecycle`): registered guards may refuse it first (the shipped `RoleLifecycleGuard` is the admin role rule), and registered handlers get one event per action after the outermost commit. The CMS's own writes (seeder, registration sync, zone creation) run as the system actor; a write that skips the gate is logged. The seam for permissions, workflow, webhooks, audit and search.
+
+### [Area 21: Concurrent Editing Awareness](21-editing-awareness.md)
+Advisory presence and change notices on the admin edit screens (the generic edit form, the page and layout zone editors, the single-zone editor) and list rows. A heartbeat every 15 s records the open screen (`EditorPresence`) and answers who else edits the item or its page, plus what changed since the screen loaded. The changes come from a lifecycle handler that records every user's committed change (`ContentActivity`), MCP included. Admin mode only; never blocks a save.
 
 ---
 

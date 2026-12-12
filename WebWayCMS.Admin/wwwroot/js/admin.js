@@ -13,12 +13,29 @@ window.WebWayAdmin = (function () {
         return input ? input.value : '';
     }
 
+    // This page load's editor session id: random per load (not kept in sessionStorage, which a duplicated
+    // tab copies). Every request() sends it as a header and every native POST form as a field, so a change
+    // this page makes is recorded with it and its own editing-awareness banner leaves it out.
+    const SESSION_HEADER = 'X-WebWay-Editor-Session';
+    const SESSION_FIELD = '__wwEditorSession';
+    const sessionId = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID()
+        : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+            const r = window.crypto.getRandomValues(new Uint8Array(1))[0] % 16;
+            return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+        });
+
+    function editorSessionId() {
+        return sessionId;
+    }
+
     // fetch() with the antiforgery header. options: method, json (serialized as the JSON body),
     // body (sent as is, e.g. FormData), fallbackError. A non-2xx response throws an Error carrying the
     // server's { error } message, or fallbackError when the body has none (or is not JSON).
     async function request(url, options) {
         const opts = options || {};
         const headers = { 'RequestVerificationToken': token() };
+        headers[SESSION_HEADER] = sessionId;
         let body = opts.body;
         if (opts.json !== undefined) {
             headers['Content-Type'] = 'application/json';
@@ -55,8 +72,42 @@ window.WebWayAdmin = (function () {
         return !id || id === EMPTY_GUID;
     }
 
-    return { token: token, request: request, fetchJson: fetchJson, fetchText: fetchText, ready: ready, isEmptyGuid: isEmptyGuid };
+    // Adds (or refreshes) a hidden field on a form about to be posted.
+    function setHiddenField(form, name, value) {
+        let input = form.querySelector('input[type="hidden"][name="' + name + '"]');
+        if (!input) {
+            input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            form.appendChild(input);
+        }
+        input.value = value;
+    }
+
+    // Whether a form posts to this site (only those carry the session id).
+    function postsLocally(form) {
+        if ((form.getAttribute('method') || 'get').toLowerCase() !== 'post') return false;
+        try {
+            return new URL(form.action || window.location.href, window.location.href).origin === window.location.origin;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    return {
+        token: token, request: request, fetchJson: fetchJson, fetchText: fetchText, ready: ready, isEmptyGuid: isEmptyGuid,
+        editorSessionId: editorSessionId, setHiddenField: setHiddenField, postsLocally: postsLocally
+    };
 })();
+
+// Every native POST to the site carries this page's editor session id (see editorSessionId()). Capture phase,
+// so it is in place before any submit handler copies the form.
+document.addEventListener('submit', function (e) {
+    const form = e.target;
+    if (form instanceof HTMLFormElement && WebWayAdmin.postsLocally(form)) {
+        WebWayAdmin.setHiddenField(form, '__wwEditorSession', WebWayAdmin.editorSessionId());
+    }
+}, true);
 
 // A form with data-confirm="message" asks before it submits (page history, page zone editor, ...).
 document.addEventListener('submit', function (e) {

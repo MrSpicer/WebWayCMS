@@ -17,7 +17,7 @@ namespace WebWayCMS.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -445,6 +445,56 @@ namespace WebWayCMS.Data.Migrations
                     b.ToTable("ChangeSets", (string)null);
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.ContentActivityDTO", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Action")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ContentTypeKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("EditorSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("OccurredUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RootNodeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<int>("Via")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredUtc");
+
+                    b.HasIndex("NodeId", "Id");
+
+                    b.HasIndex("RootNodeId", "Id");
+
+                    b.ToTable("ContentActivity", (string)null);
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.ContentBlockDTO", b =>
                 {
                     b.Property<Guid>("VersionId")
@@ -748,6 +798,47 @@ namespace WebWayCMS.Data.Migrations
                     b.HasKey("VersionId");
 
                     b.ToTable("ContentZoneItems", (string)null);
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.EditorPresenceDTO", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentTypeKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("LastSeenUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RootNodeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Screen")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("SessionId");
+
+                    b.HasIndex("LastSeenUtc");
+
+                    b.HasIndex("NodeId");
+
+                    b.HasIndex("RootNodeId");
+
+                    b.ToTable("EditorPresence", (string)null);
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.FormComponentRegistrationDTO", b =>

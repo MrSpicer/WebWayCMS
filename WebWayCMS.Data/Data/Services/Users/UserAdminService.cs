@@ -609,7 +609,35 @@ public sealed class UserAdminService : IUserAdminService
         !string.IsNullOrWhiteSpace(userId)
         && await _context.Set<UserProfileDTO>().AsNoTracking().AnyAsync(p => p.UserId == userId && p.IsDeleted, ct);
 
+    public async Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(
+        IReadOnlyCollection<string> userIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        var ids = userIds.Where(id => !string.IsNullOrEmpty(id)).Distinct().ToList();
+        if (ids.Count == 0)
+            return new Dictionary<string, string>();
+
+        var rows = await (
+            from u in _context.Set<IdentityUser>().AsNoTracking()
+            where ids.Contains(u.Id)
+            join p in _context.Set<UserProfileDTO>().AsNoTracking() on u.Id equals p.UserId into profiles
+            from p in profiles.DefaultIfEmpty()
+            select new { u.Id, u.Email, u.UserName, Profile = p }).ToListAsync(ct);
+
+        return rows.ToDictionary(r => r.Id, r => NameOf(r.Profile, r.Email, r.UserName, r.Id), StringComparer.OrdinalIgnoreCase);
+    }
+
     // ----- helpers ---------------------------------------------------------------------------------------------
+
+    internal static string NameOf(UserProfileDTO? profile, string? email, string? userName, string userId)
+    {
+        if (Blank(profile?.DisplayName) is { } display)
+            return display;
+        var full = string.Join(' ', new[] { Blank(profile?.FirstName), Blank(profile?.LastName) }.Where(n => n != null));
+        if (full.Length > 0)
+            return full;
+        return Blank(email) ?? Blank(userName) ?? userId;
+    }
 
     internal static UserStatus StatusOf(IdentityUser user, UserProfileDTO? profile, DateTimeOffset now)
     {

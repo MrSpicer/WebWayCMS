@@ -34,7 +34,8 @@ caller ──► IContentLifecycle.RunAsync(operation, work, denied)
 
 The gate is the seam for features that need to refuse or observe content changes: granular permissions,
 workflow, scheduled publishing, webhooks, audit logs, search indexing. The CMS ships one guard (the existing
-role rule, §4) and no handlers, so on its own the gate changes no behaviour.
+role rule, §4) and one handler, `ContentActivityLifecycleHandler` (admin mode), which records each user's committed
+changes for the open editors ([Area 21](21-editing-awareness.md)). Neither changes what a write does.
 
 The `InReview` and `Approved` version states have **no actions** yet. They stay unused until granular
 permissions define who may edit and who may publish or approve.
@@ -168,6 +169,7 @@ A `ContentLifecycleEvent(Request, Changes, OccurredUtc, IsGated)` carries the ac
 | `ContentLifecycle` (scoped), forwarded as `IContentLifecycle` and `IContentChangeRecorder`; `HttpContentActorContext`; `AdminCrudServices` | `CmsRenderingRegistration` (both modes) |
 | `ContentLifecycleTransactionInterceptor` (singleton, an EF interceptor on `CmsDbContext`) | `CmsDatabaseRegistration` |
 | `RoleLifecycleGuard` | `CmsAdminRegistration` (admin mode) |
+| `ContentActivityLifecycleHandler` (the editors' change feed, [Area 21](21-editing-awareness.md)) | `CmsEditingRegistration` (admin mode) |
 | a host's guard / handler | `IWebWayCmsBuilder.AddLifecycleGuard<T>()` / `AddLifecycleHandler<T>()` (scoped, once per type) |
 
 A service built without the gate (unit tests, design time) falls back to
