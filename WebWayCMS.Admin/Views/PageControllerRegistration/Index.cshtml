@@ -54,7 +54,7 @@
                                         <span class="tag is-warning is-light">Inactive</span>
                                     }
                                 </td>
-                                <td><partial name="_StatusBadge" model="((p.Version.State == WebWayCMS.Data.Models.ContentVersionState.Published), false)" /></td>
+                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(p.Version.State == WebWayCMS.Data.Models.ContentVersionState.Published, false, p.Version.Node.Id)" /></td>
                                 <td class="is-hidden-mobile"><span class="tag is-light">v@(p.Version.VersionNumber)</span></td>
                                 <td>
                                     <div class="admin-row-actions">

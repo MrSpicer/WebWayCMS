@@ -1,0 +1,19 @@
+@model WebWayCMS.Forms.FormFieldContext
+@* A date and time stored in UTC (the schedule dates) but entered in the browser's local time: the named hidden input
+   carries the UTC value (yyyy-MM-ddTHH:mm) that posts; admin.js fills the visible local input from it on load and
+   writes it back on every change. *@
+@{
+    var utcId = Model.ElementId + "_utc";
+    var hidden = WebWayCMS.Forms.FormAttributeBuilder.For(Model)
+        .Type("hidden").Attr("name", Model.InputName).Attr("id", utcId).Value()
+        .Build();
+    var visible = WebWayCMS.Forms.FormAttributeBuilder.For(Model)
+        .Type("datetime-local").Css("input").Attr("id", Model.ElementId)
+        .Required().DescribedBy().Data("utc-input", utcId)
+        .Build();
+}
+<form-field field="@Model">
+    <input @Html.Raw(hidden) />
+    <input @Html.Raw(visible) />
+    <p class="help has-text-grey" data-utc-zone-hint></p>
+</form-field>

@@ -120,7 +120,7 @@ public record ContentVersion
     public DateTime CreatedUtc { get; set; }
     public Guid? PublishedBy { get; set; }
     public DateTime? PublishedUtc { get; set; }
-    public DateTime? PublishStartUtc { get; set; }   // scheduling seam — NOT filtered yet
+    public DateTime? PublishStartUtc { get; set; }   // scheduled publish (see 22-scheduled-publishing)
     public DateTime? PublishEndUtc { get; set; }
 
     public string? ChangeNote { get; set; }
@@ -438,8 +438,10 @@ q.Where(e => e.Version.Culture == ctx.Culture
                  : e.Version.State == ContentVersionState.Published));
 ```
 
-Both branches are single-row index seeks against the filtered unique indexes. (Scheduled publishing
-is not filtered yet — `PublishStartUtc`/`PublishEndUtc` exist as columns but reads ignore them.)
+Both branches are single-row index seeks against the filtered unique indexes. Reads never filter on
+`PublishStartUtc`/`PublishEndUtc`: scheduled publishing changes the version states at those times instead (see
+[22-scheduled-publishing](22-scheduled-publishing.md)), and a publish whose end has already passed is refused
+(`ContentStore.ExpiredEndDateMessage`).
 
 A third mode, `ContentReadMode.Snapshot`, renders a page-history entry: when the context carries a
 `ContentReadSnapshot(GovernedNodeIds, VersionIds)` (the `IContentReadContext.Snapshot` default member;

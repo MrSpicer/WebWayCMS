@@ -41,7 +41,7 @@
                                     }
                                 </td>
                                 <td class="is-hidden-mobile"><code>@layout.ViewName</code></td>
-                                <td><partial name="_StatusBadge" model="(layout.IsPublished, layout.HasPendingChanges)" /></td>
+                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(layout.IsPublished, layout.HasPendingChanges, layout.NodeId)" /></td>
                                 <td class="is-hidden-mobile">@layout.ModificationDate.ToString("yyyy-MM-dd HH:mm")</td>
                                 <td>
                                     <div class="admin-row-actions">

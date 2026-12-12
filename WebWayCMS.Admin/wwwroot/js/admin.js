@@ -478,3 +478,50 @@ function createRichTextEditor(editorElement, licenseKey) {
 
 window.WebWayAdmin.initRichTextEditors = initRichTextEditors;
 window.WebWayAdmin.ready(() => initRichTextEditors(document));
+
+// ── UTC date fields ────────────────────────────────────────────
+// The schedule dates are stored in UTC but entered and shown in the browser's local time (FormDateTime "utc"
+// variant): the visible datetime-local input has no name; its data-utc-input names the hidden input that posts the
+// UTC value (yyyy-MM-ddTHH:mm). [data-utc-time] elements (read views, status badges) and "yyyy-MM-dd HH:mm UTC"
+// times in a flash message are rewritten in local time.
+const pad2 = n => String(n).padStart(2, '0');
+const parseUtc = value => {
+	const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(value || '');
+	return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])) : null;
+};
+const localInputValue = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const utcValue = d => `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+const localText = d => d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function syncUtcInput(input) {
+	const hidden = document.getElementById(input.dataset.utcInput);
+	if (!hidden) return;
+	const local = input.value ? new Date(input.value) : null; // a datetime-local value parses as local time
+	hidden.value = local && !isNaN(local.getTime()) ? utcValue(local) : '';
+}
+
+function initUtcFields(root) {
+	root.querySelectorAll('input[data-utc-input]').forEach(input => {
+		const hidden = document.getElementById(input.dataset.utcInput);
+		const utc = parseUtc(hidden?.value);
+		input.value = utc ? localInputValue(utc) : '';
+		const hint = input.closest('.control')?.querySelector('[data-utc-zone-hint]');
+		if (hint) hint.textContent = 'Time zone: ' + (Intl.DateTimeFormat().resolvedOptions().timeZone || 'local');
+	});
+	root.querySelectorAll('[data-utc-time]').forEach(el => {
+		const utc = parseUtc(el.dataset.utcTime);
+		if (utc) el.textContent = localText(utc);
+	});
+	root.querySelectorAll('.admin-flash .notification').forEach(el => {
+		el.textContent = el.textContent.replace(/(\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC/g, (all, t) => {
+			const utc = parseUtc(t);
+			return utc ? localText(utc) : all;
+		});
+	});
+}
+
+['input', 'change'].forEach(type => document.addEventListener(type, e => {
+	if (e.target instanceof HTMLInputElement && e.target.dataset.utcInput) syncUtcInput(e.target);
+}));
+window.WebWayAdmin.initUtcFields = initUtcFields;
+window.WebWayAdmin.ready(() => initUtcFields(document));

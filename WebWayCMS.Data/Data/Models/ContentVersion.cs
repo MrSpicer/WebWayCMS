@@ -39,9 +39,13 @@ public record ContentVersion
 
     public DateTime? PublishedUtc { get; set; }
 
-    /// <summary>Scheduling seam — not filtered by the read context yet.</summary>
+    /// <summary>
+    /// When this version is to be published (UTC). A schedule only when later than <see cref="CreatedUtc"/>; reads never
+    /// filter on it (see <c>Services.Scheduling.ContentScheduleQueries</c>).
+    /// </summary>
     public DateTime? PublishStartUtc { get; set; }
 
+    /// <summary>When the live version is to be taken down (UTC). A schedule only when later than <see cref="PublishedUtc"/>.</summary>
     public DateTime? PublishEndUtc { get; set; }
 
     public string? ChangeNote { get; set; }

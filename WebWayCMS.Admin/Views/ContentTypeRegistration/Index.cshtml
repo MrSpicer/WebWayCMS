@@ -55,7 +55,7 @@
                                 </td>
                                 <td class="is-hidden-mobile"><code>@r.ContentTypeKey</code></td>
                                 <td class="is-hidden-mobile"><span class="tag is-info is-light">@r.Category</span></td>
-                                <td><partial name="_StatusBadge" model="(isPublished, false)" /></td>
+                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(isPublished, false, r.Version.Node.Id)" /></td>
                                 <td class="is-hidden-mobile"><span class="tag is-light">v@(r.Version.VersionNumber)</span></td>
                                 <td>
                                     <div class="admin-row-actions">

@@ -41,6 +41,14 @@ public sealed class ContentVersionEntityConfiguration : IEntityTypeConfiguration
               .IsUnique()
               .HasDatabaseName("UX_ContentVersion_Number");
 
+        // Scheduled publishing polls these (ContentScheduleQueries); most versions carry neither date.
+        entity.HasIndex(v => v.PublishStartUtc)
+              .HasFilter("\"PublishStartUtc\" IS NOT NULL")
+              .HasDatabaseName("IX_ContentVersions_PublishStartUtc");
+        entity.HasIndex(v => v.PublishEndUtc)
+              .HasFilter("\"PublishEndUtc\" IS NOT NULL")
+              .HasDatabaseName("IX_ContentVersions_PublishEndUtc");
+
         entity.HasIndex(v => v.ChangeSetId);
         entity.HasIndex(v => v.Slug);
 

@@ -56,7 +56,7 @@
                                         <span class="admin-list-sub">@zone.Description</span>
                                     }
                                 </td>
-                                <td><partial name="_StatusBadge" model="((zone.Version.State == ContentVersionState.Published), false)" /></td>
+                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(zone.Version.State == ContentVersionState.Published, false, zone.Version.Node.Id)" /></td>
                                 <td class="is-hidden-mobile">@zone.Version.CreatedUtc.ToString("yyyy-MM-dd HH:mm")</td>
                                 <td class="is-hidden-mobile"><span class="tag is-light">v@(zone.Version.VersionNumber)</span></td>
                                 <td class="is-hidden-mobile">@Model.AssignmentCountsByNodeId.GetValueOrDefault(zone.Version.Node.Id, 0)</td>

@@ -1,0 +1,11 @@
+@model WebWayCMS.Forms.FormFieldContext
+@* A UTC date and time, shown in the browser's local time (admin.js converts [data-utc-time]). *@
+<dl>
+    <dt class="has-text-grey is-size-7">@Model.Label</dt>
+    <dd>
+        @if (!string.IsNullOrEmpty(Model.StringValue))
+        {
+            <time data-utc-time="@Model.StringValue">@Model.StringValue.Replace('T', ' ') UTC</time>
+        }
+    </dd>
+</dl>

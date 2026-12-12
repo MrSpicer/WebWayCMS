@@ -7,8 +7,8 @@ using WebWayCMS.Data.Services.Lifecycle;
 namespace WebWayCMS.Startup;
 
 /// <summary>
-/// The actor of a content action: the system inside a system scope, else the request's signed-in user (a cookie
-/// session or an MCP token's principal), else anonymous (e.g. at boot).
+/// The actor of a content action: the system inside a system scope, else the <see cref="UserActorScope"/> user, else
+/// the request's signed-in user (a cookie session or an MCP token's principal), else anonymous (e.g. at boot).
 /// </summary>
 internal sealed class HttpContentActorContext : IContentActorContext
 {
@@ -26,7 +26,8 @@ internal sealed class HttpContentActorContext : IContentActorContext
             if (SystemActorScope.IsActive)
                 return ContentActor.System;
 
-            var user = _httpContextAccessor.HttpContext?.User;
+            // Work done on a user's behalf outside a request (scheduled publishing) acts as that user.
+            var user = UserActorScope.Principal ?? _httpContextAccessor.HttpContext?.User;
             if (user?.Identity?.IsAuthenticated != true)
                 return ContentActor.Anonymous;
 

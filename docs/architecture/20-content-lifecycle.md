@@ -130,6 +130,10 @@ The CMS's own writes run as the system. These writes go through the guards and t
 - the registration syncs' new rows (save, then publish);
 - a zone created on first render (`GetOrCreate…SlotAsync`).
 
+Scheduled publishing ([Area 22](22-scheduled-publishing.md)) acts **as the user who set the date**:
+`UserActorScope.Begin(principal)` makes `HttpContentActorContext` and `HttpContentUserContext` answer with that
+principal outside a request (the system scope still wins), so the guards decide on that user's current roles.
+
 A guard decides whether to allow the system; `RoleLifecycleGuard` always does.
 
 ## 6. Events

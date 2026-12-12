@@ -67,7 +67,7 @@
                 <td>
                     @if (node.PageNodeId.HasValue)
                     {
-                        <partial name="_StatusBadge" model="(node.IsPublished, node.HasPendingChanges)" />
+                        <partial name="_StatusBadge" model="new StatusBadgeModel(node.IsPublished, node.HasPendingChanges, node.PageNodeId.Value)" />
                     }
                 </td>
                 <td class="is-hidden-mobile">@node.ModificationDate?.ToString("yyyy-MM-dd HH:mm")</td>

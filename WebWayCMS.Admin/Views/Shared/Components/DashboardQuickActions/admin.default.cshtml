@@ -6,28 +6,32 @@
         <p class="card-header-title">Quick Actions</p>
     </div>
     <div class="card-content">
-        <aside class="menu">
+        <div class="columns">
             @if (Model.CreateLinks.Any())
             {
-                <p class="menu-label">Create New</p>
-                <ul class="menu-list">
-                    @foreach (var link in Model.CreateLinks)
-                    {
-                        <li>@{ RenderLink(link); }</li>
-                    }
-                </ul>
+                <aside class="menu column">
+                    <p class="menu-label">Create New</p>
+                    <ul class="menu-list">
+                        @foreach (var link in Model.CreateLinks)
+                        {
+                            <li>@{ RenderLink(link); }</li>
+                        }
+                    </ul>
+                </aside>
             }
             @if (Model.ManageLinks.Any())
             {
-                <p class="menu-label">Manage</p>
-                <ul class="menu-list">
-                    @foreach (var link in Model.ManageLinks)
-                    {
-                        <li>@{ RenderLink(link); }</li>
-                    }
-                </ul>
+                <aside class="menu column">
+                    <p class="menu-label">Manage</p>
+                    <ul class="menu-list">
+                        @foreach (var link in Model.ManageLinks)
+                        {
+                            <li>@{ RenderLink(link); }</li>
+                        }
+                    </ul>
+                </aside>
             }
-        </aside>
+        </div>
     </div>
 </div>
 

@@ -1,0 +1,21 @@
+namespace WebWayCMS.Data.Services.Scheduling;
+
+/// <summary>Reads the schedules (see <see cref="ContentScheduleQueries"/> for the rule) of the current site's content.</summary>
+public interface IContentScheduleStore
+{
+    /// <summary>
+    /// Up to <paramref name="take"/> schedules due at <paramref name="nowUtc"/>: the unpublishes first, then the
+    /// publishes, each earliest first.
+    /// </summary>
+    Task<IReadOnlyList<ScheduledAction>> FindDueAsync(DateTime nowUtc, int take, CancellationToken ct = default);
+
+    /// <summary>
+    /// Who set <paramref name="action"/>'s date: the creator of the oldest version in the unbroken run, back from the
+    /// scheduled version, of versions carrying the same date. Null when that version was written by the system (or
+    /// the scheduled version is gone).
+    /// </summary>
+    Task<Guid?> FindSchedulerUserIdAsync(ScheduledAction action, CancellationToken ct = default);
+
+    /// <summary>Every item with a schedule still ahead of <paramref name="nowUtc"/>, by node id.</summary>
+    Task<IReadOnlyDictionary<Guid, ContentSchedule>> GetPendingAsync(DateTime nowUtc, CancellationToken ct = default);
+}

@@ -5,6 +5,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Scheduling;
 using WebWayCMS.Forms;
 using WebWayCMS.Security;
 using WebWayCMS.Services.Relations;
@@ -25,6 +26,12 @@ namespace WebWayCMS.Models.Shared;
 public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHandler, IContentDeleter
     where TDto : class, IVersionedContent
 {
+    /// <summary>A save that sets a future publish or unpublish date, refused because the actor may not publish.</summary>
+    public const string ScheduleDeniedMessage = "You need permission to publish this content to schedule it.";
+
+    /// <summary>A save whose publication end date is not after its publication date.</summary>
+    public const string EndBeforeStartMessage = "The end date must be after the publication date.";
+
     private readonly IChangeSetScope _changeSetScope;
     private readonly IRelationBinder _relationBinder;
     private readonly IContentDeleteService _deletes;
@@ -99,12 +106,46 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
         RichTextSanitizer.Sanitize(model);
 
         var validation = ModelValidator.Validate(model)
-                      ?? await _relationBinder.ValidateAsync(model, DisplayName, ct);
+                      ?? await _relationBinder.ValidateAsync(model, DisplayName, ct)
+                      ?? await CheckScheduleAsync(model, ct);
         if (validation != null)
             return validation;
 
         using var _ = _changeSetScope.Begin(ChangeSetKind.Save, null, null);
         return await SaveUpsertCoreAsync(model, ct);
+    }
+
+    /// <summary>
+    /// The publication end date must come after the publication date. Setting a schedule lets the CMS publish (or
+    /// unpublish) later, so a save that sets or changes the publication
+    /// date or end date to a future time needs the right to publish this content now (the gate's answer for a
+    /// <see cref="ContentLifecycleAction.Publish"/>). A past date is a display date and is never checked; neither is
+    /// an unchanged one. The scheduler checks again, as the user who set the date, when it fires.
+    /// </summary>
+    private async Task<AdminSaveResult?> CheckScheduleAsync(object model, CancellationToken ct)
+    {
+        if (model is not BaseContentViewModel content)
+            return null;
+
+        if (content.PublicationEndDate <= content.PublicationDate)
+            return new AdminSaveResult(false, EndBeforeStartMessage, nameof(BaseContentViewModel.PublicationEndDate));
+
+        var now = DateTime.UtcNow;
+        var start = content.PublicationDate;
+        var end = content.PublicationEndDate;
+        if (!(start > now) && !(end > now))
+            return null;
+
+        var nodeId = content.NodeId is { } id && id != Guid.Empty ? id : (Guid?)null;
+        var current = nodeId.HasValue ? (await Store.GetCurrentDraftAsync(nodeId.Value, ct))?.Version : null;
+        var field = start > now && start != current?.PublishStartUtc ? nameof(BaseContentViewModel.PublicationDate)
+                  : end > now && end != current?.PublishEndUtc ? nameof(BaseContentViewModel.PublicationEndDate)
+                  : null;
+        if (field == null)
+            return null;
+
+        var decision = await _lifecycle.AuthorizeAsync(new ContentOperation(ContentLifecycleAction.Publish, ContentType, nodeId), ct);
+        return decision.Allowed ? null : new AdminSaveResult(false, ScheduleDeniedMessage, field);
     }
 
     /// <summary>Persists the (already sanitized) upsert view model. Implemented per content type.</summary>
@@ -348,8 +389,18 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     }
 
     /// <summary>Publishes the item through the lifecycle gate (see <see cref="PublishCoreAsync"/>).</summary>
+    /// <remarks>
+    /// A current draft waiting on its scheduled publication date is not published now: the answer is a success
+    /// whose message says when it goes live (the scheduler publishes it then). Clear the date to publish at once.
+    /// </remarks>
     public Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default)
-        => RunGatedAsync(ContentLifecycleAction.Publish, nodeId, c => PublishCoreAsync(nodeId, c), ct);
+        => RunGatedAsync(ContentLifecycleAction.Publish, nodeId, async c =>
+        {
+            var draft = (await Store.GetCurrentDraftAsync(nodeId, c))?.Version;
+            return draft != null && ContentScheduleQueries.IsPendingStart(draft, DateTime.UtcNow)
+                ? new AdminSaveResult(true, ContentScheduleQueries.ScheduledPublishMessage(draft.PublishStartUtc!.Value), NodeId: nodeId)
+                : await PublishCoreAsync(nodeId, c);
+        }, ct);
 
     /// <summary>Puts the item's current draft live; runs inside the gate.</summary>
     protected virtual async Task<AdminSaveResult> PublishCoreAsync(Guid nodeId, CancellationToken ct = default)

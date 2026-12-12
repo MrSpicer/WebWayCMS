@@ -39,7 +39,7 @@
                                     <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="images" asp-route-id="@cb.NodeId" class="admin-list-title">@cb.Title</a>
                                 </td>
                                 <td class="is-hidden-mobile">@cb.Slug</td>
-                                <td><partial name="_StatusBadge" model="(cb.IsPublished, false)" /></td>
+                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(cb.IsPublished, false, cb.NodeId)" /></td>
                                 <td class="is-hidden-mobile">@cb.ModificationDate.ToString("yyyy-MM-dd HH:mm")</td>
                                 <td>
                                     <div class="admin-row-actions">

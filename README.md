@@ -35,20 +35,40 @@ and routes as C# classes and attributes rather than configuring them through an 
 consume the whole thing as a NuGet package.
 
 - **Code-first extensibility** — custom page types (`[PageController]`), widgets
-  (`[ContentZoneComponent]`), content types (`AdminCrudModel<T>`), and code-based routes
-  (`[CmsRoute]`) are declared in C#, with no per-type admin plumbing to write.
-- **Generic admin CRUD framework** — a single controller drives list/edit/version-history/
-  drag-reorder for every content type automatically, including types you add yourself.
+  (`[ContentZoneComponent]`), content types (`AdminCrudModel<T>`, with their own EF tables and
+  migrations in the host project), and code-based routes (`[CmsRoute]`) are declared in C#, with no
+  per-type admin plumbing to write. Packages self-register through `IWebWayCmsModule`.
+- **Generic admin CRUD framework** — a single controller drives list/edit/version-history/publish
+  and child reordering for every content type automatically, including types you add yourself.
+  Display names, icons and grouping of each content type are editable in the admin.
+- **Admin dashboard** — `/wadmin` shows quick actions, recent changes, live/draft/pending counts per
+  content type, and site, user and media summaries; it is a seeded page built from widgets.
 - **Database-backed content zones** — named slots in views hold ordered widget instances with
-  inline add/remove editing and drag-and-drop moves within and between a page's zones.
+  inline add/remove editing and drag-and-drop moves within and between a page's zones. Container
+  widgets (layouts) hold their own zones and carry their content when their view changes.
+- **Built-in widgets** — Rich Text and Layout in the core; Content Block, Image, Article, Page
+  Navigation and a Log Viewer in the optional `WebWayCMS.Widgets` package. A widget dropped into
+  another widget can inherit the parent's related content with no code on either side.
 - **Page layouts** — layout files with their own zones (header, footer, …), edited, versioned and
   published like pages; each page picks one, with a site default.
-- **Built-in content versioning** — every content type gets version history and a draft/publish workflow for free (identity split from version; edits are drafts until published), with draft preview of any page, even one never published.
+- **Built-in content versioning** — every content type gets version history and a draft/publish
+  workflow for free (identity split from version; every save is a restorable version; edits are
+  drafts until published), with draft preview of any page, even one never published.
+- **Scheduled publishing** — publish and unpublish dates on any content type, entered in the
+  editor's local time and carried out by the admin host as the user who set them.
 - **Whole-page history** — every change to a page or any widget on it records a page-set snapshot;
   diff, compare, preview, and revert to any entry, or discard unpublished changes back to what is live.
+- **Concurrent editing awareness** — editors see who else has the same page or item open and are
+  told when someone saved a change since they loaded it; the version check still stops a stale save.
+- **Content lifecycle hooks** — every content change (save, publish, delete, move, revert, …) passes
+  one gate: guards can refuse it before it runs, handlers get an event after it commits.
 - **Content relations** — one `[ContentRelation]` attribute declares a typed containment, reference,
   or owned relation; relations are versioned with the content, drive children panels and pickers in
   the admin, hide content under unpublished parents, and cascade or block deletes.
+- **Articles** — article lists and articles, with a list-capable Article widget that serves each
+  article at its own URL under the page.
+- **Page SEO** — SEO title, meta description, canonical URL, robots and Open Graph fields on every
+  page, rendered into the layout's head by one tag helper.
 - **Media library** — images stored content-addressed (SHA-256) in PostgreSQL, so admin and
   rendering-only hosts share them through the database with no shared filesystem.
 - **JSON content seeding** — ship content (pages, widgets, images) as JSON with your host; it is
@@ -56,17 +76,22 @@ consume the whole thing as a NuGet package.
 - **Widget render modes** — public, admin, and zone-editor views per widget, so the site is styled
   independently of the admin; list-capable widgets and widgets that register their own URL routes.
 - **User management** — invite, lock, soft-delete and restore users and manage roles from the admin
-  (and over MCP).
-- **Caching** — anonymous output caching and a published-content read cache, invalidated across
-  hosts through a generation stamp in the shared database.
+  (and over MCP); per content type write and publish roles (Admin, Editor).
+- **Caching** — anonymous output caching, fingerprinted static assets and a published-content read
+  cache, invalidated across hosts through a generation stamp in the shared database.
 - **Two deployment modes from one codebase** — full admin, or a rendering-only mode for a public
   front end with no admin surface.
+- **Multi-site groundwork** — every content node and route belongs to a site; one default site is
+  served today.
 - **MCP server** — exposes the entire admin CRUD surface to AI agents generically (no per-type tool
-  code), so any content type you add is automatically usable by an AI agent.
+  code), so any content type you add is automatically usable by an AI agent; callers authenticate
+  with per-user personal access tokens and act with that user's roles.
+- **Operations** — database-backed log with a `/wadmin/logs` viewer, liveness/readiness health
+  endpoints, and Data Protection keys in the database so sign-ins and emailed links work on every host.
 - **Security defaults baked in** — configurable Content-Security-Policy, server-side rich-text
   sanitization at the single save choke point, Identity account lockout and hardened auth cookies,
-  and per-IP rate limiting on auth endpoints.
-- **Open source, self-hosted** — Apache-2.0, PostgreSQL-only, .NET 10 / ASP.NET Core MVC.
+  per-IP rate limiting on auth endpoints, and a configured public base URL for every emailed link.
+- **Open source, self-hosted** — Apache-2.0, PostgreSQL, .NET 10 / ASP.NET Core MVC.
 
 ### How this compares
 
@@ -79,8 +104,8 @@ consume the whole thing as a NuGet package.
 | **ORM / data layer** | Entity Framework Core | Telerik Data Access ORM (formerly OpenAccess ORM) — in-house | No default ORM — native item-based Sitecore API; Third party| NPoco | Proprietary in-house ORM |
 | **Runtime** | .Net Core (.NET 10) | .NET Framework, with ASP.NET Core support added incrementally (hybrid two-tier architecture) | .NET Framework 4.8 (XP and XM Cloud backend); ASP.NET Core SDK available for headless front-end rendering | ASP.NET Core (.NET 8/9 depending on version) | Hybrid — Xperience 13 admin is ASP.NET Web Forms (.NET Framework), live site .NET Framework or .NET 6; newer "Xperience by Kentico" is ASP.NET Core |
 | **Split Admin Rendering** | Yes, configurable (full admin vs. rendering-only mode) | (Framework) No | Yes  | No | Yes — (split projects) |
-| **Content versioning/history** | Yes | Yes | Yes | Yes | Yes |
-| **AI Ready** | Yes — built-in MCP server, generic across all content types | No | Yes | Yes | No |
+| **Content versioning/history** | Yes — every save is a restorable version | Yes | Yes | Yes | Yes |
+| **AI Ready** | Yes — built-in MCP server, generic across all content types, per-user access tokens | No | Yes | Yes | No |
 | **Visual/drag-and-drop page builder** | Yes | Yes | Yes | Yes | Yes |
 | **Distributed as NuGet packages (host in your own app)** | Yes — reference `WebWayCMS` from any ASP.NET Core app | Yes (NuGet-based project) | No — installer / containers | Yes | Yes (Xperience by Kentico) |
 | **Code-first content types** | Yes — C# classes + attributes, no per-type admin code; host-defined EF tables + migrations | Partial — Module Builder (UI) or API | No — templates are items; code via serialization tools | Via packages — document types are defined in the backoffice | No |
@@ -91,14 +116,14 @@ consume the whole thing as a NuGet package.
 | **Content as code / deployable seed content** | Yes — JSON seed files | Yes (Site Sync / export-import) | Yes (serialization, SCS) | Via uSync / Umbraco Deploy (paid) | Yes |
 | **Separate public vs. admin widget rendering** | Yes — per-mode widget views, so the site is styled independently of the admin | No | Partial (Experience Editor mode checks) | No | Partial |
 | **Built-in security defaults (CSP, sanitization, auth rate limiting)** | Yes — configurable CSP, server-side rich-text sanitization, account lockout + per-IP auth throttling | Partial (configurable security headers) | No — manual / add-ons | Partial — via packages | Partial |
-| **Output caching** | Yes - .net output/hybrid caching | Yes | Yes | Yes | Yes |
-| **User role-based permissions** | Coming Soon!* | Yes | Yes | Yes | Yes |
-| **Multi-site / multi-tenant** | Coming Soon!* | Yes | Yes | Yes | Yes |
-| **Scheduled publishing** | Coming Soon!* | Yes | Yes | Yes | Yes |
-| **Content approval/workflow engine** | Coming Later!* | Yes, configurable | Yes, configurable | Yes, configurable | Yes, configurable |
-| **Localization / multilingual content** | Coming Later* | Yes | Yes | Yes | Yes |
-| **Personalization / A-B testing** | Coming Later* | Yes, first-class | Yes, first-class | Limited, via marketplace packages | Yes, first-class |
-| **Headless** | Coming Later*  | Yes | Yes (native for XM Cloud) | Yes (Content Delivery API) | Yes |
+| **Output caching** | Yes — output cache + published-content read cache, invalidated across hosts | Yes | Yes | Yes | Yes |
+| **Scheduled publishing** | Yes — publish/unpublish dates on every content type | Yes | Yes | Yes | Yes |
+| **User role-based permissions** | Partial — write/publish roles per content type (Admin, Editor); granular permissions coming soon* | Yes | Yes | Yes | Yes |
+| **Multi-site / multi-tenant** | Partial — content and routes belong to a site; one default site served today | Yes | Yes | Yes | Yes |
+| **Content approval/workflow engine** | Coming later* (lifecycle guards and events exist as the hook) | Yes, configurable | Yes, configurable | Yes, configurable | Yes, configurable |
+| **Localization / multilingual content** | Coming later* | Yes | Yes | Yes | Yes |
+| **Personalization / A-B testing** | Coming later* | Yes, first-class | Yes, first-class | Limited, via marketplace packages | Yes, first-class |
+| **Headless** | Coming later* | Yes | Yes (native for XM Cloud) | Yes (Content Delivery API) | Yes |
 
 *maybe
 

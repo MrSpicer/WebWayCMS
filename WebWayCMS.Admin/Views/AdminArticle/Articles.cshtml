@@ -73,7 +73,7 @@
                                     <td><a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="articles" asp-route-list="@article.ArticleListId">@article.ArticleListTitle</a></td>
                                 }
                                 <td class="is-hidden-mobile">@article.Slug</td>
-                                <td><partial name="_StatusBadge" model="(article.IsPublished, false)" /></td>
+                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(article.IsPublished, false, article.NodeId)" /></td>
                                 <td class="is-hidden-mobile">@article.ModificationDate.ToString("yyyy-MM-dd HH:mm")</td>
                                 <td>
                                     <div class="admin-row-actions">

@@ -171,7 +171,7 @@
   (`Id`, `ContentTypeKey`, `SiteId` (see Sites), `CreatedUtc`, `CreatedBy`, `IsDeleted/IsArchived/IsHidden`);
   its mutable data lives on `ContentVersion` rows (`NodeId`, `VersionNumber`, `Culture`, `Segment`,
   `State` (`Draft/InReview/Approved/Published/Archived`), `IsCurrentDraft`, `Title`, `Slug`,
-  `PublishStartUtc/EndUtc` (scheduling seam, not yet filtered), `ChangeNote`, `ChangeSetId`, `CustomFields`).
+  `PublishStartUtc/EndUtc` (scheduled publishing, see below; reads never filter on them), `ChangeNote`, `ChangeSetId`, `CustomFields`).
   Every cross-entity FK points at `ContentNode.Id`. Content types implement `IVersionedContent`
   (`VersionId` + `Version`, shared PK/FK into `ContentVersion`).
 - **One write engine:** `IContentStore<T>` / `ContentStore<T>` (in `WebWayCMS.Data`) is the single read/write
@@ -476,6 +476,33 @@
 - Config `"EditingAwareness"`: `Enabled`, `HeartbeatSeconds` 15, `PresenceExpirySeconds` 45, `ActivityRetention` 7 d,
   `PruneInterval` 10 min. MCP `list_active_editors(nodeId?)`.
 - See [docs/architecture/21-editing-awareness.md](docs/architecture/21-editing-awareness.md).
+
+## Scheduled Publishing
+
+- **The admin host carries out the dates** (`ScheduledPublishingService`, umbrella `Scheduling/`, admin mode only; section
+  `Scheduling`: `Enabled` true, `PollInterval` 1 min, 5 s–1 h): `ScheduledPublishingRunner` (Core `Scheduling/`) calls the
+  type's `IAdminCrudHandler.PublishAsync`/`UnpublishAsync`, each due item on a fresh scope, so the gate, a page's cascade,
+  the cache bump and the event apply unchanged. Values are stored in UTC but **entered/shown in browser-local time**
+  (`FormDateTime` `adminwrite.utc`: a named hidden UTC input + an unnamed `datetime-local`, synced by `admin.js`
+  `initUtcFields`; `<time data-utc-time>` and flash "… UTC" times shown local). MCP/seed use UTC.
+- **Publishing a draft waiting on its start schedules it** (Publish, Save and Publish, MCP): success with
+  `ContentScheduleQueries.ScheduledPublishMessage`, nothing published (`AdminCrudModel.PublishAsync` via
+  `IsPendingStart`; `ContentStore.PublishAsync` refuses it as a backstop). Clear the date to publish now. The end date
+  must be after the start (`AdminCrudModel.EndBeforeStartMessage`).
+- **The rule** (`ContentScheduleQueries`, Data `Services/Scheduling`, the one place): a **start** fires on the current draft
+  when `PublishStartUtc > CreatedUtc` (in the future when saved), the version was never published (`PublishedUtc` null)
+  and the time arrived; an **end** fires on the live version when `PublishEndUtc > PublishedUtc`. So back-dated and
+  copied-forward dates never fire, a schedule publishes a version at most once (`RevertPublishAsync` clears
+  `PublishedUtc`), and the current draft at due time is what goes live. `ContentStore.PublishAsync` refuses a version
+  whose end has passed (`ExpiredEndDateMessage`).
+- **Permissions twice:** a save setting or changing a date to the future needs the gate's `Publish` answer
+  (`AdminCrudModel.ScheduleDeniedMessage`, field error); at fire time the runner acts as **the user who set the date**
+  (oldest `CreatedBy` in the unbroken run of versions with that date; null = system) through `UserActorScope`, which
+  `HttpContentActorContext`/`HttpContentUserContext` read before the request. Missing/locked/unconfirmed users skip.
+  Failures stay due, retried every run, logged once per version.
+- Admin list `_StatusBadge` (`StatusBadgeModel(IsPublished, HasPendingChanges, NodeId)`) shows Scheduled / Update
+  scheduled / Ends via `IContentScheduleLookup` (one query per request). Filtered indexes on both columns.
+- See [docs/architecture/22-scheduled-publishing.md](docs/architecture/22-scheduled-publishing.md).
 
 ## Page Layouts
 

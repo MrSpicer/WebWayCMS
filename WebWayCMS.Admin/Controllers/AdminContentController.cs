@@ -234,6 +234,8 @@ public class AdminContentController : Controller
                 var publishResult = await handler.PublishAsync(result.NodeId.Value, ct);
                 if (!publishResult.Success)
                     TempData.FlashError(publishResult.ErrorMessage);
+                else if (!string.IsNullOrWhiteSpace(publishResult.ErrorMessage))
+                    TempData.FlashSuccess(publishResult.ErrorMessage); // e.g. "Scheduled: goes live at …"
             }
         }
 

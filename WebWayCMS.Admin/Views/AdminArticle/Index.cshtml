@@ -38,7 +38,7 @@
                                 </td>
                                 <td class="is-hidden-mobile">@list.Slug</td>
                                 <td><a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="articles" asp-route-list="@list.NodeId" aria-label="@list.ArticleCount article(s) in @list.Title">@list.ArticleCount</a></td>
-                                <td><partial name="_StatusBadge" model="(list.IsPublished, false)" /></td>
+                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(list.IsPublished, false, list.NodeId)" /></td>
                                 <td class="is-hidden-mobile">@list.ModificationDate.ToString("yyyy-MM-dd HH:mm")</td>
                                 <td>
                                     <div class="admin-row-actions">

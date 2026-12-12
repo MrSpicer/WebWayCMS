@@ -6,6 +6,7 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Scheduling;
 
 namespace WebWayCMS.Data.Services;
 
@@ -20,6 +21,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     public const string StaleVersionMessage = "This item was changed by someone else since you opened it.";
     public const string AlreadyExistsMessage = "An item with this id already exists.";
     internal const string NotFoundMessage = "Content item not found.";
+
+    /// <summary>A publish refused because the version's scheduled end (<see cref="ContentVersion.PublishEndUtc"/>) has passed.</summary>
+    public const string ExpiredEndDateMessage = "The publication end date has passed: clear it or set a later date, then publish.";
 
     private readonly CmsDbContext _context;
     private readonly DbSet<T> _set;
@@ -239,6 +243,16 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (currentDraft.State == ContentVersionState.Published)
             return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
 
+        // A version waiting on its scheduled start goes live at that time, not now (a direct caller, e.g. a page's
+        // publish, gets this; an admin handler's publish answers "scheduled" before reaching here).
+        if (ContentScheduleQueries.IsPendingStart(currentDraft, now))
+            return new ContentWriteResult(false, ContentScheduleQueries.ScheduledPublishMessage(currentDraft.PublishStartUtc!.Value));
+
+        // A version whose end already passed would go live with nothing left to take it down (an end counts only
+        // when it is later than the publish, see ContentScheduleQueries).
+        if (currentDraft.PublishEndUtc <= now)
+            return new ContentWriteResult(false, ExpiredEndDateMessage);
+
         var otherPublished = await _versions
             .DefaultVariant()
             .Where(v => v.NodeId == nodeId
@@ -361,7 +375,11 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         await using var transaction = await _context.Database.BeginTransactionAsync(ct);
         try
         {
+            // The publish did not happen: a version that is still waiting on its schedule stays eligible
+            // (ContentScheduleQueries publishes only a never-published version).
             published.State = ContentVersionState.Draft;
+            published.PublishedUtc = null;
+            published.PublishedBy = null;
             published.ChangeSetId = _changeSetScope.Current;
             await SaveChangesAsync(ct);
 

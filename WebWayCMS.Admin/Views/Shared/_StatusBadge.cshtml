@@ -1,15 +1,38 @@
-@* Single publish-status badge for admin lists: Draft / Live / Live · Changes pending. *@
-@model (bool IsPublished, bool HasPendingChanges)
+@* Single publish-status badge for admin lists: Draft / Live / Live · Changes pending, with the item's pending schedule
+   (Scheduled · {date} for a draft due to go live, Live · Update scheduled {date} for a live item's draft, · Ends {date}
+   for a live version due to come down). The schedule lookup is optional: a host without scheduled publishing shows none.
+   Times render in UTC inside <time data-utc-time>, which admin.js rewrites in the browser's local time. *@
+@model StatusBadgeModel
+@{
+    var lookup = Context.RequestServices.GetService(typeof(WebWayCMS.Scheduling.IContentScheduleLookup)) as WebWayCMS.Scheduling.IContentScheduleLookup;
+    var schedule = lookup == null || Model.NodeId == Guid.Empty ? null : await lookup.GetAsync(Model.NodeId, Context.RequestAborted);
+    Func<DateTime, Microsoft.AspNetCore.Mvc.Razor.HelperResult> time =
+        @<time data-utc-time="@item.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture)">@item.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) UTC</time>;
+    var end = schedule?.UnpublishUtc;
+    Func<DateTime?, Microsoft.AspNetCore.Mvc.Razor.HelperResult> ends =
+        @<text>@if (item is { } at) {<text> · Ends </text>@time(at)}</text>;
+}
 
 @if (!Model.IsPublished)
 {
-    <span class="tag is-light admin-status"><span class="status-dot" aria-hidden="true"></span>Draft</span>
+    @if (schedule?.PublishUtc is { } start)
+    {
+        <span class="tag is-info is-light admin-status"><span class="status-dot" aria-hidden="true"></span>Scheduled · @time(start)</span>
+    }
+    else
+    {
+        <span class="tag is-light admin-status"><span class="status-dot" aria-hidden="true"></span>Draft</span>
+    }
+}
+else if (schedule?.PublishUtc is { } update)
+{
+    <span class="tag is-info admin-status"><span class="status-dot" aria-hidden="true"></span>Live · Update scheduled @time(update)@(ends(end))</span>
 }
 else if (Model.HasPendingChanges)
 {
-    <span class="tag is-warning admin-status"><span class="status-dot" aria-hidden="true"></span>Live · Changes pending</span>
+    <span class="tag is-warning admin-status"><span class="status-dot" aria-hidden="true"></span>Live · Changes pending@(ends(end))</span>
 }
 else
 {
-    <span class="tag is-success admin-status"><span class="status-dot" aria-hidden="true"></span>Live</span>
+    <span class="tag is-success admin-status"><span class="status-dot" aria-hidden="true"></span>Live@(ends(end))</span>
 }

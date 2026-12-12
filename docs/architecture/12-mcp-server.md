@@ -169,9 +169,9 @@ throttle and `ApiTokenService` are unit-tested to the 100% gate.
 | `list_secondary_content` | List a type's additional named list, keyed by one of its `secondaryApiListKeys` |
 | `get_content` | Fetch a single item |
 | `create_content` | Create an item |
-| `update_content` | Update an item |
+| `update_content` | Update an item. A future `publicationDate` / `publicationEndDate` (UTC) schedules a publish / unpublish and needs publish rights ([Area 22](22-scheduled-publishing.md)) |
 | `delete_content` | Delete an item, with everything it contains (an article list's articles; a page's whole subtree of child pages with their zones and routes): returns `{ deleted, deletedDescendants }` (zones and zone items are not counted); a delete the relation engine refuses (the item is still referenced) throws with the reason |
-| `publish_content` | Publish the current draft of an item (gated on `SupportsPublishing`) |
+| `publish_content` | Publish the current draft of an item (gated on `SupportsPublishing`; refused when its `publicationEndDate` has passed; a draft waiting on a future `publicationDate` is scheduled instead: success with "Scheduled: goes live at …") |
 | `unpublish_content` | Unpublish the published version of an item |
 | `get_content_state` | Report an item's published/draft/current-version state |
 | `list_registry` | The type's registry list, where it exposes one |

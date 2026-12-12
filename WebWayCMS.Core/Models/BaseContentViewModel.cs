@@ -28,10 +28,15 @@ public abstract class BaseContentViewModel
     [FormProperty(Label = "Slug", EditorType = EditorType.Text, Order = 2, HelpText = "URL-friendly identifier. Auto-generated from title if left blank.", FormComponent = "Text")]
     public string? Slug { get; init; }
 
-    [FormProperty(Label = "Publication Date", EditorType = EditorType.DateTime, Group = "Publishing", Order = 10, HelpText = "Scheduled publishing is not yet enforced.", FormComponent = "DateTime")]
+    /// <summary>
+    /// UTC (the admin form enters it in the browser's local time). A future date schedules the current draft's publish
+    /// (see <c>ContentScheduleQueries</c>); a past one is only a display date.
+    /// </summary>
+    [FormProperty(Label = "Publication Date", EditorType = EditorType.DateTime, Group = "Publishing", Order = 10, HelpText = "In your local time. A future date schedules the publish: Save and Publish (or Publish) makes it go live at that time. Clear it to publish now. Needs publish rights.", FormComponent = "DateTime", FieldViewName = "utc")]
     public DateTime? PublicationDate { get; set; }
 
-    [FormProperty(Label = "Publication End Date", EditorType = EditorType.DateTime, Group = "Publishing", Order = 11, HelpText = "Scheduled publishing is not yet enforced.", FormComponent = "DateTime")]
+    /// <summary>UTC (entered in local time). A future date schedules the live version's unpublish, once this version is published.</summary>
+    [FormProperty(Label = "Publication End Date", EditorType = EditorType.DateTime, Group = "Publishing", Order = 11, HelpText = "In your local time. A future date takes the item down at that time, once it is published. Must be after the publication date.", FormComponent = "DateTime", FieldViewName = "utc")]
     public DateTime? PublicationEndDate { get; set; }
 
     [FormProperty(Label = "Hidden", EditorType = EditorType.Checkbox, Group = "Status", Order = 21, FormComponent = "Checkbox")]

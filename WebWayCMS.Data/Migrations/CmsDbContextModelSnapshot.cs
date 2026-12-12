@@ -734,6 +734,14 @@ namespace WebWayCMS.Data.Migrations
 
                     b.HasIndex("ChangeSetId");
 
+                    b.HasIndex("PublishEndUtc")
+                        .HasDatabaseName("IX_ContentVersions_PublishEndUtc")
+                        .HasFilter("\"PublishEndUtc\" IS NOT NULL");
+
+                    b.HasIndex("PublishStartUtc")
+                        .HasDatabaseName("IX_ContentVersions_PublishStartUtc")
+                        .HasFilter("\"PublishStartUtc\" IS NOT NULL");
+
                     b.HasIndex("Slug");
 
                     b.HasIndex("NodeId", "Culture", "Segment")

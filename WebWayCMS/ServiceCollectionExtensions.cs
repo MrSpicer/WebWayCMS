@@ -51,6 +51,7 @@ public static class ServiceCollectionExtensions
     {
         AddWebWayCmsRendering(services, configuration, configure);
         CmsAdminRegistration.MapAdminTypes(services, configuration);
+        CmsSchedulingRegistration.ConfigureScheduling(services, configuration);
         services.AddWebWayCmsMcp(configuration);
         // Last registration wins: the admin surface enables the draft preview (/_preview).
         services.AddSingleton(new CmsDeploymentOptions { IsAdminMode = true });

@@ -182,6 +182,9 @@ Every content change runs through one gate (`IContentLifecycle`): registered gua
 ### [Area 21: Concurrent Editing Awareness](21-editing-awareness.md)
 Advisory presence and change notices on the admin edit screens (the generic edit form, the page and layout zone editors, the single-zone editor) and list rows. A heartbeat every 15 s records the open screen (`EditorPresence`) and answers who else edits the item or its page, plus what changed since the screen loaded. The changes come from a lifecycle handler that records every user's committed change (`ContentActivity`), MCP included. Admin mode only; never blocks a save.
 
+### [Area 22: Scheduled Publishing](22-scheduled-publishing.md)
+The admin host publishes a current draft when its publication date arrives and takes the live version down at its end date, through the content type's admin handler (the gate, page cascades and cache bumps included). A date counts only if it was in the future when it took effect, so display dates never fire. Setting a future date needs publish rights, and the schedule runs as the user who set it. List badges show pending schedules.
+
 ---
 
 ## Dependency Direction Guide

@@ -144,6 +144,11 @@ It calls `AddWebWayCmsRendering` first, then:
 > StringComparer.OrdinalIgnoreCase)`, so two handlers registering the same `ContentType` key throw at
 > first resolution. A host content type must pick a key that does not collide with the built-ins.
 
+**Scheduled publishing** (`CmsSchedulingRegistration.ConfigureScheduling`, section `"Scheduling"`):
+- `ScheduledPublishingOptions` (`Enabled` true, `PollInterval` 1 min, 5 s – 1 h; `ValidateOnStart`)
+- `IContentScheduleStore` and `IContentScheduleLookup` (scoped), `IScheduledPublishingRunner` (singleton)
+- `ScheduledPublishingService` (hosted) when enabled. See [Area 22](22-scheduled-publishing.md).
+
 **MCP:**
 - `services.AddWebWayCmsMcp(configuration)` — binds `McpOptions` and registers the toolsets.
   See [Area 12](12-mcp-server.md).
