@@ -46,7 +46,7 @@ public class WidgetConfigurationJsonTests
 
     private static IWidgetRegistry Registry(string name, Type type)
     {
-        var registry = Substitute.For<IWidgetRegistry>();
+        var registry = RegistrySubstitutes.Widgets();
         registry.GetByName(name).Returns(new WidgetRegistrationInfo
         {
             Name = name,
@@ -197,9 +197,9 @@ public class WidgetConfigurationJsonTests
     }
 
     [Test]
-    public void ExtractRelations_RegistryOverload_ResolvesTheComponentType()
+    public async Task ExtractRelations_RegistryOverload_ResolvesTheComponentType()
     {
-        var registry = Substitute.For<IWidgetRegistry>();
+        var registry = RegistrySubstitutes.Widgets();
         registry.GetByName("Widget").Returns(new WidgetRegistrationInfo
         {
             Name = "Widget",
@@ -207,14 +207,14 @@ public class WidgetConfigurationJsonTests
         });
 
         var id = Guid.NewGuid();
-        var (json, relations) = WidgetConfigurationJson.ExtractRelations(
+        var (json, relations) = await WidgetConfigurationJson.ExtractRelationsAsync(
             registry, "Widget", $"{{\"image\":\"{id}\"}}");
 
         Assert.Multiple(() =>
         {
             Assert.That(relations.Single().TargetNodeId, Is.EqualTo(id));
             Assert.That(json, Is.EqualTo("{}"));
-            Assert.That(() => WidgetConfigurationJson.ExtractRelations((IWidgetRegistry)null!, "Widget", "{}"),
+            Assert.That(async () => await WidgetConfigurationJson.ExtractRelationsAsync(null!, "Widget", "{}"),
                 Throws.ArgumentNullException);
         });
     }
@@ -307,20 +307,20 @@ public class WidgetConfigurationJsonTests
     }
 
     [Test]
-    public void Sanitize_NonObjectJson_FailsClosed()
+    public async Task Sanitize_NonObjectJson_FailsClosed()
     {
         var registry = Registry("Rich", typeof(RichTextConfig));
 
-        Assert.That(WidgetConfigurationJson.Sanitize(registry, "Rich", "[]"), Is.EqualTo("{}"));
+        Assert.That(await WidgetConfigurationJson.SanitizeAsync(registry, "Rich", "[]"), Is.EqualTo("{}"));
     }
 
     [Test]
-    public void Sanitize_UnchangedAndNonRichTextValues_ReturnTheOriginal()
+    public async Task Sanitize_UnchangedAndNonRichTextValues_ReturnTheOriginal()
     {
         var registry = Registry("Rich", typeof(RichTextConfig));
 
-        var unchanged = WidgetConfigurationJson.Sanitize(registry, "Rich", "{\"Body\":\"<p>Safe</p>\"}");
-        var nonRich = WidgetConfigurationJson.Sanitize(registry, "Rich", "{\"Other\":1,\"Body\":\"<p>Safe</p>\"}");
+        var unchanged = await WidgetConfigurationJson.SanitizeAsync(registry, "Rich", "{\"Body\":\"<p>Safe</p>\"}");
+        var nonRich = await WidgetConfigurationJson.SanitizeAsync(registry, "Rich", "{\"Other\":1,\"Body\":\"<p>Safe</p>\"}");
 
         Assert.Multiple(() =>
         {
@@ -330,12 +330,12 @@ public class WidgetConfigurationJsonTests
     }
 
     [Test]
-    public void Sanitize_DuplicateKeys_FailsClosed()
+    public async Task Sanitize_DuplicateKeys_FailsClosed()
     {
         var registry = Registry("Rich", typeof(RichTextConfig));
 
         Assert.That(
-            WidgetConfigurationJson.Sanitize(registry, "Rich", "{\"Body\":\"<p>a</p>\",\"Body\":\"<p>b</p>\"}"),
+            await WidgetConfigurationJson.SanitizeAsync(registry, "Rich", "{\"Body\":\"<p>a</p>\",\"Body\":\"<p>b</p>\"}"),
             Is.EqualTo("{}"));
     }
 
@@ -374,22 +374,22 @@ public class WidgetConfigurationJsonTests
     [TestCase(null)]
     [TestCase("")]
     [TestCase("  ")]
-    public void Validate_EmptyPayload_IsValidatedAsAnEmptyObject(string? json)
+    public async Task Validate_EmptyPayload_IsValidatedAsAnEmptyObject(string? json)
     {
-        var registry = Substitute.For<IWidgetRegistry>();
+        var registry = RegistrySubstitutes.Widgets();
         registry.ValidateConfiguration("W", "{}", WidgetDisplayMode.List).Returns(new[] { "Heading is required." });
 
-        Assert.That(WidgetConfigurationJson.Validate(registry, "W", json, WidgetDisplayMode.List),
+        Assert.That(await WidgetConfigurationJson.ValidateAsync(registry, "W", json, WidgetDisplayMode.List),
             Is.EqualTo(new[] { "Heading is required." }));
     }
 
     [Test]
-    public void Validate_Payload_IsPassedThroughWithTheDisplayMode()
+    public async Task Validate_Payload_IsPassedThroughWithTheDisplayMode()
     {
-        var registry = Substitute.For<IWidgetRegistry>();
+        var registry = RegistrySubstitutes.Widgets();
         registry.ValidateConfiguration("W", "{\"a\":1}", WidgetDisplayMode.Single).Returns(new[] { "bad" });
 
-        Assert.That(WidgetConfigurationJson.Validate(registry, "W", "{\"a\":1}", WidgetDisplayMode.Single),
+        Assert.That(await WidgetConfigurationJson.ValidateAsync(registry, "W", "{\"a\":1}", WidgetDisplayMode.Single),
             Is.EqualTo(new[] { "bad" }));
     }
 }

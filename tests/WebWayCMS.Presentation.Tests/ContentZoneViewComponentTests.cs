@@ -29,7 +29,7 @@ public class ContentZoneViewComponentTests
     public void SetUp()
     {
         _model = Substitute.For<IContentZoneModel>();
-        _registry = Substitute.For<IWidgetRegistry>();
+        _registry = RegistrySubstitutes.Widgets();
         _layouts = Substitute.For<IPageLayoutResolver>();
         _layouts.ResolveForFileAsync(Arg.Any<Microsoft.AspNetCore.Http.HttpContext>(), "_Layout", Arg.Any<CancellationToken>())
             .Returns(new ResolvedPageLayout(LayoutNodeId, "_Layout"));

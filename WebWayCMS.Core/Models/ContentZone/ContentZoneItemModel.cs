@@ -36,16 +36,17 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
     }
 
     /// <summary>
-    /// <see cref="ContentZoneModel.NormalizeInheritBindings"/> against the registries; a refused binding is a
+    /// <see cref="ContentZoneModel.NormalizeInheritBindingsAsync"/> against the registries; a refused binding is a
     /// field error on the configuration.
     /// </summary>
-    private (string Json, AdminSaveResult? Error, IReadOnlyCollection<string> Bound) NormalizeInheritBindings(
-        string componentName, string? json)
+    private async Task<(string Json, AdminSaveResult? Error, IReadOnlyCollection<string> Bound)> NormalizeInheritBindingsAsync(
+        string componentName, string? json, CancellationToken ct)
     {
-        var (normalized, errors, bound) = _model.NormalizeInheritBindings(
+        var (normalized, errors, bound) = await _model.NormalizeInheritBindingsAsync(
             componentName, json,
             _services?.GetService<IContentTypeRegistry>(),
-            _services?.GetService<ContentRelationRegistry>());
+            _services?.GetService<ContentRelationRegistry>(),
+            ct);
         return errors.Count == 0
             ? (normalized, null, bound)
             : (normalized, new AdminSaveResult(false, string.Join(" ", errors), nameof(ContentZoneItemUpsertViewModel.ComponentPropertiesJson)), bound);
@@ -120,8 +121,8 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
             ZoneName = zone?.Name,
             ExpectedVersionNumber = item.Version.VersionNumber,
             ComponentName = item.ComponentName,
-            ComponentPropertiesJson = _model.HydratePropertiesJson(
-                item.ComponentName, item.ComponentPropertiesJson, item.Version.EffectiveRelations()),
+            ComponentPropertiesJson = await _model.HydratePropertiesJsonAsync(
+                item.ComponentName, item.ComponentPropertiesJson, item.Version.EffectiveRelations(), ct),
             MetadataJson = item.MetadataJson,
             IsActive = item.IsActive,
         };
@@ -150,7 +151,7 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         {
             var metadataError = WidgetMetadataJson.Normalize(
                 vm.MetadataJson,
-                _model.GetWidget(vm.ComponentName),
+                await _model.GetWidgetAsync(vm.ComponentName, ct),
                 WidgetMetadataJson.StoresList(existing?.MetadataJson),
                 out metadataJson);
             if (metadataError != null)
@@ -163,17 +164,17 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
                 return new AdminSaveResult(false, "Choose the content zone this item belongs to.", nameof(vm.ContentZoneNodeId));
 
             // Inherit bindings first: a bound field's own id is dropped, and it is exempt from the required checks.
-            var (configJson, bindingError, bound) = NormalizeInheritBindings(vm.ComponentName, vm.ComponentPropertiesJson);
+            var (configJson, bindingError, bound) = await NormalizeInheritBindingsAsync(vm.ComponentName, vm.ComponentPropertiesJson, ct);
             if (bindingError != null)
                 return bindingError;
 
-            var (strippedJson, relations) = _model.ExtractConfigRelations(vm.ComponentName, configJson);
+            var (strippedJson, relations) = await _model.ExtractConfigRelationsAsync(vm.ComponentName, configJson, ct);
             var relationError = await _model.ValidateConfigRelationsAsync(vm.ComponentName, relations, bound, ct);
             if (relationError != null)
                 return relationError;
 
             // Validated before the relation ids are stripped, so a required relation field counts as set.
-            var configErrors = _model.ValidateWidgetConfiguration(vm.ComponentName, configJson, metadataJson, bound);
+            var configErrors = await _model.ValidateWidgetConfigurationAsync(vm.ComponentName, configJson, metadataJson, bound, ct);
             if (configErrors.Count > 0)
                 return new AdminSaveResult(false, string.Join(" ", configErrors), nameof(vm.ComponentPropertiesJson));
 
@@ -181,11 +182,11 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
             var newItem = new ContentZoneItemDTO
             {
                 ComponentName = vm.ComponentName,
-                ComponentPropertiesJson = _model.SanitizeProperties(vm.ComponentName, strippedJson),
+                ComponentPropertiesJson = await _model.SanitizePropertiesAsync(vm.ComponentName, strippedJson, ct),
                 MetadataJson = metadataJson,
                 IsActive = vm.IsActive,
             };
-            _model.ApplyConfigRelations(newItem.Version, newItem.ComponentName, relations);
+            await _model.ApplyConfigRelationsAsync(newItem.Version, newItem.ComponentName, relations, ct);
             ZoneRelations.Place(newItem.Version, vm.ContentZoneNodeId, 0);
             var lengthError = WidgetConfigurationJson.LengthError(
                 newItem.ComponentPropertiesJson, $"{vm.ComponentName} configuration");
@@ -205,30 +206,30 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         if (vm.ExpectedVersionNumber.HasValue && existing.Version.VersionNumber != vm.ExpectedVersionNumber.Value)
             return new AdminSaveResult(false, ContentStore<ContentZoneItemDTO>.StaleVersionMessage);
 
-        var (updateConfigJson, updateBindingError, updateBound) = NormalizeInheritBindings(vm.ComponentName, vm.ComponentPropertiesJson);
+        var (updateConfigJson, updateBindingError, updateBound) = await NormalizeInheritBindingsAsync(vm.ComponentName, vm.ComponentPropertiesJson, ct);
         if (updateBindingError != null)
             return updateBindingError;
 
-        var (updateStrippedJson, updateRelations) = _model.ExtractConfigRelations(vm.ComponentName, updateConfigJson);
+        var (updateStrippedJson, updateRelations) = await _model.ExtractConfigRelationsAsync(vm.ComponentName, updateConfigJson, ct);
         var updateRelationError = await _model.ValidateConfigRelationsAsync(vm.ComponentName, updateRelations, updateBound, ct);
         if (updateRelationError != null)
             return updateRelationError;
 
-        var updateConfigErrors = _model.ValidateWidgetConfiguration(
-            vm.ComponentName, updateConfigJson, metadataJson ?? existing.MetadataJson, updateBound);
+        var updateConfigErrors = await _model.ValidateWidgetConfigurationAsync(
+            vm.ComponentName, updateConfigJson, metadataJson ?? existing.MetadataJson, updateBound, ct);
         if (updateConfigErrors.Count > 0)
             return new AdminSaveResult(false, string.Join(" ", updateConfigErrors), nameof(vm.ComponentPropertiesJson));
 
         var updated = existing with
         {
             ComponentName = vm.ComponentName,
-            ComponentPropertiesJson = _model.SanitizeProperties(vm.ComponentName, updateStrippedJson),
+            ComponentPropertiesJson = await _model.SanitizePropertiesAsync(vm.ComponentName, updateStrippedJson, ct),
             // Not supplied: keep the existing metadata so a content-config save never wipes the
             // per-item metadata dialog's values.
             MetadataJson = metadataJson ?? existing.MetadataJson,
             IsActive = vm.IsActive,
         };
-        _model.ApplyConfigRelations(updated.Version, updated.ComponentName, updateRelations);
+        await _model.ApplyConfigRelationsAsync(updated.Version, updated.ComponentName, updateRelations, ct);
         var updateLengthError = WidgetConfigurationJson.LengthError(
             updated.ComponentPropertiesJson, $"{updated.ComponentName} configuration");
         if (updateLengthError != null)
@@ -372,9 +373,10 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
             ContentZoneNodeId = historical.ContentZoneNodeId,
             ExpectedVersionNumber = current.Version.VersionNumber,
             ComponentName = historical.ComponentName,
-            ComponentPropertiesJson = _model.HydratePropertiesJson(
-                historical.ComponentName, historical.ComponentPropertiesJson, historical.Version.EffectiveRelations()),
-            MetadataJson = WidgetMetadataJson.Restorable(historical.MetadataJson, _model.GetWidget(historical.ComponentName), current.MetadataJson),
+            ComponentPropertiesJson = await _model.HydratePropertiesJsonAsync(
+                historical.ComponentName, historical.ComponentPropertiesJson, historical.Version.EffectiveRelations(), ct),
+            MetadataJson = WidgetMetadataJson.Restorable(
+                historical.MetadataJson, await _model.GetWidgetAsync(historical.ComponentName, ct), current.MetadataJson),
             IsActive = historical.IsActive,
         };
     }
@@ -398,7 +400,8 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         if (current == null)
             return new AdminSaveResult(false, IContentZoneService.ItemNotFoundMessage);
 
-        var metadataJson = WidgetMetadataJson.Restorable(historical.MetadataJson, _model.GetWidget(historical.ComponentName), current.MetadataJson);
+        var metadataJson = WidgetMetadataJson.Restorable(
+            historical.MetadataJson, await _model.GetWidgetAsync(historical.ComponentName, ct), current.MetadataJson);
         var (success, error) = await _model.RestoreItemVersionAsync(versionId, metadataJson, expectedVersionNumber, ct);
         if (!success)
             return new AdminSaveResult(false, error);

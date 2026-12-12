@@ -26,7 +26,7 @@ Apache-2.0
 * [dotnet-ef](https://learn.microsoft.com/en-us/ef/core/cli/dotnet) (optional) - ```dotnet tool install --global dotnet-ef --version 10.0.0```
 * [docker](https://docs.docker.com/desktop/setup/install/linux/) (optional)
 
-This software is uses code from [ComJustinSpicer](https://github.com/MrSpicer/comjustinspicer)
+This software uses code from [ComJustinSpicer](https://github.com/MrSpicer/comjustinspicer)
 
 ## Features
 
@@ -41,6 +41,8 @@ consume the whole thing as a NuGet package.
   drag-reorder for every content type automatically, including types you add yourself.
 - **Database-backed content zones** — named slots in views hold ordered widget instances with
   inline add/remove editing and drag-and-drop moves within and between a page's zones.
+- **Page layouts** — layout files with their own zones (header, footer, …), edited, versioned and
+  published like pages; each page picks one, with a site default.
 - **Built-in content versioning** — every content type gets version history and a draft/publish workflow for free (identity split from version; edits are drafts until published), with draft preview of any page, even one never published.
 - **Whole-page history** — every change to a page or any widget on it records a page-set snapshot;
   diff, compare, preview, and revert to any entry, or discard unpublished changes back to what is live.
@@ -53,6 +55,10 @@ consume the whole thing as a NuGet package.
   applied at startup, hash-tracked so admin edits survive reboots.
 - **Widget render modes** — public, admin, and zone-editor views per widget, so the site is styled
   independently of the admin; list-capable widgets and widgets that register their own URL routes.
+- **User management** — invite, lock, soft-delete and restore users and manage roles from the admin
+  (and over MCP).
+- **Caching** — anonymous output caching and a published-content read cache, invalidated across
+  hosts through a generation stamp in the shared database.
 - **Two deployment modes from one codebase** — full admin, or a rendering-only mode for a public
   front end with no admin surface.
 - **MCP server** — exposes the entire admin CRUD surface to AI agents generically (no per-type tool
@@ -155,7 +161,8 @@ See [docs/architecture/12-mcp-server.md](docs/architecture/12-mcp-server.md).
 ### CKEditor license key (optional)
 
 The admin rich-text editor loads CKEditor 5 from `cdn.ckeditor.com`. Supply your license key via
-`CKEditor:LicenseKey`; leave it empty to run CKEditor in evaluation mode.
+`CKEditor:LicenseKey`. The CDN build has no evaluation mode: with no key, rich-text fields stay plain
+textareas.
 
 ```json
 "CKEditor": { "LicenseKey": "" }
@@ -172,9 +179,8 @@ dotnet test tests/WebWayCMS.Core.Tests/WebWayCMS.Core.Tests.csproj # run a singl
 ```
 
 Generated EF migrations, the scaffolded ASP.NET Identity Razor Pages, and the
-database/seeding orchestration in `WebWayCmsApplicationBuilderExtensions` (migrations, role seeding, widget/page-controller/
-code-based-route assembly scanning and registration) are excluded from coverage (validated by
-running the app).
+database/Identity-seeding and migration orchestration in `WebWayCMS/Startup/` and
+`WebWayCmsApplicationBuilderExtensions` are excluded from coverage (validated by running the app).
 
 ### Integration host (end-to-end)
 

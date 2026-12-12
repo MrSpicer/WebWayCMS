@@ -92,19 +92,19 @@ public class InterfaceDefaultsTests
     }
 
     [Test]
-    public void IAdminRegistryHandler_DefaultGetForm_ReturnsNotFound()
+    public async Task IAdminRegistryHandler_DefaultGetForm_ReturnsNotFound()
     {
         IAdminRegistryHandler handler = new MinimalRegistryHandler();
-        var result = handler.GetForm("test", null);
+        var result = await handler.GetFormAsync("test", null);
 
         Assert.That(result, Is.InstanceOf<NotFoundResult>());
     }
 
     [Test]
-    public void IAdminRegistryHandler_DefaultDisplayModeGetForm_DelegatesToGetForm()
+    public async Task IAdminRegistryHandler_DefaultDisplayModeGetForm_ReturnsNotFound()
     {
         IAdminRegistryHandler handler = new MinimalRegistryHandler();
-        var result = handler.GetForm("test", null, WebWayCMS.Attributes.WidgetDisplayMode.List);
+        var result = await handler.GetFormAsync("test", null, WebWayCMS.Attributes.WidgetDisplayMode.List);
 
         Assert.That(result, Is.InstanceOf<NotFoundResult>());
     }

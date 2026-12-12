@@ -25,7 +25,7 @@ public class FormFieldsTagHelperInheritTests
     public void SetUp()
     {
         _resolver = Substitute.For<IFormComponentResolver>();
-        _resolver.Resolve(Arg.Any<FormPropertyInfo>()).Returns(new FormComponentInfo { Name = "Text", ViewComponentName = "Text" });
+        _resolver.ResolveAsync(Arg.Any<FormPropertyInfo>(), Arg.Any<CancellationToken>()).Returns(new FormComponentInfo { Name = "Text", ViewComponentName = "Text" });
         _vch = Substitute.For<IViewComponentHelper, IViewContextAware>();
         _fields = [];
         _vch.InvokeAsync("Text", Arg.Do<object>(arg => _fields.Add((FormFieldContext)arg.GetType().GetProperty("field")!.GetValue(arg)!)))

@@ -82,7 +82,7 @@ render-time neutralization — the save-time choke point will not cover it.
 
 Zone items store their widget configuration as JSON (`ComponentPropertiesJson`), outside the upsert
 view-model choke point, yet widgets render their `RichText` config fields with `@Html.Raw`. Every
-zone-item write therefore passes the payload through `WidgetConfigurationJson.Sanitize`
+zone-item write therefore passes the payload through `WidgetConfigurationJson.SanitizeAsync`
 (`WebWayCMS.Core/Models/ContentZone/`): the zone editor API (`POST /api/contentzones/items`, create and
 update) and `ContentZoneItemModel` (the `contentzoneitems` admin form, MCP `create_child`/`update_child`,
 the content seeder, version restore). It resolves the component's configuration type and rewrites **only** the

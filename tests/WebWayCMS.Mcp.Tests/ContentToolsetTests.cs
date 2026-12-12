@@ -319,13 +319,13 @@ public class ContentToolsetTests
     }
 
     [Test]
-    public void ListRegistry_WhenPresent_ReturnsUnwrappedValue()
+    public async Task ListRegistry_WhenPresent_ReturnsUnwrappedValue()
     {
         var registryHandler = Substitute.For<IAdminRegistryHandler>();
-        registryHandler.GetAll().Returns(new JsonResult(new[] { "controller" }));
+        registryHandler.GetAllAsync(Arg.Any<CancellationToken>()).Returns(new JsonResult(new[] { "controller" }));
         _handler.RegistryHandler.Returns(registryHandler);
 
-        Assert.That(_tools.ListRegistry("contentblocks"), Is.EqualTo(new[] { "controller" }));
+        Assert.That(await _tools.ListRegistry("contentblocks"), Is.EqualTo(new[] { "controller" }));
     }
 
     [Test]
@@ -333,17 +333,17 @@ public class ContentToolsetTests
     {
         _handler.RegistryHandler.Returns((IAdminRegistryHandler?)null);
 
-        Assert.That(() => _tools.ListRegistry("contentblocks"), Throws.TypeOf<McpException>());
+        Assert.That(async () => await _tools.ListRegistry("contentblocks"), Throws.TypeOf<McpException>());
     }
 
     [Test]
-    public void GetRegistryProperties_WhenPresent_ReturnsUnwrappedValue()
+    public async Task GetRegistryProperties_WhenPresent_ReturnsUnwrappedValue()
     {
         var registryHandler = Substitute.For<IAdminRegistryHandler>();
-        registryHandler.GetProperties("Home").Returns(new JsonResult("props"));
+        registryHandler.GetPropertiesAsync("Home", Arg.Any<CancellationToken>()).Returns(new JsonResult("props"));
         _handler.RegistryHandler.Returns(registryHandler);
 
-        Assert.That(_tools.GetRegistryProperties("contentblocks", "Home"), Is.EqualTo("props"));
+        Assert.That(await _tools.GetRegistryProperties("contentblocks", "Home"), Is.EqualTo("props"));
     }
 
     [Test]
@@ -351,6 +351,6 @@ public class ContentToolsetTests
     {
         _handler.RegistryHandler.Returns((IAdminRegistryHandler?)null);
 
-        Assert.That(() => _tools.GetRegistryProperties("contentblocks", "Home"), Throws.TypeOf<McpException>());
+        Assert.That(async () => await _tools.GetRegistryProperties("contentblocks", "Home"), Throws.TypeOf<McpException>());
     }
 }

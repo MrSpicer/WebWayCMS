@@ -76,7 +76,7 @@ public class ContentRelationRegistryConfigTests
 
     private static IWidgetRegistry Widgets(params Type[] configurationTypes)
     {
-        var registry = Substitute.For<IWidgetRegistry>();
+        var registry = RegistrySubstitutes.Widgets();
         registry.GetAllComponents().Returns(configurationTypes
             .Select((type, i) => new WidgetRegistrationInfo
             {
@@ -89,7 +89,7 @@ public class ContentRelationRegistryConfigTests
 
     private static IPageControllerRegistry Pages(params Type[] configurationTypes)
     {
-        var registry = Substitute.For<IPageControllerRegistry>();
+        var registry = RegistrySubstitutes.PageControllers();
         registry.GetAllControllers().Returns(configurationTypes
             .Select(type => new PageControllerInfo { Name = type.Name, ConfigurationType = type })
             .ToList());

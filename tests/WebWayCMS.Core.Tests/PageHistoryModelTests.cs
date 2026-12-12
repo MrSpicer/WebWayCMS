@@ -29,7 +29,7 @@ public class PageHistoryModelTests
         _history = Substitute.For<IPageHistoryService>();
         _pageStore = Substitute.For<IContentStore<PageDTO>>();
         _zoneStore = Substitute.For<IContentStore<ContentZoneDTO>>();
-        _registry = Substitute.For<IWidgetRegistry>();
+        _registry = RegistrySubstitutes.Widgets();
         _model = new PageHistoryModel(_history, _pageStore, _zoneStore, _registry);
 
         _pageStore.GetCurrentDraftAsync(_pageNodeId, Arg.Any<CancellationToken>()).Returns(Page("Current"));

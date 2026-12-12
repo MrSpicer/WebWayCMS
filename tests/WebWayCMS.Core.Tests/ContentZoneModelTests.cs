@@ -57,7 +57,7 @@ public class ContentZoneModelTests
         _itemStore = Substitute.For<IContentStore<ContentZoneItemDTO>>();
         _routeService = Substitute.For<ICMSRouteService>();
         _routeRegistration = Substitute.For<IRouteRegistrationService>();
-        _registry = Substitute.For<IWidgetRegistry>();
+        _registry = RegistrySubstitutes.Widgets();
         _viewDiscovery = Substitute.For<IViewDiscoveryService>();
         _changeSetScope = Substitute.For<IChangeSetScope>();
         _pageHistory = Substitute.For<IPageHistoryService>();
@@ -1105,30 +1105,33 @@ public class ContentZoneModelTests
     // --- Registry handler ---
 
     [Test]
-    public void RegistryHandler_GetAll_Json()
+    public async Task RegistryHandler_GetAll_Json()
     {
         _registry.GetAllComponents().Returns(new List<WidgetRegistrationInfo>
         {
             new() { Name = "C", DisplayName = "C", Description = "d", Category = "General" }
         });
 
-        Assert.That(_model.RegistryHandler!.GetAll(), Is.InstanceOf<JsonResult>());
+        Assert.That(await _model.RegistryHandler!.GetAllAsync(), Is.InstanceOf<JsonResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_EmptyNameAndNotFound()
+    public async Task RegistryHandler_GetProperties_EmptyNameAndNotFound()
     {
         _registry.GetByName("X").Returns((WidgetRegistrationInfo?)null);
 
+        var blank = await _model.RegistryHandler!.GetPropertiesAsync(" ");
+        var unknown = await _model.RegistryHandler!.GetPropertiesAsync("X");
+
         Assert.Multiple(() =>
         {
-            Assert.That(_model.RegistryHandler!.GetProperties(" "), Is.InstanceOf<BadRequestObjectResult>());
-            Assert.That(_model.RegistryHandler!.GetProperties("X"), Is.InstanceOf<NotFoundObjectResult>());
+            Assert.That(blank, Is.InstanceOf<BadRequestObjectResult>());
+            Assert.That(unknown, Is.InstanceOf<NotFoundObjectResult>());
         });
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_ViewPickerWithAndWithoutViews_AndPlainProperty()
+    public async Task RegistryHandler_GetProperties_ViewPickerWithAndWithoutViews_AndPlainProperty()
     {
         _registry.GetByName("C").Returns(new WidgetRegistrationInfo
         {
@@ -1145,25 +1148,25 @@ public class ContentZoneModelTests
         _viewDiscovery.GetAvailableViews("Has", WebWayCMS.Attributes.WidgetRenderMode.View).Returns(new[] { "Default" });
         _viewDiscovery.GetAvailableViews("Empty", WebWayCMS.Attributes.WidgetRenderMode.View).Returns(Array.Empty<string>());
 
-        Assert.That(_model.RegistryHandler!.GetProperties("C"), Is.InstanceOf<JsonResult>());
+        Assert.That(await _model.RegistryHandler!.GetPropertiesAsync("C"), Is.InstanceOf<JsonResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetForm_EmptyName_ReturnsBadRequest()
+    public async Task RegistryHandler_GetForm_EmptyName_ReturnsBadRequest()
     {
-        Assert.That(_model.RegistryHandler!.GetForm("  ", null), Is.InstanceOf<BadRequestObjectResult>());
+        Assert.That(await _model.RegistryHandler!.GetFormAsync("  ", null), Is.InstanceOf<BadRequestObjectResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetForm_NotFound_ReturnsNotFound()
+    public async Task RegistryHandler_GetForm_NotFound_ReturnsNotFound()
     {
         _registry.GetByName("X").Returns((WidgetRegistrationInfo?)null);
 
-        Assert.That(_model.RegistryHandler!.GetForm("X", null), Is.InstanceOf<NotFoundObjectResult>());
+        Assert.That(await _model.RegistryHandler!.GetFormAsync("X", null), Is.InstanceOf<NotFoundObjectResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetForm_NoConfigTypeName_ReturnsPartialViewWithNullModel()
+    public async Task RegistryHandler_GetForm_NoConfigTypeName_ReturnsPartialViewWithNullModel()
     {
         _registry.GetByName("Plain").Returns(new WidgetRegistrationInfo
         {
@@ -1171,14 +1174,14 @@ public class ContentZoneModelTests
             ConfigurationTypeName = null
         });
 
-        var result = _model.RegistryHandler!.GetForm("Plain", null);
+        var result = await _model.RegistryHandler!.GetFormAsync("Plain", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.Null);
     }
 
     [Test]
-    public void RegistryHandler_GetForm_UnresolvableConfigTypeName_ReturnsPartialViewWithNullModel()
+    public async Task RegistryHandler_GetForm_UnresolvableConfigTypeName_ReturnsPartialViewWithNullModel()
     {
         _registry.GetByName("Bad").Returns(new WidgetRegistrationInfo
         {
@@ -1186,14 +1189,14 @@ public class ContentZoneModelTests
             ConfigurationTypeName = "NonExistent.Type.Name.ForTest"
         });
 
-        var result = _model.RegistryHandler!.GetForm("Bad", null);
+        var result = await _model.RegistryHandler!.GetFormAsync("Bad", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.Null);
     }
 
     [Test]
-    public void RegistryHandler_GetForm_WithDisplayMode_PassesItToTheForm()
+    public async Task RegistryHandler_GetForm_WithDisplayMode_PassesItToTheForm()
     {
         _registry.GetByName("Typed").Returns(new WidgetRegistrationInfo
         {
@@ -1201,8 +1204,8 @@ public class ContentZoneModelTests
             ConfigurationTypeName = typeof(SampleZoneConfig).FullName
         });
 
-        var withMode = (PartialViewResult)_model.RegistryHandler!.GetForm("Typed", null, WidgetDisplayMode.List);
-        var withoutMode = (PartialViewResult)_model.RegistryHandler!.GetForm("Typed", null);
+        var withMode = (PartialViewResult)await _model.RegistryHandler!.GetFormAsync("Typed", null, WidgetDisplayMode.List);
+        var withoutMode = (PartialViewResult)await _model.RegistryHandler!.GetFormAsync("Typed", null);
 
         Assert.Multiple(() =>
         {
@@ -1212,7 +1215,7 @@ public class ContentZoneModelTests
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_ReportsSupportsListAndDisplayModes()
+    public async Task RegistryHandler_GetProperties_ReportsSupportsListAndDisplayModes()
     {
         _registry.GetByName("L").Returns(new WidgetRegistrationInfo
         {
@@ -1224,7 +1227,7 @@ public class ContentZoneModelTests
             }
         });
 
-        var json = System.Text.Json.JsonSerializer.Serialize(((JsonResult)_model.RegistryHandler!.GetProperties("L")).Value);
+        var json = System.Text.Json.JsonSerializer.Serialize(((JsonResult)await _model.RegistryHandler!.GetPropertiesAsync("L")).Value);
 
         Assert.Multiple(() =>
         {
@@ -1234,7 +1237,7 @@ public class ContentZoneModelTests
     }
 
     [Test]
-    public void RegistryHandler_GetForm_WithConfigTypeName_ReturnsPartialViewWithInstance()
+    public async Task RegistryHandler_GetForm_WithConfigTypeName_ReturnsPartialViewWithInstance()
     {
         _registry.GetByName("Typed").Returns(new WidgetRegistrationInfo
         {
@@ -1242,14 +1245,14 @@ public class ContentZoneModelTests
             ConfigurationTypeName = typeof(SampleZoneConfig).FullName
         });
 
-        var result = _model.RegistryHandler!.GetForm("Typed", null);
+        var result = await _model.RegistryHandler!.GetFormAsync("Typed", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.TypeOf<SampleZoneConfig>());
     }
 
     [Test]
-    public void RegistryHandler_GetForm_CoreAssemblyType_ResolvedDirectly()
+    public async Task RegistryHandler_GetForm_CoreAssemblyType_ResolvedDirectly()
     {
         _registry.GetByName("Core").Returns(new WidgetRegistrationInfo
         {
@@ -1257,7 +1260,7 @@ public class ContentZoneModelTests
             ConfigurationTypeName = typeof(WebWayCMS.Models.Page.PageTreeNode).FullName
         });
 
-        var result = _model.RegistryHandler!.GetForm("Core", null);
+        var result = await _model.RegistryHandler!.GetFormAsync("Core", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
     }
@@ -1367,7 +1370,7 @@ public class ContentZoneModelTests
     }
 
     [Test]
-    public void SanitizeProperties_RegisteredComponentWithRichText_SanitizesHtml()
+    public async Task SanitizeProperties_RegisteredComponentWithRichText_SanitizesHtml()
     {
         _registry.GetByName("SanitizeWidget").Returns(new WidgetRegistrationInfo
         {
@@ -1375,8 +1378,8 @@ public class ContentZoneModelTests
             ConfigurationTypeName = typeof(SanitizeTestConfig).FullName
         });
 
-        var result = _model.SanitizeProperties("SanitizeWidget",
-            """{"Body": "<p>Safe</p><script>alert('xss')</script>"}""");
+        var result = await _model.SanitizePropertiesAsync("SanitizeWidget",
+            """{"Body": "<p>Safe</p><script>alert('xss')</script>"}""", default);
 
         Assert.That(result, Does.Contain("Safe"));
         Assert.That(result, Does.Not.Contain("script"));

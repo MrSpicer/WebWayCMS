@@ -152,7 +152,7 @@ public class FormFieldsTagHelper : TagHelper
                 {
                     var groupProp = properties[i];
                     var fieldContext = BuildFieldContext(groupProp, model, componentName, inheritOptions, inheritBindings, inheritByDefault);
-                    var componentInfo = _resolver.Resolve(groupProp);
+                    var componentInfo = await _resolver.ResolveAsync(groupProp, ViewContext.HttpContext.RequestAborted);
 
                     if (componentInfo != null)
                     {
@@ -185,7 +185,7 @@ public class FormFieldsTagHelper : TagHelper
             else
             {
                 var fieldContext = BuildFieldContext(prop, model, componentName, inheritOptions, inheritBindings, inheritByDefault);
-                var componentInfo = _resolver.Resolve(prop);
+                var componentInfo = await _resolver.ResolveAsync(prop, ViewContext.HttpContext.RequestAborted);
 
                 if (componentInfo != null)
                 {

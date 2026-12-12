@@ -6,80 +6,85 @@ using Microsoft.Extensions.DependencyInjection;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Registrations;
 using WebWayCMS.Forms;
 
 namespace WebWayCMS.ContentZones;
 
+/// <summary>
+/// Singleton registry of content zone widgets, backed by the <c>WidgetRegistrations</c> table. Serves an
+/// immutable snapshot from a <see cref="RegistryCache{T}"/>: the <c>Async</c> getters load it without blocking a
+/// thread, the synchronous ones are for synchronous callers only.
+/// </summary>
 public class WidgetRegistry : IWidgetRegistry
 {
-    private const int RefreshIntervalMinutes = 5;
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(5);
 
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly object _sync = new();
-    private volatile Snapshot _snapshot = Snapshot.Empty;
+    private readonly RegistryCache<Snapshot> _cache;
 
     private sealed record Snapshot(
         IReadOnlyList<WidgetRegistrationInfo> All,
         Dictionary<string, WidgetRegistrationInfo> ByName,
         Dictionary<string, IReadOnlyList<WidgetRegistrationInfo>> ByCategory,
-        Dictionary<string, IReadOnlyList<WidgetRegistrationInfo>> ComponentsByCategory,
-        IReadOnlyList<string> Categories,
-        DateTime LoadedAt)
+        IReadOnlyList<string> Categories)
     {
         public static readonly Snapshot Empty = new(
             Array.Empty<WidgetRegistrationInfo>(),
             new Dictionary<string, WidgetRegistrationInfo>(StringComparer.OrdinalIgnoreCase),
             new Dictionary<string, IReadOnlyList<WidgetRegistrationInfo>>(StringComparer.OrdinalIgnoreCase),
-            new Dictionary<string, IReadOnlyList<WidgetRegistrationInfo>>(StringComparer.OrdinalIgnoreCase),
-            Array.Empty<string>(),
-            DateTime.MinValue);
+            Array.Empty<string>());
     }
 
-    public WidgetRegistry(IServiceScopeFactory scopeFactory)
+    public WidgetRegistry(IServiceScopeFactory scopeFactory, TimeProvider? time = null)
     {
-        _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+        ArgumentNullException.ThrowIfNull(scopeFactory);
+        _cache = new RegistryCache<Snapshot>(
+            "widget",
+            scopeFactory,
+            async (services, ct) => BuildSnapshot(await services.GetRequiredService<IWidgetRegistrationService>().GetActiveAsync(ct)),
+            Snapshot.Empty,
+            RefreshInterval,
+            snapshot => snapshot.All.Count > 0,
+            time);
     }
 
-    public IReadOnlyList<WidgetRegistrationInfo> GetAllComponents()
-    {
-        var snapshot = EnsureLoaded();
-        return snapshot.All;
-    }
+    public IReadOnlyList<WidgetRegistrationInfo> GetAllComponents() => _cache.Get().All;
+
+    public async Task<IReadOnlyList<WidgetRegistrationInfo>> GetAllComponentsAsync(CancellationToken ct = default)
+        => (await _cache.GetAsync(ct)).All;
 
     public WidgetRegistrationInfo? GetByName(string componentName)
-    {
-        if (string.IsNullOrEmpty(componentName))
-            return null;
-        var snapshot = EnsureLoaded();
-        snapshot.ByName.TryGetValue(componentName, out var info);
-        return info;
-    }
+        => string.IsNullOrEmpty(componentName) ? null : _cache.Get().ByName.GetValueOrDefault(componentName);
 
-    public IReadOnlyList<string> GetCategories()
-    {
-        var snapshot = EnsureLoaded();
-        return snapshot.Categories;
-    }
+    public async Task<WidgetRegistrationInfo?> GetByNameAsync(string componentName, CancellationToken ct = default)
+        => string.IsNullOrEmpty(componentName) ? null : (await _cache.GetAsync(ct)).ByName.GetValueOrDefault(componentName);
+
+    public IReadOnlyList<string> GetCategories() => _cache.Get().Categories;
 
     public IReadOnlyList<WidgetRegistrationInfo> GetByCategory(string category)
     {
         if (string.IsNullOrEmpty(category))
             return Array.Empty<WidgetRegistrationInfo>();
-        var snapshot = EnsureLoaded();
-        return snapshot.ByCategory.TryGetValue(category, out var list)
+        return _cache.Get().ByCategory.TryGetValue(category, out var list)
             ? list
             : Array.Empty<WidgetRegistrationInfo>();
     }
 
     public IReadOnlyDictionary<string, IReadOnlyList<WidgetRegistrationInfo>> GetComponentsByCategory()
-    {
-        var snapshot = EnsureLoaded();
-        return snapshot.ComponentsByCategory;
-    }
+        => _cache.Get().ByCategory;
+
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<WidgetRegistrationInfo>>> GetComponentsByCategoryAsync(
+        CancellationToken ct = default)
+        => (await _cache.GetAsync(ct)).ByCategory;
 
     public object? CreateDefaultConfiguration(string componentName)
+        => CreateDefault(componentName, GetByName(componentName));
+
+    public async Task<object?> CreateDefaultConfigurationAsync(string componentName, CancellationToken ct = default)
+        => CreateDefault(componentName, await GetByNameAsync(componentName, ct));
+
+    private static object? CreateDefault(string componentName, WidgetRegistrationInfo? info)
     {
-        var info = GetByName(componentName);
         if (info == null || string.IsNullOrEmpty(info.ConfigurationTypeName))
             return null;
 
@@ -108,8 +113,22 @@ public class WidgetRegistry : IWidgetRegistry
         string componentName, object configuration, WidgetDisplayMode? displayMode, IReadOnlyCollection<string> requiredExempt)
     {
         ArgumentNullException.ThrowIfNull(requiredExempt);
+        return Validate(componentName, GetByName(componentName), configuration, displayMode, requiredExempt);
+    }
+
+    public async Task<IReadOnlyList<string>> ValidateConfigurationAsync(
+        string componentName, object configuration, WidgetDisplayMode? displayMode,
+        IReadOnlyCollection<string> requiredExempt, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(requiredExempt);
+        return Validate(componentName, await GetByNameAsync(componentName, ct), configuration, displayMode, requiredExempt);
+    }
+
+    private static List<string> Validate(
+        string componentName, WidgetRegistrationInfo? info, object configuration, WidgetDisplayMode? displayMode,
+        IReadOnlyCollection<string> requiredExempt)
+    {
         var errors = new List<string>();
-        var info = GetByName(componentName);
 
         if (info == null)
         {
@@ -163,46 +182,7 @@ public class WidgetRegistry : IWidgetRegistry
         return errors;
     }
 
-    public void Invalidate()
-    {
-        lock (_sync)
-        {
-            _snapshot = Snapshot.Empty;
-        }
-    }
-
-    private Snapshot EnsureLoaded()
-    {
-        var current = _snapshot;
-
-        // Lock-free fast path
-        if ((DateTime.UtcNow - current.LoadedAt).TotalMinutes < RefreshIntervalMinutes
-            && current.All.Count > 0)
-            return current;
-
-        lock (_sync)
-        {
-            current = _snapshot;
-            if ((DateTime.UtcNow - current.LoadedAt).TotalMinutes < RefreshIntervalMinutes
-                && current.All.Count > 0)
-                return current;
-
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var service = scope.ServiceProvider.GetRequiredService<IWidgetRegistrationService>();
-                var dtos = service.GetActiveAsync().GetAwaiter().GetResult();
-                _snapshot = BuildSnapshot(dtos);
-            }
-            catch (Exception ex)
-            {
-                Serilog.Log.ForContext<WidgetRegistry>()
-                    .Warning(ex, "Failed to load widget registrations from database.");
-            }
-
-            return _snapshot;
-        }
-    }
+    public void Invalidate() => _cache.Invalidate();
 
     private static Snapshot BuildSnapshot(List<WidgetRegistrationDTO> dtos)
     {
@@ -249,20 +229,9 @@ public class WidgetRegistry : IWidgetRegistry
             kvp => (IReadOnlyList<WidgetRegistrationInfo>)kvp.Value.AsReadOnly(),
             StringComparer.OrdinalIgnoreCase);
 
-        var componentsByCategory = byCategoryDict.ToDictionary(
-            kvp => kvp.Key,
-            kvp => (IReadOnlyList<WidgetRegistrationInfo>)kvp.Value.AsReadOnly(),
-            StringComparer.OrdinalIgnoreCase);
-
         var categories = (IReadOnlyList<string>)byCategoryDict.Keys.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList().AsReadOnly();
 
-        return new Snapshot(
-            all.AsReadOnly(),
-            byName,
-            byCategory,
-            componentsByCategory,
-            categories,
-            DateTime.UtcNow);
+        return new Snapshot(all.AsReadOnly(), byName, byCategory, categories);
     }
 
     private static List<FormPropertyInfo> DeserializePropertyDefinitions(string json)

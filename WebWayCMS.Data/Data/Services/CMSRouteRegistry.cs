@@ -1,52 +1,31 @@
 using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Registrations;
 
 namespace WebWayCMS.Data.Services;
 
 public class CMSRouteRegistry : ICMSRouteRegistry
 {
-    private const int TtlSeconds = 60;
+    private static readonly TimeSpan TimeToLive = TimeSpan.FromSeconds(60);
 
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly RegistryCache<IReadOnlyList<CMSRouteDTO>> _cache;
 
-    private volatile List<CMSRouteDTO> _routes = new();
-    private DateTime _lastRefresh = DateTime.MinValue;
-    private bool _loaded;
-
-    public CMSRouteRegistry(IServiceScopeFactory scopeFactory)
+    public CMSRouteRegistry(IServiceScopeFactory scopeFactory, TimeProvider? time = null)
     {
-        _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+        ArgumentNullException.ThrowIfNull(scopeFactory);
+        _cache = new RegistryCache<IReadOnlyList<CMSRouteDTO>>(
+            "route",
+            scopeFactory,
+            async (services, ct) => await services.GetRequiredService<ICMSRouteService>().GetActiveRoutesAsync(ct),
+            Array.Empty<CMSRouteDTO>(),
+            TimeToLive,
+            time: time);
     }
 
-    public IReadOnlyList<CMSRouteDTO> GetActiveRoutes()
-    {
-        EnsureLoaded();
-        return _routes;
-    }
+    public IReadOnlyList<CMSRouteDTO> GetActiveRoutes() => _cache.Get();
 
-    public void Invalidate()
-    {
-        _lastRefresh = DateTime.MinValue;
-    }
+    public Task<IReadOnlyList<CMSRouteDTO>> GetActiveRoutesAsync(CancellationToken ct = default) => _cache.GetAsync(ct);
 
-    private void EnsureLoaded()
-    {
-        if (_loaded && (DateTime.UtcNow - _lastRefresh).TotalSeconds < TtlSeconds)
-            return;
-
-        try
-        {
-            using var scope = _scopeFactory.CreateScope();
-            var routeService = scope.ServiceProvider.GetRequiredService<ICMSRouteService>();
-            var dtos = routeService.GetActiveRoutesAsync().GetAwaiter().GetResult();
-            _routes = dtos;
-            _loaded = true;
-            _lastRefresh = DateTime.UtcNow;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Failed to load routes from database: {ex.Message}");
-        }
-    }
+    public void Invalidate() => _cache.Invalidate();
 }

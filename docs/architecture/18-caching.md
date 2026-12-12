@@ -174,6 +174,25 @@ failure (a type that doesn't round-trip through `HybridCache` serialization) is 
 type is **bypassed for the process lifetime** — a host DTO that doesn't serialize must not break
 reads. `NullContentReadCache` (registered when `Caching:Enabled = false`) runs every factory directly.
 
+### In-memory registries
+
+The four singleton registries (`CMSRouteRegistry` 60 s, `WidgetRegistry`, `PageControllerRegistry` and
+`FormComponentRegistry` 5 min) hold an immutable snapshot in a shared `RegistryCache<T>` (Data,
+`Services/Registrations`):
+
+- **Loads are async and shared.** `GetAsync` awaits a `SemaphoreSlim`, re-checks freshness, and loads in
+  a fresh async scope, so concurrent callers share one load and no request thread blocks on the database.
+  The registries' async getters (`GetActiveRoutesAsync`, `GetByNameAsync`, …) are what request paths use;
+  the sync getters (`Get()`, which blocks) remain only for callers that cannot await (boot validation,
+  the sync widget render path, a sync view component override).
+- **Invalidation is never lost.** `Invalidate()` bumps a generation; a load that was running when it
+  happened stores its result as already stale, so the next read reloads.
+- **A failed load serves the last good snapshot** (logged as a warning) and the next read retries; with
+  no good snapshot yet it serves the registry's empty value. An empty snapshot is never treated as fresh
+  where the registry says so (widgets, page types, form components), so a boot that raced the seeder
+  reloads at once. A cancellation from the caller propagates; a cancellation thrown by the load itself
+  counts as a failed load.
+
 ## 8. Configuration
 
 `"Caching"` section (`CacheOptions`), validated at startup (`CacheOptionsValidator`, ranges enforced):

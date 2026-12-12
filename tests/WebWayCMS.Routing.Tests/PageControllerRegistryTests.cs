@@ -487,4 +487,27 @@ public class PageControllerRegistryTests
         Assert.That(PageControllerRegistry.ResolveType("a\r\nb"), Is.Null);
         Assert.That(PageControllerRegistry.ResolveType("ab\u001Fcd"), Is.Null);
     }
+
+    [Test]
+    public async Task AsyncGetters_ServeTheSyncGettersSnapshot_LoadedOnce()
+    {
+        _service.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(new List<PageControllerRegistrationDTO>
+        {
+            Dto("Generic", "Generic Page"),
+        });
+
+        var all = await _registry.GetAllControllersAsync();
+        var byName = await _registry.GetByNameAsync("generic");
+        var blank = await _registry.GetByNameAsync("");
+        var unknown = await _registry.ValidateConfigurationAsync("Missing", "{}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(all.Select(c => c.Name), Is.EqualTo(new[] { "Generic" }));
+            Assert.That(byName, Is.SameAs(_registry.GetByName("Generic")));
+            Assert.That(blank, Is.Null);
+            Assert.That(unknown, Is.EqualTo(new[] { "Unknown controller: Missing" }));
+        });
+        await _service.Received(1).GetActiveAsync(Arg.Any<CancellationToken>());
+    }
 }

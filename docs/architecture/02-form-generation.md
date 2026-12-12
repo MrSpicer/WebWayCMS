@@ -109,7 +109,10 @@ everything else → Text
 ### 5.1 Registry (`IFormComponentRegistry` / `FormComponentRegistry`)
 
 A singleton registry backed by the `FormComponentRegistration` content type, with a 5-minute cache
-and immutable-snapshot thread safety. Mirrors `WidgetRegistry` in shape.
+and immutable-snapshot thread safety (the shared registry cache, see
+[Area 18 → In-memory registries](18-caching.md#in-memory-registries)). Mirrors `WidgetRegistry` in shape.
+Each getter has an async twin (`GetByNameAsync`, `GetForEditorTypeAsync`, `GetDefaultForAsync`,
+`GetAllAsync`) for request paths; the sync getters below serve callers that cannot await.
 
 - **`GetByName(string)`** — case-insensitive lookup by component name (e.g., `"Text"`, `"RichText"`).
 - **`GetForEditorType(EditorType)`** — lookup by EditorType alias.
@@ -124,9 +127,11 @@ by `CmsFormComponentSeeder` into the database. Admin editing is through the `/wa
 
 Pure logic over `IFormComponentRegistry`, unit-testable without a database. Resolution order:
 
-1. `prop.FormComponent` is non-empty → `GetByName()`
-2. `GetForEditorType(prop.EditorType)`
-3. `GetDefaultFor(prop.PropertyType)` (unwraps `Nullable<T>`)
+`ResolveAsync(prop, ct)`:
+
+1. `prop.FormComponent` is non-empty → `GetByNameAsync()`
+2. `GetForEditorTypeAsync(prop.EditorType)`
+3. `GetDefaultForAsync(prop.PropertyType)` (unwraps `Nullable<T>`)
 4. Fallback to `"Text"` component
 5. Returns `null` if all miss
 

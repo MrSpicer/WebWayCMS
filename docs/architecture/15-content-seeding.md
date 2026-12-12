@@ -351,9 +351,8 @@ continue the CMS's range — `…00f` / `…010`: the Logs page (child of the Da
 `@seed:` reference → `/wadmin/logs`) and its `LogViewer` widget in List mode — so a host without the package has
 no Logs page (database logging and the MCP log tools still work).
 
-**The CMS seed owns `/` and `/wadmin`.** There is no "URL already taken" check (deliberately: the removed
-`DefaultContentSeeder` had one, the generic seeder has none). A database that already has a page at one of
-these URLs — one created by that old seeder, or a host page or seed item of its own at `/` — gets a second
+**The CMS seed owns `/` and `/wadmin`.** There is no "URL already taken" check. A database that already has a page at one of
+these URLs — a host page or seed item of its own at `/` — gets a second
 page whose publish collides, logged as publish-pending and retried on every boot. So:
 
 - **A host that wants its own home page adapts the seeded Home** (its template, configuration and zones in

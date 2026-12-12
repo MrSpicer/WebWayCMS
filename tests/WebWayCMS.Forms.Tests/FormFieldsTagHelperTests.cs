@@ -109,7 +109,7 @@ public class FormFieldsTagHelperTests
             Name = "Text",
             ViewComponentName = "Text"
         };
-        _resolver.Resolve(Arg.Any<FormPropertyInfo>()).Returns(componentInfo);
+        _resolver.ResolveAsync(Arg.Any<FormPropertyInfo>(), Arg.Any<CancellationToken>()).Returns(componentInfo);
         _vch.InvokeAsync(componentInfo.ViewComponentName, Arg.Any<object>()).Returns(Task.FromResult<IHtmlContent>(new HtmlString("<mock/>")));
 
         var html = await RenderAsync(new HorizontalGroupModel());
@@ -126,7 +126,7 @@ public class FormFieldsTagHelperTests
             Name = "Text",
             ViewComponentName = "Text"
         };
-        _resolver.Resolve(Arg.Any<FormPropertyInfo>()).Returns(componentInfo);
+        _resolver.ResolveAsync(Arg.Any<FormPropertyInfo>(), Arg.Any<CancellationToken>()).Returns(componentInfo);
         _vch.InvokeAsync(componentInfo.ViewComponentName, Arg.Any<object>()).Returns(Task.FromResult<IHtmlContent>(new HtmlString("<mock/>")));
 
         var html = await RenderAsync(new HorizontalGroupBreakModel());
@@ -148,7 +148,7 @@ public class FormFieldsTagHelperTests
     {
         var componentInfo = new FormComponentInfo { Name = "Text", ViewComponentName = "Text" };
         var rendered = new List<string>();
-        _resolver.Resolve(Arg.Any<FormPropertyInfo>()).Returns(x =>
+        _resolver.ResolveAsync(Arg.Any<FormPropertyInfo>(), Arg.Any<CancellationToken>()).Returns(x =>
         {
             rendered.Add(x.Arg<FormPropertyInfo>().Name);
             return componentInfo;
@@ -199,7 +199,7 @@ public class FormFieldsTagHelperTests
             Name = "Text",
             ViewComponentName = "Text"
         };
-        _resolver.Resolve(Arg.Any<FormPropertyInfo>()).Returns(componentInfo);
+        _resolver.ResolveAsync(Arg.Any<FormPropertyInfo>(), Arg.Any<CancellationToken>()).Returns(componentInfo);
         _vch.InvokeAsync(componentInfo.ViewComponentName, Arg.Any<object>()).Returns(Task.FromResult<IHtmlContent>(new HtmlString("<mock/>")));
 
         var html = await RenderAsync(new StyledFieldsModel(), mode: FormFieldMode.Read);
@@ -214,7 +214,7 @@ public class FormFieldsTagHelperTests
         // passes just the field: no view name.
         var componentInfo = new FormComponentInfo { Name = "Text", ViewComponentName = "Text" };
         var args = new List<object>();
-        _resolver.Resolve(Arg.Any<FormPropertyInfo>()).Returns(componentInfo);
+        _resolver.ResolveAsync(Arg.Any<FormPropertyInfo>(), Arg.Any<CancellationToken>()).Returns(componentInfo);
         _vch.InvokeAsync(componentInfo.ViewComponentName, Arg.Do<object>(args.Add))
             .Returns(Task.FromResult<IHtmlContent>(new HtmlString("<mock/>")));
 
@@ -240,7 +240,7 @@ public class FormFieldsTagHelperTests
             Name = "Text",
             ViewComponentName = "Text"
         };
-        _resolver.Resolve(Arg.Any<FormPropertyInfo>()).Returns(componentInfo);
+        _resolver.ResolveAsync(Arg.Any<FormPropertyInfo>(), Arg.Any<CancellationToken>()).Returns(componentInfo);
         _vch.InvokeAsync(componentInfo.ViewComponentName, Arg.Any<object>()).Returns(Task.FromResult<IHtmlContent>(new HtmlString("<mock/>")));
 
         var html = await RenderAsync(new StyledFieldsModel(), binding: FormFieldBinding.Json);

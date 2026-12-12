@@ -2,7 +2,7 @@
 
 **Namespaces:**
 - `WebWayCMS` — `ServiceCollectionExtensions`, `WebWayCmsApplicationBuilderExtensions`, `CspOptions`, `CspPolicyBuilder`, `AuthRateLimiting`
-- `WebWayCMS.Startup` — `CmsMiddlewarePipeline`, `CmsMigrationRunner`, `CmsIdentitySeeder`, `CmsDefaultPageSeeder`, `CmsWidgetRegistrationSeeder`, `CmsPageControllerSeeder`, `CmsRouteSeeder`, `CmsStartupHelpers`, `CmsDatabaseRegistration`, `CmsRenderingRegistration`, `CmsAdminRegistration`, `CmsIdentityRegistration`, `CmsHttpInfrastructureRegistration`
+- `WebWayCMS.Startup` — `CmsMiddlewarePipeline`, `CmsMigrationRunner`, `CmsSiteSeeder`, `CmsIdentitySeeder`, `CmsRegistrationSync`, `CmsWidgetRegistrationSeeder`, `CmsPageControllerSeeder`, `CmsFormComponentSeeder`, `CmsContentTypeRegistrationSeeder`, `CmsRouteSeeder`, `CmsContentSeedRunner`, `McpTokenSeeder`, `CmsModuleDiscovery`, `CmsRelationValidator`, `CmsStartupHelpers`, and the DI registrations `CmsDatabaseRegistration`, `CmsRenderingRegistration`, `CmsAdminRegistration`, `CmsIdentityRegistration`, `CmsHttpInfrastructureRegistration`, `CmsCachingRegistration`, `CmsLoggingRegistration`, `CmsDataProtectionRegistration`, `CmsHealthCheckRegistration`, `CmsSiteRegistration`
 - `WebWayCMS.Logging` — `SerilogExtensions`
 
 **Depends on:** All 9 other CMS libraries (composition root)
@@ -238,6 +238,7 @@ empty database logs no failed history query; a concurrent creation by another ho
 | `WEBWAYCMS_SKIP_DEFAULTCONTENTTYPES=true` | Skip syncing content type registrations from `IContentTypeRegistry` |
 | `WEBWAYCMS_SKIP_DEFAULTWIDGETS=true` | Skip seeding widget registrations from `[ContentZoneComponent]` |
 | `WEBWAYCMS_SKIP_DEFAULTPAGECONTROLLERS=true` | Skip seeding page-type registrations from `[PageController]` |
+| `WEBWAYCMS_SKIP_DEFAULTFORMCOMPONENTS=true` | Skip seeding form component registrations from `[CMSFormComponent]` |
 | `WEBWAYCMS_SKIP_CODEBASEDROUTES=true` | Skip seeding routes from `[CmsRoute]` |
 | `WEBWAYCMS_SKIP_DEFAULTSITE=true` | Skip ensuring the default site (hosts with no database, e.g. tests; content writes then fail) |
 | `WEBWAYCMS_SKIP_CONTENTSEED=true` | Skip JSON content seeding (admin mode only), including the CMS's own pages |

@@ -1,8 +1,8 @@
 # Architecture Overview
 
-This document maps the logical architecture of WebWayCMS. The system is a modular ASP.NET Core 10 CMS built as 10 focused class libraries (all prefixed `WebWayCMS.*`) consumed by a host web project (`MySite` is used as the example host name; [WebWayCMS.TestHost](https://github.com/MrSpicer/WebWayCMS.TestHost) is a working one in a separate repo).
+This document maps the logical architecture of WebWayCMS. The system is a modular ASP.NET Core 10 CMS built as 11 focused class libraries (all prefixed `WebWayCMS`) consumed by a host web project (`MySite` is used as the example host name; [WebWayCMS.TestHost](https://github.com/MrSpicer/WebWayCMS.TestHost) is a working one in a separate repo).
 
-The libraries are distributed as NuGet packages: a host references the single umbrella package **`WebWayCMS`**, which transitively pulls the other nine (compiled Razor views and admin CSS/JS ship inside the packages). To stand up a new site, see [getting-started](../getting-started.md).
+The libraries are distributed as NuGet packages: a host references the single umbrella package **`WebWayCMS`**, which transitively pulls nine of the others (compiled Razor views and admin CSS/JS ship inside the packages); the built-in content widgets are the optional **`WebWayCMS.Widgets`** package. To stand up a new site, see [getting-started](../getting-started.md).
 
 ## Library Structure
 
@@ -16,10 +16,10 @@ The libraries are distributed as NuGet packages: a host references the single um
 | `WebWayCMS.Core` | Controllers, Domain Models, ViewModels, MappingProfile, RichTextSanitizer, ImageValidator, admin handler contracts |
 | `WebWayCMS.Presentation` | Public ViewComponents, Views, Identity Areas, wwwroot |
 | `WebWayCMS.Admin` | Admin controllers, admin Razor views, AdminHandlerRegistry, admin wwwroot |
-| `WebWayCMS.Widgets` | Optional, self-registering: the built-in content widgets (Content Block, Page Navigation, Image, Article), their configurations and views |
-| `WebWayCMS.Mcp` | MCP server: toolsets, transport wiring, API-key filter |
+| `WebWayCMS.Widgets` | Optional, self-registering: the built-in content widgets (Content Block, Page Navigation, Image, Article) and the Log Viewer, their configurations and views, and the `/wadmin/logs` seed page |
+| `WebWayCMS.Mcp` | MCP server: toolsets, transport wiring, personal-access-token authentication |
 | `WebWayCMS` | Bootstrap: ServiceCollectionExtensions, WebWayCmsApplicationBuilderExtensions, SerilogExtensions, CspOptions/CspPolicyBuilder, AuthRateLimiting |
-| `WebWayCMS.Startup` | Internal startup classes: CmsMiddlewarePipeline, CmsMigrationRunner, CmsIdentitySeeder, CmsDefaultPageSeeder, CmsWidgetRegistrationSeeder, CmsPageControllerSeeder, CmsRouteSeeder, CmsStartupHelpers, CmsDatabaseRegistration, CmsRenderingRegistration, CmsAdminRegistration, CmsIdentityRegistration, CmsHttpInfrastructureRegistration |
+| `WebWayCMS.Startup` | Internal startup classes: CmsMiddlewarePipeline, CmsMigrationRunner, CmsSiteSeeder, CmsIdentitySeeder, CmsRegistrationSync and the registration seeders (widgets, page types, form components, content types), CmsRouteSeeder, CmsContentSeedRunner, McpTokenSeeder, CmsModuleDiscovery, CmsStartupHelpers and the `Cms*Registration` DI classes (database, rendering, admin, identity, HTTP infrastructure, caching, logging, data protection, health checks, sites) |
 
 Project references between them (nothing else — dependencies only flow downward):
 
@@ -51,8 +51,8 @@ Project references between them (nothing else — dependencies only flow downwar
                                   ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │  CMS Bootstrap & Application Startup                                │
-│  ServiceCollectionExtensions · WebWayCmsApplicationBuilderExtensions    │
-│  (Startup/) · SerilogExtensions                                        │
+│  ServiceCollectionExtensions · WebWayCmsApplicationBuilderExtensions│
+│  (Startup/) · SerilogExtensions                                     │
 │  Rendering pair · Admin pair · CSP · rate limiting · MCP mapping    │
 └──┬──────────────┬──────────────┬──────────────┬─────────────────────┘
    │              │              │              │ registers / configures
@@ -76,9 +76,9 @@ Project references between them (nothing else — dependencies only flow downwar
                      ▼                ▼                     ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │  Content Domain Models                                              │
-│  PageModel · ContentBlockModel · ArticleListModel · ArticleModel    │
-│  ContentZoneModel · WidgetRegistrationModel · CMSRouteModel         │
-│  PageControllerRegistrationModel                                    │
+│  PageModel · PageLayoutModel · ContentBlockModel · ArticleModel     │
+│  ArticleListModel · ContentZoneModel · WidgetRegistrationModel      │
+│  CMSRouteModel · PageControllerRegistrationModel                    │
 │  AdminCrudModel<T> · VersionedModel<T> · RouteRegistrationService   │
 │  ViewModels · ContentZoneConfigurations · MappingProfiles           │
 └────────────────────────────────────┬────────────────────────────────┘
@@ -110,7 +110,7 @@ Project references between them (nothing else — dependencies only flow downwar
 │  RouteNavigation · Layout · RichText · Dashboard* · Users · Admin   │
 │    Razor views                                                      │
 │  WebWayCMS.Widgets (optional): Page · ContentBlock · Article ·      │
-│    Image view components                                            │
+│    Image · LogViewer view components                                │
 │  IViewDiscoveryService                                              │
 └─────────────────────────────────────────────────────────────────────┘
 ```
@@ -129,16 +129,16 @@ Pure-reflection subsystem that drives all admin form rendering from C# attribute
 A `DynamicRouteValueTransformer` (`CMSRouteTransformer`) intercepts the `{**slug}` catch-all route and matches the request path against stored route patterns in the `CMSRoutes` table. Routes are owned by pages (derived from Slug), by routable widgets, or declared in code with `[CmsRoute]`. Page data and config are stored in `HttpContext.Items` for the dispatched controller. `PageControllerRegistry` is a singleton that caches page-type metadata from the database.
 
 ### [Area 4: Content Zone Component Framework](04-content-zone-framework.md)
-Database-backed widget system. Zones are named slots in views; each zone holds ordered `ContentZoneItem` rows referencing a ViewComponent by name plus a JSON config blob. `ContentZoneViewComponent` resolves zones via a priority chain (direct ID → nested → page-scoped → global) and lazily creates zones in transactions on first render. `[ContentZoneComponent]`-decorated ViewComponents are reflected into `WidgetRegistrations` rows at startup; `IWidgetRegistry` serves the runtime lookup from that table.
+Database-backed widget system. Zones are named slots in views, each owned by a page, a page layout or a container item; a zone holds ordered `ContentZoneItemDTO` items (placed through `Zone` relations) referencing a ViewComponent by name plus a JSON config blob. `ContentZoneViewComponent` resolves a zone by direct id, by its owning item (nested), by the page, or by the page layout (`layout = true`), and creates it on first render under a deterministic node id; there are no global zones. `[ContentZoneComponent]`-decorated ViewComponents are reflected into `WidgetRegistrations` rows at startup; `IWidgetRegistry` serves the runtime lookup from that table.
 
 ### [Area 5: Content Domain Models](05-content-domain-models.md)
-The business logic tier. `VersionedModel<T>` provides version history assembly. `AdminCrudModel<T>` extends it and implements `IAdminCrudHandler`, giving each model class dual identity: domain orchestrator and admin CRUD handler. Built-in types: `PageModel`, `ArticleListModel`/`ArticleModel` (top-level + child), `ContentBlockModel`, `ContentZoneModel`, `WidgetRegistrationModel`, `PageControllerRegistrationModel`, `CMSRouteModel`. In-house mapping profiles handle DTO-to-ViewModel mapping.
+The business logic tier. `VersionedModel<T>` provides version history assembly. `AdminCrudModel<T>` extends it and implements `IAdminCrudHandler`, giving each model class dual identity: domain orchestrator and admin CRUD handler. Built-in types include `PageModel`, `PageLayoutModel`, `ArticleListModel`/`ArticleModel` (articles in a list through a containment relation), `ContentBlockModel`, `ImageModel`, `ContentZoneModel`/`ContentZoneItemModel`, `WidgetRegistrationModel`, `PageControllerRegistrationModel`, `ContentTypeRegistrationModel` and `CMSRouteModel`. In-house mapping profiles handle DTO-to-ViewModel mapping.
 
 ### [Area 6: Admin CRUD Framework](06-admin-crud-framework.md)
 Single `AdminContentController` (in `WebWayCMS.Admin`) handles all content type admin routes by delegating to registered `IAdminCrudHandler` implementations via `AdminHandlerRegistry`. Supports top-level CRUD, a generic children panel and reorder over containment relations, version history, and registry endpoints — all routed without per-type controllers. `ContentZoneApiController` provides a JSON API for inline zone editing. The MCP toolsets dispatch through the same registry.
 
 ### [Area 7: CMS Bootstrap & Application Startup](07-cms-bootstrap.md)
-The composition root. `AddWebWayCmsRendering` registers the single `CmsDbContext`, all services, registries, domain models, the in-house `IMapper`, and MVC application parts; `AddWebWayCmsAdmin` layers the admin surface and MCP on top. `UseWebWayCmsRendering`/`UseWebWayCmsAdmin` migrate the database, run the seeders (default pages, widget registrations, page-type registrations, code-based routes, and — admin only — roles and the admin user), then configure the middleware pipeline and map endpoints.
+The composition root. `AddWebWayCmsRendering` registers the single `CmsDbContext`, all services, registries, domain models, the in-house `IMapper`, and MVC application parts; `AddWebWayCmsAdmin` layers the admin surface and MCP on top. `UseWebWayCmsRendering`/`UseWebWayCmsAdmin` migrate the database, ensure the default site, sync the registrations (widgets, page types, form components, content types) and code-based routes, and — admin only — seed roles, the admin user and the JSON content seed (every CMS page), then configure the middleware pipeline and map endpoints.
 
 ### [Area 8: Identity & Authentication](08-identity-auth.md)
 Three roles: `Admin` (full access), `Editor` (content write access on permitted types), `User` (authenticated, no admin access). `UserService` singleton provides `IsUserAdmin`/`IsUserAuthor` for view-layer role checks. Admin user is seeded from `AdminUser:Email`/`AdminUser:Password` secrets at startup. Password policy requires 12+ characters with digits, upper, lower, and non-alphanumeric characters, backed by account lockout, hardened auth cookies, and per-IP rate limiting on the auth endpoints.
@@ -153,7 +153,7 @@ The host project is the top of the dependency graph. It provides five extension 
 The CMS boots either full-stack or rendering-only. `AddWebWayCmsAdmin`/`UseWebWayCmsAdmin` (aliased as `AddWebWayCms`/`UseWebWayCms`) register the `WebWayCMS.Admin` surface, seed roles and the admin user, and map MCP. `AddWebWayCmsRendering`/`UseWebWayCmsRendering` serve published content only. The split is a DI and pipeline boundary, not an assembly boundary.
 
 ### [Area 12: MCP Server](12-mcp-server.md)
-`WebWayCMS.Mcp` exposes the admin feature set to AI agents over the Model Context Protocol. Opt-in via the `"Mcp"` config section, gated by a bearer API key that is the sole security boundary. Its toolsets dispatch generically through `IAdminHandlerRegistry`, so every content type is covered without per-type tool code.
+`WebWayCMS.Mcp` exposes the admin feature set to AI agents over the Model Context Protocol. Opt-in via the `"Mcp"` config section; every caller sends a per-user personal access token and acts as that user, with the Admin role required and each write checked against its type's roles. Its toolsets dispatch generically through `IAdminHandlerRegistry`, so every content type is covered without per-type tool code.
 
 ### [Area 13: Security](13-security.md)
 Cross-cutting defences: a configurable Content-Security-Policy plus fixed security headers, server-side rich-text sanitization at the single save choke point, per-IP rate limiting on the Identity auth endpoints, Identity lockout and cookie hardening, and how the CKEditor license key reaches the browser without an inline script.
@@ -168,7 +168,7 @@ A host (or a satellite content DLL) can ship a JSON file of serialized content t
 Uploads are validated by magic bytes, stored in Postgres `bytea` content-addressed by SHA-256 behind a swappable `IMediaBlobStore`, and served from the CMS origin at `/media/{hash}`. Images are versioned content; widgets reference them by node id.
 
 ### [Area 17: Content Relations](17-content-relations.md)
-A single version-owned `ContentRelation` record that carries every content-to-content link (article lists, zone items and ownership, page parents, config pickers, routes). Relations are declared with one `[ContentRelation]` attribute and come in three kinds: containment, reference and owned. One engine supplies storage, versioning, validation, delete policy, read visibility, admin editing, MCP and seeding. Phases 1–5 are implemented (every link above, the containment admin and the generic MCP child tools); phase 6 moves the TestHost onto it.
+A single version-owned `ContentRelation` record that carries every content-to-content link (article lists, zone items and ownership, page parents, config pickers, routes). Relations are declared with one `[ContentRelation]` attribute and come in three kinds: containment, reference and owned. One engine supplies storage, versioning, validation, delete policy, read visibility, admin editing, MCP and seeding.
 
 ### [Area 18: Caching](18-caching.md)
 Anonymous public output caching and a Published-mode data read cache (both per-process) evicted by a single-row cross-host generation stamp in the database: an EF interceptor bumps it at commit of every public save, and a background poller (default 5 s) picks up other hosts' bumps. TTLs are the backstop; draft-only saves and direct SQL writes do not invalidate.
@@ -197,8 +197,8 @@ Reading order for newcomers:
 
 Dependencies only flow downward in this list. A layer only references layers beneath it.
 
-Areas 11–18 (Deployment Modes, MCP Server, Security, Host Extensibility, JSON Content Seeding,
-Media and Images, Content Relations, Caching) are cross-cutting rather than layered — read them when
+Areas 11–19 (Deployment Modes, MCP Server, Security, Host Extensibility, JSON Content Seeding,
+Media and Images, Content Relations, Caching, Sites) are cross-cutting rather than layered — read them when
 you need them, in any order.
 
 ---

@@ -20,7 +20,7 @@ public class RouteNavigationViewComponentTests
     [SetUp]
     public void SetUp()
     {
-        _routeRegistry = Substitute.For<ICMSRouteRegistry>();
+        _routeRegistry = RegistrySubstitutes.Routes();
         _component = new RouteNavigationViewComponent(_routeRegistry);
         _widget = WidgetComponentHarness.Attach(_component);
         _widget.Hit("RouteNavigation", WidgetRenderMode.View, "default", "view.Default");
@@ -29,7 +29,7 @@ public class RouteNavigationViewComponentTests
     }
 
     private void Routes(params CMSRouteDTO[] routes)
-        => _routeRegistry.GetActiveRoutes().Returns(routes.ToList());
+        => _routeRegistry.GetActiveRoutesAsync(Arg.Any<CancellationToken>()).Returns(routes.ToList());
 
     // Named by default — an unnamed route is filtered out, so tests that care about
     // filtering/nesting need a name. Use Unnamed(...) to exercise the skip behaviour.
@@ -47,7 +47,7 @@ public class RouteNavigationViewComponentTests
     };
 
     private RouteNavigationViewModel Invoke(RouteNavigationConfiguration? config = null)
-        => (RouteNavigationViewModel)ViewComponentHarness.Model(_component.Invoke(config))!;
+        => (RouteNavigationViewModel)ViewComponentHarness.Model(_component.InvokeAsync(config).GetAwaiter().GetResult())!;
 
     [Test]
     public void Constructor_Null_Throws()
@@ -62,7 +62,7 @@ public class RouteNavigationViewComponentTests
             Route("/about"),
             Route("/articles/{id:int}"));
 
-        var result = _component.Invoke();
+        var result = _component.InvokeAsync().GetAwaiter().GetResult();
         var vm = (RouteNavigationViewModel)ViewComponentHarness.Model(result)!;
 
         Assert.Multiple(() =>
@@ -132,7 +132,7 @@ public class RouteNavigationViewComponentTests
     {
         Routes(Route("/wadmin/page"), Route("/public"));
 
-        var result = _component.Invoke(new RouteNavigationConfiguration { AdminRoutes = true, ViewName = "Menu" });
+        var result = _component.InvokeAsync(new RouteNavigationConfiguration { AdminRoutes = true, ViewName = "Menu" }).GetAwaiter().GetResult();
         var vm = (RouteNavigationViewModel)ViewComponentHarness.Model(result)!;
 
         Assert.Multiple(() =>
@@ -147,7 +147,7 @@ public class RouteNavigationViewComponentTests
     {
         Routes(Route("/home"));
 
-        var result = _component.Invoke(new RouteNavigationConfiguration { ViewName = "   " });
+        var result = _component.InvokeAsync(new RouteNavigationConfiguration { ViewName = "   " }).GetAwaiter().GetResult();
 
         Assert.That(ViewComponentHarness.ViewName(result), Is.EqualTo("view.Default"));
     }

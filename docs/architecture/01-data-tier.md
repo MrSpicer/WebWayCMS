@@ -183,7 +183,7 @@ another.
 
 - **Versions are immutable** (every save mints one), so an entry always shows exactly what it captured.
 - **Deletes.** A user deleting a single captured page or item version is refused by the handlers
-  (`TryDeleteVersionAsync` / `TryDeleteChildVersionAsync`, message from `PageHistoryMessages`) — with an entry
+  (`TryDeleteVersionAsync` on the page, page layout and zone item handlers, message from `PageHistoryMessages`) — with an entry
   per change that covers most versions. Any hard delete inside the store (`DeleteAsync`,
   `DeleteVersionAsync` — page delete, zone delete) removes **whole** snapshots that reference the deleted
   versions first.
@@ -355,9 +355,9 @@ depends on the read context, so items are resolved through `IContentZoneService.
   in the row's `Ordinal`. Queries use `ZoneRelations.InZone` / `InZones` / `ZoneOf` / `ZoneOrdinal`; writes use
   `ZoneRelations.Place` / `Placed`.
 
-### Zone ownership (the retired `ContentZoneAssignmentDTO`)
+### Zone ownership
 A page's or a container item's zone names its owner through an **`Owner` containment** on the zone's own
-version (`Qualifier` = slot); every zone has one (a legacy ownerless zone takes no new items and is counted in a boot warning). `PageZoneTree.ZoneOwners()` reads the current drafts'
+version (`Qualifier` = slot); every zone has one (an ownerless zone from an older database takes no new items and is counted in a boot warning). `PageZoneTree.ZoneOwners()` reads the current drafts'
 rows as `OwnedZone` records (`ZoneNodeId`, `SlotName`, `ParentPageNodeId` XOR `ParentItemNodeId`; an owner
 whose node is a `contentzoneitems` node is an item, any other — a page, a page layout, or a vanished one — the root). A nested
 zone is owned by the zone *item* that renders it (e.g. a Layout widget), so it moves with the item. An owned
@@ -570,9 +570,9 @@ admin child CRUD, MCP).
 | `GetZoneByNodeAsync(nodeId)` | Zone at the read context |
 | `GetByPageSlotAsync` / `GetOrCreateByPageSlotAsync` | The page slot's `OwnedZone` / the zone plus its owner, created (published) on its deterministic node id via `IContentStore.CreateWithNodeIdAsync`; a concurrent create loses on the primary key (`AlreadyExistsMessage`) and reads the winner's zone. Joins a caller's open transaction |
 | `GetByItemSlotAsync` / `GetOrCreateByItemSlotAsync` | The same for a nested zone, keyed by the owning item's node id + slot |
-| `CountOwnerlessZonesAsync()` | Zones with no `Owner` relation (retired global zones), for the boot warning |
+| `CountOwnerlessZonesAsync()` | Zones with no `Owner` relation, for the boot warning |
 | `GetOwnedZonesForPageAsync` / `GetAllByPageAsync` / `GetAllByParentZoneAsync` | Ownership queries (a nested zone's parent zone is the zone its owning item's current draft sits in) |
-| `GetZoneNodeIdsWithChildrenAsync` / `GetAssignmentCountsByNodeIdAsync` | Admin indicators (the count is the zone's owners: 1, or 0 for a legacy ownerless zone) |
+| `GetZoneNodeIdsWithChildrenAsync` / `GetAssignmentCountsByNodeIdAsync` | Admin indicators (the count is the zone's owners: 1, or 0 for an ownerless zone) |
 | `GetParentPageNodeForZoneAsync(zoneNodeId)` | Walks zone → owner → page, or → owning item → that item's zone …, to the owning page node (null for ownerless, orphaned, or cyclic zones; a page layout counts as the root) |
 | `GetItemByNodeIdAsync` / `AddItemAsync` / `UpdateItemAsync` / `RemoveItemAsync` | Item CRUD (node-keyed). `UpdateItemAsync(item, expectedVersionNumber)` and the removal save reject the write with the shared stale-version message when the item changed since the caller read it; a null/whitespace `MetadataJson` never reaches the column as NULL (an omitted update keeps the stored document, a blank one stores `"{}"`). The metadata API normalizes a blank body as `{}` against the stored document, so clearing keeps a grandfathered List. |
 | `ReorderItemsAsync(zoneNodeId, itemNodeIdsInOrder)` | Validates up front that every id resolves and belongs to `zoneNodeId`, then writes new versions of the reordered items in one ChangeSet (no in-place `Ordinal` mutation). The client sends only the active items: every other current draft in the zone (removed items above all) keeps its place and the requested items fill the positions they held, so the whole zone is renumbered and no two items share an ordinal. A repeated id fails the reorder. Each save carries the version the item was read with, so a concurrent edit to a sibling fails the whole reorder instead of being silently reverted. The saves run in one DB transaction (a failure rolls back and clears the change tracker), so a missing/foreign id or a failed save returns `false` with no partial reorder. |

@@ -70,7 +70,8 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     }
 
     /// <summary>The registration for a widget, or null when it is not registered.</summary>
-    internal WidgetRegistrationInfo? GetWidget(string componentName) => _registry.GetByName(componentName);
+    internal Task<WidgetRegistrationInfo?> GetWidgetAsync(string componentName, CancellationToken ct)
+        => _registry.GetByNameAsync(componentName, ct);
 
     /// <summary>Page-set history, consulted before an item version may be deleted.</summary>
     internal IPageHistoryService PageHistory { get; }
@@ -123,8 +124,8 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
         if (slotsWithContent.Count == 0)
             return null;
 
-        var oldSlots = await _slotDiscovery.DiscoverSlotsAsync(itemNodeId, before.ComponentName, BuildComponentProperties(before), ct);
-        var newSlots = await _slotDiscovery.DiscoverSlotsAsync(itemNodeId, after.ComponentName, BuildComponentProperties(after), ct);
+        var oldSlots = await _slotDiscovery.DiscoverSlotsAsync(itemNodeId, before.ComponentName, await BuildComponentPropertiesAsync(before, ct), ct);
+        var newSlots = await _slotDiscovery.DiscoverSlotsAsync(itemNodeId, after.ComponentName, await BuildComponentPropertiesAsync(after, ct), ct);
         if (oldSlots == null || newSlots == null)
         {
             _logger.Warning("Could not discover the zones of {Component} item {ItemNodeId}; its content was not moved.",
@@ -410,33 +411,34 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
             return vm;
 
         var items = await _service.GetItemsAsync(zone.Version.Node.Id, ct);
-        vm.ZoneObjects = items
-            .Select(i =>
+        var objects = new List<ContentZoneObject>(items.Count);
+        foreach (var i in items)
+        {
+            var widget = await GetWidgetAsync(i.ComponentName, ct);
+            var properties = await BuildComponentPropertiesAsync(i, widget, ct);
+            objects.Add(new ContentZoneObject
             {
-                var properties = BuildComponentProperties(i);
-                return new ContentZoneObject
-                {
-                    Id = i.Version.Node.Id,
-                    Ordinal = i.Ordinal,
-                    ZoneId = i.ContentZoneNodeId,
-                    VersionNumber = i.Version.VersionNumber,
-                    ComponentName = i.ComponentName,
-                    ComponentProperties = properties,
-                    Metadata = properties is WidgetConfiguration config ? config.Metadata! : EffectiveMetadata(i)
-                };
-            })
-            .ToList();
+                Id = i.Version.Node.Id,
+                Ordinal = i.Ordinal,
+                ZoneId = i.ContentZoneNodeId,
+                VersionNumber = i.Version.VersionNumber,
+                ComponentName = i.ComponentName,
+                ComponentProperties = properties,
+                Metadata = properties is WidgetConfiguration config ? config.Metadata! : EffectiveMetadata(i, widget)
+            });
+        }
+        vm.ZoneObjects = objects;
         return vm;
     }
 
     /// <summary>The item's metadata, with a stored List mode downgraded where the widget no longer supports lists.</summary>
-    private WidgetMetadata EffectiveMetadata(ContentZoneItemDTO item)
+    private static WidgetMetadata EffectiveMetadata(ContentZoneItemDTO item, WidgetRegistrationInfo? widget)
     {
         var metadata = WidgetMetadataJson.Parse(item.MetadataJson);
 
         // A stored List mode only renders as a list while the widget still supports it
         // (the capability is code-owned and can be removed after the item was saved).
-        if (metadata.DisplayMode != WidgetDisplayMode.Single && _registry.GetByName(item.ComponentName)?.SupportsList != true)
+        if (metadata.DisplayMode != WidgetDisplayMode.Single && widget?.SupportsList != true)
             metadata.DisplayMode = WidgetDisplayMode.Single;
         return metadata;
     }
@@ -446,13 +448,16 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     /// widget view resolution picks up the display mode) and the item id (so nested zones the widget renders
     /// are owned by it).
     /// </summary>
-    private object BuildComponentProperties(ContentZoneItemDTO item)
+    private async Task<object> BuildComponentPropertiesAsync(ContentZoneItemDTO item, CancellationToken ct)
+        => await BuildComponentPropertiesAsync(item, await GetWidgetAsync(item.ComponentName, ct), ct);
+
+    private async Task<object> BuildComponentPropertiesAsync(ContentZoneItemDTO item, WidgetRegistrationInfo? widget, CancellationToken ct)
     {
-        var properties = DeserializePropertiesToConfigType(
-            item.ComponentName, item.ComponentPropertiesJson, item.Version.EffectiveRelations());
+        var properties = await DeserializePropertiesToConfigTypeAsync(
+            item.ComponentName, widget, item.ComponentPropertiesJson, item.Version.EffectiveRelations(), ct);
         if (properties is WidgetConfiguration widgetConfig)
         {
-            widgetConfig.Metadata = EffectiveMetadata(item);
+            widgetConfig.Metadata = EffectiveMetadata(item, widget);
             widgetConfig.ZoneItemNodeId = item.Version.Node.Id;
             widgetConfig.InheritBindings = ReadInheritBindings(widgetConfig.GetType(), item.ComponentPropertiesJson);
         }
@@ -484,73 +489,75 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     /// Checks and normalizes the payload's inherit bindings (<see cref="WidgetInheritBindingJson.Normalize"/>);
     /// the first step of every zone-item config write.
     /// </summary>
-    internal (string Json, IReadOnlyList<string> Errors, IReadOnlyCollection<string> BoundProperties) NormalizeInheritBindings(
-        string componentName, string? json, IContentTypeRegistry? contentTypes, ContentRelationRegistry? relations)
-        => WidgetInheritBindingJson.Normalize(_registry, contentTypes, relations, componentName, json);
+    internal Task<(string Json, IReadOnlyList<string> Errors, IReadOnlyCollection<string> BoundProperties)> NormalizeInheritBindingsAsync(
+        string componentName, string? json, IContentTypeRegistry? contentTypes, ContentRelationRegistry? relations, CancellationToken ct)
+        => WidgetInheritBindingJson.NormalizeAsync(_registry, contentTypes, relations, componentName, json, ct);
 
     /// <summary>
     /// Sanitizes the rich-text properties of a zone item's configuration JSON before it is stored
-    /// (see <see cref="WidgetConfigurationJson.Sanitize"/>).
+    /// (see <see cref="WidgetConfigurationJson.SanitizeAsync"/>).
     /// </summary>
-    internal string SanitizeProperties(string componentName, string? json)
-        => WidgetConfigurationJson.Sanitize(_registry, componentName, json);
+    internal Task<string> SanitizePropertiesAsync(string componentName, string? json, CancellationToken ct)
+        => WidgetConfigurationJson.SanitizeAsync(_registry, componentName, json, ct);
 
     /// <summary>
     /// Validates the caller's (unstripped) widget configuration for the display mode
-    /// <paramref name="metadataJson"/> selects (see <see cref="WidgetConfigurationJson.Validate(IWidgetRegistry, string, string?, WidgetDisplayMode, IReadOnlyCollection{string})"/>);
+    /// <paramref name="metadataJson"/> selects (see <see cref="WidgetConfigurationJson.ValidateAsync"/>);
     /// the fields bound to inherit (<paramref name="requiredExempt"/>) skip the required check.
     /// </summary>
-    internal IReadOnlyList<string> ValidateWidgetConfiguration(
-        string componentName, string? json, string? metadataJson, IReadOnlyCollection<string> requiredExempt)
-        => WidgetConfigurationJson.Validate(_registry, componentName, json,
-            WidgetMetadataJson.EffectiveDisplayMode(metadataJson, _registry.GetByName(componentName)), requiredExempt);
+    internal async Task<IReadOnlyList<string>> ValidateWidgetConfigurationAsync(
+        string componentName, string? json, string? metadataJson, IReadOnlyCollection<string> requiredExempt, CancellationToken ct)
+        => await WidgetConfigurationJson.ValidateAsync(_registry, componentName, json,
+            WidgetMetadataJson.EffectiveDisplayMode(metadataJson, await GetWidgetAsync(componentName, ct)), requiredExempt, ct);
 
     /// <summary>Lifts the configuration type's <c>[ContentRelation]</c> ids out of the stored JSON.</summary>
-    internal (string StrippedJson, IReadOnlyList<RelationValue> Relations) ExtractConfigRelations(
-        string componentName, string? json)
-        => WidgetConfigurationJson.ExtractRelations(_registry, componentName, json);
+    internal Task<(string StrippedJson, IReadOnlyList<RelationValue> Relations)> ExtractConfigRelationsAsync(
+        string componentName, string? json, CancellationToken ct)
+        => WidgetConfigurationJson.ExtractRelationsAsync(_registry, componentName, json, ct);
 
     /// <summary>
     /// Validates extracted config relations (target existence, type and required) as a field error; the fields
     /// bound to inherit (<paramref name="requiredExempt"/>) skip the required check.
     /// </summary>
-    internal Task<AdminSaveResult?> ValidateConfigRelationsAsync(
+    internal async Task<AdminSaveResult?> ValidateConfigRelationsAsync(
         string componentName, IReadOnlyList<RelationValue> relations, IReadOnlyCollection<string> requiredExempt, CancellationToken ct)
     {
-        var configType = WidgetConfigurationJson.ResolveConfigurationType(_registry, componentName);
+        var widget = await GetWidgetAsync(componentName, ct);
+        var configType = ResolveType(widget?.ConfigurationTypeName);
         if (configType == null)
-            return Task.FromResult<AdminSaveResult?>(null);
+            return null;
 
         var config = Activator.CreateInstance(configType)!;
         RelationProperties.Write(config, relations, ContentRelationRegistry.ConfigPrefix);
-        var displayName = _registry.GetByName(componentName)?.DisplayName ?? componentName;
+        var displayName = widget!.DisplayName ?? componentName;
         return requiredExempt.Count == 0
-            ? RelationBinder.ValidateAsync(config, displayName, ct)
-            : RelationBinder.ValidateAsync(config, displayName, requiredExempt, ct);
+            ? await RelationBinder.ValidateAsync(config, displayName, ct)
+            : await RelationBinder.ValidateAsync(config, displayName, requiredExempt, ct);
     }
 
     /// <summary>Stores extracted config relations as <c>config.*</c> rows on the item's new version.</summary>
-    internal void ApplyConfigRelations(ContentVersion version, string componentName, IReadOnlyList<RelationValue> relations)
+    internal async Task ApplyConfigRelationsAsync(
+        ContentVersion version, string componentName, IReadOnlyList<RelationValue> relations, CancellationToken ct)
         => WidgetConfigurationJson.ApplyRelations(
-            version, WidgetConfigurationJson.ResolveConfigurationType(_registry, componentName), relations);
+            version, await WidgetConfigurationJson.ResolveConfigurationTypeAsync(_registry, componentName, ct), relations);
 
     /// <summary>The stored configuration JSON with the item's relation values written back in.</summary>
-    internal string HydratePropertiesJson(
-        string componentName, string? json, IEnumerable<ContentRelation> relations)
+    internal async Task<string> HydratePropertiesJsonAsync(
+        string componentName, string? json, IEnumerable<ContentRelation> relations, CancellationToken ct)
         => WidgetConfigurationJson.HydrateRelations(
-            WidgetConfigurationJson.ResolveConfigurationType(_registry, componentName), json, relations);
+            await WidgetConfigurationJson.ResolveConfigurationTypeAsync(_registry, componentName, ct), json, relations);
 
     /// <summary>
     /// Deserializes properties JSON into the actual configuration type for the component.
     /// Falls back to a dictionary if the component type is not registered.
     /// </summary>
-    private object DeserializePropertiesToConfigType(
-        string componentName, string json, IEnumerable<ContentRelation> relations)
+    private async Task<object> DeserializePropertiesToConfigTypeAsync(
+        string componentName, WidgetRegistrationInfo? widget, string json, IEnumerable<ContentRelation> relations, CancellationToken ct)
     {
         object config;
         if (string.IsNullOrWhiteSpace(json) || json == "{}")
         {
-            var defaultConfig = _registry.CreateDefaultConfiguration(componentName);
+            var defaultConfig = await _registry.CreateDefaultConfigurationAsync(componentName, ct);
             if (defaultConfig == null)
                 return new { };
             config = defaultConfig;
@@ -559,7 +566,7 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
         {
             try
             {
-                var configType = ResolveType(_registry.GetByName(componentName)?.ConfigurationTypeName);
+                var configType = ResolveType(widget?.ConfigurationTypeName);
                 if (configType != null)
                 {
                     var deserialized = JsonSerializer.Deserialize(json, configType, CmsJson.CaseInsensitive);

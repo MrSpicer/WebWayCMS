@@ -41,7 +41,7 @@ public class AdminModalTests
         _registry.GetHandler("notes").Returns(_handler);
 
         _registry.All.Returns([_handler]);
-        _controller = new AdminContentController(_registry, Substitute.For<IWidgetRegistry>(), new WebWayCMS.Services.Relations.ContentRelationRegistry(_registry));
+        _controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new WebWayCMS.Services.Relations.ContentRelationRegistry(_registry));
         _harness.Configure(_controller, new[] { "Admin" }, Query(modal: true));
     }
 

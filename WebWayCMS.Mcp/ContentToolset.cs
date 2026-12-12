@@ -256,24 +256,26 @@ public sealed class ContentToolset
 
     [McpServerTool(Name = "list_registry", ReadOnly = true, OpenWorld = false)]
     [Description("Lists the registry entries for a content type that has one (e.g. available page controllers for \"pages\", or view components for \"contentzones\").")]
-    public object ListRegistry(
-        [Description("The content type whose registry to list.")] string contentType)
+    public async Task<object> ListRegistry(
+        [Description("The content type whose registry to list.")] string contentType,
+        CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         if (handler.RegistryHandler == null)
             throw new McpException($"Content type '{contentType}' has no registry.");
-        return McpToolHelpers.Unwrap(handler.RegistryHandler.GetAll())!;
+        return McpToolHelpers.Unwrap(await handler.RegistryHandler.GetAllAsync(ct))!;
     }
 
     [McpServerTool(Name = "get_registry_properties", ReadOnly = true, OpenWorld = false)]
     [Description("Gets the configurable properties for a single registry entry (e.g. a page controller's configuration fields). A widget field marked inheritable (a content relation) can take its value from the item's ancestors: in the item's componentPropertiesJson send \"{name}@inherit\": { \"type\": \"faqs\", \"relation\": \"FaqTopicId\" } (the nearest ancestor rendering that type, then its relation; relation null = the item itself) instead of an id; a binding with no providing ancestor renders empty.")]
-    public object GetRegistryProperties(
+    public async Task<object> GetRegistryProperties(
         [Description("The content type whose registry to query.")] string contentType,
-        [Description("The registry entry name.")] string name)
+        [Description("The registry entry name.")] string name,
+        CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         if (handler.RegistryHandler == null)
             throw new McpException($"Content type '{contentType}' has no registry.");
-        return McpToolHelpers.Unwrap(handler.RegistryHandler.GetProperties(name))!;
+        return McpToolHelpers.Unwrap(await handler.RegistryHandler.GetPropertiesAsync(name, ct))!;
     }
 }

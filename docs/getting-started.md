@@ -52,10 +52,11 @@ For real distribution, point at GitHub Packages instead (requires a
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WebWayCMS" Version="0.0.2" />
-    <!-- Optional: the built-in content widgets (Content Block, Page Navigation, Image, Article).
+    <PackageReference Include="WebWayCMS" Version="0.0.4" />
+    <!-- Optional: the built-in content widgets (Content Block, Page Navigation, Image, Article)
+         and the Log Viewer with its /wadmin/logs page.
          Self-registering: the reference is all it takes; leave it out to go without them. -->
-    <PackageReference Include="WebWayCMS.Widgets" Version="0.0.2" />
+    <PackageReference Include="WebWayCMS.Widgets" Version="0.0.4" />
     <!-- Optional: pick up .cshtml branding edits without a rebuild in Development -->
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" Version="10.0.0" />
   </ItemGroup>
@@ -87,7 +88,7 @@ if (!app.Environment.IsDevelopment())
     app.UseStatusCodePagesWithReExecute("/Error/{0}");
 }
 
-app.UseWebWayCms(); // applies migrations, seeds roles/admin + the CMS pages (JSON seed),
+app.UseWebWayCms(); // applies migrations, ensures the default site, seeds roles/admin + the CMS pages (JSON seed),
                     // and configures the middleware pipeline + dynamic page routing
 app.Run();
 ```
@@ -184,10 +185,15 @@ All comparisons are case-insensitive against the literal string `true`.
 
 - `WEBWAYCMS_SKIP_MIGRATIONS` — skip applying EF migrations on startup.
 - `WEBWAYCMS_SKIP_ROLESEED` — skip seeding roles + the admin user.
+- `WEBWAYCMS_SKIP_DEFAULTSITE` — skip ensuring the default site (content writes then fail; for hosts
+  with no database, e.g. tests).
+- `WEBWAYCMS_SKIP_DEFAULTCONTENTTYPES` — skip syncing content type registrations.
 - `WEBWAYCMS_SKIP_DEFAULTWIDGETS` — skip seeding widget registrations from
   `[ContentZoneComponent]`-decorated ViewComponents.
 - `WEBWAYCMS_SKIP_DEFAULTPAGECONTROLLERS` — skip seeding page-type registrations
   from `[PageController]`-decorated controllers.
+- `WEBWAYCMS_SKIP_DEFAULTFORMCOMPONENTS` — skip seeding form component registrations
+  from `[CMSFormComponent]`-decorated ViewComponents.
 - `WEBWAYCMS_SKIP_CODEBASEDROUTES` — skip seeding routes declared with `[CmsRoute]`.
 - `WEBWAYCMS_SKIP_CONTENTSEED` — skip JSON content seeding, including the CMS's own Home and `/wadmin` pages.
 

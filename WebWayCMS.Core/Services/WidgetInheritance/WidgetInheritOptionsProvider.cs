@@ -52,7 +52,7 @@ public sealed class WidgetInheritOptionsProvider : IWidgetInheritOptionsProvider
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>>> GetOptionsAsync(
         string componentName, Guid? itemNodeId, Guid? zoneNodeId, CancellationToken ct = default)
     {
-        var configType = WidgetConfigurationJson.ResolveConfigurationType(_widgets, componentName);
+        var configType = await WidgetConfigurationJson.ResolveConfigurationTypeAsync(_widgets, componentName, ct);
         if (configType == null || RelationProperties.Describe(configType).Count == 0)
             return Empty();
 

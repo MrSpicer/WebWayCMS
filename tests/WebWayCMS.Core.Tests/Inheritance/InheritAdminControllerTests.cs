@@ -41,7 +41,7 @@ public class InheritAdminControllerTests
     }
 
     private AdminContentController Controller(bool withOptions = true)
-        => new(_handlers, Substitute.For<IWidgetRegistry>(), new ContentRelationRegistry(_handlers), null, withOptions ? _options : null);
+        => new(_handlers, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(_handlers), null, withOptions ? _options : null);
 
     [Test]
     public async Task RegistryForm_ItemOrZone_PassesTheAncestryOptions()
@@ -55,8 +55,10 @@ public class InheritAdminControllerTests
         await _options.Received().GetOptionsAsync("Topic", item, null, Arg.Any<CancellationToken>());
         await _options.Received().GetOptionsAsync("Topic", null, zone, Arg.Any<CancellationToken>());
         // Editing an item keeps what is stored; adding into a zone starts fields in inherit mode.
-        _registryHandler.Received().GetForm("Topic", "{}", WidgetDisplayMode.Single, Arg.Any<IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>>>(), false);
-        _registryHandler.Received().GetForm("Topic", "{}", null, Arg.Any<IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>>>(), true);
+        await _registryHandler.Received().GetFormAsync("Topic", "{}", WidgetDisplayMode.Single,
+            Arg.Any<IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>>>(), false, Arg.Any<CancellationToken>());
+        await _registryHandler.Received().GetFormAsync("Topic", "{}", null,
+            Arg.Any<IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>>>(), true, Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -66,7 +68,7 @@ public class InheritAdminControllerTests
         await Controller(withOptions: false).RegistryForm("widgets", "Topic", "{}", "list", itemId: Guid.NewGuid());
 
         await _options.DidNotReceive().GetOptionsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
-        _registryHandler.Received(2).GetForm("Topic", "{}", WidgetDisplayMode.List);
+        await _registryHandler.Received(2).GetFormAsync("Topic", "{}", WidgetDisplayMode.List, null, false, Arg.Any<CancellationToken>());
     }
 
     [Test]

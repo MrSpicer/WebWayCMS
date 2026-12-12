@@ -108,6 +108,18 @@ public class CMSRouteRegistryTests
     }
 
     [Test]
+    public async Task GetActiveRoutesAsync_SharesTheSnapshotWithTheSyncGetter()
+    {
+        _routeService.GetActiveRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO> { RouteRow("/a") });
+
+        var result = await _registry.GetActiveRoutesAsync();
+        _registry.GetActiveRoutes();
+
+        Assert.That(result[0].Pattern, Is.EqualTo("/a"));
+        await _routeService.Received(1).GetActiveRoutesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public void Constructor_NullScopeFactory_Throws()
     {
         Assert.That(() => new CMSRouteRegistry(null!), Throws.ArgumentNullException);

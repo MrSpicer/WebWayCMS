@@ -35,9 +35,9 @@ public class ContentZoneViewComponentContextTests
         _resolver.ResolveAsync(Arg.Do<WidgetContext>(_resolvedAgainst.Add), Arg.Any<WidgetConfiguration>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
         var info = new PageControllerInfo { Name = "Configured", ConfigurationType = typeof(InheritPageConfig) };
-        _pages = Substitute.For<IPageControllerRegistry>();
+        _pages = RegistrySubstitutes.PageControllers();
         _pages.GetByName("Configured").Returns(info);
-        _component = new ContentZoneViewComponent(_model, Substitute.For<IWidgetRegistry>());
+        _component = new ContentZoneViewComponent(_model, RegistrySubstitutes.Widgets());
         _http = ViewComponentHarness.Attach(_component, services =>
         {
             services.AddSingleton(_resolver);
@@ -142,7 +142,7 @@ public class ContentZoneViewComponentContextTests
     [Test]
     public async Task NoPage_NoResolver_NonWidgetItems_StillAddsTheZoneFrame()
     {
-        var component = new ContentZoneViewComponent(_model, Substitute.For<IWidgetRegistry>());
+        var component = new ContentZoneViewComponent(_model, RegistrySubstitutes.Widgets());
         ViewComponentHarness.Attach(component);
         var zoneId = Guid.NewGuid();
         _model.GetViewModelByIdAsync(zoneId, Arg.Any<CancellationToken>())
@@ -157,9 +157,9 @@ public class ContentZoneViewComponentContextTests
     [Test]
     public async Task PageWithoutRequestServices_FrameHoldsJustThePage()
     {
-        var component = new ContentZoneViewComponent(_model, Substitute.For<IWidgetRegistry>());
+        var component = new ContentZoneViewComponent(_model, RegistrySubstitutes.Widgets());
         var http = ViewComponentHarness.Attach(component);
-        var withoutRegistry = new ContentZoneViewComponent(_model, Substitute.For<IWidgetRegistry>());
+        var withoutRegistry = new ContentZoneViewComponent(_model, RegistrySubstitutes.Widgets());
         var otherHttp = ViewComponentHarness.Attach(withoutRegistry, s => s.AddSingleton(Substitute.For<ICompositeViewEngine>()));
         var page = new PageDTO { ControllerName = "Configured", Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } } };
         http.Items["CMS:PageData"] = page;

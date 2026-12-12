@@ -70,22 +70,23 @@ public class ContentZoneApiController : ControllerBase
         string? createMetadataJson = null;
         if (!string.IsNullOrWhiteSpace(request.MetadataJson))
         {
-            var metadataError = WidgetMetadataJson.Normalize(request.MetadataJson, _widgetRegistry.GetByName(request.ComponentName), out createMetadataJson);
+            var metadataError = WidgetMetadataJson.Normalize(
+                request.MetadataJson, await _widgetRegistry.GetByNameAsync(request.ComponentName, ct), out createMetadataJson);
             if (metadataError != null)
                 return BadRequest(new { error = metadataError.ErrorMessage });
         }
 
         // Inherit bindings first ("{Field}@inherit"): a bound field's own id is dropped, and the field is exempt
         // from the required checks (its value is resolved from the item's ancestors at render time).
-        var (configJson, bindingErrors, bound) = WidgetInheritBindingJson.Normalize(
-            _widgetRegistry, _contentTypes, _relations, request.ComponentName, request.ComponentPropertiesJson);
+        var (configJson, bindingErrors, bound) = await WidgetInheritBindingJson.NormalizeAsync(
+            _widgetRegistry, _contentTypes, _relations, request.ComponentName, request.ComponentPropertiesJson, ct);
         if (bindingErrors.Count > 0)
             return BadRequest(new { error = string.Join(" ", bindingErrors) });
         request.ComponentPropertiesJson = configJson;
 
         // Relation ids move out of the config JSON and onto the item's version as config.* rows; the
         // binder validates them (target exists as the declared type, Required) before anything is written.
-        var configType = WidgetConfigurationJson.ResolveConfigurationType(_widgetRegistry, request.ComponentName);
+        var configType = await WidgetConfigurationJson.ResolveConfigurationTypeAsync(_widgetRegistry, request.ComponentName, ct);
         var (strippedJson, relations) = WidgetConfigurationJson.ExtractRelations(configType, request.ComponentPropertiesJson);
         var relationError = await ValidateConfigRelationsAsync(configType, relations, request.ComponentName, bound, ct);
         if (relationError != null)
@@ -93,7 +94,7 @@ public class ContentZoneApiController : ControllerBase
 
         // Rich-text config fields are rendered with @Html.Raw, so the payload is sanitized here like
         // every other zone-item write path (the child handler does the same).
-        var propertiesJson = WidgetConfigurationJson.Sanitize(_widgetRegistry, request.ComponentName, strippedJson);
+        var propertiesJson = await WidgetConfigurationJson.SanitizeAsync(_widgetRegistry, request.ComponentName, strippedJson, ct);
         var lengthError = WidgetConfigurationJson.LengthError(
             propertiesJson, $"{request.ComponentName} configuration");
         if (lengthError != null)
@@ -136,7 +137,7 @@ public class ContentZoneApiController : ControllerBase
                 if (StaleCheck(existingItem, request.ExpectedVersionNumber) is { } stale)
                     return stale;
 
-                if (ConfigurationError(request, existingItem.MetadataJson, bound) is { } updateConfigError)
+                if (await ConfigurationErrorAsync(request, existingItem.MetadataJson, bound, ct) is { } updateConfigError)
                     return updateConfigError;
 
                 // Update existing item — the service keeps the stored zone and ordinal
@@ -165,7 +166,7 @@ public class ContentZoneApiController : ControllerBase
             }
             else
             {
-                if (ConfigurationError(request, createMetadataJson, bound) is { } createConfigError)
+                if (await ConfigurationErrorAsync(request, createMetadataJson, bound, ct) is { } createConfigError)
                     return createConfigError;
 
                 // Create new item - ID is auto-generated; ordinal 0 makes AddItemAsync place it last
@@ -210,6 +211,12 @@ public class ContentZoneApiController : ControllerBase
         try
         {
             var item = await _service.GetItemByNodeIdAsync(itemId, ct);
+
+            // Remove first, then sweep: a removal that fails (or loses a race) must not leave a live item routeless.
+            var deleted = await _service.RemoveItemAsync(itemId, ct);
+            if (!deleted)
+                return ItemNotFound();
+
             if (item != null)
             {
                 var routeError = await RegisterOwnerlessWidgetRoutesAsync(
@@ -217,10 +224,6 @@ public class ContentZoneApiController : ControllerBase
                 if (routeError != null)
                     return routeError;
             }
-
-            var deleted = await _service.RemoveItemAsync(itemId, ct);
-            if (!deleted)
-                return ItemNotFound();
 
             return Ok(new { success = true });
         }
@@ -286,7 +289,7 @@ public class ContentZoneApiController : ControllerBase
             zoneId = item.ContentZoneNodeId,
             componentName = item.ComponentName,
             componentPropertiesJson = WidgetConfigurationJson.HydrateRelations(
-                WidgetConfigurationJson.ResolveConfigurationType(_widgetRegistry, item.ComponentName),
+                await WidgetConfigurationJson.ResolveConfigurationTypeAsync(_widgetRegistry, item.ComponentName, ct),
                 item.ComponentPropertiesJson,
                 item.Version.EffectiveRelations()),
             metadataJson = item.MetadataJson,
@@ -297,14 +300,16 @@ public class ContentZoneApiController : ControllerBase
 
     /// <summary>Validates extracted config relations as the config type's own declarations.</summary>
     /// <summary>
-    /// The payload's <c>[FormProperty]</c> checks (<see cref="WidgetConfigurationJson.Validate"/>, on the
+    /// The payload's <c>[FormProperty]</c> checks (<see cref="WidgetConfigurationJson.ValidateAsync"/>, on the
     /// unstripped JSON) for the display mode the item renders in: a create's chosen metadata, an update's
     /// stored metadata (this endpoint never changes it). Null when the payload is valid.
     /// </summary>
-    private IActionResult? ConfigurationError(SaveItemRequest request, string? metadataJson, IReadOnlyCollection<string> inheritBound)
+    private async Task<IActionResult?> ConfigurationErrorAsync(
+        SaveItemRequest request, string? metadataJson, IReadOnlyCollection<string> inheritBound, CancellationToken ct)
     {
-        var errors = WidgetConfigurationJson.Validate(_widgetRegistry, request.ComponentName, request.ComponentPropertiesJson,
-            WidgetMetadataJson.EffectiveDisplayMode(metadataJson, _widgetRegistry.GetByName(request.ComponentName)), inheritBound);
+        var errors = await WidgetConfigurationJson.ValidateAsync(_widgetRegistry, request.ComponentName, request.ComponentPropertiesJson,
+            WidgetMetadataJson.EffectiveDisplayMode(metadataJson, await _widgetRegistry.GetByNameAsync(request.ComponentName, ct)),
+            inheritBound, ct);
         return errors.Count == 0 ? null : BadRequest(new { error = string.Join(" ", errors) });
     }
 
@@ -317,7 +322,7 @@ public class ContentZoneApiController : ControllerBase
 
         var config = Activator.CreateInstance(configType)!;
         RelationProperties.Write(config, relations, ContentRelationRegistry.ConfigPrefix);
-        var displayName = _widgetRegistry.GetByName(componentName)?.DisplayName ?? componentName;
+        var displayName = (await _widgetRegistry.GetByNameAsync(componentName, ct))?.DisplayName ?? componentName;
         return inheritBound.Count == 0
             ? await _relationBinder.ValidateAsync(config, displayName, ct)
             : await _relationBinder.ValidateAsync(config, displayName, inheritBound, ct);
@@ -351,7 +356,7 @@ public class ContentZoneApiController : ControllerBase
             var source = string.IsNullOrWhiteSpace(request.MetadataJson) ? "{}" : request.MetadataJson;
             var validation = WidgetMetadataJson.Normalize(
                 source,
-                _widgetRegistry.GetByName(existing.ComponentName),
+                await _widgetRegistry.GetByNameAsync(existing.ComponentName, ct),
                 WidgetMetadataJson.StoresList(existing.MetadataJson),
                 out var metadataJson);
             if (validation != null)

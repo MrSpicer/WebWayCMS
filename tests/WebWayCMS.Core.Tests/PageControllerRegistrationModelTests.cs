@@ -21,7 +21,7 @@ public class PageControllerRegistrationModelTests
     public void SetUp()
     {
         _store = Substitute.For<IContentStore<PageControllerRegistrationDTO>>();
-        _registry = Substitute.For<IPageControllerRegistry>();
+        _registry = RegistrySubstitutes.PageControllers();
         _changeSetScope = Substitute.For<IChangeSetScope>();
         _model = new PageControllerRegistrationModel(_store, _registry, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
     }

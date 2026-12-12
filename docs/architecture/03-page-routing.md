@@ -64,7 +64,7 @@ content type).
 5. **Code-based short-circuit** — if `OwningContentType == "CodeBased"` (case-insensitive), skip
    straight to step 8. Code-based routes are not validated against the page-type registry and get
    no page data or page config
-6. **Registry validation** — otherwise resolve `IPageControllerRegistry.GetByName(controllerName)`;
+6. **Registry validation** — otherwise resolve `IPageControllerRegistry.GetByNameAsync(controllerName)`;
    if the controller is not a registered page type, `return null!`
 7. **Load page data and config** —
    - if `OwningContentType == "Page"` and `OwningContentNodeId` is set, load that page's current
@@ -95,7 +95,7 @@ its draft (a route row only exists after Publish). When the path matches `/_prev
    `return null!` (404, no information leak)
 3. **Load the draft** — `IContentStore<PageDTO>.GetCurrentDraftAsync(nodeId)` (draft, not
    read-context aware)
-4. **Resolve the controller** — `IPageControllerRegistry.GetByName(page.ControllerName)`, then
+4. **Resolve the controller** — `IPageControllerRegistry.GetByNameAsync(page.ControllerName)`, then
    populate `CMS:PageData` / `CMS:PageConfig` exactly as the normal path does, plus a synthetic
    `CMS:RouteData` (`Pattern = "/_preview/{nodeId}"`)
 5. **Mark the request as a draft read** — `PreviewConstants.MarkDraftRequest(httpContext)` sets
@@ -332,16 +332,21 @@ public class PageControllerInfo
 
 **Interface:**
 ```csharp
+Task<PageControllerInfo?> GetByNameAsync(string controllerName, CancellationToken ct = default)
+Task<IReadOnlyList<PageControllerInfo>> GetAllControllersAsync(CancellationToken ct = default)
+Task<IReadOnlyList<string>> ValidateConfigurationAsync(string controllerName, object configuration, CancellationToken ct = default)
+void Invalidate()
+
+// Sync twins over the same snapshot, for callers that cannot await
 PageControllerInfo? GetByName(string controllerName)
 IReadOnlyList<PageControllerInfo> GetAllControllers()
 IReadOnlyList<string> GetCategories()
 IReadOnlyList<PageControllerInfo> GetByCategory(string category)
 object? CreateDefaultConfiguration(string controllerName)
 IReadOnlyList<string> ValidateConfiguration(string controllerName, object configuration)
-void Invalidate()
 ```
 
-`GetByName` is used by the transformer at runtime. `GetAllControllers` feeds the admin page-edit
+`GetByNameAsync` is used by the transformer at runtime. `GetAllControllers` feeds the admin page-edit
 UI's page-type dropdown (`EditorType.PageControllerPicker`). `ValidateConfiguration` applies
 `[FormProperty]` required/range/length/pattern checks to a deserialized config object (the shared
 `FormPropertyConstraints`; a pattern has HTML `pattern` semantics — empty passes, whole-value match).
@@ -479,7 +484,7 @@ not be updated", apart from the pending items' "some zone changes failed".
 The admin page tree is built by joining pages to their `CMSRoutes` patterns and splitting those
 patterns into segments. A page with **no active route** (unpublished) derives its path by walking
 its parent relation, so unpublished children nest under their parent instead of surfacing at root.
-`PageTreeNode` exposes this as `Path` (formerly `Route`), plus `DescendantCount`: the page's descendant pages
+`PageTreeNode` exposes this as `Path`, plus `DescendantCount`: the page's descendant pages
 at every depth by the parent relation, which the Pages list's delete confirm states ("Delete 'Docs' and its 2
 child pages?").
 

@@ -6,56 +6,67 @@ using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Registrations;
 using WebWayCMS.Forms;
 
 namespace WebWayCMS.Pages;
 
 public class PageControllerRegistry : IPageControllerRegistry
 {
-    private const int RefreshIntervalMinutes = 5;
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(5);
 
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly RegistryCache<Snapshot> _cache;
 
-    private List<PageControllerInfo> _controllers = new();
-    private Dictionary<string, PageControllerInfo> _controllersByName = new(StringComparer.OrdinalIgnoreCase);
-    private Dictionary<string, List<PageControllerInfo>> _controllersByCategory = new(StringComparer.OrdinalIgnoreCase);
-    private DateTime _lastRefresh = DateTime.MinValue;
-
-    public PageControllerRegistry(IServiceScopeFactory scopeFactory)
+    private sealed record Snapshot(
+        IReadOnlyList<PageControllerInfo> All,
+        Dictionary<string, PageControllerInfo> ByName,
+        Dictionary<string, IReadOnlyList<PageControllerInfo>> ByCategory,
+        IReadOnlyList<string> Categories)
     {
-        _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+        public static readonly Snapshot Empty = new(
+            Array.Empty<PageControllerInfo>(),
+            new Dictionary<string, PageControllerInfo>(StringComparer.OrdinalIgnoreCase),
+            new Dictionary<string, IReadOnlyList<PageControllerInfo>>(StringComparer.OrdinalIgnoreCase),
+            Array.Empty<string>());
     }
 
-    public IReadOnlyList<PageControllerInfo> GetAllControllers()
+    public PageControllerRegistry(IServiceScopeFactory scopeFactory, TimeProvider? time = null)
     {
-        EnsureLoaded();
-        return _controllers.AsReadOnly();
+        ArgumentNullException.ThrowIfNull(scopeFactory);
+        _cache = new RegistryCache<Snapshot>(
+            "page controller",
+            scopeFactory,
+            async (services, ct) => BuildSnapshot(await services.GetRequiredService<IPageControllerRegistrationService>().GetActiveAsync(ct)),
+            Snapshot.Empty,
+            RefreshInterval,
+            snapshot => snapshot.All.Count > 0,
+            time);
     }
+
+    public IReadOnlyList<PageControllerInfo> GetAllControllers() => _cache.Get().All;
+
+    public async Task<IReadOnlyList<PageControllerInfo>> GetAllControllersAsync(CancellationToken ct = default)
+        => (await _cache.GetAsync(ct)).All;
 
     public PageControllerInfo? GetByName(string controllerName)
-    {
-        if (string.IsNullOrEmpty(controllerName))
-            return null;
-        EnsureLoaded();
-        _controllersByName.TryGetValue(controllerName, out var info);
-        return info;
-    }
+        => string.IsNullOrEmpty(controllerName) ? null : Find(_cache.Get(), controllerName);
 
-    public IReadOnlyList<string> GetCategories()
-    {
-        EnsureLoaded();
-        return _controllersByCategory.Keys.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList().AsReadOnly();
-    }
+    public async Task<PageControllerInfo?> GetByNameAsync(string controllerName, CancellationToken ct = default)
+        => string.IsNullOrEmpty(controllerName) ? null : Find(await _cache.GetAsync(ct), controllerName);
+
+    public IReadOnlyList<string> GetCategories() => _cache.Get().Categories;
 
     public IReadOnlyList<PageControllerInfo> GetByCategory(string category)
     {
         if (string.IsNullOrEmpty(category))
             return Array.Empty<PageControllerInfo>();
-        EnsureLoaded();
-        return _controllersByCategory.TryGetValue(category, out var list)
-            ? list.AsReadOnly()
+        return _cache.Get().ByCategory.TryGetValue(category, out var list)
+            ? list
             : Array.Empty<PageControllerInfo>();
     }
+
+    private static PageControllerInfo? Find(Snapshot snapshot, string controllerName)
+        => snapshot.ByName.GetValueOrDefault(controllerName);
 
     public object? CreateDefaultConfiguration(string controllerName)
     {
@@ -74,9 +85,15 @@ public class PageControllerRegistry : IPageControllerRegistry
     }
 
     public IReadOnlyList<string> ValidateConfiguration(string controllerName, object configuration)
+        => Validate(controllerName, GetByName(controllerName), configuration);
+
+    public async Task<IReadOnlyList<string>> ValidateConfigurationAsync(
+        string controllerName, object configuration, CancellationToken ct = default)
+        => Validate(controllerName, await GetByNameAsync(controllerName, ct), configuration);
+
+    private static List<string> Validate(string controllerName, PageControllerInfo? info, object configuration)
     {
         var errors = new List<string>();
-        var info = GetByName(controllerName);
 
         if (info == null)
         {
@@ -124,36 +141,13 @@ public class PageControllerRegistry : IPageControllerRegistry
         return errors;
     }
 
-    public void Invalidate()
-    {
-        _lastRefresh = DateTime.MinValue;
-    }
+    public void Invalidate() => _cache.Invalidate();
 
-    private void EnsureLoaded()
+    private static Snapshot BuildSnapshot(List<PageControllerRegistrationDTO> dtos)
     {
-        if ((DateTime.UtcNow - _lastRefresh).TotalMinutes < RefreshIntervalMinutes
-            && _controllers.Count > 0)
-            return;
-
-        try
-        {
-            using var scope = _scopeFactory.CreateScope();
-            var service = scope.ServiceProvider.GetRequiredService<IPageControllerRegistrationService>();
-            var dtos = service.GetActiveAsync().GetAwaiter().GetResult();
-            BuildFromDtos(dtos);
-            _lastRefresh = DateTime.UtcNow;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Failed to load page controller registrations from database: {ex.Message}");
-        }
-    }
-
-    private void BuildFromDtos(List<PageControllerRegistrationDTO> dtos)
-    {
-        _controllers = new List<PageControllerInfo>(dtos.Count);
-        _controllersByName = new Dictionary<string, PageControllerInfo>(StringComparer.OrdinalIgnoreCase);
-        _controllersByCategory = new Dictionary<string, List<PageControllerInfo>>(StringComparer.OrdinalIgnoreCase);
+        var all = new List<PageControllerInfo>(dtos.Count);
+        var byName = new Dictionary<string, PageControllerInfo>(StringComparer.OrdinalIgnoreCase);
+        var byCategory = new Dictionary<string, List<PageControllerInfo>>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var dto in dtos)
         {
@@ -175,24 +169,30 @@ public class PageControllerRegistry : IPageControllerRegistry
                 Properties = DeserializePropertyDefinitions(dto.PropertyDefinitionsJson)
             };
 
-            _controllers.Add(info);
-            _controllersByName[info.Name] = info;
+            all.Add(info);
+            byName[info.Name] = info;
 
-            if (!_controllersByCategory.TryGetValue(info.Category, out var categoryList))
+            if (!byCategory.TryGetValue(info.Category, out var categoryList))
             {
                 categoryList = new List<PageControllerInfo>();
-                _controllersByCategory[info.Category] = categoryList;
+                byCategory[info.Category] = categoryList;
             }
             categoryList.Add(info);
         }
 
-        _controllers.Sort((a, b) =>
+        all.Sort((a, b) =>
         {
             var catCompare = string.Compare(a.Category, b.Category, StringComparison.OrdinalIgnoreCase);
             if (catCompare != 0) return catCompare;
             var orderCompare = a.Order.CompareTo(b.Order);
             return orderCompare != 0 ? orderCompare : string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase);
         });
+
+        return new Snapshot(
+            all,
+            byName,
+            byCategory.ToDictionary(p => p.Key, p => (IReadOnlyList<PageControllerInfo>)p.Value, StringComparer.OrdinalIgnoreCase),
+            byCategory.Keys.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList());
     }
 
     private static List<FormPropertyInfo> DeserializePropertyDefinitions(string json)

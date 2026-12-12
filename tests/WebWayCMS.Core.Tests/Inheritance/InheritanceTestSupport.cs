@@ -38,7 +38,7 @@ internal static class InheritanceTestSupport
         var topic = Info("Topic", typeof(InheritTopicWidgetConfig));
         var faq = Info("Faq", typeof(InheritFaqWidgetConfig));
         var plain = Info("Plain", null);
-        var widgets = Substitute.For<IWidgetRegistry>();
+        var widgets = RegistrySubstitutes.Widgets();
         widgets.GetByName("Topic").Returns(topic);
         widgets.GetByName("Faq").Returns(faq);
         widgets.GetByName("Plain").Returns(plain);
@@ -52,7 +52,7 @@ internal static class InheritanceTestSupport
     public static IPageControllerRegistry PageControllers()
     {
         var info = new PageControllerInfo { Name = "Configured", ConfigurationType = typeof(InheritPageConfig) };
-        var pages = Substitute.For<IPageControllerRegistry>();
+        var pages = RegistrySubstitutes.PageControllers();
         pages.GetByName("Configured").Returns(info);
         pages.GetAllControllers().Returns([info]);
         return pages;

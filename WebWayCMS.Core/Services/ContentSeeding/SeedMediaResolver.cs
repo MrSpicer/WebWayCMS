@@ -106,10 +106,12 @@ public sealed class SeedMediaResolver
         if (string.IsNullOrEmpty(directory))
             return null;
 
-        var full = Path.GetFullPath(Path.Combine(directory, path));
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(Path.Combine(root, path));
 
-        // Never let a seed file reach outside its own directory.
-        if (!full.StartsWith(Path.GetFullPath(directory), StringComparison.Ordinal))
+        // Never let a seed file reach outside its own directory. The root ends in a separator, so a sibling
+        // directory sharing its name as a prefix ("seed" vs "seed-evil") does not count as inside.
+        if (!full.StartsWith(root, StringComparison.Ordinal))
             return null;
 
         return TryReadFile(full);

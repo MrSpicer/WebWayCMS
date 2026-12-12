@@ -134,12 +134,12 @@ public sealed class RouteRegistrationService : IRouteRegistrationService
 
         return await RegisterWidgetRoutesAsync(
             widget, contentZoneItemNodeId, pageRoute.Pattern, pageRoute.DefaultsJson,
-            parentPageNodeId.Value, EffectiveDisplayMode(componentName, metadataJson), ct);
+            parentPageNodeId.Value, await EffectiveDisplayModeAsync(componentName, metadataJson, ct), ct);
     }
 
     /// <summary>The display mode the item renders, and so routes, in (see <see cref="WidgetMetadataJson.EffectiveDisplayMode"/>).</summary>
-    private WidgetDisplayMode EffectiveDisplayMode(string componentName, string? metadataJson)
-        => WidgetMetadataJson.EffectiveDisplayMode(metadataJson, _widgetRegistry.GetByName(componentName));
+    private async Task<WidgetDisplayMode> EffectiveDisplayModeAsync(string componentName, string? metadataJson, CancellationToken ct)
+        => WidgetMetadataJson.EffectiveDisplayMode(metadataJson, await _widgetRegistry.GetByNameAsync(componentName, ct));
 
     private static string NormalizeWidgetPattern(string parentRoute, string widgetPattern)
     {

@@ -172,10 +172,17 @@ Optional extension point for handlers that need to expose a registry as JSON end
 ```csharp
 public interface IAdminRegistryHandler
 {
-    IActionResult GetAll();                        // GET /wadmin/{contentType}/registry
-    IActionResult GetProperties(string name);      // GET /wadmin/{contentType}/registry/{name}/properties
+    Task<IActionResult> GetAllAsync(CancellationToken ct = default);                    // GET /wadmin/{contentType}/registry
+    Task<IActionResult> GetPropertiesAsync(string name, CancellationToken ct = default); // GET /wadmin/{contentType}/registry/{name}/properties
+    // POST /wadmin/{contentType}/registry/{name}/form; the default answers 404 (no form endpoint)
+    Task<IActionResult> GetFormAsync(string name, string? valuesJson, WidgetDisplayMode? displayMode = null,
+        IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>>? inheritOptions = null,
+        bool inheritByDefault = false, CancellationToken ct = default);
 }
 ```
+
+The handlers read their registry through its async getters, so a cold or invalidated registry loads
+without blocking a request thread (see [Area 18 → In-memory registries](18-caching.md#in-memory-registries)).
 
 ---
 

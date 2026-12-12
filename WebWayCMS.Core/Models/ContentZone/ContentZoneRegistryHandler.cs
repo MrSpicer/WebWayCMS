@@ -24,9 +24,9 @@ internal sealed class ContentZoneRegistryHandler : IAdminRegistryHandler
         _viewDiscoveryService = viewDiscoveryService;
     }
 
-    public IActionResult GetAll()
+    public async Task<IActionResult> GetAllAsync(CancellationToken ct = default)
     {
-        var components = _registry.GetAllComponents().Select(c => new
+        var components = (await _registry.GetAllComponentsAsync(ct)).Select(c => new
         {
             name = c.Name,
             displayName = c.DisplayName,
@@ -38,12 +38,12 @@ internal sealed class ContentZoneRegistryHandler : IAdminRegistryHandler
         return new JsonResult(components);
     }
 
-    public IActionResult GetProperties(string name)
+    public async Task<IActionResult> GetPropertiesAsync(string name, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(name))
             return new BadRequestObjectResult(new { error = "Component name is required." });
 
-        var component = _registry.GetByName(name);
+        var component = await _registry.GetByNameAsync(name, ct);
         if (component == null)
             return new NotFoundObjectResult(new { error = $"Component '{name}' not found." });
 
@@ -101,23 +101,18 @@ internal sealed class ContentZoneRegistryHandler : IAdminRegistryHandler
         });
     }
 
-    public IActionResult GetForm(string name, string? valuesJson) => GetForm(name, valuesJson, null);
-
-    public IActionResult GetForm(string name, string? valuesJson, WidgetDisplayMode? displayMode)
-        => GetForm(name, valuesJson, displayMode, new Dictionary<string, IReadOnlyList<WidgetInheritOption>>(), inheritByDefault: false);
-
-    public IActionResult GetForm(
+    public async Task<IActionResult> GetFormAsync(
         string name,
         string? valuesJson,
-        WidgetDisplayMode? displayMode,
-        IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>> inheritOptions,
-        bool inheritByDefault)
+        WidgetDisplayMode? displayMode = null,
+        IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>>? inheritOptions = null,
+        bool inheritByDefault = false,
+        CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(inheritOptions);
         if (string.IsNullOrWhiteSpace(name))
             return new BadRequestObjectResult(new { error = "Component name is required." });
 
-        var component = _registry.GetByName(name);
+        var component = await _registry.GetByNameAsync(name, ct);
         if (component == null)
             return new NotFoundObjectResult(new { error = $"Component '{name}' not found." });
 
@@ -134,7 +129,8 @@ internal sealed class ContentZoneRegistryHandler : IAdminRegistryHandler
         }
 
         return WebWayCMS.Forms.DynamicConfigurationForm.Render(
-            instance, name, displayMode, inheritOptions: inheritOptions, inheritBindings: bindings,
+            instance, name, displayMode, inheritOptions: inheritOptions ?? new Dictionary<string, IReadOnlyList<WidgetInheritOption>>(),
+            inheritBindings: bindings,
             inheritByDefault: inheritByDefault);
     }
 }

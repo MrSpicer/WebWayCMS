@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 
+using WebWayCMS.Attributes;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Forms;
 using WebWayCMS.Pages;
 using WebWayCMS.Services;
 
@@ -17,9 +19,9 @@ internal sealed class PageRegistryHandler : IAdminRegistryHandler
         _viewDiscovery = viewDiscovery ?? throw new ArgumentNullException(nameof(viewDiscovery));
     }
 
-    public IActionResult GetAll()
+    public async Task<IActionResult> GetAllAsync(CancellationToken ct = default)
     {
-        var controllers = _registry.GetAllControllers().Select(c => new
+        var controllers = (await _registry.GetAllControllersAsync(ct)).Select(c => new
         {
             name = c.Name,
             displayName = c.DisplayName,
@@ -30,12 +32,12 @@ internal sealed class PageRegistryHandler : IAdminRegistryHandler
         return new JsonResult(controllers);
     }
 
-    public IActionResult GetProperties(string name)
+    public async Task<IActionResult> GetPropertiesAsync(string name, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(name))
             return new BadRequestObjectResult(new { error = "Controller name is required." });
 
-        var controller = _registry.GetByName(name);
+        var controller = await _registry.GetByNameAsync(name, ct);
         if (controller == null)
             return new NotFoundObjectResult(new { error = $"Controller '{name}' not found." });
 
@@ -70,12 +72,19 @@ internal sealed class PageRegistryHandler : IAdminRegistryHandler
         });
     }
 
-    public IActionResult GetForm(string name, string? valuesJson)
+    /// <remarks>Page controllers have no display modes and a page never inherits, so those arguments are ignored.</remarks>
+    public async Task<IActionResult> GetFormAsync(
+        string name,
+        string? valuesJson,
+        WidgetDisplayMode? displayMode = null,
+        IReadOnlyDictionary<string, IReadOnlyList<WidgetInheritOption>>? inheritOptions = null,
+        bool inheritByDefault = false,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(name))
             return new BadRequestObjectResult(new { error = "Controller name is required." });
 
-        var controller = _registry.GetByName(name);
+        var controller = await _registry.GetByNameAsync(name, ct);
         if (controller == null)
             return new NotFoundObjectResult(new { error = $"Controller '{name}' not found." });
 

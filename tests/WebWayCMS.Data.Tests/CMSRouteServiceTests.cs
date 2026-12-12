@@ -21,7 +21,7 @@ public class CMSRouteServiceTests
     public void SetUp()
     {
         _db = TestContexts.NewDb();
-        _registry = Substitute.For<ICMSRouteRegistry>();
+        _registry = RegistrySubstitutes.Routes();
     }
 
     private CmsDbContext NewContext() => TestContexts.Cms(_db);
@@ -38,7 +38,7 @@ public class CMSRouteServiceTests
             .OrderBy(r => r.Order)
             .ThenBy(r => r.Pattern.Length)
             .ToListAsync();
-        _registry.GetActiveRoutes().Returns(active);
+        _registry.GetActiveRoutesAsync(Arg.Any<CancellationToken>()).Returns(active);
     }
 
     private static CMSRouteDTO RouteRow(string pattern, bool isReserved = false,

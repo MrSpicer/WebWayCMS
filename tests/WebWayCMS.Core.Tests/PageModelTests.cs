@@ -41,7 +41,7 @@ public class PageModelTests
     {
         _store = Substitute.For<IContentStore<PageDTO>>();
         _mapper = TestSupport.CreateMapper();
-        _registry = Substitute.For<IPageControllerRegistry>();
+        _registry = RegistrySubstitutes.PageControllers();
         _registry.GetByName(Arg.Any<string>()).Returns(new PageControllerInfo());
         _viewDiscovery = Substitute.For<IViewDiscoveryService>();
         _routeRegistration = Substitute.For<IRouteRegistrationService>();
@@ -54,7 +54,7 @@ public class PageModelTests
         _pageHistory = Substitute.For<IPageHistoryService>();
         _routeStore = Substitute.For<IContentStore<RouteDTO>>();
         _transaction = TestSupport.PassThroughTransaction();
-        _routeRegistry = Substitute.For<ICMSRouteRegistry>();
+        _routeRegistry = RegistrySubstitutes.Routes();
         _routeStore.SaveDraftAsync(Arg.Any<RouteDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new ContentWriteResult(true, VersionId: Guid.NewGuid(), NodeId: Guid.NewGuid()));
         _pageHistory.GetSnapshotsReferencingVersionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<PageSetSnapshot>());
@@ -914,34 +914,34 @@ public class PageModelTests
     // --- PageRegistryHandler ---
 
     [Test]
-    public void RegistryHandler_GetAll_ReturnsJson()
+    public async Task RegistryHandler_GetAll_ReturnsJson()
     {
         _registry.GetAllControllers().Returns(new List<PageControllerInfo>
         {
             new() { Name = "Generic", DisplayName = "Generic", Description = "d", Category = "General" }
         });
 
-        var result = _model.RegistryHandler!.GetAll();
+        var result = await _model.RegistryHandler!.GetAllAsync();
 
         Assert.That(result, Is.InstanceOf<JsonResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_EmptyName_BadRequest()
+    public async Task RegistryHandler_GetProperties_EmptyName_BadRequest()
     {
-        Assert.That(_model.RegistryHandler!.GetProperties(" "), Is.InstanceOf<BadRequestObjectResult>());
+        Assert.That(await _model.RegistryHandler!.GetPropertiesAsync(" "), Is.InstanceOf<BadRequestObjectResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_NotFound()
+    public async Task RegistryHandler_GetProperties_NotFound()
     {
         _registry.GetByName("X").Returns((PageControllerInfo?)null);
 
-        Assert.That(_model.RegistryHandler!.GetProperties("X"), Is.InstanceOf<NotFoundObjectResult>());
+        Assert.That(await _model.RegistryHandler!.GetPropertiesAsync("X"), Is.InstanceOf<NotFoundObjectResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_ReturnsJsonWithViews()
+    public async Task RegistryHandler_GetProperties_ReturnsJsonWithViews()
     {
         _registry.GetByName("Generic").Returns(new PageControllerInfo
         {
@@ -955,7 +955,7 @@ public class PageModelTests
         });
         _viewDiscovery.GetControllerViews("Generic").Returns(new[] { "Default" });
 
-        var result = _model.RegistryHandler!.GetProperties("Generic");
+        var result = await _model.RegistryHandler!.GetPropertiesAsync("Generic");
 
         Assert.That(result, Is.InstanceOf<JsonResult>());
     }
@@ -1200,21 +1200,21 @@ public class PageModelTests
     // --- PageRegistryHandler GetForm ---
 
     [Test]
-    public void RegistryHandler_GetForm_EmptyName_ReturnsBadRequest()
+    public async Task RegistryHandler_GetForm_EmptyName_ReturnsBadRequest()
     {
-        Assert.That(_model.RegistryHandler!.GetForm("  ", null), Is.InstanceOf<BadRequestObjectResult>());
+        Assert.That(await _model.RegistryHandler!.GetFormAsync("  ", null), Is.InstanceOf<BadRequestObjectResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetForm_NotFound_ReturnsNotFound()
+    public async Task RegistryHandler_GetForm_NotFound_ReturnsNotFound()
     {
         _registry.GetByName("X").Returns((PageControllerInfo?)null);
 
-        Assert.That(_model.RegistryHandler!.GetForm("X", null), Is.InstanceOf<NotFoundObjectResult>());
+        Assert.That(await _model.RegistryHandler!.GetFormAsync("X", null), Is.InstanceOf<NotFoundObjectResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetForm_NoConfigType_ReturnsPartialViewWithNullModel()
+    public async Task RegistryHandler_GetForm_NoConfigType_ReturnsPartialViewWithNullModel()
     {
         _registry.GetByName("Plain").Returns(new PageControllerInfo
         {
@@ -1222,14 +1222,14 @@ public class PageModelTests
             ConfigurationType = null
         });
 
-        var result = _model.RegistryHandler!.GetForm("Plain", null);
+        var result = await _model.RegistryHandler!.GetFormAsync("Plain", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.Null);
     }
 
     [Test]
-    public void RegistryHandler_GetForm_WithConfigType_ReturnsPartialViewWithInstance()
+    public async Task RegistryHandler_GetForm_WithConfigType_ReturnsPartialViewWithInstance()
     {
         _registry.GetByName("Typed").Returns(new PageControllerInfo
         {
@@ -1237,7 +1237,7 @@ public class PageModelTests
             ConfigurationType = typeof(SampleSaveConfig)
         });
 
-        var result = _model.RegistryHandler!.GetForm("Typed", null);
+        var result = await _model.RegistryHandler!.GetFormAsync("Typed", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.TypeOf<SampleSaveConfig>());

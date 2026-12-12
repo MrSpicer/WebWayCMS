@@ -100,7 +100,7 @@ and `ViewName` (a ViewPicker over `Views/Shared/Components/Page/`).
 ```
 
 **Purpose:** Renders a navigation tree of links for every active CMS route. Unlike `PageViewComponent`,
-it reads `ICMSRouteRegistry.GetActiveRoutes()` (the 60s-cached route registry) rather than `IPageModel`,
+it reads `ICMSRouteRegistry.GetActiveRoutesAsync()` (the 60s-cached route registry) rather than `IPageModel`,
 so it surfaces routes owned by non-Page content (routable widgets, `[CmsRoute]` controllers) as well as
 pages. It renders **the same markup as `PageViewComponent`** — bare `<a class="navbar-item">` links with
 a nested `<ul>` for children — so the two widgets are interchangeable inside a navbar zone.

@@ -192,7 +192,7 @@ deletes its FAQs in one transaction; the Topics list confirm names the count via
 `data-delete-descendants`). The routable `FaqTopic` widget resolves `/topics/{topic}` with
 `IContentStore<FaqTopicDTO>.GetBySlugAsync` and lists `FindRelatedAsync(FaqModel.TopicRelation, topic)`.
 The seed (`Fixtures/faqs.contentseed.json`) sets `"faqTopicId": "@seed:…"`, like any other field.
-`tests/WebWayCMS.Core.Tests/ContentRelationEngineTests.cs` (`HostRelationFixtureTests`) covers the same
+`tests/WebWayCMS.Core.Tests/HostRelationFixtureTests.cs` covers the same
 shape in unit tests.
 
 ### Routable widgets

@@ -24,7 +24,7 @@ public class ContentZoneSlotDiscoveryTests
     public void SetUp()
     {
         _model = Substitute.For<IContentZoneModel>();
-        _component = new ContentZoneViewComponent(_model, Substitute.For<IWidgetRegistry>());
+        _component = new ContentZoneViewComponent(_model, RegistrySubstitutes.Widgets());
         _http = ViewComponentHarness.Attach(_component);
     }
 

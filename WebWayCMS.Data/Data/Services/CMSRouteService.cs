@@ -24,11 +24,11 @@ public sealed class CMSRouteService : ICMSRouteService
         _adminReservations = adminReservations ?? new NoAdminRouteReservations();
     }
 
-    public Task<CMSRouteMatchResult?> MatchRouteAsync(string path, CancellationToken ct = default)
+    public async Task<CMSRouteMatchResult?> MatchRouteAsync(string path, CancellationToken ct = default)
     {
         path = RoutePatternRules.Normalize(path);
 
-        var activeRoutes = _registry.GetActiveRoutes();
+        var activeRoutes = await _registry.GetActiveRoutesAsync(ct);
 
         foreach (var route in activeRoutes.OrderBy(r => r.Order))
         {
@@ -38,15 +38,15 @@ public sealed class CMSRouteService : ICMSRouteService
             var match = TryMatchPattern(route.Pattern, path);
             if (match != null)
             {
-                return Task.FromResult<CMSRouteMatchResult?>(new CMSRouteMatchResult
+                return new CMSRouteMatchResult
                 {
                     Route = route,
                     RouteValues = match
-                });
+                };
             }
         }
 
-        return Task.FromResult<CMSRouteMatchResult?>(null);
+        return null;
     }
 
     // Every row is active (a route is removed, never deactivated), so both reads are the whole table in match order.

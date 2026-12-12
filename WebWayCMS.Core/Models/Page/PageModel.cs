@@ -109,7 +109,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
         // Page configuration pickers are reference relations owned by the page's version. Lifting them
         // out here means a direct caller gets the same storage as the admin form and MCP.
-        var configType = _controllerRegistry.GetByName(model.ControllerName)?.ConfigurationType;
+        var configType = (await _controllerRegistry.GetByNameAsync(model.ControllerName, ct))?.ConfigurationType;
         var (strippedJson, relations) = WidgetConfigurationJson.ExtractRelations(configType, model.ConfigurationJson);
         model.ConfigurationJson = strippedJson;
         return await SavePageUpsertCoreAsync(model, configType, relations, ct);
@@ -596,7 +596,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
             // The stored configuration has no relation ids (they are config.* rows on the version): put
             // them back, or the next save of this form would clear them.
             vm.ConfigurationJson = WidgetConfigurationJson.HydrateRelations(
-                _controllerRegistry.GetByName(dto.ControllerName)?.ConfigurationType, vm.ConfigurationJson, dto.Version.Relations);
+                (await _controllerRegistry.GetByNameAsync(dto.ControllerName, ct))?.ConfigurationType, vm.ConfigurationJson, dto.Version.Relations);
             await PopulateParentageAsync(vm, dto, ct);
             return vm;
         }
@@ -630,7 +630,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         if (!slugAvailable)
             return new AdminSaveResult(false, "A page with this slug already exists at this location.", "Slug");
 
-        var controllerInfo = _controllerRegistry.GetByName(vm.ControllerName);
+        var controllerInfo = await _controllerRegistry.GetByNameAsync(vm.ControllerName, ct);
         if (controllerInfo == null)
             return new AdminSaveResult(false, $"Unknown controller: {vm.ControllerName}", "ControllerName");
 
@@ -642,7 +642,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         if (relationError != null)
             return relationError;
 
-        var validationErrors = _controllerRegistry.ValidateConfiguration(vm.ControllerName, vm.ConfigurationJson);
+        var validationErrors = await _controllerRegistry.ValidateConfigurationAsync(vm.ControllerName, vm.ConfigurationJson, ct);
         if (validationErrors.Count > 0)
             return new AdminSaveResult(false, string.Join(" ", validationErrors), "ConfigurationJson");
 

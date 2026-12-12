@@ -66,7 +66,7 @@ public class ContentZoneConfigRelationTests
         _itemStore = Substitute.For<IContentStore<ContentZoneItemDTO>>();
         _routeService = Substitute.For<ICMSRouteService>();
         _routeRegistration = Substitute.For<IRouteRegistrationService>();
-        _registry = Substitute.For<IWidgetRegistry>();
+        _registry = RegistrySubstitutes.Widgets();
         _viewDiscovery = Substitute.For<IViewDiscoveryService>();
         _changeSetScope = Substitute.For<IChangeSetScope>();
         _pageHistory = Substitute.For<IPageHistoryService>();

@@ -27,7 +27,7 @@ public class WidgetRegistrationModelTests
     public void SetUp()
     {
         _store = Substitute.For<IContentStore<WidgetRegistrationDTO>>();
-        _registry = Substitute.For<IWidgetRegistry>();
+        _registry = RegistrySubstitutes.Widgets();
         _viewDiscovery = Substitute.For<IViewDiscoveryService>();
         _changeSetScope = Substitute.For<IChangeSetScope>();
         _model = new WidgetRegistrationModel(_store, _registry, _viewDiscovery, _changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
@@ -444,38 +444,38 @@ public class WidgetRegistrationModelTests
     // --- Registry handler tests ---
 
     [Test]
-    public void RegistryHandler_GetAll_ReturnsJson()
+    public async Task RegistryHandler_GetAll_ReturnsJson()
     {
         _registry.GetAllComponents().Returns(new List<WidgetRegistrationInfo>
         {
             new() { Name = "A", DisplayName = "Alpha", Description = "d", Category = "Content" }
         });
 
-        var result = _model.RegistryHandler!.GetAll();
+        var result = await _model.RegistryHandler!.GetAllAsync();
 
         Assert.That(result, Is.InstanceOf<JsonResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_EmptyName_ReturnsBadRequest()
+    public async Task RegistryHandler_GetProperties_EmptyName_ReturnsBadRequest()
     {
-        var result = _model.RegistryHandler!.GetProperties(" ");
+        var result = await _model.RegistryHandler!.GetPropertiesAsync(" ");
 
         Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_NotFound_ReturnsNotFound()
+    public async Task RegistryHandler_GetProperties_NotFound_ReturnsNotFound()
     {
         _registry.GetByName("X").Returns((WidgetRegistrationInfo?)null);
 
-        var result = _model.RegistryHandler!.GetProperties("X");
+        var result = await _model.RegistryHandler!.GetPropertiesAsync("X");
 
         Assert.That(result, Is.InstanceOf<NotFoundObjectResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_ReturnsPropertyData()
+    public async Task RegistryHandler_GetProperties_ReturnsPropertyData()
     {
         _registry.GetByName("C").Returns(new WidgetRegistrationInfo
         {
@@ -488,13 +488,13 @@ public class WidgetRegistrationModelTests
             }
         });
 
-        var result = _model.RegistryHandler!.GetProperties("C");
+        var result = await _model.RegistryHandler!.GetPropertiesAsync("C");
 
         Assert.That(result, Is.InstanceOf<JsonResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_ViewPickerPopulatesDropdownFromDiscovery()
+    public async Task RegistryHandler_GetProperties_ViewPickerPopulatesDropdownFromDiscovery()
     {
         var views = new List<string> { "Default", "List" };
         _viewDiscovery.GetAvailableViews("SomeComponent", WidgetRenderMode.View).Returns(views);
@@ -517,14 +517,14 @@ public class WidgetRegistrationModelTests
             }
         });
 
-        var result = _model.RegistryHandler!.GetProperties("V");
+        var result = await _model.RegistryHandler!.GetPropertiesAsync("V");
 
         Assert.That(result, Is.InstanceOf<JsonResult>());
         _viewDiscovery.Received(1).GetAvailableViews("SomeComponent", WidgetRenderMode.View);
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_ViewPickerNoViews_ReturnsEmptyDict()
+    public async Task RegistryHandler_GetProperties_ViewPickerNoViews_ReturnsEmptyDict()
     {
         _viewDiscovery.GetAvailableViews("HasNoViews", WidgetRenderMode.View).Returns(new List<string>());
 
@@ -546,27 +546,27 @@ public class WidgetRegistrationModelTests
             }
         });
 
-        var result = _model.RegistryHandler!.GetProperties("V");
+        var result = await _model.RegistryHandler!.GetPropertiesAsync("V");
 
         Assert.That(result, Is.InstanceOf<JsonResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetForm_EmptyName_ReturnsBadRequest()
+    public async Task RegistryHandler_GetForm_EmptyName_ReturnsBadRequest()
     {
-        Assert.That(_model.RegistryHandler!.GetForm("  ", null), Is.InstanceOf<BadRequestObjectResult>());
+        Assert.That(await _model.RegistryHandler!.GetFormAsync("  ", null), Is.InstanceOf<BadRequestObjectResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetForm_NotFound_ReturnsNotFound()
+    public async Task RegistryHandler_GetForm_NotFound_ReturnsNotFound()
     {
         _registry.GetByName("X").Returns((WidgetRegistrationInfo?)null);
 
-        Assert.That(_model.RegistryHandler!.GetForm("X", null), Is.InstanceOf<NotFoundObjectResult>());
+        Assert.That(await _model.RegistryHandler!.GetFormAsync("X", null), Is.InstanceOf<NotFoundObjectResult>());
     }
 
     [Test]
-    public void RegistryHandler_GetForm_NoConfigTypeName_ReturnsPartialViewWithNullModel()
+    public async Task RegistryHandler_GetForm_NoConfigTypeName_ReturnsPartialViewWithNullModel()
     {
         _registry.GetByName("Plain").Returns(new WidgetRegistrationInfo
         {
@@ -574,14 +574,14 @@ public class WidgetRegistrationModelTests
             ConfigurationTypeName = null
         });
 
-        var result = _model.RegistryHandler!.GetForm("Plain", null);
+        var result = await _model.RegistryHandler!.GetFormAsync("Plain", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.Null);
     }
 
     [Test]
-    public void RegistryHandler_GetForm_UnresolvableConfigTypeName_ReturnsPartialViewWithNullModel()
+    public async Task RegistryHandler_GetForm_UnresolvableConfigTypeName_ReturnsPartialViewWithNullModel()
     {
         _registry.GetByName("Bad").Returns(new WidgetRegistrationInfo
         {
@@ -589,14 +589,14 @@ public class WidgetRegistrationModelTests
             ConfigurationTypeName = "NonExistent.Type.Name.ForTest"
         });
 
-        var result = _model.RegistryHandler!.GetForm("Bad", null);
+        var result = await _model.RegistryHandler!.GetFormAsync("Bad", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.Null);
     }
 
     [Test]
-    public void RegistryHandler_GetForm_WithDisplayMode_PassesItToTheForm()
+    public async Task RegistryHandler_GetForm_WithDisplayMode_PassesItToTheForm()
     {
         _registry.GetByName("Typed").Returns(new WidgetRegistrationInfo
         {
@@ -604,8 +604,8 @@ public class WidgetRegistrationModelTests
             ConfigurationTypeName = typeof(SampleZoneConfig).FullName
         });
 
-        var withMode = (PartialViewResult)_model.RegistryHandler!.GetForm("Typed", null, WidgetDisplayMode.List);
-        var withoutMode = (PartialViewResult)_model.RegistryHandler!.GetForm("Typed", null);
+        var withMode = (PartialViewResult)await _model.RegistryHandler!.GetFormAsync("Typed", null, WidgetDisplayMode.List);
+        var withoutMode = (PartialViewResult)await _model.RegistryHandler!.GetFormAsync("Typed", null);
 
         Assert.Multiple(() =>
         {
@@ -615,7 +615,7 @@ public class WidgetRegistrationModelTests
     }
 
     [Test]
-    public void RegistryHandler_GetProperties_ReportsSupportsListAndDisplayModes()
+    public async Task RegistryHandler_GetProperties_ReportsSupportsListAndDisplayModes()
     {
         _registry.GetByName("L").Returns(new WidgetRegistrationInfo
         {
@@ -627,7 +627,7 @@ public class WidgetRegistrationModelTests
             }
         });
 
-        var json = System.Text.Json.JsonSerializer.Serialize(((JsonResult)_model.RegistryHandler!.GetProperties("L")).Value);
+        var json = System.Text.Json.JsonSerializer.Serialize(((JsonResult)await _model.RegistryHandler!.GetPropertiesAsync("L")).Value);
 
         Assert.Multiple(() =>
         {
@@ -637,7 +637,7 @@ public class WidgetRegistrationModelTests
     }
 
     [Test]
-    public void RegistryHandler_GetForm_WithConfigTypeName_ReturnsPartialViewWithInstance()
+    public async Task RegistryHandler_GetForm_WithConfigTypeName_ReturnsPartialViewWithInstance()
     {
         _registry.GetByName("Typed").Returns(new WidgetRegistrationInfo
         {
@@ -645,14 +645,14 @@ public class WidgetRegistrationModelTests
             ConfigurationTypeName = typeof(SampleZoneConfig).FullName
         });
 
-        var result = _model.RegistryHandler!.GetForm("Typed", null);
+        var result = await _model.RegistryHandler!.GetFormAsync("Typed", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.TypeOf<SampleZoneConfig>());
     }
 
     [Test]
-    public void RegistryHandler_GetForm_CoreAssemblyType_ResolvedDirectly()
+    public async Task RegistryHandler_GetForm_CoreAssemblyType_ResolvedDirectly()
     {
         _registry.GetByName("Core").Returns(new WidgetRegistrationInfo
         {
@@ -660,7 +660,7 @@ public class WidgetRegistrationModelTests
             ConfigurationTypeName = typeof(WebWayCMS.Models.Page.PageTreeNode).FullName
         });
 
-        var result = _model.RegistryHandler!.GetForm("Core", null);
+        var result = await _model.RegistryHandler!.GetFormAsync("Core", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
     }

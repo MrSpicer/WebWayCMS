@@ -143,9 +143,9 @@ public sealed class FormComponentRegistrationModel : IAdminCrudHandler
             _registry = registry;
         }
 
-        public IActionResult GetAll()
+        public async Task<IActionResult> GetAllAsync(CancellationToken ct = default)
         {
-            var components = _registry.GetAll().Select(c => new
+            var components = (await _registry.GetAllAsync(ct)).Select(c => new
             {
                 name = c.Name,
                 displayName = c.DisplayName,
@@ -156,12 +156,12 @@ public sealed class FormComponentRegistrationModel : IAdminCrudHandler
             return new JsonResult(components);
         }
 
-        public IActionResult GetProperties(string name)
+        public async Task<IActionResult> GetPropertiesAsync(string name, CancellationToken ct = default)
         {
             if (string.IsNullOrWhiteSpace(name))
                 return new BadRequestObjectResult(new { error = "Component name is required." });
 
-            var component = _registry.GetByName(name);
+            var component = await _registry.GetByNameAsync(name, ct);
             if (component == null)
                 return new NotFoundObjectResult(new { error = $"Component '{name}' not found." });
 

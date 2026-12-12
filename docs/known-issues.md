@@ -4,19 +4,11 @@ Open defects and accepted limitations in WebWayCMS, by severity.
 
 ## Medium
 
-| # | Issue | Location |
-|---|---------|----------|
+None.
 
 ## Low
 
 | # | Issue | Location |
-|---|---------|----------|
-| L2 | `DeleteItem` sweeps routes before deleting — concurrent item removal leaves published item routeless | `ContentZoneApiController.cs:165-178` |
-| L3 | `ChildReorder` returns 500 for every failure, while equivalent move endpoint correctly maps to 409 — client can't distinguish conflict from server error | `AdminContentController.cs:457-460` |
-| L7 | `SeedMediaResolver` path check uses `StartsWith` prefix, not containment — sibling-directory escape (`@media:../seed-evil/…`) | `SeedMediaResolver.cs:109-113` |
-| L9 | CSP `style-src 'unsafe-inline'` (documented CKEditor tradeoff; consider nonces) | `CspPolicyBuilder.cs:20` |
-| L10 | Antiforgery token sourcing inconsistent: JS reads form inputs, layout emits meta tag — dynamic widget config forms may fail antiforgery | `media-picker.js:11-14`, `_LayoutAdmin.cshtml:26` |
-| L11 | Convention violation: `Debug.WriteLine` instead of Serilog | `CMSRouteRegistry.cs:49`, `PageControllerRegistry.cs:182` |
-| L12 | Sync-over-async (`.GetAwaiter().GetResult()`) in 4 registry cache cold-start paths — blocks a thread-pool thread inside a lock during DB refresh; acceptable at cold start, risk under load | `FormComponentRegistry.cs:105`, `CMSRouteRegistry.cs:42`, `WidgetRegistry.cs:217`, `PageControllerRegistry.cs:176` |
+|---|-------|----------|
+| L9 | CSP `style-src 'unsafe-inline'`. Accepted: CKEditor sets style attributes at runtime, which nonces cannot cover, and every stored rich-text value is sanitized server-side | `CspPolicyBuilder.cs:24` |
 | L14 | A page whose Page Layout names `_LayoutAdmin` (the seeded **Admin** layout) answers 500 on a rendering-only host: the admin navbar injects admin-only services (`IAdminHandlerRegistry`). Accepted: give public pages a public layout | `_AdminNavbar.cshtml:7`, `CmsAdminRegistration.cs` |
-| L13 | Several async service methods missing `CancellationToken` | `RouteRegistrationService.cs:28,71,111`, `SeedMediaResolver.cs:53`, `FormComponentRegistrationService.cs:53`, `MediaLibrary.cs:35`, `ContentZoneService.cs:377` |

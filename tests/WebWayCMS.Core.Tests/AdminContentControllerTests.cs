@@ -7,6 +7,8 @@ using NUnit.Framework;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
 
@@ -28,7 +30,7 @@ public class AdminContentControllerTests
     {
         _harness = new MvcHarness();
         _registry = Substitute.For<IAdminHandlerRegistry>();
-        _widgetRegistry = Substitute.For<IWidgetRegistry>();
+        _widgetRegistry = RegistrySubstitutes.Widgets();
         _handler = Substitute.For<IAdminCrudHandler>();
         _child = Substitute.For<IAdminCrudHandler>();
         _registryHandler = Substitute.For<IAdminRegistryHandler>();
@@ -193,29 +195,29 @@ public class AdminContentControllerTests
     }
 
     [Test]
-    public void RegistryList_NotFound_NoRegistry_Result()
+    public async Task RegistryList_NotFound_NoRegistry_Result()
     {
-        Assert.That(_controller.RegistryList("missing"), Is.InstanceOf<NotFoundObjectResult>());
+        Assert.That(await _controller.RegistryList("missing"), Is.InstanceOf<NotFoundObjectResult>());
 
         _handler.RegistryHandler.Returns((IAdminRegistryHandler?)null);
-        Assert.That(_controller.RegistryList("ct"), Is.InstanceOf<NotFoundResult>());
+        Assert.That(await _controller.RegistryList("ct"), Is.InstanceOf<NotFoundResult>());
 
-        _registryHandler.GetAll().Returns(new OkResult());
+        _registryHandler.GetAllAsync(Arg.Any<CancellationToken>()).Returns(new OkResult());
         _handler.RegistryHandler.Returns(_registryHandler);
-        Assert.That(_controller.RegistryList("ct"), Is.InstanceOf<OkResult>());
+        Assert.That(await _controller.RegistryList("ct"), Is.InstanceOf<OkResult>());
     }
 
     [Test]
-    public void RegistryProperties_NotFound_NoRegistry_Result()
+    public async Task RegistryProperties_NotFound_NoRegistry_Result()
     {
-        Assert.That(_controller.RegistryProperties("missing", "n"), Is.InstanceOf<NotFoundObjectResult>());
+        Assert.That(await _controller.RegistryProperties("missing", "n"), Is.InstanceOf<NotFoundObjectResult>());
 
         _handler.RegistryHandler.Returns((IAdminRegistryHandler?)null);
-        Assert.That(_controller.RegistryProperties("ct", "n"), Is.InstanceOf<NotFoundResult>());
+        Assert.That(await _controller.RegistryProperties("ct", "n"), Is.InstanceOf<NotFoundResult>());
 
-        _registryHandler.GetProperties("n").Returns(new OkResult());
+        _registryHandler.GetPropertiesAsync("n", Arg.Any<CancellationToken>()).Returns(new OkResult());
         _handler.RegistryHandler.Returns(_registryHandler);
-        Assert.That(_controller.RegistryProperties("ct", "n"), Is.InstanceOf<OkResult>());
+        Assert.That(await _controller.RegistryProperties("ct", "n"), Is.InstanceOf<OkResult>());
     }
 
     [Test]
@@ -428,6 +430,19 @@ public class AdminContentControllerTests
         Assert.That(await _controller.ReorderRelated("ct", "R", parent, order, default), Is.InstanceOf<BadRequestObjectResult>());
         Assert.That(await _controller.ReorderRelated("ct", "R", parent, null!, default), Is.InstanceOf<BadRequestObjectResult>());
         await _handler.Received(1).ReorderRelatedAsync("R", parent, Arg.Is<IReadOnlyList<Guid>>(l => l.Count == 0), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task ReorderRelated_StaleChild_ReturnsConflict()
+    {
+        AsRoles("Admin");
+        var parent = Guid.NewGuid();
+        _handler.ReorderRelatedAsync("R", parent, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns((false, ContentStore<PageDTO>.StaleVersionMessage));
+
+        var result = await _controller.ReorderRelated("ct", "R", parent, [Guid.NewGuid()], default);
+
+        Assert.That(result, Is.InstanceOf<ConflictObjectResult>());
     }
 
     // --- Return URLs and the expected version on the top-level history routes ---

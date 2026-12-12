@@ -37,12 +37,13 @@ public static class WidgetInheritBindingJson
     /// null skips its check. Returns the JSON, the errors, and the property names bound to inherit (for the
     /// required-field exemption). JSON that is not a readable object is returned unchanged.
     /// </summary>
-    public static (string Json, IReadOnlyList<string> Errors, IReadOnlyCollection<string> BoundProperties) Normalize(
+    public static async Task<(string Json, IReadOnlyList<string> Errors, IReadOnlyCollection<string> BoundProperties)> NormalizeAsync(
         IWidgetRegistry registry,
         IContentTypeRegistry? contentTypes,
         ContentRelationRegistry? relations,
         string componentName,
-        string? json)
+        string? json,
+        CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(registry);
         if (InheritBindingJson.ParseObject(json) is not { } root)
@@ -52,7 +53,7 @@ public static class WidgetInheritBindingJson
         if (bindingKeys.Count == 0)
             return (json!, [], []);
 
-        var configType = WidgetConfigurationJson.ResolveConfigurationType(registry, componentName);
+        var configType = await WidgetConfigurationJson.ResolveConfigurationTypeAsync(registry, componentName, ct);
         var fields = configType == null ? [] : RelationProperties.Describe(configType);
         var errors = new List<string>();
         var bound = new List<string>();

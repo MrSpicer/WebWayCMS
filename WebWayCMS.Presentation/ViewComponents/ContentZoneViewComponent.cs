@@ -189,7 +189,7 @@ public class ContentZoneViewComponent : ViewComponent
                     renderLog.ItemRendered(item.Id);
             }
 
-            ViewData["ComponentsByCategory"] = _registry.GetComponentsByCategory();
+            ViewData["ComponentsByCategory"] = await _registry.GetComponentsByCategoryAsync(ct);
             return View("Edit", vm);
         }
 
@@ -221,7 +221,7 @@ public class ContentZoneViewComponent : ViewComponent
     {
         var context = ViewData[WidgetContext.ViewDataKey] as WidgetContext ?? WidgetContext.Empty;
         if (context.Frames.Count == 0 && HttpContext.Items["CMS:PageData"] is PageDTO page)
-            context = context.Push(PageFrame(page));
+            context = context.Push(await PageFrameAsync(page, ct));
 
         var resolver = HttpContext.RequestServices?.GetService<IWidgetInheritanceResolver>();
         var items = vm.ZoneObjects ?? [];
@@ -250,12 +250,14 @@ public class ContentZoneViewComponent : ViewComponent
     /// The root frame: the page itself (type <c>pages</c>) and the targets of its configuration's relations
     /// (<c>config.*</c> rows on the page's version, typed by the page controller's configuration type).
     /// </summary>
-    private WidgetContextFrame PageFrame(PageDTO page)
+    private async Task<WidgetContextFrame> PageFrameAsync(PageDTO page, CancellationToken ct)
     {
         var subjects = new List<WidgetContextSubject> { new(page.Version.Node.Id, WidgetInheritOptionsProvider.PageContentType, null) };
 
-        var configType = HttpContext.RequestServices?.GetService<IPageControllerRegistry>()
-            ?.GetByName(page.ControllerName)?.ConfigurationType;
+        var pageControllers = HttpContext.RequestServices?.GetService<IPageControllerRegistry>();
+        var configType = pageControllers == null
+            ? null
+            : (await pageControllers.GetByNameAsync(page.ControllerName, ct))?.ConfigurationType;
         if (configType != null)
         {
             var relations = page.Version.EffectiveRelations().ToList();

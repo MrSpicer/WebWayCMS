@@ -53,7 +53,7 @@ public sealed class WidgetAncestry : IWidgetAncestry
             var item = await _items.GetCurrentDraftAsync(ownerId, ct);
             if (item != null)
             {
-                var itemConfig = WidgetConfigurationJson.ResolveConfigurationType(_widgets, item.ComponentName);
+                var itemConfig = await WidgetConfigurationJson.ResolveConfigurationTypeAsync(_widgets, item.ComponentName, ct);
                 ancestors.Add(new WidgetAncestor(WidgetContextFrameKind.Item, ownerId, item.ComponentName, itemConfig)
                 {
                     Subjects = ConfiguredSubjects(itemConfig, item.Version)
@@ -65,7 +65,7 @@ public sealed class WidgetAncestry : IWidgetAncestry
             var page = await _pages.GetCurrentDraftAsync(ownerId, ct);
             if (page != null)
             {
-                var pageConfig = _pageControllers.GetByName(page.ControllerName)?.ConfigurationType;
+                var pageConfig = (await _pageControllers.GetByNameAsync(page.ControllerName, ct))?.ConfigurationType;
                 ancestors.Add(new WidgetAncestor(WidgetContextFrameKind.Page, ownerId, page.ControllerName, pageConfig)
                 {
                     Subjects = [new WidgetContextSubject(ownerId, WidgetInheritOptionsProvider.PageContentType), .. ConfiguredSubjects(pageConfig, page.Version)]

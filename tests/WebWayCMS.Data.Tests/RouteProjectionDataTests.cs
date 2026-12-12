@@ -20,7 +20,7 @@ public class RouteProjectionDataTests
     public void SetUp()
     {
         _db = TestContexts.NewDb();
-        _registry = Substitute.For<ICMSRouteRegistry>();
+        _registry = RegistrySubstitutes.Routes();
     }
 
     private CmsDbContext NewContext() => TestContexts.Cms(_db);

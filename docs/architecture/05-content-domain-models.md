@@ -132,7 +132,7 @@ Subclasses override what they need; everything else inherits the sensible defaul
 - Manages zones; zone items have their own handler, `ContentZoneItemModel` (below), which delegates every write to this model
 - Exposes `IContentZoneModel` which is consumed by `ContentZoneViewComponent`
 - Exposes `IAdminRegistryHandler` via `ContentZoneRegistryHandler`, backed by `IWidgetRegistry`
-- Domain methods: `GetOrCreateViewModelAsync`, `GetOrCreateViewModelByPageSlotAsync`, `GetOrCreateViewModelByItemSlotAsync`, `GetViewModelByIdAsync`, `MoveItemAsync`
+- Domain methods: `GetOrCreateViewModelByPageSlotAsync`, `GetOrCreateViewModelByItemSlotAsync`, `GetViewModelByIdAsync`, `MoveItemAsync`
 - Also calls `IRouteRegistrationService.TryRegisterWidgetRoutesAsync` for zone-item writes; routes for items in a page's zones are registered by the page publish cascade (see [03-page-routing.md](03-page-routing.md))
 
 ### `ContentZoneItemModel`

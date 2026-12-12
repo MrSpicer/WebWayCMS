@@ -118,8 +118,12 @@ public sealed class PageHistoryModel : IPageHistoryModel
         if (entry == null || entry.PageNodeId != pageNodeId)
             return (false, IPageHistoryService.NotFoundMessage);
 
+        // The revert's metadata callback is synchronous, so the registrations are loaded once, up front.
+        var widgets = new Dictionary<string, WidgetRegistrationInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (var widget in await _registry.GetAllComponentsAsync(ct))
+            widgets[widget.Name] = widget;
         return await _history.RevertAsync(entryId, stateToken,
-            (component, historical, current) => WidgetMetadataJson.Restorable(historical, _registry.GetByName(component), current), ct);
+            (component, historical, current) => WidgetMetadataJson.Restorable(historical, widgets.GetValueOrDefault(component), current), ct);
     }
 
     public async Task<bool> DeleteAsync(Guid pageNodeId, Guid entryId, CancellationToken ct = default)

@@ -25,7 +25,7 @@ public class SiteScopedWriteTests
     [SetUp]
     public void SetUp() => _db = TestContexts.NewDb();
 
-    private CMSRouteService Routes(CmsDbContext ctx) => new(ctx, Substitute.For<ICMSRouteRegistry>());
+    private CMSRouteService Routes(CmsDbContext ctx) => new(ctx, RegistrySubstitutes.Routes());
 
     private async Task<Guid> NodeInAsync(Guid siteId)
     {

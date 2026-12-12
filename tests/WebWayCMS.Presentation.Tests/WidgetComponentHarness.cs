@@ -37,7 +37,7 @@ internal static class WidgetComponentHarness
     public static Context Attach(ViewComponent component, Action<IServiceCollection>? configure = null)
     {
         var discovery = Substitute.For<IViewDiscoveryService>();
-        var registry = Substitute.For<IWidgetRegistry>();
+        var registry = RegistrySubstitutes.Widgets();
         var resolver = new WidgetViewResolver(discovery);
 
         // Once HttpContext.RequestServices is non-null, ViewComponent.View() resolves the view

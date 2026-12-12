@@ -26,29 +26,29 @@ public class FormComponentResolverTests
     }
 
     [Test]
-    public void Resolve_NullProp_ReturnsNull()
+    public async Task Resolve_NullProp_ReturnsNull()
     {
-        Assert.That(_resolver.Resolve(null!), Is.Null);
+        Assert.That(await _resolver.ResolveAsync(null!), Is.Null);
     }
 
     [Test]
-    public void Resolve_ExplicitFormComponent_ReturnsByName()
+    public async Task Resolve_ExplicitFormComponent_ReturnsByName()
     {
         var customComponent = new FormComponentInfo { Name = "Custom", ViewComponentName = "Custom" };
-        _registry.GetByName("Custom").Returns(customComponent);
+        _registry.GetByNameAsync("Custom", Arg.Any<CancellationToken>()).Returns(customComponent);
         var prop = new FormPropertyInfo { FormComponent = "Custom", PropertyType = typeof(string) };
 
-        var result = _resolver.Resolve(prop);
+        var result = await _resolver.ResolveAsync(prop);
 
         Assert.That(result, Is.SameAs(customComponent));
     }
 
     [Test]
-    public void Resolve_ExplicitFormComponentNotFound_FallsThroughToEditorType()
+    public async Task Resolve_ExplicitFormComponentNotFound_FallsThroughToEditorType()
     {
         var editorComponent = new FormComponentInfo { Name = "Number", EditorTypeAlias = EditorType.Number };
-        _registry.GetByName("Custom").Returns((FormComponentInfo?)null);
-        _registry.GetForEditorType(EditorType.Number).Returns(editorComponent);
+        _registry.GetByNameAsync("Custom", Arg.Any<CancellationToken>()).Returns((FormComponentInfo?)null);
+        _registry.GetForEditorTypeAsync(EditorType.Number, Arg.Any<CancellationToken>()).Returns(editorComponent);
         var prop = new FormPropertyInfo
         {
             FormComponent = "Custom",
@@ -56,92 +56,92 @@ public class FormComponentResolverTests
             PropertyType = typeof(int)
         };
 
-        var result = _resolver.Resolve(prop);
+        var result = await _resolver.ResolveAsync(prop);
 
         Assert.That(result, Is.SameAs(editorComponent));
     }
 
     [Test]
-    public void Resolve_EditorTypeMatch_ReturnsForEditorType()
+    public async Task Resolve_EditorTypeMatch_ReturnsForEditorType()
     {
         var textComponent = new FormComponentInfo { Name = "Textarea", EditorTypeAlias = EditorType.TextArea };
-        _registry.GetForEditorType(EditorType.TextArea).Returns(textComponent);
+        _registry.GetForEditorTypeAsync(EditorType.TextArea, Arg.Any<CancellationToken>()).Returns(textComponent);
         var prop = new FormPropertyInfo { EditorType = EditorType.TextArea, PropertyType = typeof(string) };
 
-        var result = _resolver.Resolve(prop);
+        var result = await _resolver.ResolveAsync(prop);
 
         Assert.That(result, Is.SameAs(textComponent));
     }
 
     [Test]
-    public void Resolve_EditorTypeNotFound_FallsThroughToDefaultForType()
+    public async Task Resolve_EditorTypeNotFound_FallsThroughToDefaultForType()
     {
         var stringComponent = new FormComponentInfo { Name = "Text", IsDefaultForType = true };
-        _registry.GetForEditorType(EditorType.TextArea).Returns((FormComponentInfo?)null);
-        _registry.GetDefaultFor(typeof(string)).Returns(stringComponent);
+        _registry.GetForEditorTypeAsync(EditorType.TextArea, Arg.Any<CancellationToken>()).Returns((FormComponentInfo?)null);
+        _registry.GetDefaultForAsync(typeof(string), Arg.Any<CancellationToken>()).Returns(stringComponent);
         var prop = new FormPropertyInfo { EditorType = EditorType.TextArea, PropertyType = typeof(string) };
 
-        var result = _resolver.Resolve(prop);
+        var result = await _resolver.ResolveAsync(prop);
 
         Assert.That(result, Is.SameAs(stringComponent));
     }
 
     [Test]
-    public void Resolve_ClrDefault_ReturnsDefaultFor()
+    public async Task Resolve_ClrDefault_ReturnsDefaultFor()
     {
         var intComponent = new FormComponentInfo { Name = "Number", IsDefaultForType = true };
-        _registry.GetDefaultFor(typeof(int)).Returns(intComponent);
+        _registry.GetDefaultForAsync(typeof(int), Arg.Any<CancellationToken>()).Returns(intComponent);
         var prop = new FormPropertyInfo { PropertyType = typeof(int) };
 
-        var result = _resolver.Resolve(prop);
+        var result = await _resolver.ResolveAsync(prop);
 
         Assert.That(result, Is.SameAs(intComponent));
     }
 
     [Test]
-    public void Resolve_NullableUnwrapsToUnderlyingType()
+    public async Task Resolve_NullableUnwrapsToUnderlyingType()
     {
         var intComponent = new FormComponentInfo { Name = "Number", IsDefaultForType = true };
-        _registry.GetDefaultFor(typeof(int)).Returns(intComponent);
+        _registry.GetDefaultForAsync(typeof(int), Arg.Any<CancellationToken>()).Returns(intComponent);
         var prop = new FormPropertyInfo { PropertyType = typeof(int?) };
 
-        var result = _resolver.Resolve(prop);
+        var result = await _resolver.ResolveAsync(prop);
 
         Assert.That(result, Is.SameAs(intComponent));
     }
 
     [Test]
-    public void Resolve_TextFallback_ReturnsTextComponent()
+    public async Task Resolve_TextFallback_ReturnsTextComponent()
     {
         var textComponent = new FormComponentInfo { Name = "Text", ViewComponentName = "Text" };
-        _registry.GetByName("Text").Returns(textComponent);
+        _registry.GetByNameAsync("Text", Arg.Any<CancellationToken>()).Returns(textComponent);
         var prop = new FormPropertyInfo { PropertyType = typeof(string) };
 
-        var result = _resolver.Resolve(prop);
+        var result = await _resolver.ResolveAsync(prop);
 
         Assert.That(result, Is.SameAs(textComponent));
     }
 
     [Test]
-    public void Resolve_TextFallbackMissing_ReturnsNull()
+    public async Task Resolve_TextFallbackMissing_ReturnsNull()
     {
-        _registry.GetByName("Text").Returns((FormComponentInfo?)null);
+        _registry.GetByNameAsync("Text", Arg.Any<CancellationToken>()).Returns((FormComponentInfo?)null);
         var prop = new FormPropertyInfo { PropertyType = typeof(string) };
 
-        var result = _resolver.Resolve(prop);
+        var result = await _resolver.ResolveAsync(prop);
 
         Assert.That(result, Is.Null);
     }
 
     [Test]
-    public void Resolve_NoMatch_ReturnsNull()
+    public async Task Resolve_NoMatch_ReturnsNull()
     {
-        _registry.GetByName(Arg.Any<string>()).Returns((FormComponentInfo?)null);
-        _registry.GetForEditorType(Arg.Any<EditorType>()).Returns((FormComponentInfo?)null);
-        _registry.GetDefaultFor(Arg.Any<Type>()).Returns((FormComponentInfo?)null);
+        _registry.GetByNameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((FormComponentInfo?)null);
+        _registry.GetForEditorTypeAsync(Arg.Any<EditorType>(), Arg.Any<CancellationToken>()).Returns((FormComponentInfo?)null);
+        _registry.GetDefaultForAsync(Arg.Any<Type>(), Arg.Any<CancellationToken>()).Returns((FormComponentInfo?)null);
         var prop = new FormPropertyInfo { PropertyType = typeof(object) };
 
-        var result = _resolver.Resolve(prop);
+        var result = await _resolver.ResolveAsync(prop);
 
         Assert.That(result, Is.Null);
     }

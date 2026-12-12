@@ -29,7 +29,7 @@ public class AdminContentControllerPublishRedirectTests
         _handler.PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true));
         _handler.UnpublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true));
         registry.GetHandler("pages").Returns(_handler);
-        _controller = new AdminContentController(registry, Substitute.For<IWidgetRegistry>(), new ContentRelationRegistry(registry));
+        _controller = new AdminContentController(registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(registry));
         _harness.Configure(_controller, new[] { "Admin" });
         _controller.Url = new Microsoft.AspNetCore.Mvc.Routing.UrlHelper(_controller.ControllerContext);
     }

@@ -39,9 +39,9 @@ public class InheritFormTests
     }
 
     [Test]
-    public void GetForm_WithOptions_PutsOptionsAndStoredBindingsInViewData()
+    public async Task GetForm_WithOptions_PutsOptionsAndStoredBindingsInViewData()
     {
-        var result = (PartialViewResult)_handler.GetForm("Topic",
+        var result = (PartialViewResult)await _handler.GetFormAsync("Topic",
             "{\"TopicId@inherit\":{\"type\":\"faqs\",\"relation\":\"FaqTopicId\"}}", WidgetDisplayMode.Single, Options, inheritByDefault: true);
 
         var bindings = (IReadOnlyDictionary<string, InheritBinding>)result.ViewData![FormFieldsTagHelper.InheritBindingsViewDataKey]!;
@@ -55,9 +55,9 @@ public class InheritFormTests
     }
 
     [Test]
-    public void GetForm_WithoutOptions_LeavesThemOut_StillCarriesBindings()
+    public async Task GetForm_WithoutOptions_LeavesThemOut_StillCarriesBindings()
     {
-        var result = (PartialViewResult)_handler.GetForm("Topic", "{\"faq@inherit\":{\"type\":\"faqs\"}}", null);
+        var result = (PartialViewResult)await _handler.GetFormAsync("Topic", "{\"faq@inherit\":{\"type\":\"faqs\"}}", null);
 
         Assert.Multiple(() =>
         {
@@ -68,21 +68,22 @@ public class InheritFormTests
     }
 
     [Test]
-    public void GetForm_NoBindings_NoConfigType_OrNullOptions()
+    public async Task GetForm_NoBindings_NoConfigType_OrNullOptions()
     {
-        var plain = (PartialViewResult)_handler.GetForm("Plain", "{}", null, Options, false);
-        var none = (PartialViewResult)_handler.GetForm("Topic", "{}", null, Options, false);
+        var plain = (PartialViewResult)await _handler.GetFormAsync("Plain", "{}", null, Options, false);
+        var none = (PartialViewResult)await _handler.GetFormAsync("Topic", "{}", null, Options, false);
+        var nullOptions = (PartialViewResult)await _handler.GetFormAsync("Topic", "{}", null, null, false);
 
         Assert.Multiple(() =>
         {
             Assert.That(plain.ViewData!.ContainsKey(FormFieldsTagHelper.InheritBindingsViewDataKey), Is.False);
             Assert.That(none.ViewData!.ContainsKey(FormFieldsTagHelper.InheritBindingsViewDataKey), Is.False);
-            Assert.That(() => _handler.GetForm("Topic", "{}", null, null!, false), Throws.ArgumentNullException);
+            Assert.That(nullOptions.ViewData!.ContainsKey(FormFieldsTagHelper.InheritOptionsViewDataKey), Is.False);
         });
     }
 
     [Test]
-    public void GetProperties_MarksRelationFieldsInheritable()
+    public async Task GetProperties_MarksRelationFieldsInheritable()
     {
         var topic = new WidgetRegistrationInfo
         {
@@ -95,7 +96,7 @@ public class InheritFormTests
         };
         _widgets.GetByName("Topic").Returns(topic);
 
-        var json = JsonSerializer.Serialize(((JsonResult)_handler.GetProperties("Topic")).Value);
+        var json = JsonSerializer.Serialize(((JsonResult)await _handler.GetPropertiesAsync("Topic")).Value);
         using var doc = JsonDocument.Parse(json);
         var props = doc.RootElement.GetProperty("properties").EnumerateArray()
             .ToDictionary(p => p.GetProperty("name").GetString()!, p => p.GetProperty("inheritable").GetBoolean());
@@ -117,17 +118,11 @@ public class InheritFormTests
     }
 
     [Test]
-    public void RegistryHandler_DefaultInheritOverload_DelegatesToTheDisplayModeOverload()
+    public async Task RegistryHandler_DefaultGetFormWithInheritOptions_ReturnsNotFound()
     {
         IAdminRegistryHandler handler = new MinimalRegistryHandler();
 
-        Assert.That(handler.GetForm("x", "{}", WidgetDisplayMode.List, Options, true), Is.InstanceOf<NotFoundResult>());
-    }
-
-    private sealed class MinimalRegistryHandler : IAdminRegistryHandler
-    {
-        public IActionResult GetAll() => new OkResult();
-        public IActionResult GetProperties(string name) => new OkResult();
+        Assert.That(await handler.GetFormAsync("x", "{}", WidgetDisplayMode.List, Options, true), Is.InstanceOf<NotFoundResult>());
     }
 
     [Test]
@@ -151,10 +146,10 @@ public class InheritFormTests
     }
 
     [Test]
-    public void WidgetConfigurationJson_Validate_Exempt_PassesItOn_EmptyUsesThePlainCheck()
+    public async Task WidgetConfigurationJson_Validate_Exempt_PassesItOn_EmptyUsesThePlainCheck()
     {
-        WidgetConfigurationJson.Validate(_widgets, "Topic", null, WidgetDisplayMode.Single, ["TopicId"]);
-        WidgetConfigurationJson.Validate(_widgets, "Topic", "{\"a\":1}", WidgetDisplayMode.List, []);
+        await WidgetConfigurationJson.ValidateAsync(_widgets, "Topic", null, WidgetDisplayMode.Single, ["TopicId"]);
+        await WidgetConfigurationJson.ValidateAsync(_widgets, "Topic", "{\"a\":1}", WidgetDisplayMode.List, []);
 
         _widgets.Received().ValidateConfiguration("Topic", "{}", WidgetDisplayMode.Single,
             Arg.Is<IReadOnlyCollection<string>>(e => e.Contains("TopicId")));

@@ -5,115 +5,75 @@ using Microsoft.Extensions.DependencyInjection;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Registrations;
 using WebWayCMS.Forms;
 
 namespace WebWayCMS.Forms;
 
 /// <summary>
 /// Singleton registry of form components, backed by the <c>FormComponentRegistration</c>
-/// content type. Uses an immutable snapshot swapped under a lock for thread-safe reads.
+/// content type. Serves an immutable snapshot from a <see cref="RegistryCache{T}"/>: the <c>Async</c> getters
+/// load it without blocking a thread, the synchronous ones are for synchronous callers only.
 /// </summary>
 public sealed class FormComponentRegistry : IFormComponentRegistry
 {
-    private const int RefreshIntervalMinutes = 5;
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(5);
 
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly object _sync = new();
-    private volatile Snapshot _snapshot = Snapshot.Empty;
+    private readonly RegistryCache<Snapshot> _cache;
 
     private sealed record Snapshot(
         IReadOnlyList<FormComponentInfo> All,
         Dictionary<string, FormComponentInfo> ByName,
         Dictionary<EditorType, FormComponentInfo> ByEditorType,
-        Dictionary<Type, FormComponentInfo> DefaultsByType,
-        DateTime LoadedAt)
+        Dictionary<Type, FormComponentInfo> DefaultsByType)
     {
         public static readonly Snapshot Empty = new(
             Array.Empty<FormComponentInfo>(),
             new Dictionary<string, FormComponentInfo>(StringComparer.OrdinalIgnoreCase),
             new Dictionary<EditorType, FormComponentInfo>(),
-            new Dictionary<Type, FormComponentInfo>(),
-            DateTime.MinValue);
+            new Dictionary<Type, FormComponentInfo>());
     }
 
-    public FormComponentRegistry(IServiceScopeFactory scopeFactory)
+    public FormComponentRegistry(IServiceScopeFactory scopeFactory, TimeProvider? time = null)
     {
-        _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+        ArgumentNullException.ThrowIfNull(scopeFactory);
+        _cache = new RegistryCache<Snapshot>(
+            "form component",
+            scopeFactory,
+            async (services, ct) => BuildSnapshot(await services.GetRequiredService<IFormComponentRegistrationService>().GetActiveAsync(ct)),
+            Snapshot.Empty,
+            RefreshInterval,
+            snapshot => snapshot.All.Count > 0,
+            time);
     }
 
-    public IReadOnlyList<FormComponentInfo> GetAll()
-    {
-        var snapshot = EnsureLoaded();
-        return snapshot.All;
-    }
+    public IReadOnlyList<FormComponentInfo> GetAll() => _cache.Get().All;
+
+    public async Task<IReadOnlyList<FormComponentInfo>> GetAllAsync(CancellationToken ct = default)
+        => (await _cache.GetAsync(ct)).All;
 
     public FormComponentInfo? GetByName(string name)
-    {
-        if (string.IsNullOrEmpty(name))
-            return null;
-        var snapshot = EnsureLoaded();
-        snapshot.ByName.TryGetValue(name, out var info);
-        return info;
-    }
+        => string.IsNullOrEmpty(name) ? null : _cache.Get().ByName.GetValueOrDefault(name);
+
+    public async Task<FormComponentInfo?> GetByNameAsync(string name, CancellationToken ct = default)
+        => string.IsNullOrEmpty(name) ? null : (await _cache.GetAsync(ct)).ByName.GetValueOrDefault(name);
 
     public FormComponentInfo? GetForEditorType(EditorType editorType)
-    {
-        var snapshot = EnsureLoaded();
-        snapshot.ByEditorType.TryGetValue(editorType, out var info);
-        return info;
-    }
+        => _cache.Get().ByEditorType.GetValueOrDefault(editorType);
+
+    public async Task<FormComponentInfo?> GetForEditorTypeAsync(EditorType editorType, CancellationToken ct = default)
+        => (await _cache.GetAsync(ct)).ByEditorType.GetValueOrDefault(editorType);
 
     public FormComponentInfo? GetDefaultFor(Type clrType)
-    {
-        if (clrType == null)
-            return null;
-        var unwrapped = Nullable.GetUnderlyingType(clrType) ?? clrType;
-        var snapshot = EnsureLoaded();
-        snapshot.DefaultsByType.TryGetValue(unwrapped, out var info);
-        return info;
-    }
+        => clrType == null ? null : DefaultFor(_cache.Get(), clrType);
 
-    public void Invalidate()
-    {
-        lock (_sync)
-        {
-            _snapshot = Snapshot.Empty;
-        }
-    }
+    public async Task<FormComponentInfo?> GetDefaultForAsync(Type clrType, CancellationToken ct = default)
+        => clrType == null ? null : DefaultFor(await _cache.GetAsync(ct), clrType);
 
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private Snapshot EnsureLoaded()
-    {
-        var current = _snapshot;
+    public void Invalidate() => _cache.Invalidate();
 
-        // Lock-free fast path
-        if ((DateTime.UtcNow - current.LoadedAt).TotalMinutes < RefreshIntervalMinutes
-            && current.All.Count > 0)
-            return current;
-
-        lock (_sync)
-        {
-            current = _snapshot;
-            if ((DateTime.UtcNow - current.LoadedAt).TotalMinutes < RefreshIntervalMinutes
-                && current.All.Count > 0)
-                return current;
-
-            try
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var service = scope.ServiceProvider.GetRequiredService<IFormComponentRegistrationService>();
-                var dtos = service.GetActiveAsync().GetAwaiter().GetResult();
-                _snapshot = BuildSnapshot(dtos);
-            }
-            catch (Exception ex)
-            {
-                Serilog.Log.ForContext<FormComponentRegistry>()
-                    .Warning(ex, "Failed to load form component registrations from database.");
-            }
-
-            return _snapshot;
-        }
-    }
+    private static FormComponentInfo? DefaultFor(Snapshot snapshot, Type clrType)
+        => snapshot.DefaultsByType.GetValueOrDefault(Nullable.GetUnderlyingType(clrType) ?? clrType);
 
     private static Snapshot BuildSnapshot(List<FormComponentRegistrationDTO> dtos)
     {
@@ -198,8 +158,7 @@ public sealed class FormComponentRegistry : IFormComponentRegistry
             all.AsReadOnly(),
             byName,
             byEditorType,
-            defaultsByType,
-            DateTime.UtcNow);
+            defaultsByType);
     }
 
     private static List<string> DeserializeDataTypeNames(string json)

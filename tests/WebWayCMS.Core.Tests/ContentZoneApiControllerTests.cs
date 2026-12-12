@@ -30,7 +30,7 @@ public class ContentZoneApiControllerTests
     {
         _service = Substitute.For<IContentZoneService>();
         _routeRegistration = Substitute.For<IRouteRegistrationService>();
-        _widgetRegistry = Substitute.For<IWidgetRegistry>();
+        _widgetRegistry = RegistrySubstitutes.Widgets();
         _widgetRegistry.GetByName("Lister").Returns(new WidgetRegistrationInfo { Name = "Lister", SupportsList = true });
         _relationBinder = Substitute.For<IRelationBinder>();
         // Item updates go through the model (which may move a container's nested content along); it
@@ -652,13 +652,14 @@ public class ContentZoneApiControllerTests
     }
 
     [Test]
-    public async Task DeleteItem_GlobalZone_RouteRegistrationFails_Returns500()
+    public async Task DeleteItem_GlobalZone_RemovesFirst_ThenRouteSweepFailure_Returns500()
     {
         var itemNodeId = Guid.NewGuid();
         var zoneId = Guid.NewGuid();
 
         _service.GetItemByNodeIdAsync(itemNodeId, Arg.Any<CancellationToken>()).Returns(Item(itemNodeId, zoneId));
         _service.GetParentPageNodeForZoneAsync(zoneId, Arg.Any<CancellationToken>()).Returns((Guid?)null);
+        _service.RemoveItemAsync(itemNodeId, Arg.Any<CancellationToken>()).Returns(true);
         _routeRegistration.TryRegisterWidgetRoutesAsync("X", itemNodeId, null, false, null, Arg.Any<CancellationToken>())
             .Returns((false, "boom"));
 
@@ -670,7 +671,27 @@ public class ContentZoneApiControllerTests
             Assert.That(objectResult.StatusCode, Is.EqualTo(500));
             Assert.That(ValueOf(objectResult.Value, "error"), Is.EqualTo("boom"));
         });
-        await _service.DidNotReceive().RemoveItemAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        Received.InOrder(() =>
+        {
+            _service.RemoveItemAsync(itemNodeId, Arg.Any<CancellationToken>());
+            _routeRegistration.TryRegisterWidgetRoutesAsync("X", itemNodeId, null, false, null, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Test]
+    public async Task DeleteItem_RemovalFails_LeavesTheRoutesAlone()
+    {
+        var itemNodeId = Guid.NewGuid();
+        var zoneId = Guid.NewGuid();
+
+        _service.GetItemByNodeIdAsync(itemNodeId, Arg.Any<CancellationToken>()).Returns(Item(itemNodeId, zoneId));
+        _service.RemoveItemAsync(itemNodeId, Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await _controller.DeleteItem(itemNodeId, default);
+
+        Assert.That(result, Is.InstanceOf<NotFoundObjectResult>());
+        await _routeRegistration.DidNotReceive().TryRegisterWidgetRoutesAsync(
+            Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Test]

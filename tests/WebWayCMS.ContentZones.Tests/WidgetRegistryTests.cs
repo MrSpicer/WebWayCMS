@@ -1009,4 +1009,33 @@ public class WidgetRegistryTests
 
         _service.Received(1).GetActiveAsync(Arg.Any<CancellationToken>());
     }
+
+    [Test]
+    public async Task AsyncGetters_ServeTheSyncGettersSnapshot_LoadedOnce()
+    {
+        _service.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(new List<WidgetRegistrationDTO>
+        {
+            WidgetDto("Hero", "Hero", "Media"),
+        });
+
+        var all = await _registry.GetAllComponentsAsync();
+        var byName = await _registry.GetByNameAsync("hero");
+        var blank = await _registry.GetByNameAsync("");
+        var byCategory = await _registry.GetComponentsByCategoryAsync();
+        var noDefault = await _registry.CreateDefaultConfigurationAsync("Hero");
+        var unknown = await _registry.ValidateConfigurationAsync("Missing", "{}", null, []);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(all.Select(c => c.Name), Is.EqualTo(new[] { "Hero" }));
+            Assert.That(byName, Is.SameAs(_registry.GetByName("Hero")));
+            Assert.That(blank, Is.Null);
+            Assert.That(byCategory["Media"].Single().Name, Is.EqualTo("Hero"));
+            Assert.That(noDefault, Is.Null);
+            Assert.That(unknown, Is.EqualTo(new[] { "Unknown component: Missing" }));
+            Assert.That(async () => await _registry.ValidateConfigurationAsync("Hero", "{}", null, null!),
+                Throws.ArgumentNullException);
+        });
+        await _service.Received(1).GetActiveAsync(Arg.Any<CancellationToken>());
+    }
 }

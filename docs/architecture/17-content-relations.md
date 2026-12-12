@@ -151,7 +151,7 @@ Every write path goes through one engine.
      itself or one of its descendants");
   4. reports a field error (`AdminSaveResult` with the property name) instead of a database error.
 - **Config relations:** zone-item and page writes run the same binder over the configuration type, beside
-  `WidgetConfigurationJson.Sanitize`. Relation properties are stripped from the stored config JSON
+  `WidgetConfigurationJson.SanitizeAsync`. Relation properties are stripped from the stored config JSON
   (`ExtractRelations`), written as `config.*` rows (`ApplyRelations`), and hydrated back when the config is
   deserialized for render (`ContentZoneModel`, `CMSRouteTransformer`) and for the editor and MCP
   (`HydrateRelations`).

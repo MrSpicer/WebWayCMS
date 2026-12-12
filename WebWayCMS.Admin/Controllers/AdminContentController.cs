@@ -7,6 +7,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
@@ -160,9 +161,12 @@ public class AdminContentController : Controller
         if (Guard(contentType, out var handler, roles: h => h.WriteRoles) is { } denied) return denied;
 
         var (success, errorMessage) = await handler.ReorderRelatedAsync(relationName, parentNodeId, orderedIds ?? [], ct);
-        return success
-            ? Ok()
-            : BadRequest(new { error = errorMessage ?? "Failed to reorder the items." });
+        if (success)
+            return Ok();
+
+        // A child changed since the panel was rendered: a conflict the client can tell apart from a bad request.
+        var error = new { error = errorMessage ?? "Failed to reorder the items." };
+        return errorMessage == ContentStore<PageDTO>.StaleVersionMessage ? Conflict(error) : BadRequest(error);
     }
 
     [HttpPost("{contentType:admincontenttype}/edit/{id:guid?}")]
@@ -333,17 +337,17 @@ public class AdminContentController : Controller
     // ─── Registry endpoints ────────────────────────────────────────────────────
 
     [HttpGet("{contentType:admincontenttype}/registry")]
-    public IActionResult RegistryList(string contentType)
+    public async Task<IActionResult> RegistryList(string contentType, CancellationToken ct = default)
     {
         if (Guard(contentType, out var handler, supports: h => h.RegistryHandler != null) is { } denied) return denied;
-        return handler.RegistryHandler.GetAll();
+        return await handler.RegistryHandler.GetAllAsync(ct);
     }
 
     [HttpGet("{contentType:admincontenttype}/registry/{name}/properties")]
-    public IActionResult RegistryProperties(string contentType, string name)
+    public async Task<IActionResult> RegistryProperties(string contentType, string name, CancellationToken ct = default)
     {
         if (Guard(contentType, out var handler, supports: h => h.RegistryHandler != null) is { } denied) return denied;
-        return handler.RegistryHandler.GetProperties(name);
+        return await handler.RegistryHandler.GetPropertiesAsync(name, ct);
     }
 
     [HttpPost("{contentType:admincontenttype}/registry/{name}/form")]
@@ -374,10 +378,10 @@ public class AdminContentController : Controller
             // Adding (no item yet): a widget dropped into a parent's zone shows the parent's related content by
             // default, so its relation fields start in inherit mode.
             var adding = itemId is not { } existing || existing == Guid.Empty;
-            return handler.RegistryHandler.GetForm(name, valuesJson, mode, options, inheritByDefault: adding);
+            return await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, options, inheritByDefault: adding, ct: ct);
         }
 
-        return handler.RegistryHandler.GetForm(name, valuesJson, mode);
+        return await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, ct: ct);
     }
 
     // ─── Widget metadata form ─────────────────────────────────────────────────
@@ -389,12 +393,12 @@ public class AdminContentController : Controller
     /// </summary>
     [HttpPost("widgets/registry/{name}/metadata-form")]
     [ValidateAntiForgeryToken]
-    public IActionResult WidgetMetadataForm(string name, [FromBody] string? valuesJson)
+    public async Task<IActionResult> WidgetMetadataForm(string name, [FromBody] string? valuesJson, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(name))
             return BadRequest(new { error = "Component name is required." });
 
-        var component = _widgetRegistry.GetByName(name);
+        var component = await _widgetRegistry.GetByNameAsync(name, ct);
         if (component == null)
             return NotFound(new { error = $"Component '{name}' not found." });
 

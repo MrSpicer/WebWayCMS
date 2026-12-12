@@ -30,7 +30,7 @@ public class CMSRouteTransformerTests
     public void SetUp()
     {
         _routeService = Substitute.For<ICMSRouteService>();
-        _registry = Substitute.For<IPageControllerRegistry>();
+        _registry = RegistrySubstitutes.PageControllers();
         _pageStore = Substitute.For<IContentStore<PageDTO>>();
         _pageHistory = Substitute.For<IPageHistoryService>();
         _transformer = new CMSRouteTransformer(_routeService, _registry, _pageStore, _pageHistory, AdminMode);

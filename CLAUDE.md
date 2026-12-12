@@ -326,7 +326,7 @@
   (Draft: latest of either kind; Published: latest Published) is skipped; a failed write is logged and never
   fails the change; no backfill. Zone-tree queries live in `PageZoneTree` (shared, so `PageHistoryService`
   does not depend on `ContentZoneService`). Deleting a single captured page/item version is refused by the
-  handlers (`TryDeleteVersionAsync` / `TryDeleteChildVersionAsync`, used by the admin and MCP) — with an entry
+  handlers (`TryDeleteVersionAsync` on the page, page layout and zone item handlers, used by the admin and MCP) — with an entry
   per change that is most versions; any store-level hard delete (page delete, zone delete) removes whole
   referencing snapshots. The editor toolbar's **History** button → `AdminPageHistoryController`
   (`/wadmin/contentzones/page/{id}/history`, Admin only): list (Draft/Published tag + note; paged by
@@ -617,7 +617,7 @@
   before rendering (`IWidgetInheritanceResolver`, both modes): nearest item/page frame with a subject of the type,
   one hop via `IContentRelations.GetTargetsAtReadContextAsync`; a many field gets every target, a single field the
   picked `item` or the first. The bound id is not stored and the field skips `Required`; writes check shape only
-  (`WidgetInheritBindingJson.Normalize`). The config form (`?itemId=`/`?zoneId=`) offers
+  (`WidgetInheritBindingJson.NormalizeAsync`). The config form (`?itemId=`/`?zoneId=`) offers
   `IWidgetInheritOptionsProvider` choices (item itself, then many relations, then single; with the related items)
   from the saved ancestors (`IWidgetAncestry`) as an Entity Picker **Select item / Inherit from parent** toggle +
   Item choice; a widget being **added** starts in inherit mode on the first option. A container's drop zone is
@@ -787,6 +787,10 @@
   write. **It is a lazy singleton nothing else resolves, so `UseWebWayCms*` calls
   `GetRequiredService<CmsCacheInvalidation>()` at startup** — otherwise the subscription never
   happens and generation advances evict nothing.
+- **In-memory registries** (routes 60 s; widgets, page types, form components 5 min) share `RegistryCache<T>`
+  (Data `Services/Registrations`): async shared loads behind a `SemaphoreSlim` (request paths use the async getters;
+  sync getters only where a caller cannot await), an invalidation during a load leaves it stale, and a failed load
+  serves the last good snapshot. `IAdminRegistryHandler` is async (`GetAllAsync`/`GetPropertiesAsync`/`GetFormAsync`).
 - **Cross-host:** `CacheGenerationMonitor` (BackgroundService) polls the stamp every
   `Caching:GenerationPollInterval` (default 5 s, 0 = off) and advances — how rendering-only hosts
   see admin-host publishes. A failing poll is logged and skipped; TTLs are the backstop.
@@ -942,10 +946,10 @@
   property marked `[FormProperty(EditorType = EditorType.RichText)]`.
   Stored content is therefore safe to render with `@Html.Raw`. Zone-item widget config JSON is outside
   that choke point, so every zone-item write (zone editor API + `ContentZoneItemModel`) runs
-  `WidgetConfigurationJson.Sanitize`: it rewrites only the config type's RichText values in place
+  `WidgetConfigurationJson.SanitizeAsync`: it rewrites only the config type's RichText values in place
   (other keys kept, unreadable JSON fails closed to `{}`) and rejects a payload over the 4000-char
   column limit with a friendly error (`WidgetConfigurationJson.LengthError`, same guard on the page's
-  `ConfigurationJson`). The same write runs `WidgetConfigurationJson.Validate` (the widget registry's
+  `ConfigurationJson`). The same write runs `WidgetConfigurationJson.ValidateAsync` (the widget registry's
   `IsRequired`/`Min`/`Max`/`MaxLength`/`Pattern` checks, on the payload **before** relation ids are stripped, for
   the item's effective display mode only — `WidgetMetadataJson.EffectiveDisplayMode`; an empty payload is checked
   as `{}`) and `ExtractRelations`,

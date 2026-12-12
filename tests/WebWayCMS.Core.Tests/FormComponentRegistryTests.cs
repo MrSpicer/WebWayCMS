@@ -674,4 +674,32 @@ public class FormComponentRegistryTests
         Assert.That(result.Count, Is.EqualTo(1));
         Assert.That(result[0].DataTypeNames, Is.Empty);
     }
+
+    [Test]
+    public async Task AsyncGetters_ServeTheSyncGettersSnapshot_LoadedOnce()
+    {
+        var dtos = new List<FormComponentRegistrationDTO>
+        {
+            CreateDto("Number", editorTypeAlias: "Number", isDefault: true, dataTypeNamesJson: "[\"System.Int32\"]"),
+        };
+        _service.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(dtos));
+
+        var all = await _registry.GetAllAsync();
+        var byName = await _registry.GetByNameAsync("number");
+        var blank = await _registry.GetByNameAsync("");
+        var byEditor = await _registry.GetForEditorTypeAsync(EditorType.Number);
+        var byType = await _registry.GetDefaultForAsync(typeof(int?));
+        var noType = await _registry.GetDefaultForAsync(null!);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(all.Select(c => c.Name), Is.EqualTo(new[] { "Number" }));
+            Assert.That(byName, Is.SameAs(_registry.GetByName("Number")));
+            Assert.That(blank, Is.Null);
+            Assert.That(byEditor, Is.SameAs(byName));
+            Assert.That(byType, Is.SameAs(byName));
+            Assert.That(noType, Is.Null);
+        });
+        await _service.Received(1).GetActiveAsync(Arg.Any<CancellationToken>());
+    }
 }

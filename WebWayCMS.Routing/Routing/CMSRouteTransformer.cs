@@ -103,12 +103,12 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
 
             if (page != null)
             {
-                if (StashPageControllerContext(httpContext, page) == null)
+                if (await StashPageControllerContextAsync(httpContext, page, httpContext.RequestAborted) == null)
                     return null!;
             }
             else
             {
-                var controllerInfo = _registry.GetByName(controllerName);
+                var controllerInfo = await _registry.GetByNameAsync(controllerName, httpContext.RequestAborted);
                 if (controllerInfo == null)
                     return null!;
                 if (controllerInfo.ConfigurationType != null)
@@ -133,9 +133,9 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         return routeValues;
     }
 
-    private PageControllerInfo? StashPageControllerContext(HttpContext httpContext, PageDTO page)
+    private async Task<PageControllerInfo?> StashPageControllerContextAsync(HttpContext httpContext, PageDTO page, CancellationToken ct)
     {
-        var controllerInfo = _registry.GetByName(page.ControllerName);
+        var controllerInfo = await _registry.GetByNameAsync(page.ControllerName, ct);
         if (controllerInfo == null)
             return null;
 
@@ -189,7 +189,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
             return StashLayoutPreview(httpContext, layout, $"/_preview/{nodeId}");
         }
 
-        if (StashPageControllerContext(httpContext, page) == null)
+        if (await StashPageControllerContextAsync(httpContext, page, httpContext.RequestAborted) == null)
             return null;
 
         // Drafts for the zones/widgets rendered inside this page — this request only, never site-wide.
@@ -258,7 +258,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
             return StashLayoutPreview(httpContext, layout,
                 $"{PreviewConstants.PathPrefix}/{pageNodeId}/{PreviewConstants.HistorySegment}/{entryId}");
         }
-        if (StashPageControllerContext(httpContext, page) == null)
+        if (await StashPageControllerContextAsync(httpContext, page, httpContext.RequestAborted) == null)
             return null;
 
         var readSnapshot = await _pageHistory.GetReadSnapshotAsync(entryId, ct);

@@ -22,7 +22,7 @@ public class RouteRegistrationServiceTests
     public void SetUp()
     {
         _routeService = Substitute.For<ICMSRouteService>();
-        _widgetRegistry = Substitute.For<IWidgetRegistry>();
+        _widgetRegistry = RegistrySubstitutes.Widgets();
         _service = new RouteRegistrationService(_routeService, Array.Empty<IRoutableViewComponent>(), _widgetRegistry);
     }
 

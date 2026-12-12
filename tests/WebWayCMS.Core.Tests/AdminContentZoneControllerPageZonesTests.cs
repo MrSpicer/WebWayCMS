@@ -33,7 +33,7 @@ public class AdminContentZoneControllerPageZonesTests
         _layoutStore = Substitute.For<IContentStore<PageLayoutDTO>>();
         _sites = Substitute.For<ISiteService>();
         _siteContext = Substitute.For<ISiteContext>();
-        _controller = new AdminContentZoneController(_model, Substitute.For<IWidgetRegistry>(), _pageStore, _pageHistory,
+        _controller = new AdminContentZoneController(_model, RegistrySubstitutes.Widgets(), _pageStore, _pageHistory,
             _layoutStore, _sites, _siteContext);
         new MvcHarness().Configure(_controller, new[] { "Admin" });
     }

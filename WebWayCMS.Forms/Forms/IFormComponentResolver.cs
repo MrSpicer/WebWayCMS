@@ -6,5 +6,5 @@ namespace WebWayCMS.Forms;
 /// </summary>
 public interface IFormComponentResolver
 {
-    FormComponentInfo? Resolve(FormPropertyInfo prop);
+    Task<FormComponentInfo?> ResolveAsync(FormPropertyInfo prop, CancellationToken ct = default);
 }

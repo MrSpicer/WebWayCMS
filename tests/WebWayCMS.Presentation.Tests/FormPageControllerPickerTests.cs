@@ -19,7 +19,7 @@ public class FormPageControllerPickerTests
     [SetUp]
     public void SetUp()
     {
-        _pageControllerRegistry = Substitute.For<IPageControllerRegistry>();
+        _pageControllerRegistry = RegistrySubstitutes.PageControllers();
         _component = new FormPageControllerPicker(_pageControllerRegistry);
         _harness = FormComponentHarness.Attach(_component);
     }

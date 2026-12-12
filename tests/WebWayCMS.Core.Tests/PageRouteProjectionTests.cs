@@ -36,7 +36,7 @@ public class PageRouteProjectionTests
         _zones = Substitute.For<IContentZoneService>();
         _history = Substitute.For<IPageHistoryService>();
         _transaction = TestSupport.PassThroughTransaction();
-        _routeRegistry = Substitute.For<ICMSRouteRegistry>();
+        _routeRegistry = RegistrySubstitutes.Routes();
 
         _store.PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new ContentWriteResult(true, VersionId: Guid.NewGuid()));
@@ -64,7 +64,7 @@ public class PageRouteProjectionTests
             .Returns(new List<Guid>());
 
         _model = new PageModel(_store, TestSupport.CreateMapper(),
-            Substitute.For<IPageControllerRegistry>(), Substitute.For<IViewDiscoveryService>(),
+            RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
             _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
             Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes());
     }
@@ -292,12 +292,12 @@ public class PageRouteProjectionTests
         Assert.Multiple(() =>
         {
             Assert.That(() => new PageModel(_store, TestSupport.CreateMapper(),
-                Substitute.For<IPageControllerRegistry>(), Substitute.For<IViewDiscoveryService>(),
+                RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
                 _routeRegistration, _routeService, _zones, _history, _routeStore, null!, _routeRegistry,
                 Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
                 Throws.ArgumentNullException);
             Assert.That(() => new PageModel(_store, TestSupport.CreateMapper(),
-                Substitute.For<IPageControllerRegistry>(), Substitute.For<IViewDiscoveryService>(),
+                RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
                 _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, null!,
                 Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
                 Throws.ArgumentNullException);
@@ -577,7 +577,7 @@ public class PageRouteProjectionTests
         page.ConfigurationJson = "{\"heading\":\"Hi\"}";
         page.Version.Relations.Add(new ContentRelation { Name = "config.FaqId", TargetNodeId = faq, Kind = RelationKind.Reference });
         _store.GetCurrentDraftAsync(pageId, Arg.Any<CancellationToken>()).Returns(page);
-        var controllers = Substitute.For<IPageControllerRegistry>();
+        var controllers = RegistrySubstitutes.PageControllers();
         controllers.GetByName("GenericPage").Returns(new PageControllerInfo { Name = "GenericPage", ConfigurationType = typeof(FaqPageConfig) });
         var model = new PageModel(_store, TestSupport.CreateMapper(), controllers, Substitute.For<IViewDiscoveryService>(),
             _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
@@ -590,7 +590,7 @@ public class PageRouteProjectionTests
 
     private static IPageControllerRegistry ControllerRegistry()
     {
-        var registry = Substitute.For<IPageControllerRegistry>();
+        var registry = RegistrySubstitutes.PageControllers();
         registry.GetByName(Arg.Any<string>()).Returns(new PageControllerInfo
         {
             Name = "GenericPage",

@@ -25,7 +25,7 @@ public class CoreInternalsTests
     [Test]
     public void PageRegistryHandler_NullViewDiscovery_Throws()
     {
-        var registry = Substitute.For<IPageControllerRegistry>();
+        var registry = RegistrySubstitutes.PageControllers();
 
         Assert.That(() => new PageRegistryHandler(registry, null!), Throws.ArgumentNullException);
     }
@@ -34,7 +34,7 @@ public class CoreInternalsTests
     public void PageRegistryHandler_ConstructsWithValidArguments()
     {
         Assert.That(() => new PageRegistryHandler(
-            Substitute.For<IPageControllerRegistry>(),
+            RegistrySubstitutes.PageControllers(),
             Substitute.For<IViewDiscoveryService>()), Throws.Nothing);
     }
 }

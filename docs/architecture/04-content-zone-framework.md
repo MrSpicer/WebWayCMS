@@ -130,7 +130,7 @@ re-categorised, re-ordered, or deactivated (`IsActive = false`) by an admin with
 
 `WidgetRegistry` is a **singleton** registered as `IWidgetRegistry`. It resolves
 `IWidgetRegistrationService` through an `IServiceScopeFactory`, calls `GetActiveAsync()`, and
-caches the result for **5 minutes**. `Invalidate()` drops the cache immediately — every mutation in
+caches the result for **5 minutes** (the shared registry cache, see [Area 18](18-caching.md#in-memory-registries)). `Invalidate()` drops the cache immediately — every mutation in
 `WidgetRegistrationModel` calls it, so admin edits take effect at once.
 
 `GetActiveAsync` returns rows where `IsActive && IsPublished && !IsDeleted`, latest version per
@@ -138,6 +138,15 @@ caches the result for **5 minutes**. `Invalidate()` drops the cache immediately 
 
 **Interface:**
 ```csharp
+Task<IReadOnlyList<WidgetRegistrationInfo>> GetAllComponentsAsync(CancellationToken ct = default)
+Task<WidgetRegistrationInfo?> GetByNameAsync(string componentName, CancellationToken ct = default)
+Task<IReadOnlyDictionary<string, IReadOnlyList<WidgetRegistrationInfo>>> GetComponentsByCategoryAsync(CancellationToken ct = default)
+Task<object?> CreateDefaultConfigurationAsync(string componentName, CancellationToken ct = default)
+Task<IReadOnlyList<string>> ValidateConfigurationAsync(string componentName, object configuration,
+    WidgetDisplayMode? displayMode, IReadOnlySet<string> requiredExempt, CancellationToken ct = default)
+void Invalidate()
+
+// Sync twins over the same snapshot, for callers that cannot await (boot, the sync widget render path)
 IReadOnlyList<WidgetRegistrationInfo> GetAllComponents()
 WidgetRegistrationInfo? GetByName(string componentName)
 IReadOnlyList<string> GetCategories()
@@ -146,8 +155,10 @@ IReadOnlyDictionary<string, IReadOnlyList<WidgetRegistrationInfo>> GetComponents
 object? CreateDefaultConfiguration(string componentName)
 IReadOnlyList<string> ValidateConfiguration(string componentName, object configuration)
 IReadOnlyList<string> ValidateConfiguration(string componentName, object configuration, WidgetDisplayMode? displayMode)
-void Invalidate()
 ```
+
+Request paths use the async getters; the sync ones exist only for callers that are synchronous by
+nature. Both read one cached snapshot (see [Area 18 → In-memory registries](18-caching.md#in-memory-registries)).
 
 `WidgetRegistrationInfo` carries `Name`, `DisplayName`, `Description`, `Category`, `IconClass`,
 `Order`, `ConfigurationTypeName`, `Properties` (`List<FormPropertyInfo>`), and the derived
@@ -161,7 +172,7 @@ on the item's form; `null` checks every field. The range/length/pattern rules ar
 `FormPropertyConstraints` (shared with `ModelValidator` and the page-controller registry); a pattern has
 HTML `pattern` semantics — an empty value passes and the whole value must match.
 
-Zone-item writes call it through `WidgetConfigurationJson.Validate(registry, name, json, displayMode)`
+Zone-item writes call it through `WidgetConfigurationJson.ValidateAsync(registry, name, json, displayMode)`
 with the caller's payload **before** `ExtractRelations` strips the relation ids (a required relation
 field would otherwise read as `Guid.Empty`) and the item's effective display mode
 (`WidgetMetadataJson.EffectiveDisplayMode`: a create's chosen metadata, an update's stored metadata). An
@@ -257,9 +268,9 @@ restore therefore goes through `ContentZoneModel.PlanSlotRemapAsync`:
    widget (`IContentZoneService.GetOwnedSlotsWithItemsAsync`) saves without a render.
 2. **Discovery by dry render.** `IWidgetSlotDiscovery.DiscoverSlotsAsync` (`ViewComponentSlotDiscovery`)
    invokes the widget twice — old and new configuration, built exactly as the zone would
-   (`BuildComponentProperties`: metadata, List→Single downgrade, `ZoneItemNodeId`) — with a
+   (`BuildComponentPropertiesAsync`: metadata, List→Single downgrade, `ZoneItemNodeId`) — with a
    `SlotDiscoveryRecorder` in ViewData and the output discarded. Under it, `ContentZoneViewComponent`
-   records the `zoneName` of each non-global, by-name zone whose `ContentZone:ParentItemId` is the item and
+   records the `zoneName` of each by-name zone (not a layout zone, not by id) whose `ContentZone:ParentItemId` is the item and
    returns empty content (no zone is loaded or created, nothing nested renders), and
    `WidgetViewComponent.GetContextMode` picks the public `view.*`/`list.*` variant even in the zone editor
    (so the slots follow the configured view and host overrides). With no request (the startup seeder) it
@@ -303,13 +314,12 @@ fails the move instead of being silently reverted:
 
 - **Same zone** — a reorder; it saves draft ordinals.
 - **Another zone** — allowed only when both zones resolve to the **same page**
-  (`GetParentPageNodeForZoneAsync`), since a global zone auto-publishes and another page publishes on its
-  own schedule. A container can't be moved into one of its own nested zones (at any depth).
-- `ContentZoneNodeId` is a versioned column, so a move is an ordinary draft: the live site keeps the
+  (`GetParentPageNodeForZoneAsync`), since another page publishes on its own schedule. A container can't be moved into one of its own nested zones (at any depth).
+- An item's zone and position are its `Zone` relation, owned by its version, so a move is an ordinary draft: the live site keeps the
   published zone until the page is published, the preview and editor show the draft zone, and Discard
   moves it back. Widget routes are owned by the item node, so a move never touches the route table.
-- Discard runs once-published items first, so a live widget dragged into a never-published container
-  returns home before that container is deleted; `DeleteZoneAsync` likewise sends an item whose
+- Discard restores what is live, so a live widget dragged into a never-published container returns to its
+  live zone (the container becomes an inactive draft); `DeleteZoneAsync` sends an item whose
   published version lives in another zone back instead of deleting it.
 
 Surfaces: `POST /api/contentzones/items/{itemId}/move` (`{ targetZoneId, position, expectedVersionNumber }`; a stale version answers 409, used by the zone
@@ -380,7 +390,7 @@ The model is `IPageHistoryModel` (Core) over `IPageHistoryService` (Data). The c
 
 **Storage:** `ContentZoneItemDTO.ComponentPropertiesJson` — a JSON string written when the admin saves the widget's config form.
 
-**Admin form generation:** `IWidgetRegistry.GetByName(componentName).Properties` — deserialized from the registration row's `PropertyDefinitionsJson`, which `FormPropertyBuilder.BuildPropertyInfos(ConfigurationType)` produced at seed time. The `FormFieldsTagHelper` renders this into an HTML form.
+**Admin form generation:** `IWidgetRegistry.GetByNameAsync(componentName)` → `.Properties` — deserialized from the registration row's `PropertyDefinitionsJson`, which `FormPropertyBuilder.BuildPropertyInfos(ConfigurationType)` produced at seed time. The `FormFieldsTagHelper` renders this into an HTML form.
 
 **Runtime deserialization:** `ContentZoneModel` deserializes the JSON into the `ConfigurationType` when building `ContentZoneViewModel`. The result is stored in `ContentZoneObject.Configuration`.
 
@@ -432,7 +442,7 @@ which has no registry) the attribute is omitted and the picker shows "Unknown en
 
 1. **Widget config validation covers the constraints, not the shapes.** Every zone-item write path
    (`ContentZoneApiController.SaveItem`, the `ContentZoneItemModel` handler behind the admin form,
-   MCP and the seeder) runs `RichTextSanitizer` via `WidgetConfigurationJson.Sanitize` and
+   MCP and the seeder) runs `RichTextSanitizer` via `WidgetConfigurationJson.SanitizeAsync` and
    `IWidgetRegistry.ValidateConfiguration`: a
    config's `IsRequired` / `Min` / `Max` / `MaxLength` / `Pattern` are enforced server-side for the
    item's display mode (see Stage 2 above), and an

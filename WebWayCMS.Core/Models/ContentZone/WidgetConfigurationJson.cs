@@ -49,31 +49,27 @@ public static class WidgetConfigurationJson
     /// Checks a widget configuration's <c>[FormProperty]</c> constraints (required, min, max, max length,
     /// pattern) server-side — the same checks the config form renders client-side, so a zone editor API,
     /// MCP or content-seed write cannot bypass them. Pass the caller's payload <b>before</b>
-    /// <see cref="ExtractRelations(IWidgetRegistry, string, string?)"/>: a required <c>[ContentRelation]</c>
+    /// <see cref="ExtractRelationsAsync"/>: a required <c>[ContentRelation]</c>
     /// id is still in it (stripped, it would read as <see cref="Guid.Empty"/> and fail as missing). Only the
     /// fields of <paramref name="displayMode"/> are checked, as only those are on the item's form; an empty
-    /// payload is checked as <c>"{}"</c>, so a widget with a required field cannot skip validation.
+    /// payload is checked as <c>"{}"</c>, so a widget with a required field cannot skip validation. The properties
+    /// in <paramref name="requiredExempt"/> (fields bound to "inherit from parent") skip the required check.
     /// </summary>
-    public static IReadOnlyList<string> Validate(
-        IWidgetRegistry registry, string componentName, string? json, WidgetDisplayMode displayMode)
-        => registry.ValidateConfiguration(componentName, string.IsNullOrWhiteSpace(json) ? "{}" : json, displayMode);
-
-    /// <summary>
-    /// <see cref="Validate(IWidgetRegistry, string, string?, WidgetDisplayMode)"/>, where the properties in
-    /// <paramref name="requiredExempt"/> (fields bound to "inherit from parent") skip the required check.
-    /// </summary>
-    public static IReadOnlyList<string> Validate(
+    public static Task<IReadOnlyList<string>> ValidateAsync(
         IWidgetRegistry registry, string componentName, string? json, WidgetDisplayMode displayMode,
-        IReadOnlyCollection<string> requiredExempt)
-        => requiredExempt.Count == 0
-            ? Validate(registry, componentName, json, displayMode)
-            : registry.ValidateConfiguration(componentName, string.IsNullOrWhiteSpace(json) ? "{}" : json, displayMode, requiredExempt);
-
-    /// <summary>The registered configuration type for <paramref name="componentName"/>, if it resolves.</summary>
-    public static Type? ResolveConfigurationType(IWidgetRegistry registry, string componentName)
+        IReadOnlyCollection<string>? requiredExempt = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        return ResolveType(registry.GetByName(componentName)?.ConfigurationTypeName);
+        return registry.ValidateConfigurationAsync(
+            componentName, string.IsNullOrWhiteSpace(json) ? "{}" : json, displayMode, requiredExempt ?? [], ct);
+    }
+
+    /// <summary>The registered configuration type for <paramref name="componentName"/>, if it resolves.</summary>
+    public static async Task<Type?> ResolveConfigurationTypeAsync(
+        IWidgetRegistry registry, string componentName, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        return ResolveType((await registry.GetByNameAsync(componentName, ct))?.ConfigurationTypeName);
     }
 
     /// <summary>Resolves a configuration type name, searching every loaded assembly (<see cref="ClrTypeResolver"/>).</summary>
@@ -88,12 +84,18 @@ public static class WidgetConfigurationJson
     /// <c>"{}"</c> — it would render as the default configuration anyway, and passing it through
     /// unsanitized could let a lenient reader see markup this one did not.
     /// </summary>
-    public static string Sanitize(IWidgetRegistry registry, string componentName, string? json)
+    public static async Task<string> SanitizeAsync(
+        IWidgetRegistry registry, string componentName, string? json, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(json))
             return "{}";
 
-        var configType = ResolveConfigurationType(registry, componentName);
+        return Sanitize(await ResolveConfigurationTypeAsync(registry, componentName, ct), json);
+    }
+
+    /// <summary><see cref="SanitizeAsync"/> for a resolved configuration type (null returns the payload as-is).</summary>
+    public static string Sanitize(Type? configType, string json)
+    {
         if (configType == null)
             return json;
 
@@ -186,12 +188,9 @@ public static class WidgetConfigurationJson
     }
 
     /// <summary><see cref="ExtractRelations(Type?, string?)"/> for a registered widget component.</summary>
-    public static (string StrippedJson, IReadOnlyList<RelationValue> Relations) ExtractRelations(
-        IWidgetRegistry registry, string componentName, string? json)
-    {
-        ArgumentNullException.ThrowIfNull(registry);
-        return ExtractRelations(ResolveConfigurationType(registry, componentName), json);
-    }
+    public static async Task<(string StrippedJson, IReadOnlyList<RelationValue> Relations)> ExtractRelationsAsync(
+        IWidgetRegistry registry, string componentName, string? json, CancellationToken ct = default)
+        => ExtractRelations(await ResolveConfigurationTypeAsync(registry, componentName, ct), json);
 
     private static IEnumerable<RelationValue> ReadRelationValues(RelationPropertyInfo relation, JsonNode? value)
     {

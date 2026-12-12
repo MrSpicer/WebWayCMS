@@ -26,11 +26,12 @@ public class WidgetInheritBindingJsonTests
 
     private (string Json, IReadOnlyList<string> Errors, IReadOnlyCollection<string> Bound) Normalize(
         string? json, string component = "Topic", bool registries = true)
-        => WidgetInheritBindingJson.Normalize(_widgets, registries ? _types : null, registries ? _relations : null, component, json);
+        => WidgetInheritBindingJson.NormalizeAsync(_widgets, registries ? _types : null, registries ? _relations : null, component, json)
+            .GetAwaiter().GetResult();
 
     [Test]
     public void Normalize_NullRegistry_Throws()
-        => Assert.That(() => WidgetInheritBindingJson.Normalize(null!, null, null, "Topic", "{}"), Throws.ArgumentNullException);
+        => Assert.That(async () => await WidgetInheritBindingJson.NormalizeAsync(null!, null, null, "Topic", "{}"), Throws.ArgumentNullException);
 
     [TestCase(null, "{}")]
     [TestCase("[]", "[]")]

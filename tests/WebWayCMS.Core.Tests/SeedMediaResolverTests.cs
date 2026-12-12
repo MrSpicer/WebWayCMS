@@ -241,6 +241,23 @@ public class SeedMediaResolverTests
     }
 
     [Test]
+    public void ReadBytes_SiblingDirectorySharingThePrefix_IsRefused()
+    {
+        var sibling = Path.TrimEndingDirectorySeparator(_dir) + "-evil";
+        Directory.CreateDirectory(sibling);
+        File.WriteAllBytes(Path.Combine(sibling, "x.png"), Png());
+        try
+        {
+            var bytes = SeedMediaResolver.ReadBytes("../" + Path.GetFileName(sibling) + "/x.png", FileSource());
+            Assert.That(bytes, Is.Null);
+        }
+        finally
+        {
+            Directory.Delete(sibling, recursive: true);
+        }
+    }
+
+    [Test]
     public void ReadBytes_SourceNameWithoutADirectory_ReturnsNull() =>
         Assert.That(SeedMediaResolver.ReadBytes("a.png", new ContentSeedSource("seed.json", "{}")), Is.Null);
 

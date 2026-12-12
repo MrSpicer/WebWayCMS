@@ -24,11 +24,11 @@ public class RouteNavigationViewComponent : WidgetViewComponent
         _routeRegistry = routeRegistry ?? throw new ArgumentNullException(nameof(routeRegistry));
     }
 
-    public IViewComponentResult Invoke(RouteNavigationConfiguration? config = null)
+    public async Task<IViewComponentResult> InvokeAsync(RouteNavigationConfiguration? config = null)
     {
         config ??= new RouteNavigationConfiguration();
 
-        var routes = _routeRegistry.GetActiveRoutes()
+        var routes = (await _routeRegistry.GetActiveRoutesAsync(HttpContext.RequestAborted))
             .Where(r => !r.Pattern.Contains('{'))
             .Where(r => !string.IsNullOrWhiteSpace(r.NavigationName))
             .Where(r => config.IncludeReserved || !r.IsReserved);

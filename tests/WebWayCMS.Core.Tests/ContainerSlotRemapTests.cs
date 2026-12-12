@@ -28,7 +28,7 @@ public class ContainerSlotRemapTests
     {
         _service = Substitute.For<IContentZoneService>();
         _itemStore = Substitute.For<IContentStore<ContentZoneItemDTO>>();
-        _registry = Substitute.For<IWidgetRegistry>();
+        _registry = RegistrySubstitutes.Widgets();
         _registry.GetByName("Layout").Returns(new WidgetRegistrationInfo { Name = "Layout", ConfigurationTypeName = typeof(SampleWidgetConfig).FullName });
         _discovery = Substitute.For<IWidgetSlotDiscovery>();
         _model = new ContentZoneModel(_service, Substitute.For<IContentStore<ContentZoneDTO>>(), _itemStore, _registry,

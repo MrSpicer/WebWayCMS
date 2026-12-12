@@ -513,7 +513,7 @@ starts every field that has options in inherit mode on the first option, so it s
 any configuration: a List widget all of it, a Single widget the first item. A top-level item has no ancestors and
 gets no toggle.
 
-Writes check only the **shape** (`WidgetInheritBindingJson.Normalize`, on every zone-item config write: the
+Writes check only the **shape** (`WidgetInheritBindingJson.NormalizeAsync`, on every zone-item config write: the
 zone editor, the item form, MCP, the content seed): the field must be a `[ContentRelation]` property, `type` a
 registered content type, `relation` one of its relations to the field's target, and a `null` relation needs the
 type itself to be the target. A valid binding is rewritten canonically (a singular type becomes its key; an `item`
@@ -681,7 +681,7 @@ See [architecture/16-media-and-images](architecture/16-media-and-images.md).
 formatted text entered in the widget itself. Its configuration (`RichTextContentZoneConfiguration`) is one CKEditor
 field, `Content` (`EditorType.RichText`, `FormComponent = "RichText"`), stored inline in the zone item's
 configuration JSON — unlike Content Block, which references a reusable `contentblocks` item. Every zone-item write
-sanitizes the value (`WidgetConfigurationJson.Sanitize`), so `view.default` and `edit.default` emit it with
+sanitizes the value (`WidgetConfigurationJson.SanitizeAsync`), so `view.default` and `edit.default` emit it with
 `@Html.Raw`. The whole configuration is capped at the 4000-character config column (a longer save gets the friendly
 length error); use a Content Block for long or reusable content. Blank content renders nothing on public pages and a
 "No content." placeholder in the zone editor.
