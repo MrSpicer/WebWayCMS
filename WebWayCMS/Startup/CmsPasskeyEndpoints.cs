@@ -53,12 +53,13 @@ internal static class CmsPasskeyEndpoints
                     return Results.Problem(title: "Passkey attestation failed.", detail: message, statusCode: StatusCodes.Status400BadRequest);
                 }
 
-                if (string.IsNullOrEmpty(attestation.Passkey.Name))
+                var passkey = WithTransports(attestation.Passkey);
+                if (string.IsNullOrEmpty(passkey.Name))
                 {
-                    attestation.Passkey.Name = await userManager.GetUserNameAsync(user);
+                    passkey.Name = await userManager.GetUserNameAsync(user);
                 }
 
-                var addResult = await userManager.AddOrUpdatePasskeyAsync(user, attestation.Passkey);
+                var addResult = await userManager.AddOrUpdatePasskeyAsync(user, passkey);
                 if (!addResult.Succeeded)
                     return Results.Problem(title: "Failed to save passkey.", statusCode: StatusCodes.Status400BadRequest);
 
@@ -94,6 +95,29 @@ internal static class CmsPasskeyEndpoints
 
         return endpoints;
     }
+
+    /// <summary>
+    /// An authenticator may report no transports. Identity's store cannot read a passkey stored with null
+    /// transports back (<c>GetPasskeysAsync</c> throws), so a missing list is stored as an empty one: transports
+    /// are only hints for the browser at sign-in. <see cref="UserPasskeyInfo.Transports"/> is read-only, hence the copy.
+    /// </summary>
+    private static UserPasskeyInfo WithTransports(UserPasskeyInfo passkey) =>
+        passkey.Transports is not null
+            ? passkey
+            : new UserPasskeyInfo(
+                passkey.CredentialId,
+                passkey.PublicKey,
+                passkey.CreatedAt,
+                passkey.SignCount,
+                [],
+                passkey.IsUserVerified,
+                passkey.IsBackupEligible,
+                passkey.IsBackedUp,
+                passkey.AttestationObject,
+                passkey.ClientDataJson)
+            {
+                Name = passkey.Name,
+            };
 
     private const int MaxPasskeyBodyBytes = 64 * 1024;
 

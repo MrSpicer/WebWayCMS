@@ -3,14 +3,14 @@
   "isRoot": true,
   "tools": {
     "dotnet-ef": {
-      "version": "10.0.11",
+      "version": "10.0.16",
       "commands": [
         "dotnet-ef"
       ],
       "rollForward": false
     },
     "dotnet-aspnet-codegenerator": {
-      "version": "10.0.0",
+      "version": "10.0.3",
       "commands": [
         "dotnet-aspnet-codegenerator"
       ],

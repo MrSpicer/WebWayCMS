@@ -149,7 +149,7 @@ public class HybridContentReadCacheTests
             throw new InvalidOperationException("db down");
         };
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => _sut.GetOrCreateAsync("k", failing));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.GetOrCreateAsync("k", failing));
 
         // The type stays eligible: a later success is cached.
         var value = await _sut.GetOrCreateAsync("k", _ =>
@@ -172,9 +172,9 @@ public class HybridContentReadCacheTests
     }
 
     [Test]
-    public void GetOrCreateAsync_FactoryFails_KeepsTheFactorysStackTrace()
+    public async Task GetOrCreateAsync_FactoryFails_KeepsTheFactorysStackTrace()
     {
-        var ex = Assert.ThrowsAsync<InvalidOperationException>(
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
             () => _sut.GetOrCreateAsync<string>("k", FailingLoad));
 
         Assert.That(ex!.StackTrace, Does.Contain(nameof(FailingLoad)));
@@ -190,7 +190,7 @@ public class HybridContentReadCacheTests
         var sut = new HybridContentReadCache(new ThrowingHybridCache(new OperationCanceledException(cts.Token)), _generation, TimeSpan.FromMinutes(1));
         var calls = 0;
 
-        Assert.ThrowsAsync<OperationCanceledException>(() => sut.GetOrCreateAsync("k", _ =>
+        await Assert.ThrowsAsync<OperationCanceledException>(() => sut.GetOrCreateAsync("k", _ =>
         {
             calls++;
             return new ValueTask<string>("v");
@@ -198,7 +198,7 @@ public class HybridContentReadCacheTests
 
         // Not bypassed: the next read goes to the cache again (which throws again here), it does not
         // short-circuit to the factory.
-        Assert.ThrowsAsync<OperationCanceledException>(() => sut.GetOrCreateAsync("k", _ =>
+        await Assert.ThrowsAsync<OperationCanceledException>(() => sut.GetOrCreateAsync("k", _ =>
         {
             calls++;
             return new ValueTask<string>("v");

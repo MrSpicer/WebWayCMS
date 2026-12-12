@@ -266,7 +266,7 @@ public class CMSRouteModelTests
     [Test]
     public async Task SaveRouteUpsertAsync_NullViewModel_Throws()
     {
-        var ex = Assert.ThrowsAsync<ArgumentNullException>(() => _model.SaveRouteUpsertAsync(null!));
+        var ex = await Assert.ThrowsAsync<ArgumentNullException>(() => _model.SaveRouteUpsertAsync(null!));
         Assert.That(ex!.ParamName, Is.EqualTo("model"));
     }
 

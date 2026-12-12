@@ -3,6 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+using NSubstitute;
+using NSubstitute.Extensions;
 
 using NUnit.Framework;
 
@@ -674,18 +679,35 @@ public class UserAdminServiceTests
     [Test]
     public async Task RemovePasskeysAsync_RemovesEveryPasskey()
     {
+        // Identity's store cannot read passkeys back on the InMemory provider (its GetPasskeysAsync projection
+        // throws there), so the passkey calls are substituted on an otherwise real UserManager.
+        var sp = _scope.ServiceProvider;
+        var users = Substitute.ForPartsOf<UserManager<IdentityUser>>(
+            sp.GetRequiredService<IUserStore<IdentityUser>>(),
+            sp.GetRequiredService<IOptions<IdentityOptions>>(),
+            sp.GetRequiredService<IPasswordHasher<IdentityUser>>(),
+            sp.GetServices<IUserValidator<IdentityUser>>(),
+            sp.GetServices<IPasswordValidator<IdentityUser>>(),
+            sp.GetRequiredService<ILookupNormalizer>(),
+            sp.GetRequiredService<IdentityErrorDescriber>(),
+            sp,
+            sp.GetRequiredService<ILogger<UserManager<IdentityUser>>>());
+        var service = new UserAdminService(_context, users, sp.GetRequiredService<RoleManager<IdentityRole>>());
         var user = await CreateUserAsync("p@example.com");
-        await _users.AddOrUpdatePasskeyAsync(user, new UserPasskeyInfo(
-            [1, 2, 3], [4, 5], DateTimeOffset.UtcNow, 0, null, false, false, false, [6], [7]));
-
-        var result = await _service.RemovePasskeysAsync(user.Id, _actorId);
-
-        Assert.Multiple(async () =>
+        byte[] first = [1, 2, 3], second = [8, 9];
+        users.Configure().GetPasskeysAsync(Arg.Any<IdentityUser>()).Returns(new List<UserPasskeyInfo>
         {
-            Assert.That(result.Success, Is.True);
-            Assert.That(await _users.GetPasskeysAsync(await ReloadAsync(user.Id)), Is.Empty);
-            Assert.That((await _service.RemovePasskeysAsync("missing", _actorId)).Success, Is.False);
+            new(first, [4, 5], DateTimeOffset.UtcNow, 0, ["internal"], false, false, false, [6], [7]),
+            new(second, [4, 5], DateTimeOffset.UtcNow, 0, ["usb"], false, false, false, [6], [7]),
         });
+        users.Configure().RemovePasskeyAsync(Arg.Any<IdentityUser>(), Arg.Any<byte[]>()).Returns(IdentityResult.Success);
+
+        var result = await service.RemovePasskeysAsync(user.Id, _actorId);
+
+        Assert.That(result.Success, Is.True);
+        await users.Received(1).RemovePasskeyAsync(Arg.Is<IdentityUser>(u => u.Id == user.Id), first);
+        await users.Received(1).RemovePasskeyAsync(Arg.Is<IdentityUser>(u => u.Id == user.Id), second);
+        Assert.That((await service.RemovePasskeysAsync("missing", _actorId)).Success, Is.False);
     }
 
     [Test]

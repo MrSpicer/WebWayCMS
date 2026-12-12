@@ -272,7 +272,7 @@ public class FormFieldTagHelperTests
                 return Task.FromResult<TagHelperContent>(content);
             });
 
-        Assert.DoesNotThrowAsync(async () => await helper.ProcessAsync(context, output));
+        await Assert.DoesNotThrowAsync(async () => await helper.ProcessAsync(context, output));
     }
 
     [Test]

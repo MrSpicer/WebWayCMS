@@ -469,7 +469,7 @@ required.
 ## 10. Passkeys (WebAuthn)
 
 Passkeys are supported by the `SignInManager`/`UserManager` passkey APIs added in .NET 10 Identity
-(`Microsoft.AspNetCore.Identity` / `.EntityFrameworkCore` 10.0.11 — no extra package). Because
+(`Microsoft.AspNetCore.Identity` / `.EntityFrameworkCore` 10.0 — no extra package). Because
 WebWayCMS is an MVC/Razor Pages app rather than the Blazor Web App template that ships this feature's
 scaffolding, the endpoints and UI are hand-written against those framework-agnostic APIs.
 
@@ -482,7 +482,7 @@ IdentitySchemaVersions.Version3`, which is what maps the `AspNetUserPasskeys` ta
 | Endpoint | Auth | Purpose |
 |---|---|---|
 | `POST /Identity/Account/PasskeyCreationOptions` | `[Authorize]` | `MakePasskeyCreationOptionsAsync` → creation-options JSON |
-| `POST /Identity/Account/PasskeyRegistration` | `[Authorize]` | `PerformPasskeyAttestationAsync` → `AddOrUpdatePasskeyAsync` |
+| `POST /Identity/Account/PasskeyRegistration` | `[Authorize]` | `PerformPasskeyAttestationAsync` → `AddOrUpdatePasskeyAsync` (null transports stored as `[]`: Identity cannot read a null list back) |
 | `POST /Identity/Account/PasskeyRequestOptions` | anonymous | `MakePasskeyRequestOptionsAsync` → request-options JSON |
 | `POST /Identity/Account/PasskeyAssertion` | anonymous | `PasskeySignInAsync` → sign-in result |
 
