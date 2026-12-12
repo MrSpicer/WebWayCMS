@@ -110,4 +110,75 @@ public class PageSetEqualityTests
             Assert.That(PageSetEquality.ItemFingerprint(relatedItem), Does.EndWith($"Ref|0|{target}||1"));
         });
     }
+
+    private static PageLayoutDTO Layout(string title = "Default", string viewName = "_Layout", string field = "")
+        => new()
+        {
+            VersionId = Guid.NewGuid(),
+            ViewName = viewName,
+            Version = new ContentVersion
+            {
+                NodeId = Guid.NewGuid(),
+                Title = title,
+                Slug = "default",
+                CustomFields = field.Length == 0 ? [] : [new CustomField { FieldName = field, Value = "v" }]
+            }
+        };
+
+    private sealed record OtherContent : IVersionedContent
+    {
+        public Guid VersionId { get; set; }
+        public ContentVersion Version { get; set; } = new();
+    }
+
+    [Test]
+    public void RootFingerprint_Page_IsThePageFingerprint()
+    {
+        // Existing page-history hashes were computed from PageFingerprint: a page root must keep producing it.
+        var page = Page();
+        Assert.That(PageSetEquality.RootFingerprint(page), Is.EqualTo(PageSetEquality.PageFingerprint(page)));
+    }
+
+    [Test]
+    public void RootsEqual_Layouts_CompareTheirFields()
+    {
+        var layout = Layout();
+        Assert.Multiple(() =>
+        {
+            Assert.That(PageSetEquality.RootsEqual(layout, layout with { VersionId = Guid.NewGuid() }), Is.True);
+            Assert.That(PageSetEquality.RootsEqual(layout, Layout(viewName: "_LayoutAdmin")), Is.False);
+            Assert.That(PageSetEquality.RootsEqual(layout, Layout(title: "Other")), Is.False);
+            Assert.That(PageSetEquality.RootsEqual(layout, Layout(field: "f")), Is.False);
+            var scheduled = Layout();
+            scheduled.Version.PublishStartUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            scheduled.Version.PublishEndUtc = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc);
+            Assert.That(PageSetEquality.RootsEqual(layout, scheduled), Is.False, "scheduling is part of the layout");
+            Assert.That(PageSetEquality.RootFingerprint(layout), Does.StartWith("layout\u001f_Layout"));
+        });
+    }
+
+    [Test]
+    public void RootsEqual_PageAndLayout_AreNeverEqual()
+    {
+        Assert.That(PageSetEquality.RootsEqual(Page(title: "Default"), Layout()), Is.False);
+    }
+
+    [Test]
+    public void RootFingerprint_NullOrOtherType_Throws()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => PageSetEquality.RootFingerprint(null!), Throws.ArgumentNullException);
+            Assert.That(() => PageSetEquality.RootFingerprint(new OtherContent()), Throws.ArgumentException);
+        });
+    }
+
+    [Test]
+    public void StateToken_LayoutRoot_SeesLayoutChanges()
+    {
+        var layout = Layout();
+        var item = Item();
+        Assert.That(PageSetEquality.StateToken(layout, [item]),
+            Is.Not.EqualTo(PageSetEquality.StateToken(layout with { ViewName = "_LayoutAdmin" }, [item])));
+    }
 }

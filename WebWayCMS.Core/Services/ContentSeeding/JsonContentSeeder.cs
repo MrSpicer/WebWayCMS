@@ -13,7 +13,9 @@ using WebWayCMS.Content;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Models.Page;
+using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Services.ContentSeeding;
@@ -27,9 +29,13 @@ namespace WebWayCMS.Services.ContentSeeding;
 /// <para>
 /// An item carrying a <see cref="ContentSeedItem.Zone"/> locator is a zone item: it is saved through the
 /// handler's child dispatch into the zone the locator names (created on demand). Zone items apply after
-/// every top-level item, in file order. A page's own publish state is respected: at the end, the
-/// <c>publish: true</c> items of each page that is already live are published on their own (never the page,
-/// so unrelated drafts stay pending); on an unpublished page they stay drafts until the page is published.
+/// every top-level item, in file order. A page's (or page layout's) own publish state is respected: at the end, the
+/// <c>publish: true</c> items of each page or layout that is already live are published on their own (never the page,
+/// so unrelated drafts stay pending); on an unpublished one they stay drafts until it is published.
+/// </para>
+/// <para>
+/// Last, the first declared site block's <see cref="ContentSeedSite.DefaultPageLayout"/> becomes the current site's
+/// default page layout.
 /// </para>
 /// </summary>
 public sealed class JsonContentSeeder : IJsonContentSeeder
@@ -58,7 +64,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
 
     private sealed record QueuedZoneItem(ContentSeedItem Item, ContentSeedSource Source, Guid NodeId, string Hash);
 
-    // A resolved zone: its node and the page whose zone tree it belongs to (null for a global zone).
+    // A resolved zone: its node and the page or page layout whose zone tree it belongs to.
     private sealed record ZoneTarget(Guid ZoneNodeId, Guid? PageNodeId);
 
     /// <summary>Per-run state: lookups that cannot change during a run, and the zone items awaiting publish.</summary>
@@ -67,6 +73,8 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         public Dictionary<Guid, Guid?> ZonePages { get; } = new();
 
         public Dictionary<Guid, bool> PageExists { get; } = new();
+
+        public Dictionary<Guid, bool> LayoutExists { get; } = new();
 
         public Dictionary<Guid, List<QueuedZoneItem>> ItemsToPublish { get; } = new();
     }
@@ -84,6 +92,11 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     // always supplies both.
     private readonly IContentZoneService? _zoneService;
     private readonly IPageModel? _pageModel;
+
+    // Optional: without them layout locators and the site's default page layout are warned about and skipped.
+    private readonly IPageLayoutModel? _layoutModel;
+    private readonly ISiteService? _sites;
+    private readonly ISiteContext? _siteContext;
     private readonly ILogger _logger = Log.ForContext<JsonContentSeeder>();
 
     public JsonContentSeeder(
@@ -93,7 +106,10 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         IOptions<ContentSeedOptions> options,
         SeedMediaResolver? mediaResolver = null,
         IContentZoneService? zoneService = null,
-        IPageModel? pageModel = null)
+        IPageModel? pageModel = null,
+        IPageLayoutModel? layoutModel = null,
+        ISiteService? sites = null,
+        ISiteContext? siteContext = null)
     {
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -102,6 +118,9 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         _mediaResolver = mediaResolver;
         _zoneService = zoneService;
         _pageModel = pageModel;
+        _layoutModel = layoutModel;
+        _sites = sites;
+        _siteContext = siteContext;
     }
 
     public async Task SeedAsync(CancellationToken ct = default)
@@ -118,11 +137,16 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
 
         var seenIds = new Dictionary<Guid, string>();
         var pending = new List<(ContentSeedItem Item, ContentSeedSource Source)>();
+        ContentSeedSite? site = null;
 
         foreach (var source in sources)
         {
             if (Deserialize(source) is not { } document)
                 continue;
+
+            // The first declared site counts, as for the site step (ContentSeedSiteReader).
+            if (site == null && document.Site is { } declared && declared.Id != Guid.Empty)
+                site = declared;
 
             foreach (var item in document.Items ?? [])
             {
@@ -142,6 +166,48 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         var ordered = pending.Where(p => p.Item.Zone == null).Concat(pending.Where(p => p.Item.Zone != null)).ToList();
         await ApplyPassesAsync(ordered, run, ct);
         await PublishZoneItemsAsync(run, ct);
+        await ApplySiteDefaultPageLayoutAsync(site, ct);
+    }
+
+    /// <summary>
+    /// Makes the declared site's <see cref="ContentSeedSite.DefaultPageLayout"/> the current site's default page layout
+    /// (every boot: the seed owns it). An unresolved reference or an unknown layout is warned about and retried next
+    /// boot; none declared changes nothing.
+    /// </summary>
+    private async Task ApplySiteDefaultPageLayoutAsync(ContentSeedSite? site, CancellationToken ct)
+    {
+        if (site == null || Blank(site.DefaultPageLayout))
+            return;
+
+        if (_sites == null || _siteContext?.SiteId is not { } siteId)
+        {
+            _logger.Warning("The content seed's site declares a default page layout but no site service or current site is available; it is not applied.");
+            return;
+        }
+
+        var reference = site.DefaultPageLayout!.Trim();
+        var holder = new JsonObject { [OwnerKey] = reference };
+        var resolved = new Dictionary<Guid, Guid>();
+        foreach (var seedId in SeedReferenceResolver.CollectReferences(holder))
+        {
+            if (await _records.GetAsync(seedId, ct) is { } refRecord && refRecord.NodeId != Guid.Empty)
+                resolved[seedId] = refRecord.NodeId;
+        }
+
+        if (SeedReferenceResolver.Substitute(holder, resolved).Count > 0
+            || !Guid.TryParse(holder[OwnerKey]!.GetValue<string>(), out var layoutNodeId))
+        {
+            _logger.Warning("The content seed's site default page layout '{Reference}' does not resolve to a seeded page layout; will retry next boot.", reference);
+            return;
+        }
+
+        if (!await LayoutExistsAsync(layoutNodeId, null, ct))
+        {
+            _logger.Warning("The content seed's site default page layout '{Reference}' ({NodeId}) is not an existing page layout; it is not applied.", reference, layoutNodeId);
+            return;
+        }
+
+        await _sites.SetDefaultPageLayoutAsync(siteId, layoutNodeId, ct);
     }
 
     private async Task ApplyPassesAsync(
@@ -344,10 +410,16 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             return ApplyOutcome.Skipped;
         }
 
+        if (!Blank(item.Zone!.Name))
+        {
+            _logger.Warning("Content seed item '{SeedId}' names a global zone ('zone.name'), which no longer exists; put it in a page layout's zone instead ('zone.layout' + 'slot'). Skipping.", item.Id);
+            return ApplyOutcome.Skipped;
+        }
+
         var locator = BuildLocator(item.Zone!);
         if (locator == null)
         {
-            _logger.Warning("Content seed item '{SeedId}' has an invalid 'zone': set exactly one of 'page' or 'item' (with a 'slot'), or 'name'; skipping.", item.Id);
+            _logger.Warning("Content seed item '{SeedId}' has an invalid 'zone': set exactly one of 'page', 'layout' or 'item', with a 'slot'; skipping.", item.Id);
             return ApplyOutcome.Skipped;
         }
 
@@ -368,13 +440,6 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         var zone = await ResolveZoneAsync(item, locator, run, ct);
         if (zone == null)
             return ApplyOutcome.Skipped;
-
-        // Global-zone writes go live immediately; there is no draft to leave unpublished.
-        if (zone.PageNodeId == null && !item.Publish)
-        {
-            _logger.Warning("Content seed item '{SeedId}' is in a global zone, whose items go live on write, so 'publish: false' cannot be honoured; set \"isActive\": false to keep it hidden. Skipping.", item.Id);
-            return ApplyOutcome.Skipped;
-        }
 
         // A changed locator moves the stored item before it is saved (the save then edits the moved draft).
         // A move is only possible within one page's zone tree, so anything else is left untouched (nothing
@@ -398,7 +463,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             var storedPage = await GetZonePageAsync(stored.ContentZoneNodeId, run, ct);
             if (storedPage == null || storedPage != zone.PageNodeId)
             {
-                _logger.Warning("Content seed item '{SeedId}' names a zone on a different page (or a global zone) from where it is stored; a zone item can only move within one page. Give it a new seed id to place it there. Skipping.", item.Id);
+                _logger.Warning("Content seed item '{SeedId}' names a zone on a different page or page layout from where it is stored; a zone item can only move within one page or layout. Give it a new seed id to place it there. Skipping.", item.Id);
                 return ApplyOutcome.Skipped;
             }
 
@@ -443,8 +508,8 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             return ApplyOutcome.Applied;
         }
 
-        // A global-zone item is already live; a 'publish: false' page-zone item stays a draft until its page
-        // is next published.
+        // A 'publish: false' item (or one in a zone whose root could not be resolved) stays a draft until its page or
+        // layout is next published.
         await RecordAsync(item, source, nodeId, hash, ct);
         return ApplyOutcome.Applied;
     }
@@ -457,25 +522,31 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     }
 
     /// <summary>
-    /// Publishes the queued <c>publish: true</c> zone items of every page that is live, item by item: the page
-    /// itself is never (re)published, so an unpublished page stays unpublished and an admin's other pending
-    /// drafts on it stay pending. On a page that is not live the items are left as drafts for its next publish.
+    /// Publishes the queued <c>publish: true</c> zone items of every page or page layout that is live, item by item:
+    /// the page or layout itself is never (re)published, so an unpublished one stays unpublished and an admin's other
+    /// pending drafts on it stay pending. On one that is not live the items are left as drafts for its next publish.
     /// </summary>
     private async Task PublishZoneItemsAsync(SeedRun run, CancellationToken ct)
     {
         foreach (var (pageNodeId, items) in run.ItemsToPublish)
         {
             // Read now, not cached: a page seeded in this same run may have been published after its items applied.
-            var history = await _pageModel!.GetVersionHistoryAsync(pageNodeId, ct);
+            var layoutHistory = _layoutModel != null && LayoutHandler() is { } layoutHandler
+                ? await layoutHandler.GetVersionHistoryViewModelAsync(pageNodeId, ct)
+                : null;
+            var history = layoutHistory ?? await _pageModel!.GetVersionHistoryAsync(pageNodeId, ct);
             if (history == null || !history.Versions.Any(v => v.IsPublished))
             {
-                _logger.Information("Page {PageNodeId} is not published; its seeded zone items stay drafts until it is.", pageNodeId);
+                _logger.Information("Page or page layout {PageNodeId} is not published; its seeded zone items stay drafts until it is.", pageNodeId);
                 foreach (var queued in items)
                     await RecordAsync(queued.Item, queued.Source, queued.NodeId, queued.Hash, ct);
                 continue;
             }
 
-            var result = await _pageModel.PublishZoneItemsAsync(pageNodeId, items.Select(i => i.NodeId).ToList(), ct);
+            var itemNodeIds = items.Select(i => i.NodeId).ToList();
+            var result = layoutHistory != null
+                ? await _layoutModel!.PublishZoneItemsAsync(pageNodeId, itemNodeIds, ct)
+                : await _pageModel!.PublishZoneItemsAsync(pageNodeId, itemNodeIds, ct);
             if (result.Errors.Count > 0)
                 _logger.Warning("Publishing seeded zone items on page {PageNodeId} reported errors: {Errors}", pageNodeId, string.Join(" ", result.Errors));
 
@@ -488,36 +559,28 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     }
 
     /// <summary>
-    /// Validates a locator and returns the JSON node its owner reference is resolved in: <c>{ "owner": … }</c>
-    /// for a page or item slot, empty for a named zone. Null when the locator is invalid.
+    /// Validates a locator and returns the JSON node its owner reference is resolved in: <c>{ "owner": … }</c>.
+    /// Null when the locator is invalid (not exactly one owner, or no slot).
     /// </summary>
     private static JsonObject? BuildLocator(ContentSeedZoneLocator zone)
     {
-        var page = Blank(zone.Page) ? null : zone.Page;
-        var owner = Blank(zone.Item) ? page : zone.Item;
-        var set = (page == null ? 0 : 1) + (Blank(zone.Item) ? 0 : 1) + (Blank(zone.Name) ? 0 : 1);
-
-        if (set != 1)
+        var owners = new[] { zone.Page, zone.Layout, zone.Item }.Where(o => !Blank(o)).ToList();
+        if (owners.Count != 1 || Blank(zone.Slot))
             return null;
-        if (owner == null)
-            return [];
-        return Blank(zone.Slot) ? null : new JsonObject { [OwnerKey] = owner };
+        return new JsonObject { [OwnerKey] = owners[0] };
     }
 
     /// <summary>The raw (pre-resolution) identity of the zone a locator names, for ordering only.</summary>
     private static string ZoneKey(ContentSeedZoneLocator zone)
-        => string.Join("|", zone.Page?.Trim(), zone.Item?.Trim(), zone.Name?.Trim(), zone.Slot?.Trim());
+        => string.Join("|", zone.Page?.Trim(), zone.Layout?.Trim(), zone.Item?.Trim(), zone.Name?.Trim(), zone.Slot?.Trim());
 
     /// <summary>
     /// Resolves (creating on demand) the zone a locator names, after checking that its owner exists and is the
-    /// right kind of node. Null — with a warning logged — when the owner is not a valid page or zone item.
+    /// right kind of node. Null — with a warning logged — when the owner is not a valid page, page layout or zone item.
     /// </summary>
     private async Task<ZoneTarget?> ResolveZoneAsync(ContentSeedItem item, JsonObject locator, SeedRun run, CancellationToken ct)
     {
         var zone = item.Zone!;
-        if (!locator.ContainsKey(OwnerKey))
-            return new ZoneTarget((await _zoneService!.GetOrCreateByNameAsync(zone.Name!, ct)).Version.Node!.Id, null);
-
         if (!Guid.TryParse(locator[OwnerKey]!.GetValue<string>(), out var owner))
         {
             _logger.Warning("Content seed item '{SeedId}' has a 'zone' owner that is not a node id or @seed reference; skipping.", item.Id);
@@ -535,6 +598,19 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             var (pageZone, _) = await _zoneService!.GetOrCreateByPageSlotAsync(owner, zone.Slot!, ct);
             run.ZonePages[pageZone.Version.Node!.Id] = owner;
             return new ZoneTarget(pageZone.Version.Node!.Id, owner);
+        }
+
+        if (!Blank(zone.Layout))
+        {
+            if (!await LayoutExistsAsync(owner, run, ct))
+            {
+                _logger.Warning("Content seed item '{SeedId}' has a 'zone.layout' ({Owner}) that is not an existing page layout; skipping.", item.Id, owner);
+                return null;
+            }
+
+            var (layoutZone, _) = await _zoneService!.GetOrCreateByPageSlotAsync(owner, zone.Slot!, ct);
+            run.ZonePages[layoutZone.Version.Node!.Id] = owner;
+            return new ZoneTarget(layoutZone.Version.Node!.Id, owner);
         }
 
         var ownerItem = await _zoneService!.GetItemByNodeIdAsync(owner, ct);
@@ -558,6 +634,23 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             run.PageExists[pageNodeId] = exists = history != null && !history.Versions.Any(v => v.IsDeleted);
         }
 
+        return exists;
+    }
+
+    private IAdminCrudHandler? LayoutHandler() => _registry.GetHandler(PageLayoutModel.ContentTypeKey);
+
+    /// <summary>True when <paramref name="layoutNodeId"/> is a page layout that is not deleted (memoized per run when given one).</summary>
+    private async Task<bool> LayoutExistsAsync(Guid layoutNodeId, SeedRun? run, CancellationToken ct)
+    {
+        if (run != null && run.LayoutExists.TryGetValue(layoutNodeId, out var known))
+            return known;
+
+        var history = _layoutModel == null || LayoutHandler() is not { } handler
+            ? null
+            : await handler.GetVersionHistoryViewModelAsync(layoutNodeId, ct);
+        var exists = history != null && !history.Versions.Any(v => v.IsDeleted);
+        if (run != null)
+            run.LayoutExists[layoutNodeId] = exists;
         return exists;
     }
 

@@ -140,18 +140,6 @@ public class ContentZoneModelTests
     }
 
     [Test]
-    public async Task GetViewModelAsync_WhitespaceNullExistingAndMissing()
-    {
-        Assert.That(await _model.GetViewModelAsync(" "), Is.Null);
-
-        _service.GetZoneByNameAsync("Missing", Arg.Any<CancellationToken>()).Returns((ContentZoneDTO?)null);
-        Assert.That((await _model.GetViewModelAsync("Missing"))!.Name, Is.EqualTo("Missing"));
-
-        _service.GetZoneByNameAsync("Found", Arg.Any<CancellationToken>()).Returns(Zone(name: "Found"));
-        Assert.That(await _model.GetViewModelAsync("Found"), Is.Not.Null);
-    }
-
-    [Test]
     public async Task DeserializeProperties_AllBranches()
     {
         var zoneId = Guid.NewGuid();
@@ -266,13 +254,11 @@ public class ContentZoneModelTests
     public async Task GetOrCreateAndSlotViewModels()
     {
         var zone = Zone();
-        _service.GetOrCreateByNameAsync("G", Arg.Any<CancellationToken>()).Returns(zone);
         _service.GetOrCreateByPageSlotAsync(Arg.Any<Guid>(), "S", Arg.Any<CancellationToken>()).Returns((zone, new OwnedZone()));
         _service.GetOrCreateByItemSlotAsync(Arg.Any<Guid>(), "S", Arg.Any<CancellationToken>()).Returns((zone, new OwnedZone()));
 
         Assert.Multiple(async () =>
         {
-            Assert.That(await _model.GetOrCreateViewModelAsync("G"), Is.Not.Null);
             Assert.That(await _model.GetOrCreateViewModelByPageSlotAsync(Guid.NewGuid(), "S"), Is.Not.Null);
             Assert.That(await _model.GetOrCreateViewModelByItemSlotAsync(Guid.NewGuid(), "S"), Is.Not.Null);
         });
@@ -282,9 +268,9 @@ public class ContentZoneModelTests
     public async Task MapToViewModel_EmptyNodeId_ReturnsEmptyViewModel()
     {
         var zone = new ContentZoneDTO { Version = new ContentVersion { Node = new ContentNode { Id = Guid.Empty } } };
-        _service.GetOrCreateByNameAsync("Empty", Arg.Any<CancellationToken>()).Returns(zone);
+        _service.GetOrCreateByPageSlotAsync(Arg.Any<Guid>(), "Empty", Arg.Any<CancellationToken>()).Returns((zone, new OwnedZone()));
 
-        var vm = await _model.GetOrCreateViewModelAsync("Empty");
+        var vm = await _model.GetOrCreateViewModelByPageSlotAsync(Guid.NewGuid(), "Empty");
 
         Assert.Multiple(() =>
         {
@@ -411,11 +397,14 @@ public class ContentZoneModelTests
         var zone = Zone();
         _zoneStore.GetCurrentDraftAsync(zone.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(zone);
         _zoneStore.SaveDraftAsync(Arg.Any<ContentZoneDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
-            .Returns(new ContentWriteResult(true), new ContentWriteResult(true), new ContentWriteResult(false, "err"));
+            .Returns(new ContentWriteResult(true), new ContentWriteResult(false, "err"));
 
         Assert.Multiple(async () =>
         {
-            Assert.That((await _model.SaveUpsertAsync(new ContentZoneUpsertViewModel { NodeId = null, Name = "N", Title = "T" })).Success, Is.True);
+            // A zone is created by what renders it (a page, page layout or container widget), never here.
+            var create = await _model.SaveUpsertAsync(new ContentZoneUpsertViewModel { NodeId = null, Name = "N", Title = "T" });
+            Assert.That(create.Success, Is.False);
+            Assert.That(create.ErrorMessage, Is.EqualTo(ContentZoneModel.CreateRefusedMessage));
             Assert.That((await _model.SaveUpsertAsync(new ContentZoneUpsertViewModel { NodeId = zone.Version.Node.Id, Name = "N", Title = "T" })).Success, Is.True);
             Assert.That((await _model.SaveUpsertAsync(new ContentZoneUpsertViewModel { NodeId = zone.Version.Node.Id, Name = "N", Title = "T" })).Success, Is.False);
         });

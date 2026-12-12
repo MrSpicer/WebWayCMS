@@ -4,7 +4,7 @@
 @{
     var when = Model.Entry.CreatedUtc.ToString("yyyy-MM-dd HH:mm");
     ViewData["Title"] = $"Preview {when} UTC: {Model.PageTitle}";
-    var crumb = (Model.PageNodeId, Model.PageTitle, "Preview " + when, (Guid?)Model.Entry.Id);
+    var crumb = (Model.PageNodeId, Model.PageTitle, "Preview " + when, (Guid?)Model.Entry.Id, Model.IsLayout);
 }
 
 <partial name="_Breadcrumb" model="crumb" />

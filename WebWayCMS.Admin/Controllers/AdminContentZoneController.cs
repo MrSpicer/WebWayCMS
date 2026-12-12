@@ -4,7 +4,10 @@ using Microsoft.AspNetCore.Mvc;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Models.ContentZone;
+using WebWayCMS.Models.PageLayout;
+using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Controllers.Admin;
 
@@ -16,17 +19,26 @@ public class AdminContentZoneController : Controller
     private readonly IWidgetRegistry _registry;
     private readonly IContentStore<PageDTO> _pageStore;
     private readonly IPageHistoryService _pageHistory;
+    private readonly IContentStore<PageLayoutDTO> _layoutStore;
+    private readonly ISiteService _sites;
+    private readonly ISiteContext _siteContext;
 
     public AdminContentZoneController(
         IContentZoneModel model,
         IWidgetRegistry registry,
         IContentStore<PageDTO> pageStore,
-        IPageHistoryService pageHistory)
+        IPageHistoryService pageHistory,
+        IContentStore<PageLayoutDTO> layoutStore,
+        ISiteService sites,
+        ISiteContext siteContext)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
         _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
+        _layoutStore = layoutStore ?? throw new ArgumentNullException(nameof(layoutStore));
+        _sites = sites ?? throw new ArgumentNullException(nameof(sites));
+        _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
     }
 
     /// <summary>
@@ -56,26 +68,53 @@ public class AdminContentZoneController : Controller
         var page = await _pageStore.GetCurrentDraftAsync(pageNodeId, ct);
         if (page == null) return NotFound();
 
+        var versions = await _pageStore.GetAllVersionsAsync(pageNodeId, ct);
+        var layoutNodeId = page.Version.TargetOf(ContentRelationRegistry.ConfigPrefix + nameof(PageConfiguration.PageLayoutNodeId))
+            ?? await SiteDefaultLayoutAsync(ct);
+        return await RootEditorAsync(pageNodeId, page.Version.Title, "pages",
+            versions.Any(v => v.Version.State == ContentVersionState.Published), layoutNodeId, ct);
+    }
+
+    /// <summary>
+    /// The page layout zone editor: the zones of the layout's layout file (<c>layout: true</c> zones), drafts until
+    /// the layout is published. Same screen as the page zone editor.
+    /// </summary>
+    [HttpGet("layout/{layoutNodeId:guid}")]
+    public async Task<IActionResult> LayoutZones(Guid layoutNodeId, CancellationToken ct)
+    {
+        var layout = await _layoutStore.GetCurrentDraftAsync(layoutNodeId, ct);
+        if (layout == null) return NotFound();
+
+        var versions = await _layoutStore.GetAllVersionsAsync(layoutNodeId, ct);
+        return await RootEditorAsync(layoutNodeId, layout.Version.Title, PageLayoutModel.ContentTypeKey,
+            versions.Any(v => v.Version.State == ContentVersionState.Published), null, ct);
+    }
+
+    private async Task<IActionResult> RootEditorAsync(
+        Guid rootNodeId, string title, string contentType, bool isPublished, Guid? layoutNodeId, CancellationToken ct)
+    {
         PreviewConstants.MarkDraftRequest(HttpContext);
 
-        var versions = await _pageStore.GetAllVersionsAsync(pageNodeId, ct);
-        var isPublished = versions.Any(v => v.Version.State == ContentVersionState.Published);
-        var pending = (await _pageHistory.GetPagesWithUnpublishedChangesAsync([pageNodeId], ct)).Contains(pageNodeId);
-
+        var pending = (await _pageHistory.GetPagesWithUnpublishedChangesAsync([rootNodeId], ct)).Contains(rootNodeId);
         var vm = new PageZonesEditViewModel
         {
-            PageNodeId = pageNodeId,
-            PageTitle = page.Version.Title,
+            PageNodeId = rootNodeId,
+            PageTitle = title,
+            ContentType = contentType,
+            LayoutNodeId = layoutNodeId,
             IsPublished = isPublished,
             HasPendingChanges = pending,
-            // Discard returns the page to what is live, so it is offered only for a live page with changes.
+            // Discard returns the root to what is live, so it is offered only for a live one with changes.
             HasPendingZoneChanges = isPublished && pending,
-            Slots = await _model.GetPageZoneSlotsAsync(pageNodeId, ct),
-            UnplacedCandidates = await _model.GetUnplacedCandidatesAsync(pageNodeId, ct)
+            Slots = await _model.GetPageZoneSlotsAsync(rootNodeId, ct),
+            UnplacedCandidates = await _model.GetUnplacedCandidatesAsync(rootNodeId, ct)
         };
 
         return View("~/Views/AdminContentZone/PageZonesEdit.cshtml", vm);
     }
+
+    private async Task<Guid?> SiteDefaultLayoutAsync(CancellationToken ct)
+        => _siteContext.SiteId is { } siteId ? (await _sites.GetAsync(siteId, ct))?.DefaultPageLayoutNodeId : null;
 
     /// <summary>
     /// Returns the page and its zones to what is live, as new drafts recorded in page history (so the
@@ -90,5 +129,17 @@ public class AdminContentZoneController : Controller
             TempData.FlashError(errorMessage);
 
         return RedirectToAction(nameof(PageZones), new { pageNodeId });
+    }
+
+    /// <summary>Returns the page layout and its zones to what is live (recorded in page history, so it can be undone).</summary>
+    [HttpPost("layout/{layoutNodeId:guid}/discard")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DiscardLayoutZones(Guid layoutNodeId, CancellationToken ct)
+    {
+        var (success, errorMessage) = await _pageHistory.DiscardUnpublishedChangesAsync(layoutNodeId, ct);
+        if (!success)
+            TempData.FlashError(errorMessage);
+
+        return RedirectToAction(nameof(LayoutZones), new { layoutNodeId });
     }
 }

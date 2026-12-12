@@ -62,6 +62,29 @@ public sealed class SiteService : ISiteService
         return site.Id;
     }
 
+    public async Task<bool> SetDefaultPageLayoutAsync(Guid siteId, Guid? pageLayoutNodeId, CancellationToken ct = default)
+    {
+        var site = await _context.Set<SiteDTO>().FirstOrDefaultAsync(s => s.Id == siteId, ct);
+        if (site == null)
+            return false;
+
+        if (site.DefaultPageLayoutNodeId != pageLayoutNodeId)
+        {
+            site.DefaultPageLayoutNodeId = pageLayoutNodeId;
+            await _context.SaveChangesAsync(ct);
+            _logger.Information("Site {SiteId}'s default page layout is now {PageLayoutNodeId}.", siteId, pageLayoutNodeId);
+        }
+
+        return true;
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetSitesUsingDefaultPageLayoutAsync(Guid pageLayoutNodeId, CancellationToken ct = default)
+        => await _context.Set<SiteDTO>()
+            .AsNoTracking()
+            .Where(s => s.DefaultPageLayoutNodeId == pageLayoutNodeId)
+            .Select(s => s.Id)
+            .ToListAsync(ct);
+
     private async Task<SiteDTO> CreateDefaultSiteAsync(SiteDefinition? declaration, CancellationToken ct)
     {
         // A declared site that already exists but is not the default (another site was made default, then
@@ -171,5 +194,6 @@ public sealed class SiteService : ISiteService
 
     private static SiteInfo ToInfo(SiteDTO site)
         => new(site.Id, site.Name, site.IsDefault,
-               site.Hostnames.OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal).Select(h => h.Hostname).ToList());
+               site.Hostnames.OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal).Select(h => h.Hostname).ToList(),
+               site.DefaultPageLayoutNodeId);
 }

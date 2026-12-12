@@ -12,10 +12,11 @@ namespace WebWayCMS.Data.Services;
 /// <see cref="ZoneRelations.Zone"/> relation (with its ordinal), and an owned zone's version names its
 /// owner and slot through <see cref="ZoneRelations.Owner"/>; an owned zone's node id is deterministic
 /// (<see cref="ZoneNodeIds"/>), so concurrent first renders can't create it twice.
-/// Zone and item versioning is delegated to the generic <see cref="IContentStore{T}"/>. Items in a
-/// zone that belongs to a page (directly or through nested zones) are written as drafts and go live
-/// only when the page is published (<see cref="PublishPageZonesAsync"/>); items in global/name-based
-/// zones have no page to publish them, so they auto-publish on write.
+/// Zone and item versioning is delegated to the generic <see cref="IContentStore{T}"/>. Every zone belongs to a
+/// root — a page or a page layout (any owner that is not a zone item; the "page" in the member names) — directly or
+/// through nested zones. Items are written as drafts and go live only when their root is published
+/// (<see cref="PublishPageZonesAsync"/>). A zone with no owner (a global zone of an older release) can't take new
+/// widgets.
 /// </summary>
 public sealed class ContentZoneService : IContentZoneService
 {
@@ -82,25 +83,11 @@ public sealed class ContentZoneService : IContentZoneService
     public Task<ContentZoneDTO?> GetZoneByNodeAsync(Guid zoneNodeId, CancellationToken ct = default)
         => _zoneStore.GetAsync(zoneNodeId, ct);
 
-    public Task<ContentZoneDTO?> GetZoneByNameAsync(string name, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            return Task.FromResult<ContentZoneDTO?>(null);
-
-        return PublishedCachedAsync(
-            $"zone:{name}",
-            async token => await _context.Set<ContentZoneDTO>()
-                .AsNoTracking()
-                .AtReadContext(_readContext)
-                .FirstOrDefaultAsync(z => z.Name == name, token),
-            ct);
-    }
-
     /// <summary>
     /// The one read-through for the zone reads: Published mode with a cache runs the load under
     /// <see cref="IContentReadCache"/>; anything else runs the load directly — including any read while a
-    /// transaction is open (<see cref="CmsDbContext.HasOpenTransaction"/>): e.g. the global-zone create's
-    /// in-transaction re-read must see a concurrent creator's commit, not the null cached a moment earlier.
+    /// transaction is open (<see cref="CmsDbContext.HasOpenTransaction"/>): an in-transaction read may see
+    /// uncommitted writes, and must see its own.
     /// </summary>
     private Task<TValue> PublishedCachedAsync<TValue>(
         string suffix, Func<CancellationToken, ValueTask<TValue>> load, CancellationToken ct)
@@ -124,20 +111,6 @@ public sealed class ContentZoneService : IContentZoneService
     public async Task<(ContentZoneDTO Zone, OwnedZone Owner)> GetOrCreateByItemSlotAsync(Guid parentItemNodeId, string slotName, CancellationToken ct = default)
         => await GetOrCreateOwnedZoneAsync(await GetByItemSlotAsync(parentItemNodeId, slotName, ct), parentItemNodeId, slotName, ownerIsPage: false, ct);
 
-    public async Task<ContentZoneDTO> GetOrCreateByNameAsync(string name, CancellationToken ct = default)
-    {
-        var zone = await GetZoneByNameIncludingDraftsAsync(name, ct);
-        if (zone != null)
-            return zone;
-
-        // Re-read inside the transaction: a concurrent first use may have created it meanwhile.
-        await _transaction.RunAsync(async token =>
-        {
-            zone = await GetZoneByNameIncludingDraftsAsync(name, token) ?? await CreatePublishedZoneAsync(name, token);
-            return true;
-        }, ct);
-        return zone!;
-    }
 
     public async Task<List<OwnedZone>> GetOwnedZonesForPageAsync(Guid pageNodeId, CancellationToken ct = default)
         => await _tree.ZoneOwners()
@@ -281,13 +254,23 @@ public sealed class ContentZoneService : IContentZoneService
         var ids = nodeIds.ToList();
         if (ids.Count == 0) return [];
 
-        // A zone has at most one owner; global zones have none.
+        // A zone has at most one owner; an ownerless (old global) zone has none.
         return (await _tree.ZoneOwners()
                 .Where(a => ids.Contains(a.ZoneNodeId))
                 .Select(a => a.ZoneNodeId)
                 .ToListAsync(ct))
             .GroupBy(id => id)
             .ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    public async Task<int> CountOwnerlessZonesAsync(CancellationToken ct = default)
+    {
+        var owned = _tree.ZoneOwners().Select(a => a.ZoneNodeId);
+        return await _context.Set<ContentZoneDTO>()
+            .AsNoTracking()
+            .CurrentDrafts()
+            .Where(z => !owned.Contains(z.Version.NodeId))
+            .CountAsync(ct);
     }
 
     // ─── parent resolution ────────────────────────────────────────────────────
@@ -298,8 +281,8 @@ public sealed class ContentZoneService : IContentZoneService
     // ─── page history ─────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Records the change as a Draft entry in the history of every page whose tree holds the zone (none
-    /// for a global zone). Called once per public write, after it committed.
+    /// Records the change as a Draft entry in the history of the root (page or page layout) whose tree holds the
+    /// zone. Called once per write, after it committed.
     /// </summary>
     private async Task RecordAsync(Guid zoneNodeId, string note, CancellationToken ct)
     {
@@ -336,6 +319,10 @@ public sealed class ContentZoneService : IContentZoneService
         var zone = await _zoneStore.GetCurrentDraftAsync(zoneNodeId, ct)
             ?? throw new InvalidOperationException($"Content zone with ID {zoneNodeId} not found.");
 
+        // Widgets go live with their page or page layout; a zone with neither has nothing to publish them.
+        if (!await IsPageOwnedZoneAsync(zoneNodeId, ct))
+            throw new InvalidOperationException(IContentZoneService.OwnerlessZoneMessage);
+
         // New items always carry a metadata document, so the column never holds null on a write.
         if (string.IsNullOrWhiteSpace(item.MetadataJson))
             item.MetadataJson = "{}";
@@ -358,13 +345,6 @@ public sealed class ContentZoneService : IContentZoneService
                 var save = await _itemStore.SaveDraftAsync(item, null, ct);
                 if (!save.Success)
                     return (false, save.ErrorMessage ?? "Failed to add content zone item.");
-
-                if (!await IsPageOwnedZoneAsync(zoneNodeId, ct))
-                {
-                    var published = await _itemStore.PublishAsync(save.NodeId, ct);
-                    if (!published.Success)
-                        return (false, published.ErrorMessage ?? "Failed to add content zone item.");
-                }
             }
             return (true, null);
         }, ct);
@@ -458,7 +438,6 @@ public sealed class ContentZoneService : IContentZoneService
         var updated = MergeUpdate(existing, item);
 
         var note = DescribeUpdate(existing, updated);
-        var publish = !await IsPageOwnedZoneAsync(existing.ContentZoneNodeId, ct);
 
         using var _ = _changeSetScope.Begin(ChangeSetKind.Save, nodeId, null);
         if (remap == null)
@@ -467,9 +446,6 @@ public sealed class ContentZoneService : IContentZoneService
             {
                 var save = await _itemStore.SaveDraftAsync(updated, expectedVersionNumber, ct);
                 if (!save.Success)
-                    return false;
-
-                if (publish && !(await _itemStore.PublishAsync(nodeId, ct)).Success)
                     return false;
             }
 
@@ -489,16 +465,9 @@ public sealed class ContentZoneService : IContentZoneService
             if (!save.Success)
                 return (false, save.ErrorMessage);
 
-            if (publish)
-            {
-                var published = await _itemStore.PublishAsync(nodeId, ct);
-                if (!published.Success)
-                    return (false, published.ErrorMessage);
-            }
-
             var moves = await PrepareMovesAsync(nodeId, remap, ct);
             moved = moves.Count > 0;
-            return await ApplyMovesAsync(moves, publish, ct);
+            return await ApplyMovesAsync(moves, ct);
         }, ct);
         if (!result.Success)
             return false;
@@ -551,14 +520,14 @@ public sealed class ContentZoneService : IContentZoneService
             .ToListAsync(ct);
 
     /// <summary>Writes each target zone's new order; moved items are noted as such, renumbered ones as siblings.</summary>
-    private async Task<(bool Success, string? ErrorMessage)> ApplyMovesAsync(List<SlotMoveGroup> groups, bool publish, CancellationToken ct)
+    private async Task<(bool Success, string? ErrorMessage)> ApplyMovesAsync(List<SlotMoveGroup> groups, CancellationToken ct)
     {
         await LockZonesAsync(groups.Select(g => g.ZoneNodeId), ct);
         foreach (var group in groups)
         {
             var notes = new OrderNotes(_ => SiblingNote,
                 NoteFor: (item, _) => group.Moved.Contains(item.Version.NodeId) ? $"Moved to {group.ToSlot} (layout changed)" : SiblingNote);
-            var result = await SaveZoneOrderAsync(group.ZoneNodeId, group.Order, publish, notes, ct);
+            var result = await SaveZoneOrderAsync(group.ZoneNodeId, group.Order, notes, ct);
             if (!result.Success)
                 return result;
         }
@@ -569,8 +538,7 @@ public sealed class ContentZoneService : IContentZoneService
     public async Task<bool> RemoveItemAsync(Guid itemNodeId, CancellationToken ct = default)
     {
         // Removal is never a delete: the item gets an inactive version, so its history stays and a restore
-        // or a page revert can bring it back. A page's item stays live until the page is published; a
-        // global zone's item goes now (global writes publish).
+        // or a revert can bring it back. The item stays live until its page or page layout is published.
         var current = await _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
         if (current == null)
             return false;
@@ -584,10 +552,6 @@ public sealed class ContentZoneService : IContentZoneService
             // instead of being overwritten by the inactive copy.
             var save = await _itemStore.SaveDraftAsync(current with { IsActive = false }, current.Version.VersionNumber, ct);
             if (!save.Success)
-                return false;
-
-            if (!await IsPageOwnedZoneAsync(current.ContentZoneNodeId, ct)
-                && !(await _itemStore.PublishAsync(itemNodeId, ct)).Success)
                 return false;
         }
 
@@ -621,15 +585,13 @@ public sealed class ContentZoneService : IContentZoneService
         // Only a repeated id is left over; its second save is stale, so such a request fails as a whole.
         order.AddRange(queue);
 
-        var publish = !await IsPageOwnedZoneAsync(zoneNodeId, ct);
-
         using var _ = _changeSetScope.Begin(ChangeSetKind.Save, zoneNodeId, null);
 
         // Each save is version-checked, so a concurrent edit can still fail the loop partway: the
         // transaction keeps that from leaving half-rewritten (duplicate) ordinals behind. Only items whose
         // position changes get a new version.
         var result = await RunAtomicallyAsync(
-            () => SaveZoneOrderAsync(zoneNodeId, order, publish, ReorderNotes, ct), ct);
+            () => SaveZoneOrderAsync(zoneNodeId, order, ReorderNotes, ct), ct);
         if (!result.Success)
             return false;
 
@@ -656,8 +618,8 @@ public sealed class ContentZoneService : IContentZoneService
         var (targetPageNodeId, targetOwners) = await _tree.WalkUpAsync(targetZoneNodeId, ct);
         if (sourceZoneNodeId != targetZoneNodeId)
         {
-            // Moving between zones is only meaningful inside one page's draft: global zones auto-publish
-            // and another page publishes on its own schedule, so neither can hold a page's pending move.
+            // Moving between zones is only meaningful inside one root's draft: another page or layout
+            // publishes on its own schedule, so it can't hold this one's pending move.
             var sourcePageNodeId = await GetParentPageNodeForZoneAsync(sourceZoneNodeId, ct);
             if (!targetPageNodeId.HasValue || sourcePageNodeId != targetPageNodeId)
                 return (false, "Widgets can only be moved between zones of the same page.");
@@ -691,7 +653,7 @@ public sealed class ContentZoneService : IContentZoneService
         // Both zones' renumbering commits together or not at all, so a stale sibling in the source
         // zone can never leave the widget moved while the API reports the move as failed.
         var result = await RunAtomicallyAsync(
-            () => SavePlacementAsync(targetZoneNodeId, sourceZoneNodeId, siblings, publishTarget: !targetPageNodeId.HasValue, notes, ct), ct);
+            () => SavePlacementAsync(targetZoneNodeId, sourceZoneNodeId, siblings, notes, ct), ct);
         if (result.Success)
             await RecordAsync(targetZoneNodeId, crossZone
                 ? $"Moved {item.ComponentName} to {targetName}"
@@ -726,7 +688,7 @@ public sealed class ContentZoneService : IContentZoneService
             return (false, ContentStore<ContentZoneItemDTO>.StaleVersionMessage);
 
         // The version goes back where it was. That zone must still exist and, for a page's widget, still
-        // be in the same page's tree (and not inside the widget itself); a global widget never changes zone.
+        // be in the same page's (or layout's) tree, and not inside the widget itself.
         var targetZoneNodeId = historical.ContentZoneNodeId;
         var sourceZoneNodeId = current.ContentZoneNodeId;
         if (await _zoneStore.GetCurrentDraftAsync(targetZoneNodeId, ct) == null)
@@ -758,23 +720,21 @@ public sealed class ContentZoneService : IContentZoneService
         var notes = new OrderNotes(_ => SiblingNote, itemNodeId, _ => $"Restored from version {versionNumber}", AlwaysSavePrimary: true,
             FailureMessage: "Failed to restore the widget.");
 
-        var publish = !targetPageNodeId.HasValue;
-
         using var _ = _changeSetScope.Begin(ChangeSetKind.Restore, itemNodeId, null);
 
         // The content, the placement and the renumbering of both zones commit together — with the restored
         // view's zones and the moves of a restored container's content into them (created only once the
-        // placement saved). A global zone's order save publishes what it writes, the restored item included.
+        // placement saved).
         var moved = false;
         var result = await RunAtomicallyAsync(async () =>
         {
-            var placed = await SavePlacementAsync(targetZoneNodeId, sourceZoneNodeId, siblings, publish, notes, ct);
+            var placed = await SavePlacementAsync(targetZoneNodeId, sourceZoneNodeId, siblings, notes, ct);
             if (!placed.Success || remap == null)
                 return placed;
 
             var moves = await PrepareMovesAsync(itemNodeId, remap, ct);
             moved = moves.Count > 0;
-            return await ApplyMovesAsync(moves, publish, ct);
+            return await ApplyMovesAsync(moves, ct);
         }, ct);
         if (result.Success)
         {
@@ -805,25 +765,24 @@ public sealed class ContentZoneService : IContentZoneService
     /// <see cref="RunAtomicallyAsync"/> so both zones are written together or not at all.
     /// </summary>
     private async Task<(bool Success, string? ErrorMessage)> SavePlacementAsync(
-        Guid targetZoneNodeId, Guid sourceZoneNodeId, List<ContentZoneItemDTO> targetOrder, bool publishTarget,
+        Guid targetZoneNodeId, Guid sourceZoneNodeId, List<ContentZoneItemDTO> targetOrder,
         OrderNotes notes, CancellationToken ct)
     {
         // Both zones up front, in lock order, before either is written.
         await LockZonesAsync([targetZoneNodeId, sourceZoneNodeId], ct);
 
-        var target = await SaveZoneOrderAsync(targetZoneNodeId, targetOrder, publishTarget, notes, ct);
+        var target = await SaveZoneOrderAsync(targetZoneNodeId, targetOrder, notes, ct);
         if (!target.Success)
             return target;
 
         // A cross-zone placement leaves an ordinal gap in the source zone: renumber what remains. The
         // placed item's draft already sits in the target zone, so the query finds only what stayed
-        // behind. Both zones belong to the same page (validated by the callers), so there is nothing to
-        // publish here.
+        // behind. Both zones belong to the same root (validated by the callers).
         if (sourceZoneNodeId == targetZoneNodeId)
             return target;
 
         var remaining = await ZoneOrderAsync(sourceZoneNodeId, ct);
-        return await SaveZoneOrderAsync(sourceZoneNodeId, remaining, publish: false, SiblingNotes, ct);
+        return await SaveZoneOrderAsync(sourceZoneNodeId, remaining, SiblingNotes, ct);
     }
 
     /// <summary>
@@ -849,7 +808,7 @@ public sealed class ContentZoneService : IContentZoneService
     /// here: the caller owns the change-set scope and runs this inside <see cref="RunAtomicallyAsync"/>.
     /// </summary>
     private async Task<(bool Success, string? ErrorMessage)> SaveZoneOrderAsync(
-        Guid zoneNodeId, List<ContentZoneItemDTO> itemsInOrder, bool publish, OrderNotes notes, CancellationToken ct)
+        Guid zoneNodeId, List<ContentZoneItemDTO> itemsInOrder, OrderNotes notes, CancellationToken ct)
     {
         await LockZonesAsync([zoneNodeId], ct);
 
@@ -890,15 +849,6 @@ public sealed class ContentZoneService : IContentZoneService
                 return (false, save.ErrorMessage == ContentStore<ContentZoneItemDTO>.StaleVersionMessage
                     ? save.ErrorMessage
                     : notes.FailureMessage);
-
-            if (publish)
-            {
-                var published = await _itemStore.PublishAsync(current.Version.NodeId, ct);
-                if (!published.Success)
-                    return (false, published.ErrorMessage == ContentStore<ContentZoneItemDTO>.StaleVersionMessage
-                        ? published.ErrorMessage
-                        : notes.FailureMessage);
-            }
         }
 
         return (true, null);
@@ -1146,31 +1096,6 @@ public sealed class ContentZoneService : IContentZoneService
     private async Task<ContentZoneDTO?> ResolveZoneAsync(Guid zoneNodeId, CancellationToken ct)
         => await _zoneStore.GetAsync(zoneNodeId, ct)
         ?? await _zoneStore.GetCurrentDraftAsync(zoneNodeId, ct);
-
-    private async Task<ContentZoneDTO?> GetZoneByNameIncludingDraftsAsync(string name, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            return null;
-
-        var published = await GetZoneByNameAsync(name, ct);
-        if (published != null)
-            return published;
-
-        var drafts = await _zoneStore.GetAllCurrentDraftsAsync(ct) ?? [];
-        return drafts.FirstOrDefault(z => z.Name == name);
-    }
-
-    private async Task<ContentZoneDTO> CreatePublishedZoneAsync(string name, CancellationToken ct)
-    {
-        var zone = NewZone(name);
-        var save = await _zoneStore.SaveDraftAsync(zone, null, ct);
-        if (!save.Success)
-            throw new InvalidOperationException(save.ErrorMessage ?? "Failed to create content zone.");
-        var published = await _zoneStore.PublishAsync(save.NodeId, ct);
-        if (!published.Success)
-            throw new InvalidOperationException(published.ErrorMessage ?? "Failed to publish content zone.");
-        return zone;
-    }
 
     private static ContentZoneDTO NewZone(string name)
         => new()

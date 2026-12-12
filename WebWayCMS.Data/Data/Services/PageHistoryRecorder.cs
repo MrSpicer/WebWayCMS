@@ -25,8 +25,7 @@ public sealed class PageHistoryRecorder : IPageHistoryRecorder
 
     public async Task<PageSetSnapshot?> RecordDraftAsync(Guid pageNodeId, string note, CancellationToken ct = default)
     {
-        var page = await _tree.Pages()
-            .FirstOrDefaultAsync(p => p.Version.NodeId == pageNodeId && p.Version.IsCurrentDraft, ct);
+        var page = await _tree.GetRootCurrentDraftAsync(pageNodeId, ct);
         if (page == null)
             return null;
 
@@ -35,8 +34,7 @@ public sealed class PageHistoryRecorder : IPageHistoryRecorder
 
     public async Task<PageSetSnapshot?> RecordPublishedAsync(Guid pageNodeId, string note, CancellationToken ct = default)
     {
-        var page = await _tree.Pages()
-            .FirstOrDefaultAsync(p => p.Version.NodeId == pageNodeId && p.Version.State == ContentVersionState.Published, ct);
+        var page = await _tree.GetRootPublishedAsync(pageNodeId, ct);
         if (page == null)
             return null;
 
@@ -44,7 +42,7 @@ public sealed class PageHistoryRecorder : IPageHistoryRecorder
     }
 
     private async Task<PageSetSnapshot?> RecordAsync(
-        PageDTO page, List<ContentZoneItemDTO> items, PageSetSnapshotKind kind, string note, CancellationToken ct)
+        IVersionedContent page, List<ContentZoneItemDTO> items, PageSetSnapshotKind kind, string note, CancellationToken ct)
     {
         var pageNodeId = page.Version.NodeId;
         var hash = PageSetEquality.ContentHash(page, items);

@@ -51,4 +51,11 @@ public interface IViewDiscoveryService
     /// Returns an empty list if no views are found or the directory doesn't exist.
     /// </returns>
     IReadOnlyList<string> GetControllerViews(string controllerName);
+
+    /// <summary>
+    /// The MVC layout files a page layout can name: every <c>/Views/Shared/_Layout*.cshtml</c> (e.g. <c>_Layout</c>,
+    /// <c>_LayoutAdmin</c>) in a compiled application part or under the content root, as names without the
+    /// extension (real casing), ordered by name. A host file shadows a package file of the same name.
+    /// </summary>
+    IReadOnlyList<string> GetLayouts();
 }

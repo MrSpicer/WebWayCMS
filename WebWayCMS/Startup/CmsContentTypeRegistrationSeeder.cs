@@ -21,7 +21,8 @@ internal static class CmsContentTypeRegistrationSeeder
     /// One registration per content type in <see cref="IContentTypeRegistry"/> (the DI descriptors, so host types
     /// registered through the builder are included; no assembly scan). The CLR type name is code-owned; the names
     /// start from the descriptor, else the type's admin handler (admin mode), else the CLR type. Runs in both
-    /// modes, since they share the database. Afterwards, content nodes whose key nothing registers are reported.
+    /// modes, since they share the database. Afterwards, content nodes whose key nothing registers are reported, and so
+    /// are content zones that belong to nothing (the old name-based global zones: kept, but never rendered).
     /// </summary>
     internal static WebApplication EnsureContentTypeRegistrationsSeeded(this WebApplication app, bool throwOnError = false)
         => app.EnsureRegistrationsSynced(
@@ -35,7 +36,16 @@ internal static class CmsContentTypeRegistrationSeeder
             (services, _) => Declared(
                 services.GetRequiredService<IContentTypeRegistry>(),
                 services.GetService<IAdminHandlerRegistry>()),
-            WarnUnregisteredNodeKeys);
+            WarnOrphanedContent);
+
+    private static void WarnOrphanedContent(IServiceProvider services, RegistrationSyncResult result, ILogger logger)
+    {
+        WarnUnregisteredNodeKeys(services, result, logger);
+
+        var ownerless = services.GetRequiredService<IContentZoneService>().CountOwnerlessZonesAsync().GetAwaiter().GetResult();
+        if (ownerless > 0)
+            logger.Warning("{Count} content zone(s) belong to no page, page layout or widget (global zones, which no longer exist): they are kept but never rendered. Move their content into a page layout's zones (Page Layouts → Edit zones).", ownerless);
+    }
 
     private static IEnumerable<RegistrationSyncItem<ContentTypeRegistrationDTO>> Declared(
         IContentTypeRegistry contentTypes, IAdminHandlerRegistry? handlers)

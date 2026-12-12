@@ -103,6 +103,12 @@ its draft (a route row only exists after Publish). When the path matches `/_prev
    previewed page. Set only once steps 2–4 succeed
 6. **Dispatch** — return `{ controller = page.ControllerName, action = "Index" }`
 
+When the node is not a page but a **page layout** (`IContentStore<PageLayoutDTO>.GetCurrentDraftAsync`), the request is
+marked a draft read the same way and dispatched to `PageLayoutPreviewController` (`PreviewConstants.LayoutPreviewController`,
+the layout in `Items[PreviewConstants.LayoutPreviewItemKey]`, `OwningContentType = "PageLayout"`), which renders a
+placeholder body in the layout's file so its layout zones show their drafts. A history entry whose root is a layout
+previews the same way, with the snapshot mark.
+
 `AdminContentController.Preview` gates on `SupportsPreview` and redirects to `/_preview/{nodeId}`; it
 sets no cookie. Draft reads are scoped to that one request: there is no site-wide preview mode, and a
 link clicked inside a preview leads to the published site. Any response whose request carries the draft

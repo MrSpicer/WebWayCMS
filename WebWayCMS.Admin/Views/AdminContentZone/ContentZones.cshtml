@@ -5,10 +5,10 @@
 
 @{
     ViewData["Title"] = "Content Zones";
-    var newUrl = Url.Action("Create", "AdminContent", new { contentType = "contentzones" })!;
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel("Content Zones") { NewUrl = newUrl, NewLabel = "New Zone" }' />
+@* No "New Zone": a zone is created by the page, page layout or widget that renders it. *@
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel("Content Zones")' />
 
 <div class="container is-fluid admin-page-body">
 
@@ -27,7 +27,7 @@
 
         @if (!Model.Zones.Any())
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-th-large", "No content zones defined") { Subtitle = "Create your first content zone to get started.", CreateUrl = newUrl, CreateLabel = "New Zone" }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-th-large", "No content zones yet") { Subtitle = "Zones appear when a page, page layout or widget first renders them." }' />
         }
         else
         {
@@ -41,7 +41,7 @@
                             <th scope="col" class="is-hidden-mobile">Modified</th>
                             <th scope="col" class="is-hidden-mobile">Version</th>
                             <th scope="col" class="is-hidden-mobile">Assignments</th>
-                            <th scope="col" class="is-hidden-mobile">Global</th>
+                            <th scope="col" class="is-hidden-mobile">Owner</th>
                             <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
                         </tr>
                     </thead>
@@ -63,11 +63,12 @@
                                 <td class="is-hidden-mobile">
                                     @if (Model.AssignmentCountsByNodeId.GetValueOrDefault(zone.Version.Node.Id, 0) == 0)
                                     {
-                                        <span class="tag is-success">Yes</span>
+                                        @* An ownerless zone (a global zone of an older release): nothing renders it any more. *@
+                                        <span class="tag is-warning" title="Nothing renders this zone; it can be deleted.">None</span>
                                     }
                                     else
                                     {
-                                        <span class="tag is-light">No</span>
+                                        <span class="tag is-light">Yes</span>
                                     }
                                 </td>
                                 <td>

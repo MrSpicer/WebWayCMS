@@ -15,7 +15,9 @@ public sealed class PageHistoryService : IPageHistoryService
     private readonly IPageHistoryRecorder _recorder;
     private readonly IChangeSetScope _changeSetScope;
     private readonly ICmsTransaction _transaction;
+    private readonly IContentStore<PageLayoutDTO>? _layoutStore;
 
+    /// <param name="layoutStore">The page layout store, for sets whose root is a page layout; null: pages only.</param>
     public PageHistoryService(
         CmsDbContext context,
         IContentStore<PageDTO> pageStore,
@@ -23,7 +25,8 @@ public sealed class PageHistoryService : IPageHistoryService
         PageZoneTree tree,
         IPageHistoryRecorder recorder,
         IChangeSetScope changeSetScope,
-        ICmsTransaction transaction)
+        ICmsTransaction transaction,
+        IContentStore<PageLayoutDTO>? layoutStore = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
@@ -32,6 +35,7 @@ public sealed class PageHistoryService : IPageHistoryService
         _recorder = recorder ?? throw new ArgumentNullException(nameof(recorder));
         _changeSetScope = changeSetScope ?? throw new ArgumentNullException(nameof(changeSetScope));
         _transaction = transaction ?? throw new ArgumentNullException(nameof(transaction));
+        _layoutStore = layoutStore;
     }
 
     // ─── recording ────────────────────────────────────────────────────────────
@@ -113,7 +117,8 @@ public sealed class PageHistoryService : IPageHistoryService
     {
         // The Restrict FKs guarantee every referenced version exists while the snapshot does; a null here
         // would be a broken invariant — report the state as missing rather than crash the caller.
-        var page = await _pageStore.GetVersionAsync(snapshot.PageVersionId, ct);
+        var page = await _pageStore.GetVersionAsync(snapshot.PageVersionId, ct) as IVersionedContent
+                   ?? await GetLayoutVersionAsync(snapshot.PageVersionId, ct);
         if (page == null)
             return null;
 
@@ -127,7 +132,8 @@ public sealed class PageHistoryService : IPageHistoryService
 
     public async Task<PageSetState?> GetCurrentStateAsync(Guid pageNodeId, CancellationToken ct = default)
     {
-        var page = await _pageStore.GetCurrentDraftAsync(pageNodeId, ct);
+        var page = await _pageStore.GetCurrentDraftAsync(pageNodeId, ct) as IVersionedContent
+                   ?? await GetLayoutCurrentDraftAsync(pageNodeId, ct);
         if (page == null)
             return null;
 
@@ -193,19 +199,16 @@ public sealed class PageHistoryService : IPageHistoryService
 
         var pending = await _tree.GetPagesWithPendingZoneChangesAsync(ids, ct);
 
-        var pages = await _tree.Pages()
-            .Where(p => ids.Contains(p.Version.NodeId)
-                     && (p.Version.IsCurrentDraft || p.Version.State == ContentVersionState.Published))
-            .ToListAsync(ct);
+        var pages = await _tree.GetRootDraftsAndPublishedAsync(ids, ct);
         var published = pages
             .Where(p => p.Version.State == ContentVersionState.Published)
             .ToDictionary(p => p.Version.NodeId);
 
-        // A page draft that is not live, or that differs from the live page by content, is a change. (A
-        // draft equal to the live page — left by a discard or a revert — is not.)
+        // A root draft (page or page layout) that is not live, or that differs from the live one by content, is a
+        // change. (A draft equal to the live one — left by a discard or a revert — is not.)
         foreach (var draft in pages.Where(p => p.Version.IsCurrentDraft))
         {
-            if (!published.TryGetValue(draft.Version.NodeId, out var live) || !PageSetEquality.PagesEqual(live, draft))
+            if (!published.TryGetValue(draft.Version.NodeId, out var live) || !PageSetEquality.RootsEqual(live, draft))
                 pending.Add(draft.Version.NodeId);
         }
 
@@ -253,8 +256,7 @@ public sealed class PageHistoryService : IPageHistoryService
 
     public async Task<(bool Success, string? ErrorMessage)> DiscardUnpublishedChangesAsync(Guid pageNodeId, CancellationToken ct = default)
     {
-        var live = await _tree.Pages()
-            .FirstOrDefaultAsync(p => p.Version.NodeId == pageNodeId && p.Version.State == ContentVersionState.Published, ct);
+        var live = await _tree.GetRootPublishedAsync(pageNodeId, ct);
         if (live == null)
             return (false, IPageHistoryService.NotPublishedMessage);
 
@@ -278,7 +280,7 @@ public sealed class PageHistoryService : IPageHistoryService
     /// the tree becomes an inactive draft. On success, records the result as a Draft history entry.
     /// </summary>
     private async Task<(bool Success, string? ErrorMessage)> ApplyAndRecordAsync(
-        PageSetState current, PageDTO targetPage, List<ContentZoneItemDTO> targetItems,
+        PageSetState current, IVersionedContent targetPage, List<ContentZoneItemDTO> targetItems,
         RestorableMetadata restorableMetadata, ChangeSetKind kind, string note, CancellationToken ct)
     {
         var pageNodeId = current.Page.Version.NodeId;
@@ -310,30 +312,67 @@ public sealed class PageHistoryService : IPageHistoryService
         return (true, null);
     }
 
-    private async Task<string?> ApplyPageAsync(PageDTO current, PageDTO target, CancellationToken ct)
+    /// <summary>Writes the target root's content over the current one as a new draft (nothing when they are equal).</summary>
+    private async Task<string?> ApplyPageAsync(IVersionedContent current, IVersionedContent target, CancellationToken ct)
     {
-        if (PageSetEquality.PagesEqual(current, target))
+        if (PageSetEquality.RootsEqual(current, target))
             return null;
 
+        return (current, target) switch
+        {
+            (PageDTO page, PageDTO targetPage) => await ApplyPageAsync(page, targetPage, ct),
+            (PageLayoutDTO layout, PageLayoutDTO targetLayout) => await ApplyLayoutAsync(layout, targetLayout, ct),
+            _ => "This history entry belongs to different content; nothing was reverted."
+        };
+    }
+
+    private async Task<string?> ApplyPageAsync(PageDTO current, PageDTO target, CancellationToken ct)
+    {
         var reverted = current with
         {
             ControllerName = target.ControllerName,
             ViewName = target.ViewName,
             ConfigurationJson = target.ConfigurationJson,
-            Version = current.Version with
-            {
-                Title = target.Version.Title,
-                Slug = target.Version.Slug,
-                PublishStartUtc = target.Version.PublishStartUtc,
-                PublishEndUtc = target.Version.PublishEndUtc,
-                CustomFields = target.Version.CustomFields.Select(c => c with { }).ToList()
-            }
+            Version = RevertedVersion(current.Version, target.Version)
         };
-        reverted.Version.ReplaceAllRelationsFrom(target.Version.Relations);
 
         var save = await _pageStore.SaveDraftAsync(reverted, current.Version.VersionNumber, ct);
         return save.Success ? null : save.ErrorMessage;
     }
+
+    private async Task<string?> ApplyLayoutAsync(PageLayoutDTO current, PageLayoutDTO target, CancellationToken ct)
+    {
+        var reverted = current with
+        {
+            ViewName = target.ViewName,
+            Version = RevertedVersion(current.Version, target.Version)
+        };
+
+        // A layout root was loaded through the layout store, so it is registered.
+        var save = await _layoutStore!.SaveDraftAsync(reverted, current.Version.VersionNumber, ct);
+        return save.Success ? null : save.ErrorMessage;
+    }
+
+    /// <summary>The current version carrying the target's editor-controlled shared fields and relations.</summary>
+    private static ContentVersion RevertedVersion(ContentVersion current, ContentVersion target)
+    {
+        var version = current with
+        {
+            Title = target.Title,
+            Slug = target.Slug,
+            PublishStartUtc = target.PublishStartUtc,
+            PublishEndUtc = target.PublishEndUtc,
+            CustomFields = target.CustomFields.Select(c => c with { }).ToList()
+        };
+        version.ReplaceAllRelationsFrom(target.Relations);
+        return version;
+    }
+
+    private async Task<PageLayoutDTO?> GetLayoutVersionAsync(Guid versionId, CancellationToken ct)
+        => _layoutStore == null ? null : await _layoutStore.GetVersionAsync(versionId, ct);
+
+    private async Task<PageLayoutDTO?> GetLayoutCurrentDraftAsync(Guid nodeId, CancellationToken ct)
+        => _layoutStore == null ? null : await _layoutStore.GetCurrentDraftAsync(nodeId, ct);
 
     private async Task<string?> ApplyItemsAsync(
         List<ContentZoneItemDTO> currentItems,

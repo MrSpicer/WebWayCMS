@@ -6,6 +6,7 @@ using WebWayCMS.Models.CMSRoute;
 using WebWayCMS.Models.ContentBlock;
 using WebWayCMS.Models.Image;
 using WebWayCMS.Models.Page;
+using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Models.Route;
 
 namespace WebWayCMS.Data;
@@ -58,6 +59,28 @@ public sealed class MappingProfile : Profile
             IsPublished = s.Version.State == ContentVersionState.Published,
             CreationDate = s.Version.Node.CreatedUtc,
             ModificationDate = s.Version.CreatedUtc
+        });
+
+        // Page layout mappings
+        CreateMap<PageLayoutDTO, PageLayoutUpsertViewModel>(s => new PageLayoutUpsertViewModel
+        {
+            NodeId = s.Version.Node.Id,
+            ExpectedVersionNumber = s.Version.VersionNumber,
+            Title = s.Version.Title ?? string.Empty,
+            Slug = System.Net.WebUtility.UrlDecode(s.Version.Slug) ?? string.Empty,
+            ViewName = s.ViewName ?? string.Empty,
+            PublicationDate = s.Version.PublishStartUtc,
+            PublicationEndDate = s.Version.PublishEndUtc,
+            IsHidden = s.Version.Node.IsHidden,
+            IsPublished = s.Version.State == ContentVersionState.Published,
+            CreationDate = s.Version.Node.CreatedUtc,
+            ModificationDate = s.Version.CreatedUtc
+        });
+
+        CreateMap<PageLayoutUpsertViewModel, PageLayoutDTO>(s => new PageLayoutDTO
+        {
+            ViewName = (s.ViewName ?? string.Empty).Trim(),
+            Version = NewVersion(s)
         });
 
         // Image mappings

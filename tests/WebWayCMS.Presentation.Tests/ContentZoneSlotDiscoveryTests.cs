@@ -55,10 +55,10 @@ public class ContentZoneSlotDiscoveryTests
     }
 
     [Test]
-    public async Task Discovery_IgnoresGlobalDirectBlankAndForeignZones()
+    public async Task Discovery_IgnoresLayoutDirectBlankAndForeignZones()
     {
         var recorder = Discover(_owner);
-        await _component.InvokeAsync(zoneName: "Footer", IsGlobal: true);
+        await _component.InvokeAsync(zoneName: "Footer", layout: true);
         await _component.InvokeAsync(zoneName: "Main", zoneId: Guid.NewGuid());
         await _component.InvokeAsync(zoneName: " ");
         _component.ViewComponentContext.ViewData["ContentZone:ParentItemId"] = Guid.NewGuid();

@@ -1,0 +1,32 @@
+@model WebWayCMS.Models.PageLayout.PageLayoutUpsertViewModel
+
+@{
+    var isEdit = Model?.NodeId != null && Model.NodeId != Guid.Empty;
+    ViewData["Title"] = isEdit ? "Edit Page Layout" : "New Page Layout";
+    var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
+    {
+        Fluid = false,
+        NodeId = Model?.NodeId,
+        Crumbs = [new AdminCrumb("Page Layouts", Url.Action("Index", "AdminContent", new { contentType = "pagelayouts" })!)],
+    };
+    var form = new UpsertFormModel("pagelayouts", Model!)
+    {
+        NodeId = Model?.NodeId,
+        IsPublished = Model?.IsPublished == true,
+    };
+}
+
+<partial name="_AdminPageHeader" model="header" />
+
+<div class="container admin-page-body">
+    @if (isEdit)
+    {
+        <p class="mb-3">
+            <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@Model!.NodeId" class="button is-small">
+                <span class="icon"><i class="fas fa-th-large" aria-hidden="true"></i></span>
+                <span>Edit zones</span>
+            </a>
+        </p>
+    }
+    <partial name="_UpsertForm" model="form" />
+</div>

@@ -83,12 +83,14 @@ Deactivate the registrations and remove those items before dropping the referenc
 @* Page-scoped zone — unique per page *@
 @await Component.InvokeAsync("ContentZone", new { zoneName = "Hero" })
 
-@* Global zone — shared across all pages (nav, footer, etc.) *@
-@await Component.InvokeAsync("ContentZone", new { zoneName = "Sidebar", IsGlobal = true })
+@* Layout zone — in a layout file; belongs to the page's Page Layout (footer, nav, etc.) *@
+@await Component.InvokeAsync("ContentZone", new { zoneName = "Footer", layout = true })
 ```
 
 - `zoneName` — slot name for the zone (e.g. `"Main"`, `"Sidebar"`); scoped to the current page or the containing item through the zone's `Owner` relation.
-- `IsGlobal = true` — bypasses the page context so one zone instance is shared across all pages.
+- `layout = true` — the zone belongs to the Page Layout resolved for the layout file it is in (see
+  [Page Layouts](page-system.md#page-layouts)); nothing renders when no layout uses the file. A top-level zone outside a
+  page view that is not a layout zone renders nothing: there are no global (name-based) zones.
 
 In normal (non-admin) mode the component renders nothing if the zone has no items assigned.
 
@@ -122,8 +124,8 @@ a **Preview** tab shows the draft page in an iframe.
   a zone or move the widget to any other zone of the same page, including a Layout's columns. A Layout
   takes its columns' content with it; it can't be dropped into its own columns. With the handle focused,
   ArrowUp/ArrowDown move the widget one step; Escape cancels a drag. Moves are drafts like any other edit.
-- **Global zones** (`IsGlobal = true`, e.g. a site footer) belong to no page, so their edits still go
-  live immediately. Their widgets can be reordered by dragging, but not moved to another zone.
+- **Layout zones** (`layout = true`, e.g. a site footer) are edited in the layout's own editor
+  (`/wadmin/contentzones/layout/{id}`), with the same drafts, publish, discard and history as a page.
 - A page's slots are created the first time its template renders. The editor handles a brand-new page by
   rendering the preview in the background and reloading once.
 
@@ -605,9 +607,7 @@ Route rows follow what is **live**, so when they change depends on the zone:
   passing the item's `MetadataJson`, with `isActive = false` for a published removal, which deletes the
   owner's routes). Registration sweeps the owner's existing rows first, so switching an item from Single
   to List and publishing removes its route. Saving or deleting a draft never touches the route table.
-- **Global zones** — items publish on write, so `ContentZoneApiController` (and the zone item handler, `ContentZoneItemModel`)
-  call `IRouteRegistrationService.TryRegisterWidgetRoutesAsync` on **add**, **edit** (re-registers,
-  sweeping the owner's stale routes first), and **delete / deactivate** (`isActive = false`).
+- **Layout zones** — a page layout has no URL, so widgets in its zones register no widget routes.
 
 A non-routable component simply isn't found in the collection, so `TryRegisterWidgetRoutesAsync`
 early-outs and writes no routes.
@@ -654,7 +654,8 @@ The `ContentZoneViewComponent` resolves zones by their owner and slot rather tha
 - **Page-scoped zones** look up by (page, slot). If there is none and the user is an admin, the zone is created automatically with its `Owner` relation.
 - **Nested zones** (zones rendered inside a zone item, e.g. a Layout widget's columns) look up by (item, slot) using the rendering item's node ID stored in render context (`ViewData["ContentZone:ParentItemId"]`, set by `WidgetViewComponent` from the item's configuration and by the shipped zone views). They belong to the item, so they move with it. A container widget that renders nested zones should derive from `WidgetViewComponent`; a nested zone with no owning item renders nothing.
 - **Container widgets declare nothing.** A container's views simply call `@await Component.InvokeAsync("ContentZone", new { zoneName = "Left" })` with fixed names. When an edit changes which view (or configuration) the container renders, the CMS finds the old and new views' zones by rendering both in a discovery mode (the public `view.*`/`list.*` variant; nothing is loaded or shown) and moves the content across. Keep slot names stable between views where content should stay put (e.g. `Main`), and render each zone by name (not `zoneId`/`IsGlobal`) so discovery sees it.
-- **Global zones** (`IsGlobal = true`) have no owner and use name-based lookup on `ContentZoneDTO.Name`.
+- **Layout zones** (`layout = true`) are owned by the Page Layout, like a page's top-level zones (`Owner` relation,
+  slot = zone name).
 
 The `ContentZoneDTO.Name` field now stores a human-readable slot name (e.g. `"Main"`, `"Sidebar"`) rather than an opaque path. Zone identity is determined by its owner and slot, not the name.
 

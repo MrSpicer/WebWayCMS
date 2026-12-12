@@ -73,7 +73,7 @@
 - A host `AdminCrudModel<T>` registered as `IAdminCrudHandler` is served by `AdminContentController`
   and MCP-visible for free. Two handlers sharing a `ContentType` key throw at first registry resolution.
 - **Containment is the parent–child mechanism.** A containment shows on the parent's edit screen as a **children panel**
-  (`_RelationChildren.cshtml`, rendered by `_AdminLayout` from `RelationChildrenPanelViewModel`s the Edit GET
+  (`_RelationChildren.cshtml`, rendered by `_LayoutAdmin` from `RelationChildrenPanelViewModel`s the Edit GET
   builds via `ContentRelationRegistry.GetContainmentsTargeting`; not in the modal; `ShowInParentAdmin = false`
   opts out): the children (`IAdminCrudHandler.GetRelatedChildrenAsync`), a **New** link that preselects the
   parent (`/wadmin/{child}/create?{RelationName}={parent}` — `RelationPreselect.Apply` fills any relation
@@ -225,7 +225,7 @@
   `ExtractRelations` strips the ids on write, `ApplyRelations` writes them, and `HydrateRelations` (plus
   `RelationProperties.Write(..., ConfigPrefix)`) puts them back for render, the editor form and MCP. The
   EntityPicker is multi-select for `IEnumerable<Guid>`; New/Edit open the target's form in an iframe modal
-  (`?modal=1`, `AdminModal`, the minimal `_AdminLayout` branch, `relation-modal.js`, and a `SAMEORIGIN`
+  (`?modal=1`, `AdminModal`, the minimal `_LayoutAdmin` branch, `relation-modal.js`, and a `SAMEORIGIN`
   CSP frame-ancestors exception for those responses).
 - **Read context is a mode boundary:** `IContentReadContext { Mode (Published|Draft), Culture, Segment }`.
   Rendering-only hosts register a sealed `PublishedContentReadContext` (can never serve a draft); admin hosts
@@ -288,21 +288,21 @@
   The single-zone editor (`/wadmin/contentzones/zone-edit/{id}`) marks its request too, so it renders
   (and version-checks against) current drafts like the page zone editor. `PreviewConstants` and the `AdminRole`/`EditorRole` constants live in
   `WebWayCMS.Routing` (namespace `WebWayCMS`).
-- Zone **items in a page's zones** (directly or via nested zones — `GetParentPageNodeForZoneAsync`
-  resolves to a page) are **drafts until the page is published**, whichever path wrote them (zone editor,
-  item form, MCP). **Removing an item is never a delete:** it saves an `IsActive=false` version (published at
-  once in a global zone), so its history stays and a restore or page revert brings it back (a removed
+- Zone **items in a page's (or page layout's) zones** (directly or via nested zones — `GetParentPageNodeForZoneAsync`
+  resolves to the root) are **drafts until the root is published**, whichever path wrote them (zone editor,
+  item form, MCP). **Removing an item is never a delete:** it saves an `IsActive=false` version, so its history stays and a restore or page revert brings it back (a removed
   container keeps its nested items, hidden). Reorder saves new ordinals only for items that moved; removed items keep their places in the order, so no two
   items share an ordinal. Every ordinal write (add, reorder, move, restore, remap) takes the zone's row lock
   (`SELECT … FOR UPDATE` on its version rows, fixed id order for two zones) inside its transaction and re-reads
-  the zone: a planned item changed since it was read fails as stale, an item an add committed meanwhile goes last. Items in
-  **global/name-based zones** (no page) still auto-publish on write. Zone item CRUD/reorder goes through
+  the zone: a planned item changed since it was read fails as stale, an item an add committed meanwhile goes last. There are
+  **no global (name-based) zones**: every zone has an owner; `AddItemAsync` refuses an ownerless legacy zone
+  (`IContentZoneService.OwnerlessZoneMessage`), and boot logs a warning with their count (`CountOwnerlessZonesAsync`). Zone item CRUD/reorder goes through
   `IContentZoneService` (node-keyed). Only a zone/page delete hard-deletes items.
 - **Page publish cascades:** `PageModel.PublishPageAsync` (every publish path: toolbar, Pages list, page
   form, MCP `publish_content`) publishes the page, then `IContentZoneService.PublishPageZonesAsync`
   publishes every pending item under it in the same change set, and registers each item's widget routes.
   Widget routes for page-zone items change **only** at publish (never on a draft save/delete);
-  global-zone items register on write. When the page's first route row (pattern or defaults) changed —
+  layout-zone items register none. When the page's first route row (pattern or defaults) changed —
   a slug rename, a first publish, a republish after an unpublish — publish re-derives widget routes for
   **every live tree item**, not just the pending ones (an already-live Article widget follows the rename);
   otherwise it also re-derives the live widgets inside a container it put live (a restored Layout). The rows
@@ -320,7 +320,7 @@
   tree, nested included; `Kind`, `Note`, content `StateHash`) is recorded by `IPageHistoryRecorder` after
   **every change** to the page set — a **Draft** entry (current drafts) after each page save/restore, each
   zone item add/edit/settings/remove/move/reorder/restore (`ContentZoneService` records once per write, after
-  it committed, for every page whose tree holds the zone — none for a global zone), each revert and discard
+  it committed, for every page or page layout whose tree holds the zone), each revert and discard
   — and a **Published** entry (what went live) after each publish (`PageModel.PublishPageAsync` /
   `PublishZoneItemsAsync` → `IPageHistoryService.CaptureAsync`). An entry identical by content to the latest
   (Draft: latest of either kind; Published: latest Published) is skipped; a failed write is logged and never
@@ -415,6 +415,31 @@
   `data-version`; `content-zone-edit.js`/`content-zone-drag.js` read it via `czItemVersion` and send it as
   `expectedVersionNumber` on the config save, the metadata save and the move.
  - See [docs/architecture/01-data-tier.md](docs/architecture/01-data-tier.md).
+
+## Page Layouts
+
+- **A Page Layout** (`PageLayoutDTO`, key `pagelayouts`, `PageLayoutModel`, navbar **Content** → Page Layouts) is a title
+  plus a layout file (`ViewName`, e.g. `_Layout`), picked with the `LayoutPicker` form component from
+  `IViewDiscoveryService.GetLayouts()` (`Views/Shared/_Layout*.cshtml`, host files and compiled parts). It **owns zones**
+  like a page and has the page lifecycle: zone edits are drafts until the layout is published (`PublishLayoutAsync`
+  cascades its zones), Discard, page-set history (generalized to an `IVersionedContent` root; `PageSetEquality.RootFingerprint`,
+  page hashes unchanged), preview (`/_preview/{layoutNodeId}` → `PageLayoutPreviewController`, a placeholder body in
+  the layout) and MCP (generic handler; the page-history tools take a layout id). Admin only. Its editor is
+  `/wadmin/contentzones/layout/{id}` (the page zone editor on a layout root); the page editor links **Edit layout**.
+- **Layout zones** are explicit: `@await Component.InvokeAsync("ContentZone", new { zoneName = "Footer", layout = true })`
+  in a layout file. The zone belongs to the Page Layout resolved for the executing file
+  (`IPageLayoutResolver.ResolveForFileAsync`): the request's own layout if it names this file → the site default if it
+  does → the oldest readable layout naming it. None ⇒ nothing renders. Layout-zone widgets register no widget routes.
+- **Which layout a page uses:** `PageConfiguration.PageLayoutNodeId` (`[ContentRelation("pagelayouts")]`, config relation,
+  Restrict) → else the site default (`SiteDTO.DefaultPageLayoutNodeId`, set only by the content seed's site block
+  `"defaultPageLayout": "@seed:…"`, synced every boot) → else the view's `_ViewStart` layout. An unreadable choice falls
+  back. `PageControllerBase.OnActionExecutionAsync` resolves it (`ResolvedPageLayout.ItemKey`), its `View(...)` marks the
+  request, and `CmsLayoutPageActivator` (decorates `IRazorPageActivator`) sets `Layout` on the first non-`_ViewStart`
+  page, so a view that assigns `Layout` itself wins. Views outside page controllers keep their `_ViewStart` layout.
+- The CMS seed ships **Default** (`_Layout`) and **Admin** (`_LayoutAdmin`, the admin layout's file); the seeded admin
+  pages pick Admin. `_LayoutAdmin` renders only in admin mode (its navbar injects admin services), so a public page set
+  to the Admin layout answers 500 on a rendering-only host (known issue L14, accepted). Deleting a site's default layout is refused (`SiteDefaultDeleteMessage`); a page picking it blocks
+  the delete (Restrict). Creating a `contentzones` item directly is refused (zones are created by what renders them).
 
 ## User Management
 
@@ -682,15 +707,16 @@
   the ledger, and `SeedAsync` runs a deferred-retry pass so ordering never matters. Unresolved references
   (including cycles) are not saved or hash-recorded and retry next boot.
 - **Zone items** are seeded too: an item with a `zone` locator (`{ "page": "@seed:…", "slot": "Main" }`,
-  `{ "item": "@seed:…", "slot": "Left" }` for a nested zone, or `{ "name": "SiteFooter" }`) and
+  `{ "layout": "@seed:…", "slot": "Footer" }` for a page layout's zone, or `{ "item": "@seed:…", "slot": "Left" }` for a
+  nested zone; the retired `{ "name": … }` form is skipped with a warning) and
   `contentType: "contentzoneitems"` is saved through the ordinary top-level dispatch with the locator's zone in
   its `contentZoneNodeId` field (created on demand; a `zone` locator on any other content type, the old
   `"contentzones"` form included, is skipped with a warning).
   Zone items apply after all top-level items (one shared retry loop), in file order per zone. **The page's
   own publish state is respected:** the seeder never publishes a page; on a live page only the
   `publish: true` items are published (`IPageModel.PublishZoneItemsAsync`, so admin drafts stay pending),
-  on an unpublished page they stay drafts. A `publish: false` item in a global zone is skipped (global
-  writes go live). Owners are validated (existing page / zone item); a locator moved to another page is
+  on an unpublished page they stay drafts (a layout root the same, through `IPageLayoutModel.PublishZoneItemsAsync`).
+  Owners are validated (existing page / page layout / zone item); a locator moved to another page is
   skipped with a warning. Fixtures must set `"isActive": true`.
 - Gate it with `WEBWAYCMS_SKIP_CONTENTSEED=true` or `ContentSeed:Enabled=false`.
 - See [docs/architecture/15-content-seeding.md](docs/architecture/15-content-seeding.md).
@@ -885,12 +911,12 @@
 ## CKEditor License
 
 - The admin rich-text editor is CKEditor 5, loaded from `https://cdn.ckeditor.com/ckeditor5/46.1.1/`
-  by `WebWayCMS.Admin/Views/Shared/_AdminLayout.cshtml`. The CDN stylesheet and UMD bundle are emitted
+  by `WebWayCMS.Admin/Views/Shared/_LayoutAdmin.cshtml`. The CDN stylesheet and UMD bundle are emitted
   on every admin page, so any rich-text field gets the editor. Both carry
   SRI hashes (`integrity`, `crossorigin="anonymous"`); an upgrade needs new hashes and a new
   `CspPolicyBuilder.CkEditorScriptSource`.
 - **The license key is supplied by the host**, from the `"CKEditor"` config section:
-  `CKEditor:LicenseKey`. There is no options class and no DI wiring — `_AdminLayout.cshtml` injects
+  `CKEditor:LicenseKey`. There is no options class and no DI wiring — `_LayoutAdmin.cshtml` injects
   `IConfiguration` and emits the value into a `<meta name="ckeditor-license-key">` tag, which
   `WebWayCMS.Admin/wwwroot/js/admin.js` reads client-side (falling back to
   `window.__APP_CONFIG__.ckEditorLicenseKey`). Empty or missing ⇒ no editor: the CDN build has no evaluation mode (`create()` throws
@@ -1030,7 +1056,7 @@
   (`npx sass`, Node needed); never hand-edit the CSS. The generated files stay committed (the `wwwroot` glob is evaluated
   before any target runs). Both targets run `BeforeTargets="BeforeBuild"`, ahead of the static web asset targets, so the
   build-time fingerprint/ETag/length matches the generated file; keep them there.
-  Shared client helpers live on `window.WebWayAdmin` in `wwwroot/js/admin.js` (loaded first by `_AdminLayout`):
+  Shared client helpers live on `window.WebWayAdmin` in `wwwroot/js/admin.js` (loaded first by `_LayoutAdmin`):
   `token()` (the layout's `csrf-token` meta), `request`/`fetchJson`/`fetchText` (antiforgery header, `{ json }`
   bodies, throw the server's `{ error }`), `ready`, `isEmptyGuid`, `initRichTextEditors(container)`; `admin.js` also handles every
   `form[data-confirm]`. Use them instead of a local token lookup or fetch wrapper. A view-level script that runs
@@ -1042,12 +1068,12 @@
   `AdminReturnUrl.Resolve`, `<form-fields>`, `_UpsertPublishActions` or Save, Cancel). Extra markup goes in as
   Razor templates (`ItemsBefore = @<a …>…</a>`). Flash messages use `TempData.FlashSuccess/FlashError/Flash`
   (`FlashKeys`); local return URLs use `Url.LocalOrDefault`.
-- The admin is deliberately **dense**: `_AdminLayout` sets `<html class="admin-html">` (14px base) and
+- The admin is deliberately **dense**: `_LayoutAdmin` sets `<html class="admin-html">` (14px base) and
   `admin.css` → "Density" (Presentation `Styles/admin/_density.scss`) tightens Bulma's variables under `.admin-shell`. An admin page header is one row:
   `.admin-page-header` > `.admin-page-title-row` > `.admin-page-heading` (the ancestor crumbs in a `.breadcrumb`,
   no `is-active` crumb, then `<h1 class="title is-5">`; CSS draws the separator) plus any `is-small` actions.
   The body is `<div class="container[ is-fluid] admin-page-body">`, not a `<section class="section">`.
-- `TempData["Success"]`/`TempData["Error"]` flashes are rendered once by `_AdminLayout` (above the page header,
+- `TempData["Success"]`/`TempData["Error"]` flashes are rendered once by `_LayoutAdmin` (above the page header,
   not in a modal frame) for every admin view; views must not render them again.
 - **Identity pages wear the admin shell.** `_IdentityLayout` (Presentation) loads `admin.css` (Presentation's own asset), sets `admin-html`/`admin-shell identity-shell`, and renders the one-row page header from
   `ViewData["Title"]` (plus an optional `ViewData["IdentityCrumb"]`/`IdentityCrumbUrl` crumb), so pages render only

@@ -5,6 +5,9 @@ public sealed class PageHistoryEntryViewModel
 {
     public Guid PageNodeId { get; init; }
     public string PageTitle { get; init; } = string.Empty;
+
+    /// <summary>True when the history is a page layout's (its zone editor, crumbs and labels differ).</summary>
+    public bool IsLayout { get; init; }
     public PageHistoryEntrySummary Entry { get; init; } = new();
 
     /// <summary>The page title this entry captured.</summary>

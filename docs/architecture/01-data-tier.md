@@ -170,7 +170,7 @@ Tables `PageSetSnapshots` / `PageSetSnapshotItems` (items cascade with their sna
 - **Draft** entries (`RecordDraftAsync`: the page's current draft + the active current drafts, descending
   only through active containers) after every page save/restore (`PageModel`), every zone item
   add/edit/settings/remove/move/reorder/restore (`ContentZoneService`, once per write after it committed,
-  for every page whose tree holds the zone — `PageZoneTree.GetPagesForZoneAsync`; none for a global zone),
+  for every page or page layout whose tree holds the zone — `PageZoneTree.GetPagesForZoneAsync`),
   and every revert/discard.
 - **Published** entries (`RecordPublishedAsync`, via `IPageHistoryService.CaptureAsync`: the published page
   + the active published items) after `PageModel.PublishPageAsync` and `PublishZoneItemsAsync`.
@@ -357,9 +357,9 @@ depends on the read context, so items are resolved through `IContentZoneService.
 
 ### Zone ownership (the retired `ContentZoneAssignmentDTO`)
 A page's or a container item's zone names its owner through an **`Owner` containment** on the zone's own
-version (`Qualifier` = slot); a global zone has none. `PageZoneTree.ZoneOwners()` reads the current drafts'
+version (`Qualifier` = slot); every zone has one (a legacy ownerless zone takes no new items and is counted in a boot warning). `PageZoneTree.ZoneOwners()` reads the current drafts'
 rows as `OwnedZone` records (`ZoneNodeId`, `SlotName`, `ParentPageNodeId` XOR `ParentItemNodeId`; an owner
-whose node is a `contentzoneitems` node is an item, any other — including a vanished one — a page). A nested
+whose node is a `contentzoneitems` node is an item, any other — a page, a page layout, or a vanished one — the root). A nested
 zone is owned by the zone *item* that renders it (e.g. a Layout widget), so it moves with the item. An owned
 zone's node id is `ZoneNodeIds.For(ownerNodeId, slot)` (RFC 4122 v5, the slot hashed as given), so the
 `ContentNodes` primary key enforces one zone per (owner, slot). A zone has
@@ -549,8 +549,8 @@ versioned through `IContentStore<T>`). Zone and item **reads** are read-context 
 `AddItemAsync`, `UpdateItemAsync` and `ReorderItemsAsync` save drafts without publishing, and
 `RemoveItemAsync` saves an `IsActive=false` version — never a delete, published or not, so the item's
 history stays and a restore or page revert brings it back (a removed container keeps its nested items,
-hidden). Items in global/name-based zones have no page to publish them, so they still auto-publish on write
-(a global removal is published at once). Each write sets the versions' change notes and records one page
+hidden). A page layout is a root like a page (its zones' items are drafts until it publishes); `AddItemAsync`
+refuses an ownerless zone (`OwnerlessZoneMessage`). Each write sets the versions' change notes and records one page
 history entry for every page whose tree holds the zone (see `PageSetSnapshot`). The rule lives in the service, so it applies to every caller (zone editor API,
 admin child CRUD, MCP).
 
@@ -567,13 +567,13 @@ admin child CRUD, MCP).
 | Method | Behaviour |
 |---|---|
 | `GetItemsAsync(zoneNodeId)` | The zone's active items at the read context, ordered by `Ordinal` |
-| `GetZoneByNodeAsync(nodeId)` / `GetZoneByNameAsync(name)` | Zone at the read context |
+| `GetZoneByNodeAsync(nodeId)` | Zone at the read context |
 | `GetByPageSlotAsync` / `GetOrCreateByPageSlotAsync` | The page slot's `OwnedZone` / the zone plus its owner, created (published) on its deterministic node id via `IContentStore.CreateWithNodeIdAsync`; a concurrent create loses on the primary key (`AlreadyExistsMessage`) and reads the winner's zone. Joins a caller's open transaction |
 | `GetByItemSlotAsync` / `GetOrCreateByItemSlotAsync` | The same for a nested zone, keyed by the owning item's node id + slot |
-| `GetOrCreateByNameAsync(name)` | Global zone by name |
+| `CountOwnerlessZonesAsync()` | Zones with no `Owner` relation (retired global zones), for the boot warning |
 | `GetOwnedZonesForPageAsync` / `GetAllByPageAsync` / `GetAllByParentZoneAsync` | Ownership queries (a nested zone's parent zone is the zone its owning item's current draft sits in) |
-| `GetZoneNodeIdsWithChildrenAsync` / `GetAssignmentCountsByNodeIdAsync` | Admin indicators (the count is the zone's owners: 1, or 0 for a global zone) |
-| `GetParentPageNodeForZoneAsync(zoneNodeId)` | Walks zone → owner → page, or → owning item → that item's zone …, to the owning page node (null for global, orphaned, or cyclic zones) |
+| `GetZoneNodeIdsWithChildrenAsync` / `GetAssignmentCountsByNodeIdAsync` | Admin indicators (the count is the zone's owners: 1, or 0 for a legacy ownerless zone) |
+| `GetParentPageNodeForZoneAsync(zoneNodeId)` | Walks zone → owner → page, or → owning item → that item's zone …, to the owning page node (null for ownerless, orphaned, or cyclic zones; a page layout counts as the root) |
 | `GetItemByNodeIdAsync` / `AddItemAsync` / `UpdateItemAsync` / `RemoveItemAsync` | Item CRUD (node-keyed). `UpdateItemAsync(item, expectedVersionNumber)` and the removal save reject the write with the shared stale-version message when the item changed since the caller read it; a null/whitespace `MetadataJson` never reaches the column as NULL (an omitted update keeps the stored document, a blank one stores `"{}"`). The metadata API normalizes a blank body as `{}` against the stored document, so clearing keeps a grandfathered List. |
 | `ReorderItemsAsync(zoneNodeId, itemNodeIdsInOrder)` | Validates up front that every id resolves and belongs to `zoneNodeId`, then writes new versions of the reordered items in one ChangeSet (no in-place `Ordinal` mutation). The client sends only the active items: every other current draft in the zone (removed items above all) keeps its place and the requested items fill the positions they held, so the whole zone is renumbered and no two items share an ordinal. A repeated id fails the reorder. Each save carries the version the item was read with, so a concurrent edit to a sibling fails the whole reorder instead of being silently reverted. The saves run in one DB transaction (a failure rolls back and clears the change tracker), so a missing/foreign id or a failed save returns `false` with no partial reorder. |
 | `MoveItemAsync(itemNodeId, targetZoneNodeId, position, expectedVersionNumber)` | Moves an item to a 0-based (clamped) position among the target's active items, in one ChangeSet. Removed (inactive) items in the target are renumbered in place too, so no two items share an ordinal if a removal is later discarded, and a cross-zone move renumbers the source zone's remaining items. `expectedVersionNumber` (the moved item's version as the client rendered it) rejects the move with `StaleVersionMessage` when the widget changed since the page loaded; sibling saves carry their read versions, so a concurrent edit fails the move (also `StaleVersionMessage`; the API maps it to 409). Both zones' renumbering commits in one DB transaction, so a failed source renumber never leaves the widget half-moved. A missing or inactive item returns `IContentZoneService.ItemNotFoundMessage` (the API maps it to 404). Same zone = reorder; another zone only within the same page's zone tree, never into the item's own nested zones. Returns `(Success, ErrorMessage)`. A draft until the page is published (global zones auto-publish). See [04 → Moving Items](04-content-zone-framework.md#8a-moving-items-drag-and-drop). |

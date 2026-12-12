@@ -12,7 +12,7 @@ namespace WebWayCMS.Data.Services.Caching;
 /// column change (flipping only <see cref="ContentVersion.IsCurrentDraft"/> — minting a draft on
 /// a live item — changes nothing visitors see); any
 /// <see cref="ContentNode"/> change (IsHidden/IsDeleted/IsArchived are live at once); any
-/// <see cref="CMSRouteDTO"/> change (the live projection table); and a <see cref="ContentRelation"/>
+/// <see cref="CMSRouteDTO"/> change (the live projection table); a change of a site's default page layout; and a <see cref="ContentRelation"/>
 /// added to or removed from such a version. Drafts, change sets, page-set snapshots, the seed
 /// ledger, media blobs, Identity/user rows, API tokens and form-component registrations (admin-only
 /// rendering) never bump the generation.
@@ -41,6 +41,10 @@ public static class PublicContentChangeDetector
                 case ContentNode when entry.State is EntityState.Modified or EntityState.Deleted:
                     return true;
                 case CMSRouteDTO when entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted:
+                    return true;
+                // A site's default page layout changes what every page without its own layout renders.
+                case SiteDTO when entry.State is EntityState.Modified
+                                  && entry.Property(nameof(SiteDTO.DefaultPageLayoutNodeId)).IsModified:
                     return true;
                 case ContentRelation relation
                     when entry.State is EntityState.Added or EntityState.Deleted

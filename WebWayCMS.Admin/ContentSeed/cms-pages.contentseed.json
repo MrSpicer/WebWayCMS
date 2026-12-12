@@ -1,6 +1,24 @@
 {
   "items": [
     {
+      "id": "c5ed0000-0000-4000-8000-000000000101",
+      "contentType": "pagelayouts",
+      "publish": true,
+      "fields": {
+        "title": "Default",
+        "viewName": "_Layout"
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000102",
+      "contentType": "pagelayouts",
+      "publish": true,
+      "fields": {
+        "title": "Admin",
+        "viewName": "_LayoutAdmin"
+      }
+    },
+    {
       "id": "c5ed0000-0000-4000-8000-000000000001",
       "contentType": "routes",
       "fields": {
@@ -32,7 +50,7 @@
         "slug": "wadmin",
         "controllerName": "GenericAdminPage",
         "viewName": "Index",
-        "configurationJson": "{}"
+        "configurationJson": "{\"PageLayoutNodeId\":\"@seed:c5ed0000-0000-4000-8000-000000000102\"}"
       }
     },
     {
@@ -45,7 +63,7 @@
         "parentNodeId": "@seed:c5ed0000-0000-4000-8000-000000000003",
         "controllerName": "GenericAdminPage",
         "viewName": "Index",
-        "configurationJson": "{}"
+        "configurationJson": "{\"PageLayoutNodeId\":\"@seed:c5ed0000-0000-4000-8000-000000000102\"}"
       }
     },
     {
@@ -72,7 +90,7 @@
         "parentNodeId": "@seed:c5ed0000-0000-4000-8000-000000000003",
         "controllerName": "GenericAdminPage",
         "viewName": "Index",
-        "configurationJson": "{}"
+        "configurationJson": "{\"PageLayoutNodeId\":\"@seed:c5ed0000-0000-4000-8000-000000000102\"}"
       }
     },
     {

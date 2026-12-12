@@ -141,6 +141,53 @@ public sealed class ViewDiscoveryService : IViewDiscoveryService
         return result;
     }
 
+    /// <summary>The prefix every layout file name a page layout can name starts with.</summary>
+    public const string LayoutFilePrefix = "_Layout";
+
+    public IReadOnlyList<string> GetLayouts()
+        => _layouts ??= ScanLayouts();
+
+    // Layout files only change with a build (or, in Development, a new instance per request), like component views.
+    private IReadOnlyList<string>? _layouts;
+
+    private List<string> ScanLayouts()
+    {
+        var layouts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        // Host files first, so a host's casing wins over a package file of the same name.
+        var sharedDirectory = Path.Combine(_env.ContentRootPath, "Views", "Shared");
+        if (Directory.Exists(sharedDirectory))
+        {
+            try
+            {
+                foreach (var file in Directory.GetFiles(sharedDirectory, LayoutFilePrefix + "*.cshtml", SearchOption.TopDirectoryOnly))
+                    AddLayoutName(Path.GetFileName(file), layouts);
+            }
+            catch (Exception ex)
+            {
+                _logger.Warning(ex, "Error scanning directory {Directory} for layouts", sharedDirectory);
+            }
+        }
+
+        foreach (var segments in EnumerateCompiledViewSegments())
+        {
+            if (segments.Length == 3 && TailMatches(segments, "Views", "Shared"))
+                AddLayoutName(segments[^1], layouts);
+        }
+
+        return layouts.Values.OrderBy(v => v, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static void AddLayoutName(string fileSegment, Dictionary<string, string> layouts)
+    {
+        if (!fileSegment.EndsWith(".cshtml", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var name = Path.GetFileNameWithoutExtension(fileSegment);
+        if (name.StartsWith(LayoutFilePrefix, StringComparison.OrdinalIgnoreCase))
+            layouts.TryAdd(name, name);
+    }
+
     private void ScanControllerDirectory(string directoryPath, HashSet<string> views)
     {
         if (!Directory.Exists(directoryPath))

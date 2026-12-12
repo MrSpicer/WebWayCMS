@@ -153,7 +153,7 @@ contains MVC views only — no Razor Pages; the Identity pages stayed in `WebWay
 
 **Views** — `AdminArticle/`, `AdminCMSRoute/`, `AdminContentBlock/`, `AdminContentZone/`,
 `AdminPage/`, `AdminShared/`, `GenericAdminPage/`,
-`PageControllerRegistration/`, `WidgetRegistration/`, and `Shared/` (`_AdminLayout`,
+`PageControllerRegistration/`, `WidgetRegistration/`, and `Shared/` (`_LayoutAdmin`,
 `_AdminNavbar`, `_DeleteConfirmModal`).
 
 **Assets** — `wwwroot/css/{admin,content-zone-edit}.css` (Bulma comes from Presentation's `wwwroot`),
@@ -178,6 +178,10 @@ resolvable**: `MapAdminTypes` never runs, so the `WebWayCMS.Admin` application p
 and `AdminContentController`'s attribute routes are never discovered by `MapControllers()`.
 
 Treat it as defence in depth for a public host, not as a way to ship a smaller artifact.
+
+The admin layout (`_LayoutAdmin`, the file of the seeded **Admin** Page Layout) renders only in admin mode: its navbar
+injects admin services. Any page may pick any Page Layout, so a public page set to the Admin layout answers 500 on a
+rendering-only host (known issue L14). Public pages should use a public layout.
 
 A rendering-only host seeds **no content**, not even a Home page: the CMS's pages are JSON seed content
 (`cms-pages.contentseed.json` in the admin assembly) and only the admin host runs the content seeder. A

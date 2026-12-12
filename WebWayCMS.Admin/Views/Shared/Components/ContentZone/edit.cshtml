@@ -24,7 +24,7 @@
     </span>
 </div>
 
-@* The zone scripts send the antiforgery token from _AdminLayout's csrf-token meta tag (WebWayAdmin.token()). *@
+@* The zone scripts send the antiforgery token from _LayoutAdmin's csrf-token meta tag (WebWayAdmin.token()). *@
 @if (!Context.Items.ContainsKey("ContentZoneEditCssLoaded"))
 {
     Context.Items["ContentZoneEditCssLoaded"] = true;
@@ -115,7 +115,6 @@
 
             <form class="cz-widget-form" data-container="@containerId">
                 @* Hidden fields - IDs are auto-generated, never shown to users *@
-                <input type="hidden" name="zoneName" value="@Model.Name" />
                 @if (Model.ParentPageNodeId.HasValue)
                 {
                     <input type="hidden" name="parentPageNodeId" value="@Model.ParentPageNodeId.Value" />
@@ -202,7 +201,7 @@
 @if (!Context.Items.ContainsKey("ContentZoneEditJsLoaded"))
 {
     Context.Items["ContentZoneEditJsLoaded"] = true;
-    @* Deferred so they run after _AdminLayout's admin.js (WebWayAdmin), which loads at the end of the body. *@
+    @* Deferred so they run after _LayoutAdmin's admin.js (WebWayAdmin), which loads at the end of the body. *@
     <script src="~/_content/WebWayCMS.Admin/js/content-zone-edit.js" asp-append-version="true" defer></script>
     <script src="~/_content/WebWayCMS.Admin/js/content-zone-drag.js" asp-append-version="true" defer></script>
 }

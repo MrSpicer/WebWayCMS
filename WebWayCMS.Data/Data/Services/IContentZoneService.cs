@@ -3,8 +3,8 @@ using WebWayCMS.Data.Models;
 namespace WebWayCMS.Data.Services;
 
 /// <summary>
-/// Content-zone specific operations: item resolution (read-context aware), owned zones (a page's or a
-/// container item's slots, held as <see cref="ZoneRelations.Owner"/> relations), and item writes. Zone CRUD and version history are handled by <c>IContentStore&lt;ContentZoneDTO&gt;</c>;
+/// Content-zone specific operations: item resolution (read-context aware), owned zones (a page's, a page layout's
+/// or a container item's slots, held as <see cref="ZoneRelations.Owner"/> relations), and item writes. Zone CRUD and version history are handled by <c>IContentStore&lt;ContentZoneDTO&gt;</c>;
 /// item history by <c>IContentStore&lt;ContentZoneItemDTO&gt;</c>.
 /// </summary>
 public interface IContentZoneService
@@ -14,7 +14,6 @@ public interface IContentZoneService
 
     // zone reads (read-context aware)
     Task<ContentZoneDTO?> GetZoneByNodeAsync(Guid zoneNodeId, CancellationToken ct = default);
-    Task<ContentZoneDTO?> GetZoneByNameAsync(string name, CancellationToken ct = default);
 
     // owned zones: a slot's zone has a deterministic node id (ZoneNodeIds.For(owner, slot)), so a
     // concurrent first render can't create it twice
@@ -24,12 +23,11 @@ public interface IContentZoneService
     // with it
     Task<OwnedZone?> GetByItemSlotAsync(Guid parentItemNodeId, string slotName, CancellationToken ct = default);
     Task<(ContentZoneDTO Zone, OwnedZone Owner)> GetOrCreateByItemSlotAsync(Guid parentItemNodeId, string slotName, CancellationToken ct = default);
-    Task<ContentZoneDTO> GetOrCreateByNameAsync(string name, CancellationToken ct = default);
     Task<List<OwnedZone>> GetOwnedZonesForPageAsync(Guid pageNodeId, CancellationToken ct = default);
     Task<List<ContentZoneDTO>> GetAllByPageAsync(Guid pageNodeId, CancellationToken ct = default);
     Task<List<ContentZoneDTO>> GetAllByParentZoneAsync(Guid parentZoneNodeId, CancellationToken ct = default);
     Task<HashSet<Guid>> GetZoneNodeIdsWithChildrenAsync(IEnumerable<Guid> zoneNodeIds, CancellationToken ct = default);
-    // how many owners each zone has (1 for a page's or item's zone; a global zone has none)
+    // how many owners each zone has (1 for a page's, layout's or item's zone; an ownerless old global zone has none)
     Task<Dictionary<Guid, int>> GetAssignmentCountsByNodeIdAsync(IEnumerable<Guid> nodeIds, CancellationToken ct = default);
     // the slot names of the item's own zones that hold any current-draft widget (removed ones included)
     Task<List<string>> GetOwnedSlotsWithItemsAsync(Guid itemNodeId, CancellationToken ct = default);
@@ -38,8 +36,14 @@ public interface IContentZoneService
     // the zones owned by the page's active widgets that hold at least one active current-draft widget
     Task<List<ItemOwnedZone>> GetItemOwnedZonesForPageAsync(Guid pageNodeId, CancellationToken ct = default);
 
+    // zones with no owner: global zones of an older release, which nothing renders or edits any more
+    Task<int> CountOwnerlessZonesAsync(CancellationToken ct = default);
+
     // parent resolution
     Task<Guid?> GetParentPageNodeForZoneAsync(Guid zoneNodeId, CancellationToken ct = default);
+
+    // AddItemAsync's error when the zone has no page or page layout (an ownerless zone of an older release)
+    const string OwnerlessZoneMessage = "This zone belongs to no page or page layout, so widgets can't be added to it.";
 
     // item writes. expectedVersionNumber detects concurrent edits (the "changed by someone else"
     // check SaveDraftAsync performs); null keeps the read-then-write behaviour.
@@ -49,7 +53,7 @@ public interface IContentZoneService
     // an update that changes a container's view: its nested content moves per the plan in the same
     // transaction, recorded as one page-history entry (the plan's note)
     Task<bool> UpdateItemAsync(ContentZoneItemDTO item, SlotRemapPlan remap, int? expectedVersionNumber, CancellationToken ct = default);
-    // never a delete: the item gets an inactive version (a draft on a page, published in a global zone),
+    // never a delete: the item gets an inactive version (a draft until its page or page layout publishes),
     // so its history stays and a restore or a page revert can bring it back
     Task<bool> RemoveItemAsync(Guid itemNodeId, CancellationToken ct = default);
     Task<bool> ReorderItemsAsync(Guid zoneNodeId, List<Guid> itemNodeIdsInOrder, CancellationToken ct = default);
@@ -70,8 +74,8 @@ public interface IContentZoneService
     // one-step restore of an item version: its content, metadata (metadataJson when supplied — the
     // caller's normalized copy — else the version's own), active state, zone and ordinal. It goes back
     // into its old zone at its old ordinal, the siblings renumbered; refused when that zone is gone,
-    // belongs to another page, or sits inside the item itself. A draft until the page is published
-    // (a global zone's item publishes now). expectedVersionNumber is the item's current version as the
+    // belongs to another page, or sits inside the item itself. A draft until the page (or page layout) is
+    // published. expectedVersionNumber is the item's current version as the
     // caller saw it.
     Task<(bool Success, string? ErrorMessage)> RestoreItemVersionAsync(Guid versionId, string? metadataJson, int? expectedVersionNumber, CancellationToken ct = default);
     // a restore that changes a container's view, moving its nested content per the plan (atomically)

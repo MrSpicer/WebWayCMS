@@ -52,8 +52,8 @@ public class ContentZoneApiController : ControllerBase
     }
 
     /// <summary>
-    /// Add or update a content zone item.
-    /// If the zone doesn't exist, it will be created automatically.
+    /// Add or update a content zone item. The zone is named by id, or by its owner and slot
+    /// (ParentPageNodeId + SlotName: a page's or page layout's zone, created on demand).
     /// </summary>
     [HttpPost("items")]
     [ValidateAntiForgeryToken]
@@ -64,9 +64,6 @@ public class ContentZoneApiController : ControllerBase
 
         if (string.IsNullOrWhiteSpace(request.ComponentName))
             return BadRequest(new { error = "Component name is required." });
-
-        if (string.IsNullOrWhiteSpace(request.ZoneName))
-            return BadRequest(new { error = "Zone name is required." });
 
         // Metadata is only taken on create (the Add Widget modal's Single/List choice); updates
         // keep the stored metadata, which the settings dialog edits through its own endpoint.
@@ -120,17 +117,8 @@ public class ContentZoneApiController : ControllerBase
                 }
                 else
                 {
-                    // Fallback: name-based lookup or create
-                    var existingZone = await _service.GetZoneByNameAsync(request.ZoneName, ct);
-                    if (existingZone != null)
-                    {
-                        zoneNodeId = existingZone.Version.Node.Id;
-                    }
-                    else
-                    {
-                        var createdZone = await _service.GetOrCreateByNameAsync(request.ZoneName, ct);
-                        zoneNodeId = createdZone.Version.Node.Id;
-                    }
+                    // Every zone belongs to a page, page layout or container widget: there is no zone by name.
+                    zoneNodeId = Guid.Empty;
                 }
             }
 
@@ -168,7 +156,7 @@ public class ContentZoneApiController : ControllerBase
                 if (!updated)
                     return ItemWriteFailed(request.ExpectedVersionNumber);
 
-                var routeError = await RegisterGlobalWidgetRoutesAsync(
+                var routeError = await RegisterOwnerlessWidgetRoutesAsync(
                     item.ComponentName, existingItem.Version.Node.Id, zoneNodeId, request.ParentPageNodeId, item.IsActive, ct);
                 if (routeError != null)
                     return routeError;
@@ -193,13 +181,17 @@ public class ContentZoneApiController : ControllerBase
 
                 var createdItem = await _service.AddItemAsync(zoneNodeId, item, ct);
 
-                var routeError = await RegisterGlobalWidgetRoutesAsync(
+                var routeError = await RegisterOwnerlessWidgetRoutesAsync(
                     item.ComponentName, createdItem.Version.Node!.Id, zoneNodeId, request.ParentPageNodeId, createdItem.IsActive, ct);
                 if (routeError != null)
                     return routeError;
 
                 return Ok(new { success = true, itemId = createdItem.Version.Node.Id, zoneId = zoneNodeId });
             }
+        }
+        catch (InvalidOperationException ex) when (ex.Message == IContentZoneService.OwnerlessZoneMessage)
+        {
+            return BadRequest(new { error = ex.Message });
         }
         catch (Exception ex)
         {
@@ -220,7 +212,7 @@ public class ContentZoneApiController : ControllerBase
             var item = await _service.GetItemByNodeIdAsync(itemId, ct);
             if (item != null)
             {
-                var routeError = await RegisterGlobalWidgetRoutesAsync(
+                var routeError = await RegisterOwnerlessWidgetRoutesAsync(
                     item.ComponentName, item.Version.Node.Id, item.ContentZoneNodeId, null, false, ct);
                 if (routeError != null)
                     return routeError;
@@ -398,11 +390,12 @@ public class ContentZoneApiController : ControllerBase
         => expectedVersionNumber.HasValue && item.Version.VersionNumber != expectedVersionNumber.Value ? StaleItem() : null;
 
     /// <summary>
-    /// Registers a widget's routes for an item in a global zone. An item in a page's zone is a draft
-    /// until the page is published, so its routes are left to the page publish cascade. Returns the
-    /// error response when registration fails, otherwise null.
+    /// Clears the widget routes of an item in an ownerless zone (a global zone of an older release), which
+    /// has no page to route under. An item in a page's or page layout's zone is a draft until its root is
+    /// published, so its routes are left to the page publish cascade (a layout registers none). Returns the
+    /// error response when the route write fails, otherwise null.
     /// </summary>
-    private async Task<IActionResult?> RegisterGlobalWidgetRoutesAsync(
+    private async Task<IActionResult?> RegisterOwnerlessWidgetRoutesAsync(
         string componentName, Guid itemNodeId, Guid zoneNodeId, Guid? parentPageNodeId, bool isActive, CancellationToken ct)
     {
         var pageNodeId = parentPageNodeId ?? await _service.GetParentPageNodeForZoneAsync(zoneNodeId, ct);

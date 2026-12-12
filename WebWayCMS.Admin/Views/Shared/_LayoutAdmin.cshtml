@@ -68,6 +68,12 @@
 
 	@if (!isModal)
 	{
+		@* A layout zone: its content belongs to the page layout naming this file (the seeded "Admin" layout), edited in
+		   its zone editor (Page Layouts → Edit zones). *@
+		<footer class="admin-footer">
+			@await Component.InvokeAsync("ContentZone", new { zoneName = "Footer", layout = true })
+		</footer>
+
 		<partial name="_DeleteConfirmModal" />
 	}
 

@@ -33,7 +33,7 @@ public static class PageSetComparer
             .Where(kv => !after.ContainsKey(kv.Key))
             .Select(kv => new PageSetItemDiff(kv.Value, PageSetChange.Removed)));
 
-        var pageChanged = from != null && !PageSetEquality.PagesEqual(from.Page, to.Page);
+        var pageChanged = from != null && !PageSetEquality.RootsEqual(from.Page, to.Page);
         return new PageSetDiff(pageChanged, rows);
     }
 

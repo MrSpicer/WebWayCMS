@@ -2,8 +2,8 @@
 @model PageHistoryIndexViewModel
 
 @{
-    ViewData["Title"] = $"Page history: {Model.PageTitle}";
-    var crumb = (Model.PageNodeId, Model.PageTitle, "History", (Guid?)null);
+    ViewData["Title"] = $"{(Model.IsLayout ? "Layout" : "Page")} history: {Model.PageTitle}";
+    var crumb = (Model.PageNodeId, Model.PageTitle, "History", (Guid?)null, Model.IsLayout);
 }
 
 <partial name="_Breadcrumb" model="crumb" />
@@ -11,18 +11,25 @@
 <div class="container is-fluid admin-page-body">
 
     <p class="has-text-grey mb-3">
-        Every change to this page or its widgets records an entry; <strong class="has-text-success">Published</strong>
+        Every change to this @(Model.IsLayout ? "page layout" : "page") or its widgets records an entry; <strong class="has-text-success">Published</strong>
         entries are what went live. Reverting to any entry restores it as drafts (the revert is recorded too, so it
         can be undone); the live site changes only when you publish.
     </p>
     <div class="buttons mb-4">
-        <a asp-controller="AdminContentZone" asp-action="PageZones" asp-route-pageNodeId="@Model.PageNodeId" class="button">Back to editor</a>
+        @if (Model.IsLayout)
+        {
+            <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@Model.PageNodeId" class="button">Back to editor</a>
+        }
+        else
+        {
+            <a asp-controller="AdminContentZone" asp-action="PageZones" asp-route-pageNodeId="@Model.PageNodeId" class="button">Back to editor</a>
+        }
     </div>
 
     @if (Model.TotalCount == 0)
     {
         <div class="notification is-light" role="status">
-            No history yet. An entry is recorded every time this page or one of its widgets changes.
+            No history yet. An entry is recorded every time this @(Model.IsLayout ? "page layout" : "page") or one of its widgets changes.
         </div>
     }
     else if (Model.Entries.Count == 0)

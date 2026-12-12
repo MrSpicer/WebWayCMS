@@ -8,6 +8,9 @@ public sealed class PageHistoryCompareViewModel
 {
     public Guid PageNodeId { get; init; }
     public string PageTitle { get; init; } = string.Empty;
+
+    /// <summary>True when the history is a page layout's (its zone editor, crumbs and labels differ).</summary>
+    public bool IsLayout { get; init; }
     public PageHistoryEntrySummary Entry { get; init; } = new();
     public string CapturedPageTitle { get; init; } = string.Empty;
 

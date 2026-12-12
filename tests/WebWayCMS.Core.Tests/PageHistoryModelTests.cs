@@ -404,4 +404,27 @@ public class PageHistoryModelTests
         });
         await _history.DidNotReceive().DeleteAsync(foreign.Id, Arg.Any<CancellationToken>());
     }
+
+    [Test]
+    public async Task GetIndexAsync_LayoutRoot_IsALayoutHistory_AndUnknownRootsAreNull()
+    {
+        var layoutNodeId = Guid.NewGuid();
+        var layouts = Substitute.For<IContentStore<PageLayoutDTO>>();
+        layouts.GetCurrentDraftAsync(layoutNodeId, Arg.Any<CancellationToken>())
+            .Returns(new PageLayoutDTO { ViewName = "_Layout", Version = new ContentVersion { NodeId = layoutNodeId, Title = "Default" } });
+        _history.ListPageAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns((new List<PageSetSnapshot>(), 0));
+        var model = new PageHistoryModel(_history, _pageStore, _zoneStore, _registry, layouts);
+
+        var index = await model.GetIndexAsync(layoutNodeId);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(index!.IsLayout, Is.True);
+            Assert.That(index.PageTitle, Is.EqualTo("Default"));
+            Assert.That((await model.GetIndexAsync(_pageNodeId))!.IsLayout, Is.False);
+            Assert.That(await model.GetIndexAsync(Guid.NewGuid()), Is.Null);
+            Assert.That(await _model.GetIndexAsync(layoutNodeId), Is.Null, "no layout store: pages only");
+        });
+    }
 }

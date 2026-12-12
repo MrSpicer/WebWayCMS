@@ -6,11 +6,6 @@ namespace WebWayCMS.Controllers.Api;
 public class SaveItemRequest
 {
     /// <summary>
-    /// The zone slot name (used as fallback when ZoneId is not provided).
-    /// </summary>
-    public string ZoneName { get; set; } = string.Empty;
-
-    /// <summary>
     /// The human-readable slot name (e.g. "Main"). Used with ParentPageNodeId for assignment lookup.
     /// </summary>
     public string? SlotName { get; set; }
@@ -21,7 +16,7 @@ public class SaveItemRequest
     public Guid? ParentPageNodeId { get; set; }
 
     /// <summary>
-    /// The zone node ID if known (optional, zone will be looked up by assignment or name if not provided).
+    /// The zone node ID if known (else the zone is looked up, or created, by ParentPageNodeId + SlotName).
     /// This is set automatically and never displayed to users.
     /// </summary>
     public Guid? ZoneId { get; set; }

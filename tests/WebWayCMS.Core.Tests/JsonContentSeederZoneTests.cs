@@ -9,8 +9,10 @@ using NUnit.Framework;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Page;
+using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.ContentSeeding;
 
@@ -83,7 +85,6 @@ public class JsonContentSeederZoneTests
             .Returns((Zone(ZoneNodeId), new OwnedZone()));
         _zones.GetOrCreateByItemSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((Zone(ZoneNodeId), new OwnedZone()));
-        _zones.GetOrCreateByNameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Zone(ZoneNodeId));
         _zones.GetItemByNodeIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(c => Item(c.Arg<Guid>(), ZoneNodeId));
         _zones.GetParentPageNodeForZoneAsync(ZoneNodeId, Arg.Any<CancellationToken>()).Returns((Guid?)PageNodeId);
@@ -350,22 +351,13 @@ public class JsonContentSeederZoneTests
     }
 
     [Test]
-    public async Task Seed_GlobalZone_UsesNameAndRecordsImmediately()
+    public async Task Seed_GlobalZoneName_IsSkippedWithoutResolvingAZone()
     {
+        // Global (name-based) zones no longer exist: such a locator is skipped, never saved or recorded.
         await Seeder(Document(ZoneItem(zone: "{\"name\":\"SiteFooter\"}"))).SeedAsync();
 
-        await _zones.Received(1).GetOrCreateByNameAsync("SiteFooter", Arg.Any<CancellationToken>());
-        await _pageModel.DidNotReceive().PublishZoneItemsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
-        Assert.That(_upserts.Single(r => r.SeedId == ItemSeedId).ContentHash, Is.Not.Empty);
-    }
-
-    [Test]
-    public async Task Seed_GlobalZonePublishFalse_IsSkipped()
-    {
-        // Global-zone writes go live immediately, so an unpublished item cannot be honoured.
-        await Seeder(Document(ZoneItem(zone: "{\"name\":\"SiteFooter\"}", publish: "false"))).SeedAsync();
-
         AssertNothingSaved();
+        await _zones.DidNotReceive().GetOrCreateByPageSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -638,5 +630,141 @@ public class JsonContentSeederZoneTests
         var json = JsonSerializer.Serialize(new ContentSeedItem { Id = ItemSeedId, ContentType = "pages", Fields = JsonDocument.Parse("{}").RootElement });
 
         Assert.That(json, Does.Not.Contain("Zone"));
+    }
+
+    // ─── page layout locators and the site's default page layout ──────────────
+
+    private static readonly Guid LayoutSeedId = Guid.Parse("c5ed0000-0000-4000-8000-000000000101");
+    private static readonly Guid LayoutNodeId = Guid.NewGuid();
+    private static readonly Guid SiteId = Guid.NewGuid();
+
+    private (IAdminCrudHandler Handler, IPageLayoutModel Model, ISiteService Sites, ISiteContext Site) WireLayouts(bool layoutLive = true)
+    {
+        var handler = Substitute.For<IAdminCrudHandler>();
+        handler.GetVersionHistoryViewModelAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((VersionHistoryViewModel?)null);
+        handler.GetVersionHistoryViewModelAsync(LayoutNodeId, Arg.Any<CancellationToken>()).Returns(History(published: layoutLive));
+        _registry.GetHandler(PageLayoutModel.ContentTypeKey).Returns(handler);
+        var model = Substitute.For<IPageLayoutModel>();
+        model.PublishZoneItemsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new PageZonePublishResult([], []));
+        var sites = Substitute.For<ISiteService>();
+        var site = Substitute.For<ISiteContext>();
+        site.SiteId.Returns(SiteId);
+        _ledger[LayoutSeedId] = new ContentSeedRecordDTO { SeedId = LayoutSeedId, NodeId = LayoutNodeId, ContentHash = "layout" };
+        return (handler, model, sites, site);
+    }
+
+    private JsonContentSeeder LayoutSeeder(string json, IPageLayoutModel? model, ISiteService? sites = null, ISiteContext? site = null) =>
+        new(new[] { Provider(json) }, _registry, _records, Options.Create(new ContentSeedOptions()),
+            zoneService: _zones, pageModel: _pageModel, layoutModel: model, sites: sites, siteContext: site);
+
+    private static string LayoutZone(string owner = "@seed:c5ed0000-0000-4000-8000-000000000101") =>
+        "{\"layout\":\"" + owner + "\",\"slot\":\"Footer\"}";
+
+    private static string SiteDocument(string? defaultPageLayout, params string[] items) =>
+        "{\"site\":{\"id\":\"" + Guid.NewGuid() + "\",\"name\":\"Site\"" +
+        (defaultPageLayout == null ? string.Empty : ",\"defaultPageLayout\":\"" + defaultPageLayout + "\"") +
+        "},\"items\":[" + string.Join(",", items) + "]}";
+
+    [Test]
+    public async Task Seed_LayoutSlotItem_LiveLayout_PublishesThroughTheLayoutModel()
+    {
+        var (_, model, _, _) = WireLayouts();
+
+        await LayoutSeeder(Document(ZoneItem(zone: LayoutZone())), model).SeedAsync();
+
+        await _zones.Received(1).GetOrCreateByPageSlotAsync(LayoutNodeId, "Footer", Arg.Any<CancellationToken>());
+        await model.Received(1).PublishZoneItemsAsync(
+            LayoutNodeId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { ItemNodeId })), Arg.Any<CancellationToken>());
+        await _pageModel.DidNotReceive().PublishZoneItemsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_LayoutSlotItem_UnpublishedLayout_StaysADraft()
+    {
+        var (_, model, _, _) = WireLayouts(layoutLive: false);
+
+        await LayoutSeeder(Document(ZoneItem(zone: LayoutZone())), model).SeedAsync();
+
+        Assert.That(_saved, Has.Count.EqualTo(1));
+        await model.DidNotReceive().PublishZoneItemsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_PageSlotItem_WithLayoutsWired_StillPublishesThroughThePageModel()
+    {
+        var (_, model, _, _) = WireLayouts();
+
+        await LayoutSeeder(Document(ZoneItem()), model).SeedAsync();
+
+        await _pageModel.Received(1).PublishZoneItemsAsync(PageNodeId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await model.DidNotReceive().PublishZoneItemsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Seed_LayoutOwnerNotALayoutOrNoLayoutModel_IsSkipped(bool withModel)
+    {
+        var (_, model, _, _) = WireLayouts();
+        var owner = withModel ? Guid.NewGuid().ToString() : "@seed:" + LayoutSeedId;
+
+        await LayoutSeeder(Document(ZoneItem(zone: LayoutZone(owner)), ZoneItem(ItemSeedId2, LayoutZone(owner))), withModel ? model : null).SeedAsync();
+
+        AssertNothingSaved();
+    }
+
+    [Test]
+    public async Task Seed_SiteDefaultPageLayout_IsAppliedToTheCurrentSite()
+    {
+        var (_, model, sites, site) = WireLayouts();
+
+        await LayoutSeeder(SiteDocument("@seed:" + LayoutSeedId), model, sites, site).SeedAsync();
+
+        await sites.Received(1).SetDefaultPageLayoutAsync(SiteId, LayoutNodeId, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_SiteDefaultPageLayout_RawLayoutId_IsApplied()
+    {
+        var (_, model, sites, site) = WireLayouts();
+
+        await LayoutSeeder(SiteDocument(" " + LayoutNodeId + " "), model, sites, site).SeedAsync();
+
+        await sites.Received(1).SetDefaultPageLayoutAsync(SiteId, LayoutNodeId, Arg.Any<CancellationToken>());
+    }
+
+    [TestCase(null)]
+    [TestCase(" ")]
+    [TestCase("@seed:c5ed0000-0000-4000-8000-0000000009ff")]
+    [TestCase("not-a-guid")]
+    public async Task Seed_SiteDefaultPageLayout_NoneUnresolvedOrInvalid_ChangesNothing(string? reference)
+    {
+        var (_, model, sites, site) = WireLayouts();
+
+        await LayoutSeeder(SiteDocument(reference), model, sites, site).SeedAsync();
+
+        await sites.DidNotReceive().SetDefaultPageLayoutAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_SiteDefaultPageLayout_NotALayout_IsNotApplied()
+    {
+        var (_, model, sites, site) = WireLayouts();
+
+        await LayoutSeeder(SiteDocument(Guid.NewGuid().ToString()), model, sites, site).SeedAsync();
+
+        await sites.DidNotReceive().SetDefaultPageLayoutAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_SiteDefaultPageLayout_NoSiteServiceOrCurrentSite_IsNotApplied()
+    {
+        var (_, model, sites, site) = WireLayouts();
+        site.SiteId.Returns((Guid?)null);
+
+        await LayoutSeeder(SiteDocument("@seed:" + LayoutSeedId), model, sites, site).SeedAsync();
+        await LayoutSeeder(SiteDocument("@seed:" + LayoutSeedId), model).SeedAsync();
+
+        await sites.DidNotReceive().SetDefaultPageLayoutAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
 }

@@ -1,10 +1,15 @@
-@* Shared header of the page-history screens. Model: (page node id, page title, current crumb, entry id or null). *@
-@model (Guid PageNodeId, string PageTitle, string Current, Guid? EntryId)
+@* Shared header of the page-history screens (a page's or a page layout's). Model: (root node id, root title, current
+   crumb, entry id or null, is a page layout). *@
+@model (Guid PageNodeId, string PageTitle, string Current, Guid? EntryId, bool IsLayout)
 @{
     var crumbs = new List<AdminCrumb>
     {
-        new("Pages", Url.Action("Index", "AdminContent", new { contentType = "pages" })!),
-        new(Model.PageTitle, Url.Action("PageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId })!),
+        Model.IsLayout
+            ? new("Page Layouts", Url.Action("Index", "AdminContent", new { contentType = "pagelayouts" })!)
+            : new("Pages", Url.Action("Index", "AdminContent", new { contentType = "pages" })!),
+        Model.IsLayout
+            ? new(Model.PageTitle, Url.Action("LayoutZones", "AdminContentZone", new { layoutNodeId = Model.PageNodeId })!)
+            : new(Model.PageTitle, Url.Action("PageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId })!),
     };
     if (Model.EntryId.HasValue)
         crumbs.Add(new("History", Url.Action("Index", "AdminPageHistory", new { pageNodeId = Model.PageNodeId })!));

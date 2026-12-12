@@ -70,6 +70,8 @@ public static class ServiceCollectionExtensions
         var emptyConfig = new ConfigurationBuilder().Build();
         CmsHttpInfrastructureRegistration.ConfigureForwardedHeaders(services);
         CmsRenderingRegistration.AddRenderingCoreTypes(services);
+        // Sites: the page layout handler (and the zone editor) read the current site's default page layout.
+        CmsSiteRegistration.ConfigureSites(services, emptyConfig);
         CmsCachingRegistration.ConfigureCaching(services, emptyConfig);
         CmsIdentityRegistration.ConfigureAuthorization(services, emptyConfig);
         CmsHttpInfrastructureRegistration.ConfigureRateLimiting(services, new ConfigurationBuilder().Build());

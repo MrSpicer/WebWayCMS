@@ -20,5 +20,11 @@ public record SiteDTO
 
     public DateTime CreatedUtc { get; set; }
 
+    /// <summary>
+    /// The site's default page layout (a <see cref="PageLayoutDTO"/> node): used by a page that picks none, and for the
+    /// layout zones of a view that is not a CMS page when it renders this layout's file. Null: no default.
+    /// </summary>
+    public Guid? DefaultPageLayoutNodeId { get; set; }
+
     public List<SiteHostnameDTO> Hostnames { get; set; } = new();
 }

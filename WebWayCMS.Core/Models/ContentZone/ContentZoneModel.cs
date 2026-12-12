@@ -31,6 +31,9 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
 
     protected override IContentStore<ContentZoneDTO> Store => _zoneStore;
 
+    /// <summary>Why an admin or MCP create of a zone is refused.</summary>
+    public const string CreateRefusedMessage = "Content zones are created by the page, page layout or widget that renders them, not here.";
+
     public override string ContentType => "contentzones";
     public override string DisplayName => "Content Zone";
     public override string[]? WriteRoles => null;
@@ -139,24 +142,6 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     }
 
     // IContentZoneModel members
-
-    public async Task<ContentZoneViewModel?> GetViewModelAsync(string contentZoneName, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(contentZoneName))
-            return null;
-
-        var zone = await _service.GetZoneByNameAsync(contentZoneName, ct);
-        if (zone == null)
-            return new ContentZoneViewModel { Name = contentZoneName };
-
-        return await MapToViewModelAsync(zone, ct);
-    }
-
-    public async Task<ContentZoneViewModel> GetOrCreateViewModelAsync(string contentZoneName, CancellationToken ct = default)
-    {
-        var zone = await _service.GetOrCreateByNameAsync(contentZoneName, ct);
-        return await MapToViewModelAsync(zone, ct);
-    }
 
     public async Task<ContentZoneViewModel> GetOrCreateViewModelByPageSlotAsync(Guid pageNodeId, string slotName, CancellationToken ct = default)
     {
@@ -366,17 +351,16 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     protected override async Task<AdminSaveResult> SaveUpsertCoreAsync(object model, CancellationToken ct = default)
     {
         var vm = (ContentZoneUpsertViewModel)model;
-        var isEdit = vm.NodeId.HasValue && vm.NodeId != Guid.Empty;
 
-        // An edit starts from the current draft (keeping what the form doesn't carry); a create from an empty zone.
-        var baseline = new ContentZoneDTO { Version = new ContentVersion() };
-        if (isEdit)
-        {
-            var existing = await _zoneStore.GetCurrentDraftAsync(vm.NodeId!.Value, ct);
-            if (existing == null)
-                return new AdminSaveResult(false, "Content zone not found.");
-            baseline = existing;
-        }
+        // Zones are created by what owns them (a page, a page layout or a container widget) the first time it
+        // renders the slot; a zone created here would belong to nothing, so nothing could render or publish it.
+        if (vm.NodeId is not { } nodeId || nodeId == Guid.Empty)
+            return new AdminSaveResult(false, CreateRefusedMessage);
+
+        // An edit starts from the current draft, keeping what the form doesn't carry.
+        var baseline = await _zoneStore.GetCurrentDraftAsync(nodeId, ct);
+        if (baseline == null)
+            return new AdminSaveResult(false, "Content zone not found.");
 
         var zone = baseline with
         {
@@ -402,12 +386,13 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
         string componentName, Guid itemNodeId, Guid zoneNodeId, bool isActive, CancellationToken ct)
     {
         // A page's zone items are drafts until the page is published; their routes are registered by
-        // the page publish cascade so a draft never changes the live route table.
+        // the page publish cascade so a draft never changes the live route table. A page layout's items
+        // register none (a layout has no URL of its own).
         var pageNodeId = await _service.GetParentPageNodeForZoneAsync(zoneNodeId, ct);
         if (pageNodeId.HasValue)
             return;
 
-        // Global-zone items have no page route to register under; this only clears an inactive item's rows.
+        // An item of an ownerless zone has no page route to register under; this only clears an inactive item's rows.
         await _routeRegistration.TryRegisterWidgetRoutesAsync(
             componentName, itemNodeId, null, isActive, metadataJson: null, ct);
     }

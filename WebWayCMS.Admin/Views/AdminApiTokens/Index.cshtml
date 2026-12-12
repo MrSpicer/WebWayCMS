@@ -2,7 +2,7 @@
 @model IReadOnlyList<ApiTokenListItem>
 
 @{
-    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    Layout = "~/Views/Shared/_LayoutAdmin.cshtml";
     ViewData["Title"] = "API Tokens";
     var now = DateTime.UtcNow;
     var header = new AdminPageHeaderModel("API Tokens")

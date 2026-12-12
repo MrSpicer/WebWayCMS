@@ -75,8 +75,9 @@ public class ContentZoneApiControllerTests
         Assert.Multiple(async () =>
         {
             Assert.That(await _controller.SaveItem(null!, default), Is.InstanceOf<BadRequestObjectResult>());
-            Assert.That(await _controller.SaveItem(new SaveItemRequest { ComponentName = "", ZoneName = "Z" }, default), Is.InstanceOf<BadRequestObjectResult>());
-            Assert.That(await _controller.SaveItem(new SaveItemRequest { ComponentName = "C", ZoneName = "" }, default), Is.InstanceOf<BadRequestObjectResult>());
+            Assert.That(await _controller.SaveItem(new SaveItemRequest { ComponentName = "", ZoneId = Guid.NewGuid() }, default), Is.InstanceOf<BadRequestObjectResult>());
+            // Neither a zone id nor an owner + slot: there is no zone by name.
+            Assert.That(await _controller.SaveItem(new SaveItemRequest { ComponentName = "C" }, default), Is.InstanceOf<BadRequestObjectResult>());
         });
     }
 
@@ -93,7 +94,7 @@ public class ContentZoneApiControllerTests
             });
         _service.GetParentPageNodeForZoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Guid?)null);
 
-        var result = await _controller.SaveItem(new SaveItemRequest { ComponentName = "C", ZoneName = "Z", ZoneId = zoneId }, default);
+        var result = await _controller.SaveItem(new SaveItemRequest { ComponentName = "C", ZoneId = zoneId }, default);
 
         Assert.That(result, Is.InstanceOf<OkObjectResult>());
     }
@@ -113,7 +114,7 @@ public class ContentZoneApiControllerTests
 
         var result = await _controller.SaveItem(new SaveItemRequest
         {
-            ComponentName = "Lister", ZoneName = "Z", ZoneId = zoneId, MetadataJson = "{\"DisplayMode\":\"List\"}"
+            ComponentName = "Lister", ZoneId = zoneId, MetadataJson = "{\"DisplayMode\":\"List\"}"
         }, default);
 
         Assert.Multiple(() =>
@@ -128,7 +129,7 @@ public class ContentZoneApiControllerTests
     {
         var result = await _controller.SaveItem(new SaveItemRequest
         {
-            ComponentName = "C", ZoneName = "Z", ZoneId = Guid.NewGuid(), MetadataJson = "{\"DisplayMode\":\"List\"}"
+            ComponentName = "C", ZoneId = Guid.NewGuid(), MetadataJson = "{\"DisplayMode\":\"List\"}"
         }, default);
 
         Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
@@ -145,7 +146,7 @@ public class ContentZoneApiControllerTests
         _service.GetItemByNodeIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new ContentZoneItemDTO { Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } } });
 
-        var req = new SaveItemRequest { ComponentName = "C", ZoneName = "Z", ParentPageNodeId = pageNodeId, SlotName = "Main", ItemId = Guid.NewGuid() };
+        var req = new SaveItemRequest { ComponentName = "C", ParentPageNodeId = pageNodeId, SlotName = "Main", ItemId = Guid.NewGuid() };
 
         Assert.Multiple(async () =>
         {
@@ -164,7 +165,7 @@ public class ContentZoneApiControllerTests
         _service.GetItemByNodeIdAsync(itemNodeId, Arg.Any<CancellationToken>()).Returns(existing);
 
         var result = await _controller.SaveItem(
-            new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X", ZoneName = "Z", ExpectedVersionNumber = 4 },
+            new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X", ExpectedVersionNumber = 4 },
             default);
 
         var objectResult = (ObjectResult)result;
@@ -200,7 +201,6 @@ public class ContentZoneApiControllerTests
             ZoneId = zoneId,
             ItemId = itemNodeId,
             ComponentName = "Picker",
-            ZoneName = "Z",
             ComponentPropertiesJson = $"{{\"ImageNodeId\":\"{image}\"}}"
         }, default);
 
@@ -226,7 +226,7 @@ public class ContentZoneApiControllerTests
         _service.GetParentPageNodeForZoneAsync(zoneId, Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
 
         var result = await _controller.SaveItem(
-            new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X", ZoneName = "Z", ExpectedVersionNumber = 5 },
+            new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X", ExpectedVersionNumber = 5 },
             default);
 
         Assert.Multiple(async () =>
@@ -246,7 +246,7 @@ public class ContentZoneApiControllerTests
 
         var result = await _controller.SaveItem(new SaveItemRequest
         {
-            ComponentName = "Lister", ZoneName = "Z", ZoneId = zoneId,
+            ComponentName = "Lister", ZoneId = zoneId,
             ComponentPropertiesJson = "{\"maxItems\":-5}", MetadataJson = "{\"DisplayMode\":\"List\"}"
         }, default);
 
@@ -272,7 +272,7 @@ public class ContentZoneApiControllerTests
 
         var result = await _controller.SaveItem(new SaveItemRequest
         {
-            ComponentName = "Lister", ZoneName = "Z", ZoneId = zoneId, ItemId = itemNodeId, ComponentPropertiesJson = null
+            ComponentName = "Lister", ZoneId = zoneId, ItemId = itemNodeId, ComponentPropertiesJson = null
         }, default);
 
         Assert.Multiple(async () =>
@@ -283,54 +283,24 @@ public class ContentZoneApiControllerTests
     }
 
     [Test]
-    public async Task SaveItem_ByName_ExistingZone()
+    public async Task SaveItem_OwnerlessZone_ReturnsBadRequestWithTheReason()
     {
-        _service.GetZoneByNameAsync("Z", Arg.Any<CancellationToken>()).Returns(new ContentZoneDTO
-        {
-            Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } }
-        });
         _service.AddItemAsync(Arg.Any<Guid>(), Arg.Any<ContentZoneItemDTO>(), Arg.Any<CancellationToken>())
-            .Returns(c =>
-            {
-                var item = c.Arg<ContentZoneItemDTO>();
-                item.Version.Node = new ContentNode { Id = Guid.NewGuid() };
-                return item;
-            });
-        _service.GetParentPageNodeForZoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Guid?)null);
+            .Returns<ContentZoneItemDTO>(_ => throw new InvalidOperationException(IContentZoneService.OwnerlessZoneMessage));
 
-        var result = await _controller.SaveItem(new SaveItemRequest { ComponentName = "C", ZoneName = "Z" }, default);
+        var result = await _controller.SaveItem(new SaveItemRequest { ComponentName = "C", ZoneId = Guid.NewGuid() }, default);
 
-        Assert.That(result, Is.InstanceOf<OkObjectResult>());
-    }
-
-    [Test]
-    public async Task SaveItem_ByName_CreatesZone()
-    {
-        _service.GetZoneByNameAsync("Z", Arg.Any<CancellationToken>()).Returns((ContentZoneDTO?)null);
-        _service.GetOrCreateByNameAsync("Z", Arg.Any<CancellationToken>()).Returns(new ContentZoneDTO
-        {
-            Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } }
-        });
-        _service.AddItemAsync(Arg.Any<Guid>(), Arg.Any<ContentZoneItemDTO>(), Arg.Any<CancellationToken>())
-            .Returns(c =>
-            {
-                var item = c.Arg<ContentZoneItemDTO>();
-                item.Version.Node = new ContentNode { Id = Guid.NewGuid() };
-                return item;
-            });
-        _service.GetParentPageNodeForZoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Guid?)null);
-
-        var result = await _controller.SaveItem(new SaveItemRequest { ComponentName = "C", ZoneName = "Z" }, default);
-
-        Assert.That(result, Is.InstanceOf<OkObjectResult>());
+        Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
+        Assert.That(((BadRequestObjectResult)result).Value!.ToString(), Does.Contain(IContentZoneService.OwnerlessZoneMessage));
     }
 
     [Test]
     public async Task SaveItem_ExceptionReturns500()
     {
-        _service.GetZoneByNameAsync("Z", Arg.Any<CancellationToken>()).Returns<ContentZoneDTO?>(_ => throw new InvalidOperationException("boom"));
+        _service.AddItemAsync(Arg.Any<Guid>(), Arg.Any<ContentZoneItemDTO>(), Arg.Any<CancellationToken>())
+            .Returns<ContentZoneItemDTO>(_ => throw new InvalidOperationException("boom"));
 
-        var result = await _controller.SaveItem(new SaveItemRequest { ComponentName = "C", ZoneName = "Z" }, default) as ObjectResult;
+        var result = await _controller.SaveItem(new SaveItemRequest { ComponentName = "C", ZoneId = Guid.NewGuid() }, default) as ObjectResult;
 
         Assert.That(result!.StatusCode, Is.EqualTo(500));
     }
@@ -342,7 +312,7 @@ public class ContentZoneApiControllerTests
         var zone = new ContentZoneDTO { Version = new ContentVersion { Node = new ContentNode { Id = Guid.Empty } } };
         _service.GetOrCreateByPageSlotAsync(pageNodeId, "Main", Arg.Any<CancellationToken>()).Returns((zone, new OwnedZone()));
 
-        var result = await _controller.SaveItem(new SaveItemRequest { ComponentName = "C", ZoneName = "Z", ParentPageNodeId = pageNodeId, SlotName = "Main" }, default);
+        var result = await _controller.SaveItem(new SaveItemRequest { ComponentName = "C", ParentPageNodeId = pageNodeId, SlotName = "Main" }, default);
 
         Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
     }
@@ -461,7 +431,7 @@ public class ContentZoneApiControllerTests
         _routeRegistration.TryRegisterWidgetRoutesAsync("X", itemNodeId, null, true, null, Arg.Any<CancellationToken>())
             .Returns((false, "boom"));
 
-        var result = await _controller.SaveItem(new SaveItemRequest { ZoneId = zoneId, ComponentName = "X", ZoneName = "Z" }, default);
+        var result = await _controller.SaveItem(new SaveItemRequest { ZoneId = zoneId, ComponentName = "X" }, default);
 
         var objectResult = (ObjectResult)result;
         Assert.Multiple(() =>
@@ -483,7 +453,7 @@ public class ContentZoneApiControllerTests
         _routeRegistration.TryRegisterWidgetRoutesAsync("X", itemNodeId, null, true, null, Arg.Any<CancellationToken>())
             .Returns((false, null));
 
-        var result = await _controller.SaveItem(new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X", ZoneName = "Z" }, default);
+        var result = await _controller.SaveItem(new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X" }, default);
 
         var objectResult = (ObjectResult)result;
         Assert.Multiple(() =>
@@ -507,8 +477,8 @@ public class ContentZoneApiControllerTests
         _service.GetParentPageNodeForZoneAsync(zoneId, Arg.Any<CancellationToken>()).Returns(pageId);
 
         // Page known from the request (new item) and resolved from the zone tree (update).
-        var created = await _controller.SaveItem(new SaveItemRequest { ZoneId = zoneId, ParentPageNodeId = pageId, ComponentName = "X", ZoneName = "Z" }, default);
-        var updated = await _controller.SaveItem(new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X", ZoneName = "Z" }, default);
+        var created = await _controller.SaveItem(new SaveItemRequest { ZoneId = zoneId, ParentPageNodeId = pageId, ComponentName = "X" }, default);
+        var updated = await _controller.SaveItem(new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X" }, default);
 
         Assert.Multiple(() =>
         {
@@ -562,7 +532,7 @@ public class ContentZoneApiControllerTests
         _model.UpdateItemAsync(Arg.Any<ContentZoneItemDTO>(), Arg.Any<CancellationToken>(), Arg.Any<int?>()).Returns(true);
 
         await _controller.SaveItem(
-            new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X", ZoneName = "Z", ExpectedVersionNumber = 5 }, default);
+            new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X", ExpectedVersionNumber = 5 }, default);
         await _controller.UpdateItemMetadata(itemNodeId, new UpdateItemMetadataRequest { MetadataJson = "{}", ExpectedVersionNumber = 5 }, default);
 
         await _model.Received(2).UpdateItemAsync(Arg.Any<ContentZoneItemDTO>(), Arg.Any<CancellationToken>(), Arg.Is<int?>(v => v == 5));
@@ -671,7 +641,7 @@ public class ContentZoneApiControllerTests
         _service.UpdateItemAsync(Arg.Any<ContentZoneItemDTO>(), Arg.Any<CancellationToken>(), Arg.Any<int?>()).Returns(false);
 
         var result = (ObjectResult)await _controller.SaveItem(
-            new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X", ZoneName = "Z", ExpectedVersionNumber = 5 },
+            new SaveItemRequest { ZoneId = zoneId, ItemId = itemNodeId, ComponentName = "X", ExpectedVersionNumber = 5 },
             default);
 
         Assert.Multiple(() =>
@@ -734,8 +704,7 @@ public class ContentZoneApiControllerTests
         {
             ZoneId = zoneId,
             ParentPageNodeId = parentId,
-            ComponentName = "X",
-            ZoneName = "Z"
+            ComponentName = "X"
         }, default);
 
         var ok = (OkObjectResult)result;

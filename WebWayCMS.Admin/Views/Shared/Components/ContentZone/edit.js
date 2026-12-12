@@ -371,7 +371,6 @@ function initContentZones() {
                 return;
             }
 
-            const zoneName = form.querySelector('[name="zoneName"]').value;
             const zoneIdField = czOwnElements(container, '.zone-id-field')[0];
             const zoneId = zoneIdField ? zoneIdField.value : null;
             const propertiesJson = propsJsonInput.value;
@@ -383,7 +382,6 @@ function initContentZones() {
                     method: 'POST',
                     fallbackError: 'Failed to save',
                     json: {
-                        zoneName: zoneName,
                         zoneId: window.WebWayAdmin.isEmptyGuid(zoneId) ? null : zoneId,
                         parentPageNodeId: parentPageNodeIdField ? parentPageNodeIdField.value : null,
                         slotName: slotNameField ? slotNameField.value : null,

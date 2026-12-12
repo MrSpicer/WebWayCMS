@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc.ViewComponents;
+using Microsoft.Extensions.DependencyInjection;
 
 using NSubstitute;
 
@@ -8,6 +9,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Models.ContentZone;
+using WebWayCMS.Pages;
 using WebWayCMS.ViewComponents;
 
 namespace WebWayCMS.Presentation.Tests;
@@ -19,14 +21,24 @@ public class ContentZoneViewComponentTests
     private IWidgetRegistry _registry = null!;
     private ContentZoneViewComponent _component = null!;
     private Microsoft.AspNetCore.Http.DefaultHttpContext _http = null!;
+    private IPageLayoutResolver _layouts = null!;
+
+    private static readonly Guid LayoutNodeId = Guid.NewGuid();
 
     [SetUp]
     public void SetUp()
     {
         _model = Substitute.For<IContentZoneModel>();
         _registry = Substitute.For<IWidgetRegistry>();
+        _layouts = Substitute.For<IPageLayoutResolver>();
+        _layouts.ResolveForFileAsync(Arg.Any<Microsoft.AspNetCore.Http.HttpContext>(), "_Layout", Arg.Any<CancellationToken>())
+            .Returns(new ResolvedPageLayout(LayoutNodeId, "_Layout"));
         _component = new ContentZoneViewComponent(_model, _registry);
-        _http = ViewComponentHarness.Attach(_component);
+        _http = ViewComponentHarness.Attach(_component, s => s
+            .AddSingleton(_layouts)
+            .AddSingleton(Substitute.For<Microsoft.AspNetCore.Mvc.ViewEngines.ICompositeViewEngine>()));
+        // Layout zones live in a layout file; the zone resolves the page layout naming the executing file.
+        _component.ViewComponentContext.ViewContext.ExecutingFilePath = "/Views/Shared/_Layout.cshtml";
     }
 
     private static ContentZoneViewModel ZoneVm(bool withItems = false, Guid? id = null) => new()
@@ -109,10 +121,10 @@ public class ContentZoneViewComponentTests
     public async Task InheritedEditMode_FromViewData_RendersEditView()
     {
         _component.ViewComponentContext.ViewData["ContentZone:RenderMode"] = WidgetRenderMode.Edit;
-        _model.GetOrCreateViewModelAsync("X", Arg.Any<CancellationToken>()).Returns(ZoneVm());
+        _model.GetOrCreateViewModelByPageSlotAsync(LayoutNodeId, "X", Arg.Any<CancellationToken>()).Returns(ZoneVm());
         _registry.GetComponentsByCategory().Returns(new Dictionary<string, IReadOnlyList<WidgetRegistrationInfo>>());
 
-        var result = await _component.InvokeAsync(zoneName: "X", IsGlobal: true);
+        var result = await _component.InvokeAsync(zoneName: "X", layout: true);
 
         Assert.Multiple(() =>
         {
@@ -123,21 +135,56 @@ public class ContentZoneViewComponentTests
     }
 
     [Test]
-    public async Task GlobalZone_GetsOrCreatesByName()
+    public async Task LayoutZone_GetsOrCreatesTheLayoutsSlot()
     {
-        _model.GetOrCreateViewModelAsync("Footer", Arg.Any<CancellationToken>()).Returns(ZoneVm(withItems: true));
+        _model.GetOrCreateViewModelByPageSlotAsync(LayoutNodeId, "Footer", Arg.Any<CancellationToken>()).Returns(ZoneVm(withItems: true));
 
-        var result = await _component.InvokeAsync(zoneName: "Footer", IsGlobal: true);
+        var result = await _component.InvokeAsync(zoneName: "Footer", layout: true);
 
         Assert.That(result, Is.InstanceOf<ViewViewComponentResult>());
+        await _layouts.Received(1).ResolveForFileAsync(_http, "_Layout", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task LayoutZone_NoPageLayoutNamesTheFile_RendersNothing()
+    {
+        _component.ViewComponentContext.ViewContext.ExecutingFilePath = "/Views/Shared/_LayoutOther.cshtml";
+
+        var result = await _component.InvokeAsync(zoneName: "Footer", layout: true);
+
+        Assert.That(result, Is.InstanceOf<ContentViewComponentResult>());
+        await _model.DidNotReceive().GetOrCreateViewModelByPageSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task LayoutZone_NoExecutingFile_RendersNothing()
+    {
+        _component.ViewComponentContext.ViewContext.ExecutingFilePath = null;
+
+        var result = await _component.InvokeAsync(zoneName: "Footer", layout: true);
+
+        Assert.That(result, Is.InstanceOf<ContentViewComponentResult>());
+        await _layouts.DidNotReceive().ResolveForFileAsync(Arg.Any<Microsoft.AspNetCore.Http.HttpContext>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task LayoutZone_NoResolverRegistered_RendersNothing()
+    {
+        var component = new ContentZoneViewComponent(_model, _registry);
+        ViewComponentHarness.Attach(component);
+        component.ViewComponentContext.ViewContext.ExecutingFilePath = "/Views/Shared/_Layout.cshtml";
+
+        var result = await component.InvokeAsync(zoneName: "Footer", layout: true);
+
+        Assert.That(result, Is.InstanceOf<ContentViewComponentResult>());
     }
 
     [Test]
     public async Task NullViewModel_BuildsEmptyAndRendersEmptyContent()
     {
-        _model.GetOrCreateViewModelAsync("X", Arg.Any<CancellationToken>()).Returns((ContentZoneViewModel)null!);
+        _model.GetOrCreateViewModelByPageSlotAsync(LayoutNodeId, "X", Arg.Any<CancellationToken>()).Returns((ContentZoneViewModel)null!);
 
-        var result = await _component.InvokeAsync(zoneName: "X", IsGlobal: true);
+        var result = await _component.InvokeAsync(zoneName: "X", layout: true);
 
         Assert.That(result, Is.InstanceOf<ContentViewComponentResult>());
     }
@@ -145,10 +192,10 @@ public class ContentZoneViewComponentTests
     [Test]
     public async Task EditMode_RendersEditViewAndSetsComponents()
     {
-        _model.GetOrCreateViewModelAsync("X", Arg.Any<CancellationToken>()).Returns(ZoneVm());
+        _model.GetOrCreateViewModelByPageSlotAsync(LayoutNodeId, "X", Arg.Any<CancellationToken>()).Returns(ZoneVm());
         _registry.GetComponentsByCategory().Returns(new Dictionary<string, IReadOnlyList<WidgetRegistrationInfo>>());
 
-        var result = await _component.InvokeAsync(zoneName: "X", IsGlobal: true, editMode: true);
+        var result = await _component.InvokeAsync(zoneName: "X", layout: true, editMode: true);
 
         Assert.Multiple(() =>
         {
@@ -246,39 +293,34 @@ public class ContentZoneViewComponentTests
 
         Assert.That(result, Is.InstanceOf<ContentViewComponentResult>());
         await _model.DidNotReceive().GetOrCreateViewModelByPageSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _model.DidNotReceive().GetOrCreateViewModelAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Test]
-    public async Task EditMode_GlobalZone_HasNoOwnerWithoutLookup()
+    public async Task EditMode_LayoutZone_OwnerIsTheLayoutWithoutLookup()
     {
-        _model.GetOrCreateViewModelAsync("Header", Arg.Any<CancellationToken>()).Returns(ZoneVm());
+        _model.GetOrCreateViewModelByPageSlotAsync(LayoutNodeId, "Header", Arg.Any<CancellationToken>()).Returns(ZoneVm());
 
-        var result = await _component.InvokeAsync(zoneName: "Header", IsGlobal: true, editMode: true);
+        var result = await _component.InvokeAsync(zoneName: "Header", layout: true, editMode: true);
 
-        Assert.That(EditVm(result).OwnerPageNodeId, Is.Null);
+        Assert.That(EditVm(result).OwnerPageNodeId, Is.EqualTo(LayoutNodeId));
         await _model.DidNotReceive().GetParentPageNodeForZoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Test]
-    public async Task EditMode_NameFallbackZone_ResolvesOwner()
+    public async Task TopLevelZone_NoPageLayoutOrOwningItem_RendersNothing()
     {
-        var vm = ZoneVm();
-        _model.GetOrCreateViewModelAsync("Header", Arg.Any<CancellationToken>()).Returns(vm);
-        _model.GetParentPageNodeForZoneAsync(vm.Id, Arg.Any<CancellationToken>()).Returns((Guid?)null);
-
+        // There are no name-based zones: a top-level zone outside a page view, not marked as a layout zone, has no owner.
         var result = await _component.InvokeAsync(zoneName: "Header", editMode: true);
 
-        Assert.That(EditVm(result).OwnerPageNodeId, Is.Null);
-        await _model.Received(1).GetParentPageNodeForZoneAsync(vm.Id, Arg.Any<CancellationToken>());
+        Assert.That(result, Is.InstanceOf<ContentViewComponentResult>());
     }
 
     [Test]
     public async Task NoItems_NotEditMode_RendersEmpty()
     {
-        _model.GetOrCreateViewModelAsync("X", Arg.Any<CancellationToken>()).Returns(ZoneVm(withItems: false));
+        _model.GetOrCreateViewModelByPageSlotAsync(LayoutNodeId, "X", Arg.Any<CancellationToken>()).Returns(ZoneVm(withItems: false));
 
-        var result = await _component.InvokeAsync(zoneName: "X", IsGlobal: true);
+        var result = await _component.InvokeAsync(zoneName: "X", layout: true);
 
         Assert.That(result, Is.InstanceOf<ContentViewComponentResult>());
     }
@@ -286,9 +328,9 @@ public class ContentZoneViewComponentTests
     [Test]
     public async Task PublicMode_SetsViewRenderModeInViewData()
     {
-        _model.GetOrCreateViewModelAsync("X", Arg.Any<CancellationToken>()).Returns(ZoneVm(withItems: true));
+        _model.GetOrCreateViewModelByPageSlotAsync(LayoutNodeId, "X", Arg.Any<CancellationToken>()).Returns(ZoneVm(withItems: true));
 
-        await _component.InvokeAsync(zoneName: "X", IsGlobal: true);
+        await _component.InvokeAsync(zoneName: "X", layout: true);
 
         Assert.That(_component.ViewComponentContext.ViewData["ContentZone:RenderMode"], Is.EqualTo(WidgetRenderMode.View));
     }

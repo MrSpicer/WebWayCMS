@@ -26,6 +26,12 @@ public static class PreviewConstants
     /// <summary>Role allowed to read drafts (see <see cref="DraftRequestItemKey"/>).</summary>
     public const string AdminRole = UserProfileRules.AdminRole;
 
+    /// <summary>The controller a page layout preview dispatches to (<c>WebWayCMS.Controllers.PageLayoutPreviewController</c>).</summary>
+    public const string LayoutPreviewController = "PageLayoutPreview";
+
+    /// <summary>The <c>HttpContext.Items</c> key of the page layout version a layout preview renders.</summary>
+    public const string LayoutPreviewItemKey = "CMS:PreviewLayout";
+
     /// <summary>Second role allowed to read drafts (see <see cref="DraftRequestItemKey"/>).</summary>
     public const string EditorRole = UserProfileRules.EditorRole;
 

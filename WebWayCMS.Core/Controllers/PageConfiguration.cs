@@ -9,13 +9,25 @@ namespace WebWayCMS.Controllers;
 /// <see cref="Pages.PageHeadBuilder"/>). A configuration that does not derive from it still gets the defaults (the
 /// page title, its canonical URL and the Open Graph title/URL).
 ///
-/// The fields' orders start at 1000, so they follow the page type's own fields on the form.
+/// The fields' orders start at 999 (the page layout, then the search, social and head-markup fields at 1000+), so they
+/// follow the page type's own fields on the form.
 /// </summary>
 public class PageConfiguration
 {
     public const string SearchGroup = "Search";
     public const string SocialGroup = "Social";
     public const string AdvancedGroup = "Advanced";
+    public const string LayoutGroup = "Layout";
+
+    /// <summary>
+    /// The page layout (<c>pagelayouts</c>) the page renders in: its layout file and the content of its layout zones.
+    /// Empty: the site's default page layout. A reference: a layout a page uses can't be deleted.
+    /// </summary>
+    /// <remarks>Nullable deliberately: the editor writes null for an empty picker (as on every nullable picker field).</remarks>
+    [FormProperty(Label = "Page Layout", Group = LayoutGroup, Order = 999,
+        HelpText = "The layout this page renders in. Leave empty to use the site's default page layout.")]
+    [ContentRelation("pagelayouts")]
+    public Guid? PageLayoutNodeId { get; set; }
 
     [FormProperty("SEO Title", EditorType.Text,
         HelpText = "The browser tab and search result title. Leave empty to use the page title.",

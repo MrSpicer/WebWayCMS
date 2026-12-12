@@ -21,6 +21,11 @@
         @RenderBody()
     </main>
 
+    @* A layout zone: its content belongs to the page layout naming this file (Page Layouts → Edit zones). *@
+    <footer>
+        @await Component.InvokeAsync("ContentZone", new { zoneName = "Footer", layout = true })
+    </footer>
+
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

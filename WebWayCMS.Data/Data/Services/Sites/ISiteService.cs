@@ -17,4 +17,13 @@ public interface ISiteService
     /// default-site index; the loser reads the winner's site.
     /// </summary>
     Task<Guid> EnsureDefaultSiteAsync(IReadOnlyList<SiteDefinition> declared, CancellationToken ct = default);
+
+    /// <summary>
+    /// Sets (or, with null, clears) site <paramref name="siteId"/>'s default page layout. Returns false when the site does
+    /// not exist; an unchanged value writes nothing. The caller checks that the node is a page layout.
+    /// </summary>
+    Task<bool> SetDefaultPageLayoutAsync(Guid siteId, Guid? pageLayoutNodeId, CancellationToken ct = default);
+
+    /// <summary>The ids of the sites whose default page layout is <paramref name="pageLayoutNodeId"/>.</summary>
+    Task<IReadOnlyList<Guid>> GetSitesUsingDefaultPageLayoutAsync(Guid pageLayoutNodeId, CancellationToken ct = default);
 }

@@ -31,7 +31,8 @@ public class PageHistoryServiceTests
         ContentZoneService Zones,
         PageHistoryService History,
         PageZoneTree Tree,
-        PageHistoryRecorder Recorder);
+        PageHistoryRecorder Recorder,
+        ContentStore<PageLayoutDTO> Layouts);
 
     /// <summary>A context whose save fails whenever it would write a page-history snapshot.</summary>
     private sealed class SnapshotRejectingContext : CmsDbContext
@@ -70,8 +71,9 @@ public class PageHistoryServiceTests
         // the entries they record explicitly.
         var zones = new ContentZoneService(ctx, zoneStore, items, rc, scope, Substitute.For<ICMSRouteService>(), tree,
             recordZoneWrites ? recorder : Substitute.For<IPageHistoryRecorder>());
-        var history = new PageHistoryService(ctx, pageStore ?? pages, historyItemStore ?? items, tree, recorder, scope, new CmsTransaction(ctx));
-        return new Graph(ctx, scope, pages, items, zones, history, tree, recorder);
+        var layouts = new ContentStore<PageLayoutDTO>(ctx, rc, scope, user, "pagelayouts");
+        var history = new PageHistoryService(ctx, pageStore ?? pages, historyItemStore ?? items, tree, recorder, scope, new CmsTransaction(ctx), layouts);
+        return new Graph(ctx, scope, pages, items, zones, history, tree, recorder, layouts);
     }
 
     private async Task<Guid> CreatePageAsync(string title = "Home", bool publish = true)
@@ -88,8 +90,25 @@ public class PageHistoryServiceTests
         return page.Version.Node.Id;
     }
 
+    private async Task<Guid> CreateLayoutAsync(string title = "Default", string viewName = "_Layout")
+    {
+        var g = NewGraph();
+        var layout = new PageLayoutDTO { ViewName = viewName, Version = new ContentVersion { Title = title, Node = new ContentNode() } };
+        await g.Layouts.SaveDraftAsync(layout, null);
+        await g.Layouts.PublishAsync(layout.Version.Node.Id);
+        return layout.Version.Node.Id;
+    }
+
     private async Task<Guid> ZoneAsync(Guid pageNodeId, string slot = "Main")
         => (await NewGraph().Zones.GetOrCreateByPageSlotAsync(pageNodeId, slot)).Zone.Version.Node.Id;
+
+    /// <summary>A zone that belongs to nothing (as the retired name-based global zones did).</summary>
+    private async Task<Guid> OwnerlessZoneAsync(string name = "Footer")
+    {
+        var g = NewGraph();
+        var store = new ContentStore<ContentZoneDTO>(g.Context, new TestReadContext(ContentReadMode.Published), g.Scope, new DefaultContentUserContext(), "contentzones");
+        return (await store.SaveDraftAsync(new ContentZoneDTO { Name = name, Version = new ContentVersion { Node = new ContentNode() } }, null)).NodeId;
+    }
 
     private async Task<Guid> NestedZoneAsync(Guid ownerItemNodeId, string slot = "Left")
         => (await NewGraph().Zones.GetOrCreateByItemSlotAsync(ownerItemNodeId, slot)).Zone.Version.Node.Id;
@@ -705,9 +724,9 @@ public class PageHistoryServiceTests
         await PublishZonesAsync(page);
         var snapshot = await CaptureAsync(page);
 
-        // A captured version that sits in a global zone: its node is not in this page's tree.
-        var global = (await NewGraph().Zones.GetOrCreateByNameAsync("Footer")).Version.Node.Id;
-        var stray = await AddItemAsync(global, "Stray");
+        // A captured version that sits in another page's zone: its node is not in this page's tree.
+        var other = await ZoneAsync(await CreatePageAsync("Other"));
+        var stray = await AddItemAsync(other, "Stray");
         await AddCapturedItemAsync(snapshot.Id, (await DraftAsync(stray)).VersionId, stray);
         await RenamePageAsync(page, "Renamed");
 
@@ -884,6 +903,41 @@ public class PageHistoryServiceTests
     // ─── discard (return to what is live) ─────────────────────────────────────
 
     [Test]
+    public async Task LayoutRoot_CaptureRevertAndDiscard_WorkLikeAPage()
+    {
+        var layout = await CreateLayoutAsync();
+        var footer = await ZoneAsync(layout, "Footer");
+        var widget = await AddItemAsync(footer, "Text", "{\"v\":1}");
+        await PublishZonesAsync(layout);
+        var live = await CaptureAsync(layout);
+        await EditItemAsync(widget, "{\"v\":2}");
+        var g = NewGraph();
+        var draft = (await g.Layouts.GetCurrentDraftAsync(layout))!;
+        await g.Layouts.SaveDraftAsync(draft with { ViewName = "_LayoutAdmin" }, draft.Version.VersionNumber);
+        var pending = await NewGraph().History.GetPagesWithUnpublishedChangesAsync([layout]);
+
+        var discard = await NewGraph().History.DiscardUnpublishedChangesAsync(layout);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(live.PageNodeId, Is.EqualTo(layout));
+            Assert.That(pending, Is.EquivalentTo(new[] { layout }), "a layout edit is pending like a page edit");
+            Assert.That(discard, Is.EqualTo((true, (string?)null)));
+            Assert.That((await NewGraph().Layouts.GetCurrentDraftAsync(layout))!.ViewName, Is.EqualTo("_Layout"));
+            Assert.That((await DraftAsync(widget)).ComponentPropertiesJson, Is.EqualTo("{\"v\":1}"));
+            Assert.That(await NewGraph().History.GetPagesWithUnpublishedChangesAsync([layout]), Is.Empty);
+        });
+
+        await EditItemAsync(widget, "{\"v\":3}");
+        var revert = await NewGraph().History.RevertAsync(live.Id, await TokenAsync(layout), KeepMetadata);
+        Assert.Multiple(async () =>
+        {
+            Assert.That(revert.Success, Is.True, revert.ErrorMessage);
+            Assert.That((await DraftAsync(widget)).ComponentPropertiesJson, Is.EqualTo("{\"v\":1}"));
+        });
+    }
+
+    [Test]
     public async Task DiscardUnpublishedChangesAsync_PageNotLive_IsRefused()
     {
         var page = await CreatePageAsync(publish: false);
@@ -973,13 +1027,13 @@ public class PageHistoryServiceTests
     }
 
     [Test]
-    public async Task PageZoneTree_GetPagesForZoneAsync_FollowsNestedZonesAndIgnoresGlobalOnes()
+    public async Task PageZoneTree_GetPagesForZoneAsync_FollowsNestedZonesAndIgnoresOwnerlessOnes()
     {
         var page = await CreatePageAsync();
         var main = await ZoneAsync(page);
         var layout = await AddItemAsync(main, "Layout");
         var nested = await NestedZoneAsync(layout);
-        var global = (await NewGraph().Zones.GetOrCreateByNameAsync("Footer")).Version.Node.Id;
+        var global = await OwnerlessZoneAsync();
 
         var tree = NewGraph().Tree;
 

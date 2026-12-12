@@ -145,7 +145,7 @@ parent by a **containment** relation its upsert view model declares
 
 **Admin surface.** The `Edit` GET builds one `RelationChildrenPanelViewModel` per containment targeting the
 type (`ContentRelationRegistry.GetContainmentsTargeting`, skipping `ShowInParentAdmin = false`) and puts them in
-`ViewData`; `_AdminLayout` renders `Views/AdminShared/_RelationChildren.cshtml` under the form (never in the
+`ViewData`; `_LayoutAdmin` renders `Views/AdminShared/_RelationChildren.cshtml` under the form (never in the
 picker modal). Each panel lists the children (edit link, state), a **New {child}** link
 (`/wadmin/{childType}/create?{RelationName}={parentId}`; the `Create` GET runs `RelationPreselect.Apply`,
 which fills any relation property named in the query), and, for an ordered relation the viewer may write, Up/Down
@@ -153,7 +153,7 @@ buttons (`relation-children.js`, copied by `CopyViewScripts`) that post the whol
 `POST /wadmin/{childType}/relations/{relationName}/{parentNodeId}/reorder`.
 
 **Content zone items** are the top-level handler `ContentZoneItemModel` (`contentzoneitems`, Admin-only,
-`SupportsPublishing = false`: items go live with their page, or at once in a global zone). Its
+`SupportsPublishing = false`: items go live with their page or page layout). Its
 `ContentZoneNodeId` is the ordered `Zone` containment, hidden on the form and `ShowInParentAdmin = false` (the
 zone editor is their editor). Every write delegates to `ContentZoneModel` / `IContentZoneService`, so page-draft
 semantics, page history, slot remap and config sanitize/extract all stay: create places the item last in the
@@ -333,7 +333,7 @@ JSON-only API for the inline zone edit mode. Authenticated but not form-POST (no
 
 This differs from admin CRUD routes: it accepts and returns JSON, no model binding to ViewModels, and no redirect-after-post.
 
-Adding or removing an item also calls `IRouteRegistrationService.TryRegisterWidgetRoutesAsync`, so a routable widget (one implementing `IRoutableViewComponent`, e.g. `Article`) in a global zone has its routes kept in step; items in a page's zones register their sub-routes beneath the page's URL when the page is published. See [Area 3](03-page-routing.md#10-irouteregistrationservice-and-routable-widgets).
+Adding or removing an item also calls `IRouteRegistrationService.TryRegisterWidgetRoutesAsync`, so a routable widget (one implementing `IRoutableViewComponent`, e.g. `Article`) keeps its routes in step; items in a page layout's zones register none, items in a page's zones register their sub-routes beneath the page's URL when the page is published. See [Area 3](03-page-routing.md#10-irouteregistrationservice-and-routable-widgets).
 
 ---
 

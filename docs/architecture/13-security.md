@@ -260,11 +260,11 @@ The admin editor loads CKEditor 5 from `https://cdn.ckeditor.com/ckeditor5/46.1.
 page. Both the stylesheet and the UMD bundle carry Subresource
 Integrity hashes (`integrity="sha384-…" crossorigin="anonymous"`; the CDN sends
 `Access-Control-Allow-Origin: *`), so a changed file on the CDN fails closed instead of running in the
-admin. Upgrading CKEditor means new hashes in `_AdminLayout.cshtml` and a new
+admin. Upgrading CKEditor means new hashes in `_LayoutAdmin.cshtml` and a new
 `CspPolicyBuilder.CkEditorScriptSource`.
 
 The license key is supplied by the **host** through `CKEditor:LicenseKey`. There is no options
-class and no DI wiring: `_AdminLayout.cshtml` injects `IConfiguration` and emits
+class and no DI wiring: `_LayoutAdmin.cshtml` injects `IConfiguration` and emits
 
 ```html
 <meta name="ckeditor-license-key" content="@Configuration["CKEditor:LicenseKey"]" />

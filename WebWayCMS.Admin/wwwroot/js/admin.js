@@ -1,6 +1,6 @@
 // Admin JS — shared helpers (window.WebWayAdmin), burger toggle, delete modal, confirm forms
 
-// Shared helpers for every admin script. admin.js is loaded by _AdminLayout before any other admin
+// Shared helpers for every admin script. admin.js is loaded by _LayoutAdmin before any other admin
 // script, so the others can rely on window.WebWayAdmin being defined.
 window.WebWayAdmin = (function () {
     const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
@@ -288,7 +288,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // ── CKEditor (rich text editor) ────────────────────────────
-// _AdminLayout loads the CKEditor CDN bundle on every admin page. Every textarea.rich-text-editor
+// _LayoutAdmin loads the CKEditor CDN bundle on every admin page. Every textarea.rich-text-editor
 // becomes an editor: the page's on load, and a form inserted later (page config fields, the zone
 // editor's widget form) when its script calls WebWayAdmin.initRichTextEditors(container).
 // Each editor writes its HTML back to its textarea on every change and fires a bubbling `input`
@@ -298,7 +298,7 @@ const richTextEditors = new Map(); // textarea → Promise<editor>
 let richTextLicenseWarned = false;
 
 function richTextLicenseKey() {
-	// License key injected server-side via the ckeditor-license-key meta tag (see _AdminLayout).
+	// License key injected server-side via the ckeditor-license-key meta tag (see _LayoutAdmin).
 	// window.__APP_CONFIG__ is still honored if a host chooses to set it.
 	return (window.__APP_CONFIG__ && window.__APP_CONFIG__.ckEditorLicenseKey)
 		|| (document.querySelector('meta[name="ckeditor-license-key"]')?.content)

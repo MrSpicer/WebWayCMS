@@ -112,41 +112,17 @@ public class ContentZoneServiceReadCacheTests
     }
 
     [Test]
-    public async Task GetZoneByNameAsync_Published_CachesAfterFirstCall()
-    {
-        await SeedZoneAsync("Main");
-
-        var first = await NewService(readCache: _cache).GetZoneByNameAsync("Main");
-        var second = await NewService(readCache: _cache).GetZoneByNameAsync("Main");
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(first, Is.Not.Null);
-            Assert.That(second, Is.Not.Null);
-            Assert.That(_cache.FactoryCalls, Is.EqualTo(1));
-            Assert.That(_cache.Keys.Single(), Does.Contain("zone:Main"));
-        });
-    }
-
-    [Test]
-    public async Task GetZoneByNameAsync_Whitespace_NeverCached()
-    {
-        Assert.That(await NewService().GetZoneByNameAsync(""), Is.Null);
-        Assert.That(_cache.FactoryCalls, Is.Zero);
-    }
-
-    [Test]
     public async Task Reads_DraftMode_NeverTouchTheCache()
     {
-        await SeedZoneAsync("Main");
+        var zone = await SeedZoneAsync("Main");
 
-        var first = await NewService(ContentReadMode.Draft, _cache).GetZoneByNameAsync("Main");
-        var second = await NewService(ContentReadMode.Draft, _cache).GetZoneByNameAsync("Main");
+        var first = await NewService(ContentReadMode.Draft, _cache).GetItemsAsync(zone.Version.NodeId);
+        var second = await NewService(ContentReadMode.Draft, _cache).GetItemsAsync(zone.Version.NodeId);
 
         Assert.Multiple(() =>
         {
-            Assert.That(first, Is.Not.Null);
-            Assert.That(second, Is.Not.Null);
+            Assert.That(first, Has.Count.EqualTo(1));
+            Assert.That(second, Has.Count.EqualTo(1));
             Assert.That(_cache.FactoryCalls, Is.Zero, "Draft reads go straight to the database");
         });
     }
@@ -154,10 +130,10 @@ public class ContentZoneServiceReadCacheTests
     [Test]
     public async Task Reads_NullCache_NeverCache()
     {
-        await SeedZoneAsync("Main");
+        var zone = await SeedZoneAsync("Main");
 
-        _ = await NewService(readCache: null).GetZoneByNameAsync("Main");
-        _ = await NewService().GetZoneByNameAsync("Main");
+        _ = await NewService(readCache: null).GetItemsAsync(zone.Version.NodeId);
+        _ = await NewService().GetItemsAsync(zone.Version.NodeId);
 
         Assert.That(_cache.FactoryCalls, Is.Zero);
     }
@@ -165,18 +141,17 @@ public class ContentZoneServiceReadCacheTests
     [Test]
     public async Task Reads_InOpenTransaction_BypassTheCache()
     {
-        // The global-zone create re-reads inside its transaction: it must see a concurrent creator's
-        // commit, never the null cached by the first (outside) read.
+        // An in-transaction read may see uncommitted writes and must see its own: never from (or into) the cache.
         var zone = await SeedZoneAsync("Main");
         var service = NewService(readCache: _cache, inTransaction: true);
 
-        var byName = await service.GetZoneByNameAsync("Main");
         var items = await service.GetItemsAsync(zone.Version.NodeId);
+        var again = await service.GetItemsAsync(zone.Version.NodeId);
 
         Assert.Multiple(() =>
         {
-            Assert.That(byName, Is.Not.Null);
             Assert.That(items, Has.Count.EqualTo(1));
+            Assert.That(again, Has.Count.EqualTo(1));
             Assert.That(_cache.FactoryCalls, Is.Zero);
         });
     }
@@ -188,9 +163,8 @@ public class ContentZoneServiceReadCacheTests
         using var cts = new CancellationTokenSource();
         var service = NewService(readCache: _cache);
 
-        _ = await service.GetZoneByNameAsync("Main", cts.Token);
         _ = await service.GetItemsAsync(zone.Version.NodeId, cts.Token);
 
-        Assert.That(_cache.Tokens, Has.Count.EqualTo(2).And.All.EqualTo(cts.Token));
+        Assert.That(_cache.Tokens, Has.Count.EqualTo(1).And.All.EqualTo(cts.Token));
     }
 }

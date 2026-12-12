@@ -252,7 +252,8 @@ handler's message, never as a bare `false` result.
 
 Child writes on zone items follow the zone draft rule: in a zone that belongs to a page they
 create **drafts** that go live only when the page is published (`publish_content("pages", nodeId)`
-publishes the page and every pending zone item under it); in a global zone they go live immediately.
+publishes the page and every pending zone item under it; `publish_content("pagelayouts", nodeId)` does the same
+for a page layout's zones). Every zone belongs to a page, a page layout or a container item.
 
 The `publish_*`/`unpublish_*`/`restore_*` tools act as the token's user and need that type's publish/write
 role (§3), so an Admin's agent can publish. The tool annotations reflect the same line: the read tools (`list_*`/`get_*`/`describe_content_type`/

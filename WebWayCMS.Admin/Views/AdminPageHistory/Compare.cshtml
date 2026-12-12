@@ -4,7 +4,7 @@
 @{
     var when = Model.Entry.CreatedUtc.ToString("yyyy-MM-dd HH:mm");
     ViewData["Title"] = $"Compare with {when} UTC: {Model.PageTitle}";
-    var crumb = (Model.PageNodeId, Model.PageTitle, "Compare " + when, (Guid?)Model.Entry.Id);
+    var crumb = (Model.PageNodeId, Model.PageTitle, "Compare " + when, (Guid?)Model.Entry.Id, Model.IsLayout);
     var table = (Rows: Model.Items, Since: true);
 }
 
@@ -14,7 +14,7 @@
 
     <div class="box">
         <p class="mb-3">
-            The current draft of this page compared with the entry from @when UTC (@Model.Entry.Note). Each row says how a widget
+            The current draft of this @(Model.IsLayout ? "page layout" : "page") compared with the entry from @when UTC (@Model.Entry.Note). Each row says how a widget
             changed <em>since</em> that entry. Reverting undoes all of it as drafts — widgets added since are removed
             (kept as inactive drafts, never deleted) — and nothing changes on the live site until you publish.
         </p>
@@ -30,7 +30,7 @@
             @if (Model.HasChanges)
             {
                 <form asp-action="Revert" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" method="post" class="is-inline-block"
-                      data-confirm="Revert this page and all of its widgets to the entry from @when UTC? The result is a draft: review it in the editor, then publish.">
+                      data-confirm="Revert this @(Model.IsLayout ? "page layout" : "page") and all of its widgets to the entry from @when UTC? The result is a draft: review it in the editor, then publish.">
                     <input type="hidden" name="stateToken" value="@Model.StateToken" />
                     <button type="submit" class="button is-warning">
                         <span class="icon"><i class="fas fa-undo" aria-hidden="true"></i></span>

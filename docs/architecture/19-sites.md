@@ -25,7 +25,7 @@ these pieces.
 
 | Piece | What it does today |
 |---|---|
-| `Sites` table (`SiteDTO`) | `Id`, `Name`, `IsDefault` (at most one; filtered unique index `UX_Sites_Default`), `CreatedUtc`. Not versioned and not a content node, since nodes point at sites. |
+| `Sites` table (`SiteDTO`) | `Id`, `Name`, `IsDefault` (at most one; filtered unique index `UX_Sites_Default`), `CreatedUtc`, `DefaultPageLayoutNodeId` (nullable FK → `ContentNodes`, Restrict: the page layout of pages that pick none; set only by the seed). Not versioned and not a content node, since nodes point at sites. |
 | `SiteHostnames` table (`SiteHostnameDTO`) | `SiteId`, `Hostname` (lowercase, **unique across all sites**), `IsPrimary`. Stored only; nothing reads it for routing yet. |
 | `ContentNodes.SiteId`, `CMSRoutes.SiteId` | Required, FK → `Sites` (Restrict). |
 | `ISiteContext` | The current scope's site. `DefaultSiteContext` (registered with `TryAdd`) always answers the default site. |
@@ -127,7 +127,8 @@ background scope, which resolves the default site.
   "site": {
     "id": "517e0000-0000-4000-8000-000000000001",
     "name": "Example",
-    "hostnames": ["www.example.com", "example.com"]
+    "hostnames": ["www.example.com", "example.com"],
+    "defaultPageLayout": "@seed:c5ed0000-0000-4000-8000-000000000101"
   },
   "items": [ ... ]
 }
@@ -136,7 +137,10 @@ background scope, which resolves the default site.
 `id` is required (a block without one is ignored with a warning). `name` is optional (blank keeps the
 existing name, or `"Default site"` for a new site). `hostnames` are trimmed and lowercased, and the first
 is primary. An invalid host name (a scheme, path or whitespace) or one another site holds is skipped with
-a warning. The block is not part of any item's hash, so adding it re-applies nothing.
+a warning. `defaultPageLayout` is applied by the content seeder after its items (it resolves `@seed:` through the
+ledger) and synced on every boot, so the seed owns it; `ISiteService.SetDefaultPageLayoutAsync` writes it, and a change
+counts as a public change (cache bump). A page layout that is a site's default can't be deleted. The block is not part
+of any item's hash, so adding it re-applies nothing.
 
 ## 8. What Full Multi-site Still Needs
 

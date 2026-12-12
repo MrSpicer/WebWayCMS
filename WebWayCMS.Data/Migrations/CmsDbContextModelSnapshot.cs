@@ -1029,6 +1029,21 @@ namespace WebWayCMS.Data.Migrations
                     b.ToTable("Pages", (string)null);
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.PageLayoutDTO", b =>
+                {
+                    b.Property<Guid>("VersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ViewName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("VersionId");
+
+                    b.ToTable("PageLayouts", (string)null);
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.PageSetSnapshot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1137,6 +1152,9 @@ namespace WebWayCMS.Data.Migrations
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("DefaultPageLayoutNodeId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsDefault")
                         .HasColumnType("boolean");
 
@@ -1146,6 +1164,8 @@ namespace WebWayCMS.Data.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DefaultPageLayoutNodeId");
 
                     b.HasIndex("IsDefault")
                         .IsUnique()
@@ -1565,6 +1585,17 @@ namespace WebWayCMS.Data.Migrations
                     b.Navigation("Version");
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.PageLayoutDTO", b =>
+                {
+                    b.HasOne("WebWayCMS.Data.Models.ContentVersion", "Version")
+                        .WithOne()
+                        .HasForeignKey("WebWayCMS.Data.Models.PageLayoutDTO", "VersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Version");
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.PageSetSnapshot", b =>
                 {
                     b.HasOne("WebWayCMS.Data.Models.ContentNode", null)
@@ -1604,6 +1635,14 @@ namespace WebWayCMS.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Version");
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.SiteDTO", b =>
+                {
+                    b.HasOne("WebWayCMS.Data.Models.ContentNode", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultPageLayoutNodeId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.SiteHostnameDTO", b =>

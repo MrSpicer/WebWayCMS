@@ -260,13 +260,48 @@ ContentZones are admin-managed widget regions. Invoke them from your view with:
 @await Component.InvokeAsync("ContentZone", new { zoneName = "Main" })
 ```
 
-Each zone name is scoped to the current page's `NodeId` automatically. For zones shared across all pages (e.g. a footer), pass `IsGlobal = true`:
+Each zone name is scoped to the current page's `NodeId` automatically. Content shared across pages (e.g. a footer)
+lives in a **layout zone**, placed in the layout file with `layout = true`; it belongs to the page's
+[Page Layout](#page-layouts):
 
 ```cshtml
-@await Component.InvokeAsync("ContentZone", new { zoneName = "Footer", IsGlobal = true })
+@await Component.InvokeAsync("ContentZone", new { zoneName = "Footer", layout = true })
 ```
 
 See [`docs/widget-system.md`](widget-system.md) for full ContentZone documentation including how to create new widget types.
+
+---
+
+## Page Layouts
+
+MVC layouts are content too. A **Page Layout** (`pagelayouts`, admin **Content → Page Layouts**) is a title plus a
+layout file: any `Views/Shared/_Layout*.cshtml` in the host or its packages (`IViewDiscoveryService.GetLayouts()`, a
+host file shadows a package file of the same name). It owns the zones its file declares with `layout = true` and has a
+page's lifecycle: edits to those zones are drafts until the layout is published, it can discard changes, it has a
+page-set history (list, compare, preview, revert), and it previews at `/_preview/{layoutNodeId}` (a placeholder body in
+the layout). Its zone editor is `/wadmin/contentzones/layout/{layoutNodeId}`; a page's editor links to its layout's
+(**Edit layout**).
+
+**Choosing a layout.** `PageConfiguration` has a **Page Layout** field (`PageLayoutNodeId`, a `pagelayouts` reference).
+A page controller (`PageControllerBase`) resolves, per request:
+
+1. the page's own choice, when that layout is readable (published; the draft in a preview);
+2. else the site's default page layout (`SiteDTO.DefaultPageLayoutNodeId`, set by the content seed's site block,
+   `"defaultPageLayout": "@seed:…"`);
+3. else nothing: the view keeps its `_ViewStart` layout.
+
+The resolved layout is applied to the page's view by `CmsLayoutPageActivator` before the view body runs, so a view that
+sets `Layout` itself still wins. Views that aren't page-controller views (admin screens, code routes, Razor Pages) keep
+their `_ViewStart` layout.
+
+**Which layout a layout zone belongs to.** A `layout = true` zone resolves the Page Layout from the file it is rendered
+in: the request's own layout if it names that file, else the site default if it does, else the oldest readable layout
+naming the file. When none does, the zone renders nothing. So an admin screen (which uses `_LayoutAdmin` from its
+`_ViewStart`) still shows the Admin layout's zones, and a code route shows the site default's.
+
+Widgets in layout zones register no widget routes. A layout that is a site's default can't be deleted, nor can one a
+page picks. The Admin layout (`_LayoutAdmin`) renders only on an admin host (its navbar needs admin services): a public
+page set to it fails on a rendering-only host, so give public pages a public layout. The CMS seed ships **Default** (`_Layout`) and **Admin** (`_LayoutAdmin`); the seeded admin pages pick Admin.
 
 ---
 

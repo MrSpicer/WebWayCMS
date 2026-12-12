@@ -269,4 +269,33 @@ public class SiteServiceTests
             Assert.That(await NewService().GetAsync(Guid.NewGuid()), Is.Null);
         });
     }
+
+    [Test]
+    public async Task SetDefaultPageLayoutAsync_SetsChangesAndClearsTheSitesDefault()
+    {
+        var site = Guid.NewGuid();
+        var layout = Guid.NewGuid();
+        await AddSiteAsync(site, "Site", isDefault: true);
+
+        var set = await NewService().SetDefaultPageLayoutAsync(site, layout);
+        var unchanged = await NewService().SetDefaultPageLayoutAsync(site, layout);
+        var users = await NewService().GetSitesUsingDefaultPageLayoutAsync(layout);
+        var afterSet = (await StoredAsync(site)).DefaultPageLayoutNodeId;
+        var cleared = await NewService().SetDefaultPageLayoutAsync(site, null);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(set && unchanged && cleared, Is.True);
+            Assert.That(afterSet, Is.EqualTo(layout));
+            Assert.That(users, Is.EqualTo(new[] { site }));
+            Assert.That((await StoredAsync(site)).DefaultPageLayoutNodeId, Is.Null);
+            Assert.That(await NewService().GetSitesUsingDefaultPageLayoutAsync(layout), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task SetDefaultPageLayoutAsync_UnknownSite_ReturnsFalse()
+    {
+        Assert.That(await NewService().SetDefaultPageLayoutAsync(Guid.NewGuid(), Guid.NewGuid()), Is.False);
+    }
 }

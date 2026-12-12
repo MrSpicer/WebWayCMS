@@ -15,8 +15,8 @@
 > containment (with its ordinal), a zone's version names its page or container item through an `Owner`
 > containment (slot in the qualifier) — see [17-content-relations](17-content-relations.md) §6. Items have no static `Items` navigation and are resolved through
 > `IContentZoneService.GetItemsAsync(zoneNodeId)` at the read context. Items in a page's zones are
-> drafts until the page is published (the page publish cascades to them); items in global zones
-> auto-publish on write. See [01-data-tier](01-data-tier.md) §7.
+> drafts until the page (or page layout) is published (its publish cascades to them). Every zone has an
+> owner — a page, a page layout or a container item; there are no global zones. See [01-data-tier](01-data-tier.md) §7.
 **Consumed by:** Admin CRUD Framework (zone controller + inline API), any Razor view invoking `ContentZone` component
 
 ---
@@ -41,7 +41,7 @@ Widgets are ViewComponents decorated with `[ContentZoneComponent]`. They receive
 await Component.InvokeAsync("ContentZone", new
 {
     zoneName = "Main",    // slot name
-    IsGlobal = false,     // bypass page/zone context
+    layout = false,       // a layout zone: owned by the page layout using this file
     editMode = false,     // force edit UI (admin inline editing)
     zoneId = (Guid?)null  // skip name/page resolution; fetch by ID
 })
@@ -50,7 +50,7 @@ await Component.InvokeAsync("ContentZone", new
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `zoneName` | `string?` | `null` | Named slot to render; required unless `zoneId` is provided |
-| `IsGlobal` | `bool` | `false` | When `true`, ignores `CMS:PageData` and resolves by name only |
+| `layout` | `bool` | `false` | When `true`, the zone belongs to the Page Layout resolved for the executing layout file (`IPageLayoutResolver.ResolveForFileAsync`) |
 | `editMode` | `bool` | `false` | When `true`, renders the edit UI with add/remove/reorder controls |
 | `zoneId` | `Guid?` | `null` | Direct zone ID lookup, bypassing name/page resolution entirely |
 
@@ -69,9 +69,12 @@ add-widget dropdown.
 `ContentZoneViewComponent.InvokeAsync` resolves zones in this order:
 
 1. **Direct ID lookup** — if `zoneId` is provided, call `_model.GetViewModelByIdAsync(zoneId)` and skip all other steps
-2. **Nested zone** — if `ViewData["ContentZone:ParentItemId"]` is set (a zone item is rendering), call `_model.GetOrCreateViewModelByItemSlotAsync(parentItemId, zoneName)`. If it is *not* set but the invocation is inside a zone render (`ViewData["ContentZone:RenderMode"]` present) and `IsGlobal = false`, the zone renders nothing and logs a warning: falling through to steps 3–4 could resolve the enclosing zone itself and recurse forever
-3. **Page-scoped zone** — if `HttpContext.Items["CMS:PageData"]` is a `PageDTO` and `IsGlobal = false`, call `_model.GetOrCreateViewModelByPageSlotAsync(pageNodeId, zoneName)`
-4. **Global zone** — otherwise, call `_model.GetOrCreateViewModelAsync(zoneName)`
+2. **Nested zone** — if `ViewData["ContentZone:ParentItemId"]` is set (a zone item is rendering), call `_model.GetOrCreateViewModelByItemSlotAsync(parentItemId, zoneName)`. If it is *not* set but the invocation is inside a zone render (`ViewData["ContentZone:RenderMode"]` present) and `layout = false`, the zone renders nothing and logs a warning: falling through to steps 3–4 could resolve the enclosing zone itself and recurse forever
+3. **Layout zone** — if `layout = true`, resolve the Page Layout for `ViewContext.ExecutingFilePath` (the request's own
+   layout if it names that file → the site default if it does → the oldest readable layout naming it) and call
+   `_model.GetOrCreateViewModelByPageSlotAsync(layoutNodeId, zoneName)`; no layout ⇒ render nothing
+4. **Page-scoped zone** — if `HttpContext.Items["CMS:PageData"]` is a `PageDTO`, call `_model.GetOrCreateViewModelByPageSlotAsync(pageNodeId, zoneName)`
+5. Otherwise render nothing (there are no name-based global zones)
 
 If the resolved `ContentZoneViewModel` is `null`, an empty view model is constructed (zone exists conceptually but has no DB record yet).
 
@@ -92,9 +95,8 @@ Zones are created on demand. The first time a page is rendered in admin edit mod
    container's view-change remap) the create joins it.
 
 This means zones do not need to be seeded or pre-created. They appear in the database only when an
-admin first visits a page in edit mode. The same pattern applies to global zones
-(`GetOrCreateByNameAsync`, which also uses a draft-aware name lookup) and nested zones
-(`GetOrCreateByItemSlotAsync`).
+admin first visits a page in edit mode. The same pattern applies to page layout zones (the layout node is the
+owner, through the same `GetOrCreateByPageSlotAsync`) and nested zones (`GetOrCreateByItemSlotAsync`).
 
 ---
 
@@ -229,7 +231,7 @@ columns, and moving a Layout to another zone (drag-and-drop) carries its columns
 A nested zone's "parent zone" is derived: the zone its owning item's current draft sits in
 (`GetAllByParentZoneAsync`, `GetZoneNodeIdsWithChildrenAsync`, `GetParentPageNodeForZoneAsync`).
 
-Hard-deleting a container item (never published, or in a global zone) deletes its nested zones and
+Hard-deleting a container item (a zone or page delete) deletes its nested zones and
 their items with it (a zone has one owner, so nothing else can still reference it). Deleting a published
 container in a page zone is a soft `IsActive=false` draft, so its nested zones stay until publish and
 Discard brings everything back.
@@ -271,7 +273,7 @@ restore therefore goes through `ContentZoneModel.PlanSlotRemapAsync`:
    create the target zones first (zone creation has its own transaction), then in one transaction save the
    container and rewrite each target zone's order: what it already held, then every current draft of each
    source (removed ones included, in order), noted "Moved to {slot} (layout changed)". Moves on a page are
-   drafts until the page publishes; in a global zone they publish with the container. One page-history
+   drafts until the page (or page layout) publishes. One page-history
    entry records it: "{label}: layout changed; content moved (Hero → Left, …)".
 
 Page-history revert and discard restore exact placements and never remap.
@@ -299,7 +301,7 @@ edit view) rejects the move with the shared stale-version message when the widge
 loaded, and every sibling the reorder rewrites carries the version it was read with, so a concurrent edit
 fails the move instead of being silently reverted:
 
-- **Same zone** — a reorder; a global zone auto-publishes, a page zone saves draft ordinals.
+- **Same zone** — a reorder; it saves draft ordinals.
 - **Another zone** — allowed only when both zones resolve to the **same page**
   (`GetParentPageNodeForZoneAsync`), since a global zone auto-publishes and another page publishes on its
   own schedule. A container can't be moved into one of its own nested zones (at any depth).
@@ -320,8 +322,7 @@ Pointer Events (mouse, touch, pen; `touch-action: none` on the handle); a slim p
 point and the hovered zone is outlined (red when it can't take the drop). The client only offers drops
 into the source zone or another saved zone with the same `data-page-node-id` (the owning page, resolved
 by `ContentZoneViewComponent` in edit mode and inherited by nested zones via
-`ViewData["ContentZone:OwnerPageId"]`, where a null owner — a global zone — is inherited too rather than
-looked up again); the server enforces the same rules. The window auto-scrolls near
+`ViewData["ContentZone:OwnerPageId"]`; for a layout zone the owner is the page layout); the server enforces the same rules. The window auto-scrolls near
 its edges, Escape cancels, and every drop saves and reloads like other zone edits. On a focused handle,
 ArrowUp/ArrowDown move the item one step within its zone and focus returns to the handle after the reload.
 
@@ -333,7 +334,7 @@ ArrowUp/ArrowDown move the item one step within its zone and focus returns to th
 with an automatic change note — "Added to Main", "Content edited", "Settings changed", "Moved to Side
 (position 2)", "Position changed (moved by another widget)" for siblings a drag renumbered, "Reordered
 (position n)", "Removed", "Restored from version n". **Removing an item is never a delete**: it saves an
-inactive version (a draft on a page; published at once in a global zone), so it can be restored. A removed
+inactive draft version, so it can be restored. A removed
 container keeps its nested items, hidden, and brings them back when restored.
 
 **Container timeline.** A container's history page also lists every version of every widget that ever sat

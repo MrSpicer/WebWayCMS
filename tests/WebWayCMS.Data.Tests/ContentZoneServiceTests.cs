@@ -190,23 +190,6 @@ public class ContentZoneServiceTests
         });
     }
 
-    [Test]
-    public async Task GetZoneByNameAsync_Whitespace_ReturnsNull()
-    {
-        Assert.That(await NewService().GetZoneByNameAsync(" "), Is.Null);
-    }
-
-    [Test]
-    public async Task GetZoneByNameAsync_ReturnsZone()
-    {
-        await SeedZonesAsync(Zone(Guid.NewGuid(), 0, "Main"));
-
-        var result = await NewService().GetZoneByNameAsync("Main");
-
-        Assert.That(result, Is.Not.Null);
-        Assert.That(result!.Name, Is.EqualTo("Main"));
-    }
-
     // ─── page-slot assignment ─────────────────────────────────────────────────
 
     [Test]
@@ -425,55 +408,6 @@ public class ContentZoneServiceTests
             Throws.InvalidOperationException.With.Message.EqualTo("boom"));
     }
 
-    // ─── GetOrCreateByName ────────────────────────────────────────────────────
-
-    [Test]
-    public async Task GetOrCreateByNameAsync_Existing_ReturnsIt()
-    {
-        await SeedZonesAsync(Zone(Guid.NewGuid(), 0, "Global"));
-
-        var zone = await NewService().GetOrCreateByNameAsync("Global");
-
-        Assert.That(zone.Name, Is.EqualTo("Global"));
-    }
-
-    [Test]
-    public async Task GetOrCreateByNameAsync_Missing_Creates()
-    {
-        var zone = await NewService().GetOrCreateByNameAsync("Fresh");
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(zone.Name, Is.EqualTo("Fresh"));
-            Assert.That(zone.Version.State, Is.EqualTo(ContentVersionState.Published));
-        });
-    }
-
-    [Test]
-    public async Task GetOrCreateByNameAsync_UnpublishedZone_DoesNotDuplicate()
-    {
-        var zoneNodeId = Guid.NewGuid();
-        await SeedZonesAsync(Zone(zoneNodeId, 0, "Global", state: ContentVersionState.Draft));
-
-        var zone = await NewService().GetOrCreateByNameAsync("Global");
-
-        Assert.That(zone.Version.Node.Id, Is.EqualTo(zoneNodeId));
-    }
-
-    [Test]
-    public async Task GetOrCreateByNameAsync_CreateFails_Throws()
-    {
-        var ctx = NewContext();
-        var zoneStore = Substitute.For<IContentStore<ContentZoneDTO>>();
-        zoneStore.SaveDraftAsync(Arg.Any<ContentZoneDTO>(), null, Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<ContentWriteResult>(new InvalidOperationException("boom")));
-
-        var service = NewService(ctx, zoneStore: zoneStore);
-
-        Assert.That(async () => await service.GetOrCreateByNameAsync("Fresh"),
-            Throws.InvalidOperationException.With.Message.EqualTo("boom"));
-    }
-
     // ─── queries by page / parent / counts ────────────────────────────────────
 
     [Test]
@@ -647,8 +581,7 @@ public class ContentZoneServiceTests
     [Test]
     public async Task AddItemAsync_AutoAssignsNodeAndOrdinal()
     {
-        var zoneNodeId = Guid.NewGuid();
-        await SeedZonesAsync(Zone(zoneNodeId, 0, "Main"));
+        var zoneNodeId = await SeedPageZoneAsync(Guid.NewGuid());
         await SeedItemsAsync(Item(zoneNodeId, Guid.NewGuid(), ordinal: 5));
 
         var item = await NewService().AddItemAsync(zoneNodeId, new ContentZoneItemDTO { ComponentName = "ContentBlock" });
@@ -658,15 +591,34 @@ public class ContentZoneServiceTests
             Assert.That(item.Version.Node.Id, Is.Not.EqualTo(Guid.Empty));
             Assert.That(item.ContentZoneNodeId, Is.EqualTo(zoneNodeId));
             Assert.That(item.Ordinal, Is.EqualTo(6));
-            Assert.That(item.Version.State, Is.EqualTo(ContentVersionState.Published));
+            Assert.That(item.Version.State, Is.EqualTo(ContentVersionState.Draft), "a draft until its page publishes");
         });
+    }
+
+    [Test]
+    public async Task AddItemAsync_OwnerlessZone_IsRefused()
+    {
+        // A zone with no Owner relation (a retired name-based global zone) takes no new widgets.
+        var zoneNodeId = Guid.NewGuid();
+        await SeedZonesAsync(Zone(zoneNodeId, 0, "Footer"));
+
+        Assert.That(async () => await NewService().AddItemAsync(zoneNodeId, new ContentZoneItemDTO { ComponentName = "X" }),
+            Throws.InvalidOperationException.With.Message.EqualTo(IContentZoneService.OwnerlessZoneMessage));
+    }
+
+    [Test]
+    public async Task CountOwnerlessZonesAsync_CountsZonesNothingOwns()
+    {
+        await SeedZonesAsync(Zone(Guid.NewGuid(), 0, "Footer"), Zone(Guid.NewGuid(), 0, "Header"));
+        await SeedPageZoneAsync(Guid.NewGuid());
+
+        Assert.That(await NewService().CountOwnerlessZonesAsync(), Is.EqualTo(2));
     }
 
     [Test]
     public async Task AddItemAsync_PresetOrdinal_IsKept()
     {
-        var zoneNodeId = Guid.NewGuid();
-        await SeedZonesAsync(Zone(zoneNodeId, 0, "Main"));
+        var zoneNodeId = await SeedPageZoneAsync(Guid.NewGuid());
 
         var placed = new ContentZoneItemDTO { ComponentName = "X" };
         ZoneRelations.Place(placed.Version, zoneNodeId, 9);
@@ -678,9 +630,8 @@ public class ContentZoneServiceTests
     [Test]
     public async Task AddItemAsync_SaveFails_Throws()
     {
+        var zoneNodeId = await SeedPageZoneAsync(Guid.NewGuid());
         var ctx = NewContext();
-        var zoneNodeId = Guid.NewGuid();
-        await SeedZonesAsync(Zone(zoneNodeId, 0, "Zone"));
 
         var itemStore = Substitute.For<IContentStore<ContentZoneItemDTO>>();
         itemStore.SaveDraftAsync(Arg.Any<ContentZoneItemDTO>(), null, Arg.Any<CancellationToken>())
@@ -715,7 +666,7 @@ public class ContentZoneServiceTests
     }
 
     [Test]
-    public async Task UpdateItemAsync_Existing_UpdatesAndPublishes()
+    public async Task UpdateItemAsync_Existing_SavesANewVersion()
     {
         var zoneNodeId = Guid.NewGuid();
         var itemNodeId = Guid.NewGuid();
@@ -730,13 +681,13 @@ public class ContentZoneServiceTests
 
         var ctx = NewContext();
         var store = TestStore.Create<ContentZoneItemDTO>(ctx, "contentzoneitems");
-        var published = await store.GetAsync(itemNodeId);
+        var draft = await store.GetCurrentDraftAsync(itemNodeId);
         var versions = await store.GetAllVersionsAsync(itemNodeId);
         Assert.Multiple(() =>
         {
             Assert.That(ok, Is.True);
-            Assert.That(published!.ComponentName, Is.EqualTo("New"));
-            Assert.That(published.Ordinal, Is.EqualTo(1), "ordinal preserved from existing");
+            Assert.That(draft!.ComponentName, Is.EqualTo("New"));
+            Assert.That(draft.Ordinal, Is.EqualTo(1), "ordinal preserved from existing");
             Assert.That(versions, Has.Count.EqualTo(2));
         });
     }
@@ -854,8 +805,8 @@ public class ContentZoneServiceTests
 
         var ctx = NewContext();
         var store = TestStore.Create<ContentZoneItemDTO>(ctx, "contentzoneitems");
-        var a = await store.GetAsync(aNodeId);
-        var b = await store.GetAsync(bNodeId);
+        var a = await store.GetCurrentDraftAsync(aNodeId);
+        var b = await store.GetCurrentDraftAsync(bNodeId);
         Assert.Multiple(() =>
         {
             Assert.That(ok, Is.True);
@@ -1720,25 +1671,6 @@ public class ContentZoneServiceTests
     }
 
     [Test]
-    public async Task MoveItemAsync_WithinGlobalZone_Publishes()
-    {
-        var global = Guid.NewGuid();
-        await SeedZonesAsync(Zone(global, 0, "Header"));
-        var a = Item(global, ordinal: 1);
-        var b = Item(global, ordinal: 2);
-        await SeedItemsAsync(a, b);
-
-        var (success, _) = await NewService().MoveItemAsync(b.Version.Node.Id, global, 0);
-
-        var live = await NewService().GetItemsAsync(global);
-        Assert.Multiple(() =>
-        {
-            Assert.That(success, Is.True);
-            Assert.That(Ids(live), Is.EqualTo(Ids([b, a])));
-        });
-    }
-
-    [Test]
     public async Task MoveItemAsync_MissingOrInactiveItemOrMissingZone_ReturnsErrors()
     {
         var zone = await SeedPageZoneAsync(Guid.NewGuid());
@@ -2230,23 +2162,6 @@ public class ContentZoneServiceTests
     }
 
     [Test]
-    public async Task RestoreItemVersionAsync_GlobalZone_PublishesImmediately()
-    {
-        var zone = Guid.NewGuid();
-        await SeedZonesAsync(Zone(zone, 0, "Footer"));
-        var (nodeId, versionId) = await SeedItemHistoryAsync(zone, 1, zone, 1);
-
-        var result = await NewService().RestoreItemVersionAsync(versionId, null, null);
-
-        var live = await NewService().GetItemsAsync(zone);
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.Success, Is.True);
-            Assert.That(live.Single(i => i.Version.NodeId == nodeId).ComponentName, Is.EqualTo("Old"));
-        });
-    }
-
-    [Test]
     public async Task RestoreItemVersionAsync_InactiveVersion_RestoresAsRemovedDraft()
     {
         var zone = await SeedPageZoneAsync(Guid.NewGuid());
@@ -2510,25 +2425,6 @@ public class ContentZoneServiceTests
     }
 
     [Test]
-    public async Task RemoveItemAsync_GlobalZone_PublishesTheInactiveVersion()
-    {
-        var zone = Guid.NewGuid();
-        await SeedZonesAsync(Zone(zone, 0, "Footer"));
-        var item = Item(zone);
-        await SeedItemsAsync(item);
-
-        var ok = await NewService().RemoveItemAsync(item.Version.Node.Id);
-
-        var store = ItemStore(NewContext());
-        Assert.Multiple(async () =>
-        {
-            Assert.That(ok, Is.True);
-            Assert.That(await NewService().GetItemsAsync(zone), Is.Empty, "gone from the site at once");
-            Assert.That(await store.GetAllVersionsAsync(item.Version.Node.Id), Has.Count.EqualTo(2), "kept as history");
-        });
-    }
-
-    [Test]
     public async Task RemoveItemAsync_AlreadyRemoved_WritesNothing()
     {
         var zone = await SeedPageZoneAsync(Guid.NewGuid());
@@ -2671,30 +2567,6 @@ public class ContentZoneServiceTests
         });
         await _recorder.Received(1).RecordDraftAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _recorder.Received(1).RecordDraftAsync(page, HeroToTwoColumns.HistoryNote, Arg.Any<CancellationToken>());
-    }
-
-    [Test]
-    public async Task UpdateItemAsync_WithRemap_GlobalZone_PublishesTheContainerAndTheMoves()
-    {
-        var global = Guid.NewGuid();
-        await SeedZonesAsync(Zone(global, 0, "Footer"));
-        var layout = Item(global, component: "Layout", ordinal: 1);
-        await SeedItemsAsync(layout);
-        var layoutId = layout.Version.NodeId;
-        var hero = await SeedOwnedZoneAsync(layoutId, "Hero");
-        var h = Item(hero, ordinal: 1);
-        await SeedItemsAsync(h);
-
-        var ok = await NewService().UpdateItemAsync(LayoutUpdate(layoutId, "TwoColumnEqual"), HeroToTwoColumns, null);
-
-        var left = (await NewService().GetByItemSlotAsync(layoutId, "Left"))!.ZoneNodeId;
-        Assert.Multiple(async () =>
-        {
-            Assert.That(ok, Is.True);
-            Assert.That((await NewService().GetItemsAsync(left)).Select(i => i.Version.NodeId), Is.EqualTo(new[] { h.Version.NodeId }));
-            Assert.That((await NewService().GetItemsAsync(global)).Single().ComponentPropertiesJson, Does.Contain("TwoColumnEqual"));
-        });
-        await _recorder.DidNotReceive().RecordDraftAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Test]

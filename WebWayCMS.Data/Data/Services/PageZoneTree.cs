@@ -8,9 +8,9 @@ using WebWayCMS.Data.Models;
 namespace WebWayCMS.Data.Services;
 
 /// <summary>
-/// Read-only queries over the zone trees that hang off pages: a page's zones (and the zones nested in
-/// their items, level by level), the pages a zone belongs to, and the items a page shows live or in
-/// draft. Shared by <see cref="ContentZoneService"/>, <see cref="PageHistoryService"/> and
+/// Read-only queries over the zone trees that hang off roots — pages and page layouts (the "page" in the member
+/// names): a root's zones (and the zones nested in their items, level by level), the roots a zone belongs to, and
+/// the items a root shows live or in draft. Shared by <see cref="ContentZoneService"/>, <see cref="PageHistoryService"/> and
 /// <see cref="PageHistoryRecorder"/> so none of them depends on another.
 /// </summary>
 public sealed class PageZoneTree
@@ -30,9 +30,9 @@ public sealed class PageZoneTree
 
     /// <summary>
     /// Every zone's owner, from the current draft of its <see cref="ZoneRelations.Owner"/> relation (ownership
-    /// never changes, so the current draft speaks for every version). A global zone has no row. The owner
-    /// is a container item when its node is a zone item, else a page: an owner node that is gone keeps its
-    /// zone page-owned (never global, which would auto-publish), as the old assignment row did.
+    /// never changes, so the current draft speaks for every version). An ownerless zone (a global zone of an older
+    /// release) has no row. The owner is a container item when its node is a zone item, else the root (a page or a
+    /// page layout, <see cref="OwnedZone.ParentPageNodeId"/>): an owner node that is gone keeps its zone root-owned.
     /// </summary>
     public IQueryable<OwnedZone> ZoneOwners()
         => from v in _context.Set<ContentVersion>().AsNoTracking().CurrentDrafts()
@@ -56,6 +56,37 @@ public sealed class PageZoneTree
             .DefaultVariant()
             .Where(p => !p.Version.Node.IsDeleted);
 
+    /// <summary>Page layout rows in the default variant (not deleted): each layout's versions, drafts and published alike.</summary>
+    public IQueryable<PageLayoutDTO> PageLayouts()
+        => _context.Set<PageLayoutDTO>()
+            .AsNoTracking()
+            .DefaultVariant()
+            .Where(p => !p.Version.Node.IsDeleted);
+
+    /// <summary>The current draft of root <paramref name="rootNodeId"/> (a page or a page layout), or null.</summary>
+    public async Task<IVersionedContent?> GetRootCurrentDraftAsync(Guid rootNodeId, CancellationToken ct = default)
+        => await Pages().FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.IsCurrentDraft, ct) as IVersionedContent
+           ?? await PageLayouts().FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.IsCurrentDraft, ct);
+
+    /// <summary>The published version of root <paramref name="rootNodeId"/> (a page or a page layout), or null.</summary>
+    public async Task<IVersionedContent?> GetRootPublishedAsync(Guid rootNodeId, CancellationToken ct = default)
+        => await Pages().FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.State == ContentVersionState.Published, ct) as IVersionedContent
+           ?? await PageLayouts().FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.State == ContentVersionState.Published, ct);
+
+    /// <summary>The current drafts and published versions of the roots (pages and page layouts) among <paramref name="rootNodeIds"/>.</summary>
+    public async Task<List<IVersionedContent>> GetRootDraftsAndPublishedAsync(IReadOnlyCollection<Guid> rootNodeIds, CancellationToken ct = default)
+    {
+        var pages = await Pages()
+            .Where(p => rootNodeIds.Contains(p.Version.NodeId)
+                     && (p.Version.IsCurrentDraft || p.Version.State == ContentVersionState.Published))
+            .ToListAsync(ct);
+        var layouts = await PageLayouts()
+            .Where(p => rootNodeIds.Contains(p.Version.NodeId)
+                     && (p.Version.IsCurrentDraft || p.Version.State == ContentVersionState.Published))
+            .ToListAsync(ct);
+        return [.. pages, .. layouts];
+    }
+
     /// <summary>
     /// The zone an item's current draft sits in, or null when the item no longer exists. Resolving from
     /// the draft is safe for every caller: moves are limited to one page's tree, so an item's draft and
@@ -68,8 +99,8 @@ public sealed class PageZoneTree
             .FirstOrDefaultAsync(ct);
 
     /// <summary>
-    /// Walks a zone up to its page: zone → owner → page, or → owning item → that item's zone, and so
-    /// on. Returns the page (null for a global, orphaned, or cyclic zone) and every container item passed.
+    /// Walks a zone up to its root: zone → owner → page or page layout, or → owning item → that item's zone, and so
+    /// on. Returns the root (null for an ownerless, orphaned, or cyclic zone) and every container item passed.
     /// </summary>
     public async Task<(Guid? PageNodeId, HashSet<Guid> OwnerItemNodeIds)> WalkUpAsync(Guid zoneNodeId, CancellationToken ct = default)
     {
@@ -103,7 +134,7 @@ public sealed class PageZoneTree
 
     /// <summary>
     /// Every page whose zone tree holds the zone (following owners up, and an item's draft and published
-    /// placement alike). Empty for a global zone.
+    /// placement alike). Empty for an ownerless zone.
     /// </summary>
     public async Task<List<Guid>> GetPagesForZoneAsync(Guid zoneNodeId, CancellationToken ct = default)
     {

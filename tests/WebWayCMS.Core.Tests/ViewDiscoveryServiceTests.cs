@@ -340,6 +340,72 @@ public class ViewDiscoveryServiceTests
         Assert.That(_service.GetControllerViews("DoesNotExist"), Is.Empty);
     }
 
+    private ViewDiscoveryService LayoutService(params string[] compiled)
+    {
+        var env = Substitute.For<IWebHostEnvironment>();
+        env.ContentRootPath.Returns(_root);
+        return new ViewDiscoveryService(env, BuildPartManager(compiled));
+    }
+
+    [Test]
+    public void GetLayouts_ListsSharedLayoutFilesFromTheHostAndCompiledParts_Once_Sorted()
+    {
+        var shared = Path.Combine(_root, "Views", "Shared");
+        WriteView(shared, "_Layout.cshtml");
+        WriteView(shared, "_LayoutWide.cshtml");
+        WriteView(shared, "_ViewStart.cshtml");
+        var service = LayoutService(
+            "/Views/Shared/_layout.cshtml",          // a package copy of the host's file: the host's casing wins
+            "/Views/Shared/_LayoutAdmin.cshtml",
+            "/Views/Shared/_LayoutNotes.txt",         // not a view
+            "/Views/Shared/Error.cshtml",             // not a layout
+            "/Views/Home/_LayoutHome.cshtml",         // not under Views/Shared
+            "/Areas/Admin/Views/Shared/_LayoutArea.cshtml");
+
+        var layouts = service.GetLayouts();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(layouts, Is.EqualTo(new[] { "_Layout", "_LayoutAdmin", "_LayoutWide" }));
+            Assert.That(service.GetLayouts(), Is.SameAs(layouts), "scanned once per instance");
+        });
+    }
+
+    [Test]
+    public void GetLayouts_NoSharedDirectory_ListsCompiledLayoutsOnly()
+    {
+        Directory.Delete(Path.Combine(_root, "Views", "Shared"), recursive: true);
+
+        Assert.That(LayoutService("/Views/Shared/_LayoutAdmin.cshtml").GetLayouts(), Is.EqualTo(new[] { "_LayoutAdmin" }));
+    }
+
+    [Test]
+    public void GetLayouts_UnreadableSharedDirectory_IsCaughtAndDoesNotThrow()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Ignore("Unix file-mode permissions required to force a directory read error.");
+            return;
+        }
+
+        var shared = Path.Combine(_root, "Views", "Shared");
+        File.SetUnixFileMode(shared, UnixFileMode.None);
+        try
+        {
+            var denied = false;
+            try { Directory.GetFiles(shared); }
+            catch { denied = true; }
+            if (!denied)
+                Assert.Ignore("Process can read the directory (likely running as root).");
+
+            Assert.That(LayoutService("/Views/Shared/_LayoutAdmin.cshtml").GetLayouts(), Is.EqualTo(new[] { "_LayoutAdmin" }));
+        }
+        finally
+        {
+            File.SetUnixFileMode(shared, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     /// <summary>An application part that exposes a fixed set of compiled Razor view items.</summary>
     private sealed class FakeCompiledViewPart : ApplicationPart, IRazorCompiledItemProvider
     {

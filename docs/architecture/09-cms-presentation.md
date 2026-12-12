@@ -48,8 +48,8 @@ fingerprinted URL (`admin.{hash}.css`, served `immutable`; see [07-cms-bootstrap
 
 | File | Purpose |
 |------|---------|
-| `Views/Shared/_AdminLayout.cshtml` | Root admin layout: navbar, local Bulma (Presentation's `bulma.min.css`) + FontAwesome from CDN, the CSRF and CKEditor-license meta tags, and the CKEditor 5 CDN stylesheet + bundle (every admin page) |
-| `Views/Shared/_AdminNavbar.cshtml` | Top navigation bar (partial, included by `_AdminLayout`). A **Content** dropdown lists every published content type registration (`IContentTypeRegistrationService`) that has an admin handler (`IAdminHandlerRegistry`), except the types the hand-written **Advanced** dropdown links to (`AdminNavigationGroups.AdvancedContentTypeKeys`, shared with the Dashboard: widgets, page types, content zones, content zone items, routes, content types, plus Form Components, CMS Routes and API Tokens), ordered by the registration's `Order` then its plural name and labelled with that plural name; each links to `/wadmin/{key}`; ahead of them it renders `RouteNavigation` with `AdminRoutes = true`, so any published `/wadmin`-prefixed route with a `NavigationName` appears automatically |
+| `Views/Shared/_LayoutAdmin.cshtml` | Root admin layout (also the file of the seeded **Admin** Page Layout, whose `Footer` layout zone it renders outside modal frames): navbar, local Bulma (Presentation's `bulma.min.css`) + FontAwesome from CDN, the CSRF and CKEditor-license meta tags, and the CKEditor 5 CDN stylesheet + bundle (every admin page) |
+| `Views/Shared/_AdminNavbar.cshtml` | Top navigation bar (partial, included by `_LayoutAdmin`). A **Content** dropdown lists every published content type registration (`IContentTypeRegistrationService`) that has an admin handler (`IAdminHandlerRegistry`), except the types the hand-written **Advanced** dropdown links to (`AdminNavigationGroups.AdvancedContentTypeKeys`, shared with the Dashboard: widgets, page types, content zones, content zone items, routes, content types, plus Form Components, CMS Routes and API Tokens), ordered by the registration's `Order` then its plural name and labelled with that plural name; each links to `/wadmin/{key}`; ahead of them it renders `RouteNavigation` with `AdminRoutes = true`, so any published `/wadmin`-prefixed route with a `NavigationName` appears automatically |
 | `Views/Shared/_DeleteConfirmModal.cshtml` | Reusable delete confirmation modal, rendered once by the layout |
 | `Views/AdminShared/VersionHistory.cshtml` | Shared version history list view used by all content types |
 
@@ -60,7 +60,7 @@ partials in `Styles/admin/`) into `wwwroot/css/admin.css` and `content-zone-edit
 loaded by `ContentZone/edit.cshtml`) into `wwwroot/css/content-zone-edit.css`. The Admin `.csproj` copies
 the view-adjacent `edit.js` / `PageUpsert.js` / `PageZonesEdit.js` into `wwwroot/js/` as part of the build.
 
-Each admin view folder carries its own `_ViewStart.cshtml` pointing at `_AdminLayout`, so individual
+Each admin view folder carries its own `_ViewStart.cshtml` pointing at `_LayoutAdmin`, so individual
 views do not set `Layout` themselves.
 
 ---

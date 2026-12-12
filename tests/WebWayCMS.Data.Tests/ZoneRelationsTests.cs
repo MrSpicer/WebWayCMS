@@ -172,7 +172,7 @@ public class ZoneRelationsTests
             new ContentStore<ContentZoneDTO>(ctx, rc, scope, new DefaultContentUserContext(), "contentzones"),
             new ContentStore<ContentZoneItemDTO>(ctx, rc, scope, new DefaultContentUserContext(), "contentzoneitems"),
             rc, scope, routes, new PageZoneTree(ctx), Substitute.For<IPageHistoryRecorder>());
-        var zone = await service.GetOrCreateByNameAsync("Global");
+        var (zone, _) = await service.GetOrCreateByPageSlotAsync(Guid.NewGuid(), "Main");
         var container = await service.AddItemAsync(zone.Version.NodeId, new ContentZoneItemDTO { ComponentName = "Layout" });
         var (column, _) = await service.GetOrCreateByItemSlotAsync(container.Version.NodeId, "Left");
         await service.AddItemAsync(column.Version.NodeId, new ContentZoneItemDTO { ComponentName = "Text" });
@@ -187,7 +187,9 @@ public class ZoneRelationsTests
             Assert.That(deleted, Is.True);
             Assert.That(verify.Set<ContentZoneItemDTO>().Any(), Is.False);
             Assert.That(verify.Set<ContentZoneDTO>().Select(z => z.Version.NodeId), Is.EqualTo(new[] { zone.Version.NodeId }));
-            Assert.That(verify.Set<ContentRelation>().Any(r => r.Name == ZoneRelations.Owner || r.Name == ZoneRelations.Zone), Is.False);
+            Assert.That(verify.Set<ContentRelation>().Any(r => r.Name == ZoneRelations.Zone), Is.False);
+            // Only the kept page zone's own Owner relation is left: the container's column went with it.
+            Assert.That(verify.Set<ContentRelation>().Count(r => r.Name == ZoneRelations.Owner), Is.EqualTo(1));
             await routes.Received(1).DeleteByOwningContentAsync(containerNodeId, Arg.Any<CancellationToken>());
         });
     }

@@ -49,6 +49,7 @@ internal static class CmsAdminRegistration
         services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.ContentBlock.ContentBlockModel>());
         services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.Image.ImageModel>());
         services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.Page.PageModel>());
+        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.PageLayout.PageLayoutModel>());
         services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.Article.ArticleListModel>());
         services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.Article.ArticleModel>());
         services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.ContentZone.ContentZoneModel>());

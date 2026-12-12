@@ -20,6 +20,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     private readonly IPageControllerRegistry _registry;
     private readonly IContentStore<PageDTO> _pageStore;
     private readonly IPageHistoryService _pageHistory;
+    private readonly IContentStore<PageLayoutDTO>? _layoutStore;
 
     private readonly CmsDeploymentOptions _deploymentOptions;
 
@@ -28,7 +29,8 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         IPageControllerRegistry registry,
         IContentStore<PageDTO> pageStore,
         IPageHistoryService pageHistory,
-        CmsDeploymentOptions deploymentOptions)
+        CmsDeploymentOptions deploymentOptions,
+        IContentStore<PageLayoutDTO>? layoutStore = null)
     {
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -37,6 +39,8 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         // Required, so a host that never registered the deployment mode fails at resolution
         // instead of silently serving drafts.
         _deploymentOptions = deploymentOptions ?? throw new ArgumentNullException(nameof(deploymentOptions));
+        // Optional: without it no page layout previews (a host that registered no page layout store).
+        _layoutStore = layoutStore;
     }
 
     public override async ValueTask<RouteValueDictionary> TransformAsync(
@@ -175,7 +179,15 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
 
         var page = await _pageStore.GetCurrentDraftAsync(nodeId);
         if (page == null)
-            return null;
+        {
+            // A page layout previews on its own: its file with a placeholder body, its zones read as drafts.
+            var layout = _layoutStore == null ? null : await _layoutStore.GetCurrentDraftAsync(nodeId);
+            if (layout == null)
+                return null;
+
+            PreviewConstants.MarkDraftRequest(httpContext);
+            return StashLayoutPreview(httpContext, layout, $"/_preview/{nodeId}");
+        }
 
         if (StashPageControllerContext(httpContext, page) == null)
             return null;
@@ -230,11 +242,22 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         if (entry == null || entry.PageNodeId != pageNodeId)
             return null;
 
-        // The entry's FKs keep its page version alive for as long as the entry exists; a null would be
+        // The entry's FKs keep its page (or layout) version alive for as long as the entry exists; a null would be
         // a broken invariant — fall back to the not-found path rather than crash the request.
         var page = await _pageStore.GetVersionAsync(entry.PageVersionId, ct);
         if (page == null)
-            return null;
+        {
+            var layout = _layoutStore == null ? null : await _layoutStore.GetVersionAsync(entry.PageVersionId, ct);
+            if (layout == null)
+                return null;
+
+            var layoutSnapshot = await _pageHistory.GetReadSnapshotAsync(entryId, ct);
+            if (layoutSnapshot == null)
+                return null;
+            PreviewConstants.MarkSnapshotRequest(httpContext, layoutSnapshot);
+            return StashLayoutPreview(httpContext, layout,
+                $"{PreviewConstants.PathPrefix}/{pageNodeId}/{PreviewConstants.HistorySegment}/{entryId}");
+        }
         if (StashPageControllerContext(httpContext, page) == null)
             return null;
 
@@ -253,6 +276,24 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         return new RouteValueDictionary
         {
             { "controller", page.ControllerName },
+            { "action", "Index" }
+        };
+    }
+
+    /// <summary>Dispatches a page layout preview: the layout version for the preview controller, and the route.</summary>
+    private static RouteValueDictionary StashLayoutPreview(HttpContext httpContext, PageLayoutDTO layout, string pattern)
+    {
+        httpContext.Items[PreviewConstants.LayoutPreviewItemKey] = layout;
+        httpContext.Items["CMS:RouteData"] = new CMSRouteDTO
+        {
+            Pattern = pattern,
+            OwningContentType = "PageLayout",
+            OwningContentNodeId = layout.Version.NodeId
+        };
+
+        return new RouteValueDictionary
+        {
+            { "controller", PreviewConstants.LayoutPreviewController },
             { "action", "Index" }
         };
     }

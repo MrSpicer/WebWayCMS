@@ -32,7 +32,7 @@ public static class CspPolicyBuilder
     };
 
     /// <summary>
-    /// The CKEditor release the admin layout loads (<c>_AdminLayout.cshtml</c>); keep the two in step when upgrading.
+    /// The CKEditor release the admin layout loads (<c>_LayoutAdmin.cshtml</c>); keep the two in step when upgrading.
     /// </summary>
     public const string CkEditorScriptSource = "https://cdn.ckeditor.com/ckeditor5/46.1.1/";
 

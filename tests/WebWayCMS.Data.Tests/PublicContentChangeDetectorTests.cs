@@ -276,6 +276,36 @@ public class PublicContentChangeDetectorTests
         Assert.That(Detect(ctx), Is.False);
     }
 
+    [Test]
+    public void IsPublicChange_SiteDefaultPageLayoutChanged_True()
+    {
+        using var ctx = NewContext();
+        var site = new SiteDTO { Id = Guid.NewGuid(), Name = "Site" };
+        ctx.Add(site);
+        ctx.SaveChanges();
+        site.DefaultPageLayoutNodeId = Guid.NewGuid();
+        Assert.That(Detect(ctx), Is.True);
+    }
+
+    [Test]
+    public void IsPublicChange_SiteOtherColumnChanged_False()
+    {
+        using var ctx = NewContext();
+        var site = new SiteDTO { Id = Guid.NewGuid(), Name = "Site" };
+        ctx.Add(site);
+        ctx.SaveChanges();
+        site.Name = "Renamed";
+        Assert.That(Detect(ctx), Is.False);
+    }
+
+    [Test]
+    public void IsPublicChange_SiteAdded_False()
+    {
+        using var ctx = NewContext();
+        ctx.Add(new SiteDTO { Id = Guid.NewGuid(), Name = "Site" });
+        Assert.That(Detect(ctx), Is.False);
+    }
+
     [TestCase(EntityState.Added)]
     [TestCase(EntityState.Modified)]
     [TestCase(EntityState.Deleted)]

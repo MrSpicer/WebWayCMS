@@ -15,8 +15,10 @@ namespace WebWayCMS.ViewComponents;
 /// <summary>
 /// ViewComponent that renders a content zone by slot name.
 /// Content zones contain a list of other view components configured in the database.
-/// Page and nested zones are resolved through their owner (the zone's Owner relation: a page or a container item, plus the slot).
-/// Global zones fall back to name-based lookup.
+/// Every zone is resolved through its owner (the zone's Owner relation plus the slot): the page for a page view's
+/// zone, the container item for a nested zone, and — for a <c>layout: true</c> zone in an MVC layout file — the page
+/// layout that names the executing layout file (<see cref="IPageLayoutResolver.ResolveForFileAsync"/>). A zone with no
+/// owner to resolve renders nothing.
 /// When an admin user is viewing, an edit mode is displayed allowing inline management.
 ///
 /// Every zone extends the <see cref="WidgetContext"/> its items render under: the outermost zone on a page
@@ -40,12 +42,15 @@ public class ContentZoneViewComponent : ViewComponent
     /// Renders the content zone for the given slot name within the current context.
     /// </summary>
     /// <param name="zoneName">The slot name, e.g. "Main", "Sidebar".</param>
-    /// <param name="IsGlobal">When true, bypasses page/zone context and uses name-based lookup.</param>
+    /// <param name="layout">
+    /// True for a layout zone: a zone in an MVC layout file, owned by the page layout that names that file (the page's
+    /// page layout, else the site default, else the first one naming the file). Renders nothing with none.
+    /// </param>
     /// <param name="editMode">When true, renders the edit UI regardless of the current user's role.</param>
     /// <param name="zoneId">When provided, skips name/page resolution and fetches the zone directly by node id.</param>
     public async Task<IViewComponentResult> InvokeAsync(
         string? zoneName = null,
-        bool IsGlobal = false,
+        bool layout = false,
         bool editMode = false,
         Guid? zoneId = null)
     {
@@ -55,7 +60,7 @@ public class ContentZoneViewComponent : ViewComponent
         // shows: nothing is loaded or created, and nothing nested renders.
         if (ViewData[SlotDiscoveryRecorder.ViewDataKey] is SlotDiscoveryRecorder recorder)
         {
-            if (!IsGlobal && !zoneId.HasValue && !string.IsNullOrWhiteSpace(zoneName)
+            if (!layout && !zoneId.HasValue && !string.IsNullOrWhiteSpace(zoneName)
                 && ViewData["ContentZone:ParentItemId"] as Guid? == recorder.ItemNodeId)
                 recorder.Record(zoneName);
             return Content(string.Empty);
@@ -93,7 +98,7 @@ public class ContentZoneViewComponent : ViewComponent
             // Rendered inside a zone (the enclosing zone set the render mode) but with no owning item:
             // falling back to the page slot or zone name could resolve the enclosing zone itself and
             // recurse forever, so render nothing.
-            if (!IsGlobal && !parentItemNodeId.HasValue && ViewData.ContainsKey("ContentZone:RenderMode"))
+            if (!layout && !parentItemNodeId.HasValue && ViewData.ContainsKey("ContentZone:RenderMode"))
             {
                 _logger.Warning(
                     "Nested content zone '{ZoneName}' has no owning zone item; it is not rendered. A widget that renders nested zones must derive from WidgetViewComponent, or its zone view must set ViewData[\"ContentZone:ParentItemId\"].",
@@ -101,23 +106,35 @@ public class ContentZoneViewComponent : ViewComponent
                 return Content(string.Empty);
             }
 
-            if (!IsGlobal && parentItemNodeId.HasValue)
+            if (!layout && parentItemNodeId.HasValue)
             {
                 // Nested zone owned by the zone item (e.g. a Layout widget) rendering it, so the
                 // nested content moves with the item.
                 vm = await _model.GetOrCreateViewModelByItemSlotAsync(parentItemNodeId.Value, zoneName, ct);
 
-                // An enclosing edit-mode zone already resolved the owning page; null (a global zone)
-                // is a resolved answer too, so it is inherited rather than looked up again.
+                // An enclosing edit-mode zone already resolved the owning root (page or page layout); null (an
+                // ownerless zone) is a resolved answer too, so it is inherited rather than looked up again.
                 if (ViewData.ContainsKey("ContentZone:OwnerPageId"))
                 {
                     ownerPageNodeId = ViewData["ContentZone:OwnerPageId"] as Guid?;
                     ownerResolved = true;
                 }
             }
-            else if (!IsGlobal && HttpContext.Items["CMS:PageData"] is PageDTO pageData)
+            else if (layout)
             {
-                // Top-level page zone: resolve via assignment
+                // Layout zone: owned by the page layout naming the layout file this zone is in.
+                var pageLayout = await ResolvePageLayoutAsync(ct);
+                if (pageLayout == null)
+                    return Content(string.Empty);
+
+                pageNodeIdForVm = pageLayout.NodeId;
+                ownerPageNodeId = pageLayout.NodeId;
+                ownerResolved = true;
+                vm = await _model.GetOrCreateViewModelByPageSlotAsync(pageLayout.NodeId, zoneName, ct);
+            }
+            else if (HttpContext.Items["CMS:PageData"] is PageDTO pageData)
+            {
+                // Top-level page zone: owned by the page.
                 pageNodeIdForVm = pageData.Version.Node.Id;
                 ownerPageNodeId = pageNodeIdForVm;
                 ownerResolved = true;
@@ -125,9 +142,8 @@ public class ContentZoneViewComponent : ViewComponent
             }
             else
             {
-                // Global or layout zone: get or create by name
-                vm = await _model.GetOrCreateViewModelAsync(zoneName, ct);
-                ownerResolved = IsGlobal;
+                // Not a page view, a layout zone or a nested zone: nothing owns it.
+                return Content(string.Empty);
             }
         }
 
@@ -181,6 +197,20 @@ public class ContentZoneViewComponent : ViewComponent
             return Content(string.Empty);
 
         return View(vm);
+    }
+
+    /// <summary>
+    /// The page layout owning a layout zone: the one naming the layout file being rendered (the executing file, a
+    /// <c>/Views/Shared/_Layout*.cshtml</c>), or null.
+    /// </summary>
+    private async Task<ResolvedPageLayout?> ResolvePageLayoutAsync(CancellationToken ct)
+    {
+        var resolver = HttpContext.RequestServices?.GetService<IPageLayoutResolver>();
+        var file = ResolvedPageLayout.NameOf(ViewContext?.ExecutingFilePath);
+        if (resolver == null || file == null)
+            return null;
+
+        return await resolver.ResolveForFileAsync(HttpContext, file, ct);
     }
 
     /// <summary>

@@ -3,13 +3,16 @@
 
 @{
     ViewData["Title"] = $"Edit Zones: {Model.PageTitle}";
-    var editorUrl = Url.Action("PageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId });
+    var contentType = Model.ContentType;
+    var editorUrl = Model.IsLayout
+        ? Url.Action("LayoutZones", "AdminContentZone", new { layoutNodeId = Model.PageNodeId })
+        : Url.Action("PageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId });
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
         Crumbs =
         [
-            new AdminCrumb("Pages", Url.Action("Index", "AdminContent", new { contentType = "pages" })!),
-            new AdminCrumb(Model.PageTitle, Url.Action("Edit", "AdminContent", new { contentType = "pages", id = Model.PageNodeId })!),
+            new AdminCrumb(Model.ListLabel, Url.Action("Index", "AdminContent", new { contentType })!),
+            new AdminCrumb(Model.PageTitle, Url.Action("Edit", "AdminContent", new { contentType, id = Model.PageNodeId })!),
         ],
     };
 }
@@ -18,7 +21,7 @@
 
 <div class="container is-fluid admin-page-body">
 
-    @* Toolbar: draft status plus the page-level publish actions. Zone edits below are drafts until Publish. *@
+    @* Toolbar: draft status plus the page's (or layout's) publish actions. Zone edits below are drafts until Publish. *@
     <div class="level box py-2 mb-3 page-zones-toolbar">
         <div class="level-left">
             <div class="level-item">
@@ -39,7 +42,7 @@
         <div class="level-right">
             <div class="level-item">
                 <div class="buttons are-small">
-                    <form asp-controller="AdminContent" asp-action="Publish" asp-route-contentType="pages" asp-route-nodeId="@Model.PageNodeId" method="post" class="is-inline-block">
+                    <form asp-controller="AdminContent" asp-action="Publish" asp-route-contentType="@contentType" asp-route-nodeId="@Model.PageNodeId" method="post" class="is-inline-block">
                         <input type="hidden" name="returnUrl" value="@editorUrl" />
                         <button type="submit" class="button is-success" @(Model.HasPendingChanges || !Model.IsPublished ? "" : "disabled")>
                             <span class="icon"><i class="fas fa-upload" aria-hidden="true"></i></span>
@@ -48,8 +51,9 @@
                     </form>
                     @if (Model.HasPendingZoneChanges)
                     {
-                        <form asp-action="DiscardPageZones" asp-route-pageNodeId="@Model.PageNodeId" method="post" class="is-inline-block"
-                              data-confirm="Return this page and its widgets to what is live? This is recorded in page history and can be undone from there.">
+                        <form action="@(Model.IsLayout ? Url.Action("DiscardLayoutZones", new { layoutNodeId = Model.PageNodeId }) : Url.Action("DiscardPageZones", new { pageNodeId = Model.PageNodeId }))" method="post" class="is-inline-block"
+                              data-confirm="Return this @Model.KindLabel and its widgets to what is live? This is recorded in page history and can be undone from there.">
+                            @Html.AntiForgeryToken()
                             <button type="submit" class="button is-danger is-light">
                                 <span class="icon"><i class="fas fa-undo" aria-hidden="true"></i></span>
                                 <span>Discard changes</span>
@@ -58,7 +62,7 @@
                     }
                     @if (Model.IsPublished)
                     {
-                        <form asp-controller="AdminContent" asp-action="Unpublish" asp-route-contentType="pages" asp-route-nodeId="@Model.PageNodeId" method="post" class="is-inline-block">
+                        <form asp-controller="AdminContent" asp-action="Unpublish" asp-route-contentType="@contentType" asp-route-nodeId="@Model.PageNodeId" method="post" class="is-inline-block">
                             <input type="hidden" name="returnUrl" value="@editorUrl" />
                             <button type="submit" class="button is-warning is-light">Unpublish</button>
                         </form>
@@ -67,8 +71,15 @@
                         <span class="icon"><i class="fas fa-history" aria-hidden="true"></i></span>
                         <span>History</span>
                     </a>
-                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="pages" asp-route-id="@Model.PageNodeId" class="button">Edit page</a>
-                    <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="pages" class="button">Back to Pages</a>
+                    @if (Model.LayoutNodeId is { } layoutNodeId)
+                    {
+                        <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layoutNodeId" class="button">
+                            <span class="icon"><i class="fas fa-columns" aria-hidden="true"></i></span>
+                            <span>Edit layout</span>
+                        </a>
+                    }
+                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@contentType" asp-route-id="@Model.PageNodeId" class="button">Edit @Model.KindLabel</a>
+                    <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="@contentType" class="button">Back to @Model.ListLabel</a>
                 </div>
             </div>
         </div>
@@ -96,7 +107,7 @@
         @if (Model.Slots.Count == 0)
         {
             <div class="notification is-light mt-3" role="status">
-                This page has no zones yet. Its template creates them the first time it renders — loading the preview…
+                This @Model.KindLabel has no zones yet. Its template creates them the first time it renders — loading the preview…
             </div>
         }
         else
@@ -109,7 +120,7 @@
                 </div>
             }
 
-            @* Zones owned by this page's widgets that nothing above rendered (e.g. a layout's old columns):
+            @* Zones owned by this page's (or layout's) widgets that nothing above rendered (e.g. a layout's old columns):
                their widgets would otherwise vanish from the editor. Rendering a batch can render more owners
                (a stranded zone may hold a layout), so it repeats until nothing is left. Never shown live. *@
             var renderLog = ZoneEditRenderLog.For(Context);
@@ -152,7 +163,7 @@
            request as a draft read, so drafts never leak site-wide. *@
         <iframe class="page-zones-preview mt-3"
                 title="Draft preview of @Model.PageTitle"
-                data-src="@Url.Action("Preview", "AdminContent", new { contentType = "pages", nodeId = Model.PageNodeId })"
+                data-src="@Url.Action("Preview", "AdminContent", new { contentType, nodeId = Model.PageNodeId })"
                 style="width: 100%; height: 80vh; border: 1px solid #dbdbdb; border-radius: 4px;"></iframe>
     </div>
 

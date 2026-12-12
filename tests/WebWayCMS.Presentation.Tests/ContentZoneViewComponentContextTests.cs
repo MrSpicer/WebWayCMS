@@ -144,10 +144,11 @@ public class ContentZoneViewComponentContextTests
     {
         var component = new ContentZoneViewComponent(_model, Substitute.For<IWidgetRegistry>());
         ViewComponentHarness.Attach(component);
-        _model.GetOrCreateViewModelAsync("Footer", Arg.Any<CancellationToken>())
-            .Returns(new ContentZoneViewModel { Id = Guid.NewGuid(), Name = "Footer", ZoneObjects = [Obj(new { })] });
+        var zoneId = Guid.NewGuid();
+        _model.GetViewModelByIdAsync(zoneId, Arg.Any<CancellationToken>())
+            .Returns(new ContentZoneViewModel { Id = zoneId, Name = "Footer", ZoneObjects = [Obj(new { })] });
 
-        await component.InvokeAsync(zoneName: "Footer", IsGlobal: true);
+        await component.InvokeAsync(zoneName: "Footer", zoneId: zoneId);
 
         var context = (WidgetContext)component.ViewData[WidgetContext.ViewDataKey]!;
         Assert.That(context.Frames.Single().Kind, Is.EqualTo(WidgetContextFrameKind.Zone));

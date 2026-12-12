@@ -100,7 +100,7 @@ public class InheritAdminControllerTests
 
         var result = await controller.SaveItem(new SaveItemRequest
         {
-            ZoneName = "Related", ZoneId = Guid.NewGuid(), ComponentName = "Topic",
+            ZoneId = Guid.NewGuid(), ComponentName = "Topic",
             ComponentPropertiesJson = "{\"TopicId@inherit\":{\"type\":\"faqs\",\"relation\":\"Nope\"}}"
         }, CancellationToken.None);
 
@@ -115,7 +115,7 @@ public class InheritAdminControllerTests
 
         var result = await controller.SaveItem(new SaveItemRequest
         {
-            ZoneName = "Related", ZoneId = Guid.NewGuid(), ComponentName = "Topic",
+            ZoneId = Guid.NewGuid(), ComponentName = "Topic",
             ComponentPropertiesJson = "{\"TopicId@inherit\":{\"type\":\"faqs\",\"relation\":\"FaqTopicId\"}}"
         }, CancellationToken.None);
 

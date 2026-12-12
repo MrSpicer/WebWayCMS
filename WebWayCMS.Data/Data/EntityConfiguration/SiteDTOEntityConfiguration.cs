@@ -25,6 +25,12 @@ public sealed class SiteDTOEntityConfiguration : IEntityTypeConfiguration<SiteDT
               .HasForeignKey(h => h.SiteId)
               .OnDelete(DeleteBehavior.Cascade);
 
+        // The default page layout's node: Restrict, so a layout that is a site's default can't be hard-deleted.
+        entity.HasOne<ContentNode>()
+              .WithMany()
+              .HasForeignKey(e => e.DefaultPageLayoutNodeId)
+              .OnDelete(DeleteBehavior.Restrict);
+
         entity.ToTable("Sites");
     }
 }

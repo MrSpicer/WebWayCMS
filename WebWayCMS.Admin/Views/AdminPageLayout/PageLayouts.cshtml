@@ -1,0 +1,66 @@
+@using WebWayCMS.Models.PageLayout
+
+@model PageLayoutIndexViewModel
+
+@{
+    ViewData["Title"] = "Page Layouts";
+    var newUrl = Url.Action("Create", "AdminContent", new { contentType = "pagelayouts" })!;
+}
+
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel("Page Layouts") { NewUrl = newUrl, NewLabel = "New Page Layout" }' />
+
+<div class="container is-fluid admin-page-body">
+
+        @if (!Model.PageLayouts.Any())
+        {
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-columns", "No page layouts yet") { Subtitle = "A page layout names an MVC layout file and holds the content of its layout zones.", CreateUrl = newUrl, CreateLabel = "New Page Layout" }' />
+        }
+        else
+        {
+            <div class="table-container admin-list-container">
+                <table class="table is-fullwidth is-hoverable admin-list-table">
+                    <caption class="is-sr-only">List of page layouts</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Title</th>
+                            <th scope="col" class="is-hidden-mobile">Layout file</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="is-hidden-mobile">Modified</th>
+                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var layout in Model.PageLayouts)
+                        {
+                            <tr>
+                                <td class="admin-list-main">
+                                    <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layout.NodeId" class="admin-list-title">@layout.Title</a>
+                                    @if (layout.IsSiteDefault)
+                                    {
+                                        <span class="tag is-info is-light ml-2" title="Pages that pick no layout render in this one">Site default</span>
+                                    }
+                                </td>
+                                <td class="is-hidden-mobile"><code>@layout.ViewName</code></td>
+                                <td><partial name="_StatusBadge" model="(layout.IsPublished, layout.HasPendingChanges)" /></td>
+                                <td class="is-hidden-mobile">@layout.ModificationDate.ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>
+                                    <div class="admin-row-actions">
+                                        <partial name="_RowPublishToggle" model='new RowPublishToggleModel("pagelayouts", layout.NodeId, layout.IsPublished)' />
+                                        <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layout.NodeId" class="button is-small">
+                                            <span class="icon"><i class="fas fa-th-large" aria-hidden="true"></i></span>
+                                            <span>Edit zones</span>
+                                        </a>
+                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="pagelayouts" asp-route-id="@layout.NodeId" class="button is-small">
+                                            <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
+                                            <span>Edit</span>
+                                        </a>
+                                        <partial name="_RowMenu" model='new RowMenuModel("pagelayouts", layout.NodeId.ToString(), layout.Title)' />
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+</div>

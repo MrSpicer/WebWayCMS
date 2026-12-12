@@ -8,6 +8,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Models.ContentZone;
 
 namespace WebWayCMS.Core.Tests;
@@ -22,13 +23,19 @@ public class AdminContentZoneControllerTests
         var registry = Substitute.For<IWidgetRegistry>();
         var pageStore = Substitute.For<IContentStore<PageDTO>>();
         var pageHistory = Substitute.For<IPageHistoryService>();
+        var layoutStore = Substitute.For<IContentStore<PageLayoutDTO>>();
+        var sites = Substitute.For<ISiteService>();
+        var siteContext = Substitute.For<ISiteContext>();
 
         Assert.Multiple(() =>
         {
-            Assert.That(() => new AdminContentZoneController(null!, registry, pageStore, pageHistory), Throws.ArgumentNullException);
-            Assert.That(() => new AdminContentZoneController(model, null!, pageStore, pageHistory), Throws.ArgumentNullException);
-            Assert.That(() => new AdminContentZoneController(model, registry, null!, pageHistory), Throws.ArgumentNullException);
-            Assert.That(() => new AdminContentZoneController(model, registry, pageStore, null!), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentZoneController(null!, registry, pageStore, pageHistory, layoutStore, sites, siteContext), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentZoneController(model, null!, pageStore, pageHistory, layoutStore, sites, siteContext), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentZoneController(model, registry, null!, pageHistory, layoutStore, sites, siteContext), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentZoneController(model, registry, pageStore, null!, layoutStore, sites, siteContext), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentZoneController(model, registry, pageStore, pageHistory, null!, sites, siteContext), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentZoneController(model, registry, pageStore, pageHistory, layoutStore, null!, siteContext), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentZoneController(model, registry, pageStore, pageHistory, layoutStore, sites, null!), Throws.ArgumentNullException);
         });
     }
 
@@ -37,7 +44,8 @@ public class AdminContentZoneControllerTests
     {
         var model = Substitute.For<IContentZoneModel>();
         var controller = new AdminContentZoneController(model, Substitute.For<IWidgetRegistry>(),
-            Substitute.For<IContentStore<PageDTO>>(), Substitute.For<IPageHistoryService>());
+            Substitute.For<IContentStore<PageDTO>>(), Substitute.For<IPageHistoryService>(),
+            Substitute.For<IContentStore<PageLayoutDTO>>(), Substitute.For<ISiteService>(), Substitute.For<ISiteContext>());
         new MvcHarness().Configure(controller, new[] { "Admin" });
 
         model.GetViewModelByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -55,7 +63,8 @@ public class AdminContentZoneControllerTests
     {
         var model = Substitute.For<IContentZoneModel>();
         var controller = new AdminContentZoneController(model, Substitute.For<IWidgetRegistry>(),
-            Substitute.For<IContentStore<PageDTO>>(), Substitute.For<IPageHistoryService>());
+            Substitute.For<IContentStore<PageDTO>>(), Substitute.For<IPageHistoryService>(),
+            Substitute.For<IContentStore<PageLayoutDTO>>(), Substitute.For<ISiteService>(), Substitute.For<ISiteContext>());
         new MvcHarness().Configure(controller, new[] { "Admin" });
         model.GetViewModelByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new ContentZoneViewModel());
 

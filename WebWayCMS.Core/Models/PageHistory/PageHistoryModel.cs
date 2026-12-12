@@ -15,23 +15,27 @@ public sealed class PageHistoryModel : IPageHistoryModel
     private readonly IContentStore<PageDTO> _pageStore;
     private readonly IContentStore<ContentZoneDTO> _zoneStore;
     private readonly IWidgetRegistry _registry;
+    private readonly IContentStore<PageLayoutDTO>? _layoutStore;
 
     public PageHistoryModel(
         IPageHistoryService history,
         IContentStore<PageDTO> pageStore,
         IContentStore<ContentZoneDTO> zoneStore,
-        IWidgetRegistry registry)
+        IWidgetRegistry registry,
+        IContentStore<PageLayoutDTO>? layoutStore = null)
     {
         _history = history ?? throw new ArgumentNullException(nameof(history));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
         _zoneStore = zoneStore ?? throw new ArgumentNullException(nameof(zoneStore));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        // Optional: without it only pages have a history here.
+        _layoutStore = layoutStore;
     }
 
     public async Task<PageHistoryIndexViewModel?> GetIndexAsync(
         Guid pageNodeId, int skip = 0, int take = IPageHistoryService.DefaultPageSize, CancellationToken ct = default)
     {
-        var page = await _pageStore.GetCurrentDraftAsync(pageNodeId, ct);
+        var page = await GetRootAsync(pageNodeId, ct);
         if (page == null)
             return null;
 
@@ -44,7 +48,8 @@ public sealed class PageHistoryModel : IPageHistoryModel
         return new PageHistoryIndexViewModel
         {
             PageNodeId = pageNodeId,
-            PageTitle = page.Version.Title,
+            PageTitle = page.Value.Title,
+            IsLayout = page.Value.IsLayout,
             Skip = skip,
             Take = take,
             TotalCount = total,
@@ -70,7 +75,8 @@ public sealed class PageHistoryModel : IPageHistoryModel
         return new PageHistoryEntryViewModel
         {
             PageNodeId = pageNodeId,
-            PageTitle = page.Version.Title,
+            PageTitle = page.Title,
+            IsLayout = page.IsLayout,
             Entry = Summarize(entry, previous, isLatest: latestId == entry.Id),
             CapturedPageTitle = state.Page.Version.Title,
             PageChanged = diff.PageChanged,
@@ -96,7 +102,8 @@ public sealed class PageHistoryModel : IPageHistoryModel
         return new PageHistoryCompareViewModel
         {
             PageNodeId = pageNodeId,
-            PageTitle = page.Version.Title,
+            PageTitle = page.Title,
+            IsLayout = page.IsLayout,
             Entry = Summarize(entry, await _history.GetPreviousAsync(entry, ct), isLatest: latestId == entry.Id),
             CapturedPageTitle = state.Page.Version.Title,
             PageChanged = diff.PageChanged,
@@ -123,16 +130,26 @@ public sealed class PageHistoryModel : IPageHistoryModel
 
     // ─── helpers ──────────────────────────────────────────────────────────────
 
-    private async Task<(PageDTO Page, PageSetSnapshot Entry, PageSetState State)?> LoadAsync(Guid pageNodeId, Guid entryId, CancellationToken ct)
+    private async Task<((string Title, bool IsLayout) Page, PageSetSnapshot Entry, PageSetState State)?> LoadAsync(Guid pageNodeId, Guid entryId, CancellationToken ct)
     {
-        var page = await _pageStore.GetCurrentDraftAsync(pageNodeId, ct);
+        var page = await GetRootAsync(pageNodeId, ct);
         var entry = await _history.GetAsync(entryId, ct);
         if (page == null || entry == null || entry.PageNodeId != pageNodeId)
             return null;
 
         // A captured version that no longer exists (a broken invariant) reads as a missing entry, not a crash.
         var state = await _history.GetSnapshotStateAsync(entryId, ct);
-        return state == null ? null : (page, entry, state);
+        return state == null ? null : (page.Value, entry, state);
+    }
+
+    /// <summary>The history's root (a page, else a page layout): its current draft's title. Null when neither exists.</summary>
+    private async Task<(string Title, bool IsLayout)?> GetRootAsync(Guid nodeId, CancellationToken ct)
+    {
+        if (await _pageStore.GetCurrentDraftAsync(nodeId, ct) is { } page)
+            return (page.Version.Title, false);
+        if (_layoutStore != null && await _layoutStore.GetCurrentDraftAsync(nodeId, ct) is { } layout)
+            return (layout.Version.Title, true);
+        return null;
     }
 
     /// <summary>

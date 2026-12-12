@@ -5,6 +5,9 @@ public sealed class PageHistoryIndexViewModel
 {
     public Guid PageNodeId { get; init; }
     public string PageTitle { get; init; } = string.Empty;
+
+    /// <summary>True when the history is a page layout's (its zone editor, crumbs and labels differ).</summary>
+    public bool IsLayout { get; init; }
     public List<PageHistoryEntrySummary> Entries { get; init; } = new();
 
     /// <summary>How many newer entries precede this page.</summary>

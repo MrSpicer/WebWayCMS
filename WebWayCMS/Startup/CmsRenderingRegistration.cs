@@ -101,6 +101,7 @@ internal static class CmsRenderingRegistration
         services.TryAddSingleton<IContentTypeRegistry, ContentTypeRegistry>();
         services.AddScoped<IContentTypeRegistrationService, ContentTypeRegistrationService>();
         AddContentStore<PageDTO>(services, "pages", "Page", "Pages");
+        AddContentStore<PageLayoutDTO>(services, "pagelayouts", "Page Layout", "Page Layouts");
         AddContentStore<ArticleDTO>(services, "articles", "Article", "Articles");
         AddContentStore<ArticleListDTO>(services, "articlelists", "Article List", "Article Lists");
         AddContentStore<ContentBlockDTO>(services, "contentblocks", "Content Block", "Content Blocks");
@@ -160,11 +161,17 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IImageModel>(sp => sp.GetRequiredService<ImageModel>());
         // The page <head> (title, SEO, Open Graph) the layouts' <cms-page-head> tag helper emits.
         services.AddScoped<WebWayCMS.Pages.IPageHeadBuilder, WebWayCMS.Pages.PageHeadBuilder>();
+        // The page layout a page renders in (its choice, else the site default) and the one whose zones a layout
+        // file's layout zones show.
+        services.AddScoped<WebWayCMS.Pages.IPageLayoutResolver, WebWayCMS.Pages.PageLayoutResolver>();
         services.AddScoped<ContentBlockModel>();
         services.AddScoped<IContentBlockModel>(sp => sp.GetRequiredService<ContentBlockModel>());
 
         services.AddScoped<PageModel>();
         services.AddScoped<IPageModel>(sp => sp.GetRequiredService<PageModel>());
+
+        services.AddScoped<Models.PageLayout.PageLayoutModel>();
+        services.AddScoped<Models.PageLayout.IPageLayoutModel>(sp => sp.GetRequiredService<Models.PageLayout.PageLayoutModel>());
 
         services.AddScoped<ArticleListModel>();
         services.AddScoped<IArticleListModel>(sp => sp.GetRequiredService<ArticleListModel>());
@@ -222,6 +229,31 @@ internal static class CmsRenderingRegistration
                     AddAssemblyPart(apm, assembly, includeCompiledRazor: true);
             }
         });
+
+        DecorateRazorPageActivator(services);
+    }
+
+    /// <summary>
+    /// Wraps MVC's <see cref="IRazorPageActivator"/> in <see cref="WebWayCMS.Pages.CmsLayoutPageActivator"/>, which puts a
+    /// page controller's view in its page layout. Idempotent (both deployment modes' registrations call it).
+    /// </summary>
+    private static void DecorateRazorPageActivator(IServiceCollection services)
+    {
+        var descriptor = services.LastOrDefault(d => d.ServiceType == typeof(IRazorPageActivator));
+        if (descriptor == null || services.Any(d => d.ServiceType == typeof(WebWayCMS.Pages.CmsLayoutPageActivator)))
+            return;
+
+        services.Remove(descriptor);
+        services.Add(new ServiceDescriptor(
+            typeof(IRazorPageActivator),
+            sp => new WebWayCMS.Pages.CmsLayoutPageActivator(
+                descriptor.ImplementationInstance as IRazorPageActivator
+                ?? (IRazorPageActivator)(descriptor.ImplementationFactory?.Invoke(sp)
+                    ?? ActivatorUtilities.CreateInstance(sp, descriptor.ImplementationType!))),
+            descriptor.Lifetime));
+        // Also the marker that the decoration is in place.
+        services.Add(new ServiceDescriptor(typeof(WebWayCMS.Pages.CmsLayoutPageActivator),
+            sp => (WebWayCMS.Pages.CmsLayoutPageActivator)sp.GetRequiredService<IRazorPageActivator>(), descriptor.Lifetime));
     }
 
     private static void AddAssemblyPart(ApplicationPartManager apm, System.Reflection.Assembly assembly, bool includeCompiledRazor)

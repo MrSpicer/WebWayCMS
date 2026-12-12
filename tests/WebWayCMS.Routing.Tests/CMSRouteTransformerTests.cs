@@ -1179,4 +1179,94 @@ public class CMSRouteTransformerTests
         await _pageHistory.DidNotReceive().GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _routeService.Received(1).MatchRouteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
+
+    // ─── page layout previews ─────────────────────────────────────────────────
+
+    private CMSRouteTransformer LayoutAwareTransformer(IContentStore<PageLayoutDTO> layouts)
+        => new(_routeService, _registry, _pageStore, _pageHistory, AdminMode, layoutStore: layouts);
+
+    private static PageLayoutDTO Layout(Guid nodeId)
+        => new() { VersionId = Guid.NewGuid(), ViewName = "_Layout", Version = new ContentVersion { NodeId = nodeId } };
+
+    [Test]
+    public async Task TransformAsync_Preview_LayoutNode_DispatchesToTheLayoutPreviewAndMarksDrafts()
+    {
+        var nodeId = Guid.NewGuid();
+        var layouts = Substitute.For<IContentStore<PageLayoutDTO>>();
+        var layout = Layout(nodeId);
+        layouts.GetCurrentDraftAsync(nodeId, Arg.Any<CancellationToken>()).Returns(layout);
+        var context = CreatePreviewHttpContext($"/_preview/{nodeId}", "Editor");
+
+        var result = await LayoutAwareTransformer(layouts).TransformAsync(context, new RouteValueDictionary());
+
+        var route = (CMSRouteDTO)context.Items["CMS:RouteData"]!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(result["controller"], Is.EqualTo(PreviewConstants.LayoutPreviewController));
+            Assert.That(result["action"], Is.EqualTo("Index"));
+            Assert.That(context.Items[PreviewConstants.LayoutPreviewItemKey], Is.SameAs(layout));
+            Assert.That(context.Items[PreviewConstants.DraftRequestItemKey], Is.EqualTo(true));
+            Assert.That(route.Pattern, Is.EqualTo($"/_preview/{nodeId}"));
+            Assert.That(route.OwningContentType, Is.EqualTo("PageLayout"));
+            Assert.That(route.OwningContentNodeId, Is.EqualTo(nodeId));
+        });
+    }
+
+    [Test]
+    public async Task TransformAsync_Preview_NeitherPageNorLayout_FallsThrough()
+    {
+        var nodeId = Guid.NewGuid();
+        var context = CreatePreviewHttpContext($"/_preview/{nodeId}", "Admin");
+
+        await LayoutAwareTransformer(Substitute.For<IContentStore<PageLayoutDTO>>()).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Items.ContainsKey(PreviewConstants.LayoutPreviewItemKey), Is.False);
+            Assert.That(context.Items.ContainsKey(PreviewConstants.DraftRequestItemKey), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task TransformAsync_HistoryPreview_LayoutEntry_RendersTheCapturedLayout()
+    {
+        var nodeId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+        var layout = Layout(nodeId);
+        var read = new ContentReadSnapshot([nodeId], [layout.VersionId]);
+        var layouts = Substitute.For<IContentStore<PageLayoutDTO>>();
+        layouts.GetVersionAsync(layout.VersionId, Arg.Any<CancellationToken>()).Returns(layout);
+        _pageHistory.GetAsync(entryId, Arg.Any<CancellationToken>())
+            .Returns(new PageSetSnapshot { Id = entryId, PageNodeId = nodeId, PageVersionId = layout.VersionId });
+        _pageHistory.GetReadSnapshotAsync(entryId, Arg.Any<CancellationToken>()).Returns(read);
+        var context = CreatePreviewHttpContext($"/_preview/{nodeId}/history/{entryId}", "Admin");
+
+        var result = await LayoutAwareTransformer(layouts).TransformAsync(context, new RouteValueDictionary());
+
+        var route = (CMSRouteDTO)context.Items["CMS:RouteData"]!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(result["controller"], Is.EqualTo(PreviewConstants.LayoutPreviewController));
+            Assert.That(context.Items[PreviewConstants.LayoutPreviewItemKey], Is.SameAs(layout));
+            Assert.That(context.Items[PreviewConstants.SnapshotRequestItemKey], Is.SameAs(read));
+            Assert.That(route.Pattern, Is.EqualTo($"/_preview/{nodeId}/history/{entryId}"));
+        });
+    }
+
+    [Test]
+    public async Task TransformAsync_HistoryPreview_LayoutEntryWithoutReadSnapshot_IsNotRendered()
+    {
+        var nodeId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+        var layout = Layout(nodeId);
+        var layouts = Substitute.For<IContentStore<PageLayoutDTO>>();
+        layouts.GetVersionAsync(layout.VersionId, Arg.Any<CancellationToken>()).Returns(layout);
+        _pageHistory.GetAsync(entryId, Arg.Any<CancellationToken>())
+            .Returns(new PageSetSnapshot { Id = entryId, PageNodeId = nodeId, PageVersionId = layout.VersionId });
+        var context = CreatePreviewHttpContext($"/_preview/{nodeId}/history/{entryId}", "Admin");
+
+        await LayoutAwareTransformer(layouts).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.That(context.Items.ContainsKey(PreviewConstants.LayoutPreviewItemKey), Is.False);
+    }
 }

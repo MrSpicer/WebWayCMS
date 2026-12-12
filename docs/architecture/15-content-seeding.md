@@ -85,7 +85,10 @@ A document may also carry a top-level **`site`** block (`id`, optional `name` an
 the installation's content belongs to. The seeder ignores it. The boot site step reads it, in **both**
 modes and before any content: with no default site yet, the first declared site (in source-name order)
 becomes the default site under that id; an existing default site with that id takes its name and host
-names. See [Area 19: Sites](19-sites.md). Seeded items get the current (default) site like any other write.
+names. Its optional `defaultPageLayout` (a page layout node id or `@seed:` reference) is applied by the seeder
+itself, after all items (admin mode, every boot): it becomes the current site's default page layout; an unresolved
+reference or a node that is not a page layout is a warning and retries next boot. See [Area 19: Sites](19-sites.md).
+Seeded items get the current (default) site like any other write.
 
 ## 4. Discovery Order
 
@@ -269,14 +272,14 @@ A `zone` locator on any other content type (including `"contentzones"`) is skipp
 - **Locator** — exactly one of:
   - `{ "page": …, "slot": "Main" }`: a zone the page's template renders;
   - `{ "item": …, "slot": "Sidebar" }`: a nested zone owned by another zone item (e.g. a Layout column);
-  - `{ "name": "SiteFooter" }`: a global, name-based zone.
+  - `{ "layout": …, "slot": "Footer" }`: a zone a page layout's file declares (`layout = true`).
 
-  `page`/`item` take a node id or an `@seed:{guid}` reference, resolved (and deferred) like any other
+  The retired `{ "name": … }` (global zone) form is skipped with a warning. `page`/`layout`/`item` take a node id or an `@seed:{guid}` reference, resolved (and deferred) like any other
   reference. The zone is created when it does not exist yet (`IContentZoneService.GetOrCreateBy…Async`),
   exactly as first rendering the page would, so a fresh database needs no page visit. An invalid locator
-  (none or several owners set, or no `slot` with `page`/`item`) is a warning and the item is skipped. So
+  (none or several owners set, or no `slot`) is a warning and the item is skipped. So
   is an owner that does not exist or is the wrong kind of node: `page` must be an existing, non-deleted
-  page (`IPageModel.GetVersionHistoryAsync`) and `item` an existing zone item. Nothing is created for it,
+  page (`IPageModel.GetVersionHistoryAsync`), `layout` an existing page layout, and `item` an existing zone item. Nothing is created for it,
   so a stale id never aborts the run with an FK error or attaches a zone to the wrong node.
 - **Fields** — `ContentZoneItemUpsertViewModel` in camelCase. `contentZoneNodeId` is stripped (placement
   comes only from the locator). **Set `"isActive": true`**: the upsert model defaults it to `false`, and
@@ -292,7 +295,7 @@ A `zone` locator on any other content type (including `"contentzones"`) is skipp
   later item naming the same zone (same raw locator) defers with it, so a zone's items are always added in
   file order. Re-applying a changed item updates it in place and keeps its position.
 - **Changed locator** — an item whose locator now names another zone of the **same page** is moved there
-  (`MoveRelatedAsync` on the `Zone` containment, to the end) *before* it is saved. A move to another page, or into or out of a global zone,
+  (`MoveRelatedAsync` on the `Zone` containment, to the end) *before* it is saved. A move to another page or page layout
   is not possible (zone moves stay within one page), and neither is a rejected move (e.g. into the item's
   own nested zone): the item is left untouched — nothing saved, nothing recorded — and a warning repeats
   every boot until the seed is fixed. To place content on another page, give it a new seed id.
@@ -304,9 +307,8 @@ A `zone` locator on any other content type (including `"contentzones"`) is skipp
   - page **not published** (seeded `publish: false`, unpublished in the admin, or its own publish failed)
     → the items stay drafts and go live when the page is next published.
 
-  A `publish: false` page-zone item is saved as a draft and never published by the seeder. Global zones
-  have no drafts (their writes go live), so a `publish: false` item in a `name` zone is a warning and is
-  skipped — use `"isActive": false` to seed a hidden global item.
+  A page layout's zone items follow the same rule with the layout's state (`IPageLayoutModel.PublishZoneItemsAsync`).
+  A `publish: false` zone item is saved as a draft and never published by the seeder.
 - **Ledger** — a `publish: true` page-zone item is recorded with the **publish-pending hash** (the
   lowercase form of its real hash, as for top-level items) as soon as it saves (so a nested item's locator
   can reference it in the same run), then re-recorded with its real hash once it publishes, or straight

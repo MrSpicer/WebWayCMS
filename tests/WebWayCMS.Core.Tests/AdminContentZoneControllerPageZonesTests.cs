@@ -8,6 +8,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Models.ContentZone;
 
 namespace WebWayCMS.Core.Tests;
@@ -18,6 +19,9 @@ public class AdminContentZoneControllerPageZonesTests
     private IContentZoneModel _model = null!;
     private IContentStore<PageDTO> _pageStore = null!;
     private IPageHistoryService _pageHistory = null!;
+    private IContentStore<PageLayoutDTO> _layoutStore = null!;
+    private ISiteService _sites = null!;
+    private ISiteContext _siteContext = null!;
     private AdminContentZoneController _controller = null!;
 
     [SetUp]
@@ -26,7 +30,11 @@ public class AdminContentZoneControllerPageZonesTests
         _model = Substitute.For<IContentZoneModel>();
         _pageStore = Substitute.For<IContentStore<PageDTO>>();
         _pageHistory = Substitute.For<IPageHistoryService>();
-        _controller = new AdminContentZoneController(_model, Substitute.For<IWidgetRegistry>(), _pageStore, _pageHistory);
+        _layoutStore = Substitute.For<IContentStore<PageLayoutDTO>>();
+        _sites = Substitute.For<ISiteService>();
+        _siteContext = Substitute.For<ISiteContext>();
+        _controller = new AdminContentZoneController(_model, Substitute.For<IWidgetRegistry>(), _pageStore, _pageHistory,
+            _layoutStore, _sites, _siteContext);
         new MvcHarness().Configure(_controller, new[] { "Admin" });
     }
 
@@ -132,6 +140,111 @@ public class AdminContentZoneControllerPageZonesTests
             Assert.That(ok.ActionName, Is.EqualTo(nameof(AdminContentZoneController.PageZones)));
             Assert.That(ok.RouteValues!["pageNodeId"], Is.EqualTo(pageId));
             Assert.That(failed.ActionName, Is.EqualTo(nameof(AdminContentZoneController.PageZones)));
+            Assert.That(_controller.TempData["Error"], Is.EqualTo("boom"));
+        });
+    }
+
+    // ─── page layouts ─────────────────────────────────────────────────────────
+
+    private static PageLayoutDTO Layout(Guid nodeId, ContentVersionState state, string title = "Default")
+        => new()
+        {
+            ViewName = "_Layout",
+            Version = new ContentVersion { Node = new ContentNode { Id = nodeId }, Title = title, State = state }
+        };
+
+    private void WirePage(PageDTO page)
+    {
+        var id = page.Version.Node.Id;
+        _pageStore.GetCurrentDraftAsync(id, Arg.Any<CancellationToken>()).Returns(page);
+        _pageStore.GetAllVersionsAsync(id, Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { page });
+        _pageHistory.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new HashSet<Guid>());
+    }
+
+    [Test]
+    public async Task PageZones_LayoutLink_IsThePagesOwnChoice_ElseTheSiteDefault_ElseNone()
+    {
+        var chosen = Guid.NewGuid();
+        var siteDefault = Guid.NewGuid();
+        var siteId = Guid.NewGuid();
+        var withChoice = Page(Guid.NewGuid(), ContentVersionState.Published);
+        withChoice.Version.Relations.Add(new ContentRelation
+        {
+            Name = WebWayCMS.Services.Relations.ContentRelationRegistry.ConfigPrefix + "PageLayoutNodeId",
+            TargetNodeId = chosen,
+            Kind = RelationKind.Reference
+        });
+        var withoutChoice = Page(Guid.NewGuid(), ContentVersionState.Published);
+        WirePage(withChoice);
+        WirePage(withoutChoice);
+        _siteContext.SiteId.Returns(siteId);
+        _sites.GetAsync(siteId, Arg.Any<CancellationToken>()).Returns(new SiteInfo(siteId, "Site", true, [], siteDefault));
+
+        var own = (PageZonesEditViewModel)((ViewResult)await _controller.PageZones(withChoice.Version.Node.Id, default)).Model!;
+        var fallback = (PageZonesEditViewModel)((ViewResult)await _controller.PageZones(withoutChoice.Version.Node.Id, default)).Model!;
+        _siteContext.SiteId.Returns((Guid?)null);
+        var none = (PageZonesEditViewModel)((ViewResult)await _controller.PageZones(withoutChoice.Version.Node.Id, default)).Model!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(own.LayoutNodeId, Is.EqualTo(chosen));
+            Assert.That(own.ContentType, Is.EqualTo("pages"));
+            Assert.That(fallback.LayoutNodeId, Is.EqualTo(siteDefault));
+            Assert.That(none.LayoutNodeId, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task LayoutZones_MissingLayout_ReturnsNotFound()
+    {
+        Assert.That(await _controller.LayoutZones(Guid.NewGuid(), default), Is.InstanceOf<NotFoundResult>());
+    }
+
+    [Test]
+    public async Task LayoutZones_RendersTheLayoutsZonesInTheSameEditor()
+    {
+        var layoutId = Guid.NewGuid();
+        var layout = Layout(layoutId, ContentVersionState.Published, "Admin");
+        var slots = new List<PageZoneSlot> { new("Footer", Guid.NewGuid()) };
+        _layoutStore.GetCurrentDraftAsync(layoutId, Arg.Any<CancellationToken>()).Returns(layout);
+        _layoutStore.GetAllVersionsAsync(layoutId, Arg.Any<CancellationToken>()).Returns(new List<PageLayoutDTO> { layout });
+        _pageHistory.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<Guid> { layoutId });
+        _model.GetPageZoneSlotsAsync(layoutId, Arg.Any<CancellationToken>()).Returns(slots);
+
+        var view = (ViewResult)await _controller.LayoutZones(layoutId, default);
+        var vm = (PageZonesEditViewModel)view.Model!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(view.ViewName, Is.EqualTo("~/Views/AdminContentZone/PageZonesEdit.cshtml"));
+            Assert.That(_controller.HttpContext.Items[WebWayCMS.PreviewConstants.DraftRequestItemKey], Is.EqualTo(true));
+            Assert.That(vm.PageNodeId, Is.EqualTo(layoutId));
+            Assert.That(vm.PageTitle, Is.EqualTo("Admin"));
+            Assert.That(vm.ContentType, Is.EqualTo("pagelayouts"));
+            Assert.That(vm.IsLayout, Is.True);
+            Assert.That(vm.LayoutNodeId, Is.Null);
+            Assert.That(vm.IsPublished, Is.True);
+            Assert.That(vm.HasPendingChanges, Is.True);
+            Assert.That(vm.Slots, Is.SameAs(slots));
+        });
+    }
+
+    [Test]
+    public async Task DiscardLayoutZones_RedirectsBackToTheLayoutEditor_ReportingFailures()
+    {
+        var layoutId = Guid.NewGuid();
+        _pageHistory.DiscardUnpublishedChangesAsync(layoutId, Arg.Any<CancellationToken>()).Returns((true, (string?)null), (false, "boom"));
+
+        var ok = (RedirectToActionResult)await _controller.DiscardLayoutZones(layoutId, default);
+        Assert.That(_controller.TempData.ContainsKey("Error"), Is.False);
+        var failed = (RedirectToActionResult)await _controller.DiscardLayoutZones(layoutId, default);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ok.ActionName, Is.EqualTo(nameof(AdminContentZoneController.LayoutZones)));
+            Assert.That(ok.RouteValues!["layoutNodeId"], Is.EqualTo(layoutId));
+            Assert.That(failed.ActionName, Is.EqualTo(nameof(AdminContentZoneController.LayoutZones)));
             Assert.That(_controller.TempData["Error"], Is.EqualTo("boom"));
         });
     }

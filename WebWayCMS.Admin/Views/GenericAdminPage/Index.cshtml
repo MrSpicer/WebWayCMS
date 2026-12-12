@@ -5,7 +5,8 @@
     ViewData["Title"] = ViewContext.RouteData.Values["title"]?.ToString()
         ?? (Context.Items[WebWayCMS.Routing.CMSRouteTransformer.PageDataItemKey] as PageDTO)?.Version.Title
         ?? "Page";
-    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    // The layout is the page's page layout (seeded: Admin), applied by the page controller; with none, _ViewStart's
+    // admin layout.
 }
 
 @if (!string.IsNullOrWhiteSpace(Model.Meta))

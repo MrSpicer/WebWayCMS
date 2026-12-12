@@ -3,8 +3,8 @@
 
 @{
     var when = Model.Entry.CreatedUtc.ToString("yyyy-MM-dd HH:mm");
-    ViewData["Title"] = $"Page history: {Model.PageTitle} — {when} UTC";
-    var crumb = (Model.PageNodeId, Model.PageTitle, when, (Guid?)Model.Entry.Id);
+    ViewData["Title"] = $"{(Model.IsLayout ? "Layout" : "Page")} history: {Model.PageTitle} — {when} UTC";
+    var crumb = (Model.PageNodeId, Model.PageTitle, when, (Guid?)Model.Entry.Id, Model.IsLayout);
     var table = (Rows: Model.Items, Since: false);
 }
 
