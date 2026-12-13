@@ -1,4 +1,5 @@
 using WebWayCMS.Attributes;
+using WebWayCMS.Data.Attributes;
 
 namespace WebWayCMS.Controllers;
 
@@ -24,6 +25,7 @@ public class PageConfiguration
     /// Empty: the site's default page layout. A reference: a layout a page uses can't be deleted.
     /// </summary>
     /// <remarks>Nullable deliberately: the editor writes null for an empty picker (as on every nullable picker field).</remarks>
+    [Invariant]
     [FormProperty(Label = "Page Layout", Group = LayoutGroup, Order = 999,
         HelpText = "The layout this page renders in. Leave empty to use the site's default page layout.")]
     [ContentRelation("pagelayouts")]

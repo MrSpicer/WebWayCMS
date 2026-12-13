@@ -2,6 +2,8 @@ using System.Text.Json;
 
 using Microsoft.AspNetCore.Http;
 
+using WebWayCMS.Controllers;
+
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
@@ -160,6 +162,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         var configType = (await _controllerRegistry.GetByNameAsync(model.ControllerName, ct))?.ConfigurationType;
         var (strippedJson, relations) = WidgetConfigurationJson.ExtractRelations(configType, model.ConfigurationJson);
         model.ConfigurationJson = strippedJson;
+        relations = await ApplyInvariantPageLayoutAsync(model.NodeId, configType, relations, ct);
         return await SavePageUpsertCoreAsync(model, configType, relations, ct);
     }
 
@@ -693,9 +696,12 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
             var vm = _mapper.Map<PageUpsertViewModel>(dto);
             // The stored configuration has no relation ids (they are config.* rows on the version): put
-            // them back, or the next save of this form would clear them.
+            // them back, or the next save of this form would clear them. The page layout is invariant, so a
+            // translation shows the default page's choice even though its own row (or its absence) says otherwise.
+            var configType = (await _controllerRegistry.GetByNameAsync(dto.ControllerName, ct))?.ConfigurationType;
+            var configRelations = await RelationsWithDefaultPageLayoutAsync(dto, configType, ct);
             vm.ConfigurationJson = WidgetConfigurationJson.HydrateRelations(
-                (await _controllerRegistry.GetByNameAsync(dto.ControllerName, ct))?.ConfigurationType, vm.ConfigurationJson, dto.Version.Relations);
+                configType, vm.ConfigurationJson, configRelations);
             await PopulateParentageAsync(vm, dto, ct);
             return vm;
         }
@@ -736,6 +742,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         var configType = controllerInfo.ConfigurationType;
         var (strippedJson, relations) = WidgetConfigurationJson.ExtractRelations(configType, vm.ConfigurationJson);
         vm.ConfigurationJson = strippedJson;
+        relations = await ApplyInvariantPageLayoutAsync(excludeNodeId, configType, relations, ct);
 
         var relationError = await ValidateConfigRelationsAsync(configType, relations, ct);
         if (relationError != null)
@@ -777,6 +784,58 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         return result.Success
             ? new AdminSaveResult(true, NodeId: vm.NodeId)
             : new AdminSaveResult(false, result.ErrorMessage);
+    }
+
+    /// <summary>The config.* name of the invariant page layout relation.</summary>
+    private static string PageLayoutRelationName
+        => ContentRelationRegistry.ConfigPrefix + nameof(PageConfiguration.PageLayoutNodeId);
+
+    /// <summary>
+    /// A non-default page variant reads the layout from the default page: the variant's own config row is
+    /// ignored (a translation cannot change the page layout). The other config relations still come from the
+    /// variant.
+    /// </summary>
+    private async Task<IReadOnlyList<ContentRelation>> RelationsWithDefaultPageLayoutAsync(
+        PageDTO page, Type? configType, CancellationToken ct)
+    {
+        if (_variantScope.Current == ContentVariant.Default
+            || configType == null
+            || !typeof(PageConfiguration).IsAssignableFrom(configType))
+            return page.Version.Relations;
+
+        PageDTO? fallback;
+        using (_variantScope.Use(ContentVariant.Default))
+            fallback = await _store.GetCurrentDraftAsync(page.Version.Node.Id, ct);
+        if (fallback == null)
+            return page.Version.Relations;
+
+        return page.Version.EffectiveRelations().Where(r => r.Name != PageLayoutRelationName)
+            .Concat(fallback.Version.EffectiveRelations().Where(r => r.Name == PageLayoutRelationName))
+            .ToList();
+    }
+
+    /// <summary>Keeps the default variant's page layout on a save of another variant (the incoming value is ignored).</summary>
+    private async Task<IReadOnlyList<RelationValue>> ApplyInvariantPageLayoutAsync(
+        Guid? nodeId, Type? configType, IReadOnlyList<RelationValue> relations, CancellationToken ct)
+    {
+        if (_variantScope.Current == ContentVariant.Default
+            || nodeId is not { } id || id == Guid.Empty
+            || configType == null
+            || !typeof(PageConfiguration).IsAssignableFrom(configType))
+            return relations;
+
+        PageDTO? fallback;
+        using (_variantScope.Use(ContentVariant.Default))
+            fallback = await _store.GetCurrentDraftAsync(id, ct);
+        if (fallback == null)
+            return relations;
+
+        var target = fallback.Version.TargetOf(PageLayoutRelationName);
+        return relations.Where(r => r.Name != PageLayoutRelationName)
+            .Concat(target is { } chosen
+                ? [new RelationValue(PageLayoutRelationName, chosen, 0, string.Empty)]
+                : [])
+            .ToList();
     }
 
     /// <summary>Validates a page configuration's extracted relations as its own declarations.</summary>

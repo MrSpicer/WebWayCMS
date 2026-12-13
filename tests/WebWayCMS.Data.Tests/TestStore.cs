@@ -16,15 +16,18 @@ internal static class TestStore
         IContentReadCache? readCache = null,
         IContentVariantScope? variantScope = null,
         IContentChangeRecorder? recorder = null,
-        IContentLifecycle? lifecycle = null) where T : class, IVersionedContent
+        IContentLifecycle? lifecycle = null,
+        InvariantFieldMap? invariants = null,
+        IContentReadContext? readContext = null) where T : class, IVersionedContent
         => new(
             ctx,
-            new TestReadContext(mode),
+            readContext ?? new TestReadContext(mode),
             new ChangeSetScope(ctx, new DefaultContentUserContext()),
             new DefaultContentUserContext(),
             contentTypeKey,
             readCache: readCache,
             variantScope: variantScope,
             recorder: recorder,
-            lifecycle: lifecycle);
+            lifecycle: lifecycle,
+            invariants: invariants);
 }

@@ -1,5 +1,6 @@
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Models.Shared;
@@ -11,16 +12,25 @@ namespace WebWayCMS.Models.Shared;
 public sealed class AdminCrudServices
 {
     /// <param name="lifecycle">The content lifecycle gate; null (unit tests) runs every action ungated.</param>
+    /// <param name="variantScope">The ambient write variant; null (unit tests) is the default variant.</param>
+    /// <param name="relations">The relation queries the invariant-write guard compares against; null skips that check.</param>
+    /// <param name="invariants">Which DTO members the default variant owns; null means none.</param>
     public AdminCrudServices(
         IChangeSetScope changeSetScope,
         IRelationBinder relationBinder,
         IContentDeleteService deletes,
-        IContentLifecycle? lifecycle = null)
+        IContentLifecycle? lifecycle = null,
+        IContentVariantScope? variantScope = null,
+        IContentRelations? relations = null,
+        InvariantFieldMap? invariants = null)
     {
         ChangeSetScope = changeSetScope ?? throw new ArgumentNullException(nameof(changeSetScope));
         RelationBinder = relationBinder ?? throw new ArgumentNullException(nameof(relationBinder));
         Deletes = deletes ?? throw new ArgumentNullException(nameof(deletes));
         Lifecycle = lifecycle ?? PassThroughContentLifecycle.Instance;
+        VariantScope = variantScope ?? new ContentVariantScope();
+        Relations = relations;
+        Invariants = invariants ?? InvariantFieldMap.Empty;
     }
 
     /// <summary>Ambient change-set scoping.</summary>
@@ -34,4 +44,13 @@ public sealed class AdminCrudServices
 
     /// <summary>The content lifecycle gate every write action runs through.</summary>
     public IContentLifecycle Lifecycle { get; }
+
+    /// <summary>The variant writes in this flow belong to (the default variant when no admin variant is open).</summary>
+    public IContentVariantScope VariantScope { get; }
+
+    /// <summary>Cross-type relation queries; null in a unit test that does not exercise the invariant-write guard.</summary>
+    public IContentRelations? Relations { get; }
+
+    /// <summary>Which content DTO members the default variant owns (the read overlay and the write guard).</summary>
+    public InvariantFieldMap Invariants { get; }
 }

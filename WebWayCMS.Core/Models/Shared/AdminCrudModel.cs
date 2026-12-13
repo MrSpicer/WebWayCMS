@@ -6,6 +6,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Scheduling;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Security;
 using WebWayCMS.Services.Relations;
@@ -36,6 +37,9 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     private readonly IRelationBinder _relationBinder;
     private readonly IContentDeleteService _deletes;
     private readonly IContentLifecycle _lifecycle;
+    private readonly IContentVariantScope _variantScope;
+    private readonly IContentRelations? _relations;
+    private readonly InvariantFieldMap _invariants;
 
     protected AdminCrudModel(AdminCrudServices services)
     {
@@ -44,6 +48,9 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
         _relationBinder = services.RelationBinder;
         _deletes = services.Deletes;
         _lifecycle = services.Lifecycle;
+        _variantScope = services.VariantScope;
+        _relations = services.Relations;
+        _invariants = services.Invariants;
     }
 
     /// <summary>Ambient change-set scoping, for derived models that group several writes into one entry.</summary>
@@ -112,6 +119,12 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     {
         RichTextSanitizer.Sanitize(model);
 
+        // Keep the default variant's invariant values (and refuse a containment change) before validating: a
+        // translation form shows them read-only, so an omitted value must not fail its required check either.
+        var variantError = await CheckVariantWriteAsync(model, ct);
+        if (variantError != null)
+            return variantError;
+
         var validation = ModelValidator.Validate(model)
                       ?? await _relationBinder.ValidateAsync(model, DisplayName, ct)
                       ?? await CheckScheduleAsync(model, ct);
@@ -153,6 +166,52 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
 
         var decision = await _lifecycle.AuthorizeAsync(new ContentOperation(ContentLifecycleAction.Publish, ContentType, nodeId), ct);
         return decision.Allowed ? null : new AdminSaveResult(false, ScheduleDeniedMessage, field);
+    }
+
+    /// <summary>
+    /// In a non-default variant, the default variant owns the invariant members and the containment (except the zone
+    /// placement). The form reads the default's values (the store overlays them), so a save keeps them; a save that
+    /// tries to change a containment is refused with a field error. A variant-only node has no default version, so
+    /// its own values stand.
+    /// </summary>
+    private async Task<AdminSaveResult?> CheckVariantWriteAsync(object model, CancellationToken ct)
+    {
+        if (_variantScope.Current == ContentVariant.Default
+            || model is not BaseContentViewModel { NodeId: { } nodeId }
+            || nodeId == Guid.Empty)
+            return null;
+
+        TDto? fallback;
+        using (_variantScope.Use(ContentVariant.Default))
+            fallback = await Store.GetCurrentDraftAsync(nodeId, ct);
+        if (fallback == null)
+            return null;
+
+        _invariants.CopyToView(fallback, model);
+
+        if (_relations == null)
+            return null;
+
+        foreach (var containment in RelationProperties.Describe(model.GetType())
+                     .Where(r => r.Attribute.Kind == ContentRelationKind.Containment
+                              && r.Name != ZoneRelations.Zone))
+        {
+            var incoming = RelationProperties.Read(model)
+                .Where(v => v.Name == containment.Name)
+                .Select(v => v.TargetNodeId)
+                .ToList();
+
+            IReadOnlyList<Guid> current;
+            using (_variantScope.Use(ContentVariant.Default))
+                current = await _relations.GetCurrentDraftTargetsAsync(nodeId, containment.Name, ct);
+
+            // Compared as sets: a many-valued containment's form order is not stored (a row's ordinal is its place
+            // among the parent's children), and Read already drops empty and duplicate ids.
+            if (!incoming.ToHashSet().SetEquals(current))
+                return new AdminSaveResult(false, "Edit this in the default language.", containment.Name);
+        }
+
+        return null;
     }
 
     /// <summary>Persists the (already sanitized) upsert view model. Implemented per content type.</summary>

@@ -1,3 +1,5 @@
+using WebWayCMS.Data.Attributes;
+
 namespace WebWayCMS.Data.Models;
 
 /// <summary>
@@ -11,6 +13,7 @@ public record ImageDTO : IVersionedContent
     public ContentVersion Version { get; set; } = new();
 
     /// <summary>Lowercase hex SHA-256 of the referenced media blob.</summary>
+    [Invariant]
     public string BlobHash { get; set; } = string.Empty;
 
     public string AltText { get; set; } = string.Empty;

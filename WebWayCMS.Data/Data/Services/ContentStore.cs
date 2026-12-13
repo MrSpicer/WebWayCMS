@@ -39,6 +39,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private readonly IContentChangeRecorder? _recorder;
     private readonly IContentVariantScope _variantScope;
     private readonly IContentLifecycle _lifecycle;
+    private readonly InvariantFieldMap _invariants;
 
     /// <param name="visibility">
     /// The request's shared containment filter; when omitted the store uses its own (same rule, its own memo).
@@ -60,7 +61,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         IContentReadCache? readCache = null,
         IContentChangeRecorder? recorder = null,
         IContentVariantScope? variantScope = null,
-        IContentLifecycle? lifecycle = null)
+        IContentLifecycle? lifecycle = null,
+        InvariantFieldMap? invariants = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _readContext = readContext ?? throw new ArgumentNullException(nameof(readContext));
@@ -72,6 +74,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         _recorder = recorder;
         _variantScope = variantScope ?? new ContentVariantScope();
         _lifecycle = lifecycle ?? PassThroughContentLifecycle.Instance;
+        _invariants = invariants ?? InvariantFieldMap.Empty;
 
         _set = _context.Set<T>();
         _versions = _context.Set<ContentVersion>();
@@ -90,18 +93,20 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     public Task<T?> GetAsync(Guid nodeId, CancellationToken ct = default)
         => PublishedCachedAsync(
             $"get:{nodeId}",
-            async token => await _visibility.FilterVisibleAsync(await _set.AsNoTracking()
-                       .AtReadContext(_readContext)
-                       .FirstOrDefaultAsync(e => e.Version.NodeId == nodeId, token), token),
+            async token => await _visibility.FilterVisibleAsync(
+                await OverlayInvariantsAsync(await _set.AsNoTracking()
+                    .AtReadContext(_readContext)
+                    .FirstOrDefaultAsync(e => e.Version.NodeId == nodeId, token), token), token),
             ct);
 
     public Task<List<T>> GetAllAsync(CancellationToken ct = default)
         => PublishedCachedAsync(
             "all",
-            async token => await _visibility.FilterVisibleAsync(await _set.AsNoTracking()
-                       .AtReadContext(_readContext)
-                       .OrderByDescending(e => e.Version.CreatedUtc)
-                       .ToListAsync(token), token),
+            async token => await _visibility.FilterVisibleAsync(
+                await OverlayInvariantsAsync(await _set.AsNoTracking()
+                    .AtReadContext(_readContext)
+                    .OrderByDescending(e => e.Version.CreatedUtc)
+                    .ToListAsync(token), token), token),
             ct);
 
     public Task<T?> GetBySlugAsync(string slug, CancellationToken ct = default)
@@ -112,31 +117,52 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         // one: filter every candidate, or a hidden first match would hide a visible one.
         return PublishedCachedAsync(
             $"slug:{slug}",
-            async token => (await _visibility.FilterVisibleAsync(await _set.AsNoTracking()
-                       .AtReadContext(_readContext)
-                       .Where(e => e.Version.Slug == slug)
-                       .OrderByDescending(e => e.Version.CreatedUtc)
-                       .ToListAsync(token), token)).FirstOrDefault(),
+            async token => (await _visibility.FilterVisibleAsync(
+                await OverlayInvariantsAsync(await _set.AsNoTracking()
+                    .AtReadContext(_readContext)
+                    .Where(e => e.Version.Slug == slug)
+                    .OrderByDescending(e => e.Version.CreatedUtc)
+                    .ToListAsync(token), token), token)).FirstOrDefault(),
             ct);
     }
 
     public async Task<List<T>> FindAsync(Expression<Func<T, bool>> predicate, CancellationToken ct = default)
-        => await _visibility.FilterVisibleAsync(await _set.AsNoTracking()
-               .AtReadContext(_readContext)
-               .Where(predicate)
-               .OrderByDescending(e => e.Version.CreatedUtc)
-               .ToListAsync(ct), ct);
+        => await _visibility.FilterVisibleAsync(
+            await OverlayInvariantsAsync(await _set.AsNoTracking()
+                .AtReadContext(_readContext)
+                .Where(predicate)
+                .OrderByDescending(e => e.Version.CreatedUtc)
+                .ToListAsync(ct), ct), ct);
 
     public Task<List<T>> FindRelatedAsync(string name, Guid targetNodeId, CancellationToken ct = default)
         => PublishedCachedAsync(
             $"related:{name}:{targetNodeId}",
-            async token => await _visibility.FilterVisibleAsync(await _set.AsNoTracking()
-                       .AtReadContext(_readContext)
-                       .Where(RelationPredicates.RelatesTo<T>(name, targetNodeId))
-                       .OrderBy(RelationPredicates.OrdinalOf<T>(name, targetNodeId))
-                       .ThenByDescending(e => e.Version.CreatedUtc)
-                       .ToListAsync(token), token),
+            async token => await _visibility.FilterVisibleAsync(
+                await OverlayInvariantsAsync(await RelatedQuery(name, targetNodeId).ToListAsync(token), token), token),
             ct);
+
+    /// <summary>
+    /// The query behind <see cref="FindRelatedAsync"/>. The item returned is the read-context version, so a
+    /// translated list shows translated titles; membership follows <see cref="RelationPredicates.HasVariantRelation{T}"/>
+    /// (rows the default variant owns come from the node's default version, a variant-only node's own rows stand).
+    /// The zone placement varies per variant and a snapshot pins its captured versions, so both match the selected
+    /// version's own rows, as does a default-only read (the plain predicate, the previous SQL).
+    /// </summary>
+    private IQueryable<T> RelatedQuery(string name, Guid targetNodeId)
+    {
+        var query = _set.AsNoTracking().AtReadContext(_readContext);
+        if (_readContext.Variants.IsSingleEntry
+            || _readContext.Mode == ContentReadMode.Snapshot
+            || name == ZoneRelations.Zone)
+            return query.Where(RelationPredicates.RelatesTo<T>(name, targetNodeId))
+                        .OrderBy(RelationPredicates.OrdinalOf<T>(name, targetNodeId))
+                        .ThenByDescending(e => e.Version.CreatedUtc);
+
+        var invariant = IsInvariantRelation(name);
+        return query.Where(RelationPredicates.HasVariantRelation<T>(name, [targetNodeId], _readContext.Mode, invariant))
+                    .OrderBy(RelationPredicates.VariantOrdinalOf<T>(name, targetNodeId, _readContext.Mode, invariant))
+                    .ThenByDescending(e => e.Version.CreatedUtc);
+    }
 
     /// <summary>
     /// The one read-through: Published mode with a cache runs the load under
@@ -163,54 +189,58 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
 
     // ─── current-draft reads (admin) ──────────────────────────────────────────
 
-    public Task<T?> GetCurrentDraftAsync(Guid nodeId, CancellationToken ct = default)
-        => CurrentDrafts().FirstOrDefaultAsync(e => e.Version.NodeId == nodeId, ct);
+    public async Task<T?> GetCurrentDraftAsync(Guid nodeId, CancellationToken ct = default)
+        => await OverlayInvariantsAsync(
+            await CurrentDrafts().FirstOrDefaultAsync(e => e.Version.NodeId == nodeId, ct),
+            ContentReadMode.Draft, null, ct);
 
-    public Task<T?> GetCurrentDraftBySlugAsync(string slug, CancellationToken ct = default)
+    public async Task<T?> GetCurrentDraftBySlugAsync(string slug, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(slug))
-            return Task.FromResult<T?>(null);
-        return CurrentDrafts().FirstOrDefaultAsync(e => e.Version.Slug == slug, ct);
+            return null;
+        return await OverlayInvariantsAsync(
+            await CurrentDrafts().FirstOrDefaultAsync(e => e.Version.Slug == slug, ct),
+            ContentReadMode.Draft, null, ct);
     }
 
-    public Task<List<T>> GetAllCurrentDraftsAsync(CancellationToken ct = default)
-        => CurrentDrafts()
+    public async Task<List<T>> GetAllCurrentDraftsAsync(CancellationToken ct = default)
+        => await OverlayInvariantsAsync(await CurrentDrafts()
                .OrderByDescending(e => e.Version.CreatedUtc)
-               .ToListAsync(ct);
+               .ToListAsync(ct), ContentReadMode.Draft, null, ct);
 
-    public Task<List<T>> FindCurrentDraftsAsync(Expression<Func<T, bool>> predicate, CancellationToken ct = default)
-        => CurrentDrafts()
+    public async Task<List<T>> FindCurrentDraftsAsync(Expression<Func<T, bool>> predicate, CancellationToken ct = default)
+        => await OverlayInvariantsAsync(await CurrentDrafts()
                .Where(predicate)
                .OrderByDescending(e => e.Version.CreatedUtc)
-               .ToListAsync(ct);
+               .ToListAsync(ct), ContentReadMode.Draft, null, ct);
 
-    public Task<List<T>> FindCurrentDraftsRelatedAsync(string name, Guid targetNodeId, CancellationToken ct = default)
-        => CurrentDrafts()
-               .Where(RelationPredicates.RelatesTo<T>(name, targetNodeId))
-               .OrderBy(RelationPredicates.OrdinalOf<T>(name, targetNodeId))
+    public async Task<List<T>> FindCurrentDraftsRelatedAsync(string name, Guid targetNodeId, CancellationToken ct = default)
+        => await OverlayInvariantsAsync(await CurrentDrafts()
+               .Where(DraftRelatesTo(name, targetNodeId))
+               .OrderBy(DraftOrdinalOf(name, targetNodeId))
                .ThenByDescending(e => e.Version.CreatedUtc)
-               .ToListAsync(ct);
+               .ToListAsync(ct), ContentReadMode.Draft, null, ct);
 
-    public Task<List<T>> FindCurrentDraftsWithoutRelationAsync(string name, CancellationToken ct = default)
-        => CurrentDrafts()
-               .Where(RelationPredicates.Lacks<T>(name))
+    public async Task<List<T>> FindCurrentDraftsWithoutRelationAsync(string name, CancellationToken ct = default)
+        => await OverlayInvariantsAsync(await CurrentDrafts()
+               .Where(DraftLacks(name))
                .OrderByDescending(e => e.Version.CreatedUtc)
-               .ToListAsync(ct);
+               .ToListAsync(ct), ContentReadMode.Draft, null, ct);
 
     public Task<ContentPage<T>> GetCurrentDraftsPageAsync(int skip, int take, CancellationToken ct = default)
         => PageAsync(CurrentDrafts(), q => q.OrderByDescending(e => e.Version.CreatedUtc).ThenBy(e => e.Version.NodeId), skip, take, ct);
 
     public Task<ContentPage<T>> FindCurrentDraftsRelatedPageAsync(string name, Guid targetNodeId, int skip, int take, CancellationToken ct = default)
         => PageAsync(
-            CurrentDrafts().Where(RelationPredicates.RelatesTo<T>(name, targetNodeId)),
-            q => q.OrderBy(RelationPredicates.OrdinalOf<T>(name, targetNodeId))
+            CurrentDrafts().Where(DraftRelatesTo(name, targetNodeId)),
+            q => q.OrderBy(DraftOrdinalOf(name, targetNodeId))
                   .ThenByDescending(e => e.Version.CreatedUtc)
                   .ThenBy(e => e.Version.NodeId),
             skip, take, ct);
 
     public Task<ContentPage<T>> FindCurrentDraftsWithoutRelationPageAsync(string name, int skip, int take, CancellationToken ct = default)
         => PageAsync(
-            CurrentDrafts().Where(RelationPredicates.Lacks<T>(name)),
+            CurrentDrafts().Where(DraftLacks(name)),
             q => q.OrderByDescending(e => e.Version.CreatedUtc).ThenBy(e => e.Version.NodeId),
             skip, take, ct);
 
@@ -218,29 +248,66 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     {
         if (targetNodeIds.Count == 0)
             return [];
-        return await CurrentDrafts()
-               .Where(RelationPredicates.RelatesToAny<T>(name, targetNodeIds))
+        return await OverlayInvariantsAsync(await CurrentDrafts()
+               .Where(DraftRelatesTo(name, targetNodeIds))
                .OrderByDescending(e => e.Version.CreatedUtc)
-               .ToListAsync(ct);
+               .ToListAsync(ct), ContentReadMode.Draft, null, ct);
     }
 
     /// <summary>Counts <paramref name="query"/>, then reads one normalized page of it in <paramref name="order"/>.</summary>
-    private static async Task<ContentPage<T>> PageAsync(
+    private async Task<ContentPage<T>> PageAsync(
         IQueryable<T> query, Func<IQueryable<T>, IOrderedQueryable<T>> order, int skip, int take, CancellationToken ct)
     {
         (skip, take) = ContentPaging.Normalize(skip, take);
         var total = await query.CountAsync(ct);
-        var items = total <= skip ? [] : await order(query).Skip(skip).Take(take).ToListAsync(ct);
+        var items = total <= skip
+            ? []
+            : await OverlayInvariantsAsync(await order(query).Skip(skip).Take(take).ToListAsync(ct),
+                ContentReadMode.Draft, null, ct);
         return new ContentPage<T>(items, total, skip, take);
     }
 
-    public Task<Dictionary<Guid, int>> CountCurrentDraftsByRelationAsync(string name, CancellationToken ct = default)
-        => CurrentDrafts()
-               .SelectMany(e => e.Version.Relations)
-               .Where(r => r.Name == name)
-               .GroupBy(r => r.TargetNodeId)
-               .Select(g => new { g.Key, Count = g.Count() })
-               .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+    public async Task<Dictionary<Guid, int>> CountCurrentDraftsByRelationAsync(string name, CancellationToken ct = default)
+    {
+        if (!UsesVariantRelationRule(name))
+            return await CurrentDrafts()
+                .SelectMany(e => e.Version.Relations)
+                .Where(r => r.Name == name)
+                .GroupBy(r => r.TargetNodeId)
+                .Select(g => new { g.Key, Count = g.Count() })
+                .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+
+        // A translation's rows the default variant owns come from the node's default current draft (a variant-only
+        // node keeps its own), the rule of HasVariantRelation; counted in memory, one row set per node.
+        var invariant = IsInvariantRelation(name);
+        var own = await CurrentDrafts()
+            .Select(e => new
+            {
+                e.Version.NodeId,
+                Rows = e.Version.Relations.Where(r => r.Name == name)
+                    .Select(r => new { r.TargetNodeId, r.Kind }).ToList()
+            })
+            .ToListAsync(ct);
+        var nodeIds = own.Select(o => o.NodeId).ToList();
+        var defaults = await _set.AsNoTracking()
+            .CurrentDrafts(ContentVariant.Default)
+            .Where(e => nodeIds.Contains(e.Version.NodeId))
+            .Select(e => new
+            {
+                e.Version.NodeId,
+                Rows = e.Version.Relations.Where(r => r.Name == name)
+                    .Select(r => new { r.TargetNodeId, r.Kind }).ToList()
+            })
+            .ToDictionaryAsync(d => d.NodeId, d => d.Rows, ct);
+
+        return own
+            .SelectMany(o => defaults.TryGetValue(o.NodeId, out var owned)
+                ? o.Rows.Where(r => !invariant && r.Kind != RelationKind.Containment)
+                        .Concat(owned.Where(r => invariant || r.Kind == RelationKind.Containment))
+                : o.Rows)
+            .GroupBy(r => r.TargetNodeId)
+            .ToDictionary(g => g.Key, g => g.Count());
+    }
 
     public Task<Dictionary<TKey, int>> CountCurrentDraftsByAsync<TKey>(
         Expression<Func<T, TKey>> keySelector, CancellationToken ct = default)
@@ -250,9 +317,136 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
                .Select(g => new { g.Key, Count = g.Count() })
                .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
-    /// <summary>The invariant-culture, live (not deleted) current draft of every node.</summary>
-    private IQueryable<T> CurrentDrafts()
-        => _set.AsNoTracking().CurrentDrafts(Variant);
+    /// <summary>The current draft of every live node in the ambient write variant.</summary>
+    private IQueryable<T> CurrentDrafts() => CurrentDrafts(Variant);
+
+    private IQueryable<T> CurrentDrafts(ContentVariant variant)
+        => _set.AsNoTracking().CurrentDrafts(variant);
+
+    /// <summary>
+    /// Whether a current-draft relation query for <paramref name="name"/> needs the variant rule: only in a
+    /// non-default write scope, and never for the zone placement (it varies per variant). Otherwise the rows read
+    /// are their own truth and the plain predicate (the previous SQL) applies.
+    /// </summary>
+    private bool UsesVariantRelationRule(string name)
+        => Variant != ContentVariant.Default && name != ZoneRelations.Zone;
+
+    /// <summary>Whether the default variant owns every row of <paramref name="name"/> (not only its containment rows).</summary>
+    private bool IsInvariantRelation(string name) => _invariants.IsInvariantRelation(typeof(T), name);
+
+    /// <summary>
+    /// Current-draft membership: the scope variant's drafts are returned, matched by
+    /// <see cref="RelationPredicates.HasVariantRelation{T}"/> in a translation scope, so a translation follows a move
+    /// made in the default language while a variant-only node and the varying (reference, owned) rows stay its own.
+    /// </summary>
+    private Expression<Func<T, bool>> DraftRelatesTo(string name, IReadOnlyCollection<Guid> targets)
+        => UsesVariantRelationRule(name)
+            ? RelationPredicates.HasVariantRelation<T>(name, targets, ContentReadMode.Draft, IsInvariantRelation(name))
+            : RelationPredicates.RelatesToAny<T>(name, targets);
+
+    private Expression<Func<T, bool>> DraftRelatesTo(string name, Guid target)
+        => UsesVariantRelationRule(name)
+            ? RelationPredicates.HasVariantRelation<T>(name, [target], ContentReadMode.Draft, IsInvariantRelation(name))
+            : RelationPredicates.RelatesTo<T>(name, target);
+
+    private Expression<Func<T, bool>> DraftLacks(string name)
+    {
+        if (!UsesVariantRelationRule(name))
+            return RelationPredicates.Lacks<T>(name);
+
+        var has = RelationPredicates.HasVariantRelation<T>(name, null, ContentReadMode.Draft, IsInvariantRelation(name));
+        return Expression.Lambda<Func<T, bool>>(Expression.Not(has.Body), has.Parameters);
+    }
+
+    private Expression<Func<T, int>> DraftOrdinalOf(string name, Guid target)
+        => UsesVariantRelationRule(name)
+            ? RelationPredicates.VariantOrdinalOf<T>(name, target, ContentReadMode.Draft, IsInvariantRelation(name))
+            : RelationPredicates.OrdinalOf<T>(name, target);
+
+    /// <summary>
+    /// Copies the default variant's invariant members and relations onto a translation, read from the default's
+    /// version in <paramref name="mode"/>. A snapshot read uses the default version the snapshot captured, else the
+    /// default's published one (a translation's history entry captures only its own versions). A variant-only node
+    /// has no default version, so its own values stand. Decided by the rows themselves, never by the request's chain:
+    /// an admin draft read selects the write scope's variant whatever chain the request resolved. Returns
+    /// <paramref name="rows"/> for chaining.
+    /// </summary>
+    private Task<List<T>> OverlayInvariantsAsync(List<T> rows, CancellationToken ct)
+        => OverlayInvariantsAsync(rows, _readContext.Mode, _readContext.Snapshot, ct);
+
+    private async Task<List<T>> OverlayInvariantsAsync(
+        List<T> rows, ContentReadMode mode, ContentReadSnapshot? snapshot, CancellationToken ct)
+    {
+        var translations = rows.Where(e => !IsDefaultVariant(e.Version)).ToList();
+        if (translations.Count == 0)
+            return rows;
+
+        var nodeIds = translations.Select(e => e.Version.NodeId).Distinct().ToList();
+        var byNode = await DefaultVersionsAsync(nodeIds, mode, snapshot, ct);
+        foreach (var row in translations)
+        {
+            if (!byNode.TryGetValue(row.Version.NodeId, out var fallback))
+                continue;
+
+            _invariants.CopyInvariants(typeof(T), fallback, row);
+            OverlayInvariantRelations(fallback.Version, row.Version);
+        }
+
+        return rows;
+    }
+
+    /// <summary>The default variant's version of each node the overlay reads (see <see cref="OverlayInvariantsAsync(List{T}, ContentReadMode, ContentReadSnapshot?, CancellationToken)"/>).</summary>
+    private async Task<Dictionary<Guid, T>> DefaultVersionsAsync(
+        List<Guid> nodeIds, ContentReadMode mode, ContentReadSnapshot? snapshot, CancellationToken ct)
+    {
+        if (mode != ContentReadMode.Snapshot || snapshot == null)
+        {
+            var query = mode == ContentReadMode.Draft
+                ? _set.AsNoTracking().CurrentDrafts(ContentVariant.Default)
+                : _set.AsNoTracking().Published(ContentVariant.Default);
+            return (await query.Where(e => nodeIds.Contains(e.Version.NodeId)).ToListAsync(ct))
+                .ToDictionary(e => e.Version.NodeId);
+        }
+
+        var captured = snapshot.VersionIds;
+        var candidates = await _set.AsNoTracking()
+            .Where(e => nodeIds.Contains(e.Version.NodeId)
+                     && e.Version.Culture == string.Empty
+                     && e.Version.Segment == string.Empty
+                     && !e.Version.Node.IsDeleted
+                     && (captured.Contains(e.VersionId) || e.Version.State == ContentVersionState.Published))
+            .ToListAsync(ct);
+        return candidates
+            .GroupBy(e => e.Version.NodeId)
+            .ToDictionary(g => g.Key, g => g.FirstOrDefault(e => captured.Contains(e.VersionId)) ?? g.First());
+    }
+
+    /// <summary>One row's overlay (null stays null).</summary>
+    private async Task<T?> OverlayInvariantsAsync(T? row, CancellationToken ct)
+        => await OverlayInvariantsAsync(row, _readContext.Mode, _readContext.Snapshot, ct);
+
+    private async Task<T?> OverlayInvariantsAsync(
+        T? row, ContentReadMode mode, ContentReadSnapshot? snapshot, CancellationToken ct)
+        => row == null ? null : (await OverlayInvariantsAsync([row], mode, snapshot, ct))[0];
+
+    private static bool IsDefaultVariant(ContentVersion version)
+        => version.Culture.Length == 0 && version.Segment.Length == 0;
+
+    /// <summary>
+    /// Replaces a translation's invariant relation rows with the default version's, so a move (or a page layout
+    /// change) made in the default language is what every variant reads: every containment except the zone
+    /// placement (<see cref="ZoneRelations.Zone"/>, which varies per variant), plus the type's registered
+    /// <see cref="InvariantRelation"/>s.
+    /// </summary>
+    private void OverlayInvariantRelations(ContentVersion defaultVersion, ContentVersion variantVersion)
+    {
+        variantVersion.Relations.RemoveAll(IsInvariantRelation);
+        variantVersion.Relations.AddRange(defaultVersion.Relations.Where(IsInvariantRelation));
+    }
+
+    private bool IsInvariantRelation(ContentRelation relation)
+        => (relation.Kind == RelationKind.Containment && relation.Name != ZoneRelations.Zone)
+        || IsInvariantRelation(relation.Name);
 
     public Task<HashSet<Guid>> GetPublishedNodeIdsAsync(CancellationToken ct = default)
         => _set.AsNoTracking()

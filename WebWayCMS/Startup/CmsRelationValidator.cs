@@ -7,6 +7,7 @@ using Serilog;
 
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Startup;
@@ -30,6 +31,9 @@ internal static class CmsRelationValidator
                 scope.ServiceProvider.GetRequiredService<IAdminHandlerRegistry>(),
                 scope.ServiceProvider.GetRequiredService<IContentTypeRegistry>());
             scope.ServiceProvider.GetRequiredService<ContentRelationRegistry>().Validate();
+            InvariantDeclarationValidator.Validate(
+                scope.ServiceProvider.GetRequiredService<IAdminHandlerRegistry>(),
+                scope.ServiceProvider.GetRequiredService<InvariantFieldMap>());
         }
         catch (Exception ex)
         {

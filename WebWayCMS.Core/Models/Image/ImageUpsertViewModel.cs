@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
 using WebWayCMS.Attributes;
+using WebWayCMS.Data.Attributes;
 
 namespace WebWayCMS.Models.Image;
 
@@ -13,6 +14,7 @@ namespace WebWayCMS.Models.Image;
 public sealed class ImageUpsertViewModel : BaseContentViewModel
 {
     [Required]
+    [Invariant]
     [FormProperty(Label = "Image", IsRequired = true, Order = 3, FormComponent = "ImagePicker",
         HelpText = "Upload a PNG, JPEG, GIF, or WebP file.")]
     public string BlobHash { get; set; } = string.Empty;

@@ -393,6 +393,29 @@ public class VariantContentStoreTests
             Arg.Is<ContentChange>(c => c.Kind == ContentChangeKind.Restored && c.Variant == Fr), Arg.Any<CancellationToken>());
     }
 
+
+    [Test]
+    public async Task DeleteAsync_DeletingANode_DeletesEveryVariant()
+    {
+        var nodeId = await CreateDefaultPublishedAsync();
+
+        await using (var ctx = NewContext())
+        {
+            var scope = new ContentVariantScope();
+            var store = TestStore.Create<ContentBlockDTO>(ctx, "contentblocks", variantScope: scope);
+            await store.CreateVariantAsync(nodeId, Fr);
+
+            Assert.That(await store.DeleteAsync(nodeId, softDelete: false), Is.True);
+        }
+
+        using var check = NewContext();
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await check.Set<ContentVersion>().AsNoTracking().AnyAsync(v => v.NodeId == nodeId), Is.False);
+            Assert.That(await check.Set<ContentBlockDTO>().AsNoTracking().AnyAsync(b => b.Version.NodeId == nodeId), Is.False);
+        });
+    }
+
     private sealed class RecordingGate(bool allow) : IContentLifecycle
     {
         public ContentOperation? LastOperation { get; private set; }

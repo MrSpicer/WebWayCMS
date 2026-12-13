@@ -87,6 +87,16 @@ internal static class CmsRenderingRegistration
         services.TryAddScoped<IContentVariantResolver, DefaultContentVariantResolver>();
         // The write variant every store stamps: opened by the admin variant switcher / MCP / seeder, else default.
         services.TryAddScoped<IContentVariantScope, ContentVariantScope>();
+        // Which DTO members the default variant owns, read by the store's overlay and the admin save guard.
+        // Built from the registered content types, so a rendering-only host overlays translations too.
+        // A page's layout is an invariant configuration relation (PageConfiguration.PageLayoutNodeId), overlaid from
+        // the default page when a translation renders; a host adds its own InvariantRelation singletons the same way.
+        foreach (var relation in InvariantConfigRelations.Of(typeof(PageDTO), typeof(PageConfiguration)))
+            services.AddSingleton(relation);
+        services.TryAddSingleton<InvariantFieldMap>(sp =>
+            InvariantFieldMap.FromRegistry(
+                sp.GetRequiredService<IContentTypeRegistry>(),
+                sp.GetServices<InvariantRelation>()));
 
         // The content lifecycle gate (both modes: the registration sync and zone creation write on either host):
         // guards before every content action, handlers after it committed. It is also every store's recorder.
@@ -161,7 +171,8 @@ internal static class CmsRenderingRegistration
             sp.GetRequiredService<IContentReadCache>(),
             sp.GetRequiredService<IContentChangeRecorder>(),
             sp.GetRequiredService<IContentVariantScope>(),
-            sp.GetRequiredService<IContentLifecycle>()));
+            sp.GetRequiredService<IContentLifecycle>(),
+            sp.GetRequiredService<InvariantFieldMap>()));
     }
 
     private static void AddRoutingServices(IServiceCollection services)

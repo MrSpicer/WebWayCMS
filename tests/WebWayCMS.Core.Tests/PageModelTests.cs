@@ -5,9 +5,11 @@ using NSubstitute;
 
 using NUnit.Framework;
 
+using WebWayCMS.Controllers;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Interfaces;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.ContentZone;
@@ -1970,6 +1972,85 @@ public class PageModelTests
         await _store.DidNotReceive().PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _contentZoneService.DidNotReceive().PublishPageZonesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         _changeSetScope.Received(1).Begin(ChangeSetKind.Publish, pageNodeId, null);
+    }
+
+
+    private const string PageLayoutRelation = "config.PageLayoutNodeId";
+
+    private PageModel ModelInVariant(ContentVariantScope scope, IPageControllerRegistry? registry = null)
+        => new(_store, _mapper, registry ?? _registry, _viewDiscovery, _routeRegistration, _cmsRouteService, _contentZoneService,
+            _pageHistory, _routeStore, _transaction, _routeRegistry,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
+                variantScope: scope),
+            scope);
+
+    private static IPageControllerRegistry ConfigRegistry()
+    {
+        var registry = Substitute.For<IPageControllerRegistry>();
+        registry.GetByNameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new PageControllerInfo { ConfigurationType = typeof(GenericPageConfiguration) });
+        return registry;
+    }
+
+    private static PageDTO PageWithLayout(Guid nodeId, Guid layoutId)
+    {
+        var page = Page(nodeId: nodeId);
+        page.Version.SetRelation(PageLayoutRelation, layoutId, RelationKind.Reference);
+        return page;
+    }
+
+    [Test]
+    public async Task GetUpsertViewModelAsync_InANonDefaultVariant_ReadsTheDefaultPageLayout()
+    {
+        var nodeId = Guid.NewGuid();
+        var frLayout = Guid.NewGuid();
+        var defaultLayout = Guid.NewGuid();
+        var scope = new ContentVariantScope();
+        var frPage = PageWithLayout(nodeId, frLayout);
+        var defaultPage = PageWithLayout(nodeId, defaultLayout);
+        _store.GetCurrentDraftAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current == ContentVariant.Default ? defaultPage : frPage);
+
+        PageUpsertViewModel? vm;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+            vm = (PageUpsertViewModel?)await ModelInVariant(scope, ConfigRegistry()).GetUpsertViewModelAsync(nodeId, Query());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm!.ConfigurationJson, Does.Contain(defaultLayout.ToString()));
+            Assert.That(vm.ConfigurationJson, Does.Not.Contain(frLayout.ToString()));
+        });
+    }
+
+    [Test]
+    public async Task SavePageUpsertAsync_InANonDefaultVariant_KeepsTheDefaultPageLayout()
+    {
+        var nodeId = Guid.NewGuid();
+        var incomingLayout = Guid.NewGuid();
+        var defaultLayout = Guid.NewGuid();
+        var scope = new ContentVariantScope();
+        var defaultPage = PageWithLayout(nodeId, defaultLayout);
+        _store.GetCurrentDraftAsync(nodeId, Arg.Any<CancellationToken>()).Returns(defaultPage);
+        _cmsRouteService.IsPatternAvailableAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(true);
+        PageDTO? saved = null;
+        _store.SaveDraftAsync(Arg.Do<PageDTO>(d => saved = d), Arg.Any<int?>(), Arg.Any<CancellationToken>())
+            .Returns(new ContentWriteResult(true, NodeId: nodeId));
+
+        var model = ModelInVariant(scope, ConfigRegistry());
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            var result = await model.SavePageUpsertAsync(new PageUpsertViewModel
+            {
+                NodeId = nodeId,
+                Title = "T",
+                Slug = "t",
+                ControllerName = "GenericPage",
+                ConfigurationJson = $"{{\"PageLayoutNodeId\":\"{incomingLayout}\"}}"
+            });
+            Assert.That(result.Success, Is.True);
+        }
+
+        Assert.That(saved!.Version.TargetOf(PageLayoutRelation), Is.EqualTo(defaultLayout));
     }
 
     [Test]

@@ -2,12 +2,13 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
 
 /// <summary>
 /// Hides content whose containment parent is not visible in the read context: a child is visible only
-/// while every node up its containment chain has a version at that context. Scoped (one per request), so
+/// while every node up its containment chain has a published version in a variant of the read chain. Scoped (one per request), so
 /// each node's answer is looked up once per request and shared by every <see cref="ContentStore{T}"/>.
 /// </summary>
 /// <remarks>
@@ -67,11 +68,7 @@ public sealed class ContainmentVisibility
         while (pending.Count > 0)
         {
             var batch = pending.Where(n => !IsGoverned(n)).ToList();
-            var versions = batch.Count == 0
-                ? []
-                : await AtReadContext(_context.Set<ContentVersion>().AsNoTracking())
-                      .Where(v => batch.Contains(v.NodeId))
-                      .ToListAsync(ct);
+            var versions = batch.Count == 0 ? [] : await PublishedInChainAsync(batch, ct);
 
             foreach (var node in pending)
             {
@@ -81,8 +78,7 @@ public sealed class ContainmentVisibility
                     parentsOf[node] = [];
                     continue;
                 }
-                var version = versions.FirstOrDefault(v => v.NodeId == node);
-                parentsOf[node] = version == null ? null : Parents(version).ToList();
+                parentsOf[node] = ParentsOf(versions.Where(v => v.NodeId == node).ToList());
             }
 
             pending = parentsOf.Values
@@ -113,13 +109,42 @@ public sealed class ContainmentVisibility
     }
 
     /// <summary>
-    /// The version-level form of <see cref="ContentQueryExtensions.AtReadContext{T}"/> (non-governed nodes).
-    /// Containment is invariant, so the chain is always checked at the default variant (a node parented only in the
-    /// default variant still makes its variant children visible).
+    /// The published versions of <paramref name="nodeIds"/> in any variant of the read chain (always including the
+    /// default variant). A node is readable in this context when it has one: a translation that is live while its
+    /// default version is not, or a node that exists only in a translation, still makes its children visible.
     /// </summary>
-    private IQueryable<ContentVersion> AtReadContext(IQueryable<ContentVersion> q)
-        => q.Where(v => v.Culture == string.Empty
-                     && v.Segment == string.Empty
+    private async Task<List<ContentVersion>> PublishedInChainAsync(List<Guid> nodeIds, CancellationToken ct)
+    {
+        var entries = _readContext.Variants.Entries;
+        var cultures = entries.Select(e => e.Culture).Distinct().ToList();
+        var segments = entries.Select(e => e.Segment).Distinct().ToList();
+        var versions = await _context.Set<ContentVersion>().AsNoTracking()
+            .Where(v => nodeIds.Contains(v.NodeId)
                      && !v.Node.IsDeleted
-                     && v.State == ContentVersionState.Published);
+                     && v.State == ContentVersionState.Published
+                     && cultures.Contains(v.Culture)
+                     && segments.Contains(v.Segment))
+            .ToListAsync(ct);
+        return versions.Where(v => entries.Contains(new ContentVariant(v.Culture, v.Segment))).ToList();
+    }
+
+    /// <summary>
+    /// A node's containment parents from its readable versions, or null when it has none (not visible). Containment
+    /// is invariant, so the default version's rows win when the default is live; the zone placement varies per
+    /// variant, so it comes from the best-ranked version (the one the read selects), as does everything for a node
+    /// with no live default version.
+    /// </summary>
+    private List<Guid>? ParentsOf(List<ContentVersion> versions)
+    {
+        if (versions.Count == 0)
+            return null;
+
+        var entries = _readContext.Variants.Entries.ToList();
+        var selected = versions.OrderBy(v => entries.IndexOf(new ContentVariant(v.Culture, v.Segment))).First();
+        var invariantSource = versions.FirstOrDefault(v => v.Culture.Length == 0 && v.Segment.Length == 0) ?? selected;
+        return selected.Relations.Where(r => r.Kind == RelationKind.Containment && r.Name == ZoneRelations.Zone)
+            .Concat(invariantSource.Relations.Where(r => r.Kind == RelationKind.Containment && r.Name != ZoneRelations.Zone))
+            .Select(r => r.TargetNodeId)
+            .ToList();
+    }
 }
