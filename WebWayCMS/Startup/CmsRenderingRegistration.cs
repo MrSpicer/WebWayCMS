@@ -19,6 +19,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
 using WebWayCMS.Mapping;
@@ -82,6 +83,10 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IContentReadContext, PublishedContentReadContext>();
         services.AddScoped<IContentUserContext, HttpContentUserContext>();
         services.AddScoped<IChangeSetScope, ChangeSetScope>();
+        // The variant chain every read falls back through. TryAdd so a paid module's resolver (segments, A/B) wins.
+        services.TryAddScoped<IContentVariantResolver, DefaultContentVariantResolver>();
+        // The write variant every store stamps: opened by the admin variant switcher / MCP / seeder, else default.
+        services.TryAddScoped<IContentVariantScope, ContentVariantScope>();
 
         // The content lifecycle gate (both modes: the registration sync and zone creation write on either host):
         // guards before every content action, handlers after it committed. It is also every store's recorder.
@@ -154,7 +159,9 @@ internal static class CmsRenderingRegistration
             contentTypeKey,
             sp.GetRequiredService<ContainmentVisibility>(),
             sp.GetRequiredService<IContentReadCache>(),
-            sp.GetRequiredService<IContentChangeRecorder>()));
+            sp.GetRequiredService<IContentChangeRecorder>(),
+            sp.GetRequiredService<IContentVariantScope>(),
+            sp.GetRequiredService<IContentLifecycle>()));
     }
 
     private static void AddRoutingServices(IServiceCollection services)

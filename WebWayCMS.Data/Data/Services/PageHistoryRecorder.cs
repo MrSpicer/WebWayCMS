@@ -50,9 +50,12 @@ public sealed class PageHistoryRecorder : IPageHistoryRecorder
         // A draft entry repeats nothing already recorded (a save that changed nothing, an unpublish); a
         // published entry repeats only the last publish, since a publish of the same drafts still records
         // that they went live.
+        var culture = page.Version.Culture;
+        var segment = page.Version.Segment;
         var latest = await _context.Set<PageSetSnapshot>()
             .AsNoTracking()
-            .Where(s => s.PageNodeId == pageNodeId && (kind == PageSetSnapshotKind.Draft || s.Kind == kind))
+            .Where(s => s.PageNodeId == pageNodeId && s.Culture == culture && s.Segment == segment
+                     && (kind == PageSetSnapshotKind.Draft || s.Kind == kind))
             .OrderByDescending(s => s.CreatedUtc)
             .ThenByDescending(s => s.Id)
             .Select(s => s.StateHash)
@@ -65,6 +68,8 @@ public sealed class PageHistoryRecorder : IPageHistoryRecorder
             Id = Guid.NewGuid(),
             PageNodeId = pageNodeId,
             PageVersionId = page.VersionId,
+            Culture = culture,
+            Segment = segment,
             Kind = kind,
             Note = TruncateNote(note),
             StateHash = hash,

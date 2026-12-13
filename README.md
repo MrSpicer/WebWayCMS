@@ -119,7 +119,7 @@ consume the whole thing as a NuGet package.
 | **Output caching** | Yes — output cache + published-content read cache, invalidated across hosts | Yes | Yes | Yes | Yes |
 | **Scheduled publishing** | Yes — publish/unpublish dates on every content type | Yes | Yes | Yes | Yes |
 | **User role-based permissions** | Partial — write/publish roles per content type (Admin, Editor); granular permissions coming soon* | Yes | Yes | Yes | Yes |
-| **Multi-site / multi-tenant** | Partial — content and routes belong to a site; one default site served today | Yes | Yes | Yes | Yes |
+| **Multi-site / multi-tenant** | Coming later* (content and routes already belong to a site; one default site served today; see [docs/plans/multi-tenancy.md](docs/plans/multi-tenancy.md)) | Yes | Yes | Yes | Yes |
 | **Content approval/workflow engine** | Coming later* (lifecycle guards and events exist as the hook) | Yes, configurable | Yes, configurable | Yes, configurable | Yes, configurable |
 | **Localization / multilingual content** | Coming later* | Yes | Yes | Yes | Yes |
 | **Personalization / A-B testing** | Coming later* | Yes, first-class | Yes, first-class | Limited, via marketplace packages | Yes, first-class |

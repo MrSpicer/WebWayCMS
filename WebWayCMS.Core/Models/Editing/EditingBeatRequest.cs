@@ -20,6 +20,12 @@ public sealed record EditingBeatRequest
     [JsonConverter(typeof(JsonStringEnumConverter<EditorScreen>))]
     public EditorScreen Screen { get; init; }
 
+    /// <summary>The variant (culture) the screen edits; "" is the default culture.</summary>
+    public string Culture { get; init; } = string.Empty;
+
+    /// <summary>The variant (segment) the screen edits; "" is the default segment.</summary>
+    public string Segment { get; init; } = string.Empty;
+
     /// <summary>The last change feed id the screen has seen.</summary>
     public long Cursor { get; init; }
 

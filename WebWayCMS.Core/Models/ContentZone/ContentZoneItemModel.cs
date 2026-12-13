@@ -5,6 +5,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Models.Shared;
@@ -24,17 +25,22 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
 {
     private readonly ContentZoneModel _model;
     private readonly IServiceProvider? _services;
+    private readonly IContentVariantScope _variantScope;
 
     /// <param name="model">The zone model every write goes through.</param>
     /// <param name="services">
     /// Resolves the content type and relation registries an inherit binding is checked against, lazily: the
     /// relation registry is built from every admin handler, this one included.
     /// </param>
-    public ContentZoneItemModel(ContentZoneModel model, IServiceProvider? services = null)
+    public ContentZoneItemModel(ContentZoneModel model, IServiceProvider? services = null, IContentVariantScope? variantScope = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _services = services;
+        _variantScope = variantScope ?? new ContentVariantScope();
     }
+
+    /// <summary>The variant whose versions the history shows (the write variant), else default.</summary>
+    private ContentVariant Variant => _variantScope.Current;
 
     /// <summary>
     /// <see cref="ContentZoneModel.NormalizeInheritBindingsAsync"/> against the registries; a refused binding is a
@@ -377,14 +383,14 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
     /// </summary>
     public async Task<VersionHistoryViewModel?> GetVersionHistoryViewModelAsync(Guid nodeId, CancellationToken ct = default)
     {
-        var versions = await _model.GetAllItemVersionsAsync(nodeId, ct);
+        var versions = (await _model.GetAllItemVersionsAsync(nodeId, ct)).Where(InVariant).ToList();
         if (!versions.Any()) return null;
 
         var title = ItemTitle(versions.First());
         var rows = VersionRows(versions, $"{title} (this container)");
         foreach (var descendantId in await _model.GetDescendantItemNodeIdsAsync(nodeId, ct))
         {
-            var nested = await _model.GetAllItemVersionsAsync(descendantId, ct);
+            var nested = (await _model.GetAllItemVersionsAsync(descendantId, ct)).Where(InVariant).ToList();
             if (nested.Count > 0)
                 rows.AddRange(VersionRows(nested, ItemTitle(nested.First())));
         }
@@ -404,6 +410,9 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
                 : rows
         };
     }
+
+    private bool InVariant(ContentZoneItemDTO item)
+        => $"{item.Version.Culture}:{item.Version.Segment}" == Variant.Key;
 
     /// <summary>One widget's history rows; latest and current version are per widget.</summary>
     private static List<VersionItemViewModel> VersionRows(List<ContentZoneItemDTO> versions, string widgetLabel)

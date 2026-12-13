@@ -17,6 +17,12 @@ public record PageSetSnapshot
     /// <summary>The page version the entry captured.</summary>
     public Guid PageVersionId { get; set; }
 
+    /// <summary>The variant (culture) the page set belongs to; "" is the default culture.</summary>
+    public string Culture { get; set; } = string.Empty;
+
+    /// <summary>The variant (segment) the page set belongs to; "" is the default segment.</summary>
+    public string Segment { get; set; } = string.Empty;
+
     public PageSetSnapshotKind Kind { get; set; }
 
     /// <summary>What the change was, e.g. "Added ContentBlock to Main" or "Published".</summary>

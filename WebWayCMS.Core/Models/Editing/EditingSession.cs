@@ -9,4 +9,6 @@ public sealed record EditingSession(
     Guid? RootNodeId,
     string Screen,
     DateTime StartedUtc,
-    DateTime LastSeenUtc);
+    DateTime LastSeenUtc,
+    string Culture = "",
+    string Segment = "");

@@ -21,4 +21,5 @@ public sealed record EditingChangeEntry(
     Guid NodeId,
     bool IsScreenItem,
     DateTime OccurredUtc,
-    bool MakesStale);
+    bool MakesStale,
+    string Variant = "");

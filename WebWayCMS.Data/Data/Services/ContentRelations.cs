@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
 
@@ -12,6 +13,7 @@ public sealed class ContentRelations : IContentRelations
     private readonly CmsDbContext _context;
     private readonly IContentReadContext? _readContext;
     private readonly IContentReadCache? _readCache;
+    private readonly IContentVariantScope _variantScope;
 
     /// <param name="context">The CMS database.</param>
     /// <param name="readContext">
@@ -19,12 +21,20 @@ public sealed class ContentRelations : IContentRelations
     /// queries and ignore it. Registered in both deployment modes.
     /// </param>
     /// <param name="readCache">Caches published-mode target reads; null when caching is disabled.</param>
-    public ContentRelations(CmsDbContext context, IContentReadContext? readContext = null, IContentReadCache? readCache = null)
+    public ContentRelations(
+        CmsDbContext context,
+        IContentReadContext? readContext = null,
+        IContentReadCache? readCache = null,
+        IContentVariantScope? variantScope = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _readContext = readContext;
         _readCache = readCache;
+        _variantScope = variantScope ?? new ContentVariantScope();
     }
+
+    /// <summary>The variant current-draft relation reads use (the write variant), else the default variant.</summary>
+    private ContentVariant Variant => _variantScope.Current;
 
     public async Task<IReadOnlyList<RelationReferrer>> GetLiveReferrersAsync(
         Guid targetNodeId, RelationKind? kind = null, CancellationToken ct = default)
@@ -72,7 +82,7 @@ public sealed class ContentRelations : IContentRelations
         => await _context.Set<ContentVersion>()
             .AsNoTracking()
             .IgnoreAutoIncludes()
-            .CurrentDrafts()
+            .CurrentDrafts(Variant)
             .Where(v => v.NodeId == sourceNodeId)
             .SelectMany(v => v.Relations.Where(r => r.Name == name))
             .OrderBy(r => r.Ordinal)
@@ -83,7 +93,7 @@ public sealed class ContentRelations : IContentRelations
         => await _context.Set<ContentVersion>()
             .AsNoTracking()
             .IgnoreAutoIncludes()
-            .CurrentDrafts()
+            .CurrentDrafts(Variant)
             .Where(v => v.NodeId == sourceNodeId)
             .SelectMany(v => v.Relations.Where(r => r.Name == name))
             .OrderBy(r => r.Ordinal)
@@ -101,7 +111,7 @@ public sealed class ContentRelations : IContentRelations
         // open (it may see uncommitted writes, and must see its own).
         if (ctx.Mode == ContentReadMode.Published && _readCache != null && !_context.HasOpenTransaction)
             return await _readCache.GetOrCreateAsync(
-                $"relations:{sourceNodeId}:{relationName}:{ctx.Culture}:{ctx.Segment}",
+                $"relations:{sourceNodeId}:{relationName}:{ctx.Variants.Key}",
                 async token => await LoadTargetsAsync(ctx, sourceNodeId, relationName, token),
                 ct);
 
@@ -126,13 +136,28 @@ public sealed class ContentRelations : IContentRelations
         if (ids.Count == 0)
             return new Dictionary<Guid, RelationNode>();
 
-        return await _context.Set<ContentVersion>()
+        // Structure is invariant: a node exists when it has a current draft in any variant. A containment target
+        // (an article's list, a page's parent) is usually only in the default variant, so reading just the edited
+        // variant would call it missing and refuse the save. Prefer the edited variant's title, then the default's.
+        var rows = await _context.Set<ContentVersion>()
             .AsNoTracking()
             .IgnoreAutoIncludes()
-            .CurrentDrafts()
-            .Where(v => ids.Contains(v.NodeId))
-            .Select(v => new RelationNode(v.NodeId, v.Node.ContentTypeKey, v.Title))
-            .ToDictionaryAsync(n => n.NodeId, ct);
+            .Where(v => ids.Contains(v.NodeId) && v.IsCurrentDraft && !v.Node.IsDeleted)
+            .Select(v => new { v.NodeId, v.Node.ContentTypeKey, v.Title, v.Culture, v.Segment })
+            .ToListAsync(ct);
+
+        var variant = Variant;
+        return rows
+            .GroupBy(r => r.NodeId)
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                {
+                    var best = g.FirstOrDefault(r => r.Culture == variant.Culture && r.Segment == variant.Segment)
+                               ?? g.FirstOrDefault(r => r.Culture.Length == 0 && r.Segment.Length == 0)
+                               ?? g.First();
+                    return new RelationNode(best.NodeId, best.ContentTypeKey, best.Title);
+                });
     }
 
     /// <summary>Every variant's current draft and published version of a node that is not deleted.</summary>

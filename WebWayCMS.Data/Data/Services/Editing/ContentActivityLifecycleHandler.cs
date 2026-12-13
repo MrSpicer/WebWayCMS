@@ -44,6 +44,8 @@ public sealed class ContentActivityLifecycleHandler : IContentLifecycleHandler
                 NodeId = change.NodeId,
                 RootNodeId = root,
                 ContentTypeKey = change.ContentTypeKey,
+                Culture = change.Variant.Culture,
+                Segment = change.Variant.Segment,
                 Action = request.Action,
                 Kind = change.Kind,
                 UserId = userId.ToString(),

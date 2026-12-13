@@ -11,7 +11,7 @@ public sealed class ContentVersionEntityConfiguration : IEntityTypeConfiguration
     {
         entity.HasKey(v => v.Id);
         entity.HasOne(v => v.Node)
-              .WithMany()
+              .WithMany(n => n.Versions)
               .HasForeignKey(v => v.NodeId)
               .OnDelete(DeleteBehavior.Cascade);
         entity.Navigation(v => v.Node).AutoInclude();

@@ -38,5 +38,11 @@ public enum ContentLifecycleAction
     Revert = 8,
 
     /// <summary>Return a page or page layout and its zone items to what is live.</summary>
-    Discard = 9
+    Discard = 9,
+
+    /// <summary>Start a non-default variant from the default (a translation, a segment copy).</summary>
+    CreateVariant = 10,
+
+    /// <summary>Delete a non-default variant and its versions.</summary>
+    DeleteVariant = 11
 }

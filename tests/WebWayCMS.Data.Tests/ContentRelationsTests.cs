@@ -3,6 +3,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -122,6 +123,39 @@ public class ContentRelationsTests
             Assert.That(nodes.Keys, Is.EqualTo(new[] { live }));
             Assert.That(nodes[live], Is.EqualTo(new RelationNode(live, "articles", "live")));
             Assert.That(none, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task GetNodes_ResolvesAcrossVariants_PreferringTheEditedThenTheDefault()
+    {
+        var en = await ArticleAsync("en", publish: true);
+
+        var fr = new ContentVariant("fr", string.Empty);
+        var scope = new ContentVariantScope();
+        Guid frOnly;
+        using (scope.Use(fr))
+        {
+            await using var ctx = NewContext();
+            var store = TestStore.Create<ArticleDTO>(ctx, "articles", variantScope: scope);
+            var dto = new ArticleDTO { Version = new ContentVersion { Title = "fr", Node = new ContentNode() } };
+            await store.SaveDraftAsync(dto, null);
+            frOnly = dto.Version.Node.Id;
+        }
+
+        IReadOnlyDictionary<Guid, RelationNode> frFound;
+        using (scope.Use(fr))
+            frFound = await new ContentRelations(NewContext(), variantScope: scope).GetNodesAsync([en, frOnly]);
+
+        IReadOnlyDictionary<Guid, RelationNode> deFound;
+        using (scope.Use(new ContentVariant("de", string.Empty)))
+            deFound = await new ContentRelations(NewContext(), variantScope: scope).GetNodesAsync([frOnly]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(frFound[en].Title, Is.EqualTo("en"), "a default-only containment target is still found");
+            Assert.That(frFound[frOnly].Title, Is.EqualTo("fr"), "the edited variant's title wins");
+            Assert.That(deFound[frOnly].Title, Is.EqualTo("fr"), "a variant-only node is found from any variant");
         });
     }
 }

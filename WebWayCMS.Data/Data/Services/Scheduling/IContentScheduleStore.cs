@@ -1,3 +1,5 @@
+using WebWayCMS.Data.Services.Variants;
+
 namespace WebWayCMS.Data.Services.Scheduling;
 
 /// <summary>Reads the schedules (see <see cref="ContentScheduleQueries"/> for the rule) of the current site's content.</summary>
@@ -16,6 +18,10 @@ public interface IContentScheduleStore
     /// </summary>
     Task<Guid?> FindSchedulerUserIdAsync(ScheduledAction action, CancellationToken ct = default);
 
-    /// <summary>Every item with a schedule still ahead of <paramref name="nowUtc"/>, by node id.</summary>
-    Task<IReadOnlyDictionary<Guid, ContentSchedule>> GetPendingAsync(DateTime nowUtc, CancellationToken ct = default);
+    /// <summary>
+    /// Every item in <paramref name="variant"/> with a schedule still ahead of <paramref name="nowUtc"/>, by node id.
+    /// Keyed by variant too, so a schedule in one variant never overwrites another's badge.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, ContentSchedule>> GetPendingAsync(
+        DateTime nowUtc, ContentVariant variant, CancellationToken ct = default);
 }

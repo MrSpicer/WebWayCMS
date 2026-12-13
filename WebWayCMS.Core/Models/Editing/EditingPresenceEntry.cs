@@ -5,4 +5,4 @@ namespace WebWayCMS.Models.Editing;
 /// <param name="Screen">The kind of screen (<c>Form</c>, <c>PageZones</c>, <c>LayoutZones</c>, <c>Zone</c>).</param>
 /// <param name="IsSelf">True for the caller's own other tabs.</param>
 /// <param name="SinceUtc">When they opened it.</param>
-public sealed record EditingPresenceEntry(string Name, string Screen, bool IsSelf, DateTime SinceUtc);
+public sealed record EditingPresenceEntry(string Name, string Screen, bool IsSelf, DateTime SinceUtc, string Variant = "");

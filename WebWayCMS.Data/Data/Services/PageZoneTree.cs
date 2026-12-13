@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
 
@@ -16,17 +17,26 @@ namespace WebWayCMS.Data.Services;
 public sealed class PageZoneTree
 {
     private readonly CmsDbContext _context;
+    private readonly IContentVariantScope _variantScope;
 
-    public PageZoneTree(CmsDbContext context)
+    /// <param name="variantScope">
+    /// The write/read variant for item placement (the admin's culture/segment); null (unit tests) is the default
+    /// variant. Zone ownership and the root rows stay the default variant (they are invariant).
+    /// </param>
+    public PageZoneTree(CmsDbContext context, IContentVariantScope? variantScope = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _variantScope = variantScope ?? new ContentVariantScope();
     }
 
-    /// <summary>Items whose current draft is in the default variant (not deleted).</summary>
+    /// <summary>The variant item placement (zone, ordinal, active state) is read in.</summary>
+    public ContentVariant Variant => _variantScope.Current;
+
+    /// <summary>Items whose current draft is in the current variant (not deleted).</summary>
     public IQueryable<ContentZoneItemDTO> CurrentDraftItems()
         => _context.Set<ContentZoneItemDTO>()
             .AsNoTracking()
-            .CurrentDrafts();
+            .CurrentDrafts(Variant);
 
     /// <summary>
     /// Every zone's owner, from the current draft of its <see cref="ZoneRelations.Owner"/> relation (ownership
@@ -35,7 +45,7 @@ public sealed class PageZoneTree
     /// page layout, <see cref="OwnedZone.ParentPageNodeId"/>): an owner node that is gone keeps its zone root-owned.
     /// </summary>
     public IQueryable<OwnedZone> ZoneOwners()
-        => from v in _context.Set<ContentVersion>().AsNoTracking().CurrentDrafts()
+        => from v in _context.Set<ContentVersion>().AsNoTracking().CurrentDrafts(ContentVariant.Default)
            from r in v.Relations
            where r.Name == ZoneRelations.Owner
            join n in _context.Set<ContentNode>() on r.TargetNodeId equals n.Id into owners
@@ -50,37 +60,43 @@ public sealed class PageZoneTree
            };
 
     /// <summary>Page rows in the default variant (not deleted): each page's versions, drafts and published alike.</summary>
-    public IQueryable<PageDTO> Pages()
+    public IQueryable<PageDTO> Pages() => Pages(ContentVariant.Default);
+
+    /// <summary>Page rows in one variant (not deleted).</summary>
+    public IQueryable<PageDTO> Pages(ContentVariant variant)
         => _context.Set<PageDTO>()
             .AsNoTracking()
-            .DefaultVariant()
+            .InVariant(variant)
             .Where(p => !p.Version.Node.IsDeleted);
 
-    /// <summary>Page layout rows in the default variant (not deleted): each layout's versions, drafts and published alike.</summary>
-    public IQueryable<PageLayoutDTO> PageLayouts()
+    /// <summary>Page layout rows in the default variant (not deleted).</summary>
+    public IQueryable<PageLayoutDTO> PageLayouts() => PageLayouts(ContentVariant.Default);
+
+    /// <summary>Page layout rows in one variant (not deleted).</summary>
+    public IQueryable<PageLayoutDTO> PageLayouts(ContentVariant variant)
         => _context.Set<PageLayoutDTO>()
             .AsNoTracking()
-            .DefaultVariant()
+            .InVariant(variant)
             .Where(p => !p.Version.Node.IsDeleted);
 
-    /// <summary>The current draft of root <paramref name="rootNodeId"/> (a page or a page layout), or null.</summary>
+    /// <summary>The current draft of root <paramref name="rootNodeId"/> (a page or a page layout) in the current variant, or null.</summary>
     public async Task<IVersionedContent?> GetRootCurrentDraftAsync(Guid rootNodeId, CancellationToken ct = default)
-        => await Pages().FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.IsCurrentDraft, ct) as IVersionedContent
-           ?? await PageLayouts().FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.IsCurrentDraft, ct);
+        => await Pages(Variant).FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.IsCurrentDraft, ct) as IVersionedContent
+           ?? await PageLayouts(Variant).FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.IsCurrentDraft, ct);
 
-    /// <summary>The published version of root <paramref name="rootNodeId"/> (a page or a page layout), or null.</summary>
+    /// <summary>The published version of root <paramref name="rootNodeId"/> in the current variant, or null.</summary>
     public async Task<IVersionedContent?> GetRootPublishedAsync(Guid rootNodeId, CancellationToken ct = default)
-        => await Pages().FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.State == ContentVersionState.Published, ct) as IVersionedContent
-           ?? await PageLayouts().FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.State == ContentVersionState.Published, ct);
+        => await Pages(Variant).FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.State == ContentVersionState.Published, ct) as IVersionedContent
+           ?? await PageLayouts(Variant).FirstOrDefaultAsync(p => p.Version.NodeId == rootNodeId && p.Version.State == ContentVersionState.Published, ct);
 
-    /// <summary>The current drafts and published versions of the roots (pages and page layouts) among <paramref name="rootNodeIds"/>.</summary>
+    /// <summary>The current drafts and published versions of the roots (pages and page layouts) among <paramref name="rootNodeIds"/>, in the current variant.</summary>
     public async Task<List<IVersionedContent>> GetRootDraftsAndPublishedAsync(IReadOnlyCollection<Guid> rootNodeIds, CancellationToken ct = default)
     {
-        var pages = await Pages()
+        var pages = await Pages(Variant)
             .Where(p => rootNodeIds.Contains(p.Version.NodeId)
                      && (p.Version.IsCurrentDraft || p.Version.State == ContentVersionState.Published))
             .ToListAsync(ct);
-        var layouts = await PageLayouts()
+        var layouts = await PageLayouts(Variant)
             .Where(p => rootNodeIds.Contains(p.Version.NodeId)
                      && (p.Version.IsCurrentDraft || p.Version.State == ContentVersionState.Published))
             .ToListAsync(ct);
@@ -255,7 +271,7 @@ public sealed class PageZoneTree
                 .AsNoTracking()
                 .Where(version)
                 .Where(ZoneRelations.InZones(zoneIds))
-                .DefaultVariant()
+                .InVariant(Variant)
                 .Where(i => i.IsActive && !i.Version.Node.IsDeleted)
                 .ToListAsync(ct);
             items.AddRange(level);
@@ -296,7 +312,7 @@ public sealed class PageZoneTree
         var nodeIds = drafts.Select(i => i.Version.NodeId).ToList();
         var published = (await _context.Set<ContentZoneItemDTO>()
                 .AsNoTracking()
-                .DefaultVariant()
+                .InVariant(Variant)
                 .Where(i => nodeIds.Contains(i.Version.NodeId) && i.Version.State == ContentVersionState.Published)
                 .ToListAsync(ct))
             .ToDictionary(i => i.Version.NodeId);

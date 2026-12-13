@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -56,23 +57,24 @@ public class PageHistoryServiceTests
         IContentStore<ContentZoneItemDTO>? historyItemStore = null,
         ContentReadMode mode = ContentReadMode.Published,
         CmsDbContext? context = null,
-        bool recordZoneWrites = false)
+        bool recordZoneWrites = false,
+        IContentVariantScope? variantScope = null)
     {
         var ctx = context ?? NewContext();
         var user = new DefaultContentUserContext();
         var scope = new ChangeSetScope(ctx, user);
         var rc = new TestReadContext(mode);
-        var pages = new ContentStore<PageDTO>(ctx, rc, scope, user, "pages");
-        var zoneStore = new ContentStore<ContentZoneDTO>(ctx, rc, scope, user, "contentzones");
-        var items = new ContentStore<ContentZoneItemDTO>(ctx, rc, scope, user, "contentzoneitems");
-        var tree = new PageZoneTree(ctx);
+        var pages = new ContentStore<PageDTO>(ctx, rc, scope, user, "pages", variantScope: variantScope);
+        var zoneStore = new ContentStore<ContentZoneDTO>(ctx, rc, scope, user, "contentzones", variantScope: variantScope);
+        var items = new ContentStore<ContentZoneItemDTO>(ctx, rc, scope, user, "contentzoneitems", variantScope: variantScope);
+        var tree = new PageZoneTree(ctx, variantScope);
         var recorder = new PageHistoryRecorder(ctx, tree, scope, user);
         // Zone writes record their own entries only when a test asks for it, so the other tests see just
         // the entries they record explicitly.
         var zones = new ContentZoneService(ctx, zoneStore, items, rc, scope, Substitute.For<ICMSRouteService>(), tree,
             recordZoneWrites ? recorder : Substitute.For<IPageHistoryRecorder>());
-        var layouts = new ContentStore<PageLayoutDTO>(ctx, rc, scope, user, "pagelayouts");
-        var history = new PageHistoryService(ctx, pageStore ?? pages, historyItemStore ?? items, tree, recorder, scope, new CmsTransaction(ctx), layouts);
+        var layouts = new ContentStore<PageLayoutDTO>(ctx, rc, scope, user, "pagelayouts", variantScope: variantScope);
+        var history = new PageHistoryService(ctx, pageStore ?? pages, historyItemStore ?? items, tree, recorder, scope, new CmsTransaction(ctx), layouts, variantScope: variantScope);
         return new Graph(ctx, scope, pages, items, zones, history, tree, recorder, layouts);
     }
 
@@ -88,6 +90,36 @@ public class PageHistoryServiceTests
         if (publish)
             await g.Pages.PublishAsync(page.Version.Node.Id);
         return page.Version.Node.Id;
+    }
+
+    [Test]
+    public async Task History_IsPerVariant()
+    {
+        var nodeId = await CreatePageAsync();
+        var fr = new ContentVariant("fr", string.Empty);
+
+        await using var ctx = NewContext();
+        var variantScope = new ContentVariantScope();
+        var g = NewGraph(context: ctx, variantScope: variantScope);
+
+        using (variantScope.Use(fr))
+        {
+            await g.Pages.CreateVariantAsync(nodeId, fr);
+            var draft = await g.Pages.GetCurrentDraftAsync(nodeId);
+            draft!.Version.Title = "fr";
+            await g.Pages.SaveDraftAsync(draft, null);
+            await g.History.RecordDraftAsync(nodeId, "fr save");
+
+            var frList = await g.History.ListAsync(nodeId);
+            Assert.Multiple(() =>
+            {
+                Assert.That(frList.Select(s => s.Note), Does.Contain("fr save"));
+                Assert.That(frList.All(s => s.Culture == "fr" && s.Segment == string.Empty), Is.True);
+            });
+        }
+
+        var defaultList = await g.History.ListAsync(nodeId);
+        Assert.That(defaultList.Select(s => s.Note), Does.Not.Contain("fr save"));
     }
 
     private async Task<Guid> CreateLayoutAsync(string title = "Default", string viewName = "_Layout")

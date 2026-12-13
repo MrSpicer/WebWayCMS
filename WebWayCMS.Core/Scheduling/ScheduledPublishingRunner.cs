@@ -9,6 +9,7 @@ using Serilog;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Scheduling;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Scheduling;
 
@@ -102,6 +103,7 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
 
         AdminSaveResult result;
         using (actor)
+        using (services.GetService<IContentVariantScope>()?.Use(new ContentVariant(action.Culture, action.Segment)))
         {
             result = action.Kind == ScheduledActionKind.Publish
                 ? await handler.PublishAsync(action.NodeId, ct)

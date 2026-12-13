@@ -7,6 +7,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Scheduling;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
 
@@ -36,6 +37,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private readonly ContainmentVisibility _visibility;
     private readonly IContentReadCache? _readCache;
     private readonly IContentChangeRecorder? _recorder;
+    private readonly IContentVariantScope _variantScope;
+    private readonly IContentLifecycle _lifecycle;
 
     /// <param name="visibility">
     /// The request's shared containment filter; when omitted the store uses its own (same rule, its own memo).
@@ -55,7 +58,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         string contentTypeKey,
         ContainmentVisibility? visibility = null,
         IContentReadCache? readCache = null,
-        IContentChangeRecorder? recorder = null)
+        IContentChangeRecorder? recorder = null,
+        IContentVariantScope? variantScope = null,
+        IContentLifecycle? lifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _readContext = readContext ?? throw new ArgumentNullException(nameof(readContext));
@@ -65,11 +70,16 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         _visibility = visibility ?? new ContainmentVisibility(context, readContext);
         _readCache = readCache;
         _recorder = recorder;
+        _variantScope = variantScope ?? new ContentVariantScope();
+        _lifecycle = lifecycle ?? PassThroughContentLifecycle.Instance;
 
         _set = _context.Set<T>();
         _versions = _context.Set<ContentVersion>();
         _nodes = _context.Set<ContentNode>();
     }
+
+    /// <summary>The variant this store's writes belong to (ambient scope, else the default variant).</summary>
+    private ContentVariant Variant => _variantScope.Current;
 
     // ─── read-context aware ───────────────────────────────────────────────────
     // Every read here also drops items whose containment parent is not visible in the read context.
@@ -137,7 +147,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private Task<TValue> PublishedCachedAsync<TValue>(
         string suffix, Func<CancellationToken, ValueTask<TValue>> load, CancellationToken ct)
         => _readContext.Mode == ContentReadMode.Published && _readCache != null && !_context.HasOpenTransaction
-            ? _readCache.GetOrCreateAsync($"{_contentTypeKey}:{suffix}:{_readContext.Culture}:{_readContext.Segment}:{_context.CurrentSiteId}", load, ct)
+            ? _readCache.GetOrCreateAsync($"{_contentTypeKey}:{suffix}:{_readContext.Variants.Key}:{_context.CurrentSiteId}", load, ct)
             : load(ct).AsTask();
 
     // ─── version-explicit ─────────────────────────────────────────────────────
@@ -242,11 +252,11 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
 
     /// <summary>The invariant-culture, live (not deleted) current draft of every node.</summary>
     private IQueryable<T> CurrentDrafts()
-        => _set.AsNoTracking().CurrentDrafts();
+        => _set.AsNoTracking().CurrentDrafts(Variant);
 
     public Task<HashSet<Guid>> GetPublishedNodeIdsAsync(CancellationToken ct = default)
         => _set.AsNoTracking()
-               .Published()
+               .Published(Variant)
                .Select(e => e.Version.NodeId)
                .Distinct()
                .ToHashSetAsync(ct);
@@ -291,7 +301,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             return new ContentWriteResult(false, ExpiredEndDateMessage);
 
         var otherPublished = await _versions
-            .DefaultVariant()
+            .InVariant(Variant)
             .Where(v => v.NodeId == nodeId
                      && v.State == ContentVersionState.Published
                      && v.Id != currentDraft.Id)
@@ -356,7 +366,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (currentDraft.State == ContentVersionState.Draft)
         {
             var published = await _versions
-                .DefaultVariant()
+                .InVariant(Variant)
                 .Where(v => v.NodeId == nodeId && v.State == ContentVersionState.Published)
                 .ToListAsync(ct);
             foreach (var v in published)
@@ -454,21 +464,22 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             return new ContentWriteResult(false, "Version not found.");
 
         var nodeId = historical.Version.NodeId;
+        var variant = new ContentVariant(historical.Version.Culture, historical.Version.Segment);
         using var _ = EnsureScope(ChangeSetKind.Restore, nodeId);
 
-        var currentDraft = await TrackedCurrentDraftAsync(nodeId, ct);
+        var currentDraft = await TrackedCurrentDraftAsync(nodeId, variant, ct);
 
         if (currentDraft != null && currentDraft.VersionId == versionId)
             return new ContentWriteResult(true, VersionId: versionId, NodeId: nodeId);
 
-        var maxNumber = await MaxVersionNumberAsync(nodeId, ct);
+        var maxNumber = await MaxVersionNumberAsync(nodeId, variant, ct);
         var newNumber = maxNumber + 1;
 
         // A restore brings back exactly the historical relations (a loaded version has no pending writes).
         var newVersion = BuildVersion(
             historical.Version, historical.Version.Relations, nodeId, newNumber,
             ContentVersionState.Draft, isCurrentDraft: true, now,
-            defaultNote: $"Restored from version {historical.Version.VersionNumber}");
+            defaultNote: $"Restored from version {historical.Version.VersionNumber}", variant);
 
         // Clone the historical type-table row at the DTO level by detaching it and re-inserting
         // with a new key — no round-trip through a ViewModel, so every DTO field survives. Its relation
@@ -517,8 +528,124 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             throw;
         }
 
-        await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.Restored, ct);
+        await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.Restored, variant, ct);
         return new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId);
+    }
+
+    /// <summary>
+    /// Starts a variant: copies <paramref name="sourceVersionId"/> (any version of this node, default variant by
+    /// convention) — or, when omitted, the default variant's current draft — into a new current draft in
+    /// <paramref name="variant"/>. The caller then edits and publishes it through the ordinary paths. A variant that
+    /// already has a current draft is returned unchanged.
+    /// </summary>
+    public Task<ContentWriteResult> CreateVariantAsync(
+        Guid nodeId, ContentVariant variant, Guid? sourceVersionId = null, CancellationToken ct = default)
+        => variant == ContentVariant.Default
+            ? Task.FromResult(new ContentWriteResult(false, "The default variant is created by an ordinary save."))
+            : _lifecycle.RunAsync(
+                new ContentOperation(ContentLifecycleAction.CreateVariant, _contentTypeKey, nodeId, Variant: variant),
+                c => CreateVariantCoreAsync(nodeId, variant, sourceVersionId, c),
+                reason => new ContentWriteResult(false, reason), ct);
+
+    private async Task<ContentWriteResult> CreateVariantCoreAsync(
+        Guid nodeId, ContentVariant variant, Guid? sourceVersionId, CancellationToken ct)
+    {
+        using var _ = EnsureScope(ChangeSetKind.Save, nodeId);
+
+        var existing = await _versions.InVariant(variant).FirstOrDefaultAsync(v => v.NodeId == nodeId && v.IsCurrentDraft, ct);
+        if (existing != null)
+            return new ContentWriteResult(true, VersionId: existing.Id, NodeId: nodeId);
+
+        var source = sourceVersionId is { } id
+            ? await _set.Include(e => e.Version).FirstOrDefaultAsync(e => e.VersionId == id && e.Version.NodeId == nodeId, ct)
+            : await _set.Include(e => e.Version).InVariant(ContentVariant.Default)
+                  .FirstOrDefaultAsync(e => e.Version.NodeId == nodeId && e.Version.IsCurrentDraft, ct);
+        if (source == null)
+            return new ContentWriteResult(false, NotFoundMessage);
+
+        var now = DateTime.UtcNow;
+        var hasVariantVersions = await _versions.InVariant(variant).AnyAsync(v => v.NodeId == nodeId, ct);
+        var number = hasVariantVersions ? await MaxVersionNumberAsync(nodeId, variant, ct) + 1 : 0;
+        var note = sourceVersionId is null
+            ? "Variant created"
+            : $"Variant created from version {source.Version.VersionNumber}";
+
+        var newVersion = BuildVersion(
+            source.Version, source.Version.Relations, nodeId, number,
+            ContentVersionState.Draft, isCurrentDraft: true, now, defaultNote: note, variant);
+
+        _context.Entry(source).State = EntityState.Detached;
+        foreach (var relation in source.Version.Relations)
+            _context.Entry(relation).State = EntityState.Detached;
+        _context.Entry(source.Version).State = EntityState.Detached;
+
+        source.VersionId = newVersion.Id;
+        source.Version = newVersion;
+
+        _set.Add(source);
+        try
+        {
+            await SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            _context.Entry(source).State = EntityState.Detached;
+            _context.Entry(newVersion).State = EntityState.Detached;
+            return new ContentWriteResult(false, StaleVersionMessage);
+        }
+
+        await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.Created, variant, ct);
+        return new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId);
+    }
+
+    /// <summary>
+    /// Deletes every version of one variant (the default variant cannot be deleted, and a live variant must be
+    /// unpublished first). Deleting the node still deletes every variant.
+    /// </summary>
+    public Task<bool> DeleteVariantAsync(Guid nodeId, ContentVariant variant, CancellationToken ct = default)
+        => variant == ContentVariant.Default
+            ? Task.FromResult(false)
+            : _lifecycle.RunAsync(
+                new ContentOperation(ContentLifecycleAction.DeleteVariant, _contentTypeKey, nodeId, Variant: variant),
+                c => DeleteVariantCoreAsync(nodeId, variant, c),
+                _ => false, ct);
+
+    private async Task<bool> DeleteVariantCoreAsync(Guid nodeId, ContentVariant variant, CancellationToken ct)
+    {
+        using var _ = EnsureScope(ChangeSetKind.Delete, nodeId);
+
+        var versions = await _versions.InVariant(variant).Where(v => v.NodeId == nodeId).ToListAsync(ct);
+        if (versions.Count == 0)
+            return false;
+        if (versions.Any(v => v.State == ContentVersionState.Published))
+            return false;
+
+        // The history sweep and the version delete commit together: a failed delete must leave the page-set
+        // entries (and everything else) intact. Joins an ambient transaction instead of nesting one.
+        var ambient = _context.Database.CurrentTransaction != null;
+        await using var transaction = ambient ? null : await _context.Database.BeginTransactionAsync(ct);
+        try
+        {
+            await RemoveSnapshotsReferencingAsync(versions.Select(v => v.Id).ToList(), ct);
+
+            var rows = await _set.InVariant(variant).Where(e => e.Version.NodeId == nodeId).ToListAsync(ct);
+            _set.RemoveRange(rows);
+            _versions.RemoveRange(versions);
+            await SaveChangesAsync(ct);
+
+            if (!ambient)
+                await transaction!.CommitAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            if (!ambient)
+                await transaction!.RollbackAsync(CancellationToken.None);
+            _context.ChangeTracker.Clear();
+            return false;
+        }
+
+        await RecordAsync(nodeId, Guid.Empty, ContentChangeKind.Deleted, variant, ct);
+        return true;
     }
 
     public async Task<bool> DeleteAsync(Guid nodeId, bool softDelete, CancellationToken ct = default)
@@ -661,7 +788,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             CreatedBy = _userContext.CurrentUserId
         };
 
-        var version = BuildVersion(entity.Version, [], node.Id, 0, ContentVersionState.Draft, isCurrentDraft: true, now, defaultNote: "Created");
+        var version = BuildVersion(entity.Version, [], node.Id, 0, ContentVersionState.Draft, isCurrentDraft: true, now, defaultNote: "Created", Variant);
         version.Node = node;
 
         entity.Version = version;
@@ -675,7 +802,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private async Task<ContentWriteResult> EditDraftAsync(T entity, Guid nodeId, int? expectedVersionNumber, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        var currentDraft = await TrackedCurrentDraftAsync(nodeId, ct);
+        var currentDraft = await TrackedCurrentDraftAsync(nodeId, Variant, ct);
 
         if (currentDraft == null)
             return new ContentWriteResult(false, NotFoundMessage);
@@ -685,11 +812,11 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
 
         // Every save is history: versions are never rewritten in place, so each save mints a new current
         // draft and the previous one (published or not) stays restorable.
-        var maxNumber = await MaxVersionNumberAsync(nodeId, ct);
+        var maxNumber = await MaxVersionNumberAsync(nodeId, Variant, ct);
 
         // The current draft's relations carry forward; only the names the caller wrote change.
         var newVersion = BuildVersion(entity.Version, currentDraft.Version.Relations, nodeId, maxNumber + 1,
-            ContentVersionState.Draft, isCurrentDraft: true, now, defaultNote: "Edited");
+            ContentVersionState.Draft, isCurrentDraft: true, now, defaultNote: "Edited", Variant);
 
         // A caller may hand back an instance the context already tracks (identity resolution can even
         // make it the same instance as currentDraft). It is re-keyed as a new row, so it must be
@@ -763,7 +890,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         ContentVersionState state,
         bool isCurrentDraft,
         DateTime now,
-        string defaultNote)
+        string defaultNote,
+        ContentVariant variant)
     {
         var id = Guid.NewGuid();
         return new()
@@ -771,8 +899,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             Id = id,
             NodeId = nodeId,
             VersionNumber = versionNumber,
-            Culture = string.Empty,
-            Segment = string.Empty,
+            Culture = variant.Culture,
+            Segment = variant.Segment,
             State = state,
             IsCurrentDraft = isCurrentDraft,
             Title = source.Title ?? string.Empty,
@@ -789,23 +917,30 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     }
 
     private Task<ContentVersion?> FindCurrentDraftAsync(Guid nodeId, CancellationToken ct)
-        => _versions.DefaultVariant().FirstOrDefaultAsync(v => v.NodeId == nodeId && v.IsCurrentDraft, ct);
+        => _versions.InVariant(Variant).FirstOrDefaultAsync(v => v.NodeId == nodeId && v.IsCurrentDraft, ct);
 
-    /// <summary>The default variant's current draft of <paramref name="nodeId"/>, tracked, with its version (deleted nodes included).</summary>
-    private Task<T?> TrackedCurrentDraftAsync(Guid nodeId, CancellationToken ct)
+    /// <summary>A variant's current draft of <paramref name="nodeId"/>, tracked, with its version (deleted nodes included).</summary>
+    private Task<T?> TrackedCurrentDraftAsync(Guid nodeId, ContentVariant variant, CancellationToken ct)
         => _set.Include(e => e.Version)
-               .DefaultVariant()
+               .InVariant(variant)
                .FirstOrDefaultAsync(e => e.Version.NodeId == nodeId && e.Version.IsCurrentDraft, ct);
 
-    /// <summary>The highest version number of <paramref name="nodeId"/>'s default variant (0 for none).</summary>
-    private async Task<int> MaxVersionNumberAsync(Guid nodeId, CancellationToken ct)
-        => await _set.DefaultVariant()
+    /// <summary>The highest version number of <paramref name="nodeId"/>'s variant (0 for none).</summary>
+    private async Task<int> MaxVersionNumberAsync(Guid nodeId, ContentVariant variant, CancellationToken ct)
+        => await _set.InVariant(variant)
                .Where(e => e.Version.NodeId == nodeId)
                .MaxAsync(e => (int?)e.Version.VersionNumber, ct) ?? 0;
 
     /// <summary>Reports one successful write to the lifecycle gate, under the change set open now.</summary>
     private Task RecordAsync(Guid nodeId, Guid versionId, ContentChangeKind kind, CancellationToken ct)
-        => _recorder?.RecordAsync(new ContentChange(nodeId, _contentTypeKey, versionId, _changeSetScope.Current, kind), ct)
+        => RecordAsync(nodeId, versionId, kind, Variant, ct);
+
+    /// <summary>
+    /// Reports a write whose variant is not the ambient scope's (a restore, a variant create/delete), so the feed
+    /// and the stale notices name the variant that actually changed.
+    /// </summary>
+    private Task RecordAsync(Guid nodeId, Guid versionId, ContentChangeKind kind, ContentVariant variant, CancellationToken ct)
+        => _recorder?.RecordAsync(new ContentChange(nodeId, _contentTypeKey, versionId, _changeSetScope.Current, kind, variant), ct)
            ?? Task.CompletedTask;
 
     private IDisposable? EnsureScope(ChangeSetKind kind, Guid? rootNodeId)

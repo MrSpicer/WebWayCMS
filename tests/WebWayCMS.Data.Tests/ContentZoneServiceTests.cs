@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -30,15 +31,16 @@ public class ContentZoneServiceTests
         IContentStore<ContentZoneDTO>? zoneStore = null,
         IContentStore<ContentZoneItemDTO>? itemStore = null,
         IContentReadContext? readContext = null,
-        ICMSRouteService? routeService = null)
+        ICMSRouteService? routeService = null,
+        IContentVariantScope? variantScope = null)
     {
         var context = ctx ?? NewContext();
         var rc = readContext ?? new TestReadContext(ContentReadMode.Published);
         var scope = new ChangeSetScope(context, new DefaultContentUserContext());
-        zoneStore ??= new ContentStore<ContentZoneDTO>(context, rc, scope, new DefaultContentUserContext(), "contentzones");
-        itemStore ??= new ContentStore<ContentZoneItemDTO>(context, rc, scope, new DefaultContentUserContext(), "contentzoneitems");
+        zoneStore ??= new ContentStore<ContentZoneDTO>(context, rc, scope, new DefaultContentUserContext(), "contentzones", variantScope: variantScope);
+        itemStore ??= new ContentStore<ContentZoneItemDTO>(context, rc, scope, new DefaultContentUserContext(), "contentzoneitems", variantScope: variantScope);
         routeService ??= Substitute.For<ICMSRouteService>();
-        return new ContentZoneService(context, zoneStore, itemStore, rc, scope, routeService, new PageZoneTree(context), _recorder);
+        return new ContentZoneService(context, zoneStore, itemStore, rc, scope, routeService, new PageZoneTree(context, variantScope), _recorder, variantScope: variantScope);
     }
 
     private static ContentZoneDTO Zone(Guid? nodeId = null, int version = 0, string name = "Zone",
@@ -592,6 +594,32 @@ public class ContentZoneServiceTests
             Assert.That(item.ContentZoneNodeId, Is.EqualTo(zoneNodeId));
             Assert.That(item.Ordinal, Is.EqualTo(6));
             Assert.That(item.Version.State, Is.EqualTo(ContentVersionState.Draft), "a draft until its page publishes");
+        });
+    }
+
+    [Test]
+    public async Task AddItem_InAVariantScope_CreatesOnlyThatVariantsVersion()
+    {
+        var zoneNodeId = await SeedPageZoneAsync(Guid.NewGuid());
+        await using var ctx = NewContext();
+        var scope = new ContentVariantScope();
+        var service = NewService(ctx, variantScope: scope);
+
+        ContentZoneItemDTO item;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+            item = await service.AddItemAsync(zoneNodeId, new ContentZoneItemDTO { ComponentName = "ContentBlock" });
+
+        var nodeId = item.Version.Node.Id;
+        using var check = NewContext();
+        var fr = await check.Set<ContentVersion>().AsNoTracking()
+            .InVariant(new ContentVariant("fr", string.Empty)).CountAsync(v => v.NodeId == nodeId);
+        var def = await check.Set<ContentVersion>().AsNoTracking()
+            .DefaultVariant().CountAsync(v => v.NodeId == nodeId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fr, Is.EqualTo(1), "the item exists in the edited variant");
+            Assert.That(def, Is.Zero, "and not in the default variant");
         });
     }
 

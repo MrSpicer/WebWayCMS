@@ -382,6 +382,8 @@ public class ContentLifecycleTests
     [TestCase(ContentLifecycleAction.Reorder, "reorder")]
     [TestCase(ContentLifecycleAction.Revert, "revert")]
     [TestCase(ContentLifecycleAction.Discard, "discard changes to")]
+    [TestCase(ContentLifecycleAction.CreateVariant, "create a variant of")]
+    [TestCase(ContentLifecycleAction.DeleteVariant, "delete a variant of")]
     public void DeniedMessage_NamesTheAction(ContentLifecycleAction action, string verb)
         => Assert.That(ContentLifecycle.DeniedMessage(action), Is.EqualTo($"You are not allowed to {verb} this content."));
 

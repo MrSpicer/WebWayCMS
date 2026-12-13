@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
 
@@ -18,6 +19,7 @@ public sealed class PageHistoryService : IPageHistoryService
     private readonly ICmsTransaction _transaction;
     private readonly IContentStore<PageLayoutDTO>? _layoutStore;
     private readonly IContentLifecycle _lifecycle;
+    private readonly IContentVariantScope _variantScope;
 
     /// <param name="layoutStore">The page layout store, for sets whose root is a page layout; null: pages only.</param>
     public PageHistoryService(
@@ -29,7 +31,8 @@ public sealed class PageHistoryService : IPageHistoryService
         IChangeSetScope changeSetScope,
         ICmsTransaction transaction,
         IContentStore<PageLayoutDTO>? layoutStore = null,
-        IContentLifecycle? lifecycle = null)
+        IContentLifecycle? lifecycle = null,
+        IContentVariantScope? variantScope = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
@@ -40,7 +43,11 @@ public sealed class PageHistoryService : IPageHistoryService
         _transaction = transaction ?? throw new ArgumentNullException(nameof(transaction));
         _layoutStore = layoutStore;
         _lifecycle = lifecycle ?? PassThroughContentLifecycle.Instance;
+        _variantScope = variantScope ?? new ContentVariantScope();
     }
+
+    /// <summary>The variant whose page-set history is read and written (the write variant), else default.</summary>
+    private ContentVariant Variant => _variantScope.Current;
 
     // ─── recording ────────────────────────────────────────────────────────────
 
@@ -56,7 +63,8 @@ public sealed class PageHistoryService : IPageHistoryService
         => Newest(_context.Set<PageSetSnapshot>()
                 .AsNoTracking()
                 .Include(s => s.Items)
-                .Where(s => s.PageNodeId == pageNodeId))
+                .Where(s => s.PageNodeId == pageNodeId
+                         && s.Culture == Variant.Culture && s.Segment == Variant.Segment))
             .ToListAsync(ct);
 
     public async Task<(List<PageSetSnapshot> Entries, int TotalCount)> ListPageAsync(
@@ -65,7 +73,9 @@ public sealed class PageHistoryService : IPageHistoryService
         skip = Math.Max(skip, 0);
         take = Math.Clamp(take, 1, IPageHistoryService.MaxPageSize);
 
-        var snapshots = _context.Set<PageSetSnapshot>().AsNoTracking().Where(s => s.PageNodeId == pageNodeId);
+        var snapshots = _context.Set<PageSetSnapshot>().AsNoTracking()
+            .Where(s => s.PageNodeId == pageNodeId
+                     && s.Culture == Variant.Culture && s.Segment == Variant.Segment);
         var total = await snapshots.CountAsync(ct);
         var entries = await Newest(snapshots.Include(s => s.Items))
             .Skip(skip)
@@ -81,7 +91,9 @@ public sealed class PageHistoryService : IPageHistoryService
             .FirstOrDefaultAsync(s => s.Id == snapshotId, ct);
 
     public async Task<Guid?> GetLatestIdAsync(Guid pageNodeId, CancellationToken ct = default)
-        => await Newest(_context.Set<PageSetSnapshot>().Where(s => s.PageNodeId == pageNodeId))
+        => await Newest(_context.Set<PageSetSnapshot>()
+                .Where(s => s.PageNodeId == pageNodeId
+                         && s.Culture == Variant.Culture && s.Segment == Variant.Segment))
             .Select(s => (Guid?)s.Id)
             .FirstOrDefaultAsync(ct);
 
@@ -92,7 +104,9 @@ public sealed class PageHistoryService : IPageHistoryService
         // Entries sharing the snapshot's timestamp are ordered by id exactly as ListAsync orders them (in the
         // database, whose uuid order need not match Guid.CompareTo), so the neighbour may be one of them.
         var tied = await Newest(_context.Set<PageSetSnapshot>()
-                .Where(s => s.PageNodeId == snapshot.PageNodeId && s.CreatedUtc == snapshot.CreatedUtc))
+                .Where(s => s.PageNodeId == snapshot.PageNodeId
+                         && s.Culture == snapshot.Culture && s.Segment == snapshot.Segment
+                         && s.CreatedUtc == snapshot.CreatedUtc))
             .Select(s => s.Id)
             .ToListAsync(ct);
         var next = tied.IndexOf(snapshot.Id) + 1;
@@ -102,7 +116,9 @@ public sealed class PageHistoryService : IPageHistoryService
         return await Newest(_context.Set<PageSetSnapshot>()
                 .AsNoTracking()
                 .Include(s => s.Items)
-                .Where(s => s.PageNodeId == snapshot.PageNodeId && s.CreatedUtc < snapshot.CreatedUtc))
+                .Where(s => s.PageNodeId == snapshot.PageNodeId
+                         && s.Culture == snapshot.Culture && s.Segment == snapshot.Segment
+                         && s.CreatedUtc < snapshot.CreatedUtc))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -252,6 +268,7 @@ public sealed class PageHistoryService : IPageHistoryService
     private async Task<(bool Success, string? ErrorMessage)> RevertCoreAsync(
         PageSetSnapshot snapshot, string expectedStateToken, RestorableMetadata restorableMetadata, CancellationToken ct)
     {
+        using var _ = _variantScope.Use(new ContentVariant(snapshot.Culture, snapshot.Segment));
         var current = await GetCurrentStateAsync(snapshot.PageNodeId, ct);
         if (current == null)
             return (false, IPageHistoryService.NotFoundMessage);

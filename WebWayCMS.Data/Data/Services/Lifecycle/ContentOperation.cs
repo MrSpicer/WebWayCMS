@@ -1,3 +1,5 @@
+using WebWayCMS.Data.Services.Variants;
+
 namespace WebWayCMS.Data.Services.Lifecycle;
 
 /// <summary>A content action as its caller names it; the gate adds the actor (see <see cref="ContentLifecycleRequest"/>).</summary>
@@ -17,4 +19,5 @@ public readonly record struct ContentOperation(
     ContentLifecycleAction Action,
     string ContentTypeKey,
     Guid? NodeId = null,
-    Guid? RootNodeId = null);
+    Guid? RootNodeId = null,
+    ContentVariant Variant = default);

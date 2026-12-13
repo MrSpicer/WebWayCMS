@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 
 using WebWayCMS.Data.DbContexts;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services.Lifecycle;
 
@@ -133,6 +134,8 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ContentLifecycleAction.Move => "move",
         ContentLifecycleAction.Reorder => "reorder",
         ContentLifecycleAction.Revert => "revert",
+        ContentLifecycleAction.CreateVariant => "create a variant of",
+        ContentLifecycleAction.DeleteVariant => "delete a variant of",
         _ => "discard changes to"
     };
 
@@ -179,7 +182,7 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         if (WarnedUngated.TryAdd((change.ContentTypeKey, change.Kind), true))
             _logger.Warning(UngatedWarning, change.Kind, change.ContentTypeKey, change.NodeId);
 
-        var request = new ContentLifecycleRequest(ActionOf(change.Kind), change.ContentTypeKey, change.NodeId, null, item.Actor);
+        var request = new ContentLifecycleRequest(ActionOf(change.Kind), change.ContentTypeKey, change.NodeId, null, item.Actor, change.Variant);
         await DispatchAsync(new ContentLifecycleEvent(request, [change], DateTime.UtcNow, IsGated: false));
     }
 

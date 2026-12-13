@@ -2,6 +2,8 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -11,12 +13,18 @@ internal static class TestStore
         CmsDbContext ctx,
         string contentTypeKey = "test",
         ContentReadMode mode = ContentReadMode.Published,
-        IContentReadCache? readCache = null) where T : class, IVersionedContent
+        IContentReadCache? readCache = null,
+        IContentVariantScope? variantScope = null,
+        IContentChangeRecorder? recorder = null,
+        IContentLifecycle? lifecycle = null) where T : class, IVersionedContent
         => new(
             ctx,
             new TestReadContext(mode),
             new ChangeSetScope(ctx, new DefaultContentUserContext()),
             new DefaultContentUserContext(),
             contentTypeKey,
-            readCache: readCache);
+            readCache: readCache,
+            variantScope: variantScope,
+            recorder: recorder,
+            lifecycle: lifecycle);
 }

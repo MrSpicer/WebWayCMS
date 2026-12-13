@@ -112,13 +112,14 @@ public sealed class ContainmentVisibility
         return visible;
     }
 
-    /// <summary>The version-level form of <see cref="ContentQueryExtensions.AtReadContext{T}"/> (non-governed nodes).</summary>
+    /// <summary>
+    /// The version-level form of <see cref="ContentQueryExtensions.AtReadContext{T}"/> (non-governed nodes).
+    /// Containment is invariant, so the chain is always checked at the default variant (a node parented only in the
+    /// default variant still makes its variant children visible).
+    /// </summary>
     private IQueryable<ContentVersion> AtReadContext(IQueryable<ContentVersion> q)
-    {
-        var ctx = _readContext;
-        return q.Where(v => v.Culture == ctx.Culture
-                         && v.Segment == ctx.Segment
-                         && !v.Node.IsDeleted
-                         && v.State == ContentVersionState.Published);
-    }
+        => q.Where(v => v.Culture == string.Empty
+                     && v.Segment == string.Empty
+                     && !v.Node.IsDeleted
+                     && v.State == ContentVersionState.Published);
 }

@@ -3,6 +3,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Services.Scheduling;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Scheduling;
 
 namespace WebWayCMS.Core.Tests.Scheduling;
@@ -20,7 +21,7 @@ public class ContentScheduleLookupTests
         var scheduled = Guid.NewGuid();
         var schedule = new ContentSchedule(DateTime.UtcNow.AddHours(1), null);
         var store = Substitute.For<IContentScheduleStore>();
-        store.GetPendingAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        store.GetPendingAsync(Arg.Any<DateTime>(), Arg.Any<ContentVariant>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, ContentSchedule> { [scheduled] = schedule });
         var lookup = new ContentScheduleLookup(store);
 
@@ -32,6 +33,7 @@ public class ContentScheduleLookupTests
             Assert.That(found, Is.SameAs(schedule));
             Assert.That(missing, Is.Null);
         });
-        await store.Received(1).GetPendingAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await store.Received(1).GetPendingAsync(
+            Arg.Any<DateTime>(), ContentVariant.Default, Arg.Any<CancellationToken>());
     }
 }

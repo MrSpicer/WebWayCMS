@@ -17,4 +17,6 @@ public sealed record EditorPresenceBeat(
     Guid? RootNodeId,
     string ContentTypeKey,
     EditorScreen Screen,
-    DateTime AtUtc);
+    DateTime AtUtc,
+    string Culture = "",
+    string Segment = "");

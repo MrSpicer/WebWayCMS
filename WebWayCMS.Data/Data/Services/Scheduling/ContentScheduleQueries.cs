@@ -53,13 +53,13 @@ public static class ContentScheduleQueries
         => $"Scheduled: goes live at {startUtc.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC.";
 
     private static IQueryable<ContentVersion> ScheduledStarts(this IQueryable<ContentVersion> q)
-        => q.CurrentDrafts().Where(v => v.State == ContentVersionState.Draft
+        => q.Where(v => v.IsCurrentDraft && !v.Node.IsDeleted).Where(v => v.State == ContentVersionState.Draft
                                      && v.PublishedUtc == null
                                      && v.PublishStartUtc != null
                                      && v.PublishStartUtc > v.CreatedUtc);
 
     private static IQueryable<ContentVersion> ScheduledEnds(this IQueryable<ContentVersion> q)
-        => q.DefaultVariant().Where(v => v.State == ContentVersionState.Published
+        => q.Where(v => v.State == ContentVersionState.Published
                                       && !v.Node.IsDeleted
                                       && v.PublishEndUtc != null
                                       && (v.PublishedUtc == null || v.PublishEndUtc > v.PublishedUtc));

@@ -12,6 +12,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Core.Tests.Users;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Scheduling;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Scheduling;
 
 namespace WebWayCMS.Core.Tests.Scheduling;
@@ -27,6 +28,7 @@ public class ScheduledPublishingRunnerTests
     private UserManager<IdentityUser> _users = null!;
     private IUserClaimsPrincipalFactory<IdentityUser> _principals = null!;
     private ServiceProvider _services = null!;
+    private ContentVariantScope _variantScope = null!;
     private ScheduledPublishingRunner _runner = null!;
 
     [SetUp]
@@ -41,12 +43,14 @@ public class ScheduledPublishingRunnerTests
         _registry.GetHandler(Type).Returns(_handler);
         _users = IdentityTestDoubles.UserManager();
         _principals = Substitute.For<IUserClaimsPrincipalFactory<IdentityUser>>();
+        _variantScope = new ContentVariantScope();
 
         _services = new ServiceCollection()
             .AddSingleton(_store)
             .AddSingleton(_registry)
             .AddSingleton(_users)
             .AddSingleton(_principals)
+            .AddSingleton<IContentVariantScope>(_variantScope)
             .BuildServiceProvider();
         _runner = new ScheduledPublishingRunner(_services.GetRequiredService<IServiceScopeFactory>());
     }
@@ -108,6 +112,29 @@ public class ScheduledPublishingRunnerTests
             Assert.That(done, Is.EqualTo(1));
             Assert.That(asSystem, Is.True);
             Assert.That(SystemActorScope.IsActive, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task RunOnceAsync_OpensTheVersionsVariantScope()
+    {
+        var due = new ScheduledAction(ScheduledActionKind.Publish, Guid.NewGuid(), Type, Guid.NewGuid(),
+            DateTime.UtcNow.AddMinutes(-1), "fr", "seg");
+        Schedule(due);
+        ContentVariant seen = default;
+        _handler.PublishAsync(due.NodeId, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            seen = _variantScope.Current;
+            return new AdminSaveResult(true);
+        });
+
+        var done = await _runner.RunOnceAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(done, Is.EqualTo(1));
+            Assert.That(seen, Is.EqualTo(new ContentVariant("fr", "seg")));
+            Assert.That(_variantScope.Current, Is.EqualTo(ContentVariant.Default));
         });
     }
 

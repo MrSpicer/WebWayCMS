@@ -6,6 +6,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Data.Slugs;
 using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
@@ -32,8 +33,18 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     private readonly IContentStore<RouteDTO> _routeStore;
     private readonly ICmsTransaction _transaction;
     private readonly ICMSRouteRegistry _routeRegistry;
+    private readonly IContentVariantScope _variantScope;
 
     protected override IContentStore<PageDTO> Store => _store;
+
+    /// <summary>The variant being published/unpublished (the ambient write scope).</summary>
+    private ContentVariant Variant => _variantScope.Current;
+
+    /// <summary>
+    /// Route items and <c>CMSRoutes</c> rows are shared by every variant until per-culture routing (Phase 4): only
+    /// the default variant owns them, so a non-default page publish/unpublish must leave them alone.
+    /// </summary>
+    private bool OwnsRoutes => Variant == ContentVariant.Default;
 
     public override string ContentType => "pages";
     public override string DisplayName => "Page";
@@ -65,9 +76,11 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         IContentStore<RouteDTO> routeStore,
         ICmsTransaction transaction,
         ICMSRouteRegistry routeRegistry,
-        AdminCrudServices services)
+        AdminCrudServices services,
+        IContentVariantScope? variantScope = null)
         : base(services)
     {
+        _variantScope = variantScope ?? new ContentVariantScope();
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
@@ -231,6 +244,17 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         if (draft == null) return (false, "Page not found.", 0);
 
         using var _ = ChangeSetScope.Begin(ChangeSetKind.Publish, nodeId, null);
+
+        if (!OwnsRoutes)
+        {
+            // A non-default variant has no route items of its own yet and would otherwise fail publishing, then
+            // retry forever. Publish the page and its zones; the shared routes stay the default variant's.
+            var published = await _store.PublishAsync(nodeId, ct);
+            if (!published.Success) return (false, published.ErrorMessage, 0);
+            var variantZones = await PublishZoneDraftsAsync(nodeId, [], ct);
+            await _pageHistory.CaptureAsync(nodeId, ct);
+            return variantZones.Success ? (true, null, 0) : (false, variantZones.ErrorMessage, 0);
+        }
 
         var parentNodeId = ParentOf(draft);
         var slug = System.Net.WebUtility.UrlDecode(draft.Version.Slug);
@@ -529,6 +553,11 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         Guid pageNodeId, IReadOnlyList<CMSRouteDTO> routesBeforePublish, CancellationToken ct)
     {
         var zones = await _contentZoneService.PublishPageZonesAsync(pageNodeId, ct);
+        if (!OwnsRoutes)
+            return zones.Errors.Count == 0
+                ? (true, null)
+                : (false, "Page published; some zone changes failed: " + string.Join(" ", zones.Errors));
+
         var errors = await RegisterPublishedZoneRoutesAsync(pageNodeId, zones, ct);
 
         var tree = await _contentZoneService.GetLiveTreeItemsForPageAsync(pageNodeId, ct);
@@ -590,6 +619,12 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         using var _ = ChangeSetScope.Begin(ChangeSetKind.Publish, pageNodeId, null);
 
         var zones = await _contentZoneService.PublishPageZoneItemsAsync(pageNodeId, itemNodeIds, ct);
+        if (!OwnsRoutes)
+        {
+            await _pageHistory.CaptureAsync(pageNodeId, ct);
+            return zones;
+        }
+
         var errors = await RegisterPublishedZoneRoutesAsync(pageNodeId, zones, ct);
         await _pageHistory.CaptureAsync(pageNodeId, ct);
         return zones with { Errors = errors };
@@ -622,6 +657,10 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     {
         var result = await _store.UnpublishAsync(nodeId, ct);
         if (!result.Success) return (false, result.ErrorMessage);
+
+        // The shared routes are the default variant's: a non-default variant going offline must not take the
+        // whole page (every variant) down with it.
+        if (!OwnsRoutes) return (true, null);
 
         // The route items stay as drafts; only their projection goes away. The zone items' widget
         // route rows go with it: their patterns are prefixed from the page's URL, so keeping them

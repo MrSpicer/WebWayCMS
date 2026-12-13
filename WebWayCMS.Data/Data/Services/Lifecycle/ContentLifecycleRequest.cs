@@ -1,3 +1,5 @@
+using WebWayCMS.Data.Services.Variants;
+
 namespace WebWayCMS.Data.Services.Lifecycle;
 
 /// <summary>A content action and who asks for it: what guards decide on and what an event reports.</summary>
@@ -11,9 +13,10 @@ public sealed record ContentLifecycleRequest(
     string ContentTypeKey,
     Guid? NodeId,
     Guid? RootNodeId,
-    ContentActor Actor)
+    ContentActor Actor,
+    ContentVariant Variant = default)
 {
     /// <summary>The request for <paramref name="operation"/> by <paramref name="actor"/>.</summary>
     public static ContentLifecycleRequest For(ContentOperation operation, ContentActor actor)
-        => new(operation.Action, operation.ContentTypeKey, operation.NodeId, operation.RootNodeId, actor);
+        => new(operation.Action, operation.ContentTypeKey, operation.NodeId, operation.RootNodeId, actor, operation.Variant);
 }

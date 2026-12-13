@@ -271,6 +271,47 @@ public class EditingAwarenessModelTests
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { page })), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
+    [Test]
+    public async Task BeatAsync_StalenessAndLabels_ArePerVariant()
+    {
+        var session = Guid.NewGuid();
+        var page = Guid.NewGuid();
+        var item = Guid.NewGuid();
+        _activity.ListSinceAsync(page, page, 5, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new[]
+        {
+            Activity(6, Jane, item, ContentChangeKind.Edited) with { Culture = "fr" },
+            Activity(7, Jane, page, ContentChangeKind.Edited) // default variant
+        });
+
+        var status = await _model.BeatAsync(
+            Me, Request(session, page, page, EditorScreen.PageZones) with { Culture = "fr" });
+
+        Assert.That(status!.Changes, Is.EqualTo(new[]
+        {
+            new EditingChangeEntry(6, "Jane", false, "Mcp", "Save", "Edited", item, false, Now.AddMinutes(-2), true, "fr"),
+            new EditingChangeEntry(7, "Jane", false, "Mcp", "Save", "Edited", page, true, Now.AddMinutes(-2), false)
+        }));
+    }
+
+    [Test]
+    public async Task BeatAsync_WholeItemDelete_MakesEveryVariantStale_ButAVariantDeleteOnlyItsOwn()
+    {
+        var session = Guid.NewGuid();
+        var page = Guid.NewGuid();
+        var item = Guid.NewGuid();
+        _activity.ListSinceAsync(page, page, 5, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(new[]
+        {
+            Activity(6, Jane, page, ContentChangeKind.Deleted)
+                with { Action = ContentLifecycleAction.Delete, Culture = "fr" },
+            Activity(7, Jane, item, ContentChangeKind.Deleted)
+                with { Action = ContentLifecycleAction.DeleteVariant, Culture = "fr" }
+        });
+
+        var status = await _model.BeatAsync(Me, Request(session, page, page, EditorScreen.PageZones));
+
+        Assert.That(status!.Changes.Select(c => c.MakesStale), Is.EqualTo(new[] { true, false }));
+    }
+
     // ─── leave and lists ─────────────────────────────────────────────────────
 
     [Test]

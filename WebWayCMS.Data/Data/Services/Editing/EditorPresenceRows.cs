@@ -12,6 +12,8 @@ internal static class EditorPresenceRows
         row.RootNodeId = beat.RootNodeId;
         row.ContentTypeKey = beat.ContentTypeKey;
         row.Screen = beat.Screen;
+        row.Culture = beat.Culture;
+        row.Segment = beat.Segment;
         row.LastSeenUtc = beat.AtUtc;
         return row;
     }

@@ -6,4 +6,6 @@ namespace WebWayCMS.Data.Services.Scheduling;
 /// <param name="ContentTypeKey">The item's content type (its admin handler's key).</param>
 /// <param name="VersionId">The version carrying the schedule: the current draft for a publish, the live version for an unpublish.</param>
 /// <param name="DueUtc">When it fell due.</param>
-public sealed record ScheduledAction(ScheduledActionKind Kind, Guid NodeId, string ContentTypeKey, Guid VersionId, DateTime DueUtc);
+public sealed record ScheduledAction(
+    ScheduledActionKind Kind, Guid NodeId, string ContentTypeKey, Guid VersionId, DateTime DueUtc,
+    string Culture = "", string Segment = "");

@@ -30,11 +30,13 @@ public sealed class PageSetSnapshotEntityConfiguration : IEntityTypeConfiguratio
               .HasForeignKey(i => i.SnapshotId)
               .OnDelete(DeleteBehavior.Cascade);
 
+        entity.Property(e => e.Culture).IsRequired().HasMaxLength(32);
+        entity.Property(e => e.Segment).IsRequired().HasMaxLength(64);
         entity.Property(e => e.Note).HasMaxLength(500);
         entity.Property(e => e.StateHash).IsRequired().HasMaxLength(64);
 
-        entity.HasIndex(e => new { e.PageNodeId, e.CreatedUtc });
-        entity.HasIndex(e => new { e.PageNodeId, e.Kind, e.CreatedUtc });
+        entity.HasIndex(e => new { e.PageNodeId, e.Culture, e.Segment, e.CreatedUtc });
+        entity.HasIndex(e => new { e.PageNodeId, e.Culture, e.Segment, e.Kind, e.CreatedUtc });
         entity.HasIndex(e => e.PageVersionId);
     }
 }

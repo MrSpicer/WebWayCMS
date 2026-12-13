@@ -22,6 +22,12 @@ public record EditorPresenceDTO
     /// <summary>The edited item's content type.</summary>
     public string ContentTypeKey { get; set; } = string.Empty;
 
+    /// <summary>The variant (culture) the screen edits; "" is the default culture.</summary>
+    public string Culture { get; set; } = string.Empty;
+
+    /// <summary>The variant (segment) the screen edits; "" is the default segment.</summary>
+    public string Segment { get; set; } = string.Empty;
+
     public EditorScreen Screen { get; set; }
 
     /// <summary>When the screen sent its first heartbeat.</summary>

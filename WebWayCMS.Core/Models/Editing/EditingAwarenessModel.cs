@@ -87,7 +87,7 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
 
         var now = _time.GetUtcNow().UtcDateTime;
         var beat = new EditorPresenceBeat(request.SessionId, userId, request.NodeId, request.RootNodeId,
-            request.ContentType, request.Screen, now);
+            request.ContentType, request.Screen, now, request.Culture, request.Segment);
         if (!await _presence.BeatAsync(beat, ct))
             return null;
 
@@ -98,7 +98,8 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
 
         // A form follows its own item; a zone editor its whole tree.
         var followedRoot = request.Screen == EditorScreen.Form ? null : request.RootNodeId;
-        var rows = (await _activity.ListSinceAsync(request.NodeId, followedRoot, request.Cursor, MaxChangesPerBeat, ct)).ToList();
+        var rows = (await _activity.ListSinceAsync(
+            request.NodeId, followedRoot, request.Cursor, MaxChangesPerBeat, ct)).ToList();
         var cursor = rows.Count == 0 ? request.Cursor : Math.Max(request.Cursor, rows.Max(r => r.Id));
         var changes = rows.Where(r => r.EditorSessionId != request.SessionId).ToList();
 
@@ -114,7 +115,8 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
                 c.NodeId,
                 c.NodeId == request.NodeId,
                 c.OccurredUtc,
-                IsStaleKind(c.Kind)))
+                IsStaleKind(c.Kind) && (IsWholeItemDelete(c.Action) || SameVariant(c.Culture, c.Segment, request.Culture, request.Segment)),
+                VariantLabel(c.Culture, c.Segment)))
             .ToList();
 
         return new EditingStatus(editors, changeEntries, cursor, now);
@@ -149,7 +151,7 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
         var names = await NamesAsync(active.Select(p => p.UserId), ct);
         return active
             .Select(p => new EditingSession(p.UserId, NameFor(names, p.UserId), p.ContentTypeKey, p.NodeId, p.RootNodeId,
-                p.Screen.ToString(), p.StartedUtc, p.LastSeenUtc))
+                p.Screen.ToString(), p.StartedUtc, p.LastSeenUtc, p.Culture, p.Segment))
             .ToList();
     }
 
@@ -162,12 +164,13 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
     private static IReadOnlyList<EditingPresenceEntry> Entries(
         IEnumerable<EditorPresenceDTO> rows, string userId, IReadOnlyDictionary<string, string> names)
         => rows
-            .GroupBy(p => (User: p.UserId.ToLowerInvariant(), p.Screen))
+            .GroupBy(p => (User: p.UserId.ToLowerInvariant(), p.Screen, p.Culture, p.Segment))
             .Select(g => new EditingPresenceEntry(
                 NameFor(names, g.First().UserId),
                 g.Key.Screen.ToString(),
                 SameUser(g.First().UserId, userId),
-                g.Min(p => p.StartedUtc)))
+                g.Min(p => p.StartedUtc),
+                VariantLabel(g.Key.Culture, g.Key.Segment)))
             .OrderBy(e => e.SinceUtc)
             .ToList();
 
@@ -183,4 +186,19 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
         => names.TryGetValue(userId, out var name) ? name : UnknownUserName;
 
     private static bool SameUser(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    private static bool SameVariant(string culture, string segment, string otherCulture, string otherSegment)
+        => (culture, segment) == (otherCulture, otherSegment);
+
+    /// <summary>
+    /// A whole-item delete removes every variant, so it leaves the item behind on every variant's screen. A
+    /// <see cref="ContentLifecycleAction.DeleteVariant"/> removes only its own variant (handled by
+    /// <see cref="SameVariant"/>).
+    /// </summary>
+    private static bool IsWholeItemDelete(ContentLifecycleAction action)
+        => action == ContentLifecycleAction.Delete;
+
+    /// <summary>The label shown beside a screen or change ("fr-CA"); empty for the default variant.</summary>
+    private static string VariantLabel(string culture, string segment)
+        => culture.Length > 0 ? culture : segment;
 }

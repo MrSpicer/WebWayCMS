@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Startup;
 
@@ -15,15 +16,19 @@ namespace WebWayCMS.Startup;
 internal sealed class PreviewAwareReadContext : IContentReadContext
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly ContentVariantChain _variants;
 
-    public PreviewAwareReadContext(IHttpContextAccessor httpContextAccessor)
+    public PreviewAwareReadContext(IHttpContextAccessor httpContextAccessor, IContentVariantResolver? resolver = null)
     {
         _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
+        _variants = (resolver ?? new DefaultContentVariantResolver()).Resolve();
     }
 
-    public string Culture => string.Empty;
+    public string Culture => _variants.Entries[0].Culture;
 
-    public string Segment => string.Empty;
+    public string Segment => _variants.Entries[0].Segment;
+
+    public ContentVariantChain Variants => _variants;
 
     public ContentReadMode Mode
         => ReadSnapshot() != null ? ContentReadMode.Snapshot

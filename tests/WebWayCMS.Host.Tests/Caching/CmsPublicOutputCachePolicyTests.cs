@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.StaticAssets;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 using NUnit.Framework;
@@ -10,6 +11,7 @@ using NUnit.Framework;
 using WebWayCMS.Caching;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mcp;
 
 namespace WebWayCMS.Host.Tests.Caching;
@@ -30,12 +32,33 @@ public class CmsPublicOutputCachePolicyTests
             Options.Create(new McpOptions()));
     }
 
-    private static OutputCacheContext NewContext(string path, string method = "GET", ClaimsPrincipal? user = null)
+    private static OutputCacheContext NewContext(
+        string path, string method = "GET", ClaimsPrincipal? user = null, IContentVariantResolver? resolver = null)
     {
-        var httpContext = new DefaultHttpContext { Request = { Path = path, Method = method } };
+        var httpContext = new DefaultHttpContext
+        {
+            Request = { Path = path, Method = method },
+            RequestServices = Services(resolver),
+        };
         if (user is not null)
             httpContext.User = user;
         return new OutputCacheContext { HttpContext = httpContext };
+    }
+
+    private static IServiceProvider Services(IContentVariantResolver? resolver = null)
+        => new ServiceCollection()
+            .AddSingleton<IContentVariantResolver>(resolver ?? new DefaultContentVariantResolver())
+            .BuildServiceProvider();
+
+    /// <summary>A request that resolved no variant resolver at all.</summary>
+    private static IServiceProvider NoResolverServices() => new ServiceCollection().BuildServiceProvider();
+
+    /// <summary>A resolver a test can point at a chain and turn caching off with.</summary>
+    private sealed class TestVariantResolver(ContentVariantChain chain, bool cacheable = true) : IContentVariantResolver
+    {
+        public ContentVariantChain Resolve() => chain;
+
+        public bool IsCacheable { get; } = cacheable;
     }
 
     private static ClaimsPrincipal Authenticated() =>
@@ -70,6 +93,55 @@ public class CmsPublicOutputCachePolicyTests
             Assert.That(context.Tags, Does.Contain(CmsPublicOutputCachePolicy.Tag));
             Assert.That(context.ResponseExpirationTimeSpan, Is.EqualTo(new CacheOptions().OutputCacheExpiration));
             Assert.That(context.HttpContext.Items["CmsCache:Generation"], Is.EqualTo("4.0"));
+        });
+    }
+
+    [Test]
+    public async Task CacheRequestAsync_VariantResolver_VariesByTheChainKey()
+    {
+        var chain = new ContentVariantChain([new ContentVariant("fr-ca", string.Empty)]);
+        var context = NewContext("/", resolver: new TestVariantResolver(chain));
+
+        await _policy.CacheRequestAsync(context);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.EnableOutputCaching, Is.True);
+            Assert.That(context.CacheVaryByRules.VaryByValues["variant"], Is.EqualTo(chain.Key));
+        });
+    }
+
+    [Test]
+    public async Task CacheRequestAsync_NoVariantResolver_IsCacheableOnTheDefaultChain()
+    {
+        var httpContext = new DefaultHttpContext
+        {
+            Request = { Path = "/", Method = HttpMethods.Get },
+            RequestServices = NoResolverServices(),
+        };
+        var context = new OutputCacheContext { HttpContext = httpContext };
+
+        await _policy.CacheRequestAsync(context);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.EnableOutputCaching, Is.True);
+            Assert.That(context.CacheVaryByRules.VaryByValues["variant"], Is.EqualTo(ContentVariantChain.Default.Key));
+        });
+    }
+
+    [Test]
+    public async Task CacheRequestAsync_NonCacheableResolver_DisablesCaching()
+    {
+        var context = NewContext("/", resolver: new TestVariantResolver(ContentVariantChain.Default, cacheable: false));
+
+        await _policy.CacheRequestAsync(context);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.EnableOutputCaching, Is.False);
+            Assert.That(context.AllowCacheLookup, Is.False);
+            Assert.That(context.AllowCacheStorage, Is.False);
         });
     }
 
@@ -155,7 +227,11 @@ public class CmsPublicOutputCachePolicyTests
     [Test]
     public async Task CacheRequestAsync_NullPathValue_TreatsAsEmptyPath()
     {
-        var httpContext = new DefaultHttpContext { Request = { Path = new PathString((string?)null), Method = "GET" } };
+        var httpContext = new DefaultHttpContext
+        {
+            Request = { Path = new PathString((string?)null), Method = "GET" },
+            RequestServices = Services(),
+        };
         var context = new OutputCacheContext { HttpContext = httpContext };
 
         await _policy.CacheRequestAsync(context);

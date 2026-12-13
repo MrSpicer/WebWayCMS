@@ -1,3 +1,5 @@
+using WebWayCMS.Data.Services.Variants;
+
 namespace WebWayCMS.Data.Services.Lifecycle;
 
 /// <summary>One committed store write, as an event reports it.</summary>
@@ -11,4 +13,5 @@ public sealed record ContentChange(
     string ContentTypeKey,
     Guid VersionId,
     Guid ChangeSetId,
-    ContentChangeKind Kind);
+    ContentChangeKind Kind,
+    ContentVariant Variant = default);

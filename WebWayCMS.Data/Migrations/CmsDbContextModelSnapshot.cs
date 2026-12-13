@@ -461,6 +461,11 @@ namespace WebWayCMS.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("Culture")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<Guid?>("EditorSessionId")
                         .HasColumnType("uuid");
 
@@ -475,6 +480,11 @@ namespace WebWayCMS.Data.Migrations
 
                     b.Property<Guid?>("RootNodeId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Segment")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("UserId")
                         .IsRequired()
@@ -818,6 +828,11 @@ namespace WebWayCMS.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("Culture")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<DateTime>("LastSeenUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -829,6 +844,11 @@ namespace WebWayCMS.Data.Migrations
 
                     b.Property<int>("Screen")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Segment")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<DateTime>("StartedUtc")
                         .HasColumnType("timestamp with time zone");
@@ -1158,6 +1178,11 @@ namespace WebWayCMS.Data.Migrations
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Culture")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<int>("ItemCount")
                         .HasColumnType("integer");
 
@@ -1174,6 +1199,11 @@ namespace WebWayCMS.Data.Migrations
                     b.Property<Guid>("PageVersionId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Segment")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("StateHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -1183,9 +1213,9 @@ namespace WebWayCMS.Data.Migrations
 
                     b.HasIndex("PageVersionId");
 
-                    b.HasIndex("PageNodeId", "CreatedUtc");
+                    b.HasIndex("PageNodeId", "Culture", "Segment", "CreatedUtc");
 
-                    b.HasIndex("PageNodeId", "Kind", "CreatedUtc");
+                    b.HasIndex("PageNodeId", "Culture", "Segment", "Kind", "CreatedUtc");
 
                     b.ToTable("PageSetSnapshots", (string)null);
                 });
@@ -1585,7 +1615,7 @@ namespace WebWayCMS.Data.Migrations
             modelBuilder.Entity("WebWayCMS.Data.Models.ContentVersion", b =>
                 {
                     b.HasOne("WebWayCMS.Data.Models.ContentNode", "Node")
-                        .WithMany()
+                        .WithMany("Versions")
                         .HasForeignKey("NodeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1771,6 +1801,11 @@ namespace WebWayCMS.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Version");
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.ContentNode", b =>
+                {
+                    b.Navigation("Versions");
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.ContentVersion", b =>

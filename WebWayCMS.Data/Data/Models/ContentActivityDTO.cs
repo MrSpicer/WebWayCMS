@@ -20,6 +20,12 @@ public record ContentActivityDTO
 
     public string ContentTypeKey { get; set; } = string.Empty;
 
+    /// <summary>The variant (culture) the change was written in; "" is the default culture.</summary>
+    public string Culture { get; set; } = string.Empty;
+
+    /// <summary>The variant (segment) the change was written in; "" is the default segment.</summary>
+    public string Segment { get; set; } = string.Empty;
+
     /// <summary>The user action the change belongs to (a page publish's zone items carry <c>Publish</c>).</summary>
     public ContentLifecycleAction Action { get; set; }
 

@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.StaticAssets;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mcp;
 
 namespace WebWayCMS.Caching;
@@ -53,10 +55,14 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
     public ValueTask CacheRequestAsync(OutputCacheContext context, CancellationToken cancellationToken = default)
     {
         var request = context.HttpContext.Request;
+        // A per-visitor resolver (an experiment assignment) can turn caching off; the chain key varies the
+        // stored response so one variant's page is never served for another's.
+        var resolver = context.HttpContext.RequestServices.GetService<IContentVariantResolver>();
         var cacheable = (request.Method == HttpMethods.Get || request.Method == HttpMethods.Head)
             && !context.HttpContext.User.Identity!.IsAuthenticated
             && !request.Headers.ContainsKey("Authorization")
-            && !IsExcludedPath(request.Path);
+            && !IsExcludedPath(request.Path)
+            && resolver?.IsCacheable != false;
         context.EnableOutputCaching = cacheable;
         // The middleware decides lookup and body capture right after this call: without both flags a
         // response is neither served from the cache nor buffered for storing (ServeResponseAsync can
@@ -68,6 +74,8 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
             var generation = _generation.Key;
             context.HttpContext.Items[GenerationItemKey] = generation;
             context.CacheVaryByRules.VaryByValues["gen"] = generation;
+            context.CacheVaryByRules.VaryByValues["variant"] =
+                (resolver?.Resolve() ?? ContentVariantChain.Default).Key;
             // The catch-all route puts the page path in the query-less slug, but admin pages pass
             // ?role= and friends: vary on the whole query string.
             context.CacheVaryByRules.QueryKeys = "*";

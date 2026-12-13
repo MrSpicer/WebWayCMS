@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace WebWayCMS.Data.Models;
 
 /// <summary>
@@ -28,4 +30,15 @@ public record ContentNode
     public bool IsArchived { get; set; }
 
     public bool IsHidden { get; set; }
+
+    /// <summary>
+    /// Every version of this node, across variants. A navigation only (no column): the variant fallback's anti-join
+    /// and the node's history read it.
+    /// </summary>
+    /// <remarks>
+    /// Excluded from the read cache's JSON round-trip: <see cref="ContentVersion.Node"/> is auto-included with a
+    /// version and points back here, so serializing both would loop forever.
+    /// </remarks>
+    [JsonIgnore]
+    public List<ContentVersion> Versions { get; set; } = new();
 }

@@ -9,6 +9,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Startup;
 
 namespace WebWayCMS.Host.Tests;
@@ -58,7 +59,47 @@ public class ContentReadContextTests
             Assert.That(context.Mode, Is.EqualTo(ContentReadMode.Published));
             Assert.That(context.Culture, Is.Empty);
             Assert.That(context.Segment, Is.Empty);
+            Assert.That(context.Variants.Entries, Is.EqualTo(new[] { ContentVariant.Default }));
         });
+    }
+
+    [Test]
+    public void PublishedContentReadContext_UsesTheResolverChain()
+    {
+        var fr = new ContentVariant("fr", string.Empty);
+
+        var context = new PublishedContentReadContext(new FixedVariantResolver(fr));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Variants.Entries, Is.EqualTo(new[] { fr, ContentVariant.Default }));
+            Assert.That(context.Culture, Is.EqualTo("fr"));
+            Assert.That(context.Segment, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void PreviewAwareReadContext_UsesTheResolverChain()
+    {
+        var fr = new ContentVariant("fr", "seg");
+
+        var context = new PreviewAwareReadContext(Accessor(Context()), new FixedVariantResolver(fr));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Variants.Entries, Is.EqualTo(new[] { fr, ContentVariant.Default }));
+            Assert.That(context.Culture, Is.EqualTo("fr"));
+            Assert.That(context.Segment, Is.EqualTo("seg"));
+        });
+    }
+
+    private sealed class FixedVariantResolver(params ContentVariant[] entries) : IContentVariantResolver
+    {
+        private readonly ContentVariantChain _chain = new(entries);
+
+        public ContentVariantChain Resolve() => _chain;
+
+        public bool IsCacheable => true;
     }
 
     [Test]

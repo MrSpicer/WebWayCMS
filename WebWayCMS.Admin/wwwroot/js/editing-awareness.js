@@ -91,6 +91,8 @@
         const nodeId = region.dataset.nodeId;
         const rootNodeId = GUID.test(region.dataset.rootNodeId || '') ? region.dataset.rootNodeId : null;
         const contentType = region.dataset.contentType;
+        const culture = region.dataset.culture || '';
+        const segment = region.dataset.segment || '';
         const initialCursor = parseInt(region.dataset.cursor, 10) || 0;
         const isZoneScreen = screen !== 'Form';
 
@@ -112,8 +114,10 @@
             return (!isZoneScreen || change.isScreenItem) ? 'this' : 'something on this page';
         }
 
+        function variantLabel(v) { return v ? ' \u00b7 ' + v : ''; }
+
         function describeChange(change) {
-            const who = change.isSelf ? 'You' : change.name;
+            const who = (change.isSelf ? 'You' : change.name) + variantLabel(change.variant);
             const where = change.isSelf
                 ? (change.via === 'Mcp' ? ' via MCP' : ' in another tab')
                 : (change.via === 'Mcp' ? ' via MCP' : '');
@@ -140,12 +144,12 @@
                 const sameScreen = others.filter(function (e) { return e.screen === screen; });
                 const otherScreens = others.filter(function (e) { return e.screen !== screen; });
                 const parts = [];
-                const sameNames = unique(sameScreen.map(function (e) { return e.name; }));
+                const sameNames = unique(sameScreen.map(function (e) { return e.name + variantLabel(e.variant); }));
                 if (sameNames.length > 0) {
                     parts.push(joinNames(sameNames) + (sameNames.length === 1 ? ' is' : ' are') + ' also editing this');
                 }
                 otherScreens.forEach(function (e) {
-                    parts.push(e.name + ' has ' + (SCREEN_LABELS[e.screen] || 'an editor') + ' open'
+                    parts.push(e.name + variantLabel(e.variant) + ' has ' + (SCREEN_LABELS[e.screen] || 'an editor') + ' open'
                         + (isZoneScreen ? ' on this page' : ''));
                 });
                 lines.push(parts.join('; ') + '.');
@@ -213,6 +217,8 @@
                         nodeId: nodeId,
                         rootNodeId: rootNodeId,
                         screen: screen,
+                        culture: culture,
+                        segment: segment,
                         cursor: cursor
                     }
                 });

@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Page;
 using WebWayCMS.Pages;
 using WebWayCMS.Services;
@@ -68,6 +69,48 @@ public class PageRouteProjectionTests
             RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
             _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
             new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+    }
+
+    private PageModel NewModel(IContentVariantScope scope)
+        => new(_store, TestSupport.CreateMapper(),
+            RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
+            _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
+            new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            scope);
+
+    [Test]
+    public async Task PublishPageAsync_NonDefaultVariant_LeavesTheSharedRoutesAlone()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+
+        var page = Page(slug: "bonjour", routeIds: Guid.NewGuid());
+        page.Version.Culture = "fr";
+        _store.GetCurrentDraftAsync(page.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(page);
+
+        var result = await model.PublishPageAsync(page.Version.Node.Id);
+
+        Assert.That(result.Success, Is.True);
+        await _routeStore.DidNotReceive().PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _routeService.DidNotReceive().UpsertAsync(Arg.Any<CMSRouteDTO>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task UnpublishPageAsync_NonDefaultVariant_KeepsTheSharedRoutes()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+        var pageId = Guid.NewGuid();
+        _store.UnpublishAsync(pageId, Arg.Any<CancellationToken>())
+            .Returns(new ContentWriteResult(true));
+
+        var result = await model.UnpublishPageAsync(pageId);
+
+        Assert.That(result.Success, Is.True);
+        await _routeRegistration.DidNotReceive().UnregisterContentRoutesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _routeService.DidNotReceive().DeleteByOwningContentsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     private static PageDTO Page(Guid? nodeId = null, Guid? parentId = null, string slug = "docs",

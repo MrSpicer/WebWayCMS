@@ -3,6 +3,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Scheduling;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests.Scheduling;
 
@@ -68,10 +69,23 @@ public class ContentScheduleStoreTests
         AddNode(Draft(Now.AddHours(-2), null));                                              // no date
         AddNode(Draft(Now.AddHours(-2), Now.AddMinutes(-1)) with { PublishedUtc = Now.AddMinutes(-30) }); // published once, then taken down
         AddNode(Draft(Now.AddHours(-2), Now.AddMinutes(-1)) with { IsCurrentDraft = false }); // not the current draft
-        AddNode(Draft(Now.AddHours(-2), Now.AddMinutes(-1)) with { Culture = "fr" });         // another variant
         AddNode("articles", Guid.Empty, deleted: true, Draft(Now.AddHours(-2), Now.AddMinutes(-1)));
 
         Assert.That(await NewStore().FindDueAsync(Now, 10), Is.Empty);
+    }
+
+    [Test]
+    public async Task FindDueAsync_NonDefaultVariantStart_IsDue()
+    {
+        var nodeId = AddNode(Draft(Now.AddHours(-2), Now.AddMinutes(-1)) with { Culture = "fr" });
+
+        var due = await NewStore().FindDueAsync(Now, 10);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(due.Single().NodeId, Is.EqualTo(nodeId));
+            Assert.That(due.Single().Culture, Is.EqualTo("fr"));
+        });
     }
 
     [Test]
@@ -204,7 +218,7 @@ public class ContentScheduleStoreTests
         AddNode(Draft(Now.AddHours(-2), Now.AddMinutes(-1)));   // due, not pending
         AddNode(Draft(Now.AddHours(-2), Now.AddHours(-3)));     // back-dated
 
-        var pending = await NewStore().GetPendingAsync(Now);
+        var pending = await NewStore().GetPendingAsync(Now, ContentVariant.Default);
 
         Assert.That(pending, Is.EquivalentTo(new Dictionary<Guid, ContentSchedule>
         {
@@ -212,5 +226,22 @@ public class ContentScheduleStoreTests
             [ending] = new(null, Now.AddHours(2)),
             [both] = new(Now.AddHours(3), Now.AddHours(4)),
         }));
+    }
+
+    [Test]
+    public async Task GetPendingAsync_IsPerVariant_SoOneVariantDoesNotOverwriteAnother()
+    {
+        var nodeId = AddNode(
+            Draft(Now.AddHours(-2), Now.AddHours(1)),
+            Draft(Now.AddHours(-2), Now.AddHours(5)) with { Culture = "fr" });
+
+        var @default = await NewStore().GetPendingAsync(Now, ContentVariant.Default);
+        var fr = await NewStore().GetPendingAsync(Now, new ContentVariant("fr", string.Empty));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(@default[nodeId].PublishUtc, Is.EqualTo(Now.AddHours(1)));
+            Assert.That(fr[nodeId].PublishUtc, Is.EqualTo(Now.AddHours(5)));
+        });
     }
 }

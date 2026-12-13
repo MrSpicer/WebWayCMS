@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
 
@@ -47,12 +48,7 @@ public static class ContentQueryExtensions
                             : v.State == ContentVersionState.Published);
         }
 
-        return v => v.Culture == ctx.Culture
-                 && v.Segment == ctx.Segment
-                 && !v.Node.IsDeleted
-                 && (ctx.Mode == ContentReadMode.Draft
-                        ? v.IsCurrentDraft
-                        : v.State == ContentVersionState.Published);
+        return VariantVersionPredicate.Build(ctx.Variants, ctx.Mode);
     }
 
     /// <summary>Rewrites the version predicate's parameter to the content type's <c>Version</c> navigation.</summary>

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services.Scheduling;
 
@@ -25,7 +26,7 @@ public sealed class ContentScheduleStore : IContentScheduleStore
         var ends = await Versions.DueEnds(nowUtc)
             .OrderBy(v => v.PublishEndUtc)
             .Take(take)
-            .Select(v => new ScheduledAction(ScheduledActionKind.Unpublish, v.NodeId, v.Node.ContentTypeKey, v.Id, v.PublishEndUtc!.Value))
+            .Select(v => new ScheduledAction(ScheduledActionKind.Unpublish, v.NodeId, v.Node.ContentTypeKey, v.Id, v.PublishEndUtc!.Value, v.Culture, v.Segment))
             .ToListAsync(ct);
         if (ends.Count >= take)
             return ends;
@@ -33,7 +34,7 @@ public sealed class ContentScheduleStore : IContentScheduleStore
         var starts = await Versions.DueStarts(nowUtc)
             .OrderBy(v => v.PublishStartUtc)
             .Take(take - ends.Count)
-            .Select(v => new ScheduledAction(ScheduledActionKind.Publish, v.NodeId, v.Node.ContentTypeKey, v.Id, v.PublishStartUtc!.Value))
+            .Select(v => new ScheduledAction(ScheduledActionKind.Publish, v.NodeId, v.Node.ContentTypeKey, v.Id, v.PublishStartUtc!.Value, v.Culture, v.Segment))
             .ToListAsync(ct);
 
         return [.. ends, .. starts];
@@ -47,7 +48,7 @@ public sealed class ContentScheduleStore : IContentScheduleStore
         if (scheduled == null)
             return null;
 
-        var history = await Versions.DefaultVariant()
+        var history = await Versions.InVariant(new ContentVariant(scheduled.Culture, scheduled.Segment))
             .Where(v => v.NodeId == scheduled.NodeId && v.VersionNumber <= scheduled.VersionNumber)
             .OrderByDescending(v => v.VersionNumber)
             .Select(v => new { v.CreatedBy, v.PublishStartUtc, v.PublishEndUtc })
@@ -66,12 +67,13 @@ public sealed class ContentScheduleStore : IContentScheduleStore
         return setter;
     }
 
-    public async Task<IReadOnlyDictionary<Guid, ContentSchedule>> GetPendingAsync(DateTime nowUtc, CancellationToken ct = default)
+    public async Task<IReadOnlyDictionary<Guid, ContentSchedule>> GetPendingAsync(
+        DateTime nowUtc, ContentVariant variant, CancellationToken ct = default)
     {
-        var starts = await Versions.PendingStarts(nowUtc)
+        var starts = await Versions.PendingStarts(nowUtc).InVariant(variant)
             .Select(v => new { v.NodeId, v.PublishStartUtc })
             .ToListAsync(ct);
-        var ends = await Versions.PendingEnds(nowUtc)
+        var ends = await Versions.PendingEnds(nowUtc).InVariant(variant)
             .Select(v => new { v.NodeId, v.PublishEndUtc })
             .ToListAsync(ct);
 

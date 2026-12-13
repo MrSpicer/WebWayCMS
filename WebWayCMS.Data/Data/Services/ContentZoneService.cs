@@ -4,6 +4,7 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
 
@@ -35,6 +36,7 @@ public sealed class ContentZoneService : IContentZoneService
     // Built over the same scoped context (not injected): every zone write path shares its transaction semantics.
     private readonly ICmsTransaction _transaction;
     private readonly IContentLifecycle _lifecycle;
+    private readonly IContentVariantScope _variantScope;
 
     /// <summary>The content type key of zone items (the lifecycle gate's key for item writes).</summary>
     internal const string ItemTypeKey = "contentzoneitems";
@@ -62,7 +64,8 @@ public sealed class ContentZoneService : IContentZoneService
         PageZoneTree tree,
         IPageHistoryRecorder recorder,
         IContentReadCache? readCache = null,
-        IContentLifecycle? lifecycle = null)
+        IContentLifecycle? lifecycle = null,
+        IContentVariantScope? variantScope = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _zoneStore = zoneStore ?? throw new ArgumentNullException(nameof(zoneStore));
@@ -75,7 +78,17 @@ public sealed class ContentZoneService : IContentZoneService
         _readCache = readCache;
         _transaction = new CmsTransaction(_context);
         _lifecycle = lifecycle ?? PassThroughContentLifecycle.Instance;
+        _variantScope = variantScope ?? new ContentVariantScope();
     }
+
+    /// <summary>The variant items (placement, active state, content) are read and written in.</summary>
+    private ContentVariant Variant => _variantScope.Current;
+
+    /// <summary>
+    /// Zones and their ownership are invariant: their own store reads and writes always run in the default variant,
+    /// whichever variant's items are being edited. Null when no variant scope is ambient (tests).
+    /// </summary>
+    private IDisposable UseDefaultZoneVariant() => _variantScope.Use(ContentVariant.Default);
 
     // ─── item resolution ──────────────────────────────────────────────────────
 
@@ -105,7 +118,7 @@ public sealed class ContentZoneService : IContentZoneService
     private Task<TValue> PublishedCachedAsync<TValue>(
         string suffix, Func<CancellationToken, ValueTask<TValue>> load, CancellationToken ct)
         => _readContext.Mode == ContentReadMode.Published && _readCache != null && !_context.HasOpenTransaction
-            ? _readCache.GetOrCreateAsync($"zonesvc:{suffix}:{_readContext.Culture}:{_readContext.Segment}:{_context.CurrentSiteId}", load, ct)
+            ? _readCache.GetOrCreateAsync($"zonesvc:{suffix}:{_readContext.Variants.Key}:{_context.CurrentSiteId}", load, ct)
             : load(ct).AsTask();
 
     // ─── owned zones ──────────────────────────────────────────────────────────
@@ -252,7 +265,7 @@ public sealed class ContentZoneService : IContentZoneService
         var ownerIds = owned.Select(OwnerOf).Distinct().ToList();
         var owners = (await _context.Set<ContentVersion>()
                 .AsNoTracking()
-                .CurrentDrafts()
+                .CurrentDrafts(Variant)
                 .Where(v => ownerIds.Contains(v.NodeId))
                 .Select(v => new { v.NodeId, v.Node.ContentTypeKey, v.Title })
                 .ToListAsync(ct))
@@ -295,7 +308,7 @@ public sealed class ContentZoneService : IContentZoneService
         var draftIds = drafts.Select(i => i.Version.NodeId).ToList();
         var published = (await _context.Set<ContentZoneItemDTO>()
                 .AsNoTracking()
-                .DefaultVariant()
+                .InVariant(Variant)
                 .Where(i => draftIds.Contains(i.Version.NodeId) && i.Version.State == ContentVersionState.Published)
                 .ToListAsync(ct))
             .ToDictionary(i => i.Version.NodeId);
@@ -351,7 +364,7 @@ public sealed class ContentZoneService : IContentZoneService
         var owned = _tree.ZoneOwners().Select(a => a.ZoneNodeId);
         return await _context.Set<ContentZoneDTO>()
             .AsNoTracking()
-            .CurrentDrafts()
+            .CurrentDrafts(ContentVariant.Default)
             .Where(z => !owned.Contains(z.Version.NodeId))
             .CountAsync(ct);
     }
@@ -394,7 +407,10 @@ public sealed class ContentZoneService : IContentZoneService
     }
 
     private async Task<string> ZoneNameAsync(Guid zoneNodeId, CancellationToken ct)
-        => (await _zoneStore.GetCurrentDraftAsync(zoneNodeId, ct))?.Name ?? "a zone";
+    {
+        using var _ = UseDefaultZoneVariant();
+        return (await _zoneStore.GetCurrentDraftAsync(zoneNodeId, ct))?.Name ?? "a zone";
+    }
 
     /// <summary>What an update changed, e.g. "Content edited; Settings changed".</summary>
     private static string DescribeUpdate(ContentZoneItemDTO before, ContentZoneItemDTO after)
@@ -428,8 +444,10 @@ public sealed class ContentZoneService : IContentZoneService
     private async Task<ContentZoneItemDTO> AddItemCoreAsync(Guid zoneNodeId, ContentZoneItemDTO item, CancellationToken ct)
     {
 
-        var zone = await _zoneStore.GetCurrentDraftAsync(zoneNodeId, ct)
-            ?? throw new InvalidOperationException($"Content zone with ID {zoneNodeId} not found.");
+        ContentZoneDTO zone;
+        using (UseDefaultZoneVariant())
+            zone = await _zoneStore.GetCurrentDraftAsync(zoneNodeId, ct)
+                ?? throw new InvalidOperationException($"Content zone with ID {zoneNodeId} not found.");
 
         // Widgets go live with their page or page layout; a zone with neither has nothing to publish them.
         if (!await IsPageOwnedZoneAsync(zoneNodeId, ct))
@@ -477,6 +495,7 @@ public sealed class ContentZoneService : IContentZoneService
         await LockZonesAsync([zoneNodeId], ct);
 
         var maxOrdinal = await _context.Set<ContentZoneItemDTO>()
+            .InVariant(Variant)
             .Where(ZoneRelations.InZone(zoneNodeId))
             .Select(ZoneRelations.ZoneOrdinal)
             .MaxAsync(o => (int?)o, ct) ?? 0;
@@ -752,6 +771,7 @@ public sealed class ContentZoneService : IContentZoneService
         if (expectedVersionNumber.HasValue && item.Version.VersionNumber != expectedVersionNumber.Value)
             return (false, ContentStore<ContentZoneItemDTO>.StaleVersionMessage);
 
+        using (UseDefaultZoneVariant())
         if (await _zoneStore.GetCurrentDraftAsync(targetZoneNodeId, ct) == null)
             return (false, "Target zone not found.");
 
@@ -845,6 +865,7 @@ public sealed class ContentZoneService : IContentZoneService
         // be in the same page's (or layout's) tree, and not inside the widget itself.
         var targetZoneNodeId = historical.ContentZoneNodeId;
         var sourceZoneNodeId = current.ContentZoneNodeId;
+        using (UseDefaultZoneVariant())
         if (await _zoneStore.GetCurrentDraftAsync(targetZoneNodeId, ct) == null)
             return (false, IContentZoneService.RestoreZoneMissingMessage);
 
@@ -1040,7 +1061,7 @@ public sealed class ContentZoneService : IContentZoneService
             ? []
             : await _context.Set<ContentZoneItemDTO>()
                 .AsNoTracking()
-                .Published()
+                .Published(Variant)
                 .Where(i => !liveIds.Contains(i.Version.NodeId))
                 .Where(ZoneRelations.InZones(zoneIds))
                 .ToListAsync(ct);
@@ -1101,7 +1122,7 @@ public sealed class ContentZoneService : IContentZoneService
     private IQueryable<ContentZoneItemDTO> PendingItems()
         => _context.Set<ContentZoneItemDTO>()
             .AsNoTracking()
-            .CurrentDrafts()
+            .CurrentDrafts(Variant)
             .Where(i => i.Version.State != ContentVersionState.Published);
 
     /// <summary>
@@ -1139,6 +1160,7 @@ public sealed class ContentZoneService : IContentZoneService
     private async Task<(ContentZoneDTO Zone, OwnedZone Owner)> CreateOwnedZoneAsync(
         ContentZoneDTO zone, Guid zoneNodeId, OwnedZone owned, CancellationToken ct)
     {
+        using var _ = UseDefaultZoneVariant();
         var save = await _zoneStore.CreateWithNodeIdAsync(zone, zoneNodeId, ct);
         if (!save.Success)
         {
@@ -1223,6 +1245,7 @@ public sealed class ContentZoneService : IContentZoneService
             await DeleteItemCoreAsync(itemNodeId, visited, ct);
         }
 
+        using var _ = UseDefaultZoneVariant();
         return await _zoneStore.DeleteAsync(zoneNodeId, softDelete: false, ct);
     }
 
@@ -1279,8 +1302,11 @@ public sealed class ContentZoneService : IContentZoneService
             .FirstOrDefaultAsync(ct);
 
     private async Task<ContentZoneDTO?> ResolveZoneAsync(Guid zoneNodeId, CancellationToken ct)
-        => await _zoneStore.GetAsync(zoneNodeId, ct)
-        ?? await _zoneStore.GetCurrentDraftAsync(zoneNodeId, ct);
+    {
+        using var _ = UseDefaultZoneVariant();
+        return await _zoneStore.GetAsync(zoneNodeId, ct)
+            ?? await _zoneStore.GetCurrentDraftAsync(zoneNodeId, ct);
+    }
 
     private static ContentZoneDTO NewZone(string name)
         => new()
