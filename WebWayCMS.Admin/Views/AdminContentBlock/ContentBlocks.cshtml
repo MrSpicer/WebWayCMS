@@ -11,7 +11,7 @@
 
 <div class="container is-fluid admin-page-body">
 
-        @if (!Model.ContentBlocks.Any())
+        @if (Model.Paging.Total == 0)
         {
             <partial name="_EmptyState" model='new EmptyStateModel("fa-cube", "No content blocks yet") { Subtitle = "Create reusable content blocks to embed across your site.", CreateUrl = newUrl, CreateLabel = "New Content Block" }' />
         }
@@ -54,5 +54,6 @@
                     </tbody>
                 </table>
             </div>
+            <partial name="_ListPager" model="Model.Paging" />
         }
 </div>

@@ -43,6 +43,18 @@ public interface IContentStore<T> where T : class, IVersionedContent
     /// <summary>The current drafts with no relation <paramref name="name"/> (e.g. root pages: no parent), newest first.</summary>
     Task<List<T>> FindCurrentDraftsWithoutRelationAsync(string name, CancellationToken ct = default);
 
+    /// <summary>One page of <see cref="GetAllCurrentDraftsAsync"/> (newest first), with the total.</summary>
+    Task<ContentPage<T>> GetCurrentDraftsPageAsync(int skip, int take, CancellationToken ct = default);
+
+    /// <summary>One page of <see cref="FindCurrentDraftsRelatedAsync"/> (by ordinal, then newest first), with the total.</summary>
+    Task<ContentPage<T>> FindCurrentDraftsRelatedPageAsync(string name, Guid targetNodeId, int skip, int take, CancellationToken ct = default);
+
+    /// <summary>One page of <see cref="FindCurrentDraftsWithoutRelationAsync"/> (newest first), with the total.</summary>
+    Task<ContentPage<T>> FindCurrentDraftsWithoutRelationPageAsync(string name, int skip, int take, CancellationToken ct = default);
+
+    /// <summary>The current drafts with relation <paramref name="name"/> to any of <paramref name="targetNodeIds"/>, newest first.</summary>
+    Task<List<T>> FindCurrentDraftsRelatedToAnyAsync(string name, IReadOnlyCollection<Guid> targetNodeIds, CancellationToken ct = default);
+
     /// <summary>Counts the current drafts' relation <paramref name="name"/> rows, grouped by target node.</summary>
     Task<Dictionary<Guid, int>> CountCurrentDraftsByRelationAsync(string name, CancellationToken ct = default);
 

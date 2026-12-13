@@ -10,6 +10,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Models.Shared;
@@ -115,22 +116,36 @@ public class ContentToolsetTests
         Assert.That(() => _tools.DescribeContentType("nope"), Throws.TypeOf<McpException>());
 
     [Test]
-    public async Task ListContent_ReturnsHandlerApiList()
+    public async Task ListContent_ReturnsHandlerApiListPage()
     {
-        var items = new object[] { new { id = Guid.NewGuid(), title = "x" } };
-        _handler.GetApiListAsync(Arg.Any<CancellationToken>()).Returns(items);
+        var page = new ContentPage<object>([new { id = Guid.NewGuid(), title = "x" }], 7, 5, 1);
+        _handler.GetApiListPageAsync(5, 1, Arg.Any<CancellationToken>()).Returns(page);
 
-        Assert.That(await _tools.ListContent("contentblocks"), Is.EqualTo(items));
+        Assert.That(await _tools.ListContent("contentblocks", skip: 5, take: 1), Is.SameAs(page));
     }
 
     [Test]
-    public async Task ListSecondaryContent_WhenValidKey_ReturnsSecondaryList()
+    public async Task ListContent_Defaults_AskForTheFirstPage()
+    {
+        var page = new ContentPage<object>([], 0, 0, ContentPaging.DefaultTake);
+        _handler.GetApiListPageAsync(0, ContentPaging.DefaultTake, Arg.Any<CancellationToken>()).Returns(page);
+
+        Assert.That(await _tools.ListContent("contentblocks"), Is.SameAs(page));
+    }
+
+    [Test]
+    public async Task ListSecondaryContent_WhenValidKey_ReturnsOnePageOfTheSecondaryList()
     {
         _handler.SecondaryApiListKeys.Returns(new[] { "articlelists" });
-        var items = new object[] { new { id = Guid.NewGuid(), title = "l" } };
+        var items = new object[] { new { id = Guid.NewGuid(), title = "a" }, new { id = Guid.NewGuid(), title = "b" }, new { id = Guid.NewGuid(), title = "c" } };
         _handler.GetSecondaryApiListAsync("articlelists", Arg.Any<CancellationToken>()).Returns(items);
 
-        Assert.That(await _tools.ListSecondaryContent("contentblocks", "articlelists"), Is.EqualTo(items));
+        var page = await _tools.ListSecondaryContent("contentblocks", "articlelists", skip: 1, take: 1);
+
+        Assert.That(page.Items, Is.EqualTo(new[] { items[1] }));
+        Assert.That(page.Total, Is.EqualTo(3));
+        Assert.That(page.Skip, Is.EqualTo(1));
+        Assert.That(page.Take, Is.EqualTo(1));
     }
 
     [Test]

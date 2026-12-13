@@ -35,11 +35,14 @@ public sealed class ContentBlockModel : AdminCrudModel<ContentBlockDTO>, IConten
         return _mapper.Map<ContentBlockViewModel>(dto);
     }
 
-    public async Task<ContentBlockIndexViewModel> GetContentBlockIndexAsync(CancellationToken ct = default)
+    public Task<ContentBlockIndexViewModel> GetContentBlockIndexAsync(CancellationToken ct = default)
+        => GetContentBlockIndexAsync(0, ContentPaging.DefaultTake, ct);
+
+    public async Task<ContentBlockIndexViewModel> GetContentBlockIndexAsync(int skip, int take, CancellationToken ct = default)
     {
-        var dtos = await _store.GetAllCurrentDraftsAsync(ct);
-        var items = dtos.Select(d => _mapper.Map<ContentBlockItemViewModel>(d)).ToList();
-        return new ContentBlockIndexViewModel { ContentBlocks = items };
+        var page = await _store.GetCurrentDraftsPageAsync(skip, take, ct);
+        var items = page.Items.Select(d => _mapper.Map<ContentBlockItemViewModel>(d)).ToList();
+        return new ContentBlockIndexViewModel { ContentBlocks = items, Paging = ListPaging.Of(page) };
     }
 
     public Task<ContentBlockUpsertViewModel?> GetUpsertModelAsync(Guid? nodeId, CancellationToken ct = default)
@@ -54,6 +57,12 @@ public sealed class ContentBlockModel : AdminCrudModel<ContentBlockDTO>, IConten
     // IAdminCrudHandler members
     public override async Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
         => await GetContentBlockIndexAsync(ct);
+
+    public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
+    {
+        var (skip, take) = ListPaging.FromQuery(query);
+        return await GetContentBlockIndexAsync(skip, take, ct);
+    }
 
     public override async Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default)
         => await GetUpsertModelAsync(id, ct);

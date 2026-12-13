@@ -11,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using ModelContextProtocol.AspNetCore;
+using ModelContextProtocol.AspNetCore.Authentication;
 using ModelContextProtocol.Authentication;
 using ModelContextProtocol.Server;
 
@@ -43,7 +44,9 @@ public static class McpServiceCollectionExtensions
         services.AddScoped<IMcpCaller, HttpMcpCaller>();
         services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, McpTokenAuthenticationHandler>(McpTokenAuthenticationHandler.SchemeName, null)
-            .AddMcp(o =>
+            // No display name: Identity lists every scheme that has one as an external login provider, which
+            // would put a broken "MCP Authentication" button on the Login and Register pages.
+            .AddMcp(McpAuthenticationDefaults.AuthenticationScheme, displayName: null!, o =>
             {
                 o.ResourceMetadataUri = new Uri(McpTokenAuthenticationHandler.ResourceMetadataPath, UriKind.Relative);
                 o.Events.OnResourceMetadataRequest = ctx =>

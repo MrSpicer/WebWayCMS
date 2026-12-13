@@ -11,7 +11,7 @@
 
 <div class="container is-fluid admin-page-body">
 
-        @if (!Model.PageLayouts.Any())
+        @if (Model.Paging.Total == 0)
         {
             <partial name="_EmptyState" model='new EmptyStateModel("fa-columns", "No page layouts yet") { Subtitle = "A page layout names an MVC layout file and holds the content of its layout zones.", CreateUrl = newUrl, CreateLabel = "New Page Layout" }' />
         }
@@ -62,5 +62,6 @@
                     </tbody>
                 </table>
             </div>
+            <partial name="_ListPager" model="Model.Paging" />
         }
 </div>

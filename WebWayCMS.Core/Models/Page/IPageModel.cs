@@ -5,6 +5,7 @@ namespace WebWayCMS.Models.Page;
 
 public interface IPageModel
 {
+    /// <summary>Every page as one URL tree (site navigation); the admin list pages it, see <c>PageModel.GetAdminPageIndexAsync</c>.</summary>
     Task<PageIndexViewModel> GetPageIndexAsync(CancellationToken ct = default);
     Task<(bool Success, string? ErrorMessage)> SavePageUpsertAsync(PageUpsertViewModel model, CancellationToken ct = default);
     Task<VersionHistoryViewModel?> GetVersionHistoryAsync(Guid nodeId, CancellationToken ct = default);

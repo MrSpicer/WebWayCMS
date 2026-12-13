@@ -40,14 +40,18 @@ public sealed class ArticleListModel : AdminCrudModel<ArticleListDTO>, IArticleL
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
     }
 
-    public async Task<ArticleListIndexViewModel> GetArticleListIndexAsync(CancellationToken ct = default)
+    public Task<ArticleListIndexViewModel> GetArticleListIndexAsync(CancellationToken ct = default)
+        => GetArticleListIndexAsync(0, ContentPaging.DefaultTake, ct);
+
+    public async Task<ArticleListIndexViewModel> GetArticleListIndexAsync(int skip, int take, CancellationToken ct = default)
     {
-        var lists = await _listStore.GetAllCurrentDraftsAsync(ct);
+        var page = await _listStore.GetCurrentDraftsPageAsync(skip, take, ct);
         var counts = await _articleStore.CountCurrentDraftsByRelationAsync(ArticleModel.ListRelation, ct);
 
         return new ArticleListIndexViewModel
         {
-            ArticleLists = lists.Select(l =>
+            Paging = ListPaging.Of(page),
+            ArticleLists = page.Items.Select(l =>
             {
                 var item = _mapper.Map<ArticleListItemViewModel>(l);
                 item.ArticleCount = counts.GetValueOrDefault(l.Version.Node.Id);
@@ -86,6 +90,12 @@ public sealed class ArticleListModel : AdminCrudModel<ArticleListDTO>, IArticleL
     // IAdminCrudHandler members
     public override async Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
         => await GetArticleListIndexAsync(ct);
+
+    public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
+    {
+        var (skip, take) = ListPaging.FromQuery(query);
+        return await GetArticleListIndexAsync(skip, take, ct);
+    }
 
     public override async Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default)
         => await GetArticleListUpsertAsync(id, ct);

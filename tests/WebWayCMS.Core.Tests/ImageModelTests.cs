@@ -131,8 +131,7 @@ public class ImageModelTests
     [Test]
     public async Task GetImageIndexAsync_MapsCurrentDrafts()
     {
-        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>())
-            .Returns([Dto(title: "One"), Dto(title: "Two")]);
+        _store.StubCurrentDrafts(Dto(title: "One"), Dto(title: "Two"));
 
         var index = await _model.GetImageIndexAsync();
 
@@ -297,7 +296,7 @@ public class ImageModelTests
     [Test]
     public async Task CreateEmptyUpsertViewModel_AndGenericDispatch_Work()
     {
-        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns([Dto()]);
+        _store.StubCurrentDrafts(Dto());
         _store.GetCurrentDraftAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((ImageDTO?)null);
 
         Assert.Multiple(async () =>
@@ -372,5 +371,15 @@ public class ImageModelTests
     {
         _store.GetVersionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((ImageDTO?)null);
         Assert.That(await _model.GetRestoreVersionViewModelAsync(Guid.NewGuid()), Is.Null);
+    }
+
+    [Test]
+    public async Task GetIndexViewModelAsync_Query_PagesTheImages()
+    {
+        _store.StubCurrentDrafts(Dto(title: "One"), Dto(title: "Two"));
+
+        var index = (ImageIndexViewModel)await _model.GetIndexViewModelAsync(PagingQuery.For(1, 5));
+
+        Assert.That((index.Images.Single().Title, index.Paging.Total), Is.EqualTo(("Two", 2)));
     }
 }

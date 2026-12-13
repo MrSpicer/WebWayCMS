@@ -6,6 +6,7 @@ using ModelContextProtocol.Server;
 
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Data.Services.Lifecycle;
@@ -125,20 +126,24 @@ public sealed class ContentToolset
     }
 
     [McpServerTool(Name = "list_content", ReadOnly = true, OpenWorld = false)]
-    [Description("Lists existing items of a content type as { id, title } entries. Articles and the article lists they belong to are separate types: list \"articles\" for articles and \"articlelists\" for lists.")]
-    public async Task<IEnumerable<object>> ListContent(
+    [Description("Lists existing items of a content type, one page at a time: { items: [{ id, title }], total, skip, take }, newest first. Page with skip until skip + items.length reaches total. Articles and the article lists they belong to are separate types: list \"articles\" for articles and \"articlelists\" for lists.")]
+    public async Task<ContentPage<object>> ListContent(
         [Description("The content type to list.")] string contentType,
+        [Description("How many items to skip (default 0).")] int skip = 0,
+        [Description("Page size (default 50, max 200).")] int take = ContentPaging.DefaultTake,
         CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
-        return await handler.GetApiListAsync(ct);
+        return await handler.GetApiListPageAsync(skip, take, ct);
     }
 
     [McpServerTool(Name = "list_secondary_content", ReadOnly = true, OpenWorld = false)]
-    [Description("Lists a content type's additional named list as { id, title } entries. Use list_content_types to discover which keys a content type exposes (secondaryApiListKeys).")]
-    public async Task<IEnumerable<object>> ListSecondaryContent(
+    [Description("Lists a content type's additional named list, one page at a time: { items: [{ id, title }], total, skip, take }. Use list_content_types to discover which keys a content type exposes (secondaryApiListKeys).")]
+    public async Task<ContentPage<object>> ListSecondaryContent(
         [Description("The content type that owns the secondary list.")] string contentType,
         [Description("The secondary list key, e.g. \"articlelists\".")] string key,
+        [Description("How many items to skip (default 0).")] int skip = 0,
+        [Description("Page size (default 50, max 200).")] int take = ContentPaging.DefaultTake,
         CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
@@ -149,7 +154,7 @@ public sealed class ContentToolset
                 : $"Content type '{contentType}' has no secondary list '{key}'. Valid keys: {string.Join(", ", handler.SecondaryApiListKeys)}.";
             throw new McpException(message);
         }
-        return await handler.GetSecondaryApiListAsync(key, ct);
+        return ContentPage<object>.From(await handler.GetSecondaryApiListAsync(key, ct), skip, take);
     }
 
     [McpServerTool(Name = "get_content", ReadOnly = true, OpenWorld = false)]

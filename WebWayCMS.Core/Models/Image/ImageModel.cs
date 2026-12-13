@@ -57,11 +57,14 @@ public sealed class ImageModel : AdminCrudModel<ImageDTO>, IImageModel
         return vm;
     }
 
-    public async Task<ImageIndexViewModel> GetImageIndexAsync(CancellationToken ct = default)
+    public Task<ImageIndexViewModel> GetImageIndexAsync(CancellationToken ct = default)
+        => GetImageIndexAsync(0, ContentPaging.DefaultTake, ct);
+
+    public async Task<ImageIndexViewModel> GetImageIndexAsync(int skip, int take, CancellationToken ct = default)
     {
-        var dtos = await _store.GetAllCurrentDraftsAsync(ct);
-        var items = dtos.Select(d => _mapper.Map<ImageItemViewModel>(d)).ToList();
-        return new ImageIndexViewModel { Images = items };
+        var page = await _store.GetCurrentDraftsPageAsync(skip, take, ct);
+        var items = page.Items.Select(d => _mapper.Map<ImageItemViewModel>(d)).ToList();
+        return new ImageIndexViewModel { Images = items, Paging = ListPaging.Of(page) };
     }
 
     public Task<ImageUpsertViewModel?> GetUpsertModelAsync(Guid? nodeId, CancellationToken ct = default)
@@ -76,6 +79,12 @@ public sealed class ImageModel : AdminCrudModel<ImageDTO>, IImageModel
     // IAdminCrudHandler members
     public override async Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
         => await GetImageIndexAsync(ct);
+
+    public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
+    {
+        var (skip, take) = ListPaging.FromQuery(query);
+        return await GetImageIndexAsync(skip, take, ct);
+    }
 
     public override async Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default)
         => await GetUpsertModelAsync(id, ct);

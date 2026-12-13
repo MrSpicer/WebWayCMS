@@ -70,16 +70,14 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
     /// <summary>The query key that names the zone to list (the relation property, as a "New" link sets it).</summary>
     public const string ZoneQueryKey = nameof(ContentZoneItemUpsertViewModel.ContentZoneNodeId);
 
-    /// <summary>
-    /// An empty list: the admin index always goes through <see cref="GetIndexViewModelAsync(IQueryCollection, CancellationToken)"/>,
-    /// which this handler implements, so nothing reads this overload.
-    /// </summary>
+    /// <summary>The first page of every zone item (<see cref="GetIndexViewModelAsync(IQueryCollection, CancellationToken)"/>).</summary>
     public Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
-        => Task.FromResult<object>(new ContentZoneItemsIndexViewModel());
+        => GetIndexViewModelAsync(QueryCollection.Empty, ct);
 
     /// <summary>
-    /// Every zone item's current draft (removed ones included, so they can be edited or restored), with its zone,
-    /// slot, owner and publish state; only the named zone's when the query names an existing one.
+    /// One page of the zone items' current drafts (removed ones included, so they can be edited or restored), with
+    /// their zone, slot, owner and publish state: every item newest first, or only the named zone's by position when
+    /// the query names an existing one. Within the page, rows are grouped by owner, slot and position.
     /// </summary>
     public async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
     {
@@ -88,12 +86,14 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
             ? await _model.GetByIdAsync(zoneNodeId, ct)
             : null;
 
-        var items = zone != null
-            ? await _model.GetAllCurrentDraftItemsInZoneAsync(zone.Version.Node.Id, ct)
-            : await _model.GetAllCurrentDraftItemsAsync(ct);
+        var (skip, take) = ListPaging.FromQuery(query);
+        var page = zone != null
+            ? await _model.GetCurrentDraftItemsInZonePageAsync(zone.Version.Node.Id, skip, take, ct)
+            : await _model.GetCurrentDraftItemsPageAsync(skip, take, ct);
+        var items = page.Items;
         var zones = zone != null
             ? new Dictionary<Guid, ContentZoneDTO> { [zone.Version.Node.Id] = zone }
-            : (await _model.GetAllZonesAsync(ct)).ToDictionary(z => z.Version.Node.Id);
+            : (await _model.GetZonesAsync(items.Select(i => i.ContentZoneNodeId).Distinct().ToList(), ct)).ToDictionary(z => z.Version.Node.Id);
         var owners = await _model.GetZoneOwnerSummariesAsync(items.Select(i => i.ContentZoneNodeId).Distinct().ToList(), ct);
         var published = await _model.GetPublishedItemNodeIdsAsync(ct);
         // By content, as the Pages list: a draft left equal to what is live (a discard, a revert) is not pending.
@@ -149,6 +149,7 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
             ZoneName = zone?.Name ?? string.Empty,
             ZoneDescription = zone?.Description ?? string.Empty,
             Items = rows,
+            Paging = ListPaging.Of(page),
         };
     }
 

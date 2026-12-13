@@ -91,7 +91,7 @@ public class ContentBlockModelTests
     [Test]
     public async Task GetContentBlockIndexAsync_MapsAll()
     {
-        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ContentBlockDTO> { Dto(), Dto() });
+        _store.StubCurrentDrafts(Dto(), Dto());
 
         var vm = await _model.GetContentBlockIndexAsync();
 
@@ -227,7 +227,7 @@ public class ContentBlockModelTests
     [Test]
     public async Task AdminHandler_IndexUpsertCreateApiAndRestore()
     {
-        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ContentBlockDTO> { Dto() });
+        _store.StubCurrentDrafts(Dto());
         var dto = Dto(version: 5);
         var historical = Dto(nodeId: dto.Version.Node.Id, version: 2);
         _store.GetCurrentDraftAsync(dto.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(dto);
@@ -244,5 +244,15 @@ public class ContentBlockModelTests
             var restore = (ContentBlockUpsertViewModel)(await _model.GetRestoreVersionViewModelAsync(historical.VersionId))!;
             Assert.That(restore.ExpectedVersionNumber, Is.EqualTo(dto.Version.VersionNumber));
         });
+    }
+
+    [Test]
+    public async Task GetIndexViewModelAsync_Query_PagesTheBlocks()
+    {
+        _store.StubCurrentDrafts(Dto(), Dto(), Dto());
+
+        var index = (ContentBlockIndexViewModel)await _model.GetIndexViewModelAsync(PagingQuery.For(1, 1));
+
+        Assert.That((index.ContentBlocks.Count, index.Paging.Total, index.Paging.Skip, index.Paging.Take), Is.EqualTo((1, 3, 1, 1)));
     }
 }

@@ -39,7 +39,7 @@
 
 <div class="container is-fluid admin-page-body">
 
-        @if (!Model.Articles.Any())
+        @if (Model.Paging.Total == 0)
         {
             <partial name="_EmptyState" model='new EmptyStateModel("fa-newspaper", "No articles yet") { Subtitle = filtered ? "Create the first article in this list." : "Create your first article.", CreateUrl = newUrl, CreateLabel = "New Article" }' />
         }
@@ -90,5 +90,6 @@
                     </tbody>
                 </table>
             </div>
+            <partial name="_ListPager" model="Model.Paging" />
         }
 </div>

@@ -83,6 +83,13 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     public abstract string UpsertViewPath { get; }
 
     public abstract Task<object> GetIndexViewModelAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// The index view model for the admin list, which reads its filters and page (<see cref="ListPaging.FromQuery"/>)
+    /// from <paramref name="query"/>. Defaults to the parameterless overload (an unpaged list).
+    /// </summary>
+    public virtual Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
+        => GetIndexViewModelAsync(ct);
     public abstract Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default);
     public abstract object CreateEmptyUpsertViewModel();
 
@@ -187,6 +194,13 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
         var drafts = await Store.GetAllCurrentDraftsAsync(ct);
         return drafts.Select(d => (object)new { id = d.Version.Node.Id, title = PickerTitle(d) });
     }
+
+    /// <summary>
+    /// One page of the current drafts as <c>{ id, title }</c> (newest first), titled by <see cref="PickerTitle"/> and
+    /// paged in the database (MCP <c>list_content</c>).
+    /// </summary>
+    public virtual async Task<ContentPage<object>> GetApiListPageAsync(int skip, int take, CancellationToken ct = default)
+        => (await Store.GetCurrentDraftsPageAsync(skip, take, ct)).Select(d => (object)new { id = d.Version.Node.Id, title = PickerTitle(d) });
 
     /// <summary>The title a picker shows for an item; the version title by default.</summary>
     protected virtual string PickerTitle(TDto item) => item.Version.Title ?? string.Empty;

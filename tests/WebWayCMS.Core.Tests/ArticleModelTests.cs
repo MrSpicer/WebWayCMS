@@ -48,6 +48,11 @@ public class ArticleModelTests
         _store.FindCurrentDraftsRelatedAsync(ArticleModel.ListRelation, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(c => _articles.Where(a => a.Version.TargetOf(ArticleModel.ListRelation) == c.ArgAt<Guid>(1)).ToList());
         _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(_ => _articles.ToList());
+        _store.FindCurrentDraftsRelatedPageAsync(ArticleModel.ListRelation, Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(c => ContentPage<ArticleDTO>.From(
+                _articles.Where(a => a.Version.TargetOf(ArticleModel.ListRelation) == c.ArgAt<Guid>(1)), c.ArgAt<int>(2), c.ArgAt<int>(3)));
+        _store.GetCurrentDraftsPageAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(c => ContentPage<ArticleDTO>.From(_articles, c.ArgAt<int>(0), c.ArgAt<int>(1)));
         _listStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ArticleListDTO>());
     }
 
@@ -526,6 +531,25 @@ public class ArticleModelTests
         {
             Assert.That(items[0].ToString(), Does.Contain(article.Version.Node.Id.ToString()).And.Contain("Hello"));
             Assert.That(items[1].ToString(), Does.EndWith("title =  }"));
+        });
+    }
+
+    [Test]
+    public async Task GetIndexViewModelAsync_Query_PagesTheFilteredArticles()
+    {
+        var list = Guid.NewGuid();
+        _articles.AddRange([Article(list, "1"), Article(list, "2"), Article(list, "3"), Article(Guid.NewGuid(), "other")]);
+        var query = new QueryCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
+        {
+            [ArticleModel.ListQueryKey] = list.ToString(), ["skip"] = "2", ["take"] = "2",
+        });
+
+        var vm = (ArticleIndexViewModel)await _model.GetIndexViewModelAsync(query);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.Articles.Select(a => a.Title), Is.EqualTo(new[] { "3" }));
+            Assert.That((vm.Paging.Total, vm.Paging.Skip, vm.Paging.HasPrevious), Is.EqualTo((3, 2, true)));
         });
     }
 }

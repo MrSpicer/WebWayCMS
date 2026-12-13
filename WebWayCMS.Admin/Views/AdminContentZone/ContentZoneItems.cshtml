@@ -28,7 +28,7 @@
             </div>
         }
 
-        @if (!Model.Items.Any())
+        @if (Model.Paging.Total == 0)
         {
             var empty = new EmptyStateModel("fa-puzzle-piece", isFiltered ? "No items in this zone yet" : "No zone items yet")
             {
@@ -119,5 +119,6 @@
                     </tbody>
                 </table>
             </div>
+            <partial name="_ListPager" model="Model.Paging" />
         }
 </div>

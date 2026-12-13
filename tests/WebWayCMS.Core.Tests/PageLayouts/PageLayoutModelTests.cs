@@ -95,7 +95,7 @@ public class PageLayoutModelTests
         var admin = Layout("admin", "_LayoutAdmin");
         var main = Layout("Default");
         var draft = Layout("Wide", "_LayoutWide");
-        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageLayoutDTO> { main, draft, admin });
+        _store.StubCurrentDrafts(main, draft, admin);
         _store.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns([main.Version.NodeId, admin.Version.NodeId]);
         _history.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<Guid> { admin.Version.NodeId, draft.Version.NodeId });
@@ -119,7 +119,7 @@ public class PageLayoutModelTests
     {
         _siteContext.SiteId.Returns((Guid?)null);
         var untitled = Layout(null!);
-        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageLayoutDTO> { untitled });
+        _store.StubCurrentDrafts(untitled);
         _store.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns((HashSet<Guid>)null!);
         _history.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns((HashSet<Guid>)null!);
 

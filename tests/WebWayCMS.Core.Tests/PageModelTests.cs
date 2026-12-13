@@ -127,6 +127,99 @@ public class PageModelTests
         });
     }
 
+    /// <summary>Stubs the admin index's subtree read over <paramref name="pages"/> by their parent relation.</summary>
+    private void StubChildren(params PageDTO[] pages)
+        => _store.FindCurrentDraftsRelatedToAnyAsync(PageModel.ParentRelation, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(c => pages
+                .Where(p => p.Version.TargetOf(PageModel.ParentRelation) is { } parent && c.ArgAt<IReadOnlyCollection<Guid>>(1).Contains(parent))
+                .ToList());
+
+    private static PageDTO ChildOf(PageDTO parent, string title)
+    {
+        var child = Page(title: title);
+        child.Version.Relations.Add(new ContentRelation { Name = PageModel.ParentRelation, TargetNodeId = parent.Version.Node.Id, Kind = RelationKind.Containment });
+        return child;
+    }
+
+    [Test]
+    public async Task GetAdminPageIndexAsync_PagesTheRootPages_EachWithItsWholeSubtree()
+    {
+        var a = Page(title: "A");
+        var b = ChildOf(a, "B");
+        var c = ChildOf(b, "C");
+        var d = Page(title: "D");
+        _store.FindCurrentDraftsWithoutRelationPageAsync(PageModel.ParentRelation, 0, 1, Arg.Any<CancellationToken>())
+            .Returns(new ContentPage<PageDTO>([a], 2, 0, 1));
+        StubChildren(b, c);
+        _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>
+        {
+            RouteFor(a.Version.Node.Id, "/a"),
+            RouteFor(b.Version.Node.Id, "/a/b"),
+            RouteFor(c.Version.Node.Id, "/a/b/c"),
+            RouteFor(d.Version.Node.Id, "/d"),
+        });
+
+        var vm = await _model.GetAdminPageIndexAsync(0, 1);
+
+        Assert.Multiple(() =>
+        {
+            var root = vm.Pages.Single();
+            Assert.That(root.Path, Is.EqualTo("/a"));
+            Assert.That(root.DescendantCount, Is.EqualTo(2));
+            Assert.That(root.Children.Single().Children.Single().Path, Is.EqualTo("/a/b/c"));
+            Assert.That((vm.Paging.Total, vm.Paging.Count, vm.Paging.HasNext), Is.EqualTo((2, 1, true)));
+        });
+    }
+
+    [Test]
+    public async Task GetAdminPageIndexAsync_ParentCycle_Stops()
+    {
+        var a = Page(title: "A");
+        a.Version.Relations.Add(new ContentRelation { Name = PageModel.ParentRelation, TargetNodeId = a.Version.Node.Id, Kind = RelationKind.Containment });
+        _store.FindCurrentDraftsWithoutRelationPageAsync(PageModel.ParentRelation, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new ContentPage<PageDTO>([a], 1, 0, 50));
+        StubChildren(a);
+        _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO> { RouteFor(a.Version.Node.Id, "/a") });
+
+        var vm = await _model.GetAdminPageIndexAsync(0, 50);
+
+        Assert.That(vm.Pages.Single().Path, Is.EqualTo("/a"));
+    }
+
+    [Test]
+    public async Task GetIndexViewModelAsync_Query_PagesTheRootsBySkipAndTake()
+    {
+        _store.FindCurrentDraftsWithoutRelationPageAsync(PageModel.ParentRelation, 4, 2, Arg.Any<CancellationToken>())
+            .Returns(new ContentPage<PageDTO>([], 0, 4, 2));
+        StubChildren();
+        _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>());
+
+        var vm = (PageIndexViewModel)await _model.GetIndexViewModelAsync(Query(("skip", "4"), ("take", "2")));
+
+        Assert.That((vm.Paging.Skip, vm.Paging.Take, vm.Pages.Count), Is.EqualTo((4, 2, 0)));
+    }
+
+    [Test]
+    public async Task GetApiListPageAsync_PagesThePickerList_KeepingPaths()
+    {
+        var a = Page(title: "A");
+        var b = Page(title: "B");
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { a, b });
+        _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>
+        {
+            RouteFor(a.Version.Node.Id, "/a"),
+            RouteFor(b.Version.Node.Id, "/b"),
+        });
+
+        var page = await _model.GetApiListPageAsync(1, 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((page.Total, page.Skip, page.Take), Is.EqualTo((2, 1, 1)));
+            Assert.That(System.Text.Json.JsonSerializer.Serialize(page.Items.Single()), Does.Contain("\"path\""));
+        });
+    }
+
     [Test]
     public async Task GetPageIndexAsync_BuildsTreeWithRootIntermediateAndLeaf()
     {

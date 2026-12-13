@@ -31,7 +31,7 @@ public class ArticleListModelTests
         _model = new ArticleListModel(_listStore, _articleStore, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
         _articles = new List<ArticleDTO>();
-        _listStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ArticleListDTO>());
+        _listStore.StubCurrentDrafts();
         _articleStore.CountCurrentDraftsByRelationAsync(ArticleModel.ListRelation, Arg.Any<CancellationToken>())
             .Returns(_ => _articles.GroupBy(a => a.Version.TargetOf(ArticleModel.ListRelation)!.Value).ToDictionary(g => g.Key, g => g.Count()));
     }
@@ -106,7 +106,7 @@ public class ArticleListModelTests
     {
         var list = List();
         var empty = List();
-        _listStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ArticleListDTO> { list, empty });
+        _listStore.StubCurrentDrafts(list, empty);
         _articles.AddRange([Article(list.Version.Node.Id), Article(list.Version.Node.Id), Article(Guid.NewGuid())]);
 
         var vm = await _model.GetArticleListIndexAsync();
@@ -277,5 +277,15 @@ public class ArticleListModelTests
         _listStore.PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
 
         Assert.That((await _model.PublishAsync(Guid.NewGuid())).Success, Is.True);
+    }
+
+    [Test]
+    public async Task GetIndexViewModelAsync_Query_PagesTheLists()
+    {
+        _listStore.StubCurrentDrafts(List(), List(), List());
+
+        var index = (ArticleListIndexViewModel)await _model.GetIndexViewModelAsync(PagingQuery.For(0, 2));
+
+        Assert.That((index.ArticleLists.Count, index.Paging.Total, index.Paging.HasNext), Is.EqualTo((2, 3, true)));
     }
 }

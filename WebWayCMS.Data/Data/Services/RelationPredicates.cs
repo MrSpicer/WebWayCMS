@@ -11,6 +11,10 @@ public static class RelationPredicates
     public static Expression<Func<T, bool>> RelatesTo<T>(string name, Guid target) where T : class, IVersionedContent
         => e => e.Version.Relations.Any(r => r.Name == name && r.TargetNodeId == target);
 
+    /// <summary>The item's version has relation <paramref name="name"/> to any of <paramref name="targets"/>.</summary>
+    public static Expression<Func<T, bool>> RelatesToAny<T>(string name, IReadOnlyCollection<Guid> targets) where T : class, IVersionedContent
+        => e => e.Version.Relations.Any(r => r.Name == name && targets.Contains(r.TargetNodeId));
+
     /// <summary>The item's version has no relation <paramref name="name"/>.</summary>
     public static Expression<Func<T, bool>> Lacks<T>(string name) where T : class, IVersionedContent
         => e => !e.Version.Relations.Any(r => r.Name == name);

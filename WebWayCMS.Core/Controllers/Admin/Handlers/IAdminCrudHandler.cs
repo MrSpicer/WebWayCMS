@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 
+using WebWayCMS.Data.Services;
 using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Controllers.Admin.Handlers;
@@ -93,6 +94,14 @@ public interface IAdminCrudHandler
 
     /// <summary>Returns [ { id, title } ] for entity picker dropdowns.</summary>
     Task<IEnumerable<object>> GetApiListAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// One page of <see cref="GetApiListAsync(CancellationToken)"/> with the total (MCP <c>list_content</c>);
+    /// <paramref name="skip"/>/<paramref name="take"/> are normalized by <see cref="ContentPaging.Normalize"/>. By
+    /// default the whole list is read and paged in memory; a handler over a content store pages in the database.
+    /// </summary>
+    async Task<ContentPage<object>> GetApiListPageAsync(int skip, int take, CancellationToken ct = default)
+        => ContentPage<object>.From(await GetApiListAsync(ct), skip, take);
 
     /// <summary>
     /// The list for a containment picker on the form of node <paramref name="excludeSubtreeOf"/>: that

@@ -25,7 +25,7 @@
             </div>
         }
 
-        @if (!Model.Zones.Any())
+        @if (Model.Paging.Total == 0)
         {
             <partial name="_EmptyState" model='new EmptyStateModel("fa-th-large", "No content zones yet") { Subtitle = "Zones appear when a page, page layout or widget first renders them." }' />
         }
@@ -108,5 +108,6 @@
                     </tbody>
                 </table>
             </div>
+            <partial name="_ListPager" model="Model.Paging" />
         }
 </div>

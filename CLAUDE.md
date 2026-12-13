@@ -177,6 +177,14 @@
 - **One write engine:** `IContentStore<T>` / `ContentStore<T>` (in `WebWayCMS.Data`) is the single read/write
   engine for every content type, zones included. Reads are `GetAsync(nodeId)`/`GetAllAsync()`/… (read-context
   aware) plus `GetCurrentDraftAsync`/`GetAllCurrentDraftsAsync` (admin) and `GetAllVersionsAsync` (history).
+  **Admin lists are paged in the database:** `GetCurrentDraftsPageAsync(skip, take)` (+ `FindCurrentDraftsRelatedPageAsync`,
+  `FindCurrentDraftsWithoutRelationPageAsync`) return a `ContentPage<T>` (`Items`, `Total`, `Skip`, `Take`;
+  `ContentPaging.Normalize`: take 1–200, default 50). A paged handler overrides `GetIndexViewModelAsync(IQueryCollection)`,
+  reads `?skip=`/`?take=` with `ListPaging.FromQuery` and sets the index view model's `ListPaging Paging`; the view renders
+  `_ListPager` (Admin `Views/Shared`, keeps the other query values) and its empty state on `Paging.Total == 0`. Pages page
+  their **root pages** with whole subtrees (`PageModel.GetAdminPageIndexAsync`, `FindCurrentDraftsRelatedToAnyAsync`
+  per level; `GetPageIndexAsync` stays the full tree for navigation). Registries and `cmsroutes` are unpaged; entity
+  pickers still load every item (`GetApiListAsync`).
   Writes are `SaveDraftAsync(entity, expectedVersionNumber)`, `PublishAsync`, `UnpublishAsync`,
   `RestoreAsync`, `DeleteAsync`, `DeleteVersionAsync` and return `ContentWriteResult`; a conflicting write
   maps to the shared `StaleVersionMessage`. `PublishAsync`'s archive-the-old + promote-the-draft saves run in one
@@ -591,6 +599,9 @@
 - **Inherited config relations are one relation:** `ContentRelationRegistry.AddConfigDeclarations` declares a
   `[ContentRelation]` property once per declaring type (`ModelType` = the declaring type), so several config types can
   inherit `SocialImageNodeId`; two *different* properties with one name still collide.
+- **`/robots.txt`** is `RobotsController` (Core, both modes, `[CmsRoute(IsReserved = true)]`): fixed `Disallow` of
+  `/wadmin`, `/_preview`, `/Identity`, `/api`; a host's `wwwroot/robots.txt` wins (static files run before routing).
+  No sitemap yet.
 - See [docs/page-system.md](docs/page-system.md) → Page Head and SEO.
 
 ## Built-in Widgets Package
@@ -962,7 +973,10 @@
   (+ `relation` when the child type has several containments to that parent); `get_child`, `update_child`,
   `delete_child`, `list_child_versions`, `restore_child_version`, `delete_child_version` take `childType` + id.
   `list_logs`/`get_log` read the database log (Admin, read-only); `list_active_editors` lists the open admin editors.
-  `list_content_types` reports each type's `childTypes`. `ContentFieldMerger.TryMerge` (Core, shared with the seeder)
+  `list_content_types` reports each type's `childTypes`. `list_content`/`list_secondary_content` take `skip`/`take`
+  (default 50, max 200) and return `{ items, total, skip, take }`, newest first, via `IAdminCrudHandler.GetApiListPageAsync`
+  (`AdminCrudModel`: the store page titled by `PickerTitle`, so override `PickerTitle`, not `GetApiListAsync`, to change
+  titles; the interface default pages `GetApiListAsync` in memory). `ContentFieldMerger.TryMerge` (Core, shared with the seeder)
   refuses a `fields` key the upsert view model has no property for (case-insensitive, by the serializer's property list,
   so get-only keys from `get_content` round-trip), with a "did you mean" hint (`ContentFieldSuggester`); nothing is saved. Its tools delegate to the same `IAdminHandlerRegistry` /
   `IAdminCrudHandler` dispatch the admin UI uses, so every current and future content type is covered

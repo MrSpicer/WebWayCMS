@@ -458,7 +458,10 @@ has sat in its zone tree. Snapshot mode without a snapshot falls back to `Publis
 | `GetAllVersionsAsync(nodeId)` | All versions newest-first |
 | `GetCurrentDraftAsync(nodeId)` | The `IsCurrentDraft` row (invariant variant) — **excludes `Node.IsDeleted`** (matching `AtReadContext`), so soft-deleted items never leak into admin lists |
 | `GetCurrentDraftBySlugAsync(slug)` | The `IsCurrentDraft` row by slug (invariant variant, `IsDeleted` excluded); returns null for blank slugs |
-| `GetAllCurrentDraftsAsync()` | Every current-draft row (admin lists) — **excludes `Node.IsDeleted`** |
+| `GetAllCurrentDraftsAsync()` | Every current-draft row (pickers) — **excludes `Node.IsDeleted`** |
+| `GetCurrentDraftsPageAsync(skip, take)` | One page of the current drafts, newest first, as a `ContentPage<T>` (`Items`, `Total`, `Skip`, `Take`): counted and paged in the database. The admin lists and MCP `list_content` use it. `ContentPaging.Normalize` clamps the page (skip ≥ 0; take 1–200, default 50) |
+| `FindCurrentDraftsRelatedPageAsync(name, target, skip, take)` / `FindCurrentDraftsWithoutRelationPageAsync(name, skip, take)` | The paged forms of the two reads below (an article list's articles; root pages) |
+| `FindCurrentDraftsRelatedToAnyAsync(name, targets)` | Current drafts related by `name` to any of `targets`, newest first (one tree level: the admin Pages list loads a page of root pages' subtrees with it) |
 | `FindCurrentDraftsAsync(predicate)` / `FindCurrentDraftsRelatedAsync(name, targetNodeId)` | Current drafts by predicate / by relation (ordinal, then newest) — the relation form is the sibling query behind the page slug-collision check (`PageModel.ParentRelation`) |
 | `FindCurrentDraftsWithoutRelationAsync(name)` | Current drafts with no relation `name`, newest first (root pages: no parent) |
 | `CountCurrentDraftsByAsync(keySelector)` / `CountCurrentDraftsByRelationAsync(name)` | Current-draft counts by key / by relation target |

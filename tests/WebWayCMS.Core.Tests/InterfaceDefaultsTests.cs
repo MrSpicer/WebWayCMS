@@ -83,6 +83,45 @@ public class InterfaceDefaultsTests
     }
 
     [Test]
+    public async Task AdminCrudModel_IndexWithQuery_DefaultsToTheParameterlessIndex()
+    {
+        var model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+
+        Assert.That(await model.GetIndexViewModelAsync(new Microsoft.AspNetCore.Http.QueryCollection()), Is.EqualTo("index"));
+    }
+
+    [Test]
+    public async Task AdminCrudModel_ApiListPage_PagesTheStore_TitledByPickerTitle()
+    {
+        var store = Substitute.For<IContentStore<ContentBlockDTO>>();
+        var block = new ContentBlockDTO { Version = new ContentVersion { Title = null, Node = new ContentNode { Id = Guid.NewGuid() } } };
+        store.GetCurrentDraftsPageAsync(3, 1, Arg.Any<CancellationToken>()).Returns(new ContentPage<ContentBlockDTO>([block], 4, 3, 1));
+        var model = new MinimalCrudModel(store, new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+
+        var page = await model.GetApiListPageAsync(3, 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((page.Total, page.Skip, page.Take), Is.EqualTo((4, 3, 1)));
+            Assert.That(System.Text.Json.JsonSerializer.Serialize(page.Items.Single()), Is.EqualTo($"{{\"id\":\"{block.Version.Node.Id}\",\"title\":\"\"}}"));
+        });
+    }
+
+    [Test]
+    public async Task IAdminCrudHandler_ApiListPage_DefaultsToPagingTheWholeList()
+    {
+        IAdminCrudHandler handler = new ListedMinimalHandler("a", "b", "c");
+
+        var page = await handler.GetApiListPageAsync(1, 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(page.Items, Is.EqualTo(new object[] { "b" }));
+            Assert.That(page.Total, Is.EqualTo(3));
+        });
+    }
+
+    [Test]
     public async Task IAdminCrudHandler_RestoreWithExpectedVersion_DefaultsToThePlainRestore()
     {
         IAdminCrudHandler handler = new MinimalHandler();

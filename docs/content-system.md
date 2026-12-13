@@ -208,6 +208,20 @@ public class MyContentViewModel : BaseContentViewModel
 }
 ```
 
+`MySite/Models/MyContent/MyContentIndexViewModel.cs` (the admin list: one page of items)
+
+```csharp
+using WebWayCMS.Models.Shared;
+
+namespace MySite.Models.MyContent;
+
+public class MyContentIndexViewModel
+{
+    public List<MyContentViewModel> Items { get; init; } = [];
+    public ListPaging Paging { get; init; } = ListPaging.Empty;
+}
+```
+
 `MySite/Models/MyContent/MyContentUpsertViewModel.cs`
 
 ```csharp
@@ -302,10 +316,19 @@ public sealed class MyContentModel : AdminCrudModel<MyContentDTO>
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
     }
 
-    public override async Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
+    // The admin list reads one page (?skip=/?take=) from the store; the view renders _ListPager under its table.
+    public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
+        => GetIndexViewModelAsync(QueryCollection.Empty, ct);
+
+    public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
     {
-        var dtos = await _store.GetAllCurrentDraftsAsync(ct);
-        return dtos.Select(d => _mapper.Map<MyContentViewModel>(d)).ToList();
+        var (skip, take) = ListPaging.FromQuery(query);
+        var page = await _store.GetCurrentDraftsPageAsync(skip, take, ct);
+        return new MyContentIndexViewModel
+        {
+            Items = page.Items.Select(d => _mapper.Map<MyContentViewModel>(d)).ToList(),
+            Paging = ListPaging.Of(page),
+        };
     }
 
     // New for a null/empty id, else the mapped current draft (null when it doesn't exist).
@@ -332,7 +355,8 @@ public sealed class MyContentModel : AdminCrudModel<MyContentDTO>
 
 ### 8. Create Razor views
 
-`MySite/Views/AdminMyContent/Index.cshtml` — list all items using the standard admin table partial.
+`MySite/Views/AdminMyContent/Index.cshtml` — list the page's items using the standard admin table partial, with
+`<partial name="_ListPager" model="Model.Paging" />` under the table.
 
 `MySite/Views/AdminMyContent/Upsert.cshtml` — the create/edit form. Use `@Html.EditorForModel()` or bind individual fields; the `[FormProperty]` attributes on the ViewModel drive dynamic form generation.
 

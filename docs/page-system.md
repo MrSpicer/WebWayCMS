@@ -359,6 +359,11 @@ configuration the route transformer stored in `HttpContext.Items`. The fields co
 | Advanced | `Meta` | the page's additional `<meta>`/`<link>` tags, sanitized (`HeadMarkupSanitizer.SanitizeMeta`) | — |
 | Advanced | `Style` | `<style>` with the page's custom CSS, sanitized (`HeadMarkupSanitizer.SanitizeCss`) | — |
 
+**robots.txt.** `/robots.txt` is served by `RobotsController` (Core, both modes; its pattern is reserved in the
+route table, so no page can claim it): `User-agent: *` with `Disallow` lines for `/wadmin`, `/_preview`, `/Identity`
+and `/api`, `text/plain`, cacheable for an hour. A host replaces it by shipping its own `wwwroot/robots.txt` (the static
+file middleware answers before routing). There is no sitemap yet.
+
 `og:type` is always `website` on a CMS page. Every value is attribute-encoded; only the two sanitized fields are emitted
 raw. A draft or page-history preview (`/_preview/...`) gets `noindex, nofollow` and no canonical/`og:url`. Off a CMS
 page (a code route, a non-CMS view) the tag helper emits only the title from `ViewData["Title"]`.

@@ -187,6 +187,43 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
                .OrderByDescending(e => e.Version.CreatedUtc)
                .ToListAsync(ct);
 
+    public Task<ContentPage<T>> GetCurrentDraftsPageAsync(int skip, int take, CancellationToken ct = default)
+        => PageAsync(CurrentDrafts(), q => q.OrderByDescending(e => e.Version.CreatedUtc).ThenBy(e => e.Version.NodeId), skip, take, ct);
+
+    public Task<ContentPage<T>> FindCurrentDraftsRelatedPageAsync(string name, Guid targetNodeId, int skip, int take, CancellationToken ct = default)
+        => PageAsync(
+            CurrentDrafts().Where(RelationPredicates.RelatesTo<T>(name, targetNodeId)),
+            q => q.OrderBy(RelationPredicates.OrdinalOf<T>(name, targetNodeId))
+                  .ThenByDescending(e => e.Version.CreatedUtc)
+                  .ThenBy(e => e.Version.NodeId),
+            skip, take, ct);
+
+    public Task<ContentPage<T>> FindCurrentDraftsWithoutRelationPageAsync(string name, int skip, int take, CancellationToken ct = default)
+        => PageAsync(
+            CurrentDrafts().Where(RelationPredicates.Lacks<T>(name)),
+            q => q.OrderByDescending(e => e.Version.CreatedUtc).ThenBy(e => e.Version.NodeId),
+            skip, take, ct);
+
+    public async Task<List<T>> FindCurrentDraftsRelatedToAnyAsync(string name, IReadOnlyCollection<Guid> targetNodeIds, CancellationToken ct = default)
+    {
+        if (targetNodeIds.Count == 0)
+            return [];
+        return await CurrentDrafts()
+               .Where(RelationPredicates.RelatesToAny<T>(name, targetNodeIds))
+               .OrderByDescending(e => e.Version.CreatedUtc)
+               .ToListAsync(ct);
+    }
+
+    /// <summary>Counts <paramref name="query"/>, then reads one normalized page of it in <paramref name="order"/>.</summary>
+    private static async Task<ContentPage<T>> PageAsync(
+        IQueryable<T> query, Func<IQueryable<T>, IOrderedQueryable<T>> order, int skip, int take, CancellationToken ct)
+    {
+        (skip, take) = ContentPaging.Normalize(skip, take);
+        var total = await query.CountAsync(ct);
+        var items = total <= skip ? [] : await order(query).Skip(skip).Take(take).ToListAsync(ct);
+        return new ContentPage<T>(items, total, skip, take);
+    }
+
     public Task<Dictionary<Guid, int>> CountCurrentDraftsByRelationAsync(string name, CancellationToken ct = default)
         => CurrentDrafts()
                .SelectMany(e => e.Version.Relations)

@@ -69,10 +69,10 @@ public class RouteModelTests
     public async Task IndexUpsertAndApiList_ReadTheStore()
     {
         var route = Route();
-        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<RouteDTO> { route });
+        _store.StubCurrentDrafts(route);
         _store.GetCurrentDraftAsync(route.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(route);
 
-        var index = (IEnumerable<RouteDTO>)await _model.GetIndexViewModelAsync();
+        var index = ((RouteIndexViewModel)await _model.GetIndexViewModelAsync()).Routes;
         var edit = (RouteUpsertViewModel?)await _model.GetUpsertViewModelAsync(route.Version.Node.Id, new QueryCollection());
         var missing = await _model.GetUpsertViewModelAsync(Guid.NewGuid(), new QueryCollection());
         var create = (RouteUpsertViewModel)await _model.GetUpsertViewModelAsync(null, new QueryCollection());
@@ -197,5 +197,29 @@ public class RouteModelTests
 
         Assert.That(deleted, Is.True);
         await _routeService.Received(1).DeleteByRouteNodeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task GetApiListAsync_ADerivedRoute_IsTitledDerived()
+    {
+        _store.StubCurrentDrafts(Route(pattern: "", mode: RouteMode.Derived), Route(pattern: "/x"));
+
+        var titles = (await _model.GetApiListAsync()).Select(i => System.Text.Json.JsonSerializer.Serialize(i)).ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(titles[0], Does.Contain("\"title\":\"(derived)\""));
+            Assert.That(titles[1], Does.Contain("\"title\":\"/x\""));
+        });
+    }
+
+    [Test]
+    public async Task GetIndexViewModelAsync_Query_PagesTheRoutes()
+    {
+        _store.StubCurrentDrafts(Route(), Route(), Route());
+
+        var index = (RouteIndexViewModel)await _model.GetIndexViewModelAsync(PagingQuery.For(2, 2));
+
+        Assert.That((index.Routes.Count, index.Paging.Total, index.Paging.Skip), Is.EqualTo((1, 3, 2)));
     }
 }

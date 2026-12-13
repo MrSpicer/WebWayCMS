@@ -102,6 +102,42 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         return new PageIndexViewModel { Pages = BuildTree(pages, activeRoutes, publishedNodeIds, pendingPages) };
     }
 
+    /// <summary>
+    /// The admin Pages list: one page of the root pages (no parent page; newest first), each with its whole subtree
+    /// of child pages, as a URL tree. <see cref="ListPaging.Total"/> counts root pages.
+    /// </summary>
+    public async Task<PageIndexViewModel> GetAdminPageIndexAsync(int skip, int take, CancellationToken ct = default)
+    {
+        var roots = await _store.FindCurrentDraftsWithoutRelationPageAsync(ParentRelation, skip, take, ct);
+        var pages = await WithSubtreesAsync(roots.Items, ct);
+        var activeRoutes = await _routeService.GetAllRoutesAsync(ct);
+        var publishedNodeIds = await _store.GetPublishedNodeIdsAsync(ct) ?? [];
+        var pendingPages = await _pageHistory.GetPagesWithUnpublishedChangesAsync(
+            pages.Select(p => p.Version.Node.Id), ct) ?? [];
+        return new PageIndexViewModel
+        {
+            Pages = BuildTree(pages, activeRoutes, publishedNodeIds, pendingPages),
+            Paging = ListPaging.Of(roots),
+        };
+    }
+
+    /// <summary><paramref name="roots"/> plus their child pages at every depth (one query per level; a parent cycle stops).</summary>
+    private async Task<List<PageDTO>> WithSubtreesAsync(IReadOnlyList<PageDTO> roots, CancellationToken ct)
+    {
+        var pages = roots.ToList();
+        var seen = pages.Select(p => p.Version.Node.Id).ToHashSet();
+        var level = seen.ToList();
+        while (level.Count > 0)
+        {
+            var children = (await _store.FindCurrentDraftsRelatedToAnyAsync(ParentRelation, level, ct))
+                .Where(c => seen.Add(c.Version.Node.Id))
+                .ToList();
+            pages.AddRange(children);
+            level = children.Select(c => c.Version.Node.Id).ToList();
+        }
+        return pages;
+    }
+
     public async Task<(bool Success, string? ErrorMessage)> SavePageUpsertAsync(PageUpsertViewModel model, CancellationToken ct = default)
     {
         if (model == null) throw new ArgumentNullException(nameof(model));
@@ -602,6 +638,13 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     public override async Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
         => await GetPageIndexAsync(ct);
 
+    /// <summary>The admin Pages list (<see cref="GetAdminPageIndexAsync"/>), paged by root page.</summary>
+    public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
+    {
+        var (skip, take) = ListPaging.FromQuery(query);
+        return await GetAdminPageIndexAsync(skip, take, ct);
+    }
+
     public override async Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default)
     {
         if (id.HasValue && id != Guid.Empty)
@@ -711,6 +754,10 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
     public override Task<IEnumerable<object>> GetApiListAsync(CancellationToken ct = default)
         => GetPickerListAsync(null, ct);
+
+    /// <summary>One page of the picker list (<c>{ id, title, path }</c>, parent first), paged in memory so it keeps the paths.</summary>
+    public override async Task<ContentPage<object>> GetApiListPageAsync(int skip, int take, CancellationToken ct = default)
+        => ContentPage<object>.From(await GetPickerListAsync(null, ct), skip, take);
 
     public override Task<IEnumerable<object>> GetApiListExcludingSubtreeAsync(Guid excludeSubtreeOf, CancellationToken ct = default)
         => GetPickerListAsync(excludeSubtreeOf, ct);

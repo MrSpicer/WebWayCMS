@@ -59,15 +59,22 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
         _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
     }
 
-    public override async Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
+    public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
+        => GetIndexViewModelAsync(QueryCollection.Empty, ct);
+
+    /// <summary>One page of the layouts (newest first), by title within the page.</summary>
+    public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
     {
-        var layouts = await _store.GetAllCurrentDraftsAsync(ct);
+        var (skip, take) = ListPaging.FromQuery(query);
+        var page = await _store.GetCurrentDraftsPageAsync(skip, take, ct);
+        var layouts = page.Items;
         var published = await _store.GetPublishedNodeIdsAsync(ct) ?? [];
         var pending = await _pageHistory.GetPagesWithUnpublishedChangesAsync(layouts.Select(l => l.Version.Node.Id), ct) ?? [];
         var siteDefault = await SiteDefaultAsync(ct);
 
         return new PageLayoutIndexViewModel
         {
+            Paging = ListPaging.Of(page),
             PageLayouts = layouts
                 .OrderBy(l => l.Version.Title, StringComparer.OrdinalIgnoreCase)
                 .Select(l => new PageLayoutItemViewModel

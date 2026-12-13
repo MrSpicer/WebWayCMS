@@ -11,7 +11,7 @@
 
 <div class="container is-fluid admin-page-body">
 
-        @if (!Model.Images.Any())
+        @if (Model.Paging.Total == 0)
         {
             <partial name="_EmptyState" model='new EmptyStateModel("fa-image", "No images yet") { Subtitle = "Upload images to use across your site.", CreateUrl = newUrl, CreateLabel = "New Image" }' />
         }
@@ -65,5 +65,6 @@
                     </tbody>
                 </table>
             </div>
+            <partial name="_ListPager" model="Model.Paging" />
         }
 </div>

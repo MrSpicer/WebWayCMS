@@ -82,21 +82,24 @@ public sealed class ArticleModel : AdminCrudModel<ArticleDTO>, IArticleModel, IA
     // ─── admin ────────────────────────────────────────────────────────────────
 
     public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
-        => GetIndexViewModelAsync(listFilter: null, ct);
+        => GetIndexViewModelAsync(listFilter: null, 0, ContentPaging.DefaultTake, ct);
 
-    Task<object> IAdminCrudHandler.GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct)
-        => GetIndexViewModelAsync(ParseListFilter(query), ct);
+    public override Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
+    {
+        var (skip, take) = ListPaging.FromQuery(query);
+        return GetIndexViewModelAsync(ParseListFilter(query), skip, take, ct);
+    }
 
-    private async Task<object> GetIndexViewModelAsync(Guid? listFilter, CancellationToken ct)
+    private async Task<object> GetIndexViewModelAsync(Guid? listFilter, int skip, int take, CancellationToken ct)
     {
         var lists = await _listStore.GetAllCurrentDraftsAsync(ct);
         var listTitles = lists.ToDictionary(l => l.Version.Node.Id, l => l.Version.Title ?? string.Empty);
 
         var articles = listFilter.HasValue
-            ? await _store.FindCurrentDraftsRelatedAsync(ListRelation, listFilter.Value, ct)
-            : await _store.GetAllCurrentDraftsAsync(ct);
+            ? await _store.FindCurrentDraftsRelatedPageAsync(ListRelation, listFilter.Value, skip, take, ct)
+            : await _store.GetCurrentDraftsPageAsync(skip, take, ct);
 
-        var items = articles.Select(a =>
+        var items = articles.Items.Select(a =>
         {
             var item = _mapper.Map<ArticleItemViewModel>(a);
             item.ArticleListTitle = listTitles.GetValueOrDefault(item.ArticleListId, string.Empty);
@@ -106,6 +109,7 @@ public sealed class ArticleModel : AdminCrudModel<ArticleDTO>, IArticleModel, IA
         return new ArticleIndexViewModel
         {
             Articles = items,
+            Paging = ListPaging.Of(articles),
             ArticleLists = lists.Select(l => _mapper.Map<ArticleListItemViewModel>(l)).ToList(),
             SelectedListId = listFilter,
             SelectedListTitle = listFilter.HasValue ? listTitles.GetValueOrDefault(listFilter.Value) : null

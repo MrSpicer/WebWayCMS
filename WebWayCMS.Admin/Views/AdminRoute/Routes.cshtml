@@ -1,4 +1,4 @@
-@model IEnumerable<WebWayCMS.Data.Models.RouteDTO>
+@model WebWayCMS.Models.Route.RouteIndexViewModel
 @{
     ViewData["Title"] = "Routes";
     var header = new AdminPageHeaderModel("Routes")
@@ -12,7 +12,7 @@
 <div class="container is-fluid admin-page-body">
     <div class="card">
         <div class="card-content">
-            @if (!Model.Any())
+            @if (Model.Paging.Total == 0)
             {
                 <p class="has-text-grey">No route drafts.</p>
             }
@@ -23,7 +23,7 @@
                         <tr><th>Pattern</th><th>Mode</th><th>Navigation name</th><th></th></tr>
                     </thead>
                     <tbody>
-                        @foreach (var route in Model.OrderBy(r => r.Order).ThenBy(r => r.Pattern))
+                        @foreach (var route in Model.Routes.OrderBy(r => r.Order).ThenBy(r => r.Pattern))
                         {
                             <tr>
                                 <td>@(string.IsNullOrWhiteSpace(route.Pattern) ? "(derived)" : route.Pattern)</td>
@@ -34,6 +34,7 @@
                         }
                     </tbody>
                 </table>
+                <partial name="_ListPager" model="Model.Paging" />
             }
         </div>
     </div>

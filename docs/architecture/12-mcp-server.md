@@ -117,7 +117,8 @@ enable MCP on an internet-facing host.
 
 **DI** — `AddWebWayCmsMcp(services, configuration)`, called from `AddWebWayCmsAdmin`:
 - binds `McpOptions`
-- registers the `McpToken` authentication scheme, `AddMcp()` (resource metadata), the singleton
+- registers the `McpToken` authentication scheme, `AddMcp()` (resource metadata; registered with no display
+  name, so Identity does not list it as an external login on the Login/Register pages), the singleton
   `McpAuthFailureThrottle` and the scoped `IMcpCaller` (the request's user, which the toolsets check); the
   `IApiTokenService` itself is registered by the admin type map
 - registers `ContentToolset`, `VersionToolset`, `ChildContentToolset` as **scoped**, so each tool
@@ -165,8 +166,8 @@ throttle and `ApiTokenService` are unit-tested to the 100% gate.
 |---|---|
 | `list_content_types` | Enumerate the registered `IAdminCrudHandler`s plus every content type registered with a store but without a handler (`hasAdminHandler: false`); each with its `secondaryApiListKeys`, `childTypes` (the types a containment places under it), `isContentType` (false for `cmsroutes`/`formcomponents`) and the published content type registration's `displayName`, `pluralDisplayName`, `description` and `category` |
 | `describe_content_type` | Field/metadata description for one type. A `[ContentRelation]` field carries `relation: { kind, target, many, required }` (kind `containment`/`reference`/`owned`); its value is the target's node id, or an array of ids when `many` |
-| `list_content` | List items of a type |
-| `list_secondary_content` | List a type's additional named list, keyed by one of its `secondaryApiListKeys` |
+| `list_content` | List items of a type, one page at a time: `skip` (default 0) and `take` (default 50, max 200) give `{ items: [{ id, title }], total, skip, take }`, newest first (pages add `path`). Paged in the database through `IAdminCrudHandler.GetApiListPageAsync` (`AdminCrudModel`: the store page titled by `PickerTitle`; the interface default pages `GetApiListAsync` in memory) |
+| `list_secondary_content` | List a type's additional named list, keyed by one of its `secondaryApiListKeys`; same `skip`/`take` paging and result shape as `list_content` |
 | `get_content` | Fetch a single item |
 | `create_content` | Create an item |
 | `update_content` | Update an item. A future `publicationDate` / `publicationEndDate` (UTC) schedules a publish / unpublish and needs publish rights ([Area 22](22-scheduled-publishing.md)) |

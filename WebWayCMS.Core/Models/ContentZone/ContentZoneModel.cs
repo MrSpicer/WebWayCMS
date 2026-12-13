@@ -273,13 +273,17 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     internal async Task<List<ContentZoneItemDTO>> GetCurrentDraftItemsAsync(Guid zoneNodeId, CancellationToken ct = default)
         => (await _itemStore.FindCurrentDraftsRelatedAsync(ZoneRelations.Zone, zoneNodeId, ct)).Where(i => i.IsActive).ToList();
 
-    /// <summary>Every zone item's current draft, removed ones included (the admin list).</summary>
-    internal Task<List<ContentZoneItemDTO>> GetAllCurrentDraftItemsAsync(CancellationToken ct = default)
-        => _itemStore.GetAllCurrentDraftsAsync(ct);
+    /// <summary>One page of every zone item's current draft, removed ones included, newest first (the admin list).</summary>
+    internal Task<ContentPage<ContentZoneItemDTO>> GetCurrentDraftItemsPageAsync(int skip, int take, CancellationToken ct = default)
+        => _itemStore.GetCurrentDraftsPageAsync(skip, take, ct);
 
-    /// <summary>The zone's items as current drafts, removed ones included (the admin list filtered by zone).</summary>
-    internal Task<List<ContentZoneItemDTO>> GetAllCurrentDraftItemsInZoneAsync(Guid zoneNodeId, CancellationToken ct = default)
-        => _itemStore.FindCurrentDraftsRelatedAsync(ZoneRelations.Zone, zoneNodeId, ct);
+    /// <summary>One page of the zone's items as current drafts, removed ones included, by position (the admin list filtered by zone).</summary>
+    internal Task<ContentPage<ContentZoneItemDTO>> GetCurrentDraftItemsInZonePageAsync(Guid zoneNodeId, int skip, int take, CancellationToken ct = default)
+        => _itemStore.FindCurrentDraftsRelatedPageAsync(ZoneRelations.Zone, zoneNodeId, skip, take, ct);
+
+    /// <summary>The current drafts of the zones <paramref name="zoneNodeIds"/>.</summary>
+    internal async Task<List<ContentZoneDTO>> GetZonesAsync(IReadOnlyCollection<Guid> zoneNodeIds, CancellationToken ct = default)
+        => zoneNodeIds.Count == 0 ? [] : await _zoneStore.FindCurrentDraftsAsync(z => zoneNodeIds.Contains(z.Version.NodeId), ct);
 
     /// <summary>The zone items that have a published version.</summary>
     internal Task<HashSet<Guid>> GetPublishedItemNodeIdsAsync(CancellationToken ct = default)
@@ -288,10 +292,6 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     /// <summary><see cref="IContentZoneService.GetItemsWithUnpublishedChangesAsync"/>.</summary>
     internal Task<HashSet<Guid>> GetItemsWithUnpublishedChangesAsync(IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
         => _service.GetItemsWithUnpublishedChangesAsync(itemNodeIds, ct);
-
-    /// <summary>Every zone's current draft.</summary>
-    internal Task<List<ContentZoneDTO>> GetAllZonesAsync(CancellationToken ct = default)
-        => _zoneStore.GetAllCurrentDraftsAsync(ct);
 
     /// <summary><see cref="IContentZoneService.GetZoneOwnerSummariesAsync"/>.</summary>
     internal Task<Dictionary<Guid, ZoneOwnerSummary>> GetZoneOwnerSummariesAsync(IReadOnlyCollection<Guid> zoneNodeIds, CancellationToken ct = default)
@@ -302,23 +302,17 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
 
     // IAdminCrudHandler members
 
-    public override async Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
-    {
-        var zones = await _zoneStore.GetAllCurrentDraftsAsync(ct);
-        var zoneNodeIds = zones.Select(z => z.Version.Node.Id).ToList();
-        var zoneIdsWithChildren = await _service.GetZoneNodeIdsWithChildrenAsync(zoneNodeIds, ct);
-        var assignmentCounts = await _service.GetAssignmentCountsByNodeIdAsync(zoneNodeIds, ct);
-        return new ContentZoneIndexViewModel
-        {
-            Zones = zones,
-            ZoneIdsWithChildren = zoneIdsWithChildren,
-            AssignmentCountsByNodeId = assignmentCounts
-        };
-    }
+    public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
+        => GetIndexViewModelAsync(QueryCollection.Empty, ct);
 
-    async Task<object> IAdminCrudHandler.GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct)
+    /// <summary>
+    /// One page of the zones: a page's (<c>?pageId=</c>) or a parent zone's (<c>?zoneId=</c>) zones, else every zone,
+    /// newest first.
+    /// </summary>
+    public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
     {
-        List<ContentZoneDTO> zones;
+        var (skip, take) = ListPaging.FromQuery(query);
+        ContentPage<ContentZoneDTO> page;
         Guid? filterPageId = null;
         string? filterPageRoute = null;
         Guid? filterParentZoneId = null;
@@ -327,22 +321,23 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
         if (Guid.TryParse(query["pageId"], out var pageId))
         {
             filterPageId = pageId;
-            zones = await _service.GetAllByPageAsync(pageId, ct);
+            page = ContentPage<ContentZoneDTO>.From(await _service.GetAllByPageAsync(pageId, ct), skip, take);
             var routes = await _routeService.GetByOwningContentAsync(pageId, ct);
             filterPageRoute = routes.FirstOrDefault()?.Pattern;
         }
         else if (Guid.TryParse(query["zoneId"], out var zoneId))
         {
             filterParentZoneId = zoneId;
-            zones = await _service.GetAllByParentZoneAsync(zoneId, ct);
+            page = ContentPage<ContentZoneDTO>.From(await _service.GetAllByParentZoneAsync(zoneId, ct), skip, take);
             var parentZone = await _service.GetZoneByNodeAsync(zoneId, ct);
             filterParentZoneName = parentZone?.Name ?? parentZone?.Version.Title;
         }
         else
         {
-            zones = await _zoneStore.GetAllCurrentDraftsAsync(ct);
+            page = await _zoneStore.GetCurrentDraftsPageAsync(skip, take, ct);
         }
 
+        var zones = page.Items.ToList();
         var zoneNodeIds = zones.Select(z => z.Version.Node.Id).ToList();
         var zoneIdsWithChildren = await _service.GetZoneNodeIdsWithChildrenAsync(zoneNodeIds, ct);
         var assignmentCounts = await _service.GetAssignmentCountsByNodeIdAsync(zoneNodeIds, ct);
@@ -350,6 +345,7 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
         return new ContentZoneIndexViewModel
         {
             Zones = zones,
+            Paging = ListPaging.Of(page),
             FilterPageId = filterPageId,
             FilterPageRoute = filterPageRoute,
             FilterParentZoneId = filterParentZoneId,

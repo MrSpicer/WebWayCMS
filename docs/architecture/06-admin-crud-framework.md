@@ -287,7 +287,9 @@ whose form is a `BaseContentViewModel`.
 
 **Base defaults and helpers.** `AdminCrudModel<T>` supplies what most content types would otherwise copy:
 the version-history members (from `Store` and `ContentType`), `DeleteSelfAsync` (delete the node from `Store`),
-`GetApiListAsync` (every current draft as `{ id, title }`, titled by the overridable `PickerTitle`), and the
+`GetApiListAsync` (every current draft as `{ id, title }`, titled by the overridable `PickerTitle`; the picker list),
+`GetApiListPageAsync(skip, take)` (one page of it, paged in the database: MCP `list_content`), a virtual
+`GetIndexViewModelAsync(IQueryCollection)` (the admin list; defaults to the parameterless overload), and the
 protected helpers `LoadUpsertAsync(id, map)` (new form for a null/empty id, else the mapped current draft),
 `SaveDraftAsync(dto, form, failureMessage)` (save against the form's expected version and write back the node
 id) and `MapRestoreAsync`. `AdminSaveResult.FromWrite` maps a store write result. Override a default only where
@@ -382,6 +384,17 @@ Adding or removing an item also calls `IRouteRegistrationService.TryRegisterWidg
 5. The routes appear automatically; no controller changes required
 
 ### List page pattern
+
+**Paging.** The content lists (Pages, Articles, Article Lists, Content Blocks, Images, Zones, Zone Items, Page
+Layouts, Routes) show one page at a time: the handler reads `?skip=`/`?take=` with `ListPaging.FromQuery` (Core
+`Models/Shared`; 50 by default, at most 200), loads that page from the store's paged reads
+(`GetCurrentDraftsPageAsync`, …), and puts a `ListPaging` on its index view model. The view renders
+`<partial name="_ListPager" model="Model.Paging" />` under the table (Admin `Views/Shared`: "Showing a–b of N",
+Previous/Next links that keep the other query values such as `?list=`; nothing when one page holds everything) and
+shows its empty state only when `Paging.Total` is 0. The Pages list pages its **root pages**, each with its whole
+subtree of child pages (`PageModel.GetAdminPageIndexAsync`); `GetPageIndexAsync` stays the whole tree for site
+navigation. Zone Items is newest first (by position when filtered to a zone), grouped by owner within the page. The
+registries (widgets, page types, content types, form components) and `cmsroutes` are not paged.
 
 Every admin list (Pages, Content Blocks, Images, Zones, Articles, Routes, the registries) uses one row layout,
 styled by `WebWayCMS.Presentation/Styles/admin/_admin-list.scss` (compiled into `admin.css`):

@@ -1,3 +1,5 @@
+using WebWayCMS.Models.Shared;
+
 namespace WebWayCMS.Models.ContentZone;
 
 /// <summary>
@@ -11,4 +13,7 @@ public sealed class ContentZoneItemsIndexViewModel
     public string ZoneName { get; set; } = string.Empty;
     public string ZoneDescription { get; set; } = string.Empty;
     public List<ContentZoneItemRowViewModel> Items { get; set; } = new();
+
+    /// <summary>Which page of the list this is (the admin list pager).</summary>
+    public ListPaging Paging { get; init; } = ListPaging.Empty;
 }

@@ -80,6 +80,7 @@ public class ContentZoneModelTests
             Name = name,
             Version = new ContentVersion
             {
+                NodeId = nid,
                 Node = new ContentNode { Id = nid, CreatedUtc = DateTime.UtcNow },
                 Title = name,
                 Slug = "z",
@@ -343,7 +344,7 @@ public class ContentZoneModelTests
     [Test]
     public async Task GetIndexViewModelAsync_Parameterless()
     {
-        _zoneStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ContentZoneDTO> { Zone() });
+        _zoneStore.StubCurrentDrafts(Zone());
         _service.GetZoneNodeIdsWithChildrenAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new HashSet<Guid>());
         _service.GetAssignmentCountsByNodeIdAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new Dictionary<Guid, int>());
 
@@ -355,7 +356,7 @@ public class ContentZoneModelTests
     {
         _service.GetZoneNodeIdsWithChildrenAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new HashSet<Guid>());
         _service.GetAssignmentCountsByNodeIdAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new Dictionary<Guid, int>());
-        _zoneStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ContentZoneDTO>());
+        _zoneStore.StubCurrentDrafts();
         var pageId = Guid.NewGuid();
         var zoneId = Guid.NewGuid();
         _service.GetAllByPageAsync(pageId, Arg.Any<CancellationToken>()).Returns(new List<ContentZoneDTO>());
@@ -475,6 +476,7 @@ public class ContentZoneModelTests
     public async Task ItemModel_Metadata()
     {
         IAdminCrudHandler child = Items;
+        StubItemIndex([], []);
 
         Assert.Multiple(async () =>
         {
@@ -506,8 +508,9 @@ public class ContentZoneModelTests
     {
         _service.GetItemsWithUnpublishedChangesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(pending ?? []);
-        _itemStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(items);
-        _zoneStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(zones);
+        _itemStore.StubCurrentDrafts(items.ToArray());
+        _zoneStore.FindCurrentDraftsAsync(Arg.Any<System.Linq.Expressions.Expression<Func<ContentZoneDTO, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(c => zones.Where(c.Arg<System.Linq.Expressions.Expression<Func<ContentZoneDTO, bool>>>().Compile()).ToList());
         _service.GetZoneOwnerSummariesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(owners ?? []);
         _itemStore.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns(published ?? []);
@@ -519,8 +522,8 @@ public class ContentZoneModelTests
         var zone = Zone();
         var item = Item("C", "{}");
         _zoneStore.GetCurrentDraftAsync(zone.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(zone);
-        _itemStore.FindCurrentDraftsRelatedAsync(ZoneRelations.Zone, zone.Version.Node.Id, Arg.Any<CancellationToken>())
-            .Returns(new List<ContentZoneItemDTO> { item });
+        _itemStore.FindCurrentDraftsRelatedPageAsync(ZoneRelations.Zone, zone.Version.Node.Id, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new ContentPage<ContentZoneItemDTO>([item], 1, 0, ContentPaging.DefaultTake));
         StubItemIndex([], []);
 
         Assert.Multiple(async () =>
@@ -1501,4 +1504,41 @@ public class ContentZoneModelTests
 
     private static List<object?> Titles(IEnumerable<object> list)
         => list.Select(o => o.GetType().GetProperty("title")!.GetValue(o)).ToList();
+
+    [Test]
+    public async Task ItemModel_Index_PagesTheItems_AndReadsOnlyTheirZones()
+    {
+        var zone = Zone(name: "Main");
+        var other = Zone(name: "Other");
+        var first = Item("RichText", "{}").In(zone.Version.Node.Id);
+        var second = Item("Image", "{}").In(other.Version.Node.Id);
+        StubItemIndex([first, second], [zone, other]);
+
+        var index = (ContentZoneItemsIndexViewModel)await Items.GetIndexViewModelAsync(PagingQuery.For(1, 1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(index.Items.Single().Id, Is.EqualTo(second.Version.Node.Id));
+            Assert.That(index.Items.Single().ZoneName, Is.EqualTo("Other"));
+            Assert.That((index.Paging.Total, index.Paging.Skip, index.Paging.Take), Is.EqualTo((2, 1, 1)));
+        });
+    }
+
+    [Test]
+    public async Task GetIndexViewModelAsync_PageFilter_PagesThePagesZones()
+    {
+        var pageId = Guid.NewGuid();
+        _service.GetAllByPageAsync(pageId, Arg.Any<CancellationToken>()).Returns(new List<ContentZoneDTO> { Zone(), Zone(), Zone() });
+        _routeService.GetByOwningContentAsync(pageId, Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>());
+        _service.GetZoneNodeIdsWithChildrenAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new HashSet<Guid>());
+        _service.GetAssignmentCountsByNodeIdAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new Dictionary<Guid, int>());
+        var query = new QueryCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
+        {
+            ["pageId"] = pageId.ToString(), ["skip"] = "2", ["take"] = "2",
+        });
+
+        var index = (ContentZoneIndexViewModel)await _model.GetIndexViewModelAsync(query);
+
+        Assert.That((index.Zones.Count, index.Paging.Total, index.Paging.HasPrevious), Is.EqualTo((1, 3, true)));
+    }
 }

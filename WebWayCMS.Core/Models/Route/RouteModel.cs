@@ -45,8 +45,16 @@ public sealed class RouteModel : AdminCrudModel<RouteDTO>
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
     }
 
-    public override async Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
-        => await _store.GetAllCurrentDraftsAsync(ct);
+    public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
+        => GetIndexViewModelAsync(QueryCollection.Empty, ct);
+
+    /// <summary>One page of the route items' current drafts, newest first.</summary>
+    public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
+    {
+        var (skip, take) = ListPaging.FromQuery(query);
+        var page = await _store.GetCurrentDraftsPageAsync(skip, take, ct);
+        return new RouteIndexViewModel { Routes = page.Items.ToList(), Paging = ListPaging.Of(page) };
+    }
 
     public override async Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default)
         => await LoadUpsertAsync(id, _mapper.Map<RouteUpsertViewModel>, ct);
@@ -86,13 +94,7 @@ public sealed class RouteModel : AdminCrudModel<RouteDTO>
         return await base.DeleteSelfAsync(id, ct);
     }
 
-    public override async Task<IEnumerable<object>> GetApiListAsync(CancellationToken ct = default)
-    {
-        var routes = await _store.GetAllCurrentDraftsAsync(ct);
-        return routes.Select(r => (object)new
-        {
-            id = r.Version.Node.Id,
-            title = string.IsNullOrWhiteSpace(r.Pattern) ? "(derived)" : r.Pattern
-        });
-    }
+    /// <summary>A route is titled by its pattern; a derived route has none.</summary>
+    protected override string PickerTitle(RouteDTO item)
+        => string.IsNullOrWhiteSpace(item.Pattern) ? "(derived)" : item.Pattern;
 }
