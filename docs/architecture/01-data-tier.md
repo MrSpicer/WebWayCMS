@@ -322,7 +322,8 @@ Plain entity, no `IVersionedContent`, no version history (matching `CMSRouteMode
   `CMSRouteDTO.NavigationNameMaxLength` = 256, which the EF configuration and the upsert view model both
   read). Seeded from the page title on the **first** publish only; after that whatever is on the existing
   row is carried forward verbatim — including a blank, which is how an admin takes a page out of the
-  widgets. `RouteNavigationViewComponent` omits routes that have none
+  widgets. `RouteNavigationViewComponent` omits routes that have none, and drops rows whose culture is outside
+  the request's chain
 - `DefaultsJson`, `ConstraintsJson`, `DataTokensJson` — route metadata (`DataTokens` stores a widget route's `ParentPageNodeId`)
 - `Order`, `OwningContentNodeId`, `OwningContentType`, `IsReserved`
 
@@ -526,7 +527,7 @@ routes, invalidated on every write and on every cross-host generation bump — s
 
 | Method | Behaviour |
 |---|---|
-| `MatchRouteAsync(path)` | Normalizes the path, walks active routes by `Order`, skips `IsReserved`, returns the first pattern match + route values |
+| `MatchRouteAsync(path)` | Normalizes the path, matches the request culture chain in one pass (literal pattern first, then culture rank, then `Order`; rows outside the chain ignored), skips `IsReserved`, returns the first pattern match + route values |
 | `GetActiveRoutesAsync()` / `GetAllRoutesAsync()` | All routes ordered by `Order` then `Pattern.Length` |
 | `GetByOwningContentAsync(nodeId)` | Routes owned by a content node |
 | `GetByIdAsync(id)` | Exact row |

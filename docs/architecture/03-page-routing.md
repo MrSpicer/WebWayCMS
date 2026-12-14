@@ -144,9 +144,11 @@ screens' Preview frame. Same shape as the draft preview, with three differences:
 ## 3. `ICMSRouteService` — Matching Semantics
 
 Routes are **plain, unversioned rows** — there is no "latest version" selection. `GetActiveRoutesAsync`
-returns every row ordered by `Order` ascending then `Pattern.Length` ascending; `MatchRouteAsync`
-then iterates that list ordered by `Order` and returns the **first** pattern that matches — so
-`Order` is the primary tie-breaker between competing patterns.
+returns every row ordered by `Order` ascending then `Pattern.Length` ascending. `MatchRouteAsync` then
+matches the whole request culture chain in **one pass**: a literal pattern (no `{`) beats a parameterized
+one in any culture, then the requested culture and its fallbacks in rank order, then `Order`, then
+`Pattern.Length` — and it returns the **first** pattern that matches. A row whose culture is outside the
+request's chain is never considered. (Before culture variants, `Order` alone was the primary tie-breaker.)
 
 `MatchRouteAsync` delegates loading the active route list to `ICMSRouteRegistry`, a **singleton**
 that caches the result for **60 seconds**, so a match does not query the database on every request.
@@ -166,7 +168,10 @@ index is `(Culture, Pattern)`, so one page can have a different URL per language
 are its `SiteCultures` rows (see [19-sites](19-sites.md)). The transformer strips an enabled **non-default**
 culture's first segment (`/fr-ca/about` → `/about`), records it in `HttpContext.Items` (`CmsRequestCulture.ItemKey`)
 and matches the request's chain (fr-ca → fr → default): an untranslated page falls back to the default
-culture's row and content, so a missing translation never causes a 404. A reserved path behind the prefix
+culture's row and content, so a missing translation never causes a 404. The chain is matched in one pass,
+so a literal route in a fallback culture beats a parameterized route in the requested culture (a default
+`/about/team` child page wins over a `fr-ca` `/about/{slug}` widget); culture rank then breaks ties. A
+reserved path behind the prefix
 (`/fr-ca/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP path) is a 404, never stripped. `UpsertAsync`
 refuses a pattern whose first segment is an enabled culture. `/_preview/{nodeId}?culture=fr` reads and
 pins that culture's draft for the request. Public links go through `ICmsLinkBuilder`, which prefixes the

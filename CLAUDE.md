@@ -189,13 +189,25 @@
   the write culture's rows (a default-culture rebuild never removes a translation's URL; only a hard delete removes
   every culture's rows). A default rename also re-projects a translated descendant whose parent had no row in its
   culture, and re-derives the affected cultures' widget rows (never creating a translation). `CMSRouteTransformer` strips an
-  enabled non-default prefix and matches the chain; a reserved path behind the prefix is a 404. `ICmsLinkBuilder`
+  enabled non-default prefix and matches the chain in one pass — a literal pattern beats a parameterized one in any
+  culture, then the requested culture and its fallbacks in rank order, then the route's `Order`; a row outside the
+  chain is never considered. A reserved path behind the prefix is a 404. `ICmsLinkBuilder`
   builds public links with the culture prefix; `PageHeadBuilder` emits `hreflang` alternates + `x-default`. The
   `/wadmin/cmsroutes` list shows each row's culture, and editing a manual row keeps it in its own culture.
 - **Caching varies by the chain key** (output cache `variant` and the data cache key), and a publish in any variant
   bumps the generation. The `?culture=` preview pins the write variant for the request.
-- Phases 1–5 are implemented; phases 6–9 (view localization, admin culture switcher/MCP/seeding extras, TestHost
-  example, full docs) remain. See [docs/plans/content-variants.md](docs/plans/content-variants.md).
+- **View localization** (both modes): `CmsLocalizationRegistration` calls `AddLocalization` (`ResourcesPath = "Resources"`)
+  and the pipeline calls `UseRequestLocalization` **after** `UseRouting`. `CmsRouteCultureProvider` reads the culture the
+  transformer recorded in `CmsRequestCulture.ItemKey` (or the site's default culture when a request is bare), so the view
+  language matches the content language; it also lazily adds that culture to the framework's
+  `SupportedCultures`/`SupportedUICultures` (which the middleware would otherwise compare against the server's culture and
+  discard). The framework query/cookie/Accept-Language providers are removed, and a host adds
+  its own providers through `Configure<RequestLocalizationOptions>` after `AddWebWayCms*`. `/wadmin` and
+  `/Identity/Account/Manage` stay on the neutral (English) UI culture. The shipped public strings (widget `view.*`/`list.*`,
+  the Presentation `_Layout`/Error/preview fallbacks, the login/registration/reset Identity pages) use `IViewLocalizer` /
+  `IStringLocalizer<T>`; English is the neutral resource and no translations ship.
+- Phases 1–6 are implemented; phases 7–9 (admin culture switcher/MCP/seeding extras, TestHost example, full docs) remain.
+  See [docs/plans/content-variants.md](docs/plans/content-variants.md).
 
 ## Content Versioning (Node/Version model)
 

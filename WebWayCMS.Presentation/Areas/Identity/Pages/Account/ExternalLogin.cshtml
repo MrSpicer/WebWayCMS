@@ -1,23 +1,22 @@
 @page
 @model ExternalLoginModel
 @{
-    ViewData["Title"] = "Register";
+    ViewData["Title"] = Localizer["Register"].Value;
 }
 
 <div class="container is-fluid admin-page-body">
     <div class="columns">
         <div class="column is-one-third">
-            <h2 class="title is-5">Register using your @Model.ProviderDisplayName account.</h2>
+            <h2 class="title is-5">@Localizer["Register using your {0} account.", Model.ProviderDisplayName]</h2>
             <hr />
             <p class="is-info">
-                You've successfully authenticated with <strong>@Model.ProviderDisplayName</strong>.
-                Please enter an email address for this site below and click the Register button to finish
-                logging in.
+                @Localizer["You've successfully authenticated with"] <strong>@Model.ProviderDisplayName</strong>.
+                @Localizer["Please enter an email address for this site below and click the Register button to finish logging in."]
             </p>
             <div asp-validation-summary="ModelOnly" class="has-text-danger" role="alert"></div>
             <form asp-page-handler="Confirmation" asp-route-returnUrl="@Model.ReturnUrl" method="post">
                 <div class="field">
-                    <label class="label" asp-for="Input.Email">Email</label>
+                    <label class="label" asp-for="Input.Email">@Localizer["Email"]</label>
                     <div class="control">
                         <input asp-for="Input.Email" class="input" autocomplete="email" />
                     </div>
@@ -25,7 +24,7 @@
                 </div>
                 <div class="field">
                     <div class="control">
-                        <button type="submit" class="button is-primary">Register</button>
+                        <button type="submit" class="button is-primary">@Localizer["Register"]</button>
                     </div>
                 </div>
             </form>

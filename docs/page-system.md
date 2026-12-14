@@ -29,7 +29,7 @@ On every request, `CMSRouteTransformer` (a `DynamicRouteValueTransformer`) inter
 route `{**slug}` registered by the CMS inside `UseWebWayCms()`. It:
 
 1. Normalises the request path (lowercase, strips a trailing slash).
-2. Matches the path against the active `CMSRoutes` patterns via `ICMSRouteService.MatchRouteAsync`, ordered by `Order`. First match wins; reserved routes are skipped.
+2. Matches the path against the active `CMSRoutes` patterns via `ICMSRouteService.MatchRouteAsync`: the request culture chain is matched in one pass — a literal pattern before a parameterized one, then culture rank, then `Order`. First match wins; reserved routes are skipped.
 3. Reads `controller` (required) and `action` (default `"Index"`) from the matched route's `DefaultsJson`, and resolves the controller against `IPageControllerRegistry`.
 4. Loads the owning page (via the route's `OwningContentNodeId`) and deserialises the config from the page record's `ConfigurationJson` column into the controller's declared config type, storing both the `PageDTO` and the config object in `HttpContext.Items`.
 5. Returns `{ controller, action }` plus any route values captured by the pattern — ASP.NET Core dispatches to `{ControllerName}Controller.Index()`.

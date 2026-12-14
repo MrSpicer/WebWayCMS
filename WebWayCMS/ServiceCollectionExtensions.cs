@@ -35,6 +35,7 @@ public static class ServiceCollectionExtensions
         CmsHealthCheckRegistration.ConfigureHealthChecks(services, configuration);
         CmsLoggingRegistration.ConfigureDatabaseLogging(services, configuration);
         CmsHttpInfrastructureRegistration.ConfigureRateLimiting(services, configuration);
+        CmsLocalizationRegistration.ConfigureLocalization(services);
         services.Configure<CspOptions>(configuration.GetSection(CspOptions.SectionName));
         services.Configure<MediaOptions>(configuration.GetSection(MediaOptions.SectionName));
         services.AddSingleton(new CmsDeploymentOptions { IsAdminMode = false });
@@ -76,6 +77,7 @@ public static class ServiceCollectionExtensions
         CmsCachingRegistration.ConfigureCaching(services, emptyConfig);
         CmsIdentityRegistration.ConfigureAuthorization(services, emptyConfig);
         CmsHttpInfrastructureRegistration.ConfigureRateLimiting(services, new ConfigurationBuilder().Build());
+        CmsLocalizationRegistration.ConfigureLocalization(services);
         CmsAdminRegistration.MapAdminTypes(services, new ConfigurationBuilder().Build());
         services.AddSingleton(new CmsDeploymentOptions { IsAdminMode = true });
         return services;

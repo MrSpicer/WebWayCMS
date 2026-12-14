@@ -6,8 +6,13 @@
     adding its own Views/Shared/_Layout.cshtml — host views are resolved before
     this compiled library view, so the host copy wins automatically.
 *@
+@{
+    var lang = System.Globalization.CultureInfo.CurrentUICulture.Name;
+    if (string.IsNullOrEmpty(lang))
+        lang = "en";
+}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="@lang">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

@@ -2109,4 +2109,26 @@ public class PageModelTests
 
         Assert.That(index.Pages.Single().Path, Is.EqualTo("/a-propos"));
     }
+
+    [Test]
+    public async Task GetPageIndexAsync_ReadChain_DropsARouteOutsideTheChain()
+    {
+        var nodeId = Guid.NewGuid();
+        var page = Page(title: "About", nodeId: nodeId);
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { page });
+        _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>
+        {
+            RouteFor(nodeId, "/ueber-uns") with { Culture = "de" }
+        });
+        var model = new PageModel(_store, _mapper, _registry, _viewDiscovery, _routeRegistration, _cmsRouteService,
+            _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), new ContentVariant(string.Empty, string.Empty)));
+
+        var index = await model.GetPageIndexAsync();
+
+        // The German-only row is off the fr/default chain: the page derives its own default slug instead of linking
+        // the German URL (/ueber-uns) under a /fr prefix that would 404.
+        Assert.That(index.Pages.Single().Path, Is.EqualTo("/about"));
+    }
 }

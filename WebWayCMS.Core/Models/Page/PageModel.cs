@@ -1094,8 +1094,9 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
     /// <summary>
     /// Orders route rows by the read chain's cultures, so the tree's "first row per page" is that page's row in the
-    /// best requested culture (falling back to the default culture's). The admin reads the default chain, so its
-    /// paths are unchanged.
+    /// best requested culture (falling back to the default culture's). A row from a culture outside the chain is
+    /// dropped: the page has no URL in the request's language, and linking a translation's pattern would 404. The
+    /// admin reads the default chain, so its paths are unchanged.
     /// </summary>
     private List<CMSRouteDTO> OrderRoutesForRead(List<CMSRouteDTO> routes)
     {
@@ -1107,7 +1108,8 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
             rank.TryAdd(_readContext.Variants.Entries[i].Culture, i);
 
         return routes
-            .OrderBy(r => rank.TryGetValue(r.Culture, out var index) ? index : int.MaxValue)
+            .Where(r => rank.ContainsKey(r.Culture))
+            .OrderBy(r => rank[r.Culture])
             .ToList();
     }
 

@@ -376,7 +376,11 @@ UseStaticFiles()               — serve wwwroot and _content files by their pla
 UseAuthentication()            — populate HttpContext.User BEFORE UseRouting: the route transformer
                                  resolves the draft-vs-published read context from the user's role
                                  + the /_preview draft-read mark during endpoint matching (inside UseRouting)
+UseOutputCache()               — (conditional on Caching:Enabled) anonymous public output cache
 UseRouting()                   — match routes
+UseRequestLocalization()       — after routing, so CmsRouteCultureProvider can read the culture the route
+                                 transformer recorded; it also registers that culture with the framework's
+                                 SupportedCultures so the middleware applies it instead of discarding it
 UseRateLimiter()               — per-IP throttling on the Identity auth endpoints
 UseAuthorization()
 ```

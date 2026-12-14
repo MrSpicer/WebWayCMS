@@ -1,15 +1,15 @@
 @page
 @model RegisterConfirmationModel
 @{
-    ViewData["Title"] = "Register confirmation";
+    ViewData["Title"] = Localizer["Register confirmation"].Value;
 }
 
 <div class="container is-fluid admin-page-body">
     <div class="content">
-        <p>Please check your email to confirm your account.</p>
+        <p>@Localizer["Please check your email to confirm your account."]</p>
         <p>
-            Didn't get the email?
-            <a asp-page="./ResendEmailConfirmation">Resend email confirmation</a>
+            @Localizer["Didn't get the email?"]
+            <a asp-page="./ResendEmailConfirmation">@Localizer["Resend email confirmation"]</a>
         </p>
     </div>
 </div>

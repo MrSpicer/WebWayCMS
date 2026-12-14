@@ -314,7 +314,7 @@ public class RouteNavigationViewComponentTests
     }
 
     [Test]
-    public void Invoke_WithALinkBuilder_RowCultureOutsideTheChain_IsStillSelected()
+    public void Invoke_WithALinkBuilder_RowCultureOutsideTheChain_IsDropped()
     {
         var routeItem = Guid.NewGuid();
         Routes(Route("/accueil") with { RouteNodeId = routeItem, Culture = "zz" });
@@ -322,6 +322,6 @@ public class RouteNavigationViewComponentTests
 
         var vm = (RouteNavigationViewModel)ViewComponentHarness.Model(component.InvokeAsync().GetAwaiter().GetResult())!;
 
-        Assert.That(vm.Items.Single().Path, Is.EqualTo("/fr/accueil"));
+        Assert.That(vm.Items, Is.Empty);
     }
 }

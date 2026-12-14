@@ -1,13 +1,13 @@
 @page
 @model ResendEmailConfirmationModel
 @{
-    ViewData["Title"] = "Resend email confirmation";
+    ViewData["Title"] = Localizer["Resend email confirmation"].Value;
 }
 
 <div class="container is-fluid admin-page-body">
     <div class="columns">
         <div class="column is-one-third">
-            <h2 class="title is-5">Enter your email.</h2>
+            <h2 class="title is-5">@Localizer["Enter your email."]</h2>
             <hr />
             <form method="post">
                 <div asp-validation-summary="All" class="has-text-danger" role="alert"></div>
@@ -20,7 +20,7 @@
                 </div>
                 <div class="field">
                     <div class="control">
-                        <button type="submit" class="button is-primary is-fullwidth">Resend</button>
+                        <button type="submit" class="button is-primary is-fullwidth">@Localizer["Resend"]</button>
                     </div>
                 </div>
             </form>

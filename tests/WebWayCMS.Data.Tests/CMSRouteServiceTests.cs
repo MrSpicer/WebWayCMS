@@ -96,6 +96,44 @@ public class CMSRouteServiceTests
     }
 
     [Test]
+    public async Task MatchRouteAsync_ReadChain_LiteralRouteBeatsAParameterizedRowInTheRequestedCulture()
+    {
+        var requestedCatchAll = RouteRow("/about/{slug}") with { Culture = "fr" };
+        var defaultLiteral = RouteRow("/about/team");
+        await SeedAsync(defaultLiteral, requestedCatchAll);
+        var service = new CMSRouteService(NewContext(), _registry,
+            readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), new ContentVariant(string.Empty, string.Empty)));
+
+        var match = await service.MatchRouteAsync("/about/team");
+
+        Assert.That(match?.Route.Id, Is.EqualTo(defaultLiteral.Id));
+    }
+
+    [Test]
+    public async Task MatchRouteAsync_ReadChain_IgnoresRoutesOutsideTheChain()
+    {
+        var german = RouteRow("/ueber-uns") with { Culture = "de" };
+        await SeedAsync(german);
+        var service = new CMSRouteService(NewContext(), _registry,
+            readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), new ContentVariant(string.Empty, string.Empty)));
+
+        var match = await service.MatchRouteAsync("/ueber-uns");
+
+        Assert.That(match, Is.Null);
+    }
+
+    [Test]
+    public async Task MatchRouteAsync_ParameterizedRoute_MatchesWhenNoLiteralDoes()
+    {
+        var article = RouteRow("/about/{slug}");
+        await SeedAsync(article);
+
+        var match = await NewService().MatchRouteAsync("/about/team");
+
+        Assert.That(match?.Route.Id, Is.EqualTo(article.Id));
+    }
+
+    [Test]
     public async Task MatchRouteAsync_ReadChain_FallsBackToTheDefaultCulturesRow()
     {
         var requested = RouteRow("/accueil") with { Culture = "fr" };

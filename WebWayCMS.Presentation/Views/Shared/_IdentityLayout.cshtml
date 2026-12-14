@@ -3,10 +3,13 @@
     // An ancestor crumb in the page header (the Manage layout sets "Account").
     var crumbText = ViewData["IdentityCrumb"] as string;
     var crumbUrl = ViewData["IdentityCrumbUrl"] as string;
+    var lang = System.Globalization.CultureInfo.CurrentUICulture.Name;
+    if (string.IsNullOrEmpty(lang))
+        lang = "en";
 }
 
 <!DOCTYPE html>
-<html lang="en" class="admin-html">
+<html lang="@lang" class="admin-html">
 
 <head>
 	<meta charset="utf-8">

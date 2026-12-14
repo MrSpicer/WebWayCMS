@@ -119,6 +119,12 @@ an unroutable placeholder); then the `/wadmin` prefix partition. That last one m
 boundary** (`AdminPathPrefix`, shared with `PageViewComponent`), so a public route at `/wadmin-guide`
 stays in the public nav instead of being swept into the admin navbar.
 
+When an `ICmsLinkBuilder` is present (both deployment modes), one row per route item is kept for the
+request's **culture chain** — its best-ranked culture, falling back to the default row — and a row from a
+culture **outside** the chain is dropped before grouping: its pattern is not a URL in the request's language,
+so linking it under the current prefix would 404. Widget rows share a `RouteNodeId`; manual rows have no
+cross-culture identity, so each culture's manual row is its own item.
+
 **Nesting** happens *after* filtering: each surviving pattern is attached to its nearest surviving
 ancestor pattern (`/blog/news` under `/blog`), or stays at the root when it has none. A filtered-out
 parent therefore lets its children rise a level — so a named child of an **unnamed** parent appears at the

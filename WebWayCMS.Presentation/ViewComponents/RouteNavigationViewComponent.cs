@@ -41,13 +41,15 @@ public class RouteNavigationViewComponent : WidgetViewComponent
             : routes.Where(r => !AdminPathPrefix.Matches(r.Pattern));
 
         // A route item has one row per culture. Keep the best one in the request's culture chain (falling back to
-        // the default row) and give its link the culture prefix.
+        // the default row) and give its link the culture prefix. A row from a culture outside the chain is dropped:
+        // it has no URL on this site in the request's language, so linking it would 404.
         if (_links != null)
         {
             var rank = RankByCulture(_links.CultureOrder);
             routes = routes
+                .Where(r => rank.ContainsKey(r.Culture))
                 .GroupBy(r => r.RouteNodeId ?? r.Id)
-                .Select(g => g.OrderBy(r => rank.TryGetValue(r.Culture, out var i) ? i : int.MaxValue).First())
+                .Select(g => g.OrderBy(r => rank[r.Culture]).First())
                 .Select(r => r with { Pattern = _links.Url(r.Pattern) })
                 .ToList();
         }

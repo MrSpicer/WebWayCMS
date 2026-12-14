@@ -64,24 +64,31 @@ public sealed class CMSRouteService : ICMSRouteService
 
         var activeRoutes = await _registry.GetActiveRoutesAsync(ct);
 
-        // Best culture first, each fallback after it: a request for fr-ca finds the fr-ca row, else the default one.
-        foreach (var culture in ReadCultures())
-        {
-            foreach (var route in activeRoutes.Where(r => string.Equals(r.Culture, culture, StringComparison.Ordinal))
-                                              .OrderBy(r => r.Order))
-            {
-                if (route.IsReserved)
-                    continue;
+        // Match the whole culture chain in one pass: the most specific (literal) pattern wins over a parameterized
+        // one in any culture, then the best-ranked culture (the requested one, then its fallbacks), then the explicit
+        // Order. A row whose culture is off this request's chain can never serve it.
+        var cultures = ReadCultures();
+        var rank = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < cultures.Count; i++)
+            rank.TryAdd(cultures[i], i);
 
-                var match = TryMatchPattern(route.Pattern, path);
-                if (match != null)
+        var ordered = activeRoutes
+            .Where(r => !r.IsReserved && rank.ContainsKey(r.Culture))
+            .OrderBy(r => r.Pattern.Contains('{') ? 1 : 0)
+            .ThenBy(r => rank[r.Culture])
+            .ThenBy(r => r.Order)
+            .ThenBy(r => r.Pattern.Length);
+
+        foreach (var route in ordered)
+        {
+            var match = TryMatchPattern(route.Pattern, path);
+            if (match != null)
+            {
+                return new CMSRouteMatchResult
                 {
-                    return new CMSRouteMatchResult
-                    {
-                        Route = route,
-                        RouteValues = match
-                    };
-                }
+                    Route = route,
+                    RouteValues = match
+                };
             }
         }
 
