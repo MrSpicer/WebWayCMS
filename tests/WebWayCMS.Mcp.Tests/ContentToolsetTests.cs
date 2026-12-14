@@ -11,6 +11,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Models.Shared;
@@ -367,5 +368,44 @@ public class ContentToolsetTests
         _handler.RegistryHandler.Returns((IAdminRegistryHandler?)null);
 
         Assert.That(async () => await _tools.GetRegistryProperties("contentblocks", "Home"), Throws.TypeOf<McpException>());
+    }
+
+    [Test]
+    public async Task UpdateContent_InANewVariant_StartsFromTheDefaultDraft()
+    {
+        var scope = new ContentVariantScope();
+        _handler.GetUpsertViewModelAsync(Arg.Any<Guid?>(), Arg.Any<IQueryCollection>(), Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current == ContentVariant.Default
+                ? new FakeUpsertViewModel { Title = "default", Body = "keep" }
+                : null);
+        FakeUpsertViewModel? saved = null;
+        _handler.SaveUpsertAsync(Arg.Do<object>(o => saved = (FakeUpsertViewModel)o), Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(true));
+        var tools = new ContentToolset(_registry, new[] { _handler }, TestCaller.Admin, variantScope: scope);
+
+        await tools.UpdateContent("contentblocks", Guid.NewGuid(), Json("{\"title\":\"traduit\"}"), culture: "fr-ca");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved!.Title, Is.EqualTo("traduit"));
+            Assert.That(saved.Body, Is.EqualTo("keep"));
+        });
+    }
+
+    [Test]
+    public async Task DeleteContent_WithACulture_DeletesOnlyThatVariant()
+    {
+        var id = Guid.NewGuid();
+        _handler.DeleteVariantAsync(id, "fr-ca", string.Empty, Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(true));
+
+        var result = await _tools.DeleteContent("contentblocks", id, culture: "fr-ca");
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result.Deleted, Is.True);
+            await _handler.Received(1).DeleteVariantAsync(id, "fr-ca", string.Empty, Arg.Any<CancellationToken>());
+            await _handler.DidNotReceive().TryDeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        });
     }
 }

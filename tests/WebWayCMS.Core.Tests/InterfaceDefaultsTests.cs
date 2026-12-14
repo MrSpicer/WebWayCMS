@@ -34,6 +34,25 @@ public class InterfaceDefaultsTests
     }
 
     [Test]
+    public async Task IAdminCrudHandler_VariantDefaults_AreUnsupported()
+    {
+        IAdminCrudHandler handler = new MinimalHandler();
+        var nodeId = Guid.NewGuid();
+
+        var created = await handler.CreateVariantAsync(nodeId, "fr-ca", string.Empty);
+        var deleted = await handler.DeleteVariantAsync(nodeId, "fr-ca", string.Empty);
+        var variants = await handler.GetVariantsAsync(nodeId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(created.Success, Is.False);
+            Assert.That(created.ErrorMessage, Does.Contain("not supported"));
+            Assert.That(deleted.Success, Is.False);
+            Assert.That(variants, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task IAdminCrudHandler_PublishingDefaults()
     {
         IAdminCrudHandler handler = new MinimalHandler();

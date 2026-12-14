@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 using ModelContextProtocol;
@@ -9,6 +10,9 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Data.Models;
 
 namespace WebWayCMS.Mcp.Tests;
 
@@ -164,6 +168,99 @@ public class McpToolHelpersTests
             Assert.That(body.EditorType, Is.EqualTo("RichText"));
             Assert.That(slug.Required, Is.True);                  // via [Required]
             Assert.That(slug.Label, Is.EqualTo("Slug"));          // empty label -> property name
+        });
+    }
+
+    [Test]
+    public void ToVariant_NormalizesCultureAndSegment()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(McpToolHelpers.ToVariant(null, null), Is.EqualTo(ContentVariant.Default));
+            Assert.That(McpToolHelpers.ToVariant("  ", ""), Is.EqualTo(ContentVariant.Default));
+            Assert.That(McpToolHelpers.ToVariant(" FR-CA ", " seg "), Is.EqualTo(new ContentVariant("fr-ca", "seg")));
+        });
+    }
+
+    [Test]
+    public void ToVariant_InvalidCulture_Throws()
+    {
+        Assert.That(() => McpToolHelpers.ToVariant("not a tag!", null), Throws.TypeOf<McpException>());
+    }
+
+    [Test]
+    public void UseVariant_DefaultOrNoScope_ReturnsNull_ElseOpensTheScope()
+    {
+        var scope = new ContentVariantScope();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(McpToolHelpers.UseVariant(null, "fr-ca", null), Is.Null);
+            Assert.That(McpToolHelpers.UseVariant(scope, null, null), Is.Null);
+        });
+
+        using (McpToolHelpers.UseVariant(scope, "fr-ca", "seg"))
+        {
+            Assert.That(scope.Current, Is.EqualTo(new ContentVariant("fr-ca", "seg")));
+        }
+    }
+
+    [Test]
+    public void ToVariant_WithASite_ValidatesTheEnabledCultures()
+    {
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns(new List<SiteCultureInfo>
+        {
+            new("en-us", true, 0),
+            new("fr-ca", false, 1),
+        });
+
+        Assert.Multiple(() =>
+        {
+            // The default culture's own tag is the bare default variant, not a separate language.
+            Assert.That(McpToolHelpers.ToVariant("en-us", null, site), Is.EqualTo(ContentVariant.Default));
+            Assert.That(McpToolHelpers.ToVariant("fr-ca", null, site), Is.EqualTo(new ContentVariant("fr-ca", string.Empty)));
+            Assert.That(() => McpToolHelpers.ToVariant("de", null, site),
+                Throws.TypeOf<McpException>().With.Message.Contains("not an enabled culture"));
+        });
+    }
+
+    [Test]
+    public async Task GetUpsertForVariantAsync_MissingVariant_StartsFromTheDefault()
+    {
+        var scope = new ContentVariantScope();
+        var handler = Substitute.For<IAdminCrudHandler>();
+        handler.GetUpsertViewModelAsync(Arg.Any<Guid?>(), Arg.Any<IQueryCollection>(), Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current == ContentVariant.Default ? new FakeUpsertViewModel { Title = "default" } : null);
+
+        using (scope.Use(new ContentVariant("fr-ca", string.Empty)))
+        {
+            var model = await McpToolHelpers.GetUpsertForVariantAsync(
+                handler, Guid.NewGuid(), scope, new QueryCollection(), CancellationToken.None);
+
+            Assert.That(model, Is.InstanceOf<FakeUpsertViewModel>());
+        }
+    }
+
+    [Test]
+    public async Task DeleteVariantAsync_SuccessAndRefusal()
+    {
+        var handler = Substitute.For<IAdminCrudHandler>();
+        var id = Guid.NewGuid();
+        handler.DeleteVariantAsync(id, "fr-ca", string.Empty, Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(true));
+
+        var deleted = await McpToolHelpers.DeleteVariantAsync(handler, id, new ContentVariant("fr-ca", string.Empty), CancellationToken.None);
+
+        handler.DeleteVariantAsync(id, "fr-ca", string.Empty, Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(false, "live"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted.Deleted, Is.True);
+            Assert.That(async () => await McpToolHelpers.DeleteVariantAsync(
+                    handler, id, new ContentVariant("fr-ca", string.Empty), CancellationToken.None),
+                Throws.TypeOf<McpException>().With.Message.EqualTo("live"));
         });
     }
 }

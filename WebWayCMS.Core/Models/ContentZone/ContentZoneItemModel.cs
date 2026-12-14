@@ -196,6 +196,24 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
 
     public object CreateEmptyUpsertViewModel() => new ContentZoneItemUpsertViewModel();
 
+    /// <summary>
+    /// Whether <paramref name="zoneNodeId"/> is an existing zone. Zones are owned by the default variant (their node
+    /// and owner relation do not vary), so a zone item added while editing a translation checks the default variant's
+    /// row: the draft read in a non-default write scope has no fallback.
+    /// </summary>
+    private async Task<bool> ZoneExistsAsync(Guid zoneNodeId, CancellationToken ct)
+    {
+        if (zoneNodeId == Guid.Empty)
+            return false;
+        if (await _model.GetByIdAsync(zoneNodeId, ct) != null)
+            return true;
+        if (Variant == ContentVariant.Default)
+            return false;
+
+        using (_variantScope.Use(ContentVariant.Default))
+            return await _model.GetByIdAsync(zoneNodeId, ct) != null;
+    }
+
     public async Task<AdminSaveResult> SaveUpsertAsync(object model, CancellationToken ct = default)
     {
         var vm = (ContentZoneItemUpsertViewModel)model;
@@ -207,7 +225,30 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         // Loaded up front for the stored display mode; a missing item is reported after metadata
         // validation, keeping validation errors ahead of "not found".
         var isCreate = vm.NodeId == null || vm.NodeId == Guid.Empty;
+
+        // Starting a translation through the item form: the form loaded the default item's values as its starting
+        // point, so the first save creates the variant from the default's current draft (AdminCrudModel does the same
+        // for top-level content). The posted version number belongs to that default draft, not the variant's.
+        var startedVariant = false;
+        if (!isCreate && Variant != ContentVariant.Default && await _model.GetItemByNodeIdAsync(vm.NodeId!.Value, ct) == null)
+        {
+            ContentZoneItemDTO? fallback;
+            using (_variantScope.Use(ContentVariant.Default))
+                fallback = await _model.GetItemByNodeIdAsync(vm.NodeId!.Value, ct);
+            if (fallback == null)
+                return new AdminSaveResult(false, IContentZoneService.ItemNotFoundMessage);
+
+            var created = await _model.CreateItemVariantAsync(vm.NodeId!.Value, Variant, null, ct);
+            if (!created.Success)
+                return new AdminSaveResult(false, created.ErrorMessage ?? "The translation could not be started.");
+            startedVariant = true;
+        }
+
         var existing = isCreate ? null : await _model.GetItemByNodeIdAsync(vm.NodeId!.Value, ct);
+
+        // The variant's first version is the one this save edits; the posted number was the default draft's.
+        if (startedVariant && existing != null)
+            vm.ExpectedVersionNumber = existing.Version.VersionNumber;
 
         // Null/empty metadata means "not supplied": a create stores "{}" and an update keeps the
         // existing value. Supplied metadata is validated and stored in canonical form; an item that
@@ -226,7 +267,7 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
 
         if (isCreate)
         {
-            if (vm.ContentZoneNodeId == Guid.Empty || await _model.GetByIdAsync(vm.ContentZoneNodeId, ct) == null)
+            if (await ZoneExistsAsync(vm.ContentZoneNodeId, ct) == false)
                 return new AdminSaveResult(false, "Choose the content zone this item belongs to.", nameof(vm.ContentZoneNodeId));
 
             // Inherit bindings first: a bound field's own id is dropped, and it is exempt from the required checks.
@@ -373,6 +414,41 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         if (relationName != ZoneRelations.Zone)
             return (false, IAdminCrudHandler.MoveNotSupportedMessage);
         return await _model.MoveItemAsync(childNodeId, targetParentNodeId, position ?? int.MaxValue, ct, expectedVersionNumber);
+    }
+
+    /// <summary>Starts a translated (or segmented) zone item from the default variant's current draft.</summary>
+    public async Task<AdminSaveResult> CreateVariantAsync(
+        Guid nodeId, string culture, string segment, Guid? sourceVersionId = null, CancellationToken ct = default)
+        => AdminSaveResult.FromWrite(
+            await _model.CreateItemVariantAsync(nodeId, new ContentVariant(culture, segment), sourceVersionId, ct));
+
+    /// <summary>Deletes a zone item variant (never the default or a live one).</summary>
+    public async Task<AdminSaveResult> DeleteVariantAsync(
+        Guid nodeId, string culture, string segment, CancellationToken ct = default)
+        => await _model.DeleteItemVariantAsync(nodeId, new ContentVariant(culture, segment), ct)
+            ? new AdminSaveResult(true)
+            : new AdminSaveResult(false, "The variant could not be deleted: the default variant is kept, and a live variant must be unpublished first.");
+
+    /// <summary>The zone item's variants, grouped from every version it has.</summary>
+    public async Task<IReadOnlyList<ContentVariantSummary>> GetVariantsAsync(Guid nodeId, CancellationToken ct = default)
+    {
+        var versions = await _model.GetAllItemVersionsAsync(nodeId, ct);
+        return versions
+            .GroupBy(v => new ContentVariant(v.Version.Culture, v.Version.Segment))
+            .Select(group =>
+            {
+                var current = group.FirstOrDefault(v => v.Version.IsCurrentDraft)?.Version;
+                return new ContentVariantSummary(
+                    group.Key.Culture,
+                    group.Key.Segment,
+                    group.Any(v => v.Version.State == ContentVersionState.Published),
+                    current?.State == ContentVersionState.Draft,
+                    current?.VersionNumber);
+            })
+            .OrderByDescending(v => v.IsDefault)
+            .ThenBy(v => v.Culture, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(v => v.Segment, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     // ─── version history ────────────────────────────────────────────────────────

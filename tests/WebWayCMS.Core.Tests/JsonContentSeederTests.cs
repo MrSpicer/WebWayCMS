@@ -9,6 +9,8 @@ using NUnit.Framework;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.ContentSeeding;
 
 namespace WebWayCMS.Core.Tests;
@@ -756,5 +758,118 @@ public class JsonContentSeederTests
 
         await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
         await _records.DidNotReceive().UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_InvalidCulture_SkipsTheItem()
+    {
+        var json = "{\"items\":[{\"id\":\"" + Guid.NewGuid() + "\",\"contentType\":\"pages\",\"culture\":\"not a tag!\",\"fields\":{}}]}";
+        NewSeeder(Provider(Source("a.json", json)));
+
+        await _seeder.SeedAsync();
+
+        await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_VariantItemWithSegment_ResolvesItsVariant()
+    {
+        // A valid culture + a segment exercise the variant normalization; the unknown content type then skips the
+        // item without a save, which is all this test needs.
+        var json = "{\"items\":[{\"id\":\"" + Guid.NewGuid() + "\",\"contentType\":\"unknown-host-type\",\"culture\":\"fr-ca\",\"segment\":\"abc\",\"fields\":{}}]}";
+        NewSeeder(Provider(Source("a.json", json)));
+
+        await _seeder.SeedAsync();
+
+        _registry.Received().GetHandler("unknown-host-type");
+    }
+
+    [Test]
+    public async Task Seed_ReferenceToAVariantOnlyItem_ResolvesThroughAnyVariant()
+    {
+        StubHandler();
+        var refId = Guid.Parse("11111111-0000-4000-8000-000000000001");
+        var refNodeId = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001");
+        _records.GetAsync(refId, Arg.Any<CancellationToken>()).Returns((ContentSeedRecordDTO?)null);
+        _records.GetAnyAsync(refId, Arg.Any<CancellationToken>()).Returns(new ContentSeedRecordDTO
+        {
+            SeedId = refId,
+            Culture = "fr-ca",
+            ContentTypeKey = "pages",
+            NodeId = refNodeId,
+            ContentHash = "x",
+            Source = "s",
+            AppliedUtc = DateTime.UtcNow,
+        });
+
+        object? saved = null;
+        _handler.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(true, NodeId: NodeId))
+            .AndDoes(c => saved = c.Arg<object>());
+
+        var fields = "{\"title\":\"About\",\"parentNodeId\":\"@seed:" + refId + "\"}";
+        var seeder = NewSeeder(Provider(Source("a.json", ItemJson(fields: fields))));
+
+        await seeder.SeedAsync();
+
+        Assert.That(JsonSerializer.Serialize(saved), Does.Contain(refNodeId.ToString()));
+    }
+
+    [Test]
+    public async Task Seed_VariantOfRawNodeId_TargetsThatNodeDirectly()
+    {
+        StubHandler();
+        var target = Guid.Parse("bbbbbbbb-0000-4000-8000-000000000002");
+        _handler.GetUpsertViewModelAsync(Arg.Any<Guid?>(), Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
+            .Returns((object?)null);
+        _handler.CreateVariantAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(true, NodeId: target));
+
+        var json = "{\"items\":[{\"id\":\"" + Guid.NewGuid() + "\",\"contentType\":\"pages\",\"culture\":\"fr-ca\"," +
+                   "\"variantOf\":\"" + target + "\",\"fields\":{\"title\":\"French\"}}]}";
+        NewSeeder(Provider(Source("a.json", json)));
+
+        await _seeder.SeedAsync();
+
+        await _handler.Received(1).CreateVariantAsync(
+            target, "fr-ca", string.Empty, null, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_CultureNotEnabledOnTheSite_SkipsTheItem()
+    {
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns(new List<SiteCultureInfo>
+        {
+            new("en-us", true, 0),
+            new("fr-ca", false, 1),
+        });
+        var json = "{\"items\":[{\"id\":\"" + Guid.NewGuid() + "\",\"contentType\":\"pages\",\"culture\":\"de\",\"fields\":{}}]}";
+        var seeder = new JsonContentSeeder(new[] { Provider(Source("a.json", json)) }, _registry, _records, OptionsOf(),
+            siteContext: site);
+
+        await seeder.SeedAsync();
+
+        await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_DefaultCultureTag_RecordsTheBareDefaultVariant()
+    {
+        StubHandler();
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns(new List<SiteCultureInfo>
+        {
+            new("en-us", true, 0),
+            new("fr-ca", false, 1),
+        });
+        var json = "{\"items\":[{\"id\":\"" + SeedId + "\",\"contentType\":\"pages\",\"culture\":\"en-us\",\"fields\":{\"title\":\"About\"}}]}";
+        var seeder = new JsonContentSeeder(new[] { Provider(Source("a.json", json)) }, _registry, _records, OptionsOf(),
+            siteContext: site);
+
+        await seeder.SeedAsync();
+
+        await _records.Received(1).UpsertAsync(
+            Arg.Is<ContentSeedRecordDTO>(r => r.Culture == string.Empty), Arg.Any<CancellationToken>());
     }
 }

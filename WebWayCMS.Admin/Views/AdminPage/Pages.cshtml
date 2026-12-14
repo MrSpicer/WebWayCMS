@@ -1,13 +1,27 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Partials
+@using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.Page
 
 @model PageIndexViewModel
 
 @{
     ViewData["Title"] = "Pages";
-    var newUrl = Url.Action("Create", "AdminContent", new { contentType = "pages" })!;
+    var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+    var newUrl = Url.Action("Create", "AdminContent", new
+    {
+        contentType = "pages",
+        culture = variant.Culture.Length > 0 ? variant.Culture : null,
+        segment = variant.Segment.Length > 0 ? variant.Segment : null,
+    })!;
 }
 
 <partial name="_AdminPageHeader" model='new AdminPageHeaderModel("Pages") { NewUrl = newUrl, NewLabel = "New Page" }' />
+
+@{
+    var translations = await Context.RequestServices.GetRequiredService<IContentVariantLookup>()
+        .GetAsync(Flatten(Model.Pages).Where(n => n.PageNodeId.HasValue).Select(n => n.PageNodeId!.Value).ToList());
+}
 
 <div class="container is-fluid admin-page-body">
 
@@ -29,7 +43,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @{ await RenderTreeNodes(Model.Pages, 0); }
+                        @{ await RenderTreeNodes(Model.Pages, 0, translations); }
                     </tbody>
                 </table>
             </div>
@@ -39,8 +53,21 @@
 </div>
 
 @functions {
-    async Task RenderTreeNodes(List<PageTreeNode> nodes, int depth)
+    static IEnumerable<PageTreeNode> Flatten(IEnumerable<PageTreeNode> nodes)
     {
+        foreach (var node in nodes)
+        {
+            yield return node;
+            foreach (var child in Flatten(node.Children))
+                yield return child;
+        }
+    }
+
+    async Task RenderTreeNodes(List<PageTreeNode> nodes, int depth, IReadOnlyDictionary<Guid, IReadOnlyList<ContentVariant>> translations)
+    {
+        var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+        var culture = variant.Culture.Length > 0 ? variant.Culture : null;
+        var segment = variant.Segment.Length > 0 ? variant.Segment : null;
         foreach (var node in nodes)
         {
             <tr>
@@ -49,14 +76,19 @@
                         <div class="@(depth > 0 ? "admin-tree-indent" : "")">
                             @if (node.PageNodeId.HasValue)
                             {
-                                <a asp-controller="AdminContentZone" asp-action="PageZones" asp-route-pageNodeId="@node.PageNodeId"
+                                <a asp-controller="AdminContentZone" asp-action="PageZones" asp-route-pageNodeId="@node.PageNodeId" asp-route-culture="@culture" asp-route-segment="@segment"
                                    class="admin-list-title">@node.Title</a>
+                                @if (translations.TryGetValue(node.PageNodeId.Value, out var pageVariants)
+                                    && TranslationsTagModel.From(pageVariants) is { } pageTag)
+                                {
+                                    <partial name="_TranslationsTag" model="pageTag" />
+                                }
                                 <span class="admin-list-sub admin-list-path">@node.Path</span>
                             }
                             else
                             {
                                 <span class="admin-list-sub admin-list-path">@node.Path</span>
-                                <a asp-controller="AdminContent" asp-action="Create" asp-route-contentType="pages" asp-route-parentRoute="@node.Path"
+                                <a asp-controller="AdminContent" asp-action="Create" asp-route-contentType="pages" asp-route-parentRoute="@node.Path" asp-route-culture="@culture" asp-route-segment="@segment"
                                    class="is-size-7">
                                     <span class="icon is-small"><i class="fas fa-plus" aria-hidden="true"></i></span>
                                     Add page here
@@ -85,26 +117,28 @@
                             }
                             @* One publish button: Publish while anything is pending, otherwise Unpublish. *@
                             <partial name="_RowPublishToggle" model='new RowPublishToggleModel("pages", node.PageNodeId.Value, node.IsPublished) { HasPendingChanges = node.HasPendingChanges }' />
-                            <a asp-controller="AdminContentZone" asp-action="PageZones" asp-route-pageNodeId="@node.PageNodeId" class="button is-small">
+                            <a asp-controller="AdminContentZone" asp-action="PageZones" asp-route-pageNodeId="@node.PageNodeId" asp-route-culture="@culture" asp-route-segment="@segment" class="button is-small">
                                 <span class="icon"><i class="fas fa-th-large" aria-hidden="true"></i></span>
                                 <span>Edit zones</span>
                             </a>
                             @{
                                 var rowMenu = new RowMenuModel("pages", node.PageNodeId.Value.ToString(), node.Title)
                                 {
+                                    Culture = culture,
+                                    Segment = segment,
                                     DeleteDescendants = node.DescendantCount,
                                     DeleteDescendantLabel = "child page",
                                     ItemsBefore = @<text>
-                                        <a asp-controller="AdminContent" asp-action="Preview" asp-route-contentType="pages" asp-route-nodeId="@node.PageNodeId" class="dropdown-item" role="menuitem">
+                                        <a asp-controller="AdminContent" asp-action="Preview" asp-route-contentType="pages" asp-route-nodeId="@node.PageNodeId" asp-route-culture="@culture" asp-route-segment="@segment" class="dropdown-item" role="menuitem">
                                             <span class="icon"><i class="fas fa-eye" aria-hidden="true"></i></span>
                                             <span>Preview draft</span>
                                         </a>
-                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="pages" asp-route-id="@node.PageNodeId" class="dropdown-item" role="menuitem">
+                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="pages" asp-route-id="@node.PageNodeId" asp-route-culture="@culture" asp-route-segment="@segment" class="dropdown-item" role="menuitem">
                                             <span class="icon"><i class="fas fa-cog" aria-hidden="true"></i></span>
                                             <span>Page settings</span>
                                         </a>
                                     </text>,
-                                    ItemsAfter = @<a asp-controller="AdminContent" asp-action="Create" asp-route-contentType="pages" asp-route-parentRoute="@node.Path" class="dropdown-item" role="menuitem">
+                                    ItemsAfter = @<a asp-controller="AdminContent" asp-action="Create" asp-route-contentType="pages" asp-route-parentRoute="@node.Path" asp-route-culture="@culture" asp-route-segment="@segment" class="dropdown-item" role="menuitem">
                                         <span class="icon"><i class="fas fa-plus" aria-hidden="true"></i></span>
                                         <span>Add child page</span>
                                     </a>,
@@ -113,6 +147,7 @@
                                         @if (node.IsPublished && node.HasPendingChanges)
                                         {
                                             <form asp-controller="AdminContent" asp-action="Unpublish" asp-route-contentType="pages" asp-route-nodeId="@node.PageNodeId" method="post">
+                                                <partial name="_VariantHidden" />
                                                 <button type="submit" class="dropdown-item" role="menuitem">
                                                     <span class="icon"><i class="fas fa-eye-slash" aria-hidden="true"></i></span>
                                                     <span>Unpublish</span>
@@ -130,7 +165,7 @@
 
             if (node.Children.Any())
             {
-                await RenderTreeNodes(node.Children, depth + 1);
+                await RenderTreeNodes(node.Children, depth + 1, translations);
             }
         }
     }

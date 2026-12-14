@@ -1,3 +1,5 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.PageHistory
 @model PageHistoryEntryViewModel
 
@@ -6,6 +8,8 @@
     ViewData["Title"] = $"Preview {when} UTC: {Model.PageTitle}";
     var crumb = (Model.PageNodeId, Model.PageTitle, "Preview " + when, (Guid?)Model.Entry.Id, Model.IsLayout);
 }
+
+@{ var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default; var culture = variant.Culture.Length > 0 ? variant.Culture : null; var segment = variant.Segment.Length > 0 ? variant.Segment : null; }
 
 <partial name="_Breadcrumb" model="crumb" />
 
@@ -18,9 +22,9 @@
     </div>
 
     <div class="buttons">
-        <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" class="button is-primary">Compare &amp; revert</a>
-        <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" class="button">Entry details</a>
-        <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" class="button">Back to history</a>
+        <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-culture="@culture" asp-route-segment="@segment" class="button is-primary">Compare &amp; revert</a>
+        <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Entry details</a>
+        <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Back to history</a>
     </div>
 
     @* /_preview/{page}/history/{entry} renders the entry (Admin only); /_preview responses may be framed same-origin. *@

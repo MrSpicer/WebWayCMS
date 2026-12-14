@@ -1,9 +1,21 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.ContentZone
 @model ContentZoneItemsIndexViewModel
 
 @{
     var isFiltered = Model.ZoneId != Guid.Empty;
-    var allItemsUrl = Url.Action("Index", "AdminContent", new { contentType = "contentzoneitems" })!;
+    var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+    var culture = variant.Culture.Length > 0 ? variant.Culture : null;
+    var segment = variant.Segment.Length > 0 ? variant.Segment : null;
+    var variantQuery = (culture, segment) switch
+    {
+        (null, null) => string.Empty,
+        (not null, null) => "?culture=" + Uri.EscapeDataString(culture),
+        (null, not null) => "?segment=" + Uri.EscapeDataString(segment),
+        _ => "?culture=" + Uri.EscapeDataString(culture!) + "&segment=" + Uri.EscapeDataString(segment!),
+    };
+    var allItemsUrl = Url.Action("Index", "AdminContent", new { contentType = "contentzoneitems" })! + variantQuery;
     ViewData["Title"] = isFiltered ? $"Items in: {Model.ZoneName}" : "Content Zone Items";
     var listUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
@@ -58,14 +70,14 @@
                         {
                             <tr data-item-id="@item.Id">
                                 <td class="admin-list-main">
-                                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzoneitems" asp-route-id="@item.Id" asp-route-returnUrl="@listUrl" class="admin-list-title">@item.Label</a>
+                                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzoneitems" asp-route-id="@item.Id" asp-route-returnUrl="@listUrl" asp-route-culture="@culture" asp-route-segment="@segment" class="admin-list-title">@item.Label</a>
                                     @if (!string.Equals(item.Label, item.ComponentName, StringComparison.Ordinal))
                                     {
                                         <span class="admin-list-sub">@item.ComponentName</span>
                                     }
                                 </td>
                                 <td>
-                                    <a href="@allItemsUrl?@ContentZoneItemModel.ZoneQueryKey=@item.ZoneId">@(string.IsNullOrEmpty(item.ZoneName) ? "(unnamed)" : item.ZoneName)</a>
+                                    <a href="@allItemsUrl@(variantQuery.Length > 0 ? "&" : "?")@ContentZoneItemModel.ZoneQueryKey=@item.ZoneId">@(string.IsNullOrEmpty(item.ZoneName) ? "(unnamed)" : item.ZoneName)</a>
                                     @if (!string.IsNullOrEmpty(item.SlotName) && !string.Equals(item.SlotName, item.ZoneName, StringComparison.Ordinal))
                                     {
                                         <span class="admin-list-sub">@item.SlotName</span>
@@ -76,15 +88,15 @@
                                     @switch (item.OwnerKind)
                                     {
                                         case ZoneItemOwnerKind.Page:
-                                            <a href="/wadmin/contentzones/page/@item.OwnerNodeId" title="Edit the page's zones">@item.OwnerTitle</a>
+                                            <a href="/wadmin/contentzones/page/@item.OwnerNodeId@variantQuery" title="Edit the page's zones">@item.OwnerTitle</a>
                                             <span class="admin-list-sub">Page</span>
                                             break;
                                         case ZoneItemOwnerKind.PageLayout:
-                                            <a href="/wadmin/contentzones/layout/@item.OwnerNodeId" title="Edit the layout's zones">@item.OwnerTitle</a>
+                                            <a href="/wadmin/contentzones/layout/@item.OwnerNodeId@variantQuery" title="Edit the layout's zones">@item.OwnerTitle</a>
                                             <span class="admin-list-sub">Page layout</span>
                                             break;
                                         case ZoneItemOwnerKind.Item:
-                                            <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzoneitems" asp-route-id="@item.OwnerNodeId" asp-route-returnUrl="@listUrl">@item.OwnerTitle</a>
+                                            <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzoneitems" asp-route-id="@item.OwnerNodeId" asp-route-returnUrl="@listUrl" asp-route-culture="@culture" asp-route-segment="@segment">@item.OwnerTitle</a>
                                             <span class="admin-list-sub">Widget</span>
                                             break;
                                         default:
@@ -107,11 +119,11 @@
                                 </td>
                                 <td>
                                     <div class="admin-row-actions">
-                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzoneitems" asp-route-id="@item.Id" asp-route-returnUrl="@listUrl" class="button is-small">
+                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzoneitems" asp-route-id="@item.Id" asp-route-returnUrl="@listUrl" asp-route-culture="@culture" asp-route-segment="@segment" class="button is-small">
                                             <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
                                             <span>Edit</span>
                                         </a>
-                                        <partial name="_RowMenu" model='new RowMenuModel("contentzoneitems", item.Id.ToString(), item.Label) { DeleteReturnUrl = listUrl }' />
+                                        <partial name="_RowMenu" model='new RowMenuModel("contentzoneitems", item.Id.ToString(), item.Label) { DeleteReturnUrl = listUrl, Culture = culture, Segment = segment }' />
                                     </div>
                                 </td>
                             </tr>

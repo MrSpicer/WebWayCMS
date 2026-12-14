@@ -29,6 +29,18 @@ window.WebWayAdmin = (function () {
         return sessionId;
     }
 
+    // A same-site request keeps the screen's variant (the layout's content-variant-* meta tags), so the zone
+    // editor's widget API reads and writes the language being edited. An explicit culture/segment wins.
+    function withVariant(url) {
+        const culture = document.querySelector('meta[name="content-variant-culture"]')?.content || '';
+        const segment = document.querySelector('meta[name="content-variant-segment"]')?.content || '';
+        if ((!culture && !segment) || typeof url !== 'string' || !url.startsWith('/')) return url;
+        const parsed = new URL(url, window.location.origin);
+        if (culture && !parsed.searchParams.has('culture')) parsed.searchParams.set('culture', culture);
+        if (segment && !parsed.searchParams.has('segment')) parsed.searchParams.set('segment', segment);
+        return parsed.pathname + parsed.search;
+    }
+
     // fetch() with the antiforgery header. options: method, json (serialized as the JSON body),
     // body (sent as is, e.g. FormData), fallbackError. A non-2xx response throws an Error carrying the
     // server's { error } message, or fallbackError when the body has none (or is not JSON).
@@ -41,7 +53,7 @@ window.WebWayAdmin = (function () {
             headers['Content-Type'] = 'application/json';
             body = JSON.stringify(opts.json);
         }
-        const response = await fetch(url, { method: opts.method || 'GET', headers: headers, body: body });
+        const response = await fetch(withVariant(url), { method: opts.method || 'GET', headers: headers, body: body });
         if (!response.ok) {
             const data = await response.json().catch(function () { return {}; });
             throw new Error((data && data.error) || opts.fallbackError || 'Request failed');

@@ -10,6 +10,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
 
@@ -289,6 +290,42 @@ public class ChildContentToolsetTests
             Assert.That(await _tools.DeleteChildVersion("items", Guid.NewGuid()), Is.EqualTo(new McpDeleteResult(false)));
             Assert.That(async () => await _tools.DeleteChildVersion("items", Guid.NewGuid()),
                 Throws.TypeOf<McpException>().With.Message.EqualTo("in history"));
+        });
+    }
+
+    [Test]
+    public async Task UpdateChild_InANewVariant_StartsFromTheDefaultDraft()
+    {
+        var scope = new ContentVariantScope();
+        _items.GetUpsertViewModelAsync(Arg.Any<Guid?>(), Arg.Any<IQueryCollection>(), Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current == ContentVariant.Default
+                ? new ListedItem { Title = "default" }
+                : null);
+        object? saved = null;
+        _items.SaveUpsertAsync(Arg.Do<object>(o => saved = o), Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(true));
+        var tools = new ChildContentToolset(_registry, new ContentRelationRegistry(_registry), TestCaller.Admin,
+            variantScope: scope);
+
+        await tools.UpdateChild("items", Guid.NewGuid(), Json("{\"title\":\"traduit\"}"), culture: "fr-ca");
+
+        Assert.That(((ListedItem)saved!).Title, Is.EqualTo("traduit"));
+    }
+
+    [Test]
+    public async Task DeleteChild_WithACulture_DeletesOnlyThatVariant()
+    {
+        var id = Guid.NewGuid();
+        _items.DeleteVariantAsync(id, "fr-ca", string.Empty, Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(true));
+
+        var result = await _tools.DeleteChild("items", id, culture: "fr-ca");
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result.Deleted, Is.True);
+            await _items.Received(1).DeleteVariantAsync(id, "fr-ca", string.Empty, Arg.Any<CancellationToken>());
+            await _items.DidNotReceive().TryDeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         });
     }
 }

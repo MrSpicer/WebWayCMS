@@ -1,0 +1,25 @@
+@using WebWayCMS.Admin.Partials
+@model VariantSwitcherModel
+
+@*
+    The admin variant switcher: one row of links per registered variant axis (language, plus a module's segments). A
+    link keeps the rest of the query, so a list filter, return URL or parent preselect survives the switch. Hidden on a
+    default-only site, so unchanged screens stay clean.
+*@
+<div class="variant-switcher mb-3" data-variant-switcher>
+    @foreach (var axis in Model.Axes)
+    {
+        <div class="variant-switcher-axis field is-grouped is-grouped-multiline mb-2">
+            <span class="label is-small mb-0 mr-2">@axis.Label</span>
+            <div class="control">
+                <div class="buttons has-addons are-small">
+                    @foreach (var option in axis.Options)
+                    {
+                        <a href="@option.Url" class="button is-small@(option.IsCurrent ? " is-primary is-selected" : "")"
+                           aria-current="@(option.IsCurrent ? "true" : null)">@option.Label</a>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>

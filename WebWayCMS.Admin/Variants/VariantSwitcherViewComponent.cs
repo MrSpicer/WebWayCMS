@@ -1,0 +1,103 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
+
+using WebWayCMS.Admin.Partials;
+using WebWayCMS.Controllers.Admin;
+using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Services.Variants;
+
+namespace WebWayCMS.Admin.Variants;
+
+/// <summary>
+/// The admin variant switcher: one row of links per registered <see cref="IAdminVariantAxis"/> (the free culture axis,
+/// plus a paid module's segments). Each link reloads the current screen with the picked values as
+/// <c>?culture=…</c>/<c>?segment=…</c>, keeping the rest of the query (a list filter, a return URL, a parent preselect).
+/// Hidden when there is only one choice per axis (a default-only site), and never inside the picker modal.
+/// </summary>
+[ViewComponent(Name = "VariantSwitcher")]
+public sealed class VariantSwitcherViewComponent : ViewComponent
+{
+    private readonly IReadOnlyList<IAdminVariantAxis> _axes;
+    private readonly IContentVariantScope _scope;
+
+    public VariantSwitcherViewComponent(IEnumerable<IAdminVariantAxis> axes, IContentVariantScope scope)
+    {
+        _axes = (axes ?? throw new ArgumentNullException(nameof(axes))).ToList();
+        _scope = scope ?? throw new ArgumentNullException(nameof(scope));
+    }
+
+    public IViewComponentResult Invoke()
+    {
+        if (AdminModal.IsModalRequest(Request))
+            return Content(string.Empty);
+
+        var current = CurrentValues(_scope.Current);
+        var axes = _axes
+            .Select(axis => axis.GetOptions() is { } options && options.Count > 1
+                ? BuildAxis(axis, options, current)
+                : null)
+            .Where(axis => axis != null)
+            .Cast<VariantAxisModel>()
+            .ToList();
+        if (axes.Count == 0)
+            return Content(string.Empty);
+
+        return View(new VariantSwitcherModel { Axes = axes });
+    }
+
+    private VariantAxisModel BuildAxis(
+        IAdminVariantAxis axis, IReadOnlyList<AdminVariantAxisOption> options, Dictionary<string, string> current)
+    {
+        var rendered = new List<VariantAxisOptionModel>();
+        foreach (var option in options)
+        {
+            var values = new Dictionary<string, string>(current, StringComparer.OrdinalIgnoreCase)
+            {
+                [axis.Name] = option.Value,
+            };
+            rendered.Add(new VariantAxisOptionModel
+            {
+                Label = option.Label,
+                Url = UrlFor(values),
+                IsCurrent = string.Equals(option.Value, current.GetValueOrDefault(axis.Name, string.Empty), StringComparison.Ordinal),
+            });
+        }
+
+        return new VariantAxisModel { Name = axis.Name, Label = axis.Label, Options = rendered };
+    }
+
+    /// <summary>The current value of each axis (the ambient write variant), defaulted to empty.</summary>
+    private Dictionary<string, string> CurrentValues(ContentVariant variant)
+    {
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var axis in _axes)
+        {
+            values[axis.Name] = axis.Name switch
+            {
+                "culture" => variant.Culture,
+                "segment" => variant.Segment,
+                _ => string.Empty,
+            };
+        }
+        return values;
+    }
+
+    /// <summary>The current path plus every query value, the axis values replaced by <paramref name="values"/>.</summary>
+    private string UrlFor(Dictionary<string, string> values)
+    {
+        var query = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in Request.Query)
+        {
+            if (!values.ContainsKey(pair.Key) && !string.IsNullOrEmpty(pair.Value))
+                query[pair.Key] = pair.Value.ToString();
+        }
+        foreach (var pair in values)
+        {
+            if (!string.IsNullOrEmpty(pair.Value))
+                query[pair.Key] = pair.Value;
+        }
+
+        var path = Request.PathBase + Request.Path;
+        return query.Count == 0 ? path : QueryHelpers.AddQueryString(path, query);
+    }
+}

@@ -4,6 +4,8 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.PageHistory;
 
 namespace WebWayCMS.Mcp;
@@ -17,11 +19,16 @@ public sealed class PageHistoryToolset
 {
     private readonly IPageHistoryModel _model;
     private readonly IMcpCaller _caller;
+    private readonly IContentVariantScope? _variantScope;
+    private readonly ISiteContext? _siteContext;
 
-    public PageHistoryToolset(IPageHistoryModel model, IMcpCaller caller)
+    public PageHistoryToolset(IPageHistoryModel model, IMcpCaller caller, IContentVariantScope? variantScope = null,
+        ISiteContext? siteContext = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
+        _variantScope = variantScope;
+        _siteContext = siteContext;
     }
 
     [McpServerTool(Name = "list_page_history", ReadOnly = true, OpenWorld = false)]
@@ -30,9 +37,14 @@ public sealed class PageHistoryToolset
         [Description("The page's (or page layout's) nodeId.")] Guid pageNodeId,
         [Description("How many of the newest entries to skip (default 0).")] int skip = 0,
         [Description("How many entries to return (default 50, max 200).")] int take = IPageHistoryService.DefaultPageSize,
+        [Description("Optional: the variant culture whose history to list; the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
-        => await _model.GetIndexAsync(pageNodeId, skip, take, ct)
+    {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
+        return await _model.GetIndexAsync(pageNodeId, skip, take, ct)
            ?? throw new McpException($"No page or page layout found with nodeId '{pageNodeId}'.");
+    }
 
     [McpServerTool(Name = "get_page_history_entry", ReadOnly = true, OpenWorld = false)]
     [Description("Gets one page history entry. By default its zone items and how they changed relative to the previous entry. With compareWithCurrent, how the page's current drafts changed since the entry (what revert_page_to_entry would undo) plus the stateToken that revert_page_to_entry requires.")]
@@ -40,8 +52,11 @@ public sealed class PageHistoryToolset
         [Description("The page's (or page layout's) nodeId.")] Guid pageNodeId,
         [Description("The history entry id (from list_page_history).")] Guid entryId,
         [Description("Compare the entry with the page's current drafts instead of with the previous entry.")] bool compareWithCurrent = false,
+        [Description("Optional: the variant culture whose history to read; the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         object? vm = compareWithCurrent
             ? await _model.GetCompareAsync(pageNodeId, entryId, ct)
             : await _model.GetEntryAsync(pageNodeId, entryId, ct);
@@ -54,8 +69,11 @@ public sealed class PageHistoryToolset
         [Description("The page's (or page layout's) nodeId.")] Guid pageNodeId,
         [Description("The history entry id.")] Guid entryId,
         [Description("The stateToken from get_page_history_entry (compareWithCurrent=true).")] string stateToken,
+        [Description("Optional: the variant culture to revert; the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         // AdminPageHistoryController is Admin-only.
         McpToolHelpers.RequireAdmin(_caller);
         var (success, error) = await _model.RevertAsync(pageNodeId, entryId, stateToken, ct);
@@ -69,8 +87,11 @@ public sealed class PageHistoryToolset
     public async Task<McpDeleteResult> DeletePageHistoryEntry(
         [Description("The page's (or page layout's) nodeId.")] Guid pageNodeId,
         [Description("The history entry id.")] Guid entryId,
+        [Description("Optional: the variant culture; the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         McpToolHelpers.RequireAdmin(_caller);
         if (!await _model.DeleteAsync(pageNodeId, entryId, ct))
             throw new McpException($"No history entry '{entryId}' found for page '{pageNodeId}'.");

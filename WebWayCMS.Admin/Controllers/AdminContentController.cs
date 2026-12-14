@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Admin.Partials;
+using WebWayCMS.Admin.Variants;
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
@@ -10,6 +11,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Editing;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
@@ -36,6 +38,7 @@ public class AdminContentController : Controller
     private readonly IWidgetInheritOptionsProvider? _inheritOptions;
     private readonly IContentLifecycle? _lifecycle;
     private readonly IEditingAwarenessModel? _editing;
+    private readonly IContentVariantScope? _variantScope;
 
     /// <param name="editing">Concurrent editing awareness of the edit form; none (unit tests) shows no presence.</param>
     /// <param name="lifecycle">
@@ -49,8 +52,10 @@ public class AdminContentController : Controller
         IContentTypeRegistrationService? contentTypeRegistrations = null,
         IWidgetInheritOptionsProvider? inheritOptions = null,
         IContentLifecycle? lifecycle = null,
-        IEditingAwarenessModel? editing = null)
+        IEditingAwarenessModel? editing = null,
+        IContentVariantScope? variantScope = null)
     {
+        _variantScope = variantScope;
         _inheritOptions = inheritOptions;
         _lifecycle = lifecycle;
         _editing = editing;
@@ -132,7 +137,18 @@ public class AdminContentController : Controller
         if (!isModal)
             await AdminEditingScreens.DescribeAsync(this, _editing, handler.ContentType, id, EditorScreen.Form, ct: ct);
 
+        var variant = _variantScope?.Current ?? ContentVariant.Default;
         var vm = await handler.GetUpsertViewModelAsync(id, Request.Query, ct);
+        if (vm == null && id != Guid.Empty && _variantScope != null && variant != ContentVariant.Default)
+        {
+            // The variant has no draft yet: show the default variant's values as the starting point. The first save
+            // creates the variant (AdminCrudModel.EnsureVariantDraftAsync) and applies the edits.
+            using (_variantScope.Use(ContentVariant.Default))
+                vm = await handler.GetUpsertViewModelAsync(id, Request.Query, ct);
+            if (vm != null)
+                ViewData["Variant:Creating"] = true;
+        }
+
         if (vm == null) return NotFound();
         if (isModal)
             ViewData[AdminModal.ViewDataKey] = true;
@@ -167,6 +183,8 @@ public class AdminContentController : Controller
                 ParentNodeId = parentNodeId,
                 Ordered = declaration.Attribute.Ordered,
                 CanWrite = RoleAccess.Allows(child.WriteRoles, User),
+                Culture = _variantScope?.Current.Culture ?? string.Empty,
+                Segment = _variantScope?.Current.Segment ?? string.Empty,
                 Children = await child.GetRelatedChildrenAsync(declaration.Name, parentNodeId, ct),
             });
         }
@@ -325,9 +343,18 @@ public class AdminContentController : Controller
     /// children panel linked here), else to the content type's index. Never redirects off-site.
     /// </summary>
     private IActionResult RedirectToLocalOrIndex(string contentType, string? returnUrl)
-        => LocalReturnUrl(returnUrl) is { } local
-            ? LocalRedirect(local)
-            : RedirectToAction(nameof(Index), new { contentType });
+    {
+        var variant = _variantScope?.Current ?? ContentVariant.Default;
+        if (LocalReturnUrl(returnUrl) is { } local)
+            return LocalRedirect(AdminVariantUrls.WithVariant(local, variant));
+
+        return RedirectToAction(nameof(Index), new
+        {
+            contentType,
+            culture = variant.Culture.Length > 0 ? variant.Culture : null,
+            segment = variant.Segment.Length > 0 ? variant.Segment : null,
+        });
+    }
 
     /// <summary>
     /// Gates the draft preview on the content type, then redirects to <c>/_preview/{nodeId}</c>. Sets no
@@ -336,11 +363,19 @@ public class AdminContentController : Controller
     /// also admits Editors, so an Editor can preview via the <c>/_preview/{nodeId}</c> URL directly.
     /// </summary>
     [HttpGet("{contentType:admincontenttype}/preview/{nodeId:guid}")]
-    public async Task<IActionResult> Preview(string contentType, Guid nodeId, CancellationToken ct)
+    public async Task<IActionResult> Preview(
+        string contentType, Guid nodeId, string? culture = null, string? segment = null, CancellationToken ct = default)
     {
         if (Guard(contentType, out var handler, supports: h => h.SupportsPreview) is { } denied) return denied;
 
-        return Redirect($"{PreviewConstants.PathPrefix}/{nodeId}");
+        var query = new List<string>();
+        if (!string.IsNullOrWhiteSpace(culture))
+            query.Add("culture=" + Uri.EscapeDataString(culture));
+        if (!string.IsNullOrWhiteSpace(segment))
+            query.Add("segment=" + Uri.EscapeDataString(segment));
+
+        var suffix = query.Count > 0 ? "?" + string.Join("&", query) : string.Empty;
+        return Redirect($"{PreviewConstants.PathPrefix}/{nodeId}{suffix}");
     }
 
     // ─── API list endpoints ────────────────────────────────────────────────────
@@ -457,11 +492,19 @@ public class AdminContentController : Controller
         var vm = await handler.GetVersionHistoryViewModelAsync(nodeId, ct);
         if (vm == null) return NotFound();
 
+        // The history is per variant: the selected one's versions only (the switcher on the page moves between them).
+        var variant = _variantScope?.Current ?? ContentVariant.Default;
+        vm.RestrictToVariant(variant);
+
         var local = LocalReturnUrl(returnUrl);
         if (local != null)
         {
-            vm.ReturnUrl = local;
-            vm.BackUrl = local;
+            vm.ReturnUrl = AdminVariantUrls.WithVariant(local, variant);
+            vm.BackUrl = vm.ReturnUrl;
+        }
+        else
+        {
+            vm.BackUrl = AdminVariantUrls.WithVariant(vm.BackUrl, variant);
         }
         return View("~/Views/AdminShared/VersionHistory.cshtml", vm);
     }
@@ -492,7 +535,7 @@ public class AdminContentController : Controller
         else
             TempData.FlashError(result.ErrorMessage);
 
-        return RedirectToAction(nameof(VersionHistory), new { contentType, nodeId, returnUrl = LocalReturnUrl(returnUrl) });
+        return RedirectToVersionHistory(contentType, nodeId, returnUrl);
     }
 
     [HttpPost("{contentType:admincontenttype}/versions/{nodeId:guid}/delete/{id:guid}")]
@@ -507,7 +550,21 @@ public class AdminContentController : Controller
         if (!success)
             TempData.FlashError(error);
 
-        return RedirectToAction(nameof(VersionHistory), new { contentType, nodeId, returnUrl = LocalReturnUrl(returnUrl) });
+        return RedirectToVersionHistory(contentType, nodeId, returnUrl);
+    }
+
+    /// <summary>Back to the (variant-filtered) history of <paramref name="nodeId"/>, keeping the write variant.</summary>
+    private IActionResult RedirectToVersionHistory(string contentType, Guid nodeId, string? returnUrl)
+    {
+        var variant = _variantScope?.Current ?? ContentVariant.Default;
+        return RedirectToAction(nameof(VersionHistory), new
+        {
+            contentType,
+            nodeId,
+            returnUrl = LocalReturnUrl(returnUrl),
+            culture = variant.Culture.Length > 0 ? variant.Culture : null,
+            segment = variant.Segment.Length > 0 ? variant.Segment : null,
+        });
     }
 
     /// <summary>The return URL when it is local to this site, else null (never an open redirect).</summary>

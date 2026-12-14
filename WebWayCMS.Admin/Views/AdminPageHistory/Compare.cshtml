@@ -1,3 +1,5 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.PageHistory
 @model PageHistoryCompareViewModel
 
@@ -7,6 +9,8 @@
     var crumb = (Model.PageNodeId, Model.PageTitle, "Compare " + when, (Guid?)Model.Entry.Id, Model.IsLayout);
     var table = (Rows: Model.Items, Since: true);
 }
+
+@{ var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default; var culture = variant.Culture.Length > 0 ? variant.Culture : null; var segment = variant.Segment.Length > 0 ? variant.Segment : null; }
 
 <partial name="_Breadcrumb" model="crumb" />
 
@@ -32,6 +36,7 @@
                 <form asp-action="Revert" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" method="post" class="is-inline-block"
                       data-confirm="Revert this @(Model.IsLayout ? "page layout" : "page") and all of its widgets to the entry from @when UTC? The result is a draft: review it in the editor, then publish.">
                     <input type="hidden" name="stateToken" value="@Model.StateToken" />
+                    <partial name="_VariantHidden" />
                     <button type="submit" class="button is-warning">
                         <span class="icon"><i class="fas fa-undo" aria-hidden="true"></i></span>
                         <span>Revert page to this entry</span>
@@ -42,9 +47,9 @@
             {
                 <span class="tag is-success">The current draft already matches this entry</span>
             }
-            <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" class="button">Preview entry</a>
-            <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" class="button">Entry details</a>
-            <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" class="button">Back to history</a>
+            <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Preview entry</a>
+            <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Entry details</a>
+            <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Back to history</a>
         </div>
     </div>
 

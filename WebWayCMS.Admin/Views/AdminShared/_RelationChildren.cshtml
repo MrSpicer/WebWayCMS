@@ -1,3 +1,6 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Partials
+@using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.Shared
 @model IReadOnlyList<RelationChildrenPanelViewModel>
 
@@ -12,6 +15,8 @@
     {
         var headingId = $"relation-children-{panel.ChildContentType}-{panel.RelationName}";
         var plural = panel.ChildPluralDisplayName;
+        var translations = await Context.RequestServices.GetRequiredService<IContentVariantLookup>()
+            .GetAsync(panel.Children.Select(c => c.Id).ToList());
         <section class="card mb-4" aria-labelledby="@headingId"
                  data-relation-children
                  data-reorder-url="@(panel.Ordered && panel.CanWrite ? Url.Action("ReorderRelated", "AdminContent", new { contentType = panel.ChildContentType, relationName = panel.RelationName, parentNodeId = panel.ParentNodeId }) : null)">
@@ -22,8 +27,19 @@
                 @if (panel.CanWrite)
                 {
                     <div class="card-header-icon">
+                        @{
+                            // Merge the "New" link's parent preselect into one query string: Url.Action already adds
+                            // ?culture=/?segment=, so appending a second "?" would corrupt the culture value.
+                            var createRoute = new Dictionary<string, object?>
+                            {
+                                ["contentType"] = panel.ChildContentType,
+                                ["culture"] = panel.Culture.Length > 0 ? panel.Culture : null,
+                                ["segment"] = panel.Segment.Length > 0 ? panel.Segment : null,
+                                [panel.RelationName] = panel.ParentNodeId,
+                            };
+                        }
                         <a class="button is-small is-primary"
-                           href="@Url.Action("Create", "AdminContent", new { contentType = panel.ChildContentType })?@(Uri.EscapeDataString(panel.RelationName))=@panel.ParentNodeId">
+                           href="@Url.Action("Create", "AdminContent", createRoute)">
                             <span class="icon"><i class="fas fa-plus" aria-hidden="true"></i></span>
                             <span>New @panel.ChildDisplayName</span>
                         </a>
@@ -54,9 +70,14 @@
                             {
                                 <tr data-child-id="@child.Id">
                                     <td>
-                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@panel.ChildContentType" asp-route-id="@child.Id">
+                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@panel.ChildContentType" asp-route-id="@child.Id" asp-route-culture="@(panel.Culture.Length > 0 ? panel.Culture : null)" asp-route-segment="@(panel.Segment.Length > 0 ? panel.Segment : null)">
                                             @(string.IsNullOrWhiteSpace(child.Title) ? "(untitled)" : child.Title)
                                         </a>
+                                        @if (translations.TryGetValue(child.Id, out var childVariants)
+                                            && TranslationsTagModel.From(childVariants) is { } childTag)
+                                        {
+                                            <partial name="_TranslationsTag" model="childTag" />
+                                        }
                                     </td>
                                     <td><span class="tag">@child.State</span></td>
                                     @if (panel.Ordered && panel.CanWrite)

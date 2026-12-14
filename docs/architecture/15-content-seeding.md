@@ -40,7 +40,7 @@ writing on publish for free.
 
 ## 3. File Format
 
-One shape, no variants:
+One shape (a variant item adds optional `culture`/`segment` and `variantOf`):
 
 ```json
 {
@@ -205,8 +205,13 @@ id:
   `configurationJson` — the case that matters most, since every page-type and widget config travels as
   a JSON string.
 - **Resolution** — at apply time the seeder collects every referenced seed id, looks each up in the
-  `ContentSeedRecords` ledger, and maps it to `record.NodeId` when the record exists and its node id
-  is non-empty.
+  `ContentSeedRecords` ledger (its default-variant row, else any variant's row), and maps it to
+  `record.NodeId` when the record exists and its node id is non-empty. An item that exists only as a
+  translation therefore still resolves.
+- **Variant seed items** — an item may set `culture`/`segment` (the culture must be enabled on the site; the default
+  culture's own tag maps to the bare default variant). To translate an existing item it sets `variantOf` to the
+  default item's `@seed:{guid}` reference **or a raw node id**; it starts from that item's current draft and overlays
+  only its fields.
 - **Deferred pass** — resolution depends only on what has already been applied, so file/source
   ordering never decides whether a reference resolves. `SeedAsync` re-applies any item left with an
   unresolved reference after every other item has had a chance to run, and stops only when a pass
@@ -235,12 +240,14 @@ reference (page types, widgets) already exist. A rendering-only host never regis
 
 ## 9. `ContentSeedRecords` Ledger
 
-An unversioned entity (modelled on `CMSRouteDTO`), keyed by the seed id:
+An unversioned entity (modelled on `CMSRouteDTO`), keyed by the seed id and its variant:
 
-- `SeedId` (Guid, PK) — the stable seed key
+- `SeedId` (Guid) + `Culture` + `Segment` — the stable seed key and the variant it records (all empty for the default)
 - `ContentTypeKey`, `NodeId` (indexed), `ContentHash`, `Source`, `AppliedUtc`
 
-`IContentSeedRecordService` exposes `GetAsync(seedId)` / `UpsertAsync(record)`. It lives in
+`IContentSeedRecordService` exposes `GetAsync(seedId)` (default row), `GetAsync(seedId, culture, segment)`,
+`GetAnyAsync(seedId)` (default row, else any variant's, for an `@seed:` reference to a translation-only item) and
+`UpsertAsync(record)`. It lives in
 `WebWayCMS.Data` alongside the other plain-row services.
 
 ---

@@ -174,7 +174,10 @@
   `"cultures"`, synced at boot. The default culture maps to the `""` variant and its URLs are bare; each other culture
   is a URL **prefix** (`/fr-ca/about`). `ISiteRegistry`/`ISiteContext.Cultures` memoize them (an empty list too, so a
   default-only site has no per-request query); MCP `list_sites` reports them. Enabling a culture whose tag is already a
-  route's first segment is refused with a warning.
+  route's first segment is refused with a warning. A write variant's culture is validated against them
+  (`SiteCultures.ResolveVariantCulture`): the default culture's own tag maps to the bare `""` variant, an enabled
+  non-default tag is kept, and an unenabled tag is ignored (admin filter), a protocol error (MCP) or a skipped seed
+  item — never a version the site cannot read.
 - **Read fallback** is one ordered chain (`ContentVariantChain`): requested culture → enabled parents (`fr-ca` → `fr`)
   → default, always ending default, so a missing translation never 404s. `IContentReadContext.Variants` carries it;
   a single-entry chain keeps the old exact SQL.
@@ -206,8 +209,34 @@
   `/Identity/Account/Manage` stay on the neutral (English) UI culture. The shipped public strings (widget `view.*`/`list.*`,
   the Presentation `_Layout`/Error/preview fallbacks, the login/registration/reset Identity pages) use `IViewLocalizer` /
   `IStringLocalizer<T>`; English is the neutral resource and no translations ship.
-- Phases 1–6 are implemented; phases 7–9 (admin culture switcher/MCP/seeding extras, TestHost example, full docs) remain.
-  See [docs/plans/content-variants.md](docs/plans/content-variants.md).
+- **Admin variant switcher** (admin mode): a link row per registered `IAdminVariantAxis` (the shipped culture axis
+  plus any paid module's, e.g. the TestHost's segment axis) above every content edit form, the page/layout zone editor
+  and the version history. `ContentVariantScopeFilter` turns `?culture=`/`?segment=` (or the same posted fields) into
+  the request's write variant; a GET link keeps the rest of the query, and `_VariantHidden` round-trips the variant on
+  every POST (save, publish/unpublish, discard, restore/delete version). Version history is filtered to the selected
+  variant, and its "latest"/title are recomputed per variant (`VersionHistoryViewModel.RestrictToVariant`: version
+  numbers count up separately per language). The Pages/Articles lists and the children panel show a "translations"
+  tag, built from **one batched** `IContentVariantLookup` read per list (not a version-history read per row). The first
+  save of a translation starts it from the default's current draft (`AdminCrudModel.EnsureVariantDraftAsync`;
+  `ContentZoneItemModel` does the same for a zone item's item form). Admin redirects and the zone editor/history links
+  keep the variant (`AdminVariantUrls`/`_VariantHidden`), so an action does not silently return the editor to the
+  default language. AJAX calls (`window.WebWayAdmin.request`) forward the screen's variant from the layout's
+  `content-variant-*` meta tags.
+- **MCP**: content/child/version/page-history tools take optional `culture`/`segment` (the write/read variant,
+  validated against the site's enabled cultures); `update_content`/`update_child` start a missing translation from the
+  default's current draft, and `delete_content`/`delete_child` with a non-default culture delete **only that
+  translation** (never the whole item and its child pages). `create_variant` starts a variant (optionally from a
+  default version) and `delete_variant` removes one; `get_content_state` reports each variant's state
+  (`ContentVariantSummary`). The variant tools delegate to
+  `IAdminCrudHandler.CreateVariantAsync`/`DeleteVariantAsync`/`GetVariantsAsync` (implemented by `AdminCrudModel`).
+- **Seeding**: a seed item may set `culture`/`segment` (the culture must be enabled on the site) and, to translate an
+  existing item, `variantOf: "@seed:…"` (the default item's node) or a **raw node id**; it starts from the default's
+  current draft and overlays its fields. `@seed:` references resolve through the default ledger row, else any variant's
+  row, so an item that exists only in a non-default language still resolves. `ContentSeedRecords` is keyed by
+  `(SeedId, Culture, Segment)` (migration `AddVariantToContentSeedRecords`), and a page's `publish`/zone items publish in
+  their own variant. The rendering chain falls back, so an untranslated page keeps its default URL.
+- Phases 1–8 are implemented (the TestHost's worked-example segment module and the French `fr-ca` seed are kept);
+  phase 9 (full docs) remains. See [docs/plans/content-variants.md](docs/plans/content-variants.md).
 
 ## Content Versioning (Node/Version model)
 

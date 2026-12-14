@@ -23,7 +23,7 @@ public sealed class ContentZoneItemUpsertViewModel
     public string? ZoneName { get; init; }
 
     [FormProperty(Label = "ExpectedVersionNumber", EditorType = EditorType.Hidden, FormComponent = "Hidden")]
-    public int? ExpectedVersionNumber { get; init; }
+    public int? ExpectedVersionNumber { get; set; }
 
     [FormProperty(Label = "Component Name", EditorType = EditorType.Text, IsRequired = true, Order = 1, FormComponent = "Text")]
     public string ComponentName { get; init; } = string.Empty;

@@ -1,18 +1,35 @@
 @* The admin edit form shared by every create/edit screen: validation summary, the returnUrl round trip, the
    model's fields, the footer actions (_UpsertPublishActions or a plain Save) and Cancel. *@
+@using Microsoft.Extensions.DependencyInjection
 @using WebWayCMS.Controllers.Admin
+@using WebWayCMS.Data.Services.Variants
 @model WebWayCMS.Admin.Partials.UpsertFormModel
 @{
     var returnUrl = Model.ReturnUrl ?? AdminReturnUrl.Resolve(Context.Request, Url);
+    var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
     var cancelUrl = returnUrl
         ?? Model.CancelUrl
-        ?? Url.Action("Index", "AdminContent", new { contentType = Model.ContentType });
+        ?? Url.Action("Index", "AdminContent", new
+        {
+            contentType = Model.ContentType,
+            culture = variant.Culture.Length > 0 ? variant.Culture : null,
+            segment = variant.Segment.Length > 0 ? variant.Segment : null,
+        });
+}
+
+@await Component.InvokeAsync("VariantSwitcher")
+
+@if (ViewData["Variant:Creating"] is true)
+{
+    <div class="notification is-info is-light py-2">Saving creates this language's version from the default one. The default's shared fields (parent, list, layout) stay the default's.</div>
 }
 
 <form asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@Model.ContentType" method="post" id="@Model.FormId" novalidate>
     <div role="alert" aria-live="polite">
         @Html.ValidationSummary(false, "", new { @class = "notification is-danger" })
     </div>
+    @* The write variant this form edits: a save (and a Save and Publish) must write the same variant it read. *@
+    <partial name="_VariantHidden" />
     @if (!string.IsNullOrEmpty(returnUrl))
     {
         <input type="hidden" name="@AdminReturnUrl.FieldName" value="@returnUrl" />

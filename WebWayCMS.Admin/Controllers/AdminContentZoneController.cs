@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using WebWayCMS.Admin.Variants;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Editing;
 using WebWayCMS.Models.PageLayout;
@@ -23,6 +25,7 @@ public class AdminContentZoneController : Controller
     private readonly IContentStore<PageLayoutDTO> _layoutStore;
     private readonly ISiteService _sites;
     private readonly ISiteContext _siteContext;
+    private readonly IContentVariantScope? _variantScope;
     private readonly IEditingAwarenessModel? _editing;
 
     /// <param name="editing">Concurrent editing awareness of the zone editors; none (unit tests) shows no presence.</param>
@@ -34,7 +37,8 @@ public class AdminContentZoneController : Controller
         IContentStore<PageLayoutDTO> layoutStore,
         ISiteService sites,
         ISiteContext siteContext,
-        IEditingAwarenessModel? editing = null)
+        IEditingAwarenessModel? editing = null,
+        IContentVariantScope? variantScope = null)
     {
         _editing = editing;
         _model = model ?? throw new ArgumentNullException(nameof(model));
@@ -44,6 +48,7 @@ public class AdminContentZoneController : Controller
         _layoutStore = layoutStore ?? throw new ArgumentNullException(nameof(layoutStore));
         _sites = sites ?? throw new ArgumentNullException(nameof(sites));
         _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
+        _variantScope = variantScope;
     }
 
     /// <summary>
@@ -136,7 +141,7 @@ public class AdminContentZoneController : Controller
         if (!success)
             TempData.FlashError(errorMessage);
 
-        return RedirectToAction(nameof(PageZones), new { pageNodeId });
+        return RedirectWithVariant(nameof(PageZones), new { pageNodeId });
     }
 
     /// <summary>Returns the page layout and its zones to what is live (recorded in page history, so it can be undone).</summary>
@@ -148,6 +153,18 @@ public class AdminContentZoneController : Controller
         if (!success)
             TempData.FlashError(errorMessage);
 
-        return RedirectToAction(nameof(LayoutZones), new { layoutNodeId });
+        return RedirectWithVariant(nameof(LayoutZones), new { layoutNodeId });
+    }
+
+    /// <summary>Redirects keeping the request's write variant, so the editor stays in the language it acted on.</summary>
+    private IActionResult RedirectWithVariant(string action, object routeValues)
+    {
+        var variant = _variantScope?.Current ?? ContentVariant.Default;
+        var values = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues);
+        if (variant.Culture.Length > 0)
+            values[ContentVariantScopeFilter.CultureKey] = variant.Culture;
+        if (variant.Segment.Length > 0)
+            values[ContentVariantScopeFilter.SegmentKey] = variant.Segment;
+        return RedirectToAction(action, values);
     }
 }

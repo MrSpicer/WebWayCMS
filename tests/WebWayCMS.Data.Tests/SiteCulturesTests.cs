@@ -29,4 +29,44 @@ public class SiteCulturesTests
         var tag = "en-" + new string('a', 40);
         Assert.That(SiteCultures.Normalize(tag), Is.Null);
     }
+
+    private static readonly SiteCultureInfo[] Cultures =
+    [
+        new("en-us", true, 0),
+        new("fr-ca", false, 1),
+    ];
+
+    [Test]
+    public void ResolveVariantCulture_Empty_IsTheDefaultCulture()
+    {
+        Assert.That(SiteCultures.ResolveVariantCulture(string.Empty, Cultures), Is.EqualTo(SiteCultures.DefaultCulture));
+    }
+
+    [Test]
+    public void ResolveVariantCulture_UnknownCultures_AcceptsTheTag()
+    {
+        Assert.That(SiteCultures.ResolveVariantCulture("fr-ca", null), Is.EqualTo("fr-ca"));
+    }
+
+    [Test]
+    public void ResolveVariantCulture_DefaultCultureTag_MapsToTheBareVariant()
+    {
+        Assert.That(SiteCultures.ResolveVariantCulture("en-us", Cultures), Is.EqualTo(SiteCultures.DefaultCulture));
+    }
+
+    [Test]
+    public void ResolveVariantCulture_EnabledNonDefaultCulture_KeepsTheTag()
+    {
+        Assert.That(SiteCultures.ResolveVariantCulture("fr-ca", Cultures), Is.EqualTo("fr-ca"));
+    }
+
+    [Test]
+    public void ResolveVariantCulture_NotEnabled_ReturnsNull()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(SiteCultures.ResolveVariantCulture("de", Cultures), Is.Null);
+            Assert.That(SiteCultures.ResolveVariantCulture("fr-ca", []), Is.Null);
+        });
+    }
 }

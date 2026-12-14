@@ -119,6 +119,11 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     {
         RichTextSanitizer.Sanitize(model);
 
+        // The first save of a translation (or a segment variant) starts it from the default variant's current draft.
+        var startError = await EnsureVariantDraftAsync(model, ct);
+        if (startError != null)
+            return startError;
+
         // Keep the default variant's invariant values (and refuse a containment change) before validating: a
         // translation form shows them read-only, so an omitted value must not fail its required check either.
         var variantError = await CheckVariantWriteAsync(model, ct);
@@ -133,6 +138,77 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
 
         using var _ = _changeSetScope.Begin(ChangeSetKind.Save, null, null);
         return await SaveUpsertCoreAsync(model, ct);
+    }
+
+    /// <summary>
+    /// The first save in a non-default variant starts the variant from the default variant's current draft (the
+    /// admin edit form, a seeded translation and MCP all arrive here). A variant-only node is created by an ordinary
+    /// save, not this path, so a missing default version is left to the store's normal error.
+    /// </summary>
+    private async Task<AdminSaveResult?> EnsureVariantDraftAsync(object model, CancellationToken ct)
+    {
+        if (_variantScope.Current == ContentVariant.Default
+            || model is not BaseContentViewModel { NodeId: { } nodeId }
+            || nodeId == Guid.Empty)
+            return null;
+
+        if (await Store.GetCurrentDraftAsync(nodeId, ct) != null)
+            return null;
+
+        // Only a node that exists in the default variant gains a translation this way; a variant-only node is written
+        // by an ordinary save.
+        TDto? fallback;
+        using (_variantScope.Use(ContentVariant.Default))
+            fallback = await Store.GetCurrentDraftAsync(nodeId, ct);
+        if (fallback == null)
+            return null;
+
+        var created = await Store.CreateVariantAsync(nodeId, _variantScope.Current, null, ct);
+        if (!created.Success)
+            return new AdminSaveResult(false, created.ErrorMessage);
+
+        // The posted version number belongs to the default draft the form was started from; the new variant's
+        // first version is the one this save must edit.
+        if (model is BaseContentViewModel content
+            && await Store.GetCurrentDraftAsync(nodeId, ct) is { } draft)
+            content.ExpectedVersionNumber = draft.Version.VersionNumber;
+
+        return null;
+    }
+
+    /// <summary>Starts a variant through the store (also the MCP <c>create_variant</c> and the seeder's seam).</summary>
+    public async Task<AdminSaveResult> CreateVariantAsync(
+        Guid nodeId, string culture, string segment, Guid? sourceVersionId = null, CancellationToken ct = default)
+        => AdminSaveResult.FromWrite(
+            await Store.CreateVariantAsync(nodeId, new ContentVariant(culture, segment), sourceVersionId, ct));
+
+    /// <summary>Deletes every version of a variant through the store (refuses the default and a live variant).</summary>
+    public async Task<AdminSaveResult> DeleteVariantAsync(
+        Guid nodeId, string culture, string segment, CancellationToken ct = default)
+        => await Store.DeleteVariantAsync(nodeId, new ContentVariant(culture, segment), ct)
+            ? new AdminSaveResult(true)
+            : new AdminSaveResult(false, "The variant could not be deleted: the default variant is kept, and a live variant must be unpublished first.");
+
+    /// <summary>The item's variants (default first), grouped from every version the node has.</summary>
+    public async Task<IReadOnlyList<ContentVariantSummary>> GetVariantsAsync(Guid nodeId, CancellationToken ct = default)
+    {
+        var versions = await Store.GetAllVersionsAsync(nodeId, ct);
+        return versions
+            .GroupBy(v => new ContentVariant(v.Version.Culture, v.Version.Segment))
+            .Select(group =>
+            {
+                var current = group.FirstOrDefault(v => v.Version.IsCurrentDraft)?.Version;
+                return new ContentVariantSummary(
+                    group.Key.Culture,
+                    group.Key.Segment,
+                    group.Any(v => v.Version.State == ContentVersionState.Published),
+                    current?.State == ContentVersionState.Draft,
+                    current?.VersionNumber);
+            })
+            .OrderByDescending(v => v.IsDefault)
+            .ThenBy(v => v.Culture, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(v => v.Segment, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     /// <summary>

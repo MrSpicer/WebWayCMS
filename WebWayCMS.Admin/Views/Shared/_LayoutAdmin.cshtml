@@ -1,4 +1,5 @@
 @using WebWayCMS.Controllers.Admin
+@using WebWayCMS.Data.Services.Variants
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
@@ -9,6 +10,11 @@
     var editing = isModal ? null : Context.RequestServices.GetService(typeof(WebWayCMS.Models.Editing.IEditingAwarenessModel)) as WebWayCMS.Models.Editing.IEditingAwarenessModel;
     var editingOn = editing is { Enabled: true };
     var editingScreen = editingOn ? ViewData[WebWayCMS.Admin.Partials.EditingAwarenessViewModel.ViewDataKey] as WebWayCMS.Admin.Partials.EditingAwarenessViewModel : null;
+    // The variant this screen edits: admin.js sends it on every AJAX call (the zone editor's widget API), so a
+    // translated page's widgets are read and written in their own variant.
+    var variant = Context.RequestServices.GetService(typeof(IContentVariantScope)) is IContentVariantScope variantScope
+        ? variantScope.Current
+        : ContentVariant.Default;
 }
 
 <!DOCTYPE html>
@@ -38,6 +44,14 @@
 	{
 		@* Turns on editing-awareness.js: the heartbeat interval in seconds. *@
 		<meta name="editing-awareness" content="@editing!.HeartbeatSeconds" />
+	}
+	@if (variant.Culture.Length > 0)
+	{
+		<meta name="content-variant-culture" content="@variant.Culture" />
+	}
+	@if (variant.Segment.Length > 0)
+	{
+		<meta name="content-variant-segment" content="@variant.Segment" />
 	}
 </head>
 

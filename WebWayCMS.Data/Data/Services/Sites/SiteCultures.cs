@@ -26,6 +26,28 @@ public static partial class SiteCultures
         return CulturePattern().IsMatch(normalized) ? normalized : null;
     }
 
+    /// <summary>
+    /// Maps a normalized culture tag to the write variant's culture: the site's default culture tag becomes
+    /// <see cref="DefaultCulture"/> (the bare variant), an enabled non-default culture keeps its tag, and a tag the site
+    /// does not have enabled returns null. A null <paramref name="cultures"/> list (the cultures are unknown) accepts
+    /// the tag unchanged; an empty one has no enabled culture to match.
+    /// </summary>
+    public static string? ResolveVariantCulture(string normalized, IReadOnlyList<SiteCultureInfo>? cultures)
+    {
+        if (normalized.Length == 0)
+            return DefaultCulture;
+        if (cultures == null)
+            return normalized;
+
+        var match = cultures.FirstOrDefault(c => string.Equals(c.Culture, normalized, StringComparison.OrdinalIgnoreCase));
+        return match switch
+        {
+            null => null,
+            { IsDefault: true } => DefaultCulture,
+            _ => match.Culture,
+        };
+    }
+
     [GeneratedRegex("^[a-z]{2,3}(-[a-z0-9]{2,8})*$")]
     private static partial Regex CulturePattern();
 }

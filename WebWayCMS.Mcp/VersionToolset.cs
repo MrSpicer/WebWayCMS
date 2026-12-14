@@ -6,6 +6,8 @@ using ModelContextProtocol.Server;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Mcp;
 
@@ -19,12 +21,18 @@ public sealed class VersionToolset
     private readonly IAdminHandlerRegistry _registry;
     private readonly IMcpCaller _caller;
     private readonly IContentLifecycle? _lifecycle;
+    private readonly IContentVariantScope? _variantScope;
+    private readonly ISiteContext? _siteContext;
 
-    public VersionToolset(IAdminHandlerRegistry registry, IMcpCaller caller, IContentLifecycle? lifecycle = null)
+    public VersionToolset(
+        IAdminHandlerRegistry registry, IMcpCaller caller, IContentLifecycle? lifecycle = null,
+        IContentVariantScope? variantScope = null, ISiteContext? siteContext = null)
     {
         _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
+        _variantScope = variantScope;
+        _siteContext = siteContext;
     }
 
     private IAdminCrudHandler ResolveVersioned(string contentType) => McpToolHelpers.ResolveVersioned(_registry, contentType);
@@ -34,12 +42,17 @@ public sealed class VersionToolset
     public async Task<VersionHistoryViewModel> ListVersions(
         [Description("The content type.")] string contentType,
         [Description("The nodeId shared by every version of the item.")] Guid nodeId,
+        [Description("Optional: the variant culture whose history to list; the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = ResolveVersioned(contentType);
         var vm = await handler.GetVersionHistoryViewModelAsync(nodeId, ct);
         if (vm == null)
             throw new McpException($"No version history found for nodeId '{nodeId}'.");
+        // The selected variant's history (its version numbers count up separately from the other languages').
+        vm.RestrictToVariant(McpToolHelpers.ToVariant(culture, segment, _siteContext));
         return vm;
     }
 
@@ -48,8 +61,11 @@ public sealed class VersionToolset
     public async Task<object> GetVersion(
         [Description("The content type.")] string contentType,
         [Description("The id of the historical version.")] Guid versionId,
+        [Description("Optional: the variant culture; a version id already names its variant when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = ResolveVersioned(contentType);
         var vm = await handler.GetRestoreVersionViewModelAsync(versionId, ct);
         if (vm == null)
@@ -63,8 +79,11 @@ public sealed class VersionToolset
         [Description("The content type.")] string contentType,
         [Description("The id of the historical version to restore.")] Guid versionId,
         [Description("Optional: the item's current version number as you last read it; the restore is refused if it has changed since.")] int? expectedVersionNumber = null,
+        [Description("Optional: the variant culture; the version id already names its variant when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = ResolveVersioned(contentType);
         await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Restore, null, _caller, _lifecycle, ct);
         return await McpToolHelpers.RestoreVersionAsync(handler, versionId, expectedVersionNumber, ct);
@@ -75,8 +94,11 @@ public sealed class VersionToolset
     public async Task<McpDeleteResult> DeleteVersion(
         [Description("The content type.")] string contentType,
         [Description("The id of the version to delete.")] Guid versionId,
+        [Description("Optional: the variant culture; a version id already names its variant when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = ResolveVersioned(contentType);
         await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.DeleteVersion, null, _caller, _lifecycle, ct);
         return McpToolHelpers.DeleteResult(await handler.TryDeleteVersionAsync(versionId, ct));

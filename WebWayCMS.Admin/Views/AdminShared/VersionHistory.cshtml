@@ -1,10 +1,13 @@
+@using Microsoft.Extensions.DependencyInjection
 @using WebWayCMS.Data.Models
+@using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.Shared
 
 @model VersionHistoryViewModel
 
 @{
     ViewData["Title"] = "Version History — " + Model.ItemTitle;
+    var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
     var header = new AdminPageHeaderModel("Version History")
     {
         Crumbs = [new AdminCrumb(Model.ReturnUrl != null ? "Back" : "Back to listing", Model.BackUrl)],
@@ -15,6 +18,8 @@
 <partial name="_AdminPageHeader" model="header" />
 
 <div class="container is-fluid admin-page-body">
+
+        @await Component.InvokeAsync("VariantSwitcher")
 
         <div class="table-container">
             <table class="table is-fullwidth is-striped">
@@ -103,6 +108,7 @@
                                               asp-route-nodeId="@Model.NodeId"
                                               asp-route-id="@v.Id"
                                               method="post" class="is-inline-block">
+                                            <partial name="_VariantHidden" />
                                             @if (expectedVersion.HasValue)
                                             {
                                                 <input type="hidden" name="expectedVersionNumber" value="@expectedVersion" />
@@ -116,7 +122,7 @@
                                         <button type="button" class="button is-small is-danger is-light"
                                                 data-delete-trigger
                                                 data-delete-name="@deleteName"
-                                                data-delete-url="@Url.Action("VersionDelete", "AdminContent", new { contentType = Model.ContentType, nodeId = Model.NodeId, id = v.Id, returnUrl = Model.ReturnUrl })">
+                                                data-delete-url="@Url.Action("VersionDelete", "AdminContent", new { contentType = Model.ContentType, nodeId = Model.NodeId, id = v.Id, returnUrl = Model.ReturnUrl, culture = variant.Culture.Length > 0 ? variant.Culture : null, segment = variant.Segment.Length > 0 ? variant.Segment : null })">
                                             <span class="icon"><i class="fas fa-trash" aria-hidden="true"></i></span>
                                             <span>Delete</span>
                                         </button>

@@ -7,7 +7,8 @@ namespace WebWayCMS.Data.Services;
 
 /// <summary>
 /// Reads and writes the JSON content seed ledger. Rows are plain records (no version history) —
-/// they are written by <c>JsonContentSeeder</c> and read back on every boot.
+/// they are written by <c>JsonContentSeeder</c> and read back on every boot. One row exists per
+/// (seed id, culture, segment), so a translation's ledger entry is independent of the default item's.
 /// </summary>
 public sealed class ContentSeedRecordService : IContentSeedRecordService
 {
@@ -19,9 +20,26 @@ public sealed class ContentSeedRecordService : IContentSeedRecordService
     }
 
     public async Task<ContentSeedRecordDTO?> GetAsync(Guid seedId, CancellationToken ct = default)
+        => await GetAsync(seedId, string.Empty, string.Empty, ct);
+
+    public async Task<ContentSeedRecordDTO?> GetAsync(
+        Guid seedId, string culture, string segment, CancellationToken ct = default)
     {
         return await _context.Set<ContentSeedRecordDTO>()
-            .FirstOrDefaultAsync(r => r.SeedId == seedId, ct);
+            .FirstOrDefaultAsync(
+                r => r.SeedId == seedId && r.Culture == culture && r.Segment == segment, ct);
+    }
+
+    public async Task<ContentSeedRecordDTO?> GetAnyAsync(Guid seedId, CancellationToken ct = default)
+    {
+        // The default row wins; otherwise the first variant row in a stable order. An item that exists only as a
+        // translation still maps its seed id to the node it produced.
+        return await GetAsync(seedId, ct)
+            ?? await _context.Set<ContentSeedRecordDTO>()
+                .Where(r => r.SeedId == seedId)
+                .OrderBy(r => r.Culture)
+                .ThenBy(r => r.Segment)
+                .FirstOrDefaultAsync(ct);
     }
 
     public async Task UpsertAsync(ContentSeedRecordDTO record, CancellationToken ct = default)
@@ -29,7 +47,8 @@ public sealed class ContentSeedRecordService : IContentSeedRecordService
         if (record == null) throw new ArgumentNullException(nameof(record));
 
         var existing = await _context.Set<ContentSeedRecordDTO>()
-            .FirstOrDefaultAsync(r => r.SeedId == record.SeedId, ct);
+            .FirstOrDefaultAsync(
+                r => r.SeedId == record.SeedId && r.Culture == record.Culture && r.Segment == record.Segment, ct);
 
         if (existing == null)
         {

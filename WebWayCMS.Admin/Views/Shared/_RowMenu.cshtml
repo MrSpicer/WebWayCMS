@@ -3,7 +3,9 @@
 @model WebWayCMS.Admin.Partials.RowMenuModel
 @{
     var menuId = "row-menu-" + Model.Id;
-    var deleteUrl = Url.Action("Delete", "AdminContent", new { contentType = Model.ContentType, id = Model.Id, returnUrl = Model.DeleteReturnUrl });
+    var culture = string.IsNullOrEmpty(Model.Culture) ? null : Model.Culture;
+    var segment = string.IsNullOrEmpty(Model.Segment) ? null : Model.Segment;
+    var deleteUrl = Url.Action("Delete", "AdminContent", new { contentType = Model.ContentType, id = Model.Id, returnUrl = Model.DeleteReturnUrl, culture, segment });
 }
 
 <div class="dropdown is-right admin-row-menu" data-editing-node="@Model.Id">
@@ -19,7 +21,7 @@
             @Model.ItemsBefore?.Invoke(null)
             @if (Model.ShowHistory)
             {
-                <a href="@Url.Action("VersionHistory", "AdminContent", new { contentType = Model.ContentType, nodeId = Model.Id })" class="dropdown-item" role="menuitem">
+                <a href="@Url.Action("VersionHistory", "AdminContent", new { contentType = Model.ContentType, nodeId = Model.Id, culture, segment })" class="dropdown-item" role="menuitem">
                     <span class="icon"><i class="fas fa-history" aria-hidden="true"></i></span>
                     <span>Version history</span>
                 </a>

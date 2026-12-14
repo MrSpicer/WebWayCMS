@@ -603,6 +603,18 @@ namespace WebWayCMS.Data.Migrations
                     b.Property<Guid>("SeedId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Culture")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("Segment")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasDefaultValue("");
+
                     b.Property<DateTime>("AppliedUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -624,7 +636,7 @@ namespace WebWayCMS.Data.Migrations
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");
 
-                    b.HasKey("SeedId");
+                    b.HasKey("SeedId", "Culture", "Segment");
 
                     b.HasIndex("NodeId");
 

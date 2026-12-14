@@ -16,8 +16,14 @@ public sealed class VersionItemViewModel
     public DateTime ModificationDate { get; init; }
     public bool IsPublished { get; init; }
     public bool IsDeleted { get; init; }
-    /// <summary>True for the newest version of the row's own item.</summary>
-    public bool IsLatest { get; init; }
+    /// <summary>True for the newest version of the row's own item (in the variant the history is restricted to).</summary>
+    public bool IsLatest { get; set; }
+
+    /// <summary>The version's culture (the site's default culture is empty).</summary>
+    public string Culture { get; init; } = string.Empty;
+
+    /// <summary>The version's segment (the default segment is empty).</summary>
+    public string Segment { get; init; } = string.Empty;
 
     /// <summary>The item the version belongs to (a combined history mixes several).</summary>
     public Guid NodeId { get; init; }
@@ -51,6 +57,8 @@ public sealed class VersionItemViewModel
             ChangeNote = v.ChangeNote,
             State = v.State,
             ChangeSetId = v.ChangeSetId,
+            Culture = v.Culture,
+            Segment = v.Segment,
             NodeId = v.Node.Id,
             WidgetLabel = widgetLabel,
             NodeCurrentVersionNumber = nodeCurrentVersionNumber,

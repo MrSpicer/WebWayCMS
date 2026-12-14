@@ -11,7 +11,10 @@ using WebWayCMS.Attributes;
 using WebWayCMS.Content;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Forms;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Mcp;
 
@@ -25,6 +28,66 @@ internal static class McpToolHelpers
     /// <summary>An empty query collection for handler calls that take request query state.</summary>
     public static IQueryCollection EmptyQuery { get; } =
         new QueryCollection(new Dictionary<string, StringValues>());
+
+    /// <summary>
+    /// The write variant the optional <paramref name="culture"/>/<paramref name="segment"/> arguments select. An
+    /// empty culture is the site's default culture; an invalid BCP 47 tag, or a tag the site has not enabled, is a
+    /// protocol error. <paramref name="site"/> is the current site when known: its default culture's tag maps to the
+    /// bare default variant, and any other tag must be one of its enabled cultures.
+    /// </summary>
+    public static ContentVariant ToVariant(string? culture, string? segment, ISiteContext? site = null)
+    {
+        var normalized = string.IsNullOrWhiteSpace(culture) ? string.Empty : SiteCultures.Normalize(culture);
+        if (normalized == null)
+            throw new McpException($"'{culture}' is not a valid culture tag.");
+
+        var resolved = SiteCultures.ResolveVariantCulture(normalized, site?.Cultures);
+        if (resolved == null)
+            throw new McpException($"'{culture}' is not an enabled culture of this site.");
+        return new ContentVariant(resolved, string.IsNullOrWhiteSpace(segment) ? string.Empty : segment.Trim());
+    }
+
+    /// <summary>
+    /// Opens <paramref name="variant"/> as the ambient write (and read) variant for the duration of a tool call; a
+    /// null result for the default variant (nothing to scope) or when no scope is registered (unit tests).
+    /// </summary>
+    public static IDisposable? UseVariant(
+        IContentVariantScope? scope, string? culture, string? segment, ISiteContext? site = null)
+    {
+        if (scope == null)
+            return null;
+        var variant = ToVariant(culture, segment, site);
+        return variant == ContentVariant.Default ? null : scope.Use(variant);
+    }
+
+    /// <summary>
+    /// The upsert view model an update tool edits: the selected variant's, or the default variant's as the starting
+    /// point when that variant has no draft yet (the save then starts the translation). Null when the item does not
+    /// exist at all.
+    /// </summary>
+    public static async Task<object?> GetUpsertForVariantAsync(
+        IAdminCrudHandler handler, Guid id, IContentVariantScope? scope, IQueryCollection query, CancellationToken ct)
+    {
+        var model = await handler.GetUpsertViewModelAsync(id, query, ct);
+        if (model != null || scope == null || scope.Current == ContentVariant.Default)
+            return model;
+
+        using (scope.Use(ContentVariant.Default))
+            return await handler.GetUpsertViewModelAsync(id, query, ct);
+    }
+
+    /// <summary>
+    /// Deletes only one non-default variant of an item (a translation) instead of the whole item; a protocol error
+    /// when the variant does not exist, is live, or the type does not support variants.
+    /// </summary>
+    public static async Task<McpDeleteResult> DeleteVariantAsync(
+        IAdminCrudHandler handler, Guid id, ContentVariant variant, CancellationToken ct)
+    {
+        var result = await handler.DeleteVariantAsync(id, variant.Culture, variant.Segment, ct);
+        if (!result.Success)
+            throw new McpException(result.ErrorMessage ?? "The variant could not be deleted.");
+        return new McpDeleteResult(true);
+    }
 
     /// <summary>Resolves a content handler or throws a protocol error if none is registered.</summary>
     public static IAdminCrudHandler ResolveHandler(IAdminHandlerRegistry registry, string contentType)

@@ -5,6 +5,7 @@
 @if (Model.OffersPublish)
 {
     <form asp-controller="AdminContent" asp-action="Publish" asp-route-contentType="@Model.ContentType" asp-route-nodeId="@Model.NodeId" method="post">
+        <partial name="_VariantHidden" />
         @if (!string.IsNullOrEmpty(Model.ReturnUrl))
         {
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
@@ -18,6 +19,7 @@
 else
 {
     <form asp-controller="AdminContent" asp-action="Unpublish" asp-route-contentType="@Model.ContentType" asp-route-nodeId="@Model.NodeId" method="post">
+        <partial name="_VariantHidden" />
         @if (!string.IsNullOrEmpty(Model.ReturnUrl))
         {
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />

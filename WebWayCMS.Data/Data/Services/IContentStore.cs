@@ -71,6 +71,15 @@ public interface IContentStore<T> where T : class, IVersionedContent
     Task<ContentWriteResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default);
     Task<ContentWriteResult> RevertPublishAsync(Guid nodeId, Guid publishedVersionId, Guid displacedVersionId, CancellationToken ct = default);
     Task<ContentWriteResult> RestoreAsync(Guid versionId, CancellationToken ct = default);
+
+    // starts (or returns) a variant's current draft, copied from an optional source version of the node (by
+    // convention the default variant's current draft)
+    Task<ContentWriteResult> CreateVariantAsync(
+        Guid nodeId, Variants.ContentVariant variant, Guid? sourceVersionId = null, CancellationToken ct = default);
+
+    // deletes every version of one variant; refuses the default variant and a live one
+    Task<bool> DeleteVariantAsync(Guid nodeId, Variants.ContentVariant variant, CancellationToken ct = default);
+
     Task<bool> DeleteAsync(Guid nodeId, bool softDelete, CancellationToken ct = default);
     Task<bool> DeleteVersionAsync(Guid versionId, CancellationToken ct = default);
 }

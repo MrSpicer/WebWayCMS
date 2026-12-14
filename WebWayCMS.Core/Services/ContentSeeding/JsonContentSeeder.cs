@@ -15,6 +15,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Page;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Services.Relations;
@@ -63,7 +64,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         Deferred,
     }
 
-    private sealed record QueuedZoneItem(ContentSeedItem Item, ContentSeedSource Source, Guid NodeId, string Hash);
+    private sealed record QueuedZoneItem(ContentSeedItem Item, ContentSeedSource Source, Guid NodeId, string Hash, ContentVariant Variant);
 
     // A resolved zone: its node and the page or page layout whose zone tree it belongs to.
     private sealed record ZoneTarget(Guid ZoneNodeId, Guid? PageNodeId);
@@ -83,6 +84,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     private readonly IEnumerable<IContentSeedSourceProvider> _providers;
     private readonly IAdminHandlerRegistry _registry;
     private readonly IContentSeedRecordService _records;
+    private readonly IContentVariantScope _variantScope;
     private readonly ContentSeedOptions _options;
 
     // Optional: a host wired without media support simply leaves @media: tokens alone. The shipped
@@ -110,11 +112,13 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         IPageModel? pageModel = null,
         IPageLayoutModel? layoutModel = null,
         ISiteService? sites = null,
-        ISiteContext? siteContext = null)
+        ISiteContext? siteContext = null,
+        IContentVariantScope? variantScope = null)
     {
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _records = records ?? throw new ArgumentNullException(nameof(records));
+        _variantScope = variantScope ?? new ContentVariantScope();
         _options = (options ?? throw new ArgumentNullException(nameof(options))).Value;
         _mediaResolver = mediaResolver;
         _zoneService = zoneService;
@@ -193,7 +197,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         var resolved = new Dictionary<Guid, Guid>();
         foreach (var seedId in SeedReferenceResolver.CollectReferences(holder))
         {
-            if (await _records.GetAsync(seedId, ct) is { } refRecord && refRecord.NodeId != Guid.Empty)
+            if (await LookupReferenceAsync(seedId, ct) is { } refRecord && refRecord.NodeId != Guid.Empty)
                 resolved[seedId] = refRecord.NodeId;
         }
 
@@ -278,8 +282,19 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             return ApplyOutcome.Skipped;
         }
 
+        // A variant item is applied in its own write scope, so every read and save stamps the variant.
+        if (SeedVariant(item) is not { } variant)
+        {
+            _logger.Warning("Content seed item '{SeedId}' has an invalid or not enabled 'culture' ({Culture}); skipping.", item.Id, item.Culture);
+            return ApplyOutcome.Skipped;
+        }
+
+        using var _ = _variantScope.Use(variant);
+
         var hash = ComputeHash(item);
-        var record = await _records.GetAsync(item.Id, ct);
+        var record = variant == ContentVariant.Default
+            ? await _records.GetAsync(item.Id, ct)
+            : await _records.GetAsync(item.Id, variant.Culture, variant.Segment, ct);
 
         if (record != null && string.Equals(record.ContentHash, hash, StringComparison.Ordinal))
         {
@@ -315,9 +330,32 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             return ApplyOutcome.Skipped;
         }
 
+        // A translation targets the default item's node and starts from its current draft. The variant is created
+        // before the fields are read, so the merge base carries the default's non-varying fields (a page's controller,
+        // its view) and only the item's fields change.
+        Guid? translatedNodeId = null;
+        if (!Blank(item.VariantOf))
+        {
+            translatedNodeId = await ResolveVariantOfAsync(item, variant, ct);
+            if (translatedNodeId == null)
+                return ApplyOutcome.Deferred;
+
+            if (await handler.GetUpsertViewModelAsync(translatedNodeId.Value, EmptyQuery, ct) == null)
+            {
+                var created = await handler.CreateVariantAsync(
+                    translatedNodeId.Value, variant.Culture, variant.Segment, null, ct);
+                if (!created.Success)
+                {
+                    _logger.Warning("Content seed item '{SeedId}' could not create its variant: {ErrorMessage}; skipping.", item.Id, created.ErrorMessage);
+                    return ApplyOutcome.Skipped;
+                }
+            }
+        }
+
         object? existing = null;
-        if (record != null)
-            existing = await handler.GetUpsertViewModelAsync(record.NodeId, EmptyQuery, ct);
+        var existingNodeId = record?.NodeId ?? translatedNodeId;
+        if (existingNodeId is { } node)
+            existing = await handler.GetUpsertViewModelAsync(node, EmptyQuery, ct);
 
         var overlay = ContentFieldMerger.TryGetObject(item.Fields);
         if (overlay == null)
@@ -444,10 +482,32 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         if (zone == null)
             return ApplyOutcome.Skipped;
 
+        // A translated zone item targets the default item's node and starts from its current draft.
+        var variant = _variantScope.Current;
+        Guid? translatedNodeId = null;
+        if (!Blank(item.VariantOf))
+        {
+            translatedNodeId = await ResolveVariantOfAsync(item, variant, ct);
+            if (translatedNodeId == null)
+                return ApplyOutcome.Deferred;
+
+            if (await handler.GetUpsertViewModelAsync(translatedNodeId.Value, EmptyQuery, ct) == null)
+            {
+                var created = await handler.CreateVariantAsync(
+                    translatedNodeId.Value, variant.Culture, variant.Segment, null, ct);
+                if (!created.Success)
+                {
+                    _logger.Warning("Content seed item '{SeedId}' could not create its variant: {ErrorMessage}; skipping.", item.Id, created.ErrorMessage);
+                    return ApplyOutcome.Skipped;
+                }
+            }
+        }
+
         // A changed locator moves the stored item before it is saved (the save then edits the moved draft).
         // A move is only possible within one page's zone tree, so anything else is left untouched (nothing
         // saved or recorded) and reported on every boot until the seed is fixed.
-        var stored = record == null ? null : await _zoneService.GetItemByNodeIdAsync(record.NodeId, ct);
+        var storedNodeId = record?.NodeId ?? translatedNodeId;
+        var stored = storedNodeId is { } id ? await _zoneService.GetItemByNodeIdAsync(id, ct) : null;
 
         // This exact content was saved into this zone on an earlier boot and only its publish failed: queue the
         // publish alone. Saving it again would mint another identical version on every boot until it publishes.
@@ -457,7 +517,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             && zone.PageNodeId is { } pendingPage
             && string.Equals(record!.ContentHash, PublishPendingHash(hash), StringComparison.Ordinal))
         {
-            QueueZonePublish(run, pendingPage, new QueuedZoneItem(item, source, stored.Version.Node.Id, hash));
+            QueueZonePublish(run, pendingPage, new QueuedZoneItem(item, source, stored.Version.Node.Id, hash, variant));
             return ApplyOutcome.Applied;
         }
 
@@ -507,7 +567,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             // may reference it) with the publish-pending hash; the real hash is recorded by PublishZoneItemsAsync,
             // so a failed publish retries next boot against this same item, without saving it again.
             await RecordAsync(item, source, nodeId, PublishPendingHash(hash), ct, published: false);
-            QueueZonePublish(run, page, new QueuedZoneItem(item, source, nodeId, hash));
+            QueueZonePublish(run, page, new QueuedZoneItem(item, source, nodeId, hash, variant));
             return ApplyOutcome.Applied;
         }
 
@@ -531,33 +591,44 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     /// </summary>
     private async Task PublishZoneItemsAsync(SeedRun run, CancellationToken ct)
     {
-        foreach (var (pageNodeId, items) in run.ItemsToPublish)
+        foreach (var (pageNodeId, pageItems) in run.ItemsToPublish)
         {
-            // Read now, not cached: a page seeded in this same run may have been published after its items applied.
-            var layoutHistory = _layoutModel != null && LayoutHandler() is { } layoutHandler
-                ? await layoutHandler.GetVersionHistoryViewModelAsync(pageNodeId, ct)
-                : null;
-            var history = layoutHistory ?? await _pageModel!.GetVersionHistoryAsync(pageNodeId, ct);
-            if (history == null || !history.Versions.Any(v => v.IsPublished))
+            // An item publishes in its own variant: a translated page's fr widgets go live with the fr page, not when
+            // the default page publishes (and vice versa).
+            foreach (var group in pageItems.GroupBy(i => i.Variant))
             {
-                _logger.Information("Page or page layout {PageNodeId} is not published; its seeded zone items stay drafts until it is.", pageNodeId);
-                foreach (var queued in items)
+                var variant = group.Key;
+                var items = group.ToList();
+                using var _ = _variantScope.Use(variant);
+
+                // Read now, not cached: a page seeded in this same run may have been published after its items applied.
+                var layoutHistory = _layoutModel != null && LayoutHandler() is { } layoutHandler
+                    ? await layoutHandler.GetVersionHistoryViewModelAsync(pageNodeId, ct)
+                    : null;
+                var history = layoutHistory ?? await _pageModel!.GetVersionHistoryAsync(pageNodeId, ct);
+                var liveInVariant = history != null && history.Versions.Any(v =>
+                    v.IsPublished && v.Culture == variant.Culture && v.Segment == variant.Segment);
+                if (!liveInVariant)
+                {
+                    _logger.Information("Page or page layout {PageNodeId} is not published in variant {Variant}; its seeded zone items stay drafts until it is.", pageNodeId, variant.Key);
+                    foreach (var queued in items)
+                        await RecordAsync(queued.Item, queued.Source, queued.NodeId, queued.Hash, ct);
+                    continue;
+                }
+
+                var itemNodeIds = items.Select(i => i.NodeId).ToList();
+                var result = layoutHistory != null
+                    ? await _layoutModel!.PublishZoneItemsAsync(pageNodeId, itemNodeIds, ct)
+                    : await _pageModel!.PublishZoneItemsAsync(pageNodeId, itemNodeIds, ct);
+                if (result.Errors.Count > 0)
+                    _logger.Warning("Publishing seeded zone items on page {PageNodeId} reported errors: {Errors}", pageNodeId, string.Join(" ", result.Errors));
+
+                // An item that failed to publish keeps its publish-pending record and retries (the publish only) next boot. A route failure
+                // on an item that did go live is not retried: re-applying the same seed could not fix it.
+                var failed = result.FailedItemNodeIds.ToHashSet();
+                foreach (var queued in items.Where(i => !failed.Contains(i.NodeId)))
                     await RecordAsync(queued.Item, queued.Source, queued.NodeId, queued.Hash, ct);
-                continue;
             }
-
-            var itemNodeIds = items.Select(i => i.NodeId).ToList();
-            var result = layoutHistory != null
-                ? await _layoutModel!.PublishZoneItemsAsync(pageNodeId, itemNodeIds, ct)
-                : await _pageModel!.PublishZoneItemsAsync(pageNodeId, itemNodeIds, ct);
-            if (result.Errors.Count > 0)
-                _logger.Warning("Publishing seeded zone items on page {PageNodeId} reported errors: {Errors}", pageNodeId, string.Join(" ", result.Errors));
-
-            // An item that failed to publish keeps its publish-pending record and retries (the publish only) next boot. A route failure
-            // on an item that did go live is not retried: re-applying the same seed could not fix it.
-            var failed = result.FailedItemNodeIds.ToHashSet();
-            foreach (var queued in items.Where(i => !failed.Contains(i.NodeId)))
-                await RecordAsync(queued.Item, queued.Source, queued.NodeId, queued.Hash, ct);
         }
     }
 
@@ -684,7 +755,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             .Distinct();
         foreach (var seedId in references)
         {
-            var refRecord = await _records.GetAsync(seedId, ct);
+            var refRecord = await LookupReferenceAsync(seedId, ct);
             if (refRecord != null && refRecord.NodeId != Guid.Empty)
                 resolved[seedId] = refRecord.NodeId;
         }
@@ -714,12 +785,71 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         return null;
     }
 
+    /// <summary>
+    /// The variant a seed item belongs to: its culture (normalized, empty for the default) and its segment. Null when
+    /// the culture is not a plausible BCP 47 tag.
+    /// </summary>
+    private ContentVariant? SeedVariant(ContentSeedItem item)
+    {
+        var culture = Blank(item.Culture) ? string.Empty : SiteCultures.Normalize(item.Culture);
+        if (culture == null)
+            return null;
+
+        // The default culture's own tag is the bare variant, and a culture the site has not enabled would mint a
+        // version the site never reads: both are refused here (the item is skipped and retried until the seed is fixed).
+        culture = SiteCultures.ResolveVariantCulture(culture, _siteContext?.Cultures);
+        return culture == null
+            ? null
+            : new ContentVariant(culture, item.Segment?.Trim() ?? string.Empty);
+    }
+
+    /// <summary>
+    /// The ledger row an <c>@seed:</c> reference resolves: the default variant's row, else any variant's row (an item
+    /// that exists only as a translation still produces the node a reference points at).
+    /// </summary>
+    private async Task<ContentSeedRecordDTO?> LookupReferenceAsync(Guid seedId, CancellationToken ct)
+        => await _records.GetAsync(seedId, ct) ?? await _records.GetAnyAsync(seedId, ct);
+
+    /// <summary>
+    /// The node a variant item translates: the default ledger row of the seed id its <c>variantOf</c> names. Null —
+    /// and the item deferred — while that default item has not been applied yet (or its id is malformed).
+    /// </summary>
+    private async Task<Guid?> ResolveVariantOfAsync(ContentSeedItem item, ContentVariant variant, CancellationToken ct)
+    {
+        var reference = item.VariantOf!.Trim();
+
+        // A raw Guid is the node id the translation targets; an @seed: token names the seed item and is resolved
+        // through the ledger (the default row, else any variant's).
+        if (Guid.TryParse(reference, out var nodeId))
+            return nodeId;
+
+        var ids = SeedReferenceResolver.CollectReferences(new JsonObject { [OwnerKey] = reference });
+        if (ids.Count != 1)
+        {
+            _logger.Warning("Content seed item '{SeedId}' has a 'variantOf' that is not a node id or one @seed reference; fix the seed file (retried until then).", item.Id);
+            return null;
+        }
+
+        var seedId = ids.First();
+        var record = await LookupReferenceAsync(seedId, ct);
+        if (record == null || record.NodeId == Guid.Empty)
+        {
+            _logger.Debug("Content seed item '{SeedId}' waits for its 'variantOf' item {VariantOf}; deferring.", item.Id, seedId);
+            return null;
+        }
+
+        return record.NodeId;
+    }
+
     private async Task RecordAsync(
         ContentSeedItem item, ContentSeedSource source, Guid nodeId, string hash, CancellationToken ct, bool published = true)
     {
+        var variant = SeedVariant(item) ?? ContentVariant.Default;
         await _records.UpsertAsync(new ContentSeedRecordDTO
         {
             SeedId = item.Id,
+            Culture = variant.Culture,
+            Segment = variant.Segment,
             ContentTypeKey = item.ContentType,
             NodeId = nodeId,
             ContentHash = hash,

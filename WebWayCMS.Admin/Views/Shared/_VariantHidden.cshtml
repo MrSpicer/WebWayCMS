@@ -1,0 +1,18 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Variants
+@using WebWayCMS.Data.Services.Variants
+@*
+    The write variant of the current request, as hidden fields for a POST form: a save, publish, discard or history
+    action must act on the same variant the screen was opened in. Nothing is emitted for the default variant.
+*@
+@{
+    var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+}
+@if (variant.Culture.Length > 0)
+{
+    <input type="hidden" name="@ContentVariantScopeFilter.CultureKey" value="@variant.Culture" />
+}
+@if (variant.Segment.Length > 0)
+{
+    <input type="hidden" name="@ContentVariantScopeFilter.SegmentKey" value="@variant.Segment" />
+}

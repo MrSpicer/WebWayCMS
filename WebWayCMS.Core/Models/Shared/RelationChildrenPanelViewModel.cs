@@ -24,5 +24,11 @@ public sealed class RelationChildrenPanelViewModel
     /// <summary>Whether the viewer may create and reorder children (the child type's write roles).</summary>
     public bool CanWrite { get; init; }
 
+    /// <summary>The variant the panel was rendered in, carried to the child screens it links to.</summary>
+    public string Culture { get; init; } = string.Empty;
+
+    /// <summary>The variant segment the panel was rendered in, carried to the child screens it links to.</summary>
+    public string Segment { get; init; } = string.Empty;
+
     public IReadOnlyList<RelatedChild> Children { get; init; } = [];
 }

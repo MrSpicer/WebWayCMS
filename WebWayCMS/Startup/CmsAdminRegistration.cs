@@ -85,6 +85,14 @@ internal static class CmsAdminRegistration
             sp.GetRequiredService<IOptions<MediaOptions>>().Value.MaxUploadBytes));
         services.AddScoped<IJsonContentSeeder, JsonContentSeeder>();
 
+        // The admin variant switcher: the free culture axis, any paid module's axes, and the filter that turns
+        // ?culture=/?segment= into the request's write variant.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<WebWayCMS.Services.Variants.IAdminVariantAxis, Admin.Variants.CultureAdminVariantAxis>());
+        services.AddScoped<Admin.Variants.ContentVariantScopeFilter>();
+        services.Configure<MvcOptions>(o => o.Filters.Add<Admin.Variants.ContentVariantScopeFilter>());
+        // One batched read for the list rows' "translations" tags.
+        services.AddScoped<WebWayCMS.Data.Services.Variants.IContentVariantLookup, WebWayCMS.Data.Services.Variants.ContentVariantLookup>();
+
         services.Configure<MvcOptions>(_ => { });
         services.AddControllersWithViews().ConfigureApplicationPartManager(apm =>
         {

@@ -23,4 +23,23 @@ public sealed class ContentSeedItem
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ContentSeedZoneLocator? Zone { get; set; }
+
+    /// <summary>
+    /// The variant culture this item belongs to (BCP 47; empty/omitted for the site's default culture). A variant
+    /// item may translate an existing default item (see <see cref="VariantOf"/>) or exist only in its variant.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Culture { get; set; }
+
+    /// <summary>The variant segment (empty/omitted for the default segment; a module stores its segment node id).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Segment { get; set; }
+
+    /// <summary>
+    /// The default item this variant translates, as an <c>@seed:{guid}</c> reference (or a raw node id). The variant
+    /// starts from that item's current draft and applies only this item's fields. Omitted for a default item and for
+    /// an item that exists only in its variant (e.g. a French-only widget).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? VariantOf { get; set; }
 }

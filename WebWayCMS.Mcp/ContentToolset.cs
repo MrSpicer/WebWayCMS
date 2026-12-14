@@ -8,6 +8,8 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Data.Services.Lifecycle;
 
@@ -27,6 +29,8 @@ public sealed class ContentToolset
     private readonly ContentRelationRegistry? _relations;
     private readonly IContentTypeRegistry? _contentTypes;
     private readonly IContentTypeRegistrationService? _registrations;
+    private readonly IContentVariantScope? _variantScope;
+    private readonly ISiteContext? _siteContext;
 
     public ContentToolset(
         IAdminHandlerRegistry registry,
@@ -35,7 +39,9 @@ public sealed class ContentToolset
         ContentRelationRegistry? relations = null,
         IContentTypeRegistry? contentTypes = null,
         IContentTypeRegistrationService? registrations = null,
-        IContentLifecycle? lifecycle = null)
+        IContentLifecycle? lifecycle = null,
+        IContentVariantScope? variantScope = null,
+        ISiteContext? siteContext = null)
     {
         _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -44,6 +50,8 @@ public sealed class ContentToolset
         _relations = relations;
         _contentTypes = contentTypes;
         _registrations = registrations;
+        _variantScope = variantScope;
+        _siteContext = siteContext;
     }
 
     [McpServerTool(Name = "list_content_types", ReadOnly = true, OpenWorld = false)]
@@ -131,8 +139,11 @@ public sealed class ContentToolset
         [Description("The content type to list.")] string contentType,
         [Description("How many items to skip (default 0).")] int skip = 0,
         [Description("Page size (default 50, max 200).")] int take = ContentPaging.DefaultTake,
+        [Description("Optional: the variant culture to list (e.g. \"fr-ca\"); the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment (a module's opaque key); the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         return await handler.GetApiListPageAsync(skip, take, ct);
     }
@@ -144,8 +155,11 @@ public sealed class ContentToolset
         [Description("The secondary list key, e.g. \"articlelists\".")] string key,
         [Description("How many items to skip (default 0).")] int skip = 0,
         [Description("Page size (default 50, max 200).")] int take = ContentPaging.DefaultTake,
+        [Description("Optional: the variant culture to list; the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         if (!handler.SecondaryApiListKeys.Contains(key, StringComparer.OrdinalIgnoreCase))
         {
@@ -162,8 +176,11 @@ public sealed class ContentToolset
     public async Task<object> GetContent(
         [Description("The content type.")] string contentType,
         [Description("The item id (Guid).")] Guid id,
+        [Description("Optional: the variant culture to read (e.g. \"fr-ca\"); the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         var vm = await handler.GetUpsertViewModelAsync(id, McpToolHelpers.EmptyQuery, ct);
         if (vm == null)
@@ -176,8 +193,11 @@ public sealed class ContentToolset
     public async Task<AdminSaveResult> CreateContent(
         [Description("The content type to create.")] string contentType,
         [Description("A JSON object of field values, e.g. { \"title\": \"Hello\", \"content\": \"<p>Hi</p>\" }. An unknown field name is rejected.")] JsonElement fields,
+        [Description("Optional: the variant culture to create in (e.g. \"fr-ca\"); the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Save, null, _caller, _lifecycle, ct);
         var model = McpToolHelpers.Merge(handler.CreateEmptyUpsertViewModel(), fields);
@@ -190,11 +210,15 @@ public sealed class ContentToolset
         [Description("The content type.")] string contentType,
         [Description("The id of the item to update.")] Guid id,
         [Description("A JSON object of field values to change. An unknown field name is rejected.")] JsonElement fields,
+        [Description("Optional: the variant culture to edit (e.g. \"fr-ca\"). A missing variant starts from the default's current draft.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Save, id, _caller, _lifecycle, ct);
-        var existing = await handler.GetUpsertViewModelAsync(id, McpToolHelpers.EmptyQuery, ct);
+        var existing = await McpToolHelpers.GetUpsertForVariantAsync(
+            handler, id, _variantScope, McpToolHelpers.EmptyQuery, ct);
         if (existing == null)
             throw new McpException($"No '{contentType}' item found with id '{id}'.");
         var model = McpToolHelpers.Merge(existing, fields);
@@ -202,13 +226,23 @@ public sealed class ContentToolset
     }
 
     [McpServerTool(Name = "delete_content", OpenWorld = false)] // Destructive left at its true default: deletes an item permanently
-    [Description("Deletes a content item by id, together with the items it contains (an article list's articles; a page's whole subtree of child pages, with their zones and routes); deletedDescendants counts them, leaving out zones and widgets. A delete is refused, with the reason, while another item still references it.")]
+    [Description("Deletes a content item by id, together with the items it contains (an article list's articles; a page's whole subtree of child pages, with their zones and routes); deletedDescendants counts them, leaving out zones and widgets. A delete is refused, with the reason, while another item still references it. With culture/segment selecting a non-default variant it deletes only that translation (the item's other languages are kept); use delete_variant or omit culture to delete the whole item.")]
     public async Task<McpDeleteResult> DeleteContent(
         [Description("The content type.")] string contentType,
         [Description("The id of the item to delete.")] Guid id,
+        [Description("Optional: the variant culture to act in; the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext);
+        if (variant != ContentVariant.Default)
+        {
+            // A culture selects one translation: delete only it, never the whole item (and its child pages).
+            await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.DeleteVariant, id, _caller, _lifecycle, ct);
+            return await McpToolHelpers.DeleteVariantAsync(handler, id, variant, ct);
+        }
         await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Delete, id, _caller, _lifecycle, ct);
         var result = await handler.TryDeleteAsync(id, ct);
         if (!result.Success && result.ErrorMessage != null)
@@ -221,8 +255,11 @@ public sealed class ContentToolset
     public async Task<AdminSaveResult> PublishContent(
         [Description("The content type.")] string contentType,
         [Description("The node id of the item to publish.")] Guid nodeId,
+        [Description("Optional: the variant culture to publish (e.g. \"fr-ca\"); the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Publish, nodeId, _caller, _lifecycle, ct);
         if (!handler.SupportsPublishing)
@@ -235,8 +272,11 @@ public sealed class ContentToolset
     public async Task<AdminSaveResult> UnpublishContent(
         [Description("The content type.")] string contentType,
         [Description("The node id of the item to unpublish.")] Guid nodeId,
+        [Description("Optional: the variant culture to unpublish; the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Unpublish, nodeId, _caller, _lifecycle, ct);
         if (!handler.SupportsPublishing)
@@ -245,13 +285,33 @@ public sealed class ContentToolset
     }
 
     [McpServerTool(Name = "get_content_state", ReadOnly = true, OpenWorld = false)]
-    [Description("Gets the current draft/published state of a content item as { isPublished, hasDraft, currentVersionNumber }.")]
+    [Description("Gets the current draft/published state of a content item as { isPublished, hasDraft, currentVersionNumber, variants }. The state is for the selected variant (culture/segment when given, else the default), and variants lists every variant the item has: { culture, segment, isDefault, isPublished, hasDraft, currentVersionNumber }.")]
     public async Task<object> GetContentState(
         [Description("The content type.")] string contentType,
         [Description("The node id of the item.")] Guid nodeId,
+        [Description("Optional: the variant culture whose state to report; the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
+        var selected = McpToolHelpers.ToVariant(culture, segment, _siteContext);
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        var variants = await handler.GetVariantsAsync(nodeId, ct);
+
+        // The state is the selected variant's, not the newest version of any variant. A handler that does not report
+        // variants (e.g. zone items) still reports state from the scoped history.
+        if (variants.Count > 0)
+        {
+            var current = variants.FirstOrDefault(v => v.Culture == selected.Culture && v.Segment == selected.Segment);
+            return new
+            {
+                isPublished = current?.IsPublished ?? false,
+                hasDraft = current?.HasDraft ?? false,
+                currentVersionNumber = current?.CurrentVersionNumber,
+                variants,
+            };
+        }
+
         var vm = await handler.GetVersionHistoryViewModelAsync(nodeId, ct);
         if (vm == null)
             throw new McpException($"No '{contentType}' item found with id '{nodeId}'.");
@@ -259,8 +319,40 @@ public sealed class ContentToolset
         {
             isPublished = vm.Versions.Any(v => v.IsPublished),
             hasDraft = vm.Versions.Any(v => v.State == WebWayCMS.Data.Models.ContentVersionState.Draft && v.IsLatest),
-            currentVersionNumber = vm.Versions.FirstOrDefault(v => v.IsLatest)?.Version
+            currentVersionNumber = vm.Versions.FirstOrDefault(v => v.IsLatest)?.Version,
+            variants,
         };
+    }
+
+    [McpServerTool(Name = "create_variant", Destructive = false, OpenWorld = false)]
+    [Description("Starts a new variant (culture, plus segment for a paid module) of a content item: copies a version of the default variant — by default its current draft — into a draft in that variant, which you then edit and publish. A variant that already exists is returned unchanged.")]
+    public async Task<AdminSaveResult> CreateVariant(
+        [Description("The content type.")] string contentType,
+        [Description("The node id of the item.")] Guid nodeId,
+        [Description("The variant culture (a BCP 47 tag, e.g. \"fr-ca\").")] string culture,
+        [Description("Optional: the variant segment (a module's opaque key).")] string? segment = null,
+        [Description("Optional: the id of the default-variant version to copy; the default variant's current draft when omitted.")] Guid? sourceVersionId = null,
+        CancellationToken ct = default)
+    {
+        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext);
+        var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.CreateVariant, nodeId, _caller, _lifecycle, ct);
+        return await handler.CreateVariantAsync(nodeId, variant.Culture, variant.Segment, sourceVersionId, ct);
+    }
+
+    [McpServerTool(Name = "delete_variant", OpenWorld = false)] // Destructive left at its true default: deletes a variant's versions
+    [Description("Deletes every version of one variant of a content item. The default variant is kept, and a live variant must be unpublished first; deleting the item itself still deletes every variant.")]
+    public async Task<AdminSaveResult> DeleteVariant(
+        [Description("The content type.")] string contentType,
+        [Description("The node id of the item.")] Guid nodeId,
+        [Description("The variant culture to delete (a BCP 47 tag, e.g. \"fr-ca\").")] string culture,
+        [Description("Optional: the variant segment (a module's opaque key).")] string? segment = null,
+        CancellationToken ct = default)
+    {
+        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext);
+        var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.DeleteVariant, nodeId, _caller, _lifecycle, ct);
+        return await handler.DeleteVariantAsync(nodeId, variant.Culture, variant.Segment, ct);
     }
 
     [McpServerTool(Name = "list_registry", ReadOnly = true, OpenWorld = false)]

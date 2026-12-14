@@ -11,6 +11,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services;
@@ -264,6 +265,15 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
 
     public async Task<List<ContentZoneItemDTO>> GetAllItemVersionsAsync(Guid itemNodeId, CancellationToken ct = default)
         => await _itemStore.GetAllVersionsAsync(itemNodeId, ct);
+
+    /// <summary>Starts (or returns) a zone item variant's current draft, copied from its default version.</summary>
+    public async Task<ContentWriteResult> CreateItemVariantAsync(
+        Guid nodeId, ContentVariant variant, Guid? sourceVersionId = null, CancellationToken ct = default)
+        => await _itemStore.CreateVariantAsync(nodeId, variant, sourceVersionId, ct);
+
+    /// <summary>Deletes every version of one zone item variant (never the default or a live one).</summary>
+    public async Task<bool> DeleteItemVariantAsync(Guid nodeId, ContentVariant variant, CancellationToken ct = default)
+        => await _itemStore.DeleteVariantAsync(nodeId, variant, ct);
 
     /// <summary><see cref="IContentZoneService.GetDescendantItemNodeIdsAsync"/>.</summary>
     internal Task<List<Guid>> GetDescendantItemNodeIdsAsync(Guid containerItemNodeId, CancellationToken ct = default)

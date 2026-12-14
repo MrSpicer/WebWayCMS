@@ -10,6 +10,12 @@ public record ContentSeedRecordDTO
     /// <summary>The stable seed key carried in the JSON file's <c>id</c> field.</summary>
     public Guid SeedId { get; set; }
 
+    /// <summary>The variant culture the row records (<see cref="string.Empty"/> for the default culture).</summary>
+    public string Culture { get; set; } = string.Empty;
+
+    /// <summary>The variant segment the row records (<see cref="string.Empty"/> for the default segment).</summary>
+    public string Segment { get; set; } = string.Empty;
+
     public string ContentTypeKey { get; set; } = string.Empty;
 
     /// <summary>The <see cref="ContentNode.Id"/> the seed key maps to.</summary>

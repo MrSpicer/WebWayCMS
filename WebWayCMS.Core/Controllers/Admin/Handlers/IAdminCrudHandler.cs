@@ -154,6 +154,23 @@ public interface IAdminCrudHandler
     /// <summary><see cref="MoveRelatedAsync"/>'s error for a relation that is not a containment of this type.</summary>
     const string MoveNotSupportedMessage = "Move is not supported for this relation.";
 
+    /// <summary>
+    /// Starts a new variant of <paramref name="nodeId"/>: copies <paramref name="sourceVersionId"/> (by default the
+    /// default variant's current draft) into a current draft in the variant. A variant that already has a current
+    /// draft is returned unchanged. Segments are opaque; a module stores its segment item's node id there.
+    /// </summary>
+    Task<AdminSaveResult> CreateVariantAsync(
+        Guid nodeId, string culture, string segment, Guid? sourceVersionId = null, CancellationToken ct = default)
+        => Task.FromResult(new AdminSaveResult(false, "Creating variants is not supported for this content type."));
+
+    /// <summary>Deletes every version of one variant (never the default, never a live one).</summary>
+    Task<AdminSaveResult> DeleteVariantAsync(Guid nodeId, string culture, string segment, CancellationToken ct = default)
+        => Task.FromResult(new AdminSaveResult(false, "Deleting variants is not supported for this content type."));
+
+    /// <summary>The item's variants (default first), for <c>get_content_state</c> and the admin switcher.</summary>
+    Task<IReadOnlyList<ContentVariantSummary>> GetVariantsAsync(Guid nodeId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<ContentVariantSummary>>([]);
+
     /// <summary>Optional: exposes GET /wadmin/{contentType}/registry endpoints.</summary>
     IAdminRegistryHandler? RegistryHandler { get; }
 

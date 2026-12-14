@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.PageHistory;
 
 namespace WebWayCMS.Controllers.Admin;
@@ -17,10 +18,12 @@ public class AdminPageHistoryController : Controller
     private const string ViewRoot = "~/Views/AdminPageHistory/";
 
     private readonly IPageHistoryModel _model;
+    private readonly IContentVariantScope? _variantScope;
 
-    public AdminPageHistoryController(IPageHistoryModel model)
+    public AdminPageHistoryController(IPageHistoryModel model, IContentVariantScope? variantScope = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
+        _variantScope = variantScope;
     }
 
     [HttpGet("")]
@@ -65,11 +68,11 @@ public class AdminPageHistoryController : Controller
         if (!success)
         {
             TempData.FlashError(error);
-            return RedirectToAction(nameof(Compare), new { pageNodeId, entryId });
+            return RedirectToVariant(nameof(Compare), new { pageNodeId, entryId });
         }
 
         TempData.FlashSuccess("The page was reverted as a draft. Review it, then publish to make it live.");
-        return RedirectToAction("PageZones", "AdminContentZone", new { pageNodeId });
+        return RedirectToVariant("PageZones", "AdminContentZone", new { pageNodeId });
     }
 
     /// <summary>Deletes the history entry only; the versions it captured are kept.</summary>
@@ -82,6 +85,29 @@ public class AdminPageHistoryController : Controller
         else
             TempData.FlashError("History entry not found.");
 
-        return RedirectToAction(nameof(Index), new { pageNodeId });
+        return RedirectToVariant(nameof(Index), new { pageNodeId });
+    }
+
+    /// <summary>Redirects keeping the request's write variant, so the history stays in the language it acted on.</summary>
+    private IActionResult RedirectToVariant(string action, object routeValues)
+    {
+        var variant = _variantScope?.Current ?? ContentVariant.Default;
+        var values = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues);
+        if (variant.Culture.Length > 0)
+            values[WebWayCMS.Admin.Variants.ContentVariantScopeFilter.CultureKey] = variant.Culture;
+        if (variant.Segment.Length > 0)
+            values[WebWayCMS.Admin.Variants.ContentVariantScopeFilter.SegmentKey] = variant.Segment;
+        return RedirectToAction(action, values);
+    }
+
+    private IActionResult RedirectToVariant(string action, string controller, object routeValues)
+    {
+        var variant = _variantScope?.Current ?? ContentVariant.Default;
+        var values = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues);
+        if (variant.Culture.Length > 0)
+            values[WebWayCMS.Admin.Variants.ContentVariantScopeFilter.CultureKey] = variant.Culture;
+        if (variant.Segment.Length > 0)
+            values[WebWayCMS.Admin.Variants.ContentVariantScopeFilter.SegmentKey] = variant.Segment;
+        return RedirectToAction(action, controller, values);
     }
 }
