@@ -1756,10 +1756,10 @@ public class PageModelTests
 
         await _model.PublishPageAsync(nodeId);
 
-        await _cmsRouteService.Received(1).DeleteByOwningContentsAsync(
+        await _cmsRouteService.Received(1).DeleteByOwningContentsInCultureAsync(
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { removed.Version.Node.Id, underRemovedContainer.Version.Node.Id })),
-            Arg.Any<CancellationToken>());
-        await _cmsRouteService.DidNotReceive().DeleteByOwningContentAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            string.Empty, Arg.Any<CancellationToken>());
+        await _cmsRouteService.DidNotReceive().DeleteByOwningContentsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -1777,9 +1777,9 @@ public class PageModelTests
         Assert.Multiple(async () =>
         {
             Assert.That(result.Success, Is.True);
-            await _cmsRouteService.Received(1).DeleteByOwningContentsAsync(
+            await _cmsRouteService.Received(1).DeleteByOwningContentsInCultureAsync(
                 Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { item.Version.Node.Id, removed.Version.Node.Id })),
-                Arg.Any<CancellationToken>());
+                string.Empty, Arg.Any<CancellationToken>());
         });
     }
 
@@ -2077,5 +2077,36 @@ public class PageModelTests
             Assert.That(error, Does.Contain("reserved name."));
             Assert.That(error, Does.Contain("Route '/other' could not be restored."));
         });
+    }
+
+    private sealed class FixedReadContext(params ContentVariant[] entries) : IContentReadContext
+    {
+        private readonly ContentVariantChain _chain = new(entries);
+
+        public ContentReadMode Mode => ContentReadMode.Published;
+        public string Culture => _chain.Entries[0].Culture;
+        public string Segment => _chain.Entries[0].Segment;
+        public ContentVariantChain Variants => _chain;
+    }
+
+    [Test]
+    public async Task GetPageIndexAsync_ReadChain_UsesTheRequestedCulturesRoute()
+    {
+        var nodeId = Guid.NewGuid();
+        var page = Page(title: "About", nodeId: nodeId);
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { page });
+        _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>
+        {
+            RouteFor(nodeId, "/about"),
+            RouteFor(nodeId, "/a-propos") with { Culture = "fr" }
+        });
+        var model = new PageModel(_store, _mapper, _registry, _viewDiscovery, _routeRegistration, _cmsRouteService,
+            _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            readContext: new FixedReadContext(new ContentVariant("fr", string.Empty)));
+
+        var index = await model.GetPageIndexAsync();
+
+        Assert.That(index.Pages.Single().Path, Is.EqualTo("/a-propos"));
     }
 }

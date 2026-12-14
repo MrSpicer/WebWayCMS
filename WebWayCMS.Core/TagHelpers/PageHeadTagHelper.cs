@@ -63,6 +63,9 @@ public sealed class PageHeadTagHelper : TagHelper
             html.AppendHtml(canonical).AppendLine();
         }
 
+        if (head.AlternatesHtml.Length > 0)
+            html.AppendHtml(head.AlternatesHtml).AppendLine();
+
         Meta(html, "property", "og:type", head.OgType);
         Meta(html, "property", "og:title", head.OgTitle);
         Meta(html, "property", "og:description", head.OgDescription);

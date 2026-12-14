@@ -11,24 +11,26 @@ namespace WebWayCMS.Startup;
 /// by the <c>/_preview</c> route resolution or an admin action; otherwise it serves published content.
 /// A page-history preview (<see cref="PreviewConstants.SnapshotRequestItemKey"/>, Admin only) reads the
 /// captured versions instead, and wins over a draft mark. The marks are per request, so previewing one
-/// page never leaks drafts onto the live site.
+/// page never leaks drafts onto the live site. The variant chain is resolved lazily, after the transformer
+/// has marked the request's culture.
 /// </summary>
 internal sealed class PreviewAwareReadContext : IContentReadContext
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly ContentVariantChain _variants;
+    private readonly IContentVariantResolver _resolver;
+    private ContentVariantChain? _variants;
 
     public PreviewAwareReadContext(IHttpContextAccessor httpContextAccessor, IContentVariantResolver? resolver = null)
     {
         _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
-        _variants = (resolver ?? new DefaultContentVariantResolver()).Resolve();
+        _resolver = resolver ?? new DefaultContentVariantResolver();
     }
 
-    public string Culture => _variants.Entries[0].Culture;
+    public string Culture => Variants.Entries[0].Culture;
 
-    public string Segment => _variants.Entries[0].Segment;
+    public string Segment => Variants.Entries[0].Segment;
 
-    public ContentVariantChain Variants => _variants;
+    public ContentVariantChain Variants => _variants ??= _resolver.Resolve();
 
     public ContentReadMode Mode
         => ReadSnapshot() != null ? ContentReadMode.Snapshot

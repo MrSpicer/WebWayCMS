@@ -17,6 +17,13 @@ public sealed class ContentSeedSite
     public List<string>? Hostnames { get; set; }
 
     /// <summary>
+    /// The languages the site enables, the default one marked. The default culture's variant is <c>""</c>; every other
+    /// culture is a URL prefix. None declared leaves the existing cultures alone. Enabling a culture that is already
+    /// the first segment of a route is refused with a warning.
+    /// </summary>
+    public List<ContentSeedCulture>? Cultures { get; set; }
+
+    /// <summary>
     /// The site's default page layout (a <c>pagelayouts</c> node id or an <c>@seed:{guid}</c> reference): what a page
     /// that picks none renders in. Applied by the content seeder after its items (admin mode), on every boot, so the
     /// seed owns it; none declared leaves the site without a default.

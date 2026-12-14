@@ -36,7 +36,7 @@ public class ContentSeedSiteReaderTests
     [Test]
     public void ReadDeclaredSites_SiteBlock_IsDeclaredWithItsSource()
     {
-        var json = $$"""{ "site": { "id": "{{SiteId}}", "name": "Main", "hostnames": ["www.example.com"] }, "items": [] }""";
+        var json = $$"""{ "site": { "id": "{{SiteId}}", "name": "Main", "hostnames": ["www.example.com"], "cultures": [ { "culture": "en-us", "default": true }, { "culture": "fr-ca" } ] }, "items": [] }""";
 
         var sites = Reader(sources: new ContentSeedSource("b.json", json)).ReadDeclaredSites();
 
@@ -46,6 +46,11 @@ public class ContentSeedSiteReaderTests
             Assert.That(sites[0].Id, Is.EqualTo(SiteId));
             Assert.That(sites[0].Name, Is.EqualTo("Main"));
             Assert.That(sites[0].Hostnames, Is.EqualTo(new[] { "www.example.com" }));
+            Assert.That(sites[0].Cultures.Select(c => (c.Culture, c.IsDefault)), Is.EqualTo(new[]
+            {
+                ("en-us", true),
+                ("fr-ca", false)
+            }));
             Assert.That(sites[0].Source, Is.EqualTo("b.json"));
         });
     }

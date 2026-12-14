@@ -30,6 +30,9 @@ public class SiteServiceTests
     private static SiteDefinition Declaration(Guid id, string? name = "Seeded", params string[] hostnames)
         => new(id, name, hostnames, "seed.json");
 
+    private static SiteDefinition WithCultures(SiteDefinition site, params SiteCultureDefinition[] cultures)
+        => site with { Cultures = cultures };
+
     private async Task<SiteDTO> StoredAsync(Guid id)
     {
         await using var ctx = TestContexts.Cms(_db);
@@ -297,5 +300,106 @@ public class SiteServiceTests
     public async Task SetDefaultPageLayoutAsync_UnknownSite_ReturnsFalse()
     {
         Assert.That(await NewService().SetDefaultPageLayoutAsync(Guid.NewGuid(), Guid.NewGuid()), Is.False);
+    }
+
+    private async Task<List<SiteCultureDTO>> StoredCulturesAsync(Guid siteId)
+    {
+        await using var ctx = TestContexts.Cms(_db);
+        return await ctx.Set<SiteCultureDTO>()
+            .Where(c => c.SiteId == siteId)
+            .OrderByDescending(c => c.IsDefault)
+            .ThenBy(c => c.Order)
+            .ToListAsync();
+    }
+
+    [Test]
+    public async Task EnsureDefaultSite_DeclaredCultures_AreNormalizedAndTheDefaultIsMarked()
+    {
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition(" EN-US ", true),
+            new SiteCultureDefinition("fr-ca", false))]);
+
+        var cultures = await StoredCulturesAsync(Declared);
+        Assert.Multiple(() =>
+        {
+            Assert.That(cultures.Select(c => (c.Culture, c.IsDefault, c.Order)), Is.EqualTo(new[]
+            {
+                ("en-us", true, 0),
+                ("fr-ca", false, 1)
+            }));
+        });
+    }
+
+    [Test]
+    public async Task EnsureDefaultSite_CultureWithoutADefault_MakesTheFirstTheDefault()
+    {
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("de", false),
+            new SiteCultureDefinition("fr", false))]);
+
+        Assert.That((await StoredCulturesAsync(Declared)).Single(c => c.IsDefault).Culture, Is.EqualTo("de"));
+    }
+
+    [Test]
+    public async Task EnsureDefaultSite_InvalidCultures_AreSkipped()
+    {
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("not a tag", false),
+            new SiteCultureDefinition("en-us", true))]);
+
+        Assert.That((await StoredCulturesAsync(Declared)).Select(c => c.Culture), Is.EqualTo(new[] { "en-us" }));
+    }
+
+    [Test]
+    public async Task EnsureDefaultSite_NewCultureCollidingWithARouteFirstSegment_IsSkipped()
+    {
+        await using (var ctx = TestContexts.Cms(_db))
+        {
+            ctx.Set<CMSRouteDTO>().Add(new CMSRouteDTO
+            {
+                Id = Guid.NewGuid(),
+                Pattern = "/fr/page",
+                SiteId = Declared,
+                Culture = string.Empty
+            });
+            await ctx.SaveChangesAsync();
+        }
+
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("en-us", true),
+            new SiteCultureDefinition("fr", false))]);
+
+        Assert.That((await StoredCulturesAsync(Declared)).Select(c => c.Culture), Is.EqualTo(new[] { "en-us" }));
+    }
+
+    [Test]
+    public async Task EnsureDefaultSite_ChangingTheDefaultCulture_MovesTheDefault()
+    {
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("en-us", true),
+            new SiteCultureDefinition("fr", false))]);
+
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("fr", true),
+            new SiteCultureDefinition("en-us", false))]);
+
+        var cultures = await StoredCulturesAsync(Declared);
+        Assert.Multiple(() =>
+        {
+            Assert.That(cultures.Single(c => c.IsDefault).Culture, Is.EqualTo("fr"));
+            Assert.That(cultures.Single(c => c.Culture == "en-us").IsDefault, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task EnsureDefaultSite_CulturesNotDeclared_KeepsTheExistingOnes()
+    {
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared, "Seeded"),
+            new SiteCultureDefinition("en-us", true),
+            new SiteCultureDefinition("fr", false))]);
+
+        await NewService().EnsureDefaultSiteAsync([Declaration(Declared, "Renamed")]);
+
+        Assert.That((await StoredCulturesAsync(Declared)).Select(c => c.Culture), Is.EqualTo(new[] { "en-us", "fr" }));
     }
 }

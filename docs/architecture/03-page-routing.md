@@ -161,6 +161,24 @@ never resolve. It still occupies its pattern for the uniqueness check in
 that would shadow a real controller route. Requests to a reserved pattern fall through to standard
 ASP.NET routing.
 
+**Cultures.** Every row also carries a `Culture` (default `""`, the site's default culture). The unique
+index is `(Culture, Pattern)`, so one page can have a different URL per language. A site's enabled cultures
+are its `SiteCultures` rows (see [19-sites](19-sites.md)). The transformer strips an enabled **non-default**
+culture's first segment (`/fr-ca/about` → `/about`), records it in `HttpContext.Items` (`CmsRequestCulture.ItemKey`)
+and matches the request's chain (fr-ca → fr → default): an untranslated page falls back to the default
+culture's row and content, so a missing translation never causes a 404. A reserved path behind the prefix
+(`/fr-ca/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP path) is a 404, never stripped. `UpsertAsync`
+refuses a pattern whose first segment is an enabled culture. `/_preview/{nodeId}?culture=fr` reads and
+pins that culture's draft for the request. Public links go through `ICmsLinkBuilder`, which prefixes the
+current culture and prefers that culture's route row; `PageHeadBuilder` emits an `hreflang` alternate per
+enabled culture (plus `x-default`).
+
+A **default-culture rename** also rebuilds the fallback rows: a translated descendant whose parent has no row in
+its culture derives its prefix from the (renamed) default parent, so its row is re-projected in that culture, and
+the widget routes of every affected page are re-derived in that culture (only widgets that already had a row are
+touched — a default publish never creates a translation). `/wadmin/cmsroutes` shows each row's `Culture`, and the
+manual route form keeps an edited row in its own culture instead of moving it to the default one.
+
 **Pattern syntax.** Matching is hand-rolled in `CMSRouteService.TryMatchPattern` — it is *not*
 ASP.NET Core's route parser, and it supports a deliberately small subset:
 
@@ -189,8 +207,12 @@ routes are re-upserted, and one that is rejected is appended to the publish erro
 could not be restored: …") rather than dropped silently.
 
 **Other members:** `GetActiveRoutesAsync`, `GetByOwningContentAsync`, `GetByIdAsync`,
-`IsPatternAvailableAsync(pattern, excludeNodeId, excludeRouteId)`, `UpsertAsync`, `DeleteAsync`,
-`DeleteByOwningContentAsync`.
+`IsPatternAvailableAsync(pattern, excludeNodeId, excludeRouteId)` (the write variant's culture),
+`UpsertAsync`, `DeleteAsync`, `DeleteByOwningContentAsync` (every culture: a hard delete of the owner) and
+`DeleteByOwningContentInCultureAsync` / `DeleteByOwningContentsInCultureAsync` (one culture, including the
+default's `""`). A publish/unpublish (and every widget-route rebuild) deletes **only the write culture's**
+rows, so a default-culture rebuild never takes a translation's URL with it; only a hard delete removes
+every culture's rows.
 
 **`UpsertAsync` keys the replace on `(OwningContentNodeId, Pattern)`, never "owner OR pattern":**
 
@@ -198,17 +220,17 @@ could not be restored: …") rather than dropped silently.
 Task<(bool Success, string? ErrorMessage, CMSRouteDTO? Route)> UpsertAsync(CMSRouteDTO route, CancellationToken ct = default);
 ```
 
-1. **Collision check** — if another row already holds this pattern under a *different* owner, it
-   returns `(false, "This route pattern is already in use by another content item.", null)` rather
-   than stealing it. This is what makes two pages publishing the same slug fail loudly instead of
-   the second publish silently overwriting the first's URL.
+1. **Collision check** — if another row already holds this pattern **in the same culture** under a
+   *different* owner, it returns `(false, "This route pattern is already in use by another content item.",
+   null)` rather than stealing it. This is what makes two pages publishing the same slug fail loudly instead
+   of the second publish silently overwriting the first's URL.
 2. **Replace in place** — it deletes the row with `r.Id == route.Id` (when `route.Id` is set, which
-   covers a pattern *rename*) plus any row with the same `(OwningContentNodeId, Pattern)`, then
-   inserts the new row. A multi-route widget therefore replaces only its own `(owner, pattern)`
-   pairs, so sibling routes survive; and an admin edit that renames a pattern removes its own old
-   row instead of colliding on the live primary key.
-3. **Atomic backstop** — `Pattern` is the only unique index on `CMSRoutes`, so a concurrent insert
-   that loses the race to the same pattern surfaces as a `DbUpdateException` on the final
+   covers a pattern *rename*) plus any row with the same `(OwningContentNodeId, Culture, Pattern)`, then
+   inserts the new row. A multi-route widget therefore replaces only its own `(owner, culture, pattern)`
+   pairs, so sibling routes and other languages survive; and an admin edit that renames a pattern removes
+   its own old row instead of colliding on the live primary key.
+3. **Atomic backstop** — `(Culture, Pattern)` is the only unique index on `CMSRoutes`, so a concurrent
+   insert that loses the race to the same pattern surfaces as a `DbUpdateException` on the final
    `SaveChangesAsync`; it is caught and mapped to the same collision result as the pre-check.
 4. **Owner-less rows** are treated as their own owner (`OwningContentNodeId == null`), used by
    code-based and reserved routes.

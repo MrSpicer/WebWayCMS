@@ -11,4 +11,6 @@ public sealed class DefaultSiteContext : ISiteContext
     }
 
     public Guid? SiteId => _registry.DefaultSiteId;
+
+    public IReadOnlyList<SiteCultureInfo> Cultures => _registry.Cultures;
 }

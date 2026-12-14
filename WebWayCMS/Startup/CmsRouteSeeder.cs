@@ -37,7 +37,9 @@ internal static class CmsRouteSeeder
             var routeService = services.GetRequiredService<ICMSRouteService>();
             var existingRoutes = routeService.GetActiveRoutesAsync().GetAwaiter().GetResult();
 
+            // Code-based routes belong to the default culture; a translation's row for the same pattern is unrelated.
             var existingByPattern = existingRoutes
+                .Where(r => r.Culture.Length == 0)
                 .GroupBy(r => r.Pattern, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 

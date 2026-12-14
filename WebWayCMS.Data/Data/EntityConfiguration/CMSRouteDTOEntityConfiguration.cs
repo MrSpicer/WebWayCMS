@@ -11,7 +11,9 @@ public sealed class CMSRouteDTOEntityConfiguration : IEntityTypeConfiguration<CM
     {
         entity.HasKey(e => e.Id);
         entity.Property(e => e.Pattern).IsRequired().HasMaxLength(512);
-        entity.HasIndex(e => e.Pattern).IsUnique();
+        entity.Property(e => e.Culture).IsRequired().HasMaxLength(CMSRouteDTO.CultureMaxLength);
+        // A pattern is unique per culture: the same path can serve each language (or be a translation's URL).
+        entity.HasIndex(e => new { e.Culture, e.Pattern }).IsUnique();
         entity.Property(e => e.NavigationName).HasMaxLength(CMSRouteDTO.NavigationNameMaxLength);
         entity.Property(e => e.DefaultsJson).HasMaxLength(4000);
         entity.Property(e => e.ConstraintsJson).HasMaxLength(2000);

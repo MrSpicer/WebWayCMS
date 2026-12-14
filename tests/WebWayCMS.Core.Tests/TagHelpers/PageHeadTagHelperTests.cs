@@ -47,6 +47,20 @@ public class PageHeadTagHelperTests
     }
 
     [Test]
+    public void Render_AlternatesHtml_IsAppended()
+    {
+        var head = new PageHead
+        {
+            Title = "About",
+            AlternatesHtml = "<link rel=\"alternate\" hreflang=\"fr\" href=\"/fr/about\" />"
+        };
+
+        var html = Html(PageHeadTagHelper.Render(head, null));
+
+        Assert.That(html, Does.Contain("<link rel=\"alternate\" hreflang=\"fr\" href=\"/fr/about\" />"));
+    }
+
+    [Test]
     public void Render_FullHead_EmitsEveryTagEncoded()
     {
         var head = new PageHead

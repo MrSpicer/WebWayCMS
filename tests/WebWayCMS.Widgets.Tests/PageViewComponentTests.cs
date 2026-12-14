@@ -3,6 +3,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Attributes;
+using WebWayCMS.Linking;
 using WebWayCMS.Models.Page;
 using WebWayCMS.ViewComponents;
 using WebWayCMS.Widgets.Configuration;
@@ -98,5 +99,28 @@ public class PageViewComponentTests
         var vm = (PageNavigationViewModel)ViewComponentHarness.Model(result)!;
 
         Assert.That(vm.Items, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public async Task WithALinkBuilder_PrefixesEveryPath()
+    {
+        var links = Substitute.For<ICmsLinkBuilder>();
+        links.Url(Arg.Any<string>()).Returns(ci => "/fr" + ci.Arg<string>());
+        var component = new PageViewComponent(_model, links);
+        var widget = WidgetComponentHarness.Attach(component);
+        widget.Hit("Page", WidgetRenderMode.View, "default", "view.Default");
+        _model.GetPageIndexAsync(Arg.Any<CancellationToken>()).Returns(new PageIndexViewModel
+        {
+            Pages = new List<PageTreeNode> { Node("/a", children: Node("/a/b")) }
+        });
+
+        var result = await component.InvokeAsync();
+        var vm = (PageNavigationViewModel)ViewComponentHarness.Model(result)!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.Items.Single().Path, Is.EqualTo("/fr/a"));
+            Assert.That(vm.Items.Single().Children.Single().Path, Is.EqualTo("/fr/a/b"));
+        });
     }
 }

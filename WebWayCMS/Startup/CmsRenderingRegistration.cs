@@ -22,6 +22,7 @@ using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
+using WebWayCMS.Linking;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Article;
 using WebWayCMS.Models.CMSRoute;
@@ -83,8 +84,9 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IContentReadContext, PublishedContentReadContext>();
         services.AddScoped<IContentUserContext, HttpContentUserContext>();
         services.AddScoped<IChangeSetScope, ChangeSetScope>();
-        // The variant chain every read falls back through. TryAdd so a paid module's resolver (segments, A/B) wins.
-        services.TryAddScoped<IContentVariantResolver, DefaultContentVariantResolver>();
+        // The variant chain every read falls back through: the request's culture, its enabled parents, the default.
+        // TryAdd so a paid module's resolver (segments, A/B) wins.
+        services.TryAddScoped<IContentVariantResolver, CultureVariantResolver>();
         // The write variant every store stamps: opened by the admin variant switcher / MCP / seeder, else default.
         services.TryAddScoped<IContentVariantScope, ContentVariantScope>();
         // Which DTO members the default variant owns, read by the store's overlay and the admin save guard.
@@ -111,6 +113,9 @@ internal static class CmsRenderingRegistration
         // visibility is looked up once), the cross-type queries, save-time validation and the delete
         // cascade. Registered in both modes because every AdminCrudModel depends on the last two.
         services.AddScoped<ContainmentVisibility>();
+        // One URL builder for the public links that move with a culture prefix (navigation, article/widget links,
+        // the page head's canonical and hreflang alternates).
+        services.AddScoped<ICmsLinkBuilder, CmsLinkBuilder>();
         services.AddScoped<IContentRelations, ContentRelations>();
         services.AddScoped<IRelationBinder, RelationBinder>();
         services.AddScoped<IContentDeleteService, ContentDeleteService>();

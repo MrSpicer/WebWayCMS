@@ -90,8 +90,10 @@ public class RouteRegistrationServiceTests
     {
         await _service.UnregisterContentRoutesAsync(Guid.NewGuid());
 
-        await _routeService.Received(1).DeleteByOwningContentAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        // One culture only (the default here): another language's rows stay.
+        await _routeService.Received(1).DeleteByOwningContentInCultureAsync(
+            Arg.Any<Guid>(), string.Empty, Arg.Any<CancellationToken>());
+        await _routeService.DidNotReceive().DeleteByOwningContentAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -101,8 +103,8 @@ public class RouteRegistrationServiceTests
 
         Assert.That(result.Success, Is.True);
         Assert.That(result.ErrorMessage, Is.Null);
-        await _routeService.Received(1).DeleteByOwningContentAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _routeService.Received(1).DeleteByOwningContentInCultureAsync(
+            Arg.Any<Guid>(), string.Empty, Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -186,8 +188,8 @@ public class RouteRegistrationServiceTests
             routable, contentZoneItemNodeId, "/page", "{}", Guid.NewGuid(), WidgetDisplayMode.Single);
 
         Assert.That(result.Success, Is.True);
-        await _routeService.Received(1).DeleteByOwningContentAsync(
-            contentZoneItemNodeId, Arg.Any<CancellationToken>());
+        await _routeService.Received(1).DeleteByOwningContentInCultureAsync(
+            contentZoneItemNodeId, string.Empty, Arg.Any<CancellationToken>());
     }
 
     [Test]

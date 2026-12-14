@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http;
+
 using NUnit.Framework;
 
 using WebWayCMS.Data.Services.Variants;
@@ -8,6 +10,8 @@ namespace WebWayCMS.Data.Tests.Variants;
 public class ContentVariantScopeTests
 {
     private static ContentVariant Fr => new("fr", string.Empty);
+
+    private static IHttpContextAccessor Accessor(HttpContext? context) => new HttpContextAccessor { HttpContext = context };
 
     [Test]
     public void Current_WithoutUse_IsTheDefaultVariant()
@@ -43,4 +47,29 @@ public class ContentVariantScopeTests
                 Assert.That(scope.Current, Is.EqualTo(Fr));
         });
     }
+
+    [Test]
+    public void Current_WithoutUse_ReadsTheRequestWideItem()
+    {
+        var context = new DefaultHttpContext();
+        context.Items[ContentVariantScope.ItemKey] = Fr;
+        var scope = new ContentVariantScope(Accessor(context));
+
+        Assert.That(scope.Current, Is.EqualTo(Fr));
+    }
+
+    [Test]
+    public void Current_AnExplicitUseWinsOverTheRequestWideItem()
+    {
+        var context = new DefaultHttpContext();
+        context.Items[ContentVariantScope.ItemKey] = new ContentVariant("de", string.Empty);
+        var scope = new ContentVariantScope(Accessor(context));
+
+        using (scope.Use(Fr))
+            Assert.That(scope.Current, Is.EqualTo(Fr));
+    }
+
+    [Test]
+    public void Current_NoHttpContext_IsTheDefaultVariant()
+        => Assert.That(new ContentVariantScope(Accessor(null)).Current, Is.EqualTo(ContentVariant.Default));
 }

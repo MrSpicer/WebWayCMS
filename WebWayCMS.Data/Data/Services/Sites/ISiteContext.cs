@@ -10,4 +10,7 @@ public interface ISiteContext
 {
     /// <summary>The current site, or null while none exists yet (early boot, before the default site is ensured).</summary>
     Guid? SiteId { get; }
+
+    /// <summary>The current site's enabled cultures, ordered (the default first); empty when none are enabled.</summary>
+    IReadOnlyList<SiteCultureInfo> Cultures => [];
 }

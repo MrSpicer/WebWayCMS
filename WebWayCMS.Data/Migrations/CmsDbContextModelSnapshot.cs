@@ -353,6 +353,11 @@ namespace WebWayCMS.Data.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<string>("Culture")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("DataTokensJson")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -394,12 +399,12 @@ namespace WebWayCMS.Data.Migrations
 
                     b.HasIndex("OwningContentNodeId");
 
-                    b.HasIndex("Pattern")
-                        .IsUnique();
-
                     b.HasIndex("RouteNodeId");
 
                     b.HasIndex("SiteId");
+
+                    b.HasIndex("Culture", "Pattern")
+                        .IsUnique();
 
                     b.ToTable("CMSRoutes", (string)null);
                 });
@@ -1273,6 +1278,39 @@ namespace WebWayCMS.Data.Migrations
                     b.ToTable("Routes", (string)null);
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.SiteCultureDTO", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Culture")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SiteCultures_Default")
+                        .HasFilter("\"IsDefault\"");
+
+                    b.HasIndex("SiteId", "Culture")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SiteCultures_Site_Culture");
+
+                    b.ToTable("SiteCultures", (string)null);
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.SiteDTO", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1766,6 +1804,15 @@ namespace WebWayCMS.Data.Migrations
                     b.Navigation("Version");
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.SiteCultureDTO", b =>
+                {
+                    b.HasOne("WebWayCMS.Data.Models.SiteDTO", null)
+                        .WithMany("Cultures")
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.SiteDTO", b =>
                 {
                     b.HasOne("WebWayCMS.Data.Models.ContentNode", null)
@@ -1820,6 +1867,8 @@ namespace WebWayCMS.Data.Migrations
 
             modelBuilder.Entity("WebWayCMS.Data.Models.SiteDTO", b =>
                 {
+                    b.Navigation("Cultures");
+
                     b.Navigation("Hostnames");
                 });
 #pragma warning restore 612, 618

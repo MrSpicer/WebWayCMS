@@ -4,6 +4,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
 using WebWayCMS.Models.ContentZone;
@@ -15,15 +16,21 @@ public sealed class RouteRegistrationService : IRouteRegistrationService
     private readonly ICMSRouteService _routeService;
     private readonly IEnumerable<IRoutableViewComponent> _routableWidgets;
     private readonly IWidgetRegistry _widgetRegistry;
+    private readonly IContentVariantScope _variantScope;
+
+    /// <summary>The culture the routes belong to (the ambient write variant), <c>""</c> for the default culture.</summary>
+    private string Culture => _variantScope.Current.Culture;
 
     public RouteRegistrationService(
         ICMSRouteService routeService,
         IEnumerable<IRoutableViewComponent> routableWidgets,
-        IWidgetRegistry widgetRegistry)
+        IWidgetRegistry widgetRegistry,
+        IContentVariantScope? variantScope = null)
     {
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
         _routableWidgets = routableWidgets ?? throw new ArgumentNullException(nameof(routableWidgets));
         _widgetRegistry = widgetRegistry ?? throw new ArgumentNullException(nameof(widgetRegistry));
+        _variantScope = variantScope ?? new ContentVariantScope();
     }
 
     public async Task<(bool Success, string? ErrorMessage)> RegisterContentRoutesAsync(
@@ -42,6 +49,7 @@ public sealed class RouteRegistrationService : IRouteRegistrationService
         var route = new CMSRouteDTO
         {
             Pattern = routePattern,
+            Culture = Culture,
             // Callers seed this from a content title, which allows far more characters than the
             // column stores. Truncating here keeps an over-long title from failing the insert —
             // which UpsertAsync can only report as a (nonexistent) route-pattern collision.
@@ -65,9 +73,10 @@ public sealed class RouteRegistrationService : IRouteRegistrationService
             : navigationName;
 
     public async Task UnregisterContentRoutesAsync(Guid contentNodeId, CancellationToken ct = default)
-    {
-        await _routeService.DeleteByOwningContentAsync(contentNodeId, ct);
-    }
+        // One culture only, the default culture included (""): another language's URL for the same owner is a
+        // separate projection and stays. Deleting every culture here would make a translation go dark on a
+        // default-culture unpublish/rebuild until it was republished.
+        => await _routeService.DeleteByOwningContentInCultureAsync(contentNodeId, Culture, ct);
 
     public async Task<(bool Success, string? ErrorMessage)> RegisterWidgetRoutesAsync(
         IRoutableViewComponent widget, Guid contentZoneItemNodeId, string parentRoute,
@@ -76,8 +85,9 @@ public sealed class RouteRegistrationService : IRouteRegistrationService
         var widgetRoutes = await widget.GenerateRoutesAsync(parentRoute, contentZoneItemNodeId, displayMode, ct);
 
         // A widget's route set is fully recomputed on each registration, so sweep the owner's existing
-        // rows first — otherwise a rename/reparent leaves stale patterns behind.
-        await _routeService.DeleteByOwningContentAsync(contentZoneItemNodeId, ct);
+        // rows first — otherwise a rename/reparent leaves stale patterns behind. Only this culture's rows:
+        // another language's URL for the same widget is untouched.
+        await _routeService.DeleteByOwningContentInCultureAsync(contentZoneItemNodeId, Culture, ct);
 
         var parentDefaults = TryDeserialize<Dictionary<string, string>>(parentDefaultsJson)
             ?? new Dictionary<string, string>();
@@ -85,6 +95,7 @@ public sealed class RouteRegistrationService : IRouteRegistrationService
         foreach (var widgetRoute in widgetRoutes)
         {
             widgetRoute.Pattern = NormalizeWidgetPattern(parentRoute, widgetRoute.Pattern);
+            widgetRoute.Culture = Culture;
 
             var mergedDefaults = new Dictionary<string, string>(parentDefaults);
             var routeDefaults = TryDeserialize<Dictionary<string, string>>(widgetRoute.DefaultsJson)
@@ -115,7 +126,8 @@ public sealed class RouteRegistrationService : IRouteRegistrationService
     {
         if (!isActive)
         {
-            await _routeService.DeleteByOwningContentAsync(contentZoneItemNodeId, ct);
+            // Only this culture's rows: removing a widget in one language must not take a translation's URL.
+            await _routeService.DeleteByOwningContentInCultureAsync(contentZoneItemNodeId, Culture, ct);
             return (true, null);
         }
 
@@ -128,7 +140,10 @@ public sealed class RouteRegistrationService : IRouteRegistrationService
             return (true, null);
 
         var pageRoutes = await _routeService.GetByOwningContentAsync(parentPageNodeId.Value, ct);
-        var pageRoute = pageRoutes.FirstOrDefault();
+        // The page's URL in this culture, else the default culture's (the translation's fallback URL).
+        var pageRoute = pageRoutes.FirstOrDefault(r => r.Culture == Culture)
+                        ?? pageRoutes.FirstOrDefault(r => r.Culture.Length == 0)
+                        ?? pageRoutes.FirstOrDefault();
         if (pageRoute == null)
             return (true, null);
 

@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Page;
 using WebWayCMS.Pages;
@@ -97,7 +98,59 @@ public class PageRouteProjectionTests
     }
 
     [Test]
-    public async Task UnpublishPageAsync_NonDefaultVariant_KeepsTheSharedRoutes()
+    public async Task PublishPageAsync_NonDefaultVariant_WithATranslatedRouteItem_ProjectsThatCulturesRow()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+        var routeId = Guid.NewGuid();
+        var page = Page(slug: "bonjour", routeIds: routeId);
+        page.Version.Culture = "fr";
+        _store.GetCurrentDraftAsync(page.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(page);
+        var route = Route(routeId, RouteMode.Explicit, "/a-propos");
+        route.Version.Culture = "fr";
+        _routeStore.GetCurrentDraftAsync(routeId, Arg.Any<CancellationToken>()).Returns(route);
+
+        var result = await model.PublishPageAsync(page.Version.Node.Id);
+
+        Assert.That(result.Success, Is.True);
+        await _routeStore.Received(1).PublishAsync(routeId, Arg.Any<CancellationToken>());
+        await _routeService.Received(1).UpsertAsync(
+            Arg.Is<CMSRouteDTO>(r => r.Culture == "fr" && r.Pattern == "/a-propos" && r.RouteNodeId == routeId),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task PublishPageAsync_NonDefaultVariant_DerivedRoute_UsesTheParentsCultureRow()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+        var parentId = Guid.NewGuid();
+        var routeId = Guid.NewGuid();
+        var page = Page(slug: "enfant", parentId: parentId, routeIds: routeId);
+        page.Version.Culture = "fr";
+        _store.GetCurrentDraftAsync(page.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(page);
+        var route = Route(routeId, RouteMode.Derived);
+        route.Version.Culture = "fr";
+        _routeStore.GetCurrentDraftAsync(routeId, Arg.Any<CancellationToken>()).Returns(route);
+        _routeService.GetByOwningContentAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(new List<CMSRouteDTO>
+            {
+                new() { Pattern = "/parents", Culture = string.Empty },
+                new() { Pattern = "/a-propos", Culture = "fr" }
+            });
+
+        var result = await model.PublishPageAsync(page.Version.Node.Id);
+
+        Assert.That(result.Success, Is.True);
+        await _routeService.Received(1).UpsertAsync(
+            Arg.Is<CMSRouteDTO>(r => r.Culture == "fr" && r.Pattern == "/a-propos/enfant"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task UnpublishPageAsync_NonDefaultVariant_RemovesOnlyItsCulturesRows()
     {
         var scope = new ContentVariantScope();
         using var _ = scope.Use(new ContentVariant("fr", string.Empty));
@@ -109,7 +162,10 @@ public class PageRouteProjectionTests
         var result = await model.UnpublishPageAsync(pageId);
 
         Assert.That(result.Success, Is.True);
-        await _routeRegistration.DidNotReceive().UnregisterContentRoutesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        // The translation's own URL goes; the default culture's rows (and every other variant's) stay.
+        await _routeRegistration.Received(1).UnregisterContentRoutesAsync(pageId, Arg.Any<CancellationToken>());
+        await _routeService.Received(1).DeleteByOwningContentsInCultureAsync(
+            Arg.Any<IReadOnlyCollection<Guid>>(), "fr", Arg.Any<CancellationToken>());
         await _routeService.DidNotReceive().DeleteByOwningContentsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
     }
 
@@ -627,6 +683,171 @@ public class PageRouteProjectionTests
         var vm = (PageUpsertViewModel)(await model.GetUpsertViewModelAsync(pageId, new QueryCollection()))!;
 
         Assert.That(vm.ConfigurationJson, Does.Contain(faq.ToString()).And.Contain("\"heading\":\"Hi\""));
+    }
+
+    private static ISiteRegistry SiteWithCultures(params string[] cultures)
+    {
+        var registry = Substitute.For<ISiteRegistry>();
+        registry.Cultures.Returns(cultures
+            .Select((c, i) => new SiteCultureInfo(c, i == 0, i))
+            .ToList());
+        return registry;
+    }
+
+    private static ContentZoneItemDTO ZoneItem()
+        => new()
+        {
+            ComponentName = "Article",
+            IsActive = true,
+            Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } }
+        };
+
+    private static RouteDTO FrRoute(Guid id)
+    {
+        var route = Route(id, RouteMode.Derived);
+        route.Version.Culture = "fr";
+        return route;
+    }
+
+    [Test]
+    public async Task Publish_DefaultRename_RebuildsFallbackCultureDescendantRowsAndWidgets()
+    {
+        var pageId = Guid.NewGuid();
+        var routeId = Guid.NewGuid();
+        var childId = Guid.NewGuid();
+        var childRouteId = Guid.NewGuid();
+        var childFrRouteId = Guid.NewGuid();
+
+        var page = Published(Page(pageId, routeIds: [routeId]));
+        var childDraft = Page(childId, pageId, "intro", routeIds: [childRouteId]);
+        var childLive = Published(Page(childId, pageId, "intro", routeIds: [childRouteId]));
+        childLive.Version.IsCurrentDraft = false;
+        var childFr = Published(Page(childId, pageId, "actualite", routeIds: [childFrRouteId]));
+        childFr.Version.Culture = "fr";
+        childFr.Version.IsCurrentDraft = false;
+
+        _store.GetCurrentDraftAsync(pageId, Arg.Any<CancellationToken>()).Returns(page);
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns([page, childDraft]);
+        _routeStore.GetCurrentDraftAsync(routeId, Arg.Any<CancellationToken>()).Returns(Route(routeId, RouteMode.Derived));
+        _routeStore.GetCurrentDraftAsync(childRouteId, Arg.Any<CancellationToken>()).Returns(Route(childRouteId, RouteMode.Derived));
+        _store.GetAllVersionsAsync(childId, Arg.Any<CancellationToken>()).Returns([childLive, childFr]);
+        _routeStore.GetAllVersionsAsync(childRouteId, Arg.Any<CancellationToken>())
+            .Returns([Route(childRouteId, RouteMode.Derived)]);
+        _routeStore.GetAllVersionsAsync(childFrRouteId, Arg.Any<CancellationToken>()).Returns([FrRoute(childFrRouteId)]);
+
+        // The parent's default URL moves /news -> /press and has no French row, so the child's French prefix follows it.
+        var pageCalls = 0;
+        _routeService.GetByOwningContentAsync(pageId, Arg.Any<CancellationToken>())
+            .Returns(_ => new List<CMSRouteDTO>
+            {
+                new() { Pattern = ++pageCalls == 1 ? "/news" : "/press", RouteNodeId = routeId, OwningContentNodeId = pageId }
+            });
+        _routeService.GetByOwningContentAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new() { Pattern = "/news/intro", RouteNodeId = childRouteId, Culture = string.Empty },
+                new() { Pattern = "/news/actualite", RouteNodeId = childFrRouteId, Culture = "fr" }
+            ]);
+
+        // One widget already has a French row, one has not: only the translated one is re-derived.
+        var translated = ZoneItem();
+        var untranslated = ZoneItem();
+        _zones.GetLiveTreeItemsForPageAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new PageTreeLiveItems([translated, untranslated], []));
+        _routeService.GetByOwningContentAsync(translated.Version.Node.Id, Arg.Any<CancellationToken>())
+            .Returns([new() { Pattern = "/news/translated", Culture = "fr" }]);
+        _routeService.GetByOwningContentAsync(untranslated.Version.Node.Id, Arg.Any<CancellationToken>())
+            .Returns([new() { Pattern = "/news/untranslated", Culture = string.Empty }]);
+        _routeRegistration.TryRegisterWidgetRoutesAsync(
+                Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns((true, null));
+
+        var model = new PageModel(_store, TestSupport.CreateMapper(),
+            RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
+            _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
+            new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            new ContentVariantScope(), siteRegistry: SiteWithCultures(string.Empty, "fr"));
+
+        var result = await model.PublishPageAsync(pageId);
+
+        Assert.That(result.Success, Is.True);
+        await _routeService.Received(1).UpsertAsync(
+            Arg.Is<CMSRouteDTO>(r => r.Culture == "fr" && r.Pattern == "/press/actualite"), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Publish_DefaultRename_OnlyRebuildsCulturesThatFellBackToTheDefaultUrl()
+    {
+        var pageId = Guid.NewGuid();
+        var routeId = Guid.NewGuid();
+        var translatedId = Guid.NewGuid();
+        var translatedRouteId = Guid.NewGuid();
+        var translatedFrRouteId = Guid.NewGuid();
+        var plainId = Guid.NewGuid();
+        var plainRouteId = Guid.NewGuid();
+
+        var page = Published(Page(pageId, routeIds: [routeId]));
+        // The page itself has a French row: its French URL did not move, so a translated child under it is untouched.
+        var translatedDraft = Page(translatedId, pageId, "fr-child", routeIds: [translatedRouteId]);
+        var translatedLive = Published(Page(translatedId, pageId, "fr-child", routeIds: [translatedRouteId]));
+        translatedLive.Version.IsCurrentDraft = false;
+        var translatedFr = Published(Page(translatedId, pageId, "fr-child", routeIds: [translatedFrRouteId]));
+        translatedFr.Version.Culture = "fr";
+        translatedFr.Version.IsCurrentDraft = false;
+        // An untranslated child whose default URL moved needs no row write, but is reported for widget re-derivation.
+        var plainDraft = Page(plainId, pageId, "plain", routeIds: [plainRouteId]);
+        var plainLive = Published(Page(plainId, pageId, "plain", routeIds: [plainRouteId]));
+        plainLive.Version.IsCurrentDraft = false;
+
+        _store.GetCurrentDraftAsync(pageId, Arg.Any<CancellationToken>()).Returns(page);
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns([page, translatedDraft, plainDraft]);
+        _routeStore.GetCurrentDraftAsync(routeId, Arg.Any<CancellationToken>()).Returns(Route(routeId, RouteMode.Derived));
+        _routeStore.GetCurrentDraftAsync(translatedRouteId, Arg.Any<CancellationToken>()).Returns(Route(translatedRouteId, RouteMode.Derived));
+        _routeStore.GetCurrentDraftAsync(plainRouteId, Arg.Any<CancellationToken>()).Returns(Route(plainRouteId, RouteMode.Derived));
+        _store.GetAllVersionsAsync(translatedId, Arg.Any<CancellationToken>()).Returns([translatedLive, translatedFr]);
+        _store.GetAllVersionsAsync(plainId, Arg.Any<CancellationToken>()).Returns([plainLive]);
+        _routeStore.GetAllVersionsAsync(translatedRouteId, Arg.Any<CancellationToken>())
+            .Returns([Route(translatedRouteId, RouteMode.Derived)]);
+        _routeStore.GetAllVersionsAsync(translatedFrRouteId, Arg.Any<CancellationToken>()).Returns([FrRoute(translatedFrRouteId)]);
+        _routeStore.GetAllVersionsAsync(plainRouteId, Arg.Any<CancellationToken>())
+            .Returns([Route(plainRouteId, RouteMode.Derived)]);
+
+        var pageCalls = 0;
+        _routeService.GetByOwningContentAsync(pageId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                var pattern = ++pageCalls == 1 ? "/news" : "/press";
+                return new List<CMSRouteDTO>
+                {
+                    new() { Pattern = pattern, RouteNodeId = routeId, OwningContentNodeId = pageId, Culture = string.Empty },
+                    // The page is translated, so its own French URL stays.
+                    new() { Pattern = "/nouvelles", RouteNodeId = Guid.NewGuid(), OwningContentNodeId = pageId, Culture = "fr" }
+                };
+            });
+        _routeService.GetByOwningContentAsync(translatedId, Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new() { Pattern = "/news/fr-child", RouteNodeId = translatedRouteId, Culture = string.Empty },
+                new() { Pattern = "/nouvelles/fr-child", RouteNodeId = translatedFrRouteId, Culture = "fr" }
+            ]);
+        _routeService.GetByOwningContentAsync(plainId, Arg.Any<CancellationToken>())
+            .Returns([new() { Pattern = "/news/plain", RouteNodeId = plainRouteId, Culture = string.Empty }]);
+
+        var model = new PageModel(_store, TestSupport.CreateMapper(),
+            RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
+            _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
+            new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            new ContentVariantScope(), siteRegistry: SiteWithCultures(string.Empty, "fr"));
+
+        var result = await model.PublishPageAsync(pageId);
+
+        Assert.That(result.Success, Is.True);
+        // The translated child's French row is left alone (its parent has its own French URL).
+        await _routeService.DidNotReceive().UpsertAsync(
+            Arg.Is<CMSRouteDTO>(r => r.Culture == "fr" && r.RouteNodeId == translatedFrRouteId), Arg.Any<CancellationToken>());
+        // No French row is created for the untranslated child.
+        await _routeService.DidNotReceive().UpsertAsync(
+            Arg.Is<CMSRouteDTO>(r => r.Culture == "fr" && r.RouteNodeId == plainRouteId), Arg.Any<CancellationToken>());
     }
 
     private static IPageControllerRegistry ControllerRegistry()

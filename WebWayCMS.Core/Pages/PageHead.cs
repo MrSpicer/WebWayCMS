@@ -20,6 +20,12 @@ public sealed record PageHead
     /// <summary>The absolute canonical URL (also the <c>og:url</c>).</summary>
     public string CanonicalUrl { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The <c>rel="alternate" hreflang</c> links (already encoded markup, one per enabled culture plus
+    /// <c>x-default</c>); empty off a CMS page, in a preview, or when the site enables no cultures.
+    /// </summary>
+    public string AlternatesHtml { get; init; } = string.Empty;
+
     public string OgTitle { get; init; } = string.Empty;
 
     public string OgDescription { get; init; } = string.Empty;

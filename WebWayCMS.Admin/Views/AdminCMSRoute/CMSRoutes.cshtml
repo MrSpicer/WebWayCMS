@@ -23,6 +23,7 @@
                     <thead>
                         <tr>
                             <th scope="col">Pattern</th>
+                            <th scope="col">Culture</th>
                             <th scope="col" class="is-hidden-mobile">Navigation Name</th>
                             <th scope="col" class="is-hidden-mobile">Owning Type</th>
                             <th scope="col">Reserved</th>
@@ -42,6 +43,16 @@
                                     else
                                     {
                                         <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="cmsroutes" asp-route-id="@route.Id" class="admin-list-title"><code>@route.Pattern</code></a>
+                                    }
+                                </td>
+                                <td>
+                                    @if (string.IsNullOrEmpty(route.Culture))
+                                    {
+                                        <span class="tag is-light">Default</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="tag is-info is-light">@route.Culture</span>
                                     }
                                 </td>
                                 <td class="is-hidden-mobile">

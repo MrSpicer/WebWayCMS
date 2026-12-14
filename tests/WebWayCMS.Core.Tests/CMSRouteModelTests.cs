@@ -264,6 +264,24 @@ public class CMSRouteModelTests
     }
 
     [Test]
+    public async Task SaveRouteUpsertAsync_ExistingTranslatedRow_KeepsItsCulture()
+    {
+        var id = Guid.NewGuid();
+        var current = new CMSRouteDTO { Id = id, Pattern = "/a-propos", Culture = "fr" };
+        _routeService.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(current);
+        _routeService.IsPatternAvailableAsync("/a-propos", Arg.Any<Guid?>(), id, Arg.Any<CancellationToken>()).Returns(true);
+        _routeService.UpsertAsync(Arg.Any<CMSRouteDTO>(), Arg.Any<CancellationToken>())
+            .Returns(x => (true, null, x.Arg<CMSRouteDTO>()));
+
+        var (success, _) = await _model.SaveRouteUpsertAsync(
+            new CMSRouteUpsertViewModel { Id = id, Pattern = "/a-propos" });
+
+        Assert.That(success, Is.True);
+        await _routeService.Received(1).UpsertAsync(
+            Arg.Is<CMSRouteDTO>(d => d.Culture == "fr" && d.Pattern == "/a-propos"), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task SaveRouteUpsertAsync_NullViewModel_Throws()
     {
         var ex = await Assert.ThrowsAsync<ArgumentNullException>(() => _model.SaveRouteUpsertAsync(null!));

@@ -27,4 +27,7 @@ public record SiteDTO
     public Guid? DefaultPageLayoutNodeId { get; set; }
 
     public List<SiteHostnameDTO> Hostnames { get; set; } = new();
+
+    /// <summary>The languages enabled on this site; the default one maps to the <c>""</c> variant.</summary>
+    public List<SiteCultureDTO> Cultures { get; set; } = new();
 }

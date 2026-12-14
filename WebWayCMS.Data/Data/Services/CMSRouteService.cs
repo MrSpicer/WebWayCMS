@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
 
@@ -16,13 +18,45 @@ public sealed class CMSRouteService : ICMSRouteService
     private readonly CmsDbContext _context;
     private readonly ICMSRouteRegistry _registry;
     private readonly IAdminRouteReservations _adminReservations;
+    private readonly IContentReadContext? _readContext;
+    private readonly IContentVariantScope? _variantScope;
+    private readonly ISiteRegistry? _siteRegistry;
 
-    public CMSRouteService(CmsDbContext context, ICMSRouteRegistry registry, IAdminRouteReservations? adminReservations = null)
+    public CMSRouteService(
+        CmsDbContext context,
+        ICMSRouteRegistry registry,
+        IAdminRouteReservations? adminReservations = null,
+        IContentReadContext? readContext = null,
+        IContentVariantScope? variantScope = null,
+        ISiteRegistry? siteRegistry = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _adminReservations = adminReservations ?? new NoAdminRouteReservations();
+        _readContext = readContext;
+        _variantScope = variantScope;
+        _siteRegistry = siteRegistry;
     }
+
+    /// <summary>The cultures a read matches, best first (the current read chain), the default culture last.</summary>
+    private IReadOnlyList<string> ReadCultures()
+    {
+        if (_readContext == null)
+            return [SiteCultures.DefaultCulture];
+
+        var cultures = new List<string>();
+        foreach (var entry in _readContext.Variants.Entries)
+        {
+            if (!cultures.Contains(entry.Culture))
+                cultures.Add(entry.Culture);
+        }
+        // A chain always ends with the default variant, so this is never empty.
+        return cultures;
+    }
+
+    /// <summary>The culture a write belongs to (the ambient variant scope), the default culture when none is open.</summary>
+    private string WriteCulture()
+        => SiteCultures.Normalize(_variantScope?.Current.Culture) ?? SiteCultures.DefaultCulture;
 
     public async Task<CMSRouteMatchResult?> MatchRouteAsync(string path, CancellationToken ct = default)
     {
@@ -30,19 +64,24 @@ public sealed class CMSRouteService : ICMSRouteService
 
         var activeRoutes = await _registry.GetActiveRoutesAsync(ct);
 
-        foreach (var route in activeRoutes.OrderBy(r => r.Order))
+        // Best culture first, each fallback after it: a request for fr-ca finds the fr-ca row, else the default one.
+        foreach (var culture in ReadCultures())
         {
-            if (route.IsReserved)
-                continue;
-
-            var match = TryMatchPattern(route.Pattern, path);
-            if (match != null)
+            foreach (var route in activeRoutes.Where(r => string.Equals(r.Culture, culture, StringComparison.Ordinal))
+                                              .OrderBy(r => r.Order))
             {
-                return new CMSRouteMatchResult
+                if (route.IsReserved)
+                    continue;
+
+                var match = TryMatchPattern(route.Pattern, path);
+                if (match != null)
                 {
-                    Route = route,
-                    RouteValues = match
-                };
+                    return new CMSRouteMatchResult
+                    {
+                        Route = route,
+                        RouteValues = match
+                    };
+                }
             }
         }
 
@@ -81,8 +120,9 @@ public sealed class CMSRouteService : ICMSRouteService
     {
         pattern = RoutePatternRules.Normalize(pattern);
 
+        var culture = WriteCulture();
         var query = _context.Set<CMSRouteDTO>()
-            .Where(r => r.Pattern == pattern);
+            .Where(r => r.Pattern == pattern && r.Culture == culture);
 
         if (excludeNodeId.HasValue)
             query = query.Where(r => r.OwningContentNodeId == null || r.OwningContentNodeId != excludeNodeId.Value);
@@ -98,6 +138,7 @@ public sealed class CMSRouteService : ICMSRouteService
         if (route == null) throw new ArgumentNullException(nameof(route));
 
         route.Pattern = RoutePatternRules.Normalize(route.Pattern);
+        route.Culture = SiteCultures.Normalize(route.Culture) ?? SiteCultures.DefaultCulture;
 
         if (RoutePatternRules.Validate(route.Pattern) is { } patternError)
             return (false, patternError, null);
@@ -105,15 +146,21 @@ public sealed class CMSRouteService : ICMSRouteService
         if (_adminReservations.GetConflict(route.Pattern) is { } reservedError)
             return (false, reservedError, null);
 
+        // A pattern whose first segment is an enabled culture would be read as that culture's URL prefix
+        // (the transformer strips it), so it can never be served as a page path.
+        if (EnabledCulturePrefix(route.Pattern) is { } culturePrefix)
+            return (false, $"The route pattern '{route.Pattern}' starts with '{culturePrefix}', which is an enabled culture; rename the first segment.", null);
+
         var pattern = route.Pattern;
         var owner = route.OwningContentNodeId;
         var routeId = route.Id;
+        var culture = route.Culture;
 
         // A row that holds this pattern under a *different* owner is a collision: never steal it.
-        // The pattern index is global (every site), so the check looks past the site filter.
+        // The pattern index is unique per culture, so the check looks past the site filter but not the culture.
         var conflictQuery = _context.Set<CMSRouteDTO>()
             .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
-            .Where(r => r.Pattern == pattern && r.Id != routeId);
+            .Where(r => r.Pattern == pattern && r.Culture == culture && r.Id != routeId);
         conflictQuery = owner.HasValue
             ? conflictQuery.Where(r => r.OwningContentNodeId == null || r.OwningContentNodeId != owner.Value)
             : conflictQuery.Where(r => r.OwningContentNodeId != null);
@@ -128,7 +175,8 @@ public sealed class CMSRouteService : ICMSRouteService
             return (false, "This route belongs to another content item.", null);
 
         // Replace only this route's own row(s): same (owner, pattern) identity, plus the row being
-        // edited by id (covers a pattern rename, where the old pattern no longer matches).
+        // edited by id (covers a pattern rename, where the old pattern no longer matches). Another
+        // culture's rows for the same route item are a different URL and stay untouched.
         var existing = new List<CMSRouteDTO>();
 
         if (routeId != Guid.Empty)
@@ -142,20 +190,20 @@ public sealed class CMSRouteService : ICMSRouteService
         if (route.RouteNodeId.HasValue)
         {
             existing.AddRange(await _context.Set<CMSRouteDTO>()
-                .Where(r => r.RouteNodeId == route.RouteNodeId.Value)
+                .Where(r => r.RouteNodeId == route.RouteNodeId.Value && r.Culture == culture)
                 .ToListAsync(ct));
         }
 
         if (owner.HasValue)
         {
             existing.AddRange(await _context.Set<CMSRouteDTO>()
-                .Where(r => r.Pattern == pattern && r.OwningContentNodeId == owner.Value)
+                .Where(r => r.Pattern == pattern && r.OwningContentNodeId == owner.Value && r.Culture == culture)
                 .ToListAsync(ct));
         }
         else
         {
             existing.AddRange(await _context.Set<CMSRouteDTO>()
-                .Where(r => r.Pattern == pattern && r.OwningContentNodeId == null)
+                .Where(r => r.Pattern == pattern && r.OwningContentNodeId == null && r.Culture == culture)
                 .ToListAsync(ct));
         }
 
@@ -219,8 +267,39 @@ public sealed class CMSRouteService : ICMSRouteService
             r => r.OwningContentNodeId != null && owningContentNodeIds.Contains(r.OwningContentNodeId.Value), ct);
     }
 
+    public async Task<int> DeleteByOwningContentsInCultureAsync(
+        IReadOnlyCollection<Guid> owningContentNodeIds, string culture, CancellationToken ct = default)
+    {
+        if (owningContentNodeIds.Count == 0) return 0;
+
+        culture = SiteCultures.Normalize(culture) ?? SiteCultures.DefaultCulture;
+        return await DeleteWhereAsync(
+            r => r.Culture == culture && r.OwningContentNodeId != null && owningContentNodeIds.Contains(r.OwningContentNodeId.Value), ct);
+    }
+
     public async Task<bool> DeleteByOwningContentAsync(Guid owningContentNodeId, CancellationToken ct = default)
         => await DeleteWhereAsync(r => r.OwningContentNodeId == owningContentNodeId, ct) > 0;
+
+    public async Task<bool> DeleteByOwningContentInCultureAsync(Guid owningContentNodeId, string culture, CancellationToken ct = default)
+    {
+        culture = SiteCultures.Normalize(culture) ?? SiteCultures.DefaultCulture;
+        return await DeleteWhereAsync(r => r.OwningContentNodeId == owningContentNodeId && r.Culture == culture, ct) > 0;
+    }
+
+    /// <summary>The first pattern segment when it is an enabled non-default culture, else null.</summary>
+    private string? EnabledCulturePrefix(string pattern)
+    {
+        if (_siteRegistry == null)
+            return null;
+
+        var segment = pattern.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        if (string.IsNullOrEmpty(segment))
+            return null;
+
+        return _siteRegistry.Cultures.Any(c => !c.IsDefault && string.Equals(c.Culture, segment, StringComparison.OrdinalIgnoreCase))
+            ? segment
+            : null;
+    }
 
     /// <summary>Deletes the rows matching <paramref name="predicate"/> and invalidates the registry; returns how many.</summary>
     private async Task<int> DeleteWhereAsync(Expression<Func<CMSRouteDTO, bool>> predicate, CancellationToken ct)

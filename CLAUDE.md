@@ -165,6 +165,38 @@
 - MCP `list_sites` (read-only); the Dashboard's Site heading shows the current site's name.
 - See [docs/architecture/19-sites.md](docs/architecture/19-sites.md).
 
+## Content Variants (free core)
+
+- **Mechanism only in core; segments/personalization are a paid module.** A variant is `(Culture, Segment)`, both
+  already columns on `ContentVersion` (`""` = the site's default culture / default segment, so existing data needs no
+  migration). Every variant has its own versions, drafts, publish state and page history.
+- **Site cultures** (`SiteCultures`: `Culture`, `IsDefault`, `Order`): enabled languages from the seed `site` block
+  `"cultures"`, synced at boot. The default culture maps to the `""` variant and its URLs are bare; each other culture
+  is a URL **prefix** (`/fr-ca/about`). `ISiteRegistry`/`ISiteContext.Cultures` memoize them (an empty list too, so a
+  default-only site has no per-request query); MCP `list_sites` reports them. Enabling a culture whose tag is already a
+  route's first segment is refused with a warning.
+- **Read fallback** is one ordered chain (`ContentVariantChain`): requested culture → enabled parents (`fr-ca` → `fr`)
+  → default, always ending default, so a missing translation never 404s. `IContentReadContext.Variants` carries it;
+  a single-entry chain keeps the old exact SQL.
+- **Writes** are stamped by the ambient `IContentVariantScope` (default unless an admin switcher/MCP/seeder opens one);
+  a request can also pin it on `HttpContext.Items` (`ContentVariantScope.ItemKey`, the `?culture=` preview).
+- **Invariant fields** (`[Invariant]` + `InvariantFieldMap`, Data) are owned by the default variant: a non-default
+  read overlays them from the default version in the same mode; a non-default save keeps them. Containments (except
+  `Zone` placement/`IsActive`, which vary) are invariant, as are registered `InvariantRelation`s (e.g. a page's
+  `config.PageLayoutNodeId`). Reference/Owned relations (`config.*`, `RouteIds`) vary.
+- **Routes are per culture** (`CMSRoutes.Culture`, unique `(Culture, Pattern)`): publishing a variant projects its
+  culture's rows; an untranslated route item gets no row (the transformer falls back). A rebuild/unpublish deletes only
+  the write culture's rows (a default-culture rebuild never removes a translation's URL; only a hard delete removes
+  every culture's rows). A default rename also re-projects a translated descendant whose parent had no row in its
+  culture, and re-derives the affected cultures' widget rows (never creating a translation). `CMSRouteTransformer` strips an
+  enabled non-default prefix and matches the chain; a reserved path behind the prefix is a 404. `ICmsLinkBuilder`
+  builds public links with the culture prefix; `PageHeadBuilder` emits `hreflang` alternates + `x-default`. The
+  `/wadmin/cmsroutes` list shows each row's culture, and editing a manual row keeps it in its own culture.
+- **Caching varies by the chain key** (output cache `variant` and the data cache key), and a publish in any variant
+  bumps the generation. The `?culture=` preview pins the write variant for the request.
+- Phases 1–5 are implemented; phases 6–9 (view localization, admin culture switcher/MCP/seeding extras, TestHost
+  example, full docs) remain. See [docs/plans/content-variants.md](docs/plans/content-variants.md).
+
 ## Content Versioning (Node/Version model)
 
 - Content identity and version are **split**. A logical item is one `ContentNode`
@@ -318,8 +350,10 @@
   otherwise it also re-derives the live widgets inside a container it put live (a restored Layout). The rows
   of every published item the page does not show (removed items, and widgets under a removed container;
   `IContentZoneService.GetLiveTreeItemsForPageAsync` → `Removed`) are swept in one
-  `ICMSRouteService.DeleteByOwningContentsAsync` call, and `UnpublishPageAsync` sweeps the whole tree's
-  widget rows the same way. A zone failure after the page went live returns
+  `ICMSRouteService.DeleteByOwningContentsInCultureAsync` call (the write culture only), and `UnpublishPageAsync`
+  sweeps the whole tree's widget rows the same way. A default publish that moved the page URL also re-derives the
+  widget rows of every language whose page URL fell back to the default one (only widgets already present there). A
+  zone failure after the page went live returns
   `"Page published; some zone changes failed: …"` and those items stay pending (a re-derive failure on an
   unchanged live widget is reported separately, "some live widgets' routes could not be updated"). "Pending changes" (Pages list
   "Live · Changes pending", editor status, Discard button) compares **content**:

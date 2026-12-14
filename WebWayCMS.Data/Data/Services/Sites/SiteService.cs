@@ -25,6 +25,7 @@ public sealed class SiteService : ISiteService
         var sites = await _context.Set<SiteDTO>()
             .AsNoTracking()
             .Include(s => s.Hostnames)
+            .Include(s => s.Cultures)
             .OrderByDescending(s => s.IsDefault)
             .ThenBy(s => s.Name)
             .ToListAsync(ct);
@@ -36,6 +37,7 @@ public sealed class SiteService : ISiteService
         var site = await _context.Set<SiteDTO>()
             .AsNoTracking()
             .Include(s => s.Hostnames)
+            .Include(s => s.Cultures)
             .FirstOrDefaultAsync(s => s.Id == siteId, ct);
         return site == null ? null : ToInfo(site);
     }
@@ -53,13 +55,146 @@ public sealed class SiteService : ISiteService
                    ?? await CreateDefaultSiteAsync(declaration, ct);
 
         if (declaration != null && site.Id == declaration.Id)
+        {
             await SyncAsync(site, declaration, ct);
+            await SyncCulturesAsync(site, declaration.Cultures, ct);
+        }
         else if (declaration != null)
             _logger.Warning("Content seed '{Source}' declares site {DeclaredSiteId}, but the database's default site is {SiteId}; a site's id never changes, so the declaration is ignored.",
                 declaration.Source, declaration.Id, site.Id);
 
         _registry.SetDefaultSite(site.Id);
+        _registry.SetCultures(await LoadCulturesAsync(site.Id, ct));
         return site.Id;
+    }
+
+    private async Task<IReadOnlyList<SiteCultureInfo>> LoadCulturesAsync(Guid siteId, CancellationToken ct)
+        => (await _context.Set<SiteCultureDTO>()
+                .AsNoTracking()
+                .Where(c => c.SiteId == siteId)
+                .OrderByDescending(c => c.IsDefault)
+                .ThenBy(c => c.Order)
+                .ThenBy(c => c.Culture)
+                .ToListAsync(ct))
+            .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order))
+            .ToList();
+
+    /// <summary>
+    /// Applies a declaration's cultures. Empty means "not declared" (the existing cultures are left alone). The
+    /// default culture's variant is <c>""</c> (no URL prefix); every other culture is a URL prefix. Enabling a new
+    /// culture whose tag is the first segment of an existing route is refused with a warning, so it can never shadow
+    /// a live URL. A declared culture the database already has is kept even if it is not declared.
+    /// </summary>
+    private async Task SyncCulturesAsync(SiteDTO site, IReadOnlyList<SiteCultureDefinition> declared, CancellationToken ct)
+    {
+        if (declared.Count == 0)
+            return;
+
+        var normalized = new List<(string Culture, bool IsDefault)>();
+        foreach (var entry in declared)
+        {
+            if (SiteCultures.Normalize(entry.Culture) is not { } culture)
+            {
+                _logger.Warning("Content seed declares an invalid culture '{Culture}' for site {SiteId}; it is ignored.", entry.Culture, site.Id);
+                continue;
+            }
+
+            if (normalized.Exists(n => n.Culture == culture))
+                continue;
+            normalized.Add((culture, entry.IsDefault));
+        }
+
+        if (normalized.Count == 0)
+            return;
+
+        var existing = await _context.Set<SiteCultureDTO>().Where(c => c.SiteId == site.Id).ToListAsync(ct);
+        var existingByCulture = existing.ToDictionary(c => c.Culture, StringComparer.Ordinal);
+        var firstSegments = await RouteFirstSegmentsAsync(site.Id, ct);
+
+        var requestedDefault = normalized.FirstOrDefault(n => n.IsDefault).Culture ?? normalized[0].Culture;
+        var enabled = new List<string>();
+        foreach (var (culture, _) in normalized)
+        {
+            if (existingByCulture.ContainsKey(culture) || culture == requestedDefault)
+            {
+                enabled.Add(culture);
+                continue;
+            }
+
+            if (firstSegments.Contains(culture))
+            {
+                _logger.Warning("Culture '{Culture}' declared for site {SiteId} is already the first segment of a route; it is not enabled.", culture, site.Id);
+                continue;
+            }
+
+            enabled.Add(culture);
+        }
+
+        if (enabled.Count == 0)
+            return;
+
+        var defaultCulture = enabled.Contains(requestedDefault) ? requestedDefault : enabled[0];
+        var changed = false;
+
+        // The filtered unique index allows one default per site. EF may order the new default's update before the
+        // old default's, which would collide on UX_SiteCultures_Default, so clear the old default in its own save
+        // first (the same save-ordering fix as the other filtered unique indexes).
+        var previousDefault = existing.FirstOrDefault(r => r.IsDefault && r.Culture != defaultCulture);
+        if (previousDefault != null)
+        {
+            previousDefault.IsDefault = false;
+            await _context.SaveChangesAsync(ct);
+            changed = true;
+        }
+
+        for (var index = 0; index < enabled.Count; index++)
+        {
+            var culture = enabled[index];
+            if (!existingByCulture.TryGetValue(culture, out var row))
+            {
+                row = new SiteCultureDTO { Id = Guid.NewGuid(), SiteId = site.Id, Culture = culture };
+                _context.Set<SiteCultureDTO>().Add(row);
+                existing.Add(row);
+                changed = true;
+            }
+
+            var isDefault = culture == defaultCulture;
+            if (row.Order != index || row.IsDefault != isDefault)
+            {
+                row.Order = index;
+                row.IsDefault = isDefault;
+                changed = true;
+            }
+        }
+
+        // A culture that is no longer declared keeps working, but it can no longer be the default when the seed
+        // declares another one.
+        foreach (var row in existing.Where(r => !enabled.Contains(r.Culture) && r.IsDefault && r.Culture != defaultCulture))
+        {
+            row.IsDefault = false;
+            changed = true;
+        }
+
+        if (changed)
+            await _context.SaveChangesAsync(ct);
+    }
+
+    /// <summary>The distinct first segments of the site's route patterns (lowercase), for the culture collision check.</summary>
+    private async Task<HashSet<string>> RouteFirstSegmentsAsync(Guid siteId, CancellationToken ct)
+    {
+        // The site filter may not resolve yet (the registry is primed after this), so filter by id past it.
+        var patterns = await _context.Set<CMSRouteDTO>()
+            .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+            .AsNoTracking()
+            .Where(r => r.SiteId == siteId)
+            .Select(r => r.Pattern)
+            .ToListAsync(ct);
+
+        return patterns
+            .Select(p => p.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())
+            .Where(segment => !string.IsNullOrEmpty(segment))
+            .Select(segment => segment!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     public async Task<bool> SetDefaultPageLayoutAsync(Guid siteId, Guid? pageLayoutNodeId, CancellationToken ct = default)
@@ -195,5 +330,8 @@ public sealed class SiteService : ISiteService
     private static SiteInfo ToInfo(SiteDTO site)
         => new(site.Id, site.Name, site.IsDefault,
                site.Hostnames.OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal).Select(h => h.Hostname).ToList(),
-               site.DefaultPageLayoutNodeId);
+               site.DefaultPageLayoutNodeId,
+               site.Cultures.OrderByDescending(c => c.IsDefault).ThenBy(c => c.Order).ThenBy(c => c.Culture, StringComparer.Ordinal)
+                   .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order))
+                   .ToList());
 }

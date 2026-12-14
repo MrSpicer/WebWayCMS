@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Security;
 
@@ -13,6 +14,7 @@ public sealed class CMSRouteModel : ICMSRouteModel, IAdminCrudHandler
     private readonly ICMSRouteService _routeService;
     private readonly IMapper _mapper;
     private readonly IContentRelations? _relations;
+    private readonly IContentVariantScope _variantScope;
 
     public string ContentType => "cmsroutes";
     public string DisplayName => "CMS Route";
@@ -23,11 +25,12 @@ public sealed class CMSRouteModel : ICMSRouteModel, IAdminCrudHandler
     public string IndexViewPath => "~/Views/AdminCMSRoute/CMSRoutes.cshtml";
     public string UpsertViewPath => "~/Views/AdminCMSRoute/CMSRouteUpsert.cshtml";
 
-    public CMSRouteModel(ICMSRouteService routeService, IMapper mapper, IContentRelations? relations = null)
+    public CMSRouteModel(ICMSRouteService routeService, IMapper mapper, IContentRelations? relations = null, IContentVariantScope? variantScope = null)
     {
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         _relations = relations;
+        _variantScope = variantScope ?? new ContentVariantScope();
     }
 
     public async Task<CMSRouteIndexViewModel> GetRouteIndexAsync(CancellationToken ct = default)
@@ -49,6 +52,7 @@ public sealed class CMSRouteModel : ICMSRouteModel, IAdminCrudHandler
                 OwningContentType = r.OwningContentType,
                 OwningContentNodeId = r.OwningContentNodeId,
                 RouteNodeId = r.RouteNodeId,
+                Culture = r.Culture,
                 OwnerTitle = r.OwningContentNodeId.HasValue && nodes.TryGetValue(r.OwningContentNodeId.Value, out var node)
                     ? node.Title
                     : null,
@@ -71,12 +75,20 @@ public sealed class CMSRouteModel : ICMSRouteModel, IAdminCrudHandler
     public async Task<(bool Success, string? ErrorMessage)> SaveRouteUpsertAsync(CMSRouteUpsertViewModel model, CancellationToken ct = default)
     {
         if (model == null) throw new ArgumentNullException(nameof(model));
+
+        CMSRouteDTO? current = null;
         if (model.Id.HasValue && model.Id != Guid.Empty)
         {
-            var current = await _routeService.GetByIdAsync(model.Id.Value, ct);
+            current = await _routeService.GetByIdAsync(model.Id.Value, ct);
             if (current?.RouteNodeId != null)
                 return (false, "Edit this route from its page.");
         }
+
+        // Check and save in the row's own culture: an edit must not move a translation to the default culture
+        // (which would serve its pattern at the bare URL and hide the prefixed one).
+        using var cultureScope = current != null
+            ? _variantScope.Use(new ContentVariant(current.Culture, string.Empty))
+            : null;
 
         var excludeRouteId = model.Id.HasValue && model.Id != Guid.Empty ? model.Id : null;
         var available = await _routeService.IsPatternAvailableAsync(model.Pattern, excludeRouteId: excludeRouteId, ct: ct);
@@ -84,6 +96,8 @@ public sealed class CMSRouteModel : ICMSRouteModel, IAdminCrudHandler
             return (false, "This route pattern is already in use.");
 
         var dto = _mapper.Map<CMSRouteDTO>(model);
+        if (current != null)
+            dto.Culture = current.Culture;
         var result = await _routeService.UpsertAsync(dto, ct);
         return result.Success
             ? (true, null)

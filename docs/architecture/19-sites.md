@@ -27,6 +27,7 @@ these pieces.
 |---|---|
 | `Sites` table (`SiteDTO`) | `Id`, `Name`, `IsDefault` (at most one; filtered unique index `UX_Sites_Default`), `CreatedUtc`, `DefaultPageLayoutNodeId` (nullable FK → `ContentNodes`, Restrict: the page layout of pages that pick none; set only by the seed). Not versioned and not a content node, since nodes point at sites. |
 | `SiteHostnames` table (`SiteHostnameDTO`) | `SiteId`, `Hostname` (lowercase, **unique across all sites**), `IsPrimary`. Stored only; nothing reads it for routing yet. |
+| `SiteCultures` table (`SiteCultureDTO`) | `SiteId`, `Culture` (lowercase BCP 47, unique per site), `IsDefault` (one per site), `Order`. The site's enabled languages. The default culture maps to the `""` variant and its URLs are bare; every other enabled culture is a URL prefix (`/fr-ca/about`). Site configuration, not content. |
 | `ContentNodes.SiteId`, `CMSRoutes.SiteId` | Required, FK → `Sites` (Restrict). |
 | `ISiteContext` | The current scope's site. `DefaultSiteContext` (registered with `TryAdd`) always answers the default site. |
 | `Site` query filter | Scopes every read of nodes, versions, content rows and routes to the current site. |
@@ -48,10 +49,17 @@ anything writes a node or a route (the registration syncs, code routes and conte
 - **Two hosts boot a fresh database at once:** the default-site index lets only one insert succeed. The
   loser clears its change tracker and reads the winner's site.
 
-The step then primes `ISiteRegistry` with the id. `SiteRegistry` is a singleton that memoizes the
-default site's id once one exists; until it is primed it loads the id on first use, in its own scope,
-with a synchronous query (the value is read while EF evaluates the filter's parameters). Sites change
-only at boot today, so nothing invalidates the memo.
+The step then primes `ISiteRegistry` with the id and the site's enabled cultures. `SiteRegistry` is a
+singleton that memoizes the default site's id and cultures; it memoizes an **empty** culture list too, so a
+default-only site never queries `SiteCultures` per request (the boot step primes the real list). Until it is
+primed it loads them on first use, in its own scope, with a synchronous query (the id is read while EF
+evaluates the filter's parameters). Sites change only at boot today, so nothing invalidates the memo.
+`ISiteContext` answers the same cultures (`DefaultSiteContext.Cultures`).
+
+A declaration's `cultures` list is synced on every boot (a declaration without one leaves the existing
+cultures alone): tags are trimmed and lowercased and invalid ones skipped; the culture marked `default`
+(else the first) maps to the `""` variant, and the rest become URL prefixes. Enabling a new culture whose
+tag is already the first segment of a route is refused with a warning, so it can never shadow a live URL.
 
 The seed's `site` block is read in both modes so that whichever host boots first creates the same site.
 The seed **sources** (`IContentSeedSourceProvider`s, `ContentSeedOptions`) are therefore registered in
@@ -117,7 +125,8 @@ background scope, which resolves the default site.
 
 ## 6. Surfaces
 
-- **MCP** `list_sites` (read-only): every site with `isDefault`, `isCurrent` and its host names.
+- **MCP** `list_sites` (read-only): every site with `isDefault`, `isCurrent`, its host names and its enabled
+  cultures (`{ culture, isDefault }`).
 - **Dashboard:** the Site section's heading names the current site (`DashboardSiteSummary.SiteName`).
 
 ## 7. Declaring the Site in a Seed File
@@ -128,6 +137,10 @@ background scope, which resolves the default site.
     "id": "517e0000-0000-4000-8000-000000000001",
     "name": "Example",
     "hostnames": ["www.example.com", "example.com"],
+    "cultures": [
+      { "culture": "en-us", "default": true },
+      { "culture": "fr-ca" }
+    ],
     "defaultPageLayout": "@seed:c5ed0000-0000-4000-8000-000000000101"
   },
   "items": [ ... ]
@@ -137,7 +150,9 @@ background scope, which resolves the default site.
 `id` is required (a block without one is ignored with a warning). `name` is optional (blank keeps the
 existing name, or `"Default site"` for a new site). `hostnames` are trimmed and lowercased, and the first
 is primary. An invalid host name (a scheme, path or whitespace) or one another site holds is skipped with
-a warning. `defaultPageLayout` is applied by the content seeder after its items (it resolves `@seed:` through the
+a warning. `cultures` is optional (absent keeps the existing enabled cultures); `culture` tags are
+normalized lowercase, `default` marks the one culture whose variant is `""`, and a culture that is already
+a route's first segment is skipped with a warning. `defaultPageLayout` is applied by the content seeder after its items (it resolves `@seed:` through the
 ledger) and synced on every boot, so the seed owns it; `ISiteService.SetDefaultPageLayoutAsync` writes it, and a change
 counts as a public change (cache bump). A page layout that is a site's default can't be deleted. The block is not part
 of any item's hash, so adding it re-applies nothing.

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Linking;
 using WebWayCMS.Models.CMSRoute;
 
 namespace WebWayCMS.ViewComponents;
@@ -18,10 +19,12 @@ namespace WebWayCMS.ViewComponents;
 public class RouteNavigationViewComponent : WidgetViewComponent
 {
     private readonly ICMSRouteRegistry _routeRegistry;
+    private readonly ICmsLinkBuilder? _links;
 
-    public RouteNavigationViewComponent(ICMSRouteRegistry routeRegistry)
+    public RouteNavigationViewComponent(ICMSRouteRegistry routeRegistry, ICmsLinkBuilder? links = null)
     {
         _routeRegistry = routeRegistry ?? throw new ArgumentNullException(nameof(routeRegistry));
+        _links = links;
     }
 
     public async Task<IViewComponentResult> InvokeAsync(RouteNavigationConfiguration? config = null)
@@ -37,8 +40,28 @@ public class RouteNavigationViewComponent : WidgetViewComponent
             ? routes.Where(r => AdminPathPrefix.Matches(r.Pattern))
             : routes.Where(r => !AdminPathPrefix.Matches(r.Pattern));
 
+        // A route item has one row per culture. Keep the best one in the request's culture chain (falling back to
+        // the default row) and give its link the culture prefix.
+        if (_links != null)
+        {
+            var rank = RankByCulture(_links.CultureOrder);
+            routes = routes
+                .GroupBy(r => r.RouteNodeId ?? r.Id)
+                .Select(g => g.OrderBy(r => rank.TryGetValue(r.Culture, out var i) ? i : int.MaxValue).First())
+                .Select(r => r with { Pattern = _links.Url(r.Pattern) })
+                .ToList();
+        }
+
         var items = BuildTree(routes);
         return ModeView(config, new RouteNavigationViewModel { Items = items });
+    }
+
+    private static Dictionary<string, int> RankByCulture(IReadOnlyList<string> order)
+    {
+        var rank = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < order.Count; i++)
+            rank.TryAdd(order[i], i);
+        return rank;
     }
 
     /// <summary>

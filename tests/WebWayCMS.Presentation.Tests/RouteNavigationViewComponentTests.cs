@@ -5,6 +5,7 @@ using NUnit.Framework;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Linking;
 using WebWayCMS.Models.CMSRoute;
 using WebWayCMS.ViewComponents;
 
@@ -274,5 +275,53 @@ public class RouteNavigationViewComponentTests
             Assert.That(vm.Items.Select(i => i.Path), Is.EqualTo(new[] { "/blog/news" }));
             Assert.That(vm.Items.Single().Title, Is.EqualTo("News"));
         });
+    }
+
+    private static ICmsLinkBuilder Links(string culture, params string[] order)
+    {
+        var links = Substitute.For<ICmsLinkBuilder>();
+        links.Culture.Returns(culture);
+        links.CultureOrder.Returns(order);
+        links.Url(Arg.Any<string>()).Returns(ci => "/" + culture + ci.Arg<string>());
+        return links;
+    }
+
+    private RouteNavigationViewComponent LinkedComponent(ICmsLinkBuilder links)
+    {
+        var component = new RouteNavigationViewComponent(_routeRegistry, links);
+        var widget = WidgetComponentHarness.Attach(component);
+        widget.Hit("RouteNavigation", WidgetRenderMode.View, "default", "view.Default");
+        return component;
+    }
+
+    [Test]
+    public void Invoke_WithALinkBuilder_KeepsTheBestCultureRowPerRouteItemAndPrefixesIt()
+    {
+        var routeItem = Guid.NewGuid();
+        Routes(
+            Route("/about", navigationName: "About") with { RouteNodeId = routeItem },
+            Route("/a-propos", navigationName: "À propos") with { RouteNodeId = routeItem, Culture = "fr" });
+        var component = LinkedComponent(Links("fr", "fr", string.Empty));
+
+        var vm = (RouteNavigationViewModel)ViewComponentHarness.Model(component.InvokeAsync().GetAwaiter().GetResult())!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.Items, Has.Count.EqualTo(1));
+            Assert.That(vm.Items[0].Path, Is.EqualTo("/fr/a-propos"));
+            Assert.That(vm.Items[0].Title, Is.EqualTo("À propos"));
+        });
+    }
+
+    [Test]
+    public void Invoke_WithALinkBuilder_RowCultureOutsideTheChain_IsStillSelected()
+    {
+        var routeItem = Guid.NewGuid();
+        Routes(Route("/accueil") with { RouteNodeId = routeItem, Culture = "zz" });
+        var component = LinkedComponent(Links("fr", "fr", string.Empty));
+
+        var vm = (RouteNavigationViewModel)ViewComponentHarness.Model(component.InvokeAsync().GetAwaiter().GetResult())!;
+
+        Assert.That(vm.Items.Single().Path, Is.EqualTo("/fr/accueil"));
     }
 }

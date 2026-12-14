@@ -10,6 +10,8 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Pages;
 using WebWayCMS.Routing;
 
@@ -1268,5 +1270,171 @@ public class CMSRouteTransformerTests
         await LayoutAwareTransformer(layouts).TransformAsync(context, new RouteValueDictionary());
 
         Assert.That(context.Items.ContainsKey(PreviewConstants.LayoutPreviewItemKey), Is.False);
+    }
+
+    private CMSRouteTransformer CultureTransformer(params SiteCultureInfo[] cultures)
+    {
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns(cultures.ToList());
+        return new CMSRouteTransformer(_routeService, _registry, _pageStore, _pageHistory, AdminMode,
+            siteContext: site);
+    }
+
+    private static SiteCultureInfo[] EnAndFr()
+        => [new("en-us", true, 0), new("fr", false, 1)];
+
+    [Test]
+    public async Task TransformAsync_EnabledCulturePrefix_IsStrippedAndRemembered()
+    {
+        var context = CreateHttpContext("/fr/about");
+        var match = CreateMatchResult("CodeBased", "Home");
+        _routeService.MatchRouteAsync("/about", Arg.Any<CancellationToken>()).Returns(match);
+
+        var result = await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.Not.Null);
+            Assert.That(context.Items[CmsRequestCulture.ItemKey], Is.EqualTo("fr"));
+        });
+        await _routeService.Received(1).MatchRouteAsync("/about", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task TransformAsync_CultureRoot_IsStrippedToTheSiteRoot()
+    {
+        var context = CreateHttpContext("/fr");
+        _routeService.MatchRouteAsync("/", Arg.Any<CancellationToken>())
+            .Returns(CreateMatchResult("CodeBased", "Home", pattern: "/"));
+
+        await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        await _routeService.Received(1).MatchRouteAsync("/", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task TransformAsync_RootWithCultures_IsNotAStrippedPrefix()
+    {
+        var context = CreateHttpContext("/");
+        _routeService.MatchRouteAsync("/", Arg.Any<CancellationToken>())
+            .Returns(CreateMatchResult("CodeBased", "Home", pattern: "/"));
+
+        await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        await _routeService.Received(1).MatchRouteAsync("/", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task TransformAsync_DefaultCulturePrefix_IsNotStripped()
+    {
+        var context = CreateHttpContext("/en-us/about");
+        _routeService.MatchRouteAsync("/en-us/about", Arg.Any<CancellationToken>())
+            .Returns(CreateMatchResult("CodeBased", "Home", pattern: "/en-us/about"));
+
+        await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        await _routeService.Received(1).MatchRouteAsync("/en-us/about", Arg.Any<CancellationToken>());
+        Assert.That(context.Items.ContainsKey(CmsRequestCulture.ItemKey), Is.False);
+    }
+
+    [Test]
+    public async Task TransformAsync_UnknownCulturePrefix_IsNotStripped()
+    {
+        var context = CreateHttpContext("/de/about");
+        _routeService.MatchRouteAsync("/de/about", Arg.Any<CancellationToken>())
+            .Returns(CreateMatchResult("CodeBased", "Home", pattern: "/de/about"));
+
+        await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        await _routeService.Received(1).MatchRouteAsync("/de/about", Arg.Any<CancellationToken>());
+    }
+
+    [TestCase("/fr/wadmin")]
+    [TestCase("/fr/wadmin/users")]
+    [TestCase("/fr/_preview/123e4567-e89b-12d3-a456-426614174000")]
+    [TestCase("/fr/identity/account/login")]
+    [TestCase("/fr/api/contentzones")]
+    [TestCase("/fr/mcp")]
+    [TestCase("/fr/mcp/tools")]
+    public async Task TransformAsync_ReservedPathBehindACulturePrefix_Is404(string path)
+    {
+        var context = CreateHttpContext(path);
+
+        var result = await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.That(result, Is.Null);
+        await _routeService.DidNotReceive().MatchRouteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task TransformAsync_SimilarButNotSegmentBoundaryBehindACulturePrefix_IsStripped()
+    {
+        var context = CreateHttpContext("/fr/wadminx");
+        var match = CreateMatchResult("CodeBased", "Home", pattern: "/wadminx");
+        _routeService.MatchRouteAsync("/wadminx", Arg.Any<CancellationToken>()).Returns(match);
+
+        var result = await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.That(result, Is.Not.Null);
+        await _routeService.Received(1).MatchRouteAsync("/wadminx", Arg.Any<CancellationToken>());
+    }
+
+    private HttpContext PreviewContext(string path, string query)
+    {
+        var context = CreatePreviewHttpContext(path, "Admin");
+        if (query.Length > 0)
+            context.Request.QueryString = new QueryString(query);
+        return context;
+    }
+
+    private void StubPreviewPage(Guid nodeId)
+    {
+        _pageStore.GetCurrentDraftAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(new PageDTO { ControllerName = "MyPage", ConfigurationJson = "{}" });
+        _registry.GetByName("MyPage").Returns(new PageControllerInfo { Name = "MyPage" });
+    }
+
+    [Test]
+    public async Task TransformAsync_Preview_EnabledCultureQuery_IsRememberedAndPinsTheWriteVariant()
+    {
+        var nodeId = Guid.NewGuid();
+        StubPreviewPage(nodeId);
+        var context = PreviewContext($"/_preview/{nodeId}", "?culture=fr");
+
+        await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Items[CmsRequestCulture.ItemKey], Is.EqualTo("fr"));
+            Assert.That(context.Items[ContentVariantScope.ItemKey], Is.EqualTo(new ContentVariant("fr", string.Empty)));
+        });
+    }
+
+    [Test]
+    public async Task TransformAsync_Preview_UnknownCultureQuery_IsIgnored()
+    {
+        var nodeId = Guid.NewGuid();
+        StubPreviewPage(nodeId);
+        var context = PreviewContext($"/_preview/{nodeId}", "?culture=de");
+
+        await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Items.ContainsKey(CmsRequestCulture.ItemKey), Is.False);
+            Assert.That(context.Items.ContainsKey(ContentVariantScope.ItemKey), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task TransformAsync_Preview_NoCultureQuery_IsIgnored()
+    {
+        var nodeId = Guid.NewGuid();
+        StubPreviewPage(nodeId);
+        var context = PreviewContext($"/_preview/{nodeId}", "");
+
+        await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.That(context.Items.ContainsKey(CmsRequestCulture.ItemKey), Is.False);
     }
 }

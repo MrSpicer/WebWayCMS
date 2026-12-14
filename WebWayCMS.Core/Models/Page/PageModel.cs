@@ -8,6 +8,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Data.Slugs;
 using WebWayCMS.Forms;
@@ -36,15 +37,21 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     private readonly ICmsTransaction _transaction;
     private readonly ICMSRouteRegistry _routeRegistry;
     private readonly IContentVariantScope _variantScope;
+    private readonly IContentReadContext? _readContext;
+    private readonly ISiteRegistry? _siteRegistry;
 
     protected override IContentStore<PageDTO> Store => _store;
 
     /// <summary>The variant being published/unpublished (the ambient write scope).</summary>
     private ContentVariant Variant => _variantScope.Current;
 
+    /// <summary>The variant being published/unpublished; its culture is the <c>CMSRoutes.Culture</c> of its rows.</summary>
+    private string VariantCulture => Variant.Culture;
+
     /// <summary>
-    /// Route items and <c>CMSRoutes</c> rows are shared by every variant until per-culture routing (Phase 4): only
-    /// the default variant owns them, so a non-default page publish/unpublish must leave them alone.
+    /// The default variant owns the generated "legacy" route (a page with no route items) and its widget routes'
+    /// fallback. A non-default variant projects only the route items it has translated: one it does not translate has
+    /// no row in its culture, so the transformer falls back to the default culture's URL and content.
     /// </summary>
     private bool OwnsRoutes => Variant == ContentVariant.Default;
 
@@ -79,10 +86,14 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         ICmsTransaction transaction,
         ICMSRouteRegistry routeRegistry,
         AdminCrudServices services,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        IContentReadContext? readContext = null,
+        ISiteRegistry? siteRegistry = null)
         : base(services)
     {
         _variantScope = variantScope ?? new ContentVariantScope();
+        _readContext = readContext;
+        _siteRegistry = siteRegistry;
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
@@ -107,7 +118,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     public async Task<PageIndexViewModel> GetPageIndexAsync(CancellationToken ct = default)
     {
         var pages = await _store.GetAllCurrentDraftsAsync(ct);
-        var activeRoutes = await _routeService.GetAllRoutesAsync(ct);
+        var activeRoutes = OrderRoutesForRead(await _routeService.GetAllRoutesAsync(ct));
         var publishedNodeIds = await _store.GetPublishedNodeIdsAsync(ct) ?? [];
 
         // A published page whose drafts (its own fields or its zones) differ from what is live has pending
@@ -125,7 +136,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     {
         var roots = await _store.FindCurrentDraftsWithoutRelationPageAsync(ParentRelation, skip, take, ct);
         var pages = await WithSubtreesAsync(roots.Items, ct);
-        var activeRoutes = await _routeService.GetAllRoutesAsync(ct);
+        var activeRoutes = OrderRoutesForRead(await _routeService.GetAllRoutesAsync(ct));
         var publishedNodeIds = await _store.GetPublishedNodeIdsAsync(ct) ?? [];
         var pendingPages = await _pageHistory.GetPagesWithUnpublishedChangesAsync(
             pages.Select(p => p.Version.Node.Id), ct) ?? [];
@@ -248,13 +259,13 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
         using var _ = ChangeSetScope.Begin(ChangeSetKind.Publish, nodeId, null);
 
-        if (!OwnsRoutes)
+        if (!OwnsRoutes && draft.Version.EffectiveRelations().All(r => r.Name != RouteRelation))
         {
-            // A non-default variant has no route items of its own yet and would otherwise fail publishing, then
-            // retry forever. Publish the page and its zones; the shared routes stay the default variant's.
+            // A non-default variant with no route items of its own gets no row in its culture: its URL and content
+            // fall back to the default culture's. Publish the page and its zones only.
             var published = await _store.PublishAsync(nodeId, ct);
             if (!published.Success) return (false, published.ErrorMessage, 0);
-            var variantZones = await PublishZoneDraftsAsync(nodeId, [], ct);
+            var variantZones = await PublishZoneDraftsAsync(nodeId, [], new Dictionary<string, HashSet<Guid>>(), ct);
             await _pageHistory.CaptureAsync(nodeId, ct);
             return variantZones.Success ? (true, null, 0) : (false, variantZones.ErrorMessage, 0);
         }
@@ -282,6 +293,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         // together or not at all: a failure anywhere rolls the whole publish back.
         string? error = null;
         var descendants = 0;
+        IReadOnlyDictionary<string, HashSet<Guid>> fallbackChanges = new Dictionary<string, HashSet<Guid>>();
         bool committed;
         try
         {
@@ -310,6 +322,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
                         return false;
                     }
                     descendants = moved.Count;
+                    fallbackChanges = moved.FallbackCultureChanges;
                 }
                 return true;
             }, ct);
@@ -324,7 +337,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         if (!committed)
             return (false, error, 0);
 
-        var zones = await PublishZoneDraftsAsync(nodeId, previousRoutes, ct);
+        var zones = await PublishZoneDraftsAsync(nodeId, previousRoutes, fallbackChanges, ct);
         await _pageHistory.CaptureAsync(nodeId, ct);
         return zones.Success
             ? (true, descendants > 0 ? $"{descendants} child URL(s) updated." : null, descendants)
@@ -368,7 +381,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
                 : (false, legacyError + " The previous route could not be restored: " + string.Join(" ", legacyRestores), 0);
         }
 
-        var legacyZones = await PublishZoneDraftsAsync(nodeId, previousRoutes, ct);
+        var legacyZones = await PublishZoneDraftsAsync(nodeId, previousRoutes, new Dictionary<string, HashSet<Guid>>(), ct);
         await _pageHistory.CaptureAsync(nodeId, ct);
         return legacyZones.Success
             ? (true, null, 0)
@@ -383,8 +396,11 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     private async Task<(bool Success, string? ErrorMessage, bool DerivedPatternChanged)> ProjectRoutesAsync(
         Guid ownerNodeId, PageDTO page, IReadOnlyList<Guid> routeIds, IReadOnlyList<CMSRouteDTO> previous, CancellationToken ct)
     {
+        // Only this culture's rows are this publish's to replace: another culture's row for the same route item is a
+        // different URL and stays.
+        var culture = VariantCulture;
         var previousByRoute = previous
-            .Where(r => r.RouteNodeId.HasValue)
+            .Where(r => r.Culture == culture && r.RouteNodeId.HasValue)
             .GroupBy(r => r.RouteNodeId!.Value)
             .ToDictionary(g => g.Key, g => g.First());
         var projected = new HashSet<Guid>();
@@ -397,6 +413,11 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
             var route = await _routeStore.GetCurrentDraftAsync(routeId, ct);
             if (route == null)
             {
+                // A translation that leaves a route item untranslated publishes no row in its culture; the
+                // default culture's row keeps serving the URL with fallback content.
+                if (!OwnsRoutes)
+                    continue;
+
                 var label = previousByRoute.TryGetValue(routeId, out var gone) ? gone.Pattern : routeId.ToString();
                 return (false, $"Route '{label}' no longer exists; edit the page's routes and publish again.", false);
             }
@@ -407,7 +428,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
             var pattern = route.Mode == RouteMode.Explicit
                 ? RoutePatternRules.Normalize(route.Pattern)
-                : await DeriveRoutePatternForPublishAsync(page.Version.Slug, ownerNodeId, ParentOf(page), ct);
+                : await DeriveRoutePatternForPublishAsync(page.Version.Slug, ownerNodeId, ParentOf(page), ct, culture);
 
             if (route.Mode == RouteMode.Derived
                 && previousByRoute.TryGetValue(routeId, out var old)
@@ -415,7 +436,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
                 derivedChanged = true;
 
             var row = RouteRow(pattern, ownerNodeId, "Page", routeId, page.ControllerName,
-                route.Order, route.NavigationName, route.Mode);
+                route.Order, route.NavigationName, route.Mode, culture);
             var upserted = await _routeService.UpsertAsync(row, ct);
             if (!upserted.Success)
                 return (false, upserted.ErrorMessage, derivedChanged);
@@ -423,10 +444,13 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
             projected.Add(routeId);
         }
 
-        foreach (var stale in previous.Where(r => !r.RouteNodeId.HasValue || !projected.Contains(r.RouteNodeId.Value)))
+        foreach (var stale in previous.Where(r => r.Culture == culture
+                                                 && (!r.RouteNodeId.HasValue || !projected.Contains(r.RouteNodeId.Value))))
         {
             await _routeService.DeleteAsync(stale.Id, ct);
-            if (stale.RouteNodeId.HasValue && !projected.Contains(stale.RouteNodeId.Value))
+            // The route item node is shared by every culture: only the default variant's publish may dispose of one
+            // the page no longer relates to. A translation just drops its culture's row.
+            if (OwnsRoutes && stale.RouteNodeId.HasValue && !projected.Contains(stale.RouteNodeId.Value))
                 await _routeStore.DeleteAsync(stale.RouteNodeId.Value, softDelete: false, ct);
         }
 
@@ -441,9 +465,10 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
     private static CMSRouteDTO RouteRow(
         string pattern, Guid ownerNodeId, string ownerType, Guid? routeNodeId,
-        string controllerName, int order, string? navigationName, RouteMode mode) => new()
+        string controllerName, int order, string? navigationName, RouteMode mode, string culture) => new()
     {
         Pattern = pattern,
+        Culture = culture,
         NavigationName = navigationName is { Length: > CMSRouteDTO.NavigationNameMaxLength }
             ? navigationName[..CMSRouteDTO.NavigationNameMaxLength]
             : navigationName,
@@ -469,74 +494,173 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     /// live child's unpublished slug change stays a draft. Explicit routes are left untouched. Stops at the
     /// first failure (the caller rolls the publish back); otherwise returns how many descendants moved.
     /// </summary>
-    private async Task<(bool Success, string? ErrorMessage, int Count)> ReprojectDescendantsAsync(Guid ownerNodeId, CancellationToken ct)
+    /// <remarks>
+    /// A default-culture publish also rebuilds the descendant and widget rows of every other enabled culture whose
+    /// URL fell back to the default one (an untranslated parent): the child's own row keeps its translated slug, but
+    /// its prefix follows the renamed default parent. The fallback culture's rows are returned so the caller can
+    /// re-register their widget routes too.
+    /// </remarks>
+    private async Task<(bool Success, string? ErrorMessage, int Count, IReadOnlyDictionary<string, HashSet<Guid>> FallbackCultureChanges)>
+        ReprojectDescendantsAsync(Guid ownerNodeId, CancellationToken ct)
     {
+        var culture = VariantCulture;
         var pages = await _store.GetAllCurrentDraftsAsync(ct);
         var children = pages
             .Where(p => ParentOf(p).HasValue)
             .GroupBy(p => ParentOf(p)!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
 
-        var count = 0;
+        // Breadth-first, so a parent's row is refreshed before its children derive from it.
+        var ordered = new List<PageDTO>();
         var queue = new Queue<Guid>();
         queue.Enqueue(ownerNodeId);
         while (queue.Count > 0)
         {
-            var parent = queue.Dequeue();
-            if (!children.TryGetValue(parent, out var direct))
+            if (!children.TryGetValue(queue.Dequeue(), out var direct))
                 continue;
 
             foreach (var child in direct)
             {
-                var childId = child.Version.Node.Id;
-                queue.Enqueue(childId);
-
-                var live = Published(await _store.GetAllVersionsAsync(childId, ct));
-                if (live == null)
-                    continue;
-
-                var routeIds = live.Version.EffectiveRelations()
-                    .Where(r => r.Name == RouteRelation)
-                    .OrderBy(r => r.Ordinal)
-                    .Select(r => r.TargetNodeId)
-                    .ToList();
-                if (routeIds.Count == 0)
-                    continue;
-
-                var previous = await _routeService.GetByOwningContentAsync(childId, ct);
-                var previousByRoute = previous.Where(r => r.RouteNodeId.HasValue)
-                    .ToDictionary(r => r.RouteNodeId!.Value, r => r.Pattern);
-                var changed = false;
-
-                foreach (var routeId in routeIds)
-                {
-                    var route = Published(await _routeStore.GetAllVersionsAsync(routeId, ct));
-                    if (route == null || route.Mode != RouteMode.Derived)
-                        continue;
-
-                    var pattern = await DeriveRoutePatternForPublishAsync(
-                        live.Version.Slug, childId, ParentOf(live), ct);
-                    if (previousByRoute.TryGetValue(routeId, out var old)
-                        && !string.Equals(old, pattern, StringComparison.OrdinalIgnoreCase))
-                        changed = true;
-
-                    var row = RouteRow(pattern, childId, "Page", routeId, live.ControllerName,
-                        route.Order, route.NavigationName, RouteMode.Derived);
-                    var upserted = await _routeService.UpsertAsync(row, ct);
-                    if (!upserted.Success)
-                        return (false, $"The publish was rolled back: the child URL '{pattern}' could not be moved. {upserted.ErrorMessage}".TrimEnd(), count);
-                }
-
-                if (changed)
-                    count++;
+                ordered.Add(child);
+                queue.Enqueue(child.Version.Node.Id);
             }
         }
-        return (true, null, count);
+
+        // Rows per page, read once: the fallback analysis needs to know which culture rows exist.
+        var rows = new Dictionary<Guid, List<CMSRouteDTO>>();
+        foreach (var id in ordered.Select(p => p.Version.Node.Id).Prepend(ownerNodeId))
+            rows[id] = await _routeService.GetByOwningContentAsync(id, ct);
+
+        var count = 0;
+        var changedInDefault = new HashSet<Guid>();
+        foreach (var child in ordered)
+        {
+            var childId = child.Version.Node.Id;
+            var moved = await ReprojectPageAsync(childId, culture, rows[childId], ct);
+            if (!moved.Success)
+                return (false, moved.ErrorMessage, count, new Dictionary<string, HashSet<Guid>>());
+
+            if (moved.Touched)
+                changedInDefault.Add(childId);
+            if (moved.Changed)
+                count++;
+        }
+
+        var fallbackChanges = new Dictionary<string, HashSet<Guid>>(StringComparer.Ordinal);
+        if (OwnsRoutes && _siteRegistry != null)
+        {
+            foreach (var other in _siteRegistry.Cultures
+                         .Where(c => !c.IsDefault && c.Culture.Length > 0)
+                         .Select(c => c.Culture)
+                         .Distinct(StringComparer.Ordinal))
+            {
+                var changed = FallbackCultureChanges(ordered, ownerNodeId, other, rows, changedInDefault);
+                if (changed.Count == 0)
+                    continue;
+
+                foreach (var child in ordered.Where(p => changed.Contains(p.Version.Node.Id)))
+                {
+                    // Only a translated row is rewritten; a child with no row in this culture falls back to its
+                    // (already reprojected) default row and needs no write.
+                    if (rows[child.Version.Node.Id].All(r => r.Culture != other))
+                        continue;
+
+                    var moved = await ReprojectPageAsync(child.Version.Node.Id, other, rows[child.Version.Node.Id], ct);
+                    if (!moved.Success)
+                        return (false, moved.ErrorMessage, count, new Dictionary<string, HashSet<Guid>>());
+                }
+
+                fallbackChanges[other] = changed;
+            }
+        }
+
+        return (true, null, count, fallbackChanges);
     }
 
-    /// <summary>The published version among <paramref name="versions"/>, or null when none is live.</summary>
-    private static T? Published<T>(List<T>? versions) where T : class, IVersionedContent
-        => versions?.FirstOrDefault(v => v.Version.State == ContentVersionState.Published);
+    /// <summary>
+    /// The descendants whose effective URL in <paramref name="culture"/> changed with the default rename: a translated
+    /// row whose parent moved, or (no row) a page whose default row moved.
+    /// </summary>
+    private static HashSet<Guid> FallbackCultureChanges(
+        IReadOnlyList<PageDTO> ordered, Guid ownerNodeId, string culture,
+        IReadOnlyDictionary<Guid, List<CMSRouteDTO>> rows, HashSet<Guid> changedInDefault)
+    {
+        var changed = new HashSet<Guid>();
+        if (rows[ownerNodeId].All(r => r.Culture != culture))
+            changed.Add(ownerNodeId);
+
+        foreach (var child in ordered)
+        {
+            var childId = child.Version.Node.Id;
+            var hasRow = rows[childId].Any(r => r.Culture == culture);
+            // Every ordered page is a child (it was reached through the parent relation).
+            var parentMoved = changed.Contains(ParentOf(child)!.Value);
+            if (hasRow ? parentMoved : changedInDefault.Contains(childId))
+                changed.Add(childId);
+        }
+
+        return changed;
+    }
+
+    /// <summary>
+    /// Re-projects one page's Derived rows in <paramref name="culture"/>. <paramref name="Changed"/> means an existing
+    /// row's pattern moved; <paramref name="Touched"/> also counts a row that did not exist before.
+    /// </summary>
+    private async Task<(bool Success, string? ErrorMessage, bool Changed, bool Touched)> ReprojectPageAsync(
+        Guid childId, string culture, IReadOnlyList<CMSRouteDTO> previous, CancellationToken ct)
+    {
+        var variant = new ContentVariant(culture, string.Empty);
+        var live = PublishedInVariant(await _store.GetAllVersionsAsync(childId, ct), variant);
+        if (live == null)
+            return (true, null, false, false);
+
+        var routeIds = live.Version.EffectiveRelations()
+            .Where(r => r.Name == RouteRelation)
+            .OrderBy(r => r.Ordinal)
+            .Select(r => r.TargetNodeId)
+            .Distinct()
+            .ToList();
+        if (routeIds.Count == 0)
+            return (true, null, false, false);
+
+        var previousByRoute = previous
+            .Where(r => r.Culture == culture && r.RouteNodeId.HasValue)
+            .ToDictionary(r => r.RouteNodeId!.Value, r => r.Pattern);
+        var changed = false;
+        var touched = false;
+
+        foreach (var routeId in routeIds)
+        {
+            var route = PublishedInVariant(await _routeStore.GetAllVersionsAsync(routeId, ct), variant);
+            if (route == null || route.Mode != RouteMode.Derived)
+                continue;
+
+            var pattern = await DeriveRoutePatternForPublishAsync(
+                live.Version.Slug, childId, ParentOf(live), ct, culture);
+
+            if (!previousByRoute.TryGetValue(routeId, out var old))
+                touched = true;
+            else if (!string.Equals(old, pattern, StringComparison.OrdinalIgnoreCase))
+            {
+                changed = true;
+                touched = true;
+            }
+
+            var row = RouteRow(pattern, childId, "Page", routeId, live.ControllerName,
+                route.Order, route.NavigationName, RouteMode.Derived, culture);
+            var upserted = await _routeService.UpsertAsync(row, ct);
+            if (!upserted.Success)
+                return (false, $"The publish was rolled back: the child URL '{pattern}' could not be moved. {upserted.ErrorMessage}".TrimEnd(), false, false);
+        }
+
+        return (true, null, changed, touched);
+    }
+
+    /// <summary>The version published in <paramref name="variant"/> (including the default fallback for a chain read).</summary>
+    private static T? PublishedInVariant<T>(List<T>? versions, ContentVariant variant) where T : class, IVersionedContent
+        => versions?.FirstOrDefault(v => v.Version.State == ContentVersionState.Published
+                                      && v.Version.Culture == variant.Culture
+                                      && v.Version.Segment == variant.Segment);
 
     /// <summary>
     /// Publishes the page's pending zone-item drafts (nested zones included) and registers the widget routes
@@ -548,24 +672,24 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     /// the old page URL after a slug rename — and otherwise the live widgets inside a container this
     /// publish put live (they show again with no version of their own);</item>
     /// <item>the rows of every published item the page does not show (removed widgets, and widgets under a
-    /// removed container) are swept, in one query that finds nothing once they are gone.</item>
+    /// removed container) are swept, in one query that finds nothing once they are gone;</item>
+    /// <item>for a default-culture publish that moved the page URL, the widget routes of languages whose page URL
+    /// falls back to the default one are re-derived too (only those already present, never creating a translation).</item>
     /// </list>
     /// A publish that leaves the URL alone therefore touches only what it published.
     /// </summary>
     private async Task<(bool Success, string? ErrorMessage)> PublishZoneDraftsAsync(
-        Guid pageNodeId, IReadOnlyList<CMSRouteDTO> routesBeforePublish, CancellationToken ct)
+        Guid pageNodeId, IReadOnlyList<CMSRouteDTO> routesBeforePublish,
+        IReadOnlyDictionary<string, HashSet<Guid>> fallbackCultureChanges, CancellationToken ct)
     {
         var zones = await _contentZoneService.PublishPageZonesAsync(pageNodeId, ct);
-        if (!OwnsRoutes)
-            return zones.Errors.Count == 0
-                ? (true, null)
-                : (false, "Page published; some zone changes failed: " + string.Join(" ", zones.Errors));
 
         var errors = await RegisterPublishedZoneRoutesAsync(pageNodeId, zones, ct);
 
         var tree = await _contentZoneService.GetLiveTreeItemsForPageAsync(pageNodeId, ct);
         var published = zones.Published.Select(i => i.Version.Node.Id).ToHashSet();
-        var urlChanged = WidgetPrefixChanged(routesBeforePublish, await _routeService.GetByOwningContentAsync(pageNodeId, ct));
+        var urlChanged = WidgetPrefixChanged(
+            routesBeforePublish, await _routeService.GetByOwningContentAsync(pageNodeId, ct), VariantCulture);
 
         // Widgets inside a container this publish put (back) live — e.g. a removed Layout restored — show
         // again without a version of their own, so they are re-registered too.
@@ -586,7 +710,32 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
                 moveErrors.Add(routes.ErrorMessage ?? $"Failed to register routes for widget '{item.ComponentName}'.");
         }
 
-        await _routeService.DeleteByOwningContentsAsync(tree.Removed.Select(i => i.Version.Node.Id).ToList(), ct);
+        var removed = tree.Removed.Select(i => i.Version.Node.Id).ToList();
+        // Only this culture's rows: a default-culture publish must not delete another language's widget URLs.
+        await _routeService.DeleteByOwningContentsInCultureAsync(removed, VariantCulture, ct);
+
+        // A default publish that moved the page URL also moves the widget URLs of every language whose page URL
+        // falls back to the default one. Only widgets that already have a row in that culture are re-derived, so an
+        // untranslated widget never gains a URL from a default publish.
+        foreach (var (culture, changedPages) in fallbackCultureChanges)
+        {
+            using var _ = _variantScope.Use(new ContentVariant(culture, string.Empty));
+            foreach (var changedPageId in changedPages)
+            {
+                var cultureTree = await _contentZoneService.GetLiveTreeItemsForPageAsync(changedPageId, ct);
+                foreach (var item in cultureTree.Live)
+                {
+                    var rows = await _routeService.GetByOwningContentAsync(item.Version.Node.Id, ct);
+                    if (rows.All(r => r.Culture != culture))
+                        continue;
+
+                    var routes = await _routeRegistration.TryRegisterWidgetRoutesAsync(
+                        item.ComponentName, item.Version.Node.Id, changedPageId, item.IsActive, item.MetadataJson, ct);
+                    if (!routes.Success)
+                        moveErrors.Add(routes.ErrorMessage ?? $"Failed to register routes for widget '{item.ComponentName}'.");
+                }
+            }
+        }
 
         var problems = new List<string>();
         if (errors.Count > 0)
@@ -603,10 +752,10 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     /// owner's first row) changed its pattern or defaults across a publish — including appearing, when the
     /// page was not live before.
     /// </summary>
-    private static bool WidgetPrefixChanged(IReadOnlyList<CMSRouteDTO> before, IReadOnlyList<CMSRouteDTO> after)
+    private static bool WidgetPrefixChanged(IReadOnlyList<CMSRouteDTO> before, IReadOnlyList<CMSRouteDTO> after, string culture)
     {
-        var old = before.FirstOrDefault();
-        var now = after.FirstOrDefault();
+        var old = before.FirstOrDefault(r => r.Culture == culture);
+        var now = after.FirstOrDefault(r => r.Culture == culture);
         return !string.Equals(old?.Pattern, now?.Pattern, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(old?.DefaultsJson, now?.DefaultsJson, StringComparison.Ordinal);
     }
@@ -622,12 +771,6 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         using var _ = ChangeSetScope.Begin(ChangeSetKind.Publish, pageNodeId, null);
 
         var zones = await _contentZoneService.PublishPageZoneItemsAsync(pageNodeId, itemNodeIds, ct);
-        if (!OwnsRoutes)
-        {
-            await _pageHistory.CaptureAsync(pageNodeId, ct);
-            return zones;
-        }
-
         var errors = await RegisterPublishedZoneRoutesAsync(pageNodeId, zones, ct);
         await _pageHistory.CaptureAsync(pageNodeId, ct);
         return zones with { Errors = errors };
@@ -661,18 +804,15 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         var result = await _store.UnpublishAsync(nodeId, ct);
         if (!result.Success) return (false, result.ErrorMessage);
 
-        // The shared routes are the default variant's: a non-default variant going offline must not take the
-        // whole page (every variant) down with it.
-        if (!OwnsRoutes) return (true, null);
-
-        // The route items stay as drafts; only their projection goes away. The zone items' widget
-        // route rows go with it: their patterns are prefixed from the page's URL, so keeping them
-        // would leave routes to a page that is no longer live. A republish re-registers the tree's
-        // live items (PublishZoneDraftsAsync), so the sweep is reversible.
+        // The route items stay as drafts; only this culture's projection goes away, so a translation going offline
+        // never takes the whole page (every variant) down with it. The zone items' widget route rows go with it:
+        // their patterns are prefixed from the page's URL. A republish re-registers the tree's live items
+        // (PublishZoneDraftsAsync), so the sweep is reversible.
         await _routeRegistration.UnregisterContentRoutesAsync(nodeId, ct);
         var tree = await _contentZoneService.GetLiveTreeItemsForPageAsync(nodeId, ct);
-        await _routeService.DeleteByOwningContentsAsync(
-            tree.Live.Concat(tree.Removed).Select(i => i.Version.Node.Id).ToList(), ct);
+        var owning = tree.Live.Concat(tree.Removed).Select(i => i.Version.Node.Id).ToList();
+        // Only this culture's rows: unpublishing one language leaves the others live.
+        await _routeService.DeleteByOwningContentsInCultureAsync(owning, VariantCulture, ct);
         return (true, null);
     }
 
@@ -871,6 +1011,8 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         var pages = await _store.GetAllCurrentDraftsAsync(ct);
         var routeMap = (await _routeService.GetAllRoutesAsync(ct))
             .Where(r => r.OwningContentType == "Page" && r.OwningContentNodeId.HasValue)
+            // The admin lists the default culture's path, never a translation's.
+            .OrderBy(r => r.Culture.Length == 0 ? 0 : 1)
             .GroupBy(r => r.OwningContentNodeId!.Value)
             .ToDictionary(g => g.Key, g => g.First());
         var paths = BuildPageRouteMap(pages, routeMap);
@@ -948,6 +1090,25 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         vm.ExpectedVersionNumber = loaded.Value.CurrentVersionNumber;
         await PopulateParentageAsync(vm, loaded.Value.Historical, ct);
         return vm;
+    }
+
+    /// <summary>
+    /// Orders route rows by the read chain's cultures, so the tree's "first row per page" is that page's row in the
+    /// best requested culture (falling back to the default culture's). The admin reads the default chain, so its
+    /// paths are unchanged.
+    /// </summary>
+    private List<CMSRouteDTO> OrderRoutesForRead(List<CMSRouteDTO> routes)
+    {
+        if (_readContext == null)
+            return routes;
+
+        var rank = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < _readContext.Variants.Entries.Count; i++)
+            rank.TryAdd(_readContext.Variants.Entries[i].Culture, i);
+
+        return routes
+            .OrderBy(r => rank.TryGetValue(r.Culture, out var index) ? index : int.MaxValue)
+            .ToList();
     }
 
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
@@ -1140,14 +1301,15 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     private static bool HasPendingChanges(Guid nodeId, HashSet<Guid> publishedNodeIds, HashSet<Guid> pendingPages)
         => publishedNodeIds.Contains(nodeId) && pendingPages.Contains(nodeId);
 
-    private async Task<string> DeriveRoutePatternForPublishAsync(string slug, Guid nodeId, Guid? parentNodeId, CancellationToken ct)
+    private async Task<string> DeriveRoutePatternForPublishAsync(
+        string slug, Guid nodeId, Guid? parentNodeId, CancellationToken ct, string culture = "")
     {
-        var prefix = await GetParentRoutePrefixAsync(parentNodeId, ct);
+        var prefix = await GetParentRoutePrefixAsync(parentNodeId, ct, culture);
 
         if (prefix == null)
         {
             var existingRoutes = await _routeService.GetByOwningContentAsync(nodeId, ct);
-            var existing = PrefixRoute(existingRoutes);
+            var existing = PrefixRouteForCulture(existingRoutes, culture);
             if (existing != null)
             {
                 var lastSlash = existing.Pattern.LastIndexOf('/');
@@ -1193,18 +1355,28 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
              && SlugNormalizer.Normalize(System.Net.WebUtility.UrlDecode(p.Version.Slug)) == normalizedSlug))
             return false;
 
-        var prefix = await GetParentRoutePrefixAsync(parentNodeId, ct);
+        var prefix = await GetParentRoutePrefixAsync(parentNodeId, ct, VariantCulture);
         var routePattern = DeriveRoutePatternFromSlug(slug, prefix);
         return await _routeService.IsPatternAvailableAsync(routePattern, excludeNodeId, null, ct);
     }
 
-    private async Task<string?> GetParentRoutePrefixAsync(Guid? parentNodeId, CancellationToken ct)
+    private async Task<string?> GetParentRoutePrefixAsync(Guid? parentNodeId, CancellationToken ct, string culture = "")
     {
         if (!parentNodeId.HasValue)
             return null;
 
         var routes = await _routeService.GetByOwningContentAsync(parentNodeId.Value, ct);
-        return PrefixRoute(routes)?.Pattern;
+        return PrefixRouteForCulture(routes, culture)?.Pattern;
+    }
+
+    /// <summary>
+    /// The row a page's URL derives from in <paramref name="culture"/>; when the page has no row in it (an untranslated
+    /// parent) the default culture's row derives the same structure, so a child's translation nests correctly.
+    /// </summary>
+    private static CMSRouteDTO? PrefixRouteForCulture(IEnumerable<CMSRouteDTO> routes, string culture)
+    {
+        var inCulture = routes.Where(r => r.Culture == culture).ToList();
+        return PrefixRoute(inCulture.Count > 0 ? inCulture : routes.Where(r => r.Culture.Length == 0));
     }
 
     /// <summary>
@@ -1225,7 +1397,10 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     private async Task<Guid?> ResolveParentNodeIdAsync(string pattern, CancellationToken ct)
     {
         var routes = await _routeService.GetAllRoutesAsync(ct) ?? [];
-        var direct = routes.FirstOrDefault(r => r.Pattern == pattern && r.OwningContentNodeId.HasValue);
+        // The admin creates child pages in the default culture: match its rows, never a translation's.
+        var direct = routes
+            .OrderBy(r => r.Culture.Length == 0 ? 0 : 1)
+            .FirstOrDefault(r => r.Pattern == pattern && r.OwningContentNodeId.HasValue);
         if (direct != null)
             return direct.OwningContentNodeId;
 
@@ -1234,6 +1409,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         var pages = await _store.GetAllCurrentDraftsAsync(ct) ?? [];
         var routeMap = routes
             .Where(r => r.OwningContentType == "Page" && r.OwningContentNodeId.HasValue)
+            .OrderBy(r => r.Culture.Length == 0 ? 0 : 1)
             .GroupBy(r => r.OwningContentNodeId!.Value)
             .ToDictionary(g => g.Key, g => g.First());
         var pageRouteMap = BuildPageRouteMap(pages, routeMap);
@@ -1250,6 +1426,6 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
         vm.ParentNodeId = parentNodeId.Value;
         var parentRoutes = await _routeService.GetByOwningContentAsync(parentNodeId.Value, ct);
-        vm.ParentRoutePrefix = parentRoutes.FirstOrDefault()?.Pattern;
+        vm.ParentRoutePrefix = PrefixRouteForCulture(parentRoutes, VariantCulture)?.Pattern;
     }
 }

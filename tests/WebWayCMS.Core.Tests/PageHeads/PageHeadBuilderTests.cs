@@ -7,7 +7,10 @@ using NUnit.Framework;
 using WebWayCMS.Controllers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Hosting;
+using WebWayCMS.Linking;
 using WebWayCMS.Models.Image;
 using WebWayCMS.Pages;
 using WebWayCMS.Routing;
@@ -317,5 +320,86 @@ public class PageHeadBuilderTests
             Assert.That(head.Robots, Is.EqualTo("noindex, nofollow"));
             Assert.That(head.CanonicalUrl, Is.Empty);
         });
+    }
+
+    private sealed class FixedReadContext(params ContentVariant[] entries) : IContentReadContext
+    {
+        private readonly ContentVariantChain _chain = new(entries);
+
+        public ContentReadMode Mode => ContentReadMode.Published;
+        public string Culture => _chain.Entries[0].Culture;
+        public string Segment => _chain.Entries[0].Segment;
+        public ContentVariantChain Variants => _chain;
+    }
+
+    private static PageHeadBuilder WithCultures(
+        IPublicUrlBuilder urls, IImageModel images, ICMSRouteService routes, params string[] requestedEntries)
+    {
+        var cultures = Substitute.For<ISiteContext>();
+        cultures.Cultures.Returns(new List<SiteCultureInfo>
+        {
+            new("en-us", true, 0),
+            new("fr", false, 1)
+        });
+        var readContext = requestedEntries.Length == 0
+            ? new FixedReadContext(ContentVariant.Default)
+            : new FixedReadContext(requestedEntries.Select(e => new ContentVariant(e, string.Empty)).ToArray());
+        return new PageHeadBuilder(urls, images, new CmsLinkBuilder(readContext, cultures), cultures, routes);
+    }
+
+    [Test]
+    public async Task BuildAsync_EnabledCultures_EmitsHreflangAlternatesAndXDefault()
+    {
+        var page = Page();
+        var pageId = Guid.NewGuid();
+        page.Version.Node = new ContentNode { Id = pageId };
+        var routes = Substitute.For<ICMSRouteService>();
+        routes.GetByOwningContentAsync(pageId, Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>
+        {
+            new() { Pattern = "/about", Culture = string.Empty },
+            new() { Pattern = "/a-propos", Culture = "fr" }
+        });
+        var builder = WithCultures(_urls, _images, routes);
+
+        var head = await builder.BuildAsync(Context(page, null), null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"en-us\""));
+            Assert.That(head.AlternatesHtml, Does.Contain("href=\"https://site.test/about\""));
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"fr\""));
+            Assert.That(head.AlternatesHtml, Does.Contain("href=\"https://site.test/fr/a-propos\""));
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"x-default\""));
+        });
+    }
+
+    [Test]
+    public async Task BuildAsync_PreviewWithCultures_EmitsNoAlternates()
+    {
+        var page = Page();
+        page.Version.Node = new ContentNode { Id = Guid.NewGuid() };
+        var routes = Substitute.For<ICMSRouteService>();
+        var builder = WithCultures(_urls, _images, routes);
+        var context = Context(page, null);
+        context.Items[PreviewConstants.DraftRequestItemKey] = true;
+
+        var head = await builder.BuildAsync(context, null);
+
+        Assert.That(head.AlternatesHtml, Is.Empty);
+    }
+
+    [Test]
+    public async Task BuildAsync_NoRoutes_EmitsNoAlternates()
+    {
+        var page = Page();
+        var pageId = Guid.NewGuid();
+        page.Version.Node = new ContentNode { Id = pageId };
+        var routes = Substitute.For<ICMSRouteService>();
+        routes.GetByOwningContentAsync(pageId, Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>());
+        var builder = WithCultures(_urls, _images, routes);
+
+        var head = await builder.BuildAsync(Context(page, null), null);
+
+        Assert.That(head.AlternatesHtml, Is.Empty);
     }
 }

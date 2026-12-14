@@ -5,6 +5,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Interfaces;
+using WebWayCMS.Linking;
 using WebWayCMS.Models.Article;
 using WebWayCMS.ViewComponents;
 using WebWayCMS.Widgets.Configuration;
@@ -41,11 +42,13 @@ public class ArticleViewComponent : WidgetViewComponent, IRoutableViewComponent
 
     private readonly IArticleModel _articleModel;
     private readonly ICMSRouteService _routeService;
+    private readonly ICmsLinkBuilder? _links;
 
-    public ArticleViewComponent(IArticleModel articleModel, ICMSRouteService routeService)
+    public ArticleViewComponent(IArticleModel articleModel, ICMSRouteService routeService, ICmsLinkBuilder? links = null)
     {
         _articleModel = articleModel ?? throw new ArgumentNullException(nameof(articleModel));
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
+        _links = links;
     }
 
     public async Task<IViewComponentResult> InvokeAsync(ArticleContentZoneConfiguration config)
@@ -124,13 +127,18 @@ public class ArticleViewComponent : WidgetViewComponent, IRoutableViewComponent
             return string.Empty;
 
         if (!route.Pattern.StartsWith(PreviewConstants.PathPrefix + "/", StringComparison.OrdinalIgnoreCase))
-            return LiteralPrefix(route.Pattern);
+            return Link(LiteralPrefix(route.Pattern));
 
         var pageRoutes = route.OwningContentNodeId is { } pageNodeId
             ? await _routeService.GetByOwningContentAsync(pageNodeId, ct)
             : [];
-        return pageRoutes.Count > 0 ? LiteralPrefix(pageRoutes[0].Pattern) : null;
+        var pageRow = _links == null
+            ? pageRoutes.FirstOrDefault()
+            : pageRoutes.FirstOrDefault(r => r.Culture == _links.Culture) ?? pageRoutes.FirstOrDefault(r => r.Culture.Length == 0);
+        return pageRow == null ? null : Link(LiteralPrefix(pageRow.Pattern));
     }
+
+    private string Link(string path) => _links?.Url(path) ?? path;
 
     private static string LiteralPrefix(string pattern)
     {

@@ -323,7 +323,8 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
             filterPageId = pageId;
             page = ContentPage<ContentZoneDTO>.From(await _service.GetAllByPageAsync(pageId, ct), skip, take);
             var routes = await _routeService.GetByOwningContentAsync(pageId, ct);
-            filterPageRoute = routes.FirstOrDefault()?.Pattern;
+            // The zones list shows the page's default-culture URL, never a translation's.
+            filterPageRoute = (routes.FirstOrDefault(r => r.Culture.Length == 0) ?? routes.FirstOrDefault())?.Pattern;
         }
         else if (Guid.TryParse(query["zoneId"], out var zoneId))
         {

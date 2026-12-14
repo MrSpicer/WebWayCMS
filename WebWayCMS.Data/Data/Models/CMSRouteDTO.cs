@@ -36,6 +36,15 @@ public record CMSRouteDTO
     /// </summary>
     public Guid SiteId { get; set; }
 
+    /// <summary>
+    /// The language this row belongs to (the route item's variant culture); <c>""</c> is the site's default culture.
+    /// The pattern is unique per culture, so one page can have a different URL in each language.
+    /// </summary>
+    public string Culture { get; set; } = string.Empty;
+
+    /// <summary>The longest stored culture tag.</summary>
+    public const int CultureMaxLength = 32;
+
     public string? OwningContentType { get; set; }
 
     /// <summary>

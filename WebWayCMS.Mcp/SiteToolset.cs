@@ -29,7 +29,9 @@ public sealed class SiteToolset
         var current = _siteContext.SiteId;
         var sites = await _sites.ListAsync(ct);
         return sites
-            .Select(s => new McpSiteInfo(s.Id, s.Name, s.IsDefault, s.Id == current, s.Hostnames, s.DefaultPageLayoutNodeId))
+            .Select(s => new McpSiteInfo(
+                s.Id, s.Name, s.IsDefault, s.Id == current, s.Hostnames, s.DefaultPageLayoutNodeId,
+                s.Cultures?.Select(c => new McpSiteCulture(c.Culture, c.IsDefault)).ToList()))
             .ToList();
     }
 }

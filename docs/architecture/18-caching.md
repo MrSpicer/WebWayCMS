@@ -126,10 +126,13 @@ base policies or endpoint metadata, never from DI. `CacheRequestAsync` sets `Ena
 `AllowCacheLookup` and `AllowCacheStorage` together — the middleware decides lookup and body capture
 right after it, so a store-time veto can only switch storage off, never on.
 
-**Cacheable:** anonymous `200` GET/HEAD on public paths — no `Authorization` header. The cache key
+**Cacheable:** anonymous `200` GET/HEAD on public paths — no `Authorization` header — while the variant
+resolver says `IsCacheable` (a per-visitor experiment assignment turns caching off). The cache key
 carries `VaryByValues["gen"] = <generation Key>`, so a bump on *any* host moves the key and old
-responses stop matching even before the tag eviction arrives; it also varies on the whole query
-string (`QueryKeys = "*"`, admin-adjacent pages pass `?role=` and friends) and is tagged `cms-public`.
+responses stop matching even before the tag eviction arrives; it also varies on the **variant chain key**
+(`VaryByValues["variant"]`, the same key the data cache uses — the culture is in the path, a module's
+segment is not), on the whole query string (`QueryKeys = "*"`, admin-adjacent pages pass `?role=` and
+friends) and is tagged `cms-public`.
 
 **Excluded paths** (segment-boundary match, so `/wadmin` excludes `/wadmin/users` but not
 `/wadmin-x`): `/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP endpoint, `/media` (immutable
@@ -162,9 +165,12 @@ two read engines:
   rollback never bumps) and must see them (a cached pre-transaction value would hide them from the
   writer, e.g. the global-zone create's in-transaction re-read).
 
-Key format: `{contentTypeKey}:{suffix}:{culture}:{segment}:{site}` for store reads,
-`zonesvc:{suffix}:{culture}:{segment}:{site}` for zone reads (the site is the current site, see
-[Area 19](19-sites.md)). `HybridContentReadCache` prefixes every key with the **current generation**
+Key format: `{contentTypeKey}:{suffix}:{variantChainKey}:{site}` for store reads,
+`zonesvc:{suffix}:{variantChainKey}:{site}` for zone reads (the site is the current site, see
+[Area 19](19-sites.md)). `variantChainKey` is the read chain's `Key` (`fr-ca:;:` for the fr-ca → default
+chain, `:` for the default-only fast path, keeping the old `{culture}:{segment}` shape). A publish in any
+variant bumps the generation (the detector treats a `Published` version as public wherever its culture is,
+and any `CMSRoutes` row change too). `HybridContentReadCache` prefixes every key with the **current generation**
 (`cms:{generation Key}:{key}`): a factory that races a publish lands under a dead key and is evicted by
 the tag anyway, so a render racing a publish can never be served under the new generation.
 

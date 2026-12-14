@@ -8,6 +8,8 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -67,6 +69,118 @@ public class CMSRouteServiceTests
             .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
         return new CMSRouteService(new ThrowingCmsDbContext(options), _registry);
+    }
+
+    private sealed class FixedReadContext(params ContentVariant[] entries) : IContentReadContext
+    {
+        private readonly ContentVariantChain _chain = new(entries);
+
+        public ContentReadMode Mode => ContentReadMode.Published;
+        public string Culture => _chain.Entries[0].Culture;
+        public string Segment => _chain.Entries[0].Segment;
+        public ContentVariantChain Variants => _chain;
+    }
+
+    [Test]
+    public async Task MatchRouteAsync_ReadChain_PrefersTheRequestedCulturesRow()
+    {
+        var requested = RouteRow("/accueil") with { Culture = "fr" };
+        var fallback = RouteRow("/about");
+        await SeedAsync(fallback, requested);
+        var service = new CMSRouteService(NewContext(), _registry,
+            readContext: new FixedReadContext(new ContentVariant("fr", string.Empty)));
+
+        var match = await service.MatchRouteAsync("/accueil");
+
+        Assert.That(match?.Route.Id, Is.EqualTo(requested.Id));
+    }
+
+    [Test]
+    public async Task MatchRouteAsync_ReadChain_FallsBackToTheDefaultCulturesRow()
+    {
+        var requested = RouteRow("/accueil") with { Culture = "fr" };
+        var fallback = RouteRow("/about");
+        await SeedAsync(fallback, requested);
+        var service = new CMSRouteService(NewContext(), _registry,
+            readContext: new FixedReadContext(new ContentVariant("fr", string.Empty)));
+
+        var match = await service.MatchRouteAsync("/about");
+
+        Assert.That(match?.Route.Id, Is.EqualTo(fallback.Id));
+    }
+
+    [Test]
+    public void ReadCultures_NoReadContext_IsTheDefaultCulture()
+    {
+        var method = typeof(CMSRouteService).GetMethod("ReadCultures",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var cultures = (IReadOnlyList<string>)method.Invoke(NewService(), null)!;
+
+        Assert.That(cultures, Is.EqualTo(new[] { string.Empty }));
+    }
+
+    [Test]
+    public void ReadCultures_Chain_DeduplicatesTheCultures()
+    {
+        var service = new CMSRouteService(NewContext(), _registry,
+            readContext: new FixedReadContext(new ContentVariant("fr", "seg"), new ContentVariant("fr", string.Empty)));
+        var method = typeof(CMSRouteService).GetMethod("ReadCultures",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+        var cultures = (IReadOnlyList<string>)method.Invoke(service, null)!;
+
+        Assert.That(cultures, Is.EqualTo(new[] { "fr", string.Empty }));
+    }
+
+    [Test]
+    public async Task IsPatternAvailableAsync_WritesInTheVariantScopesCulture()
+    {
+        await SeedAsync(RouteRow("/x") with { Culture = "fr" });
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var service = new CMSRouteService(NewContext(), _registry, variantScope: scope);
+
+        Assert.That(await service.IsPatternAvailableAsync("/x"), Is.False);
+    }
+
+    [Test]
+    public async Task UpsertAsync_PatternStartingWithAnEnabledCulture_IsRefused()
+    {
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.Cultures.Returns(new List<SiteCultureInfo> { new("fr", false, 0) });
+        var service = new CMSRouteService(NewContext(), _registry, siteRegistry: sites);
+
+        var result = await service.UpsertAsync(RouteRow("/fr/about"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.ErrorMessage, Does.Contain("enabled culture"));
+        });
+    }
+
+    [Test]
+    public async Task UpsertAsync_RootPattern_WithSiteCultures_IsAllowed()
+    {
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.Cultures.Returns(new List<SiteCultureInfo> { new("fr", false, 0) });
+        var service = new CMSRouteService(NewContext(), _registry, siteRegistry: sites);
+
+        var result = await service.UpsertAsync(RouteRow("/"));
+
+        Assert.That(result.Success, Is.True);
+    }
+
+    [Test]
+    public async Task UpsertAsync_PatternNotAnEnabledCulture_WithSiteCultures_IsAllowed()
+    {
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.Cultures.Returns(new List<SiteCultureInfo> { new("fr", false, 0) });
+        var service = new CMSRouteService(NewContext(), _registry, siteRegistry: sites);
+
+        var result = await service.UpsertAsync(RouteRow("/about"));
+
+        Assert.That(result.Success, Is.True);
     }
 
     [Test]

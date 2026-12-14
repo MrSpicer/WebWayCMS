@@ -9,6 +9,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Interfaces;
+using WebWayCMS.Linking;
 using WebWayCMS.Models.Article;
 using WebWayCMS.ViewComponents;
 using WebWayCMS.Widgets.Configuration;
@@ -370,6 +371,61 @@ public class ArticleViewComponentTests
         var baseUrl = await DetailBaseFor(() => MatchedRoute(pageId, "{}", pattern: $"/_preview/{pageId}"));
 
         Assert.That(baseUrl, Is.EqualTo("/news"));
+    }
+
+    private void RebuildWithLinks(ICmsLinkBuilder links)
+    {
+        _component = new ArticleViewComponent(_articleModel, _routeService, links);
+        _widget = WidgetComponentHarness.Attach(_component);
+        _widget.Hit("Article", WidgetRenderMode.View, "default", "view.default");
+        _widget.Hit("Article", WidgetRenderMode.List, "default", "list.default");
+        _widget.Hit("Article", WidgetRenderMode.Edit, "default", "edit.default");
+    }
+
+    private static ICmsLinkBuilder LinkBuilder(string culture)
+    {
+        var links = Substitute.For<ICmsLinkBuilder>();
+        links.Culture.Returns(culture);
+        links.Url(Arg.Any<string>()).Returns(ci => "/" + culture + ci.Arg<string>());
+        return links;
+    }
+
+    [Test]
+    public async Task List_DetailBaseUrl_WithALinkBuilder_IsPrefixed()
+    {
+        RebuildWithLinks(LinkBuilder("fr"));
+
+        Assert.That(await DetailBaseFor(() => MatchedRoute(Guid.NewGuid(), "{}", pattern: "/blog")), Is.EqualTo("/fr/blog"));
+    }
+
+    [Test]
+    public async Task List_DetailBaseUrl_InPreview_WithALinkBuilder_UsesTheCulturesPageRoute()
+    {
+        var pageId = Guid.NewGuid();
+        _routeService.GetByOwningContentAsync(pageId, Arg.Any<CancellationToken>())
+            .Returns(new List<CMSRouteDTO>
+            {
+                new() { Pattern = "/news", Culture = string.Empty },
+                new() { Pattern = "/nouvelles", Culture = "fr" }
+            });
+        RebuildWithLinks(LinkBuilder("fr"));
+
+        var baseUrl = await DetailBaseFor(() => MatchedRoute(pageId, "{}", pattern: $"/_preview/{pageId}"));
+
+        Assert.That(baseUrl, Is.EqualTo("/fr/nouvelles"));
+    }
+
+    [Test]
+    public async Task List_DetailBaseUrl_InPreview_WithALinkBuilder_FallsBackToTheDefaultRoute()
+    {
+        var pageId = Guid.NewGuid();
+        _routeService.GetByOwningContentAsync(pageId, Arg.Any<CancellationToken>())
+            .Returns(new List<CMSRouteDTO> { new() { Pattern = "/news", Culture = string.Empty } });
+        RebuildWithLinks(LinkBuilder("de"));
+
+        var baseUrl = await DetailBaseFor(() => MatchedRoute(pageId, "{}", pattern: $"/_preview/{pageId}"));
+
+        Assert.That(baseUrl, Is.EqualTo("/de/news"));
     }
 
     [Test]

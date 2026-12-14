@@ -74,6 +74,31 @@ public class PublicContentChangeDetectorTests
     }
 
     [Test]
+    public void IsPublicChange_PublishedVersionInANonDefaultVariant_True()
+    {
+        // A variant-only publish is a public change too: the culture's page is now served.
+        using var ctx = NewContext();
+        ctx.Add(new ContentVersion
+        {
+            Id = Guid.NewGuid(),
+            NodeId = Guid.NewGuid(),
+            Culture = "fr",
+            State = ContentVersionState.Published
+        });
+
+        Assert.That(Detect(ctx), Is.True);
+    }
+
+    [Test]
+    public void IsPublicChange_ProjectedRouteInANonDefaultCulture_True()
+    {
+        using var ctx = NewContext();
+        ctx.Add(new CMSRouteDTO { Id = Guid.NewGuid(), Pattern = "/a-propos", Culture = "fr" });
+
+        Assert.That(Detect(ctx), Is.True);
+    }
+
+    [Test]
     public void IsPublicChange_ModifiedVersionThatWasPublished_True()
     {
         using var ctx = NewContext();

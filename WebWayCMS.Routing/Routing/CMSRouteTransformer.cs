@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Routing;
 
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Pages;
 
@@ -21,6 +23,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     private readonly IContentStore<PageDTO> _pageStore;
     private readonly IPageHistoryService _pageHistory;
     private readonly IContentStore<PageLayoutDTO>? _layoutStore;
+    private readonly ISiteContext? _siteContext;
 
     private readonly CmsDeploymentOptions _deploymentOptions;
 
@@ -30,7 +33,8 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         IContentStore<PageDTO> pageStore,
         IPageHistoryService pageHistory,
         CmsDeploymentOptions deploymentOptions,
-        IContentStore<PageLayoutDTO>? layoutStore = null)
+        IContentStore<PageLayoutDTO>? layoutStore = null,
+        ISiteContext? siteContext = null)
     {
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -41,6 +45,8 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         _deploymentOptions = deploymentOptions ?? throw new ArgumentNullException(nameof(deploymentOptions));
         // Optional: without it no page layout previews (a host that registered no page layout store).
         _layoutStore = layoutStore;
+        // Optional: without it a request reads the default variant only (tests, a bare host).
+        _siteContext = siteContext;
     }
 
     public override async ValueTask<RouteValueDictionary> TransformAsync(
@@ -54,13 +60,29 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         if (path.Length > 1 && path.EndsWith('/'))
             path = path.TrimEnd('/');
 
+        // A non-default enabled culture's first segment is a URL prefix: strip it and remember the culture for the
+        // resolver. A reserved path behind the prefix (/fr-ca/wadmin, …) is a 404, never stripped into the site.
+        if (TryStripCulture(httpContext, path, out var culture, out var strippedPath))
+        {
+            if (IsReservedPath(strippedPath))
+                return null!;
+            httpContext.Items[CmsRequestCulture.ItemKey] = culture;
+            path = strippedPath;
+        }
+
         var previewNodeId = TryParsePreviewNodeId(path);
         if (previewNodeId.HasValue)
+        {
+            ApplyPreviewCulture(httpContext);
             return (await ResolvePreviewAsync(httpContext, previewNodeId.Value)) ?? null!;
+        }
 
         var historyPreview = TryParseHistoryPreview(path);
         if (historyPreview.HasValue)
+        {
+            ApplyPreviewCulture(httpContext);
             return (await ResolveHistoryPreviewAsync(httpContext, historyPreview.Value.PageNodeId, historyPreview.Value.EntryId)) ?? null!;
+        }
 
         var match = await _routeService.MatchRouteAsync(path);
         if (match == null)
@@ -148,6 +170,65 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         }
 
         return controllerInfo;
+    }
+
+    /// <summary>
+    /// When the path's first segment is an enabled non-default culture of the current site, strips it and returns the
+    /// culture and the remaining path; otherwise returns false and leaves the path alone.
+    /// </summary>
+    private bool TryStripCulture(HttpContext httpContext, string path, out string culture, out string strippedPath)
+    {
+        culture = string.Empty;
+        strippedPath = path;
+
+        if (_siteContext == null)
+            return false;
+
+        var segments = path.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0 || !IsEnabledNonDefaultCulture(segments[0]))
+            return false;
+
+        culture = segments[0];
+        strippedPath = segments.Length == 1 ? "/" : "/" + string.Join('/', segments.Skip(1));
+        return true;
+    }
+
+    /// <summary>
+    /// Cultures are enabled per site; only a non-default one is a URL prefix (the default's URLs are bare). Callers
+    /// hold a site context (they check for one first).
+    /// </summary>
+    private bool IsEnabledNonDefaultCulture(string segment)
+        => _siteContext!.Cultures.Any(c => !c.IsDefault && string.Equals(c.Culture, segment, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Paths the culture prefix must never hide: they belong to other pipelines (admin, API, media, health).</summary>
+    private static bool IsReservedPath(string path)
+        => OnSegment(path, "/wadmin")
+            || OnSegment(path, PreviewConstants.PathPrefix)
+            || OnSegment(path, "/Identity")
+            || OnSegment(path, "/api")
+            || OnSegment(path, "/mcp");
+
+    private static bool OnSegment(string path, string prefix)
+        => path.Equals(prefix, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A preview may name a non-default culture with <c>?culture=</c>. It reads that culture's chain and, so draft
+    /// lookups (which use the write variant) return the culture's draft, opens the write scope for the request.
+    /// </summary>
+    private void ApplyPreviewCulture(HttpContext httpContext)
+    {
+        if (_siteContext == null)
+            return;
+
+        var requested = SiteCultures.Normalize(httpContext.Request.Query["culture"].FirstOrDefault());
+        if (requested == null || !IsEnabledNonDefaultCulture(requested))
+            return;
+
+        httpContext.Items[CmsRequestCulture.ItemKey] = requested;
+        // Draft lookups use the write variant; pin them to the previewed culture for this whole request (the
+        // transformer's own async flow ends before the controller runs, so an ambient scope set here would not last).
+        httpContext.Items[ContentVariantScope.ItemKey] = new ContentVariant(requested, string.Empty);
     }
 
     private static Guid? TryParsePreviewNodeId(string path)

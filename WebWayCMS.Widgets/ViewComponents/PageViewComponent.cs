@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Attributes;
+using WebWayCMS.Linking;
 using WebWayCMS.Models.Page;
 using WebWayCMS.ViewComponents;
 using WebWayCMS.Widgets.Configuration;
@@ -19,10 +20,12 @@ namespace WebWayCMS.Widgets.ViewComponents;
 public class PageViewComponent : WidgetViewComponent
 {
     private readonly IPageModel _model;
+    private readonly ICmsLinkBuilder? _links;
 
-    public PageViewComponent(IPageModel model)
+    public PageViewComponent(IPageModel model, ICmsLinkBuilder? links = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
+        _links = links;
     }
 
     public async Task<IViewComponentResult> InvokeAsync(PageContentZoneConfiguration? config = null)
@@ -33,7 +36,7 @@ public class PageViewComponent : WidgetViewComponent
         return ModeView(config, new PageNavigationViewModel { Items = items });
     }
 
-    private static List<PageNavigationItem> MapNodes(List<PageTreeNode> nodes, PageContentZoneConfiguration config)
+    private List<PageNavigationItem> MapNodes(List<PageTreeNode> nodes, PageContentZoneConfiguration config)
     {
         var filteredNodes = nodes
             .Where(n => n.PageNodeId.HasValue)
@@ -53,10 +56,13 @@ public class PageViewComponent : WidgetViewComponent
             .Select(n => new PageNavigationItem
             {
                 Title = n.Title,
-                Path = n.Path,
+                Path = Link(n.Path),
                 IsPublished = n.IsPublished,
                 Children = MapNodes(n.Children, config)
             })
             .ToList();
     }
+
+    /// <summary>The page path with the current culture's URL prefix (unchanged when no link builder is present).</summary>
+    private string Link(string path) => _links?.Url(path) ?? path;
 }

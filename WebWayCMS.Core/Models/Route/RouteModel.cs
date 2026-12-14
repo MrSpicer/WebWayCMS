@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
@@ -21,6 +22,7 @@ public sealed class RouteModel : AdminCrudModel<RouteDTO>
     private readonly IContentStore<RouteDTO> _store;
     private readonly ICMSRouteService _routeService;
     private readonly IMapper _mapper;
+    private readonly IContentVariantScope _variantScope;
 
     protected override IContentStore<RouteDTO> Store => _store;
     // Routes have no index of their own in the navbar: their history goes back to the projected CMS routes.
@@ -37,12 +39,14 @@ public sealed class RouteModel : AdminCrudModel<RouteDTO>
         IContentStore<RouteDTO> store,
         ICMSRouteService routeService,
         IMapper mapper,
-        AdminCrudServices services)
+        AdminCrudServices services,
+        IContentVariantScope? variantScope = null)
         : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+        _variantScope = variantScope ?? new ContentVariantScope();
     }
 
     public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
@@ -71,9 +75,12 @@ public sealed class RouteModel : AdminCrudModel<RouteDTO>
                 return new AdminSaveResult(false, error, nameof(RouteUpsertViewModel.Pattern));
 
             var pattern = RoutePatternRules.Normalize(vm.Pattern);
-            // A published route's own projected row holds its pattern; only another row is a collision.
+            // A published route's own projected row holds its pattern; only another row is a collision. The row
+            // must be the one in the culture being written (a route item can have a row per language).
+            var culture = _variantScope.Current.Culture;
             var ownRowId = vm.NodeId is { } routeNodeId
-                ? (await _routeService.GetAllRoutesAsync(ct) ?? []).FirstOrDefault(r => r.RouteNodeId == routeNodeId)?.Id
+                ? (await _routeService.GetAllRoutesAsync(ct) ?? [])
+                    .FirstOrDefault(r => r.RouteNodeId == routeNodeId && r.Culture == culture)?.Id
                 : null;
             if (!await _routeService.IsPatternAvailableAsync(pattern, null, ownRowId, ct))
                 return new AdminSaveResult(false, "This route pattern is already in use by another content item.", nameof(RouteUpsertViewModel.Pattern));
