@@ -19,6 +19,8 @@ internal sealed class PreviewAwareReadContext : IContentReadContext
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IContentVariantResolver _resolver;
     private ContentVariantChain? _variants;
+    private string? _memoCulture;
+    private ContentVariant? _memoPinned;
 
     public PreviewAwareReadContext(IHttpContextAccessor httpContextAccessor, IContentVariantResolver? resolver = null)
     {
@@ -30,7 +32,37 @@ internal sealed class PreviewAwareReadContext : IContentReadContext
 
     public string Segment => Variants.Entries[0].Segment;
 
-    public ContentVariantChain Variants => _variants ??= _resolver.Resolve();
+    /// <summary>
+    /// The resolver's chain. A draft read on an admin screen pinned to a non-default write variant (the admin variant
+    /// switcher, <see cref="ContentVariantScope.ItemKey"/>) starts with that variant, so the editor shows what that
+    /// variant's visitors see: its own items first, then the fallbacks. Memoized per inputs, since the transformer and
+    /// the admin filter mark the request after the context may first be read; a read with no HttpContext (a cache
+    /// factory off the request's flow) keeps the memoized chain.
+    /// </summary>
+    public ContentVariantChain Variants
+    {
+        get
+        {
+            var ctx = _httpContextAccessor.HttpContext;
+            // A read running off the request's flow (a cache factory) has no HttpContext: it keeps the request's chain.
+            if (ctx == null && _variants != null)
+                return _variants;
+
+            var culture = ctx?.Items[CmsRequestCulture.ItemKey] as string;
+            var pinned = IsDraftRequest() && ctx!.Items[ContentVariantScope.ItemKey] is ContentVariant v && v != ContentVariant.Default
+                ? v
+                : (ContentVariant?)null;
+            if (_variants != null && _memoCulture == culture && _memoPinned == pinned)
+                return _variants;
+
+            var resolved = _resolver.Resolve();
+            _memoCulture = culture;
+            _memoPinned = pinned;
+            return _variants = pinned is { } write && resolved.Entries[0] != write
+                ? new ContentVariantChain([write, .. resolved.Entries])
+                : resolved;
+        }
+    }
 
     public ContentReadMode Mode
         => ReadSnapshot() != null ? ContentReadMode.Snapshot

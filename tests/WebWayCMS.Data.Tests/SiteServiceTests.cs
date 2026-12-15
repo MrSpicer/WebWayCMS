@@ -373,7 +373,7 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_ChangingTheDefaultCulture_MovesTheDefault()
+    public async Task EnsureDefaultSite_ChangingTheDefaultCulture_IsRefusedAndTheExistingDefaultIsKept()
     {
         await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("en-us", true),
@@ -386,8 +386,26 @@ public class SiteServiceTests
         var cultures = await StoredCulturesAsync(Declared);
         Assert.Multiple(() =>
         {
-            Assert.That(cultures.Single(c => c.IsDefault).Culture, Is.EqualTo("fr"));
-            Assert.That(cultures.Single(c => c.Culture == "en-us").IsDefault, Is.False);
+            Assert.That(cultures.Single(c => c.IsDefault).Culture, Is.EqualTo("en-us"));
+            Assert.That(cultures.Single(c => c.Culture == "en-us").IsDefault, Is.True);
+            Assert.That(cultures.Single(c => c.Culture == "fr").IsDefault, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task EnsureDefaultSite_ChangingTheDefaultCultureToANewCulture_KeepsTheDefaultAndEnablesItAsAPrefix()
+    {
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("en-us", true))]);
+
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("de", true))]);
+
+        var cultures = await StoredCulturesAsync(Declared);
+        Assert.Multiple(() =>
+        {
+            Assert.That(cultures.Single(c => c.IsDefault).Culture, Is.EqualTo("en-us"));
+            Assert.That(cultures.Single(c => c.Culture == "de").IsDefault, Is.False);
         });
     }
 

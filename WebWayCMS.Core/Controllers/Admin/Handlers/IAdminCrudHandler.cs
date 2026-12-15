@@ -167,6 +167,15 @@ public interface IAdminCrudHandler
     Task<AdminSaveResult> DeleteVariantAsync(Guid nodeId, string culture, string segment, CancellationToken ct = default)
         => Task.FromResult(new AdminSaveResult(false, "Deleting variants is not supported for this content type."));
 
+    /// <summary>
+    /// The upsert view model properties of <paramref name="viewModelType"/> the default variant owns while the current
+    /// write variant (a translation, a segment) is edited: the type's <c>[Invariant]</c> members and its containments
+    /// (except the zone placement). The edit form shows them read-only with a link to the default language. Empty in
+    /// the default variant, for a node that has no default version, and for a type with none.
+    /// </summary>
+    Task<IReadOnlyCollection<string>> GetDefaultOwnedFieldsAsync(Guid nodeId, Type viewModelType, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyCollection<string>>([]);
+
     /// <summary>The item's variants (default first), for <c>get_content_state</c> and the admin switcher.</summary>
     Task<IReadOnlyList<ContentVariantSummary>> GetVariantsAsync(Guid nodeId, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<ContentVariantSummary>>([]);

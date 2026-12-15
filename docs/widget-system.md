@@ -555,6 +555,16 @@ in the same zone as everything else.
   widget returns nothing on such a request so the single-item widget that owns the route takes over. A route
   owned by one of the widget's ancestors does not count (see [Widget Context](#lists-and-routes)).
 
+**Language alternates.** On its own route, a routable widget whose route values differ per culture (a translated
+slug) reports them so the page head can emit `hreflang` links:
+`WidgetRouteAlternates.Set(HttpContext, values)`, where `values` maps a variant culture (`""` = the default) to that
+culture's route values (`{ "slug": "mon-article" }`). `PageHeadBuilder` fills each enabled culture's widget row (else
+the default row) with the first values its fallback chain reports. The Article widget reports each culture's
+published slug. A widget in a page layout's zone renders after the layout's `<cms-page-head>`, so the head resolves it
+before it renders through `IRoutableViewComponent.ResolveRouteAlternatesAsync` (the widget looks up its per-culture
+route values from the matched route values), falling back to the matched route values for the current culture. A
+widget route whose widget still reports nothing gets no alternates.
+
 ### The interface
 
 `WebWayCMS.Interfaces.IRoutableViewComponent`:
@@ -566,10 +576,16 @@ public interface IRoutableViewComponent
 
     Task<IReadOnlyList<CMSRouteDTO>> GenerateRoutesAsync(
         string parentRoute, Guid contentZoneItemNodeId, WidgetDisplayMode displayMode, CancellationToken ct);
+
+    Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>?> ResolveRouteAlternatesAsync(
+        Guid contentZoneItemNodeId, IReadOnlyDictionary<string, string> routeValues, CancellationToken ct);
 }
 ```
 
 - `ComponentName` — the widget's ViewComponent name (without the `ViewComponent` suffix).
+- `ResolveRouteAlternatesAsync` — optional (defaults to null): the route values per variant culture for the matched
+  widget route, computed before the widget renders so a widget in a page layout's zone still gives the page head its
+  `hreflang` alternates. `Article` looks up the article by the matched slug and reports its published slugs.
 - `GenerateRoutesAsync` — returns the route(s) the widget wants, given the parent page's route
   pattern, the content-zone item node id and the item's **effective display mode**. Set
   `OwningContentNodeId` to the item node id; `OwningContentType` defaults to `"{ComponentName}Widget"`

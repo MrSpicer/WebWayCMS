@@ -19,6 +19,7 @@ using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Page;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Services.ContentSeeding;
 
@@ -85,6 +86,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     private readonly IAdminHandlerRegistry _registry;
     private readonly IContentSeedRecordService _records;
     private readonly IContentVariantScope _variantScope;
+    private readonly IReadOnlyList<IAdminVariantAxis> _variantAxes;
     private readonly ContentSeedOptions _options;
 
     // Optional: a host wired without media support simply leaves @media: tokens alone. The shipped
@@ -113,12 +115,14 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         IPageLayoutModel? layoutModel = null,
         ISiteService? sites = null,
         ISiteContext? siteContext = null,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        IEnumerable<IAdminVariantAxis>? variantAxes = null)
     {
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _records = records ?? throw new ArgumentNullException(nameof(records));
         _variantScope = variantScope ?? new ContentVariantScope();
+        _variantAxes = variantAxes?.ToList() ?? [];
         _options = (options ?? throw new ArgumentNullException(nameof(options))).Value;
         _mediaResolver = mediaResolver;
         _zoneService = zoneService;
@@ -285,7 +289,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         // A variant item is applied in its own write scope, so every read and save stamps the variant.
         if (SeedVariant(item) is not { } variant)
         {
-            _logger.Warning("Content seed item '{SeedId}' has an invalid or not enabled 'culture' ({Culture}); skipping.", item.Id, item.Culture);
+            _logger.Warning("Content seed item '{SeedId}' has an invalid or not enabled 'culture' ({Culture}) or an unknown/invalid 'segment' ({Segment}); skipping.", item.Id, item.Culture, item.Segment);
             return ApplyOutcome.Skipped;
         }
 
@@ -330,32 +334,22 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             return ApplyOutcome.Skipped;
         }
 
-        // A translation targets the default item's node and starts from its current draft. The variant is created
-        // before the fields are read, so the merge base carries the default's non-varying fields (a page's controller,
-        // its view) and only the item's fields change.
+        // A translation targets the default item's node. The merge base is read from its own variant when it exists,
+        // else from the default variant's current draft, so the default's non-varying fields (a page's controller,
+        // its view) carry over and only the item's fields change. The variant is started inside the save itself, so a
+        // save refused by validation never leaves a "Variant created" version behind and a successful apply mints one.
         Guid? translatedNodeId = null;
         if (!Blank(item.VariantOf))
         {
             translatedNodeId = await ResolveVariantOfAsync(item, variant, ct);
             if (translatedNodeId == null)
                 return ApplyOutcome.Deferred;
-
-            if (await handler.GetUpsertViewModelAsync(translatedNodeId.Value, EmptyQuery, ct) == null)
-            {
-                var created = await handler.CreateVariantAsync(
-                    translatedNodeId.Value, variant.Culture, variant.Segment, null, ct);
-                if (!created.Success)
-                {
-                    _logger.Warning("Content seed item '{SeedId}' could not create its variant: {ErrorMessage}; skipping.", item.Id, created.ErrorMessage);
-                    return ApplyOutcome.Skipped;
-                }
-            }
         }
 
         object? existing = null;
         var existingNodeId = record?.NodeId ?? translatedNodeId;
         if (existingNodeId is { } node)
-            existing = await handler.GetUpsertViewModelAsync(node, EmptyQuery, ct);
+            existing = await GetUpsertForVariantAsync(handler, node, variant, ct);
 
         var overlay = ContentFieldMerger.TryGetObject(item.Fields);
         if (overlay == null)
@@ -401,6 +395,21 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
 
         await RecordAsync(item, source, nodeId, hash, ct);
         return ApplyOutcome.Applied;
+    }
+
+    /// <summary>
+    /// The upsert view model a seed item merges onto: its own variant's draft when it has one, else (a variant
+    /// item's first apply) the default variant's current draft, so the store's first save starts the variant from it.
+    /// </summary>
+    private async Task<object?> GetUpsertForVariantAsync(
+        IAdminCrudHandler handler, Guid nodeId, ContentVariant variant, CancellationToken ct)
+    {
+        var existing = await handler.GetUpsertViewModelAsync(nodeId, EmptyQuery, ct);
+        if (existing != null || variant == ContentVariant.Default)
+            return existing;
+
+        using (_variantScope.Use(ContentVariant.Default))
+            return await handler.GetUpsertViewModelAsync(nodeId, EmptyQuery, ct);
     }
 
     /// <summary>
@@ -482,7 +491,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         if (zone == null)
             return ApplyOutcome.Skipped;
 
-        // A translated zone item targets the default item's node and starts from its current draft.
+        // A translated zone item targets the default item's node; the store starts its variant inside the save.
         var variant = _variantScope.Current;
         Guid? translatedNodeId = null;
         if (!Blank(item.VariantOf))
@@ -490,17 +499,6 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             translatedNodeId = await ResolveVariantOfAsync(item, variant, ct);
             if (translatedNodeId == null)
                 return ApplyOutcome.Deferred;
-
-            if (await handler.GetUpsertViewModelAsync(translatedNodeId.Value, EmptyQuery, ct) == null)
-            {
-                var created = await handler.CreateVariantAsync(
-                    translatedNodeId.Value, variant.Culture, variant.Segment, null, ct);
-                if (!created.Success)
-                {
-                    _logger.Warning("Content seed item '{SeedId}' could not create its variant: {ErrorMessage}; skipping.", item.Id, created.ErrorMessage);
-                    return ApplyOutcome.Skipped;
-                }
-            }
         }
 
         // A changed locator moves the stored item before it is saved (the save then edits the moved draft).
@@ -542,7 +540,10 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         // The locator names the zone: it fills the item's zone relation (a create places it there; an
         // update never moves it, which the move above did).
         overlay[ZoneKeyField] = zone.ZoneNodeId.ToString();
-        var existing = stored == null ? null : await handler.GetUpsertViewModelAsync(stored.Version.Node.Id, EmptyQuery, ct);
+        var existingNodeIdForForm = stored?.Version.Node.Id ?? translatedNodeId;
+        var existing = existingNodeIdForForm is { } formNode
+            ? await GetUpsertForVariantAsync(handler, formNode, variant, ct)
+            : null;
         var (model, mergeError) = ContentFieldMerger.TryMerge(existing ?? handler.CreateEmptyUpsertViewModel(), overlay);
         if (model == null)
             return SkipUnmergeable(item, mergeError);
@@ -798,9 +799,16 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         // The default culture's own tag is the bare variant, and a culture the site has not enabled would mint a
         // version the site never reads: both are refused here (the item is skipped and retried until the seed is fixed).
         culture = SiteCultures.ResolveVariantCulture(culture, _siteContext?.Cultures);
-        return culture == null
-            ? null
-            : new ContentVariant(culture, item.Segment?.Trim() ?? string.Empty);
+        if (culture == null)
+            return null;
+
+        // A segment must fit the column and name a segment the registered segment axis offers; an unknown one would
+        // mint versions no resolver reads.
+        var segment = ContentSegments.Normalize(item.Segment);
+        if (segment == null || !AdminVariantAxes.IsKnownSegment(segment, _variantAxes))
+            return null;
+
+        return new ContentVariant(culture, segment);
     }
 
     /// <summary>

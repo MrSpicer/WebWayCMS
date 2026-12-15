@@ -175,8 +175,30 @@ reserved path behind the prefix
 (`/fr-ca/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP path) is a 404, never stripped. `UpsertAsync`
 refuses a pattern whose first segment is an enabled culture. `/_preview/{nodeId}?culture=fr` reads and
 pins that culture's draft for the request. Public links go through `ICmsLinkBuilder`, which prefixes the
-current culture and prefers that culture's route row; `PageHeadBuilder` emits an `hreflang` alternate per
-enabled culture (plus `x-default`).
+current culture and prefers that culture's route row.
+
+**Slugs per culture.** Publishing a translated page projects a row in its culture for each **Derived** route
+from the translated slug, even when the route item itself is not translated (the default route item gives the mode,
+order and navigation name; nothing is published on it); re-projecting live descendants does the same. An untranslated
+**Explicit** route gets no row in that culture, so the default row serves it. Slugs are unique per culture: among a
+page's siblings (articles: across all articles), an item answers in culture C to its C slug, else to its default slug.
+A save in C is checked against C; a default-language save is checked in the default culture and in every culture the
+item has no translation in (there its default slug is its URL). Pattern availability also looks across cultures whose
+fallback chains overlap (the culture itself, its enabled parents and the default), so an explicit row in one culture —
+e.g. a translation's literal pattern equal to an untranslated page's default pattern — cannot shadow another page's
+fallback URL in that culture. The same owner/route item across its own cultures is allowed.
+
+**hreflang.** `PageHeadBuilder` emits an alternate for **every enabled culture** — that culture's row, else the
+default row behind its prefix (an untranslated page renders its fallback content under the visitor's language,
+which tells them the page is not translated) — plus `x-default` (the default row). On a widget route under the page
+(an article), the routable widget reports its route values per variant culture through
+`WidgetRouteAlternates.Set(HttpContext, …)` while it renders (the page body renders before the layout's head); each
+culture's widget row, else the default one, is filled with the first values its fallback chain reported
+(`WidgetRouteAlternates.Fill`). The Article widget reports each culture's published slug. A widget that renders after
+the head (a page layout zone) is resolved before it renders through
+`IRoutableViewComponent.ResolveRouteAlternatesAsync` (Article looks up the article's published slugs from the matched
+slug), with the matched route values for the current culture as the fallback; a widget route whose widget still
+reports nothing gets no alternates.
 
 A **default-culture rename** also rebuilds the fallback rows: a translated descendant whose parent has no row in
 its culture derives its prefix from the (renamed) default parent, so its row is re-projected in that culture, and
@@ -212,7 +234,8 @@ routes are re-upserted, and one that is rejected is appended to the publish erro
 could not be restored: …") rather than dropped silently.
 
 **Other members:** `GetActiveRoutesAsync`, `GetByOwningContentAsync`, `GetByIdAsync`,
-`IsPatternAvailableAsync(pattern, excludeNodeId, excludeRouteId)` (the write variant's culture),
+`IsPatternAvailableAsync(pattern, excludeNodeId, excludeRouteId, ct, excludeRouteNodeId)` (the write variant's culture
+and overlapping fallback cultures; exclusions for edit-in-place),
 `UpsertAsync`, `DeleteAsync`, `DeleteByOwningContentAsync` (every culture: a hard delete of the owner) and
 `DeleteByOwningContentInCultureAsync` / `DeleteByOwningContentsInCultureAsync` (one culture, including the
 default's `""`). A publish/unpublish (and every widget-route rebuild) deletes **only the write culture's**
@@ -225,8 +248,8 @@ every culture's rows.
 Task<(bool Success, string? ErrorMessage, CMSRouteDTO? Route)> UpsertAsync(CMSRouteDTO route, CancellationToken ct = default);
 ```
 
-1. **Collision check** — if another row already holds this pattern **in the same culture** under a
-   *different* owner, it returns `(false, "This route pattern is already in use by another content item.",
+1. **Collision check** — if another row already holds this pattern **in the same culture or an overlapping
+   fallback culture** under a *different* owner, it returns `(false, "This route pattern is already in use by another content item.",
    null)` rather than stealing it. This is what makes two pages publishing the same slug fail loudly instead
    of the second publish silently overwriting the first's URL.
 2. **Replace in place** — it deletes the row with `r.Id == route.Id` (when `route.Id` is set, which

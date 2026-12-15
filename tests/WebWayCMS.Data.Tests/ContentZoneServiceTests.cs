@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests;
@@ -3012,5 +3013,322 @@ public class ContentZoneServiceTests
             Assert.That(await NewService().GetItemsWithUnpublishedChangesAsync([]), Is.Empty);
             Assert.That(await NewService().GetItemsWithUnpublishedChangesAsync([live.Version.NodeId]), Is.Empty, "no drafts");
         });
+    }
+
+    // ─── a translation edits the zone it shows (fallback + copy-on-write) ───────
+
+    private static ContentVariant Fr => new("fr", string.Empty);
+
+    [Test]
+    public async Task UpdateItemAsync_UntranslatedItemInATranslation_StartsTheItemsTranslation()
+    {
+        var zoneNodeId = Guid.NewGuid();
+        var itemNodeId = Guid.NewGuid();
+        await SeedItemsAsync(Item(zoneNodeId, itemNodeId, 2, ordinal: 1, component: "Old"));
+
+        var scope = new ContentVariantScope();
+        var service = NewService(variantScope: scope);
+        bool ok;
+        ContentZoneItemDTO? shown;
+        using (scope.Use(Fr))
+        {
+            shown = await service.GetItemByNodeIdAsync(itemNodeId);
+            ok = await service.UpdateItemAsync(new ContentZoneItemDTO
+            {
+                ComponentName = "Neu",
+                IsActive = true,
+                Version = new ContentVersion { Node = new ContentNode { Id = itemNodeId } }
+            }, CancellationToken.None, expectedVersionNumber: 2);
+        }
+
+        using var check = NewContext();
+        var versions = await check.Set<ContentZoneItemDTO>().AsNoTracking().Include(i => i.Version).ThenInclude(v => v.Relations)
+            .Where(i => i.Version.NodeId == itemNodeId).ToListAsync();
+        var fr = versions.Single(v => v.Version.Culture == "fr");
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown?.ComponentName, Is.EqualTo("Old"), "the translation shows the default's item");
+            Assert.That(ok, Is.True);
+            Assert.That(fr.ComponentName, Is.EqualTo("Neu"));
+            Assert.That(fr.Ordinal, Is.EqualTo(1), "the placement is copied with it");
+            Assert.That(versions.Single(v => v.Version.Culture == string.Empty).ComponentName, Is.EqualTo("Old"));
+        });
+    }
+
+    [Test]
+    public async Task ReorderItemsAsync_InATranslation_CopiesThePlacementOfTheItemsItMoves()
+    {
+        var zoneNodeId = Guid.NewGuid();
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        await SeedItemsAsync(Item(zoneNodeId, a, 0, ordinal: 1), Item(zoneNodeId, b, 0, ordinal: 2));
+
+        var scope = new ContentVariantScope();
+        bool ok;
+        using (scope.Use(Fr))
+            ok = await NewService(variantScope: scope).ReorderItemsAsync(zoneNodeId, [b, a]);
+
+        using var check = NewContext();
+        var fr = await check.Set<ContentZoneItemDTO>().AsNoTracking().Include(i => i.Version).ThenInclude(v => v.Relations)
+            .Where(i => i.Version.Culture == "fr").ToListAsync();
+        var en = await check.Set<ContentZoneItemDTO>().AsNoTracking().Include(i => i.Version).ThenInclude(v => v.Relations)
+            .Where(i => i.Version.Culture == string.Empty).ToListAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(ok, Is.True);
+            Assert.That(fr.Single(i => i.Version.NodeId == b).Ordinal, Is.EqualTo(1));
+            Assert.That(fr.Single(i => i.Version.NodeId == a).Ordinal, Is.EqualTo(2));
+            Assert.That(en.Single(i => i.Version.NodeId == a).Ordinal, Is.EqualTo(1), "the default order is untouched");
+        });
+    }
+
+    [Test]
+    public async Task AddItemAsync_InATranslation_GoesAfterTheDefaultItemsItShows()
+    {
+        var zoneNodeId = await SeedPageZoneAsync(Guid.NewGuid());
+        await SeedItemsAsync(Item(zoneNodeId, ordinal: 1), Item(zoneNodeId, ordinal: 2));
+
+        var scope = new ContentVariantScope();
+        ContentZoneItemDTO added;
+        using (scope.Use(Fr))
+            added = await NewService(variantScope: scope).AddItemAsync(zoneNodeId, new ContentZoneItemDTO { ComponentName = "ContentBlock" });
+
+        Assert.That(added.Ordinal, Is.EqualTo(3));
+    }
+
+    // ─── the fallback chain: fr-ca shows fr before the default ───────────────
+
+    private static ContentVariant FrCa => new("fr-ca", string.Empty);
+
+    /// <summary>A context over the test database for a site with en (default), fr and fr-ca enabled.</summary>
+    private CmsDbContext CulturesContext()
+    {
+        var site = Substitute.For<WebWayCMS.Data.Services.Sites.ISiteContext>();
+        site.SiteId.Returns(Guid.Empty);
+        site.Cultures.Returns(
+        [
+            new WebWayCMS.Data.Services.Sites.SiteCultureInfo("en", true, 0),
+            new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr", false, 1),
+            new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr-ca", false, 2)
+        ]);
+        return new CmsDbContext(new DbContextOptionsBuilder<CmsDbContext>()
+            .UseInMemoryDatabase(_db)
+            .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
+            .Options, siteContext: site);
+    }
+
+    /// <summary>
+    /// <paramref name="item"/> as a version in <paramref name="culture"/>; <paramref name="existingNode"/> when its
+    /// node is already seeded (another variant of the same item).
+    /// </summary>
+    private static ContentZoneItemDTO InCulture(ContentZoneItemDTO item, string culture, bool existingNode = false)
+    {
+        item.Version.Culture = culture;
+        if (existingNode)
+            item.Version.Node = null!;
+        return item;
+    }
+
+    [Test]
+    public async Task UpdateItemAsync_InAChildCulture_ShowsAndStartsFromTheParentCulturesDraft()
+    {
+        var zoneNodeId = Guid.NewGuid();
+        var itemNodeId = Guid.NewGuid();
+        await SeedItemsAsync(Item(zoneNodeId, itemNodeId, 2, ordinal: 1, component: "En"));
+        await SeedItemsAsync(InCulture(Item(zoneNodeId, itemNodeId, 5, ordinal: 1, component: "Fr"), "fr", existingNode: true));
+
+        var scope = new ContentVariantScope();
+        var service = NewService(CulturesContext(), variantScope: scope);
+        ContentZoneItemDTO? shown;
+        bool ok;
+        using (scope.Use(FrCa))
+        {
+            shown = await service.GetItemByNodeIdAsync(itemNodeId);
+            ok = await service.UpdateItemAsync(new ContentZoneItemDTO
+            {
+                ComponentName = "FrCa",
+                IsActive = true,
+                Version = new ContentVersion { Node = new ContentNode { Id = itemNodeId } }
+            }, CancellationToken.None, expectedVersionNumber: 5);
+        }
+
+        using var check = NewContext();
+        var versions = await check.Set<ContentZoneItemDTO>().AsNoTracking().Include(i => i.Version)
+            .Where(i => i.Version.NodeId == itemNodeId).ToListAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown?.ComponentName, Is.EqualTo("Fr"), "fr-ca shows the fr item, not the default's");
+            Assert.That(ok, Is.True, "the version check is against the fr draft it showed");
+            Assert.That(versions.Single(v => v.Version.Culture == "fr-ca").ComponentName, Is.EqualTo("FrCa"));
+            Assert.That(versions.Single(v => v.Version.Culture == "fr").Version.IsCurrentDraft, Is.True, "fr's draft is untouched");
+        });
+    }
+
+    [Test]
+    public async Task GetItemByNodeIdAsync_InAChildCulture_FallsBackToTheDefaultOrNothing()
+    {
+        var zoneNodeId = Guid.NewGuid();
+        var itemNodeId = Guid.NewGuid();
+        await SeedItemsAsync(Item(zoneNodeId, itemNodeId, 2, ordinal: 1, component: "En"));
+
+        var scope = new ContentVariantScope();
+        var service = NewService(CulturesContext(), variantScope: scope);
+        ContentZoneItemDTO? shown;
+        ContentZoneItemDTO? missing;
+        using (scope.Use(FrCa))
+        {
+            shown = await service.GetItemByNodeIdAsync(itemNodeId);
+            missing = await service.GetItemByNodeIdAsync(Guid.NewGuid());
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown?.ComponentName, Is.EqualTo("En"));
+            Assert.That(missing, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task ReorderItemsAsync_InAChildCulture_WorksOnTheItemsItShows()
+    {
+        var zoneNodeId = Guid.NewGuid();
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        await SeedItemsAsync(Item(zoneNodeId, a, 0, ordinal: 1), Item(zoneNodeId, b, 0, ordinal: 2));
+        // In fr, a only exists in fr and sits last.
+        var frOnly = Guid.NewGuid();
+        await SeedItemsAsync(InCulture(Item(zoneNodeId, frOnly, 0, ordinal: 3), "fr"));
+
+        var scope = new ContentVariantScope();
+        bool ok;
+        using (scope.Use(FrCa))
+            ok = await NewService(CulturesContext(), variantScope: scope).ReorderItemsAsync(zoneNodeId, [frOnly, a, b]);
+
+        using var check = NewContext();
+        var frCa = await check.Set<ContentZoneItemDTO>().AsNoTracking().Include(i => i.Version).ThenInclude(v => v.Relations)
+            .Where(i => i.Version.Culture == "fr-ca").ToListAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(ok, Is.True);
+            Assert.That(frCa.Single(i => i.Version.NodeId == frOnly).Ordinal, Is.EqualTo(1), "an fr-only item is shown and copied");
+            Assert.That(frCa.Single(i => i.Version.NodeId == a).Ordinal, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task AddItemAsync_InAChildCulture_GoesAfterTheParentCulturesItems()
+    {
+        var zoneNodeId = await SeedPageZoneAsync(Guid.NewGuid());
+        await SeedItemsAsync(Item(zoneNodeId, ordinal: 1));
+        await SeedItemsAsync(InCulture(Item(zoneNodeId, ordinal: 4), "fr"));
+
+        var scope = new ContentVariantScope();
+        ContentZoneItemDTO added;
+        using (scope.Use(FrCa))
+            added = await NewService(CulturesContext(), variantScope: scope)
+                .AddItemAsync(zoneNodeId, new ContentZoneItemDTO { ComponentName = "ContentBlock" });
+
+        Assert.That(added.Ordinal, Is.EqualTo(5));
+    }
+
+    [Test]
+    public async Task UnpublishRootZoneVariantAsync_DefaultVariant_DoesNothing()
+    {
+        var pageNodeId = Guid.NewGuid();
+        var zoneNodeId = await SeedPageZoneAsync(pageNodeId);
+        await SeedItemsAsync(Item(zoneNodeId, ordinal: 1));
+
+        var result = await NewService(variantScope: new ContentVariantScope()).UnpublishRootZoneVariantAsync(pageNodeId);
+
+        Assert.That(result, Is.Empty);
+    }
+
+    [Test]
+    public async Task UnpublishRootZoneVariantAsync_Translation_UnpublishesOnlyItsOwnLiveItems()
+    {
+        var pageNodeId = Guid.NewGuid();
+        var zoneNodeId = await SeedPageZoneAsync(pageNodeId);
+        var shared = Guid.NewGuid();
+        await SeedItemsAsync(Item(zoneNodeId, shared, ordinal: 1));
+        var french = Item(zoneNodeId, shared, ordinal: 1);
+        french.Version.Culture = "fr";
+        await using (var seed = NewContext())
+        {
+            french.Version.Node = await seed.Set<ContentNode>().FirstAsync(n => n.Id == shared);
+            seed.Set<ContentZoneItemDTO>().Add(french);
+            await seed.SaveChangesAsync();
+        }
+
+        var scope = new ContentVariantScope();
+        List<Guid> result;
+        using (scope.Use(Fr))
+            result = await NewService(variantScope: scope).UnpublishRootZoneVariantAsync(pageNodeId);
+
+        using var check = NewContext();
+        var states = await check.Set<ContentVersion>().AsNoTracking().Where(v => v.NodeId == shared)
+            .ToDictionaryAsync(v => v.Culture, v => v.State);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(new[] { shared }));
+            Assert.That(states["fr"], Is.EqualTo(ContentVersionState.Draft));
+            Assert.That(states[string.Empty], Is.EqualTo(ContentVersionState.Published));
+        });
+    }
+
+    [Test]
+    public async Task UnpublishRootZoneVariantAsync_NoZones_ReturnsEmpty()
+    {
+        var scope = new ContentVariantScope();
+        List<Guid> result;
+        using (scope.Use(Fr))
+            result = await NewService(variantScope: scope).UnpublishRootZoneVariantAsync(Guid.NewGuid());
+
+        Assert.That(result, Is.Empty);
+    }
+
+    [Test]
+    public async Task UnpublishRootZoneVariantAsync_FailedItem_IsLoggedAndSkipped()
+    {
+        var pageNodeId = Guid.NewGuid();
+        var zoneNodeId = await SeedPageZoneAsync(pageNodeId);
+        var item = Item(zoneNodeId, ordinal: 1);
+        item.Version.Culture = "fr";
+        await SeedItemsAsync(item);
+
+        var itemStore = Substitute.For<IContentStore<ContentZoneItemDTO>>();
+        itemStore.UnpublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new ContentWriteResult(false, "nope"));
+        var scope = new ContentVariantScope();
+        List<Guid> result;
+        using (scope.Use(Fr))
+            result = await NewService(itemStore: itemStore, variantScope: scope).UnpublishRootZoneVariantAsync(pageNodeId);
+
+        Assert.That(result, Is.Empty);
+    }
+
+    [Test]
+    public async Task UnpublishRootZoneVariantAsync_Denied_ReturnsEmpty()
+    {
+        var pageNodeId = Guid.NewGuid();
+        await SeedPageZoneAsync(pageNodeId);
+        var scope = new ContentVariantScope();
+        var lifecycle = Substitute.For<IContentLifecycle>();
+        lifecycle.RunAsync(Arg.Any<ContentOperation>(), Arg.Any<Func<CancellationToken, Task<List<Guid>>>>(),
+                Arg.Any<Func<string, List<Guid>>>(), Arg.Any<CancellationToken>())
+            .Returns(ci => ci.ArgAt<Func<string, List<Guid>>>(2)("denied"));
+        var ctx = NewContext();
+        var rc = new TestReadContext(ContentReadMode.Published);
+        var changeSets = new ChangeSetScope(ctx, new DefaultContentUserContext());
+        var gated = new ContentZoneService(ctx,
+            new ContentStore<ContentZoneDTO>(ctx, rc, changeSets, new DefaultContentUserContext(), "contentzones", variantScope: scope),
+            new ContentStore<ContentZoneItemDTO>(ctx, rc, changeSets, new DefaultContentUserContext(), "contentzoneitems", variantScope: scope),
+            rc, changeSets, Substitute.For<ICMSRouteService>(), new PageZoneTree(ctx, scope), _recorder,
+            lifecycle: lifecycle, variantScope: scope);
+
+        List<Guid> result;
+        using (scope.Use(Fr))
+            result = await gated.UnpublishRootZoneVariantAsync(pageNodeId);
+
+        Assert.That(result, Is.Empty);
     }
 }

@@ -79,6 +79,17 @@ public class FormFieldsTagHelper : TagHelper
     /// <summary>ViewData key: true when fields with inherit options start in inherit mode (a widget being added).</summary>
     public const string InheritByDefaultViewDataKey = "DynamicForm:InheritByDefault";
 
+    /// <summary>
+    /// ViewData key: the property names shown locked (an <see cref="IReadOnlyCollection{T}"/> of names, e.g. the fields
+    /// the default language owns while a translation is edited). A locked field keeps its control, so its value still
+    /// posts unchanged, inside an <c>inert</c> wrapper nobody can type into, followed by
+    /// <see cref="LockedHelpHtmlViewDataKey"/>.
+    /// </summary>
+    public const string LockedPropertiesViewDataKey = "DynamicForm:LockedProperties";
+
+    /// <summary>ViewData key: trusted HTML shown under every locked field (e.g. an "Edit in the default language" link).</summary>
+    public const string LockedHelpHtmlViewDataKey = "DynamicForm:LockedHelpHtml";
+
     public override async Task ProcessAsync(TagHelperContext context, TagHelperOutput output)
     {
         output.TagName = null;
@@ -114,6 +125,9 @@ public class FormFieldsTagHelper : TagHelper
         var inheritBindings = ViewContext.ViewData[InheritBindingsViewDataKey]
             as IReadOnlyDictionary<string, InheritBinding>;
         var inheritByDefault = ViewContext.ViewData[InheritByDefaultViewDataKey] is true;
+        var locked = ViewContext.ViewData[LockedPropertiesViewDataKey] as IReadOnlyCollection<string>
+            ?? Array.Empty<string>();
+        var lockedHelp = ViewContext.ViewData[LockedHelpHtmlViewDataKey] as string ?? string.Empty;
 
         var vch = ViewContext.HttpContext.RequestServices.GetRequiredService<IViewComponentHelper>();
         ((IViewContextAware)vch).Contextualize(ViewContext);
@@ -161,7 +175,7 @@ public class FormFieldsTagHelper : TagHelper
                         {
                             using var writer = new StringWriter();
                             hc.WriteTo(writer, HtmlEncoder.Default);
-                            groupElements.Add(writer.ToString());
+                            groupElements.Add(Lock(writer.ToString(), groupProp, locked, lockedHelp));
                         }
                     }
 
@@ -194,7 +208,7 @@ public class FormFieldsTagHelper : TagHelper
                     {
                         using var writer = new StringWriter();
                         hc.WriteTo(writer, HtmlEncoder.Default);
-                        sb.Append(writer.ToString());
+                        sb.Append(Lock(writer.ToString(), prop, locked, lockedHelp));
                     }
                 }
 
@@ -209,6 +223,18 @@ public class FormFieldsTagHelper : TagHelper
         }
 
         output.Content.SetHtmlContent(sb.ToString());
+    }
+
+    /// <summary>A locked field's markup in an <c>inert</c> wrapper plus the help; any other field unchanged.</summary>
+    private static string Lock(string html, FormPropertyInfo prop, IReadOnlyCollection<string> locked, string help)
+    {
+        if (!locked.Contains(prop.Name, StringComparer.OrdinalIgnoreCase))
+            return html;
+
+        return $"<div class=\"form-field-locked\" data-locked-field=\"{HtmlEncoder.Default.Encode(prop.Name)}\">"
+            + $"<div inert>{html}</div>"
+            + (help.Length > 0 ? $"<p class=\"help\">{help}</p>" : string.Empty)
+            + "</div>";
     }
 
     private FormFieldContext BuildFieldContext(

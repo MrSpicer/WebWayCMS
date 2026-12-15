@@ -4,13 +4,17 @@ using Microsoft.Extensions.Primitives;
 
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Services.Variants;
+using WebWayCMS.ViewComponents;
 
 namespace WebWayCMS.Admin.Variants;
 
 /// <summary>
 /// Turns the admin variant switcher's <c>?culture=…</c>/<c>?segment=…</c> (query or posted form) into the request's
 /// write variant, so the edit form, the page/layout zone editor and the history read and write that variant. A bare
-/// request (or the default values) keeps the default variant, so a default-only site is unchanged.
+/// request (or the default values) keeps the default variant, so a default-only site is unchanged. It only acts on
+/// admin surfaces (<c>/wadmin</c> and the admin's <c>/api</c>): a public page reads its culture from the URL prefix
+/// alone, so <c>/about?culture=fr-ca</c> is the default page, as on a rendering-only host.
 /// </summary>
 public sealed class ContentVariantScopeFilter : IAsyncActionFilter
 {
@@ -21,20 +25,28 @@ public sealed class ContentVariantScopeFilter : IAsyncActionFilter
     public const string SegmentKey = "segment";
 
     private readonly ISiteContext _site;
+    private readonly IReadOnlyList<IAdminVariantAxis> _axes;
 
-    public ContentVariantScopeFilter(ISiteContext site)
+    public ContentVariantScopeFilter(ISiteContext site, IEnumerable<IAdminVariantAxis>? axes = null)
     {
         _site = site ?? throw new ArgumentNullException(nameof(site));
+        _axes = axes?.ToList() ?? [];
     }
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var http = context.HttpContext;
 
-        // The draft preview resolves its culture in the route transformer (/_preview?culture=), which also pins the
-        // write scope the route transformer's reads use; never overrule it from the raw query here.
-        if (http.Request.Path.StartsWithSegments(PreviewConstants.PathPrefix)
-            || http.Items.ContainsKey(ContentVariantScope.ItemKey))
+        // Public pages (registered as MVC controllers too) and the draft preview (/_preview?culture=, resolved by the
+        // route transformer) never take a variant from here: only the URL prefix or the transformer chooses theirs.
+        if (!IsAdminSurface(http.Request.Path))
+        {
+            await next();
+            return;
+        }
+
+        // A write variant something earlier pinned for the whole request is never overruled from the raw query here.
+        if (http.Items.ContainsKey(ContentVariantScope.ItemKey))
         {
             await next();
             return;
@@ -65,7 +77,14 @@ public sealed class ContentVariantScopeFilter : IAsyncActionFilter
             return;
         }
 
-        var variant = new ContentVariant(normalized, segment?.Trim() ?? string.Empty);
+        var normalizedSegment = ContentSegments.Normalize(segment);
+        if (normalizedSegment == null || !AdminVariantAxes.IsKnownSegment(normalizedSegment, _axes))
+        {
+            await next();
+            return;
+        }
+
+        var variant = new ContentVariant(normalized, normalizedSegment);
         if (variant == ContentVariant.Default)
         {
             await next();
@@ -73,8 +92,18 @@ public sealed class ContentVariantScopeFilter : IAsyncActionFilter
         }
 
         http.Items[ContentVariantScope.ItemKey] = variant;
+
+        // Draft reads follow the selected culture with its fallbacks (fr-ca → fr → default), like the culture's
+        // visitors: the zone editor shows an untranslated widget from the default language.
+        if (variant.Culture.Length > 0 && !http.Items.ContainsKey(CmsRequestCulture.ItemKey))
+            http.Items[CmsRequestCulture.ItemKey] = variant.Culture;
         await next();
     }
+
+    /// <summary>The admin pages and the admin's JSON API (the zone editor's widget calls, media upload).</summary>
+    internal static bool IsAdminSurface(PathString path)
+        => AdminPathPrefix.Matches(path.Value ?? string.Empty)
+            || path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase);
 
     private static async Task<string?> ReadAsync(HttpContext http, string key)
     {

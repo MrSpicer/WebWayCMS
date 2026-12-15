@@ -20,7 +20,10 @@ public sealed class ContentOverviewService : IContentOverviewService
 
     public async Task<IReadOnlyDictionary<string, ContentTypeCounts>> GetCountsByTypeAsync(CancellationToken ct = default)
     {
-        var versions = _context.Set<ContentVersion>();
+        // The default variant counts an item once: a translation is the same item, not another one, and its own state
+        // (a draft-only translation of a live page) would otherwise read as the item's.
+        var versions = _context.Set<ContentVersion>()
+            .Where(v => v.Culture == string.Empty && v.Segment == string.Empty);
         var rows = await _context.Set<ContentNode>()
             .AsNoTracking()
             .Where(n => !n.IsDeleted && versions.Any(v => v.NodeId == n.Id && v.IsCurrentDraft))
@@ -72,7 +75,9 @@ public sealed class ContentOverviewService : IContentOverviewService
                 v.ChangeNote,
                 v.State,
                 v.CreatedUtc,
-                versions.Any(p => p.NodeId == v.NodeId && p.State == ContentVersionState.Published)))
+                // Live in the changed version's own variant (a translation's edit reports the translation's state).
+                versions.Any(p => p.NodeId == v.NodeId && p.Culture == v.Culture && p.Segment == v.Segment
+                               && p.State == ContentVersionState.Published)))
             .ToListAsync(ct);
 
         return rows.DistinctBy(r => r.NodeId).Take(take).ToList();

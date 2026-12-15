@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.PageLayout;
@@ -289,6 +290,52 @@ public class PageLayoutModelTests
         {
             _zones.DeletePageZonesAsync(nodeId, Arg.Any<CancellationToken>());
             _store.DeleteAsync(nodeId, false, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Test]
+    public async Task UnpublishAsync_TakesTheLayoutAndItsVariantsZoneItemsOffline()
+    {
+        var nodeId = Guid.NewGuid();
+        _store.UnpublishAsync(nodeId, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+
+        var result = await NewModel().UnpublishAsync(nodeId);
+
+        Assert.That(result.Success, Is.True);
+        await _zones.Received(1).UnpublishRootZoneVariantAsync(nodeId, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task UnpublishAsync_Failed_LeavesTheZonesAlone()
+    {
+        var nodeId = Guid.NewGuid();
+        _store.UnpublishAsync(nodeId, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(false, "nope"));
+
+        var result = await NewModel().UnpublishAsync(nodeId);
+
+        Assert.That(result.Success, Is.False);
+        await _zones.DidNotReceive().UnpublishRootZoneVariantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task DeleteVariantAsync_TakesTheDeletedVariantsZoneItemsOffline()
+    {
+        var nodeId = Guid.NewGuid();
+        var fr = new ContentVariant("fr", string.Empty);
+        var variants = new ContentVariantScope();
+        _store.DeleteVariantAsync(nodeId, fr, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+        ContentVariant? seen = null;
+        _zones.UnpublishRootZoneVariantAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(_ => { seen = variants.Current; return new List<Guid>(); });
+        var model = new PageLayoutModel(_store, _mapper, _zones, _history, _sites, _siteContext,
+            new AdminCrudServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: variants));
+
+        var result = await model.DeleteVariantAsync(nodeId, "fr", string.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.True);
+            Assert.That(seen, Is.EqualTo(fr));
         });
     }
 }

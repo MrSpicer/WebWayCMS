@@ -125,6 +125,47 @@ public class VariantContentStoreTests
     }
 
     [Test]
+    public async Task SaveDraftAsync_OverlongSegment_IsRefusedWithoutWriting()
+    {
+        var nodeId = await CreateDefaultPublishedAsync();
+
+        await using var ctx = NewContext();
+        var scope = new ContentVariantScope();
+        var store = TestStore.Create<ContentBlockDTO>(ctx, "contentblocks", variantScope: scope);
+        var draft = await store.GetCurrentDraftAsync(nodeId);
+        ContentWriteResult result;
+        using (scope.Use(new ContentVariant("fr", new string('x', 65))))
+            result = await store.SaveDraftAsync(draft!, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.ErrorMessage, Is.EqualTo(ContentSegments.TooLongMessage));
+        });
+        using var check = NewContext();
+        Assert.That(await check.Set<ContentVersion>().AnyAsync(v => v.NodeId == nodeId && v.Segment.Length > 0), Is.False);
+    }
+
+    [Test]
+    public async Task CreateVariantAsync_OverlongSegment_IsRefusedWithoutWriting()
+    {
+        var nodeId = await CreateDefaultPublishedAsync();
+
+        await using var ctx = NewContext();
+        var store = TestStore.Create<ContentBlockDTO>(ctx, "contentblocks");
+
+        var result = await store.CreateVariantAsync(nodeId, new ContentVariant("fr", new string('x', 65)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.ErrorMessage, Is.EqualTo(ContentSegments.TooLongMessage));
+        });
+        using var check = NewContext();
+        Assert.That(await check.Set<ContentVersion>().AnyAsync(v => v.NodeId == nodeId && v.Segment.Length > 0), Is.False);
+    }
+
+    [Test]
     public async Task SaveDraft_WithAVariantScope_StampsTheVariant()
     {
         var nodeId = await CreateDefaultPublishedAsync();
@@ -217,7 +258,7 @@ public class VariantContentStoreTests
         var store = TestStore.Create<ContentBlockDTO>(ctx, "contentblocks");
         await store.CreateVariantAsync(nodeId, Fr);
 
-        Assert.That(await store.DeleteVariantAsync(nodeId, Fr), Is.True);
+        Assert.That((await store.DeleteVariantAsync(nodeId, Fr)).Success, Is.True);
 
         using var check = NewContext();
         Assert.That(await check.Set<ContentVersion>().InVariant(Fr).CountAsync(v => v.NodeId == nodeId), Is.Zero);
@@ -236,9 +277,18 @@ public class VariantContentStoreTests
         using (scope.Use(Fr))
             await store.PublishAsync(nodeId);
 
-        Assert.That(await store.DeleteVariantAsync(nodeId, ContentVariant.Default), Is.False);
-        Assert.That(await store.DeleteVariantAsync(nodeId, Fr), Is.False);
-        Assert.That(await store.DeleteVariantAsync(nodeId, new ContentVariant("de", "")), Is.False);
+        var defaultResult = await store.DeleteVariantAsync(nodeId, ContentVariant.Default);
+        var liveResult = await store.DeleteVariantAsync(nodeId, Fr);
+        var missingResult = await store.DeleteVariantAsync(nodeId, new ContentVariant("de", ""));
+        Assert.Multiple(() =>
+        {
+            Assert.That(defaultResult.Success, Is.False);
+            Assert.That(defaultResult.ErrorMessage, Is.EqualTo(ContentStore<ContentBlockDTO>.DefaultVariantDeleteMessage));
+            Assert.That(liveResult.Success, Is.False);
+            Assert.That(liveResult.ErrorMessage, Is.EqualTo(ContentStore<ContentBlockDTO>.LiveVariantDeleteMessage));
+            Assert.That(missingResult.Success, Is.False);
+            Assert.That(missingResult.ErrorMessage, Is.EqualTo(ContentStore<ContentBlockDTO>.VariantNotFoundMessage));
+        });
     }
 
     [Test]
@@ -275,7 +325,7 @@ public class VariantContentStoreTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(deleted, Is.False);
+            Assert.That(deleted.Success, Is.False);
             Assert.That(gate.LastOperation?.Action, Is.EqualTo(ContentLifecycleAction.DeleteVariant));
             Assert.That(gate.LastOperation?.Variant, Is.EqualTo(Fr));
         });
@@ -291,7 +341,7 @@ public class VariantContentStoreTests
         await store.CreateVariantAsync(nodeId, Fr);
 
         await using var transaction = await ctx.Database.BeginTransactionAsync();
-        Assert.That(await store.DeleteVariantAsync(nodeId, Fr), Is.True);
+        Assert.That((await store.DeleteVariantAsync(nodeId, Fr)).Success, Is.True);
         await transaction.CommitAsync();
     }
 
@@ -323,7 +373,7 @@ public class VariantContentStoreTests
         await using var ctx = NewContext();
         var failing = new ThrowingSaveStore<ContentBlockDTO>(ctx);
 
-        Assert.That(await failing.DeleteVariantAsync(nodeId, Fr), Is.False);
+        Assert.That((await failing.DeleteVariantAsync(nodeId, Fr)).Success, Is.False);
 
         using var check = NewContext();
         Assert.Multiple(() =>

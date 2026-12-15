@@ -16,6 +16,7 @@ using WebWayCMS.Models.Editing;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Services.WidgetInheritance;
+using WebWayCMS.TagHelpers;
 
 namespace WebWayCMS.Controllers.Admin;
 
@@ -141,20 +142,96 @@ public class AdminContentController : Controller
         var vm = await handler.GetUpsertViewModelAsync(id, Request.Query, ct);
         if (vm == null && id != Guid.Empty && _variantScope != null && variant != ContentVariant.Default)
         {
-            // The variant has no draft yet: show the default variant's values as the starting point. The first save
-            // creates the variant (AdminCrudModel.EnsureVariantDraftAsync) and applies the edits.
-            using (_variantScope.Use(ContentVariant.Default))
-                vm = await handler.GetUpsertViewModelAsync(id, Request.Query, ct);
+            // The variant has no draft yet: the form starts from a default-language version (or a blank slate) the
+            // admin picks. The first save starts the variant inside the store's save and applies the edits.
+            vm = await StartingContentAsync(handler, _variantScope, id, ct);
             if (vm != null)
                 ViewData["Variant:Creating"] = true;
         }
 
         if (vm == null) return NotFound();
+        await LockDefaultOwnedFieldsAsync(handler, id, vm, ct);
         if (isModal)
             ViewData[AdminModal.ViewDataKey] = true;
         else
             ViewData[RelationChildrenPanelViewModel.ViewDataKey] = await RelationChildrenAsync(handler.ContentType, id, ct);
         return View(handler.UpsertViewPath, vm);
+    }
+
+    /// <summary>
+    /// The form of a translation that does not exist yet: the default language's version the <c>?from=</c> query
+    /// names (preselected: the latest published, else the current draft), or a blank slate, with the picker in
+    /// ViewData. Null when the default language has no current draft either.
+    /// </summary>
+    private async Task<object?> StartingContentAsync(
+        IAdminCrudHandler handler, IContentVariantScope scope, Guid id, CancellationToken ct)
+    {
+        object? current;
+        VersionHistoryViewModel? history = null;
+        using (scope.Use(ContentVariant.Default))
+        {
+            current = await handler.GetUpsertViewModelAsync(id, Request.Query, ct);
+            if (current != null && handler.SupportsVersionHistory)
+                history = await handler.GetVersionHistoryViewModelAsync(id, ct);
+        }
+        if (current == null)
+            return null;
+
+        history?.RestrictToVariant(ContentVariant.Default);
+        var versions = history?.Versions.Where(v => !v.IsDeleted).OrderByDescending(v => v.Version).ToList() ?? [];
+        var latest = versions.FirstOrDefault(v => v.IsLatest);
+        var preferred = versions.FirstOrDefault(v => v.IsPublished) ?? latest;
+
+        var requested = Request.Query[VariantStartingContentModel.QueryKey].ToString();
+        var selected = requested == VariantStartingContentModel.BlankValue
+                       || versions.Any(v => v.Id.ToString() == requested)
+            ? requested
+            : preferred?.Id.ToString() ?? string.Empty;
+
+        var vm = current;
+        if (selected == VariantStartingContentModel.BlankValue)
+        {
+            VariantStartingContent.Blank(vm, await handler.GetDefaultOwnedFieldsAsync(id, vm.GetType(), ct) ?? []);
+        }
+        else if (Guid.TryParse(selected, out var versionId) && versionId != latest?.Id)
+        {
+            // An older version's values, saved against the default's current draft (the restore form's model).
+            using (scope.Use(ContentVariant.Default))
+                vm = await handler.GetRestoreVersionViewModelAsync(versionId, ct) ?? current;
+        }
+
+        var options = versions
+            .Select(v => new VariantStartOption(
+                v.Id.ToString(),
+                $"Version {v.Version}{(v.IsPublished ? " · Published" : v.IsLatest ? " · Current draft" : string.Empty)}"
+                    + (string.IsNullOrWhiteSpace(v.ChangeNote) ? string.Empty : $" · {v.ChangeNote}"),
+                v.Id.ToString() == selected))
+            .Append(new VariantStartOption(VariantStartingContentModel.BlankValue, "Blank (empty text fields)",
+                selected == VariantStartingContentModel.BlankValue))
+            .ToList();
+        ViewData[VariantStartingContentModel.ViewDataKey] = new VariantStartingContentModel(options);
+        return vm;
+    }
+
+    /// <summary>
+    /// In a translation, the fields the default language owns render locked, each with a link to edit it there.
+    /// </summary>
+    private async Task LockDefaultOwnedFieldsAsync(IAdminCrudHandler handler, Guid? id, object vm, CancellationToken ct)
+    {
+        if (id is not { } nodeId || nodeId == Guid.Empty
+            || (_variantScope?.Current ?? ContentVariant.Default) == ContentVariant.Default)
+            return;
+
+        var locked = await handler.GetDefaultOwnedFieldsAsync(nodeId, vm.GetType(), ct) ?? [];
+        if (locked.Count == 0)
+            return;
+
+        // This form's own URL in the default language (a POST re-render posts to the same edit URL).
+        var defaultUrl = AdminVariantUrls.WithoutVariant(
+            $"{Request.PathBase}{Request.Path}{Request.QueryString}", VariantStartingContentModel.QueryKey);
+        ViewData[FormFieldsTagHelper.LockedPropertiesViewDataKey] = locked;
+        ViewData[FormFieldsTagHelper.LockedHelpHtmlViewDataKey] =
+            $"Shared by every language. <a href=\"{System.Text.Encodings.Web.HtmlEncoder.Default.Encode(defaultUrl)}\">Edit in the default language</a>";
     }
 
     /// <summary>
@@ -278,6 +355,7 @@ public class AdminContentController : Controller
     /// </summary>
     private async Task<IActionResult> ModalOrViewAsync(IAdminCrudHandler handler, object model, Guid? id, bool isModal, CancellationToken ct)
     {
+        await LockDefaultOwnedFieldsAsync(handler, id, model, ct);
         if (!isModal)
         {
             if (id is { } nodeId && nodeId != Guid.Empty)

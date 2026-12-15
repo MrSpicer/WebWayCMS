@@ -21,7 +21,37 @@
 
 @if (ViewData["Variant:Creating"] is true)
 {
-    <div class="notification is-info is-light py-2">Saving creates this language's version from the default one. The default's shared fields (parent, list, layout) stay the default's.</div>
+    var starting = ViewData[VariantStartingContentModel.ViewDataKey] as VariantStartingContentModel;
+    <div class="notification is-info is-light py-2">
+        <p>This language has no version yet. Saving creates it from the content below; fields shared by every language stay the default language's.</p>
+        @if (starting != null)
+        {
+            @* A GET: choosing the starting content reloads the form, nothing is saved until Save. *@
+            <form method="get" class="field has-addons mt-2 mb-0" aria-label="Starting content">
+                <partial name="_VariantHidden" />
+                @if (!string.IsNullOrEmpty(returnUrl))
+                {
+                    <input type="hidden" name="@AdminReturnUrl.FieldName" value="@returnUrl" />
+                }
+                @if (AdminModal.IsModal(ViewData))
+                {
+                    <input type="hidden" name="@AdminModal.QueryKey" value="1" />
+                }
+                <div class="control"><span class="button is-small is-static">Start from</span></div>
+                <div class="control">
+                    <div class="select is-small">
+                        <select name="@VariantStartingContentModel.QueryKey">
+                            @foreach (var option in starting.Options)
+                            {
+                                <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="control"><button type="submit" class="button is-small">Load</button></div>
+            </form>
+        }
+    </div>
 }
 
 <form asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@Model.ContentType" method="post" id="@Model.FormId" novalidate>

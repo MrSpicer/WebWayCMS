@@ -12,6 +12,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.ContentSeeding;
+using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -771,17 +772,50 @@ public class JsonContentSeederTests
         await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
     }
 
+    private static IAdminVariantAxis SegmentAxis(params string[] values)
+    {
+        var axis = Substitute.For<IAdminVariantAxis>();
+        axis.Name.Returns("segment");
+        axis.GetOptions().Returns(values.Select(v => new AdminVariantAxisOption { Value = v, Label = v }).ToList());
+        return axis;
+    }
+
     [Test]
     public async Task Seed_VariantItemWithSegment_ResolvesItsVariant()
     {
-        // A valid culture + a segment exercise the variant normalization; the unknown content type then skips the
-        // item without a save, which is all this test needs.
+        // A valid culture + a known segment exercise the variant normalization; the unknown content type then skips
+        // the item without a save, which is all this test needs.
         var json = "{\"items\":[{\"id\":\"" + Guid.NewGuid() + "\",\"contentType\":\"unknown-host-type\",\"culture\":\"fr-ca\",\"segment\":\"abc\",\"fields\":{}}]}";
-        NewSeeder(Provider(Source("a.json", json)));
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("a.json", json)) }, _registry, _records, OptionsOf(),
+            variantAxes: new[] { SegmentAxis("abc") });
 
         await _seeder.SeedAsync();
 
         _registry.Received().GetHandler("unknown-host-type");
+    }
+
+    [Test]
+    public async Task Seed_UnknownSegment_SkipsTheItem()
+    {
+        var json = "{\"items\":[{\"id\":\"" + Guid.NewGuid() + "\",\"contentType\":\"pages\",\"culture\":\"fr-ca\",\"segment\":\"unknown\",\"fields\":{}}]}";
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("a.json", json)) }, _registry, _records, OptionsOf(),
+            variantAxes: new[] { SegmentAxis("known") });
+
+        await _seeder.SeedAsync();
+
+        await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_OverlongSegment_SkipsTheItem()
+    {
+        var json = "{\"items\":[{\"id\":\"" + Guid.NewGuid() + "\",\"contentType\":\"pages\",\"culture\":\"fr-ca\",\"segment\":\"" + new string('x', 65) + "\",\"fields\":{}}]}";
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("a.json", json)) }, _registry, _records, OptionsOf(),
+            variantAxes: new[] { SegmentAxis(new string('x', 65)) });
+
+        await _seeder.SeedAsync();
+
+        await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -816,23 +850,60 @@ public class JsonContentSeederTests
     }
 
     [Test]
-    public async Task Seed_VariantOfRawNodeId_TargetsThatNodeDirectly()
+    public async Task Seed_VariantOfRawNodeId_TargetsThatNodeDirectlyAndStartsFromTheDefaultsDraft()
     {
         StubHandler();
         var target = Guid.Parse("bbbbbbbb-0000-4000-8000-000000000002");
+        var defaultParent = Guid.NewGuid();
+        var scope = new ContentVariantScope();
         _handler.GetUpsertViewModelAsync(Arg.Any<Guid?>(), Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
-            .Returns((object?)null);
-        _handler.CreateVariantAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(new AdminSaveResult(true, NodeId: target));
+            .Returns(ci => scope.Current == ContentVariant.Default
+                ? new SeedFakeUpsert { Title = "Default", ParentNodeId = defaultParent }
+                : null);
+        object? saved = null;
+        _handler.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(true, NodeId: target))
+            .AndDoes(c => saved = c.Arg<object>());
 
         var json = "{\"items\":[{\"id\":\"" + Guid.NewGuid() + "\",\"contentType\":\"pages\",\"culture\":\"fr-ca\"," +
                    "\"variantOf\":\"" + target + "\",\"fields\":{\"title\":\"French\"}}]}";
-        NewSeeder(Provider(Source("a.json", json)));
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("a.json", json)) }, _registry, _records, OptionsOf(),
+            variantScope: scope);
 
         await _seeder.SeedAsync();
 
-        await _handler.Received(1).CreateVariantAsync(
-            target, "fr-ca", string.Empty, null, Arg.Any<CancellationToken>());
+        var model = (SeedFakeUpsert)saved!;
+        await _handler.DidNotReceive().CreateVariantAsync(
+            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.Title, Is.EqualTo("French"));
+            Assert.That(model.ParentNodeId, Is.EqualTo(defaultParent), "the merge base came from the default variant");
+            Assert.That(scope.Current, Is.EqualTo(ContentVariant.Default));
+        });
+    }
+
+    [Test]
+    public async Task Seed_VariantOfSaveFails_DoesNotCreateTheVariantAndDoesNotRecord()
+    {
+        StubHandler();
+        var target = Guid.Parse("bbbbbbbb-0000-4000-8000-000000000002");
+        var scope = new ContentVariantScope();
+        _handler.GetUpsertViewModelAsync(Arg.Any<Guid?>(), Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
+            .Returns(ci => scope.Current == ContentVariant.Default ? new SeedFakeUpsert { Title = "Default" } : null);
+        _handler.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(false, "validation failed", "Title"));
+
+        var json = "{\"items\":[{\"id\":\"" + Guid.NewGuid() + "\",\"contentType\":\"pages\",\"culture\":\"fr-ca\"," +
+                   "\"variantOf\":\"" + target + "\",\"fields\":{\"title\":\"\"}}]}";
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("a.json", json)) }, _registry, _records, OptionsOf(),
+            variantScope: scope);
+
+        await _seeder.SeedAsync();
+
+        await _handler.DidNotReceive().CreateVariantAsync(
+            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await _records.DidNotReceive().UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>());
     }
 
     [Test]

@@ -8,6 +8,7 @@ using WebWayCMS.Models.Shared;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Mcp;
 
@@ -23,16 +24,19 @@ public sealed class VersionToolset
     private readonly IContentLifecycle? _lifecycle;
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
+    private readonly IEnumerable<IAdminVariantAxis>? _variantAxes;
 
     public VersionToolset(
         IAdminHandlerRegistry registry, IMcpCaller caller, IContentLifecycle? lifecycle = null,
-        IContentVariantScope? variantScope = null, ISiteContext? siteContext = null)
+        IContentVariantScope? variantScope = null, ISiteContext? siteContext = null,
+        IEnumerable<IAdminVariantAxis>? variantAxes = null)
     {
         _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
         _variantScope = variantScope;
         _siteContext = siteContext;
+        _variantAxes = variantAxes;
     }
 
     private IAdminCrudHandler ResolveVersioned(string contentType) => McpToolHelpers.ResolveVersioned(_registry, contentType);
@@ -46,13 +50,13 @@ public sealed class VersionToolset
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = ResolveVersioned(contentType);
         var vm = await handler.GetVersionHistoryViewModelAsync(nodeId, ct);
         if (vm == null)
             throw new McpException($"No version history found for nodeId '{nodeId}'.");
         // The selected variant's history (its version numbers count up separately from the other languages').
-        vm.RestrictToVariant(McpToolHelpers.ToVariant(culture, segment, _siteContext));
+        vm.RestrictToVariant(McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes));
         return vm;
     }
 
@@ -65,7 +69,7 @@ public sealed class VersionToolset
         [Description("Optional: the variant segment.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = ResolveVersioned(contentType);
         var vm = await handler.GetRestoreVersionViewModelAsync(versionId, ct);
         if (vm == null)
@@ -83,7 +87,7 @@ public sealed class VersionToolset
         [Description("Optional: the variant segment.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = ResolveVersioned(contentType);
         await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.Restore, null, _caller, _lifecycle, ct);
         return await McpToolHelpers.RestoreVersionAsync(handler, versionId, expectedVersionNumber, ct);
@@ -98,7 +102,7 @@ public sealed class VersionToolset
         [Description("Optional: the variant segment.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = ResolveVersioned(contentType);
         await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.DeleteVersion, null, _caller, _lifecycle, ct);
         return McpToolHelpers.DeleteResult(await handler.TryDeleteVersionAsync(versionId, ct));

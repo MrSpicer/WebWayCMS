@@ -93,6 +93,125 @@ public class ArticleViewComponentTests
     }
 
     [Test]
+    public async Task Single_OwnRouteWithSlug_ReportsTheArticlesSlugPerCulture()
+    {
+        var nodeId = Guid.NewGuid();
+        _articleModel.GetBySlugAsync("mon-article", Arg.Any<CancellationToken>())
+            .Returns(new ArticleViewModel { Title = "Post", NodeId = nodeId });
+        _articleModel.GetPublishedSlugsAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, string> { [""] = "my-article", ["fr-ca"] = "mon-article" });
+        MatchedRoute(_itemId, WidgetRouteTokens, "mon-article");
+
+        await _component.InvokeAsync(Single());
+
+        var reported = WidgetRouteAlternates.Get(_component.HttpContext);
+        Assert.Multiple(() =>
+        {
+            Assert.That(reported, Is.Not.Null);
+            Assert.That(reported![""]["slug"], Is.EqualTo("my-article"));
+            Assert.That(reported["fr-ca"]["slug"], Is.EqualTo("mon-article"));
+        });
+    }
+
+    [Test]
+    public async Task Single_OwnRouteWithSlug_NothingPublished_ReportsNothing()
+    {
+        var nodeId = Guid.NewGuid();
+        _articleModel.GetBySlugAsync("my-post", Arg.Any<CancellationToken>())
+            .Returns(new ArticleViewModel { Title = "Post", NodeId = nodeId });
+        _articleModel.GetPublishedSlugsAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, string>());
+        MatchedRoute(_itemId, WidgetRouteTokens, "my-post");
+
+        await _component.InvokeAsync(Single());
+
+        Assert.That(WidgetRouteAlternates.Get(_component.HttpContext), Is.Null);
+    }
+
+    [Test]
+    public async Task ResolveRouteAlternatesAsync_NoSlug_ReturnsNull()
+    {
+        IRoutableViewComponent routable = _component;
+
+        var result = await routable.ResolveRouteAlternatesAsync(_itemId, new Dictionary<string, string>(), CancellationToken.None);
+
+        Assert.That(result, Is.Null);
+        await _articleModel.DidNotReceive().GetBySlugAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task ResolveRouteAlternatesAsync_MissingOrNodelessArticle_ReturnsNull()
+    {
+        IRoutableViewComponent routable = _component;
+        var values = new Dictionary<string, string> { ["slug"] = "mon-post" };
+        _articleModel.GetBySlugAsync("mon-post", Arg.Any<CancellationToken>()).Returns((ArticleViewModel?)null);
+        var missing = await routable.ResolveRouteAlternatesAsync(_itemId, values, CancellationToken.None);
+
+        _articleModel.GetBySlugAsync("mon-post", Arg.Any<CancellationToken>())
+            .Returns(new ArticleViewModel { Title = "Post" });
+        var nodeless = await routable.ResolveRouteAlternatesAsync(_itemId, values, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(missing, Is.Null);
+            Assert.That(nodeless, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task ResolveRouteAlternatesAsync_Success_ReturnsThePublishedSlugs()
+    {
+        IRoutableViewComponent routable = _component;
+        var nodeId = Guid.NewGuid();
+        _articleModel.GetBySlugAsync("mon-post", Arg.Any<CancellationToken>())
+            .Returns(new ArticleViewModel { Title = "Post", NodeId = nodeId });
+        _articleModel.GetPublishedSlugsAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, string> { [""] = "my-post", ["fr-ca"] = "mon-post" });
+
+        var result = await routable.ResolveRouteAlternatesAsync(
+            _itemId, new Dictionary<string, string> { ["slug"] = "mon-post" }, CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result![""]["slug"], Is.EqualTo("my-post"));
+            Assert.That(result["fr-ca"]["slug"], Is.EqualTo("mon-post"));
+        });
+    }
+
+    [Test]
+    public async Task ResolveRouteAlternatesAsync_NothingPublished_ReturnsNull()
+    {
+        IRoutableViewComponent routable = _component;
+        var nodeId = Guid.NewGuid();
+        _articleModel.GetBySlugAsync("mon-post", Arg.Any<CancellationToken>())
+            .Returns(new ArticleViewModel { Title = "Post", NodeId = nodeId });
+        _articleModel.GetPublishedSlugsAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, string>());
+
+        var result = await routable.ResolveRouteAlternatesAsync(
+            _itemId, new Dictionary<string, string> { ["slug"] = "mon-post" }, CancellationToken.None);
+
+        Assert.That(result, Is.Null);
+    }
+
+    [Test]
+    public async Task List_OwnRoute_ReportsTheArticlesSlugPerCulture()
+    {
+        var listId = Guid.NewGuid();
+        var nodeId = Guid.NewGuid();
+        _articleModel.GetBySlugAsync("my-post", Arg.Any<CancellationToken>())
+            .Returns(new ArticleViewModel { Title = "Post", ArticleListId = listId, NodeId = nodeId });
+        _articleModel.GetPublishedSlugsAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, string> { [""] = "my-post" });
+        MatchedRoute(_itemId, WidgetRouteTokens, "my-post", "/blog/{slug:regex(^[a-z0-9-]+$)}");
+
+        await _component.InvokeAsync(List(listId));
+
+        Assert.That(WidgetRouteAlternates.Get(_component.HttpContext)![""]["slug"], Is.EqualTo("my-post"));
+    }
+
+    [Test]
     public async Task Single_SlugIsUrlDecoded()
     {
         _articleModel.GetBySlugAsync("caf%C3%A9", Arg.Any<CancellationToken>()).Returns((ArticleViewModel?)null);

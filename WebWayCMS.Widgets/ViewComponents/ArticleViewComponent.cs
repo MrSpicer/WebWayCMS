@@ -99,6 +99,8 @@ public class ArticleViewComponent : WidgetViewComponent, IRoutableViewComponent
         if (article == null || article.ArticleListId != config.ArticleListId)
             return View("_NotFound");
 
+        await ReportAlternatesAsync(article, ct);
+
         var single = new ArticleContentZoneConfiguration
         {
             ViewName = config.ViewName,
@@ -146,6 +148,31 @@ public class ArticleViewComponent : WidgetViewComponent, IRoutableViewComponent
         return (braceIdx >= 0 ? pattern[..braceIdx] : pattern).TrimEnd('/');
     }
 
+    /// <summary>
+    /// On this item's own <c>{slug}</c> route, tells the page head the article's slug in every language it is
+    /// published in (<see cref="WidgetRouteAlternates"/>), so its <c>hreflang</c> links name the translated URLs.
+    /// </summary>
+    private async Task ReportAlternatesAsync(ArticleViewModel article, CancellationToken ct)
+    {
+        if (article.NodeId is not { } nodeId)
+            return;
+
+        if (await AlternatesForArticleAsync(nodeId, ct) is { } report)
+            WidgetRouteAlternates.Set(HttpContext, report);
+    }
+
+    private async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>?> AlternatesForArticleAsync(
+        Guid nodeId, CancellationToken ct)
+    {
+        var slugs = await _articleModel.GetPublishedSlugsAsync(nodeId, ct);
+        return slugs.Count == 0
+            ? null
+            : slugs.ToDictionary(
+                s => s.Key,
+                s => (IReadOnlyDictionary<string, string>)new Dictionary<string, string> { ["slug"] = s.Value },
+                StringComparer.Ordinal);
+    }
+
     /// <summary>The URL-decoded <c>slug</c> route value, or null when absent or empty.</summary>
     private string? RouteSlug()
         => ViewContext.RouteData.Values.TryGetValue("slug", out var slugObj) && slugObj is string slug && slug.Length > 0
@@ -166,6 +193,8 @@ public class ArticleViewComponent : WidgetViewComponent, IRoutableViewComponent
         {
             attempted = true;
             article = await _articleModel.GetBySlugAsync(slug, ct);
+            if (article != null)
+                await ReportAlternatesAsync(article, ct);
         }
 
         if (article == null && config.ArticleId is { } articleId && articleId != Guid.Empty)
@@ -183,6 +212,18 @@ public class ArticleViewComponent : WidgetViewComponent, IRoutableViewComponent
     }
 
     string IRoutableViewComponent.ComponentName => "Article";
+
+    async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>?> IRoutableViewComponent.ResolveRouteAlternatesAsync(
+        Guid contentZoneItemNodeId, IReadOnlyDictionary<string, string> routeValues, CancellationToken ct)
+    {
+        if (!routeValues.TryGetValue("slug", out var raw) || string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        var article = await _articleModel.GetBySlugAsync(System.Net.WebUtility.UrlDecode(raw), ct);
+        return article?.NodeId is { } nodeId
+            ? await AlternatesForArticleAsync(nodeId, ct)
+            : null;
+    }
 
     Task<IReadOnlyList<CMSRouteDTO>> IRoutableViewComponent.GenerateRoutesAsync(
         string parentRoute, Guid contentZoneItemNodeId, WidgetDisplayMode displayMode, CancellationToken ct)

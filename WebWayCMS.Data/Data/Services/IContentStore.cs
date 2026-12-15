@@ -77,8 +77,8 @@ public interface IContentStore<T> where T : class, IVersionedContent
     Task<ContentWriteResult> CreateVariantAsync(
         Guid nodeId, Variants.ContentVariant variant, Guid? sourceVersionId = null, CancellationToken ct = default);
 
-    // deletes every version of one variant; refuses the default variant and a live one
-    Task<bool> DeleteVariantAsync(Guid nodeId, Variants.ContentVariant variant, CancellationToken ct = default);
+    // deletes every version of one variant; refuses the default variant and a live one, with a distinct message
+    Task<ContentWriteResult> DeleteVariantAsync(Guid nodeId, Variants.ContentVariant variant, CancellationToken ct = default);
 
     Task<bool> DeleteAsync(Guid nodeId, bool softDelete, CancellationToken ct = default);
     Task<bool> DeleteVersionAsync(Guid versionId, CancellationToken ct = default);

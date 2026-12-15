@@ -83,7 +83,7 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     public async Task<(bool Success, string? ErrorMessage)> RestoreItemVersionAsync(Guid versionId, string? metadataJson, int? expectedVersionNumber, CancellationToken ct = default)
     {
         var historical = await _itemStore.GetVersionAsync(versionId, ct);
-        var current = historical == null ? null : await _itemStore.GetCurrentDraftAsync(historical.Version.Node.Id, ct);
+        var current = historical == null ? null : await EffectiveItemDraftAsync(historical.Version.Node.Id, ct);
         if (historical != null && current != null)
         {
             // The same document the service will store, so the remap plan is planned against what is saved.
@@ -212,8 +212,29 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     }
 
     public async Task<ContentZoneItemDTO?> GetItemByNodeIdAsync(Guid itemNodeId, CancellationToken ct = default)
+        => await EffectiveItemDraftAsync(itemNodeId, ct);
+
+    /// <summary>
+    /// An item's current draft as the write variant sees it: its own, else (an untranslated item while a translation
+    /// is edited) the first fallback's that has one (<c>fr</c>, then the default, for <c>fr-ca</c>), as the zone
+    /// editor shows it. Saving it starts the item's translation from that draft (the store's first save of a variant).
+    /// </summary>
+    private async Task<ContentZoneItemDTO?> EffectiveItemDraftAsync(Guid itemNodeId, CancellationToken ct)
     {
-        return await _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
+        var own = await _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
+        if (own != null)
+            return own;
+
+        foreach (var fallback in WriteVariantFallbacks)
+        {
+            using (VariantScope.Use(fallback))
+            {
+                if (await _itemStore.GetCurrentDraftAsync(itemNodeId, ct) is { } found)
+                    return found;
+            }
+        }
+
+        return null;
     }
 
     public async Task<ContentZoneItemDTO?> GetItemVersionAsync(Guid versionId, CancellationToken ct = default)
@@ -246,7 +267,7 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     public async Task<bool> UpdateItemAsync(ContentZoneItemDTO item, CancellationToken ct = default, int? expectedVersionNumber = null)
     {
         ArgumentNullException.ThrowIfNull(item);
-        var existing = item.Version?.Node == null ? null : await _itemStore.GetCurrentDraftAsync(item.Version.Node.Id, ct);
+        var existing = item.Version?.Node == null ? null : await EffectiveItemDraftAsync(item.Version.Node.Id, ct);
         var remap = existing == null ? null : await PlanSlotRemapAsync(existing, ContentZoneService.MergeUpdate(existing, item), ct);
         return remap == null
             ? await _service.UpdateItemAsync(item, ct, expectedVersionNumber)
@@ -272,8 +293,8 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
         => await _itemStore.CreateVariantAsync(nodeId, variant, sourceVersionId, ct);
 
     /// <summary>Deletes every version of one zone item variant (never the default or a live one).</summary>
-    public async Task<bool> DeleteItemVariantAsync(Guid nodeId, ContentVariant variant, CancellationToken ct = default)
-        => await _itemStore.DeleteVariantAsync(nodeId, variant, ct);
+    public Task<ContentWriteResult> DeleteItemVariantAsync(Guid nodeId, ContentVariant variant, CancellationToken ct = default)
+        => _itemStore.DeleteVariantAsync(nodeId, variant, ct);
 
     /// <summary><see cref="IContentZoneService.GetDescendantItemNodeIdsAsync"/>.</summary>
     internal Task<List<Guid>> GetDescendantItemNodeIdsAsync(Guid containerItemNodeId, CancellationToken ct = default)

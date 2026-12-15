@@ -15,6 +15,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Mcp;
 
@@ -35,7 +36,9 @@ internal static class McpToolHelpers
     /// protocol error. <paramref name="site"/> is the current site when known: its default culture's tag maps to the
     /// bare default variant, and any other tag must be one of its enabled cultures.
     /// </summary>
-    public static ContentVariant ToVariant(string? culture, string? segment, ISiteContext? site = null)
+    public static ContentVariant ToVariant(
+        string? culture, string? segment, ISiteContext? site = null,
+        IEnumerable<IAdminVariantAxis>? axes = null)
     {
         var normalized = string.IsNullOrWhiteSpace(culture) ? string.Empty : SiteCultures.Normalize(culture);
         if (normalized == null)
@@ -44,7 +47,14 @@ internal static class McpToolHelpers
         var resolved = SiteCultures.ResolveVariantCulture(normalized, site?.Cultures);
         if (resolved == null)
             throw new McpException($"'{culture}' is not an enabled culture of this site.");
-        return new ContentVariant(resolved, string.IsNullOrWhiteSpace(segment) ? string.Empty : segment.Trim());
+
+        var normalizedSegment = ContentSegments.Normalize(segment);
+        if (normalizedSegment == null)
+            throw new McpException($"The segment '{segment}' is too long (maximum {ContentSegments.MaxLength} characters).");
+        if (!AdminVariantAxes.IsKnownSegment(normalizedSegment, axes))
+            throw new McpException($"'{segment}' is not a known segment.");
+
+        return new ContentVariant(resolved, normalizedSegment);
     }
 
     /// <summary>
@@ -52,11 +62,12 @@ internal static class McpToolHelpers
     /// null result for the default variant (nothing to scope) or when no scope is registered (unit tests).
     /// </summary>
     public static IDisposable? UseVariant(
-        IContentVariantScope? scope, string? culture, string? segment, ISiteContext? site = null)
+        IContentVariantScope? scope, string? culture, string? segment, ISiteContext? site = null,
+        IEnumerable<IAdminVariantAxis>? axes = null)
     {
         if (scope == null)
             return null;
-        var variant = ToVariant(culture, segment, site);
+        var variant = ToVariant(culture, segment, site, axes);
         return variant == ContentVariant.Default ? null : scope.Use(variant);
     }
 

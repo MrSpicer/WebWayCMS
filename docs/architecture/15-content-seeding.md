@@ -209,9 +209,12 @@ id:
   `record.NodeId` when the record exists and its node id is non-empty. An item that exists only as a
   translation therefore still resolves.
 - **Variant seed items** — an item may set `culture`/`segment` (the culture must be enabled on the site; the default
-  culture's own tag maps to the bare default variant). To translate an existing item it sets `variantOf` to the
-  default item's `@seed:{guid}` reference **or a raw node id**; it starts from that item's current draft and overlays
-  only its fields.
+  culture's own tag maps to the bare default variant; a segment is trimmed, at most 64 characters, and must be listed by
+  the registered `segment` `IAdminVariantAxis`). To translate an existing item it sets `variantOf` to the
+  default item's `@seed:{guid}` reference **or a raw node id**; the merge base is read from that item's default-variant
+  current draft and only its fields change. The variant starts inside the ordinary save, so a save refused by
+  validation creates no variant (and a successful translation apply mints one version, not a separate "Variant
+  created" version first).
 - **Deferred pass** — resolution depends only on what has already been applied, so file/source
   ordering never decides whether a reference resolves. `SeedAsync` re-applies any item left with an
   unresolved reference after every other item has had a chance to run, and stops only when a pass

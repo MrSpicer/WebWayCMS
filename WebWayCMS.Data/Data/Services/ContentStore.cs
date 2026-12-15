@@ -23,6 +23,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     public const string AlreadyExistsMessage = "An item with this id already exists.";
     internal const string NotFoundMessage = "Content item not found.";
 
+    /// <summary>The change note of a variant's first version when no ambient note names the change.</summary>
+    public const string VariantCreatedNote = "Variant created";
+
     /// <summary>A publish refused because the version's scheduled end (<see cref="ContentVersion.PublishEndUtc"/>) has passed.</summary>
     public const string ExpiredEndDateMessage = "The publication end date has passed: clear it or set a later date, then publish.";
 
@@ -460,15 +463,18 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     public async Task<ContentWriteResult> SaveDraftAsync(T entity, int? expectedVersionNumber, CancellationToken ct = default)
     {
         if (entity == null) throw new ArgumentNullException(nameof(entity));
+        if (ContentSegments.Normalize(Variant.Segment) is null)
+            return new ContentWriteResult(false, ContentSegments.TooLongMessage);
 
         var nodeId = entity.Version.Node?.Id ?? Guid.Empty;
         using var _ = EnsureScope(ChangeSetKind.Save, nodeId == Guid.Empty ? null : nodeId);
 
-        var result = nodeId == Guid.Empty
-            ? await CreateDraftAsync(entity, ct)
+        var (result, startedVariant) = nodeId == Guid.Empty
+            ? (await CreateDraftAsync(entity, ct), false)
             : await EditDraftAsync(entity, nodeId, expectedVersionNumber, ct);
         if (result.Success)
-            await RecordAsync(result.NodeId, result.VersionId, nodeId == Guid.Empty ? ContentChangeKind.Created : ContentChangeKind.Edited, ct);
+            await RecordAsync(result.NodeId, result.VersionId,
+                nodeId == Guid.Empty || startedVariant ? ContentChangeKind.Created : ContentChangeKind.Edited, ct);
         return result;
     }
 
@@ -744,6 +750,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private async Task<ContentWriteResult> CreateVariantCoreAsync(
         Guid nodeId, ContentVariant variant, Guid? sourceVersionId, CancellationToken ct)
     {
+        if (ContentSegments.Normalize(variant.Segment) is null)
+            return new ContentWriteResult(false, ContentSegments.TooLongMessage);
+
         using var _ = EnsureScope(ChangeSetKind.Save, nodeId);
 
         var existing = await _versions.InVariant(variant).FirstOrDefaultAsync(v => v.NodeId == nodeId && v.IsCurrentDraft, ct);
@@ -761,8 +770,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         var hasVariantVersions = await _versions.InVariant(variant).AnyAsync(v => v.NodeId == nodeId, ct);
         var number = hasVariantVersions ? await MaxVersionNumberAsync(nodeId, variant, ct) + 1 : 0;
         var note = sourceVersionId is null
-            ? "Variant created"
-            : $"Variant created from version {source.Version.VersionNumber}";
+            ? VariantCreatedNote
+            : $"{VariantCreatedNote} from version {source.Version.VersionNumber}";
 
         var newVersion = BuildVersion(
             source.Version, source.Version.Relations, nodeId, number,
@@ -792,27 +801,39 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         return new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId);
     }
 
+    /// <summary>The default variant is kept; deleting it is always refused.</summary>
+    public const string DefaultVariantDeleteMessage = "The default variant cannot be deleted.";
+
+    /// <summary>The variant being deleted has no versions for the node.</summary>
+    public const string VariantNotFoundMessage = "The variant does not exist.";
+
+    /// <summary>The variant still has a published version (it must be unpublished first).</summary>
+    public const string LiveVariantDeleteMessage = "The variant is live; a live variant must be unpublished first.";
+
+    /// <summary>The variant delete failed at the store (e.g. a concurrent write).</summary>
+    public const string VariantDeleteFailedMessage = "The variant could not be deleted.";
+
     /// <summary>
     /// Deletes every version of one variant (the default variant cannot be deleted, and a live variant must be
     /// unpublished first). Deleting the node still deletes every variant.
     /// </summary>
-    public Task<bool> DeleteVariantAsync(Guid nodeId, ContentVariant variant, CancellationToken ct = default)
+    public Task<ContentWriteResult> DeleteVariantAsync(Guid nodeId, ContentVariant variant, CancellationToken ct = default)
         => variant == ContentVariant.Default
-            ? Task.FromResult(false)
+            ? Task.FromResult(new ContentWriteResult(false, DefaultVariantDeleteMessage))
             : _lifecycle.RunAsync(
                 new ContentOperation(ContentLifecycleAction.DeleteVariant, _contentTypeKey, nodeId, Variant: variant),
                 c => DeleteVariantCoreAsync(nodeId, variant, c),
-                _ => false, ct);
+                reason => new ContentWriteResult(false, reason), ct);
 
-    private async Task<bool> DeleteVariantCoreAsync(Guid nodeId, ContentVariant variant, CancellationToken ct)
+    private async Task<ContentWriteResult> DeleteVariantCoreAsync(Guid nodeId, ContentVariant variant, CancellationToken ct)
     {
         using var _ = EnsureScope(ChangeSetKind.Delete, nodeId);
 
         var versions = await _versions.InVariant(variant).Where(v => v.NodeId == nodeId).ToListAsync(ct);
         if (versions.Count == 0)
-            return false;
+            return new ContentWriteResult(false, VariantNotFoundMessage);
         if (versions.Any(v => v.State == ContentVersionState.Published))
-            return false;
+            return new ContentWriteResult(false, LiveVariantDeleteMessage);
 
         // The history sweep and the version delete commit together: a failed delete must leave the page-set
         // entries (and everything else) intact. Joins an ambient transaction instead of nesting one.
@@ -835,11 +856,11 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             if (!ambient)
                 await transaction!.RollbackAsync(CancellationToken.None);
             _context.ChangeTracker.Clear();
-            return false;
+            return new ContentWriteResult(false, VariantDeleteFailedMessage);
         }
 
         await RecordAsync(nodeId, Guid.Empty, ContentChangeKind.Deleted, variant, ct);
-        return true;
+        return new ContentWriteResult(true);
     }
 
     public async Task<bool> DeleteAsync(Guid nodeId, bool softDelete, CancellationToken ct = default)
@@ -993,24 +1014,44 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         return new ContentWriteResult(true, VersionId: version.Id, NodeId: node.Id);
     }
 
-    private async Task<ContentWriteResult> EditDraftAsync(T entity, Guid nodeId, int? expectedVersionNumber, CancellationToken ct)
+    /// <remarks>
+    /// The first save of a non-default variant (a translation, a segment copy) that has no current draft yet starts
+    /// it here from a baseline: the current draft of the variant <paramref name="entity"/>'s version was read in, when
+    /// that variant is one the write variant falls back to (<see cref="ContentVariantFallback"/>: the zone editor
+    /// edits the fallback it shows, e.g. <c>fr</c> in <c>fr-ca</c>), else the default variant's (a form maps a fresh
+    /// entity). Its relations carry forward, the posted <paramref name="expectedVersionNumber"/> is checked against it
+    /// (that is what the form or zone editor showed), and the new version is the variant's first. The baseline's draft
+    /// is left untouched. Doing it inside the save means a save that fails never leaves a half-started variant behind.
+    /// </remarks>
+    private async Task<(ContentWriteResult Result, bool StartedVariant)> EditDraftAsync(
+        T entity, Guid nodeId, int? expectedVersionNumber, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
         var currentDraft = await TrackedCurrentDraftAsync(nodeId, Variant, ct);
+        var startsVariant = false;
+        if (currentDraft == null && Variant != ContentVariant.Default)
+        {
+            currentDraft = await TrackedCurrentDraftAsync(nodeId, BaselineVariant(entity.Version), ct);
+            startsVariant = currentDraft != null;
+        }
 
         if (currentDraft == null)
-            return new ContentWriteResult(false, NotFoundMessage);
+            return (new ContentWriteResult(false, NotFoundMessage), false);
 
         if (expectedVersionNumber.HasValue && currentDraft.Version.VersionNumber != expectedVersionNumber.Value)
-            return new ContentWriteResult(false, StaleVersionMessage);
+            return (new ContentWriteResult(false, StaleVersionMessage), false);
 
         // Every save is history: versions are never rewritten in place, so each save mints a new current
-        // draft and the previous one (published or not) stays restorable.
-        var maxNumber = await MaxVersionNumberAsync(nodeId, Variant, ct);
+        // draft and the previous one (published or not) stays restorable. A variant's numbers count on from its
+        // own history (a variant deleted earlier leaves none, so it starts again at 0).
+        var number = startsVariant
+            ? await NextVariantVersionNumberAsync(nodeId, Variant, ct)
+            : await MaxVersionNumberAsync(nodeId, Variant, ct) + 1;
 
         // The current draft's relations carry forward; only the names the caller wrote change.
-        var newVersion = BuildVersion(entity.Version, currentDraft.Version.Relations, nodeId, maxNumber + 1,
-            ContentVersionState.Draft, isCurrentDraft: true, now, defaultNote: "Edited", Variant);
+        var newVersion = BuildVersion(entity.Version, currentDraft.Version.Relations, nodeId, number,
+            ContentVersionState.Draft, isCurrentDraft: true, now,
+            defaultNote: startsVariant ? VariantCreatedNote : "Edited", Variant);
 
         // A caller may hand back an instance the context already tracks (identity resolution can even
         // make it the same instance as currentDraft). It is re-keyed as a new row, so it must be
@@ -1031,7 +1072,10 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         await using var transaction = ambient ? null : await _context.Database.BeginTransactionAsync(ct);
         try
         {
-            oldVersion.IsCurrentDraft = false;
+            // A variant's first version demotes nothing: the baseline is another variant's current draft, which
+            // stays that variant's.
+            if (!startsVariant)
+                oldVersion.IsCurrentDraft = false;
             ApplyNodeFields(oldVersion.Node, entity.Version.Node);
             await SaveChangesAsync(ct);
 
@@ -1053,7 +1097,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             _context.Entry(newVersion).State = EntityState.Detached;
             _context.Entry(currentDraft).State = EntityState.Detached;
             _context.Entry(oldVersion).State = EntityState.Detached;
-            return new ContentWriteResult(false, StaleVersionMessage);
+            return (new ContentWriteResult(false, StaleVersionMessage), false);
         }
         catch
         {
@@ -1066,7 +1110,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             throw;
         }
 
-        return new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId);
+        return (new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId), startsVariant);
     }
 
     /// <summary>
@@ -1114,6 +1158,17 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         => _versions.InVariant(Variant).FirstOrDefaultAsync(v => v.NodeId == nodeId && v.IsCurrentDraft, ct);
 
     /// <summary>A variant's current draft of <paramref name="nodeId"/>, tracked, with its version (deleted nodes included).</summary>
+    /// <summary>
+    /// The variant a write variant's first version starts from: <paramref name="read"/>'s variant when the write variant
+    /// falls back to it, else the default variant.
+    /// </summary>
+    private ContentVariant BaselineVariant(ContentVersion read)
+    {
+        var source = new ContentVariant(read.Culture, read.Segment);
+        // Not a fallback: FirstOrDefault answers default(ContentVariant), which is the default variant.
+        return ContentVariantFallback.After(Variant, _context.SiteCultures).FirstOrDefault(v => v == source);
+    }
+
     private Task<T?> TrackedCurrentDraftAsync(Guid nodeId, ContentVariant variant, CancellationToken ct)
         => _set.Include(e => e.Version)
                .InVariant(variant)
@@ -1124,6 +1179,12 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         => await _set.InVariant(variant)
                .Where(e => e.Version.NodeId == nodeId)
                .MaxAsync(e => (int?)e.Version.VersionNumber, ct) ?? 0;
+
+    /// <summary>The number a variant's next version gets: one past its highest, or 0 when it has none yet.</summary>
+    private async Task<int> NextVariantVersionNumberAsync(Guid nodeId, ContentVariant variant, CancellationToken ct)
+        => await _set.InVariant(variant)
+               .Where(e => e.Version.NodeId == nodeId)
+               .MaxAsync(e => (int?)e.Version.VersionNumber, ct) is { } max ? max + 1 : 0;
 
     /// <summary>Reports one successful write to the lifecycle gate, under the change set open now.</summary>
     private Task RecordAsync(Guid nodeId, Guid versionId, ContentChangeKind kind, CancellationToken ct)

@@ -32,8 +32,30 @@ public sealed class PageZoneTree
     /// <summary>The variant item placement (zone, ordinal, active state) is read in.</summary>
     public ContentVariant Variant => _variantScope.Current;
 
-    /// <summary>Items whose current draft is in the current variant (not deleted).</summary>
+    /// <summary>
+    /// The current draft of every item (not deleted) as the current variant sees it: the draft of the first variant
+    /// in its fallback chain that has one (<see cref="ContentVariantFallback"/>: the variant, its culture without the
+    /// segment, the culture's enabled parents, the default), the same fallback a visitor reading that variant gets. So
+    /// a translation's zone editor works on the structure it shows (an untranslated widget keeps its fallback's
+    /// placement until a write in the translation copies it there). In the default variant it is the plain
+    /// current-draft query.
+    /// </summary>
     public IQueryable<ContentZoneItemDTO> CurrentDraftItems()
+    {
+        var variant = Variant;
+        if (variant == ContentVariant.Default)
+            return OwnCurrentDraftItems();
+
+        return _context.Set<ContentZoneItemDTO>()
+            .AsNoTracking()
+            .CurrentDraftsIn(ContentVariantFallback.ChainFor(variant, _context.SiteCultures));
+    }
+
+    /// <summary>
+    /// Items whose current draft is in the current variant itself (not deleted), with no fallback: what the variant's
+    /// own publish, pending-changes check and page-set history cover.
+    /// </summary>
+    public IQueryable<ContentZoneItemDTO> OwnCurrentDraftItems()
         => _context.Set<ContentZoneItemDTO>()
             .AsNoTracking()
             .CurrentDrafts(Variant);
@@ -302,7 +324,7 @@ public sealed class PageZoneTree
         var tree = await WalkZoneTreesAsync(pageIds, ct);
         var zoneIds = tree.Select(x => x.ZoneNodeId).Distinct().ToList();
 
-        var drafts = await CurrentDraftItems()
+        var drafts = await OwnCurrentDraftItems()
             .Where(ZoneRelations.InZones(zoneIds))
             .Where(i => i.Version.State != ContentVersionState.Published)
             .ToListAsync(ct);

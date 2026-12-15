@@ -4,12 +4,14 @@ using NSubstitute;
 
 using NUnit.Framework;
 
+using WebWayCMS.Attributes;
 using WebWayCMS.Controllers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Hosting;
+using WebWayCMS.Interfaces;
 using WebWayCMS.Linking;
 using WebWayCMS.Models.Image;
 using WebWayCMS.Pages;
@@ -347,6 +349,16 @@ public class PageHeadBuilderTests
         return new PageHeadBuilder(urls, images, new CmsLinkBuilder(readContext, cultures), cultures, routes);
     }
 
+    private static (PageDTO Page, Guid PageId, ICMSRouteService Routes) RoutedPage(params CMSRouteDTO[] rows)
+    {
+        var page = Page();
+        var pageId = Guid.NewGuid();
+        page.Version.Node = new ContentNode { Id = pageId };
+        var routes = Substitute.For<ICMSRouteService>();
+        routes.GetByOwningContentAsync(pageId, Arg.Any<CancellationToken>()).Returns(rows.ToList());
+        return (page, pageId, routes);
+    }
+
     [Test]
     public async Task BuildAsync_EnabledCultures_EmitsHreflangAlternatesAndXDefault()
     {
@@ -401,5 +413,272 @@ public class PageHeadBuilderTests
         var head = await builder.BuildAsync(Context(page, null), null);
 
         Assert.That(head.AlternatesHtml, Is.Empty);
+    }
+
+    [Test]
+    public async Task BuildAsync_CultureWithoutItsOwnRoute_UsesTheDefaultRowBehindThePrefix()
+    {
+        // An untranslated culture still gets its URL: it serves the default content through the fallback chain.
+        var (page, _, routes) = RoutedPage(new CMSRouteDTO { Pattern = "/about", Culture = string.Empty });
+        var builder = WithCultures(_urls, _images, routes);
+
+        var head = await builder.BuildAsync(Context(page, null), null);
+
+        Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"fr\" href=\"https://site.test/fr/about\""));
+    }
+
+    [Test]
+    public async Task BuildAsync_NoDefaultRow_SkipsTheDefaultCultureAndXDefault()
+    {
+        var (page, _, routes) = RoutedPage(new CMSRouteDTO { Pattern = "/a-propos", Culture = "fr" });
+        var builder = WithCultures(_urls, _images, routes);
+
+        var head = await builder.BuildAsync(Context(page, null), null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"fr\""));
+            Assert.That(head.AlternatesHtml, Does.Not.Contain("hreflang=\"en-us\""));
+            Assert.That(head.AlternatesHtml, Does.Not.Contain("x-default"));
+        });
+    }
+
+    [Test]
+    public async Task BuildAsync_ThePagesOwnRouteMatched_UsesItsRows()
+    {
+        var (page, pageId, routes) = RoutedPage(
+            new CMSRouteDTO { Pattern = "/about", Culture = string.Empty },
+            new CMSRouteDTO { Pattern = "/a-propos", Culture = "fr" });
+        var builder = WithCultures(_urls, _images, routes);
+        var context = Context(page, null, "/fr/a-propos");
+        context.Items[CMSRouteTransformer.RouteDataItemKey] = new CMSRouteDTO { OwningContentNodeId = pageId };
+
+        var head = await builder.BuildAsync(context, null);
+
+        Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"fr\" href=\"https://site.test/fr/a-propos\""));
+    }
+
+    [Test]
+    public async Task BuildAsync_RouteWithoutAnOwner_UsesThePagesRows()
+    {
+        var (page, _, routes) = RoutedPage(new CMSRouteDTO { Pattern = "/about", Culture = string.Empty });
+        var builder = WithCultures(_urls, _images, routes);
+        var context = Context(page, null);
+        context.Items[CMSRouteTransformer.RouteDataItemKey] = new CMSRouteDTO { OwningContentNodeId = null };
+
+        var head = await builder.BuildAsync(context, null);
+
+        Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"x-default\" href=\"https://site.test/about\""));
+    }
+
+    private static (DefaultHttpContext Context, PageHeadBuilder Builder) WidgetRoute(
+        IPublicUrlBuilder urls, IImageModel images, Dictionary<string, IReadOnlyDictionary<string, string>>? reported,
+        params CMSRouteDTO[] widgetRows)
+    {
+        var (page, _, routes) = RoutedPage(new CMSRouteDTO { Pattern = "/blog", Culture = string.Empty });
+        var widgetId = Guid.NewGuid();
+        routes.GetByOwningContentAsync(widgetId, Arg.Any<CancellationToken>()).Returns(widgetRows.ToList());
+        var context = Context(page, null, "/fr/blogue/mon-article");
+        context.Items[CMSRouteTransformer.RouteDataItemKey] = new CMSRouteDTO { OwningContentNodeId = widgetId };
+        if (reported != null)
+            WidgetRouteAlternates.Set(context, reported);
+        return (context, WithCultures(urls, images, routes));
+    }
+
+    private static IReadOnlyDictionary<string, string> Slug(string slug) => new Dictionary<string, string> { ["slug"] = slug };
+
+    [Test]
+    public async Task BuildAsync_WidgetRoute_FillsEachCulturesRowWithItsReportedValues()
+    {
+        var (context, builder) = WidgetRoute(_urls, _images,
+            new() { [string.Empty] = Slug("my-article"), ["fr"] = Slug("mon-article") },
+            new CMSRouteDTO { Pattern = "/blog/{slug:regex(^[a-z0-9-]+$)}", Culture = string.Empty },
+            new CMSRouteDTO { Pattern = "/blogue/{slug:regex(^[a-z0-9-]+$)}", Culture = "fr" });
+
+        var head = await builder.BuildAsync(context, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"en-us\" href=\"https://site.test/blog/my-article\""));
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"fr\" href=\"https://site.test/fr/blogue/mon-article\""));
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"x-default\" href=\"https://site.test/blog/my-article\""));
+        });
+    }
+
+    [Test]
+    public async Task BuildAsync_WidgetRoute_UntranslatedCultureFallsBackToTheDefaultValuesAndRow()
+    {
+        var (context, builder) = WidgetRoute(_urls, _images,
+            new() { [string.Empty] = Slug("my-article") },
+            new CMSRouteDTO { Pattern = "/blog/{slug}", Culture = string.Empty });
+
+        var head = await builder.BuildAsync(context, null);
+
+        Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"fr\" href=\"https://site.test/fr/blog/my-article\""));
+    }
+
+    [Test]
+    public async Task BuildAsync_WidgetRoute_ItemOnlyInATranslation_SkipsTheDefaultCultureAndXDefault()
+    {
+        var (context, builder) = WidgetRoute(_urls, _images,
+            new() { ["fr"] = Slug("mon-article") },
+            new CMSRouteDTO { Pattern = "/blog/{slug}", Culture = string.Empty });
+
+        var head = await builder.BuildAsync(context, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"fr\" href=\"https://site.test/fr/blog/mon-article\""));
+            Assert.That(head.AlternatesHtml, Does.Not.Contain("en-us"));
+            Assert.That(head.AlternatesHtml, Does.Not.Contain("x-default"));
+        });
+    }
+
+    [Test]
+    public async Task BuildAsync_WidgetRoute_NothingReported_EmitsNoAlternates()
+    {
+        var (context, builder) = WidgetRoute(_urls, _images, null,
+            new CMSRouteDTO { Pattern = "/blog/{slug}", Culture = string.Empty });
+
+        var head = await builder.BuildAsync(context, null);
+
+        Assert.That(head.AlternatesHtml, Is.Empty);
+    }
+
+    [Test]
+    public async Task BuildAsync_WidgetRoute_NoRowsOrUnfillablePattern_EmitsNoAlternates()
+    {
+        var (noRows, noRowsBuilder) = WidgetRoute(_urls, _images, new() { [string.Empty] = Slug("a") });
+        var (unfillable, unfillableBuilder) = WidgetRoute(_urls, _images, new() { [string.Empty] = Slug("a") },
+            new CMSRouteDTO { Pattern = "/blog/{id}", Culture = string.Empty });
+
+        var none = await noRowsBuilder.BuildAsync(noRows, null);
+        var missing = await unfillableBuilder.BuildAsync(unfillable, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(none.AlternatesHtml, Is.Empty);
+            Assert.That(missing.AlternatesHtml, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task BuildAsync_WidgetRoute_LateReportFromRouteValues_EmitsAlternates()
+    {
+        // A layout-zone widget renders after the head: the head falls back to the matched route values.
+        var (context, builder) = WidgetRoute(_urls, _images, null,
+            new CMSRouteDTO { Pattern = "/blog/{slug}", Culture = string.Empty },
+            new CMSRouteDTO { Pattern = "/blogue/{slug}", Culture = "fr" });
+        context.Request.RouteValues["slug"] = "mon-article";
+
+        var head = await builder.BuildAsync(context, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"en-us\" href=\"https://site.test/blog/mon-article\""));
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"fr\" href=\"https://site.test/fr/blogue/mon-article\""));
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"x-default\""));
+        });
+    }
+
+    private sealed class FakeRoutableWidget : IRoutableViewComponent
+    {
+        public string ComponentName => "Fake";
+        public Guid RouteOwnerId { get; set; }
+        public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? Report { get; set; }
+
+        public Task<IReadOnlyList<CMSRouteDTO>> GenerateRoutesAsync(
+            string parentRoute, Guid contentZoneItemNodeId, WidgetDisplayMode displayMode, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<CMSRouteDTO>>([]);
+
+        public Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>?> ResolveRouteAlternatesAsync(
+            Guid contentZoneItemNodeId, IReadOnlyDictionary<string, string> routeValues, CancellationToken ct)
+            => Task.FromResult(Report);
+    }
+
+    private (DefaultHttpContext Context, PageHeadBuilder Builder, Guid WidgetId) LateWidgetRoute(
+        FakeRoutableWidget widget, ContentZoneItemDTO? item, params CMSRouteDTO[] widgetRows)
+    {
+        var widgetId = widget.RouteOwnerId;
+        var zones = Substitute.For<IContentZoneService>();
+        zones.GetItemByNodeIdAsync(widgetId, Arg.Any<CancellationToken>()).Returns(item);
+        var (page, _, routes) = RoutedPage(new CMSRouteDTO { Pattern = "/blog", Culture = string.Empty });
+        routes.GetByOwningContentAsync(widgetId, Arg.Any<CancellationToken>()).Returns(widgetRows.ToList());
+        var context = Context(page, null, "/blog/mon-article");
+        context.Items[CMSRouteTransformer.RouteDataItemKey] = new CMSRouteDTO { OwningContentNodeId = widgetId };
+        context.Request.RouteValues["slug"] = "route-slug";
+        context.Request.RouteValues["empty"] = null;
+        var site = Site();
+        var builder = new PageHeadBuilder(_urls, _images,
+            new CmsLinkBuilder(new FixedReadContext(ContentVariant.Default), site), site, routes, [widget], zones);
+        return (context, builder, widgetId);
+    }
+
+    private sealed class MinimalRoutable : IRoutableViewComponent
+    {
+        public string ComponentName => "Minimal";
+
+        public Task<IReadOnlyList<CMSRouteDTO>> GenerateRoutesAsync(
+            string parentRoute, Guid contentZoneItemNodeId, WidgetDisplayMode displayMode, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<CMSRouteDTO>>([]);
+    }
+
+    [Test]
+    public async Task RoutableWidget_DefaultResolveRouteAlternates_ReturnsNull()
+    {
+        IRoutableViewComponent widget = new MinimalRoutable();
+
+        var result = await widget.ResolveRouteAlternatesAsync(Guid.NewGuid(), new Dictionary<string, string>(), CancellationToken.None);
+
+        Assert.That(result, Is.Null);
+    }
+
+    private static ISiteContext Site()
+    {
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns(new List<SiteCultureInfo> { new("en-us", true, 0), new("fr", false, 1) });
+        return site;
+    }
+
+    [Test]
+    public async Task BuildAsync_WidgetRoute_LateReportFromRegisteredWidget_IsUsed()
+    {
+        var widget = new FakeRoutableWidget
+        {
+            Report = new Dictionary<string, IReadOnlyDictionary<string, string>>
+            {
+                [string.Empty] = Slug("widget-article"),
+                ["fr"] = Slug("article-fr"),
+            },
+        };
+        widget.RouteOwnerId = Guid.NewGuid();
+        var item = new ContentZoneItemDTO { ComponentName = "Fake", Version = new ContentVersion { Node = new ContentNode { Id = widget.RouteOwnerId } } };
+        var (context, builder, _) = LateWidgetRoute(widget, item,
+            new CMSRouteDTO { Pattern = "/blog/{slug}", Culture = string.Empty },
+            new CMSRouteDTO { Pattern = "/blogue/{slug}", Culture = "fr" });
+
+        var head = await builder.BuildAsync(context, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(head.AlternatesHtml, Does.Contain("https://site.test/blog/widget-article"));
+            Assert.That(head.AlternatesHtml, Does.Contain("https://site.test/fr/blogue/article-fr"));
+        });
+    }
+
+    [Test]
+    public async Task BuildAsync_WidgetRoute_RegisteredWidgetReturnsNothing_FallsBackToRouteValues()
+    {
+        var widget = new FakeRoutableWidget { Report = null, RouteOwnerId = Guid.NewGuid() };
+        var (context, builder, _) = LateWidgetRoute(widget, null,
+            new CMSRouteDTO { Pattern = "/blog/{slug}", Culture = string.Empty });
+
+        var head = await builder.BuildAsync(context, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(head.AlternatesHtml, Does.Contain("https://site.test/blog/route-slug"));
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"en-us\""));
+        });
     }
 }

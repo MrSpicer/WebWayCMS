@@ -411,20 +411,30 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
             // A route item can be gone while the page still relates to it (a revert or discard restores a
             // relation whose item an earlier publish deleted): fail rather than drop the page's URL.
             var route = await _routeStore.GetCurrentDraftAsync(routeId, ct);
+            var translatedRoute = route != null;
+            if (route == null && !OwnsRoutes)
+            {
+                // A translation whose route item is not translated: a Derived route still gets its culture's row,
+                // from the page's translated slug (slugs vary per culture); an Explicit one has no row in this
+                // culture, so the default culture's row keeps serving its URL with fallback content.
+                using (_variantScope.Use(ContentVariant.Default))
+                    route = await _routeStore.GetCurrentDraftAsync(routeId, ct);
+                if (route is not { Mode: RouteMode.Derived })
+                    continue;
+            }
+
             if (route == null)
             {
-                // A translation that leaves a route item untranslated publishes no row in its culture; the
-                // default culture's row keeps serving the URL with fallback content.
-                if (!OwnsRoutes)
-                    continue;
-
                 var label = previousByRoute.TryGetValue(routeId, out var gone) ? gone.Pattern : routeId.ToString();
                 return (false, $"Route '{label}' no longer exists; edit the page's routes and publish again.", false);
             }
 
-            var published = await _routeStore.PublishAsync(routeId, ct);
-            if (!published.Success)
-                return (false, published.ErrorMessage ?? "Failed to publish a route.", false);
+            if (translatedRoute)
+            {
+                var published = await _routeStore.PublishAsync(routeId, ct);
+                if (!published.Success)
+                    return (false, published.ErrorMessage ?? "Failed to publish a route.", false);
+            }
 
             var pattern = route.Mode == RouteMode.Explicit
                 ? RoutePatternRules.Normalize(route.Pattern)
@@ -631,7 +641,9 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
         foreach (var routeId in routeIds)
         {
-            var route = PublishedInVariant(await _routeStore.GetAllVersionsAsync(routeId, ct), variant);
+            // An untranslated route item derives the culture's row from the page's translated slug too.
+            var routeVersions = await _routeStore.GetAllVersionsAsync(routeId, ct);
+            var route = PublishedInVariant(routeVersions, variant) ?? PublishedInVariant(routeVersions, ContentVariant.Default);
             if (route == null || route.Mode != RouteMode.Derived)
                 continue;
 
@@ -813,7 +825,18 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         var owning = tree.Live.Concat(tree.Removed).Select(i => i.Version.Node.Id).ToList();
         // Only this culture's rows: unpublishing one language leaves the others live.
         await _routeService.DeleteByOwningContentsInCultureAsync(owning, VariantCulture, ct);
+
+        // A translation that goes offline falls back to the default page, so its own zone items go offline with it
+        // (they would otherwise show over the default page's). A republish puts them back.
+        await _contentZoneService.UnpublishRootZoneVariantAsync(nodeId, ct);
         return (true, null);
+    }
+
+    /// <summary>A deleted translation leaves none of its zone items live (see <see cref="UnpublishPageAsync"/>).</summary>
+    protected override async Task OnVariantDeletedAsync(Guid nodeId, ContentVariant variant, CancellationToken ct)
+    {
+        using (VariantScope.Use(variant))
+            await _contentZoneService.UnpublishRootZoneVariantAsync(nodeId, ct);
     }
 
     // IAdminCrudHandler members
@@ -1347,14 +1370,13 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         if (string.IsNullOrWhiteSpace(slug))
             return false;
 
-        var normalizedSlug = SlugNormalizer.Normalize(slug);
-
-        var siblings = (parentNodeId.HasValue
-            ? await _store.FindCurrentDraftsRelatedAsync(ParentRelation, parentNodeId.Value, ct)
-            : await _store.FindCurrentDraftsWithoutRelationAsync(ParentRelation, ct)) ?? [];
-        if (siblings.Any(p =>
-                (excludeNodeId == null || p.Version.Node.Id != excludeNodeId.Value)
-             && SlugNormalizer.Normalize(System.Net.WebUtility.UrlDecode(p.Version.Slug)) == normalizedSlug))
+        // Slugs are unique per culture among a parent's children (a translated sibling by its translated slug, an
+        // untranslated one by its default slug, which is its URL in that culture too).
+        if (await IsSlugTakenAsync(
+                async c => (parentNodeId.HasValue
+                    ? await _store.FindCurrentDraftsRelatedAsync(ParentRelation, parentNodeId.Value, c)
+                    : await _store.FindCurrentDraftsWithoutRelationAsync(ParentRelation, c)) ?? [],
+                slug, excludeNodeId, ct))
             return false;
 
         var prefix = await GetParentRoutePrefixAsync(parentNodeId, ct, VariantCulture);

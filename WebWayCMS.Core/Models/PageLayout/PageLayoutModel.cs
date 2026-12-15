@@ -5,6 +5,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.Shared;
@@ -130,6 +131,25 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
     {
         var (success, error) = await PublishLayoutAsync(nodeId, ct);
         return new AdminSaveResult(success, error);
+    }
+
+    /// <summary>
+    /// Takes the layout off the live site; a translation also takes its own zone items offline (the default layout it
+    /// falls back to would otherwise show them).
+    /// </summary>
+    protected override async Task<AdminSaveResult> UnpublishCoreAsync(Guid nodeId, CancellationToken ct = default)
+    {
+        var result = await _store.UnpublishAsync(nodeId, ct);
+        if (result.Success)
+            await _zones.UnpublishRootZoneVariantAsync(nodeId, ct);
+        return AdminSaveResult.FromWrite(result);
+    }
+
+    /// <summary>A deleted translation leaves none of its zone items live.</summary>
+    protected override async Task OnVariantDeletedAsync(Guid nodeId, ContentVariant variant, CancellationToken ct)
+    {
+        using (VariantScope.Use(variant))
+            await _zones.UnpublishRootZoneVariantAsync(nodeId, ct);
     }
 
     public Task<(bool Success, string? ErrorMessage)> PublishLayoutAsync(Guid nodeId, CancellationToken ct = default)

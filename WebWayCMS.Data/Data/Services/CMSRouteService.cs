@@ -123,21 +123,65 @@ public sealed class CMSRouteService : ICMSRouteService
             .FirstOrDefaultAsync(r => r.Id == id, ct);
     }
 
-    public async Task<bool> IsPatternAvailableAsync(string pattern, Guid? excludeNodeId = null, Guid? excludeRouteId = null, CancellationToken ct = default)
+    public async Task<bool> IsPatternAvailableAsync(
+        string pattern, Guid? excludeNodeId = null, Guid? excludeRouteId = null, CancellationToken ct = default,
+        Guid? excludeRouteNodeId = null)
     {
         pattern = RoutePatternRules.Normalize(pattern);
 
         var culture = WriteCulture();
-        var query = _context.Set<CMSRouteDTO>()
-            .Where(r => r.Pattern == pattern && r.Culture == culture);
+        return !await HasPatternConflictAsync(pattern, culture, row =>
+            (excludeRouteId.HasValue && row.Id == excludeRouteId.Value)
+            || (excludeNodeId.HasValue && row.OwningContentNodeId == excludeNodeId.Value)
+            || (excludeRouteNodeId.HasValue && row.RouteNodeId == excludeRouteNodeId.Value), ct);
+    }
 
-        if (excludeNodeId.HasValue)
-            query = query.Where(r => r.OwningContentNodeId == null || r.OwningContentNodeId != excludeNodeId.Value);
+    private sealed record PatternRow(Guid Id, string Culture, Guid? OwningContentNodeId, Guid? RouteNodeId);
 
-        if (excludeRouteId.HasValue)
-            query = query.Where(r => r.Id != excludeRouteId.Value);
+    /// <summary>
+    /// Whether another route holds <paramref name="pattern"/> in a culture whose URL space overlaps
+    /// <paramref name="culture"/>: the same culture, or a culture that is or falls back to (or has as a fallback) the
+    /// other. A row in a more specific culture shadows a fallback row at the same pattern, and a fallback row cannot
+    /// be added behind a more specific one either.
+    /// </summary>
+    private async Task<bool> HasPatternConflictAsync(
+        string pattern, string culture, Func<PatternRow, bool> isSame, CancellationToken ct)
+    {
+        var rows = await _context.Set<CMSRouteDTO>()
+            .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+            .AsNoTracking()
+            .Where(r => r.Pattern == pattern)
+            .Select(r => new PatternRow(r.Id, r.Culture, r.OwningContentNodeId, r.RouteNodeId))
+            .ToListAsync(ct);
 
-        return !await query.AnyAsync(ct);
+        return rows.Any(row => !isSame(row) && CulturesOverlap(culture, row.Culture));
+    }
+
+    private bool CulturesOverlap(string first, string second)
+        => string.Equals(first, second, StringComparison.Ordinal)
+           || FallbackChain(first).Contains(second, StringComparer.Ordinal)
+           || FallbackChain(second).Contains(first, StringComparer.Ordinal);
+
+    private List<string> FallbackChain(string culture)
+    {
+        var chain = new List<string>();
+        void Add(string value)
+        {
+            if (!chain.Contains(value, StringComparer.Ordinal))
+                chain.Add(value);
+        }
+
+        if (culture.Length == 0)
+        {
+            Add(string.Empty);
+            return chain;
+        }
+
+        Add(culture);
+        foreach (var entry in CultureVariantResolver.CultureEntries(culture, _siteRegistry?.Cultures ?? []))
+            Add(entry.Culture);
+        Add(string.Empty);
+        return chain;
     }
 
     public async Task<(bool Success, string? ErrorMessage, CMSRouteDTO? Route)> UpsertAsync(CMSRouteDTO route, CancellationToken ct = default)
@@ -163,16 +207,16 @@ public sealed class CMSRouteService : ICMSRouteService
         var routeId = route.Id;
         var culture = route.Culture;
 
-        // A row that holds this pattern under a *different* owner is a collision: never steal it.
-        // The pattern index is unique per culture, so the check looks past the site filter but not the culture.
-        var conflictQuery = _context.Set<CMSRouteDTO>()
-            .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
-            .Where(r => r.Pattern == pattern && r.Culture == culture && r.Id != routeId);
-        conflictQuery = owner.HasValue
-            ? conflictQuery.Where(r => r.OwningContentNodeId == null || r.OwningContentNodeId != owner.Value)
-            : conflictQuery.Where(r => r.OwningContentNodeId != null);
-
-        if (await conflictQuery.AnyAsync(ct))
+        // A row that holds this pattern under a *different* owner in this culture or an overlapping fallback culture
+        // is a collision: never steal it (nor let one culture's literal row shadow another page's fallback URL).
+        var conflictRouteNodeId = route.RouteNodeId;
+        var conflict = await HasPatternConflictAsync(pattern, culture, row =>
+            row.Id == routeId
+            || (conflictRouteNodeId.HasValue && row.RouteNodeId == conflictRouteNodeId.Value)
+            || (owner.HasValue
+                ? row.OwningContentNodeId == owner.Value
+                : row.OwningContentNodeId == null && string.Equals(row.Culture, culture, StringComparison.Ordinal)), ct);
+        if (conflict)
             return (false, "This route pattern is already in use by another content item.", null);
 
         // A route item has one owner: its row under another owner is that owner's URL, never replaced here.

@@ -17,6 +17,8 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
 {
     public const string PageDataItemKey = "CMS:PageData";
     public const string PageConfigItemKey = "CMS:PageConfig";
+    /// <summary>The <c>HttpContext.Items</c> key holding the matched <see cref="CMSRouteDTO"/>.</summary>
+    public const string RouteDataItemKey = "CMS:RouteData";
 
     private readonly ICMSRouteService _routeService;
     private readonly IPageControllerRegistry _registry;
@@ -139,7 +141,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
             }
         }
 
-        httpContext.Items["CMS:RouteData"] = route;
+        httpContext.Items[RouteDataItemKey] = route;
 
         var routeValues = new RouteValueDictionary
         {
@@ -276,7 +278,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         // Drafts for the zones/widgets rendered inside this page — this request only, never site-wide.
         PreviewConstants.MarkDraftRequest(httpContext);
 
-        httpContext.Items["CMS:RouteData"] = new CMSRouteDTO
+        httpContext.Items[RouteDataItemKey] = new CMSRouteDTO
         {
             Pattern = $"/_preview/{nodeId}",
             OwningContentType = "Page",
@@ -347,7 +349,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
             return null;
         PreviewConstants.MarkSnapshotRequest(httpContext, readSnapshot);
 
-        httpContext.Items["CMS:RouteData"] = new CMSRouteDTO
+        httpContext.Items[RouteDataItemKey] = new CMSRouteDTO
         {
             Pattern = $"{PreviewConstants.PathPrefix}/{pageNodeId}/{PreviewConstants.HistorySegment}/{entryId}",
             OwningContentType = "Page",
@@ -365,7 +367,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     private static RouteValueDictionary StashLayoutPreview(HttpContext httpContext, PageLayoutDTO layout, string pattern)
     {
         httpContext.Items[PreviewConstants.LayoutPreviewItemKey] = layout;
-        httpContext.Items["CMS:RouteData"] = new CMSRouteDTO
+        httpContext.Items[RouteDataItemKey] = new CMSRouteDTO
         {
             Pattern = pattern,
             OwningContentType = "PageLayout",

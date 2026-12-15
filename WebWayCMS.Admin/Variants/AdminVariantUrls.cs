@@ -16,6 +16,18 @@ public static class AdminVariantUrls
     {
         if (string.IsNullOrEmpty(url) || (variant.Culture.Length == 0 && variant.Segment.Length == 0))
             return url;
+        return Rewrite(url, variant, []);
+    }
+
+    /// <summary>
+    /// <paramref name="url"/> in the default variant: its variant query values (and any <paramref name="alsoRemove"/>
+    /// keys) dropped, e.g. the edit form's "Edit in the default language" link.
+    /// </summary>
+    public static string WithoutVariant(string url, params string[] alsoRemove)
+        => string.IsNullOrEmpty(url) ? url : Rewrite(url, ContentVariant.Default, alsoRemove);
+
+    private static string Rewrite(string url, ContentVariant variant, string[] alsoRemove)
+    {
 
         var fragmentIndex = url.IndexOf('#');
         var fragment = fragmentIndex >= 0 ? url[fragmentIndex..] : string.Empty;
@@ -30,7 +42,7 @@ public static class AdminVariantUrls
         var query = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in existing)
         {
-            if (IsVariantKey(pair.Key))
+            if (IsVariantKey(pair.Key) || alsoRemove.Contains(pair.Key, StringComparer.OrdinalIgnoreCase))
                 continue;
             query[pair.Key] = pair.Value.ToString();
         }

@@ -42,6 +42,9 @@ public class CmsDbContext : IdentityDbContext, IDataProtectionKeyContext
     /// <summary>The site reads are scoped to and new rows are stamped with; null with no site context or no site yet.</summary>
     public Guid? CurrentSiteId => _siteContext?.SiteId;
 
+    /// <summary>The current site's enabled cultures (none with no site context): what a variant falls back through.</summary>
+    public IReadOnlyList<Services.Sites.SiteCultureInfo> SiteCultures => _siteContext?.Cultures ?? [];
+
     /// <summary>
     /// The site a new node or route row belongs to: <paramref name="preferred"/> when one is given, else the current
     /// site. Throws when the context has a site context but no site exists yet; without a site context (unit tests)

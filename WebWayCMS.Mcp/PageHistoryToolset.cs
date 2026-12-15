@@ -7,6 +7,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.PageHistory;
+using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Mcp;
 
@@ -21,14 +22,16 @@ public sealed class PageHistoryToolset
     private readonly IMcpCaller _caller;
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
+    private readonly IEnumerable<IAdminVariantAxis>? _variantAxes;
 
     public PageHistoryToolset(IPageHistoryModel model, IMcpCaller caller, IContentVariantScope? variantScope = null,
-        ISiteContext? siteContext = null)
+        ISiteContext? siteContext = null, IEnumerable<IAdminVariantAxis>? variantAxes = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
         _variantScope = variantScope;
         _siteContext = siteContext;
+        _variantAxes = variantAxes;
     }
 
     [McpServerTool(Name = "list_page_history", ReadOnly = true, OpenWorld = false)]
@@ -41,7 +44,7 @@ public sealed class PageHistoryToolset
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         return await _model.GetIndexAsync(pageNodeId, skip, take, ct)
            ?? throw new McpException($"No page or page layout found with nodeId '{pageNodeId}'.");
     }
@@ -56,7 +59,7 @@ public sealed class PageHistoryToolset
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         object? vm = compareWithCurrent
             ? await _model.GetCompareAsync(pageNodeId, entryId, ct)
             : await _model.GetEntryAsync(pageNodeId, entryId, ct);
@@ -73,7 +76,7 @@ public sealed class PageHistoryToolset
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         // AdminPageHistoryController is Admin-only.
         McpToolHelpers.RequireAdmin(_caller);
         var (success, error) = await _model.RevertAsync(pageNodeId, entryId, stateToken, ct);
@@ -91,7 +94,7 @@ public sealed class PageHistoryToolset
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext);
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         McpToolHelpers.RequireAdmin(_caller);
         if (!await _model.DeleteAsync(pageNodeId, entryId, ct))
             throw new McpException($"No history entry '{entryId}' found for page '{pageNodeId}'.");

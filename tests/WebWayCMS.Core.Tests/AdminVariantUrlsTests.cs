@@ -49,4 +49,17 @@ public class AdminVariantUrlsTests
         Assert.That(AdminVariantUrls.WithVariant("/wadmin/pages#preview", French),
             Is.EqualTo("/wadmin/pages?culture=fr-ca#preview"));
     }
+
+    [Test]
+    public void WithoutVariant_DropsTheVariantAndTheNamedKeys_KeepingTheRest()
+    {
+        var url = AdminVariantUrls.WithoutVariant("/wadmin/pages/edit/1?culture=fr&segment=vip&from=blank&returnUrl=%2Fx#top", "from");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(url, Is.EqualTo("/wadmin/pages/edit/1?returnUrl=%2Fx#top"));
+            Assert.That(AdminVariantUrls.WithoutVariant(string.Empty), Is.Empty);
+            Assert.That(AdminVariantUrls.WithoutVariant("/a"), Is.EqualTo("/a"));
+        });
+    }
 }

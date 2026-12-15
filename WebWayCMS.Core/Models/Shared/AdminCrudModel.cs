@@ -1,3 +1,5 @@
+using System.Reflection;
+
 using Microsoft.AspNetCore.Http;
 
 using WebWayCMS.Attributes;
@@ -6,7 +8,9 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Scheduling;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Data.Slugs;
 using WebWayCMS.Forms;
 using WebWayCMS.Security;
 using WebWayCMS.Services.Relations;
@@ -40,6 +44,7 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     private readonly IContentVariantScope _variantScope;
     private readonly IContentRelations? _relations;
     private readonly InvariantFieldMap _invariants;
+    private readonly ISiteContext? _sites;
 
     protected AdminCrudModel(AdminCrudServices services)
     {
@@ -51,7 +56,18 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
         _variantScope = services.VariantScope;
         _relations = services.Relations;
         _invariants = services.Invariants;
+        _sites = services.Sites;
     }
+
+    /// <summary>The ambient write variant (the admin's language/segment), for derived models that read per variant.</summary>
+    protected IContentVariantScope VariantScope => _variantScope;
+
+    /// <summary>
+    /// The variants the write variant falls back to, best first (<see cref="ContentVariantFallback"/>, over the site's
+    /// enabled cultures; none known in a unit test, so straight to the default).
+    /// </summary>
+    protected IReadOnlyList<ContentVariant> WriteVariantFallbacks
+        => ContentVariantFallback.After(_variantScope.Current, _sites?.Cultures ?? []);
 
     /// <summary>Ambient change-set scoping, for derived models that group several writes into one entry.</summary>
     protected IChangeSetScope ChangeSetScope => _changeSetScope;
@@ -119,11 +135,8 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     {
         RichTextSanitizer.Sanitize(model);
 
-        // The first save of a translation (or a segment variant) starts it from the default variant's current draft.
-        var startError = await EnsureVariantDraftAsync(model, ct);
-        if (startError != null)
-            return startError;
-
+        // The first save of a translation (or a segment variant) starts it from the default variant's current draft:
+        // the store does it inside the save (ContentStore.EditDraftAsync), so a save refused below creates nothing.
         // Keep the default variant's invariant values (and refuse a containment change) before validating: a
         // translation form shows them read-only, so an omitted value must not fail its required check either.
         var variantError = await CheckVariantWriteAsync(model, ct);
@@ -140,42 +153,6 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
         return await SaveUpsertCoreAsync(model, ct);
     }
 
-    /// <summary>
-    /// The first save in a non-default variant starts the variant from the default variant's current draft (the
-    /// admin edit form, a seeded translation and MCP all arrive here). A variant-only node is created by an ordinary
-    /// save, not this path, so a missing default version is left to the store's normal error.
-    /// </summary>
-    private async Task<AdminSaveResult?> EnsureVariantDraftAsync(object model, CancellationToken ct)
-    {
-        if (_variantScope.Current == ContentVariant.Default
-            || model is not BaseContentViewModel { NodeId: { } nodeId }
-            || nodeId == Guid.Empty)
-            return null;
-
-        if (await Store.GetCurrentDraftAsync(nodeId, ct) != null)
-            return null;
-
-        // Only a node that exists in the default variant gains a translation this way; a variant-only node is written
-        // by an ordinary save.
-        TDto? fallback;
-        using (_variantScope.Use(ContentVariant.Default))
-            fallback = await Store.GetCurrentDraftAsync(nodeId, ct);
-        if (fallback == null)
-            return null;
-
-        var created = await Store.CreateVariantAsync(nodeId, _variantScope.Current, null, ct);
-        if (!created.Success)
-            return new AdminSaveResult(false, created.ErrorMessage);
-
-        // The posted version number belongs to the default draft the form was started from; the new variant's
-        // first version is the one this save must edit.
-        if (model is BaseContentViewModel content
-            && await Store.GetCurrentDraftAsync(nodeId, ct) is { } draft)
-            content.ExpectedVersionNumber = draft.Version.VersionNumber;
-
-        return null;
-    }
-
     /// <summary>Starts a variant through the store (also the MCP <c>create_variant</c> and the seeder's seam).</summary>
     public async Task<AdminSaveResult> CreateVariantAsync(
         Guid nodeId, string culture, string segment, Guid? sourceVersionId = null, CancellationToken ct = default)
@@ -185,9 +162,21 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     /// <summary>Deletes every version of a variant through the store (refuses the default and a live variant).</summary>
     public async Task<AdminSaveResult> DeleteVariantAsync(
         Guid nodeId, string culture, string segment, CancellationToken ct = default)
-        => await Store.DeleteVariantAsync(nodeId, new ContentVariant(culture, segment), ct)
-            ? new AdminSaveResult(true)
-            : new AdminSaveResult(false, "The variant could not be deleted: the default variant is kept, and a live variant must be unpublished first.");
+    {
+        var variant = new ContentVariant(culture, segment);
+        var result = await Store.DeleteVariantAsync(nodeId, variant, ct);
+        if (!result.Success)
+            return new AdminSaveResult(false, result.ErrorMessage ?? ContentStore<TDto>.VariantDeleteFailedMessage);
+
+        await OnVariantDeletedAsync(nodeId, variant, ct);
+        return new AdminSaveResult(true);
+    }
+
+    /// <summary>
+    /// Runs after a variant was deleted, for a type whose content reaches past its own node (a page's zone items):
+    /// nothing by default.
+    /// </summary>
+    protected virtual Task OnVariantDeletedAsync(Guid nodeId, ContentVariant variant, CancellationToken ct) => Task.CompletedTask;
 
     /// <summary>The item's variants (default first), grouped from every version the node has.</summary>
     public async Task<IReadOnlyList<ContentVariantSummary>> GetVariantsAsync(Guid nodeId, CancellationToken ct = default)
@@ -242,6 +231,99 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
 
         var decision = await _lifecycle.AuthorizeAsync(new ContentOperation(ContentLifecycleAction.Publish, ContentType, nodeId), ct);
         return decision.Allowed ? null : new AdminSaveResult(false, ScheduleDeniedMessage, field);
+    }
+
+    public async Task<IReadOnlyCollection<string>> GetDefaultOwnedFieldsAsync(
+        Guid nodeId, Type viewModelType, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(viewModelType);
+        if (_variantScope.Current == ContentVariant.Default || nodeId == Guid.Empty)
+            return [];
+
+        TDto? fallback;
+        using (_variantScope.Use(ContentVariant.Default))
+            fallback = await Store.GetCurrentDraftAsync(nodeId, ct);
+        if (fallback == null)
+            return [];
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var member in _invariants.MembersOf(typeof(TDto)))
+        {
+            if (viewModelType.GetProperty(member.Name, BindingFlags.Public | BindingFlags.Instance) is { CanWrite: true })
+                names.Add(member.Name);
+        }
+        foreach (var containment in RelationProperties.Describe(viewModelType)
+                     .Where(r => r.Attribute.Kind == ContentRelationKind.Containment && r.Name != ZoneRelations.Zone))
+            names.Add(containment.Name);
+        return names;
+    }
+
+    /// <summary>
+    /// Whether another item already uses <paramref name="slug"/> in a culture's URL space. Slugs vary per culture and
+    /// are unique per culture: in culture C an item answers to its C slug when it is translated, else to its default
+    /// slug (the fallback a C visitor reads). A save in C is checked in C; a save in the default language is checked in
+    /// the default culture and in every enabled culture the item is not translated in (there its default slug is its
+    /// URL). <paramref name="candidates"/> lists the items to compare with (e.g. a page's siblings); it is run in each
+    /// variant's write scope, so it returns that variant's current drafts.
+    /// </summary>
+    protected async Task<bool> IsSlugTakenAsync(
+        Func<CancellationToken, Task<List<TDto>>> candidates, string slug, Guid? excludeNodeId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        var normalized = NormalizedSlug(slug);
+        var write = _variantScope.Current;
+        IReadOnlyList<string> cultures = write.Culture.Length > 0
+            ? [write.Culture]
+            : [string.Empty, .. (_sites?.Cultures ?? []).Where(c => !c.IsDefault).Select(c => c.Culture)];
+
+        List<TDto>? defaults = null;
+        foreach (var culture in cultures)
+        {
+            defaults ??= await DraftsInAsync(ContentVariant.Default, candidates, ct);
+            var byNode = defaults.ToDictionary(e => e.Version.Node.Id, e => NormalizedSlug(e.Version.Slug));
+            if (culture.Length > 0)
+            {
+                var variant = new ContentVariant(culture, string.Empty);
+                var own = await DraftsInAsync(variant, candidates, ct);
+                foreach (var item in own)
+                    byNode[item.Version.Node.Id] = NormalizedSlug(item.Version.Slug);
+
+                // A default-language save leaves the item's own URL in a culture it is translated in alone.
+                if (write == ContentVariant.Default && excludeNodeId is { } saved && await HasDraftInAsync(variant, saved, ct))
+                    continue;
+
+                // A candidate translated in this culture answers to its translated slug only, even when the
+                // candidate query (filtered by slug) did not return its translation.
+                var ownIds = own.Select(o => o.Version.Node.Id).ToHashSet();
+                var defaultOnly = byNode.Where(e => e.Value == normalized && e.Key != excludeNodeId && !ownIds.Contains(e.Key)).Select(e => e.Key).ToList();
+                foreach (var id in defaultOnly)
+                {
+                    if (await HasDraftInAsync(variant, id, ct))
+                        byNode.Remove(id);
+                }
+            }
+
+            if (byNode.Any(e => e.Key != excludeNodeId && e.Value == normalized))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static string NormalizedSlug(string? slug)
+        => SlugNormalizer.Normalize(System.Net.WebUtility.UrlDecode(slug));
+
+    private async Task<List<TDto>> DraftsInAsync(
+        ContentVariant variant, Func<CancellationToken, Task<List<TDto>>> candidates, CancellationToken ct)
+    {
+        using (_variantScope.Use(variant))
+            return await candidates(ct);
+    }
+
+    private async Task<bool> HasDraftInAsync(ContentVariant variant, Guid nodeId, CancellationToken ct)
+    {
+        using (_variantScope.Use(variant))
+            return await Store.GetCurrentDraftAsync(nodeId, ct) != null;
     }
 
     /// <summary>

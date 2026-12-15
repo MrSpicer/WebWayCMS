@@ -1,5 +1,6 @@
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.Relations;
 
@@ -15,6 +16,7 @@ public sealed class AdminCrudServices
     /// <param name="variantScope">The ambient write variant; null (unit tests) is the default variant.</param>
     /// <param name="relations">The relation queries the invariant-write guard compares against; null skips that check.</param>
     /// <param name="invariants">Which DTO members the default variant owns; null means none.</param>
+    /// <param name="sites">The current site (its enabled cultures, for the per-culture slug check); null means none.</param>
     public AdminCrudServices(
         IChangeSetScope changeSetScope,
         IRelationBinder relationBinder,
@@ -22,7 +24,8 @@ public sealed class AdminCrudServices
         IContentLifecycle? lifecycle = null,
         IContentVariantScope? variantScope = null,
         IContentRelations? relations = null,
-        InvariantFieldMap? invariants = null)
+        InvariantFieldMap? invariants = null,
+        ISiteContext? sites = null)
     {
         ChangeSetScope = changeSetScope ?? throw new ArgumentNullException(nameof(changeSetScope));
         RelationBinder = relationBinder ?? throw new ArgumentNullException(nameof(relationBinder));
@@ -31,6 +34,7 @@ public sealed class AdminCrudServices
         VariantScope = variantScope ?? new ContentVariantScope();
         Relations = relations;
         Invariants = invariants ?? InvariantFieldMap.Empty;
+        Sites = sites;
     }
 
     /// <summary>Ambient change-set scoping.</summary>
@@ -53,4 +57,7 @@ public sealed class AdminCrudServices
 
     /// <summary>Which content DTO members the default variant owns (the read overlay and the write guard).</summary>
     public InvariantFieldMap Invariants { get; }
+
+    /// <summary>The current site; null in a unit test (then only the default culture's slugs are checked).</summary>
+    public ISiteContext? Sites { get; }
 }

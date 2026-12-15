@@ -226,29 +226,10 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         // validation, keeping validation errors ahead of "not found".
         var isCreate = vm.NodeId == null || vm.NodeId == Guid.Empty;
 
-        // Starting a translation through the item form: the form loaded the default item's values as its starting
-        // point, so the first save creates the variant from the default's current draft (AdminCrudModel does the same
-        // for top-level content). The posted version number belongs to that default draft, not the variant's.
-        var startedVariant = false;
-        if (!isCreate && Variant != ContentVariant.Default && await _model.GetItemByNodeIdAsync(vm.NodeId!.Value, ct) == null)
-        {
-            ContentZoneItemDTO? fallback;
-            using (_variantScope.Use(ContentVariant.Default))
-                fallback = await _model.GetItemByNodeIdAsync(vm.NodeId!.Value, ct);
-            if (fallback == null)
-                return new AdminSaveResult(false, IContentZoneService.ItemNotFoundMessage);
-
-            var created = await _model.CreateItemVariantAsync(vm.NodeId!.Value, Variant, null, ct);
-            if (!created.Success)
-                return new AdminSaveResult(false, created.ErrorMessage ?? "The translation could not be started.");
-            startedVariant = true;
-        }
-
+        // In a translation an untranslated item reads as the default's current draft (the form started from it), and
+        // its first save starts the item's version in the translation inside the store's save, checked against that
+        // default draft's version: a save refused here never leaves a half-started translation behind.
         var existing = isCreate ? null : await _model.GetItemByNodeIdAsync(vm.NodeId!.Value, ct);
-
-        // The variant's first version is the one this save edits; the posted number was the default draft's.
-        if (startedVariant && existing != null)
-            vm.ExpectedVersionNumber = existing.Version.VersionNumber;
 
         // Null/empty metadata means "not supplied": a create stores "{}" and an update keeps the
         // existing value. Supplied metadata is validated and stored in canonical form; an item that
@@ -425,9 +406,12 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
     /// <summary>Deletes a zone item variant (never the default or a live one).</summary>
     public async Task<AdminSaveResult> DeleteVariantAsync(
         Guid nodeId, string culture, string segment, CancellationToken ct = default)
-        => await _model.DeleteItemVariantAsync(nodeId, new ContentVariant(culture, segment), ct)
+    {
+        var result = await _model.DeleteItemVariantAsync(nodeId, new ContentVariant(culture, segment), ct);
+        return result.Success
             ? new AdminSaveResult(true)
-            : new AdminSaveResult(false, "The variant could not be deleted: the default variant is kept, and a live variant must be unpublished first.");
+            : new AdminSaveResult(false, result.ErrorMessage ?? ContentStore<ContentZoneItemDTO>.VariantDeleteFailedMessage);
+    }
 
     /// <summary>The zone item's variants, grouped from every version it has.</summary>
     public async Task<IReadOnlyList<ContentVariantSummary>> GetVariantsAsync(Guid nodeId, CancellationToken ct = default)

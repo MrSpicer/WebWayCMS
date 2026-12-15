@@ -299,7 +299,7 @@ public sealed class ContentZoneService : IContentZoneService
             return [];
 
         var ids = itemNodeIds.Distinct().ToList();
-        var drafts = await _tree.CurrentDraftItems()
+        var drafts = await _tree.OwnCurrentDraftItems()
             .Where(i => ids.Contains(i.Version.NodeId) && i.Version.State != ContentVersionState.Published)
             .ToListAsync(ct);
         if (drafts.Count == 0)
@@ -379,7 +379,7 @@ public sealed class ContentZoneService : IContentZoneService
     /// <summary>An item action, with the page or page layout whose tree holds the item (when it is in one).</summary>
     private async Task<ContentOperation> ItemOperationAsync(ContentLifecycleAction action, Guid itemNodeId, CancellationToken ct)
     {
-        var item = await _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
+        var item = await EffectiveDraftAsync(itemNodeId, ct);
         var root = item == null ? null : await GetParentPageNodeForZoneAsync(item.ContentZoneNodeId, ct);
         return new ContentOperation(action, ItemTypeKey, itemNodeId, root);
     }
@@ -429,7 +429,32 @@ public sealed class ContentZoneService : IContentZoneService
     // ─── item writes ──────────────────────────────────────────────────────────
 
     public Task<ContentZoneItemDTO?> GetItemByNodeIdAsync(Guid itemNodeId, CancellationToken ct = default)
-        => _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
+        => EffectiveDraftAsync(itemNodeId, ct);
+
+    /// <summary>
+    /// An item's current draft as the current variant sees it: its own, else (an untranslated item in a non-default
+    /// variant) the first of its fallbacks that has one (<see cref="ContentVariantFallback"/>: <c>fr</c>, then the
+    /// default, for <c>fr-ca</c>). A write of the fallback copy goes through the store, which starts the item's version
+    /// in the variant from the variant the copy was read in (<see cref="ContentStore{T}"/>), so a translation edits,
+    /// moves or removes the widget it shows without touching the fallback's.
+    /// </summary>
+    private async Task<ContentZoneItemDTO?> EffectiveDraftAsync(Guid itemNodeId, CancellationToken ct)
+    {
+        var own = await _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
+        if (own != null || Variant == ContentVariant.Default)
+            return own;
+
+        foreach (var fallback in ContentVariantFallback.After(Variant, _context.SiteCultures))
+        {
+            using (_variantScope.Use(fallback))
+            {
+                if (await _itemStore.GetCurrentDraftAsync(itemNodeId, ct) is { } found)
+                    return found;
+            }
+        }
+
+        return null;
+    }
 
     public async Task<ContentZoneItemDTO> AddItemAsync(Guid zoneNodeId, ContentZoneItemDTO item, CancellationToken ct = default)
     {
@@ -494,8 +519,13 @@ public sealed class ContentZoneService : IContentZoneService
     {
         await LockZonesAsync([zoneNodeId], ct);
 
+        // Every version in this variant or one it falls back to: an untranslated widget's fallback placement takes a
+        // position in a translation's zone too.
+        var variants = ContentVariantFallback.ChainFor(Variant, _context.SiteCultures).Entries
+            .Select(v => v.Key)
+            .ToList();
         var maxOrdinal = await _context.Set<ContentZoneItemDTO>()
-            .InVariant(Variant)
+            .Where(i => variants.Contains(i.Version.Culture + ":" + i.Version.Segment))
             .Where(ZoneRelations.InZone(zoneNodeId))
             .Select(ZoneRelations.ZoneOrdinal)
             .MaxAsync(o => (int?)o, ct) ?? 0;
@@ -572,7 +602,7 @@ public sealed class ContentZoneService : IContentZoneService
         ContentZoneItemDTO item, Guid nodeId, int? expectedVersionNumber, SlotRemapPlan? remap, CancellationToken ct)
     {
 
-        var existing = await _itemStore.GetCurrentDraftAsync(nodeId, ct);
+        var existing = await EffectiveDraftAsync(nodeId, ct);
         if (existing == null)
             return false;
 
@@ -686,7 +716,7 @@ public sealed class ContentZoneService : IContentZoneService
     {
         // Removal is never a delete: the item gets an inactive version, so its history stays and a restore
         // or a revert can bring it back. The item stays live until its page or page layout is published.
-        var current = await _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
+        var current = await EffectiveDraftAsync(itemNodeId, ct);
         if (current == null)
             return false;
         if (!current.IsActive)
@@ -719,7 +749,7 @@ public sealed class ContentZoneService : IContentZoneService
         var resolved = new List<ContentZoneItemDTO>(itemNodeIdsInOrder.Count);
         foreach (var itemNodeId in itemNodeIdsInOrder)
         {
-            var current = await _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
+            var current = await EffectiveDraftAsync(itemNodeId, ct);
             if (current == null || current.ContentZoneNodeId != zoneNodeId)
                 return false;
 
@@ -762,7 +792,7 @@ public sealed class ContentZoneService : IContentZoneService
     private async Task<(bool Success, string? ErrorMessage)> MoveItemCoreAsync(
         Guid itemNodeId, Guid targetZoneNodeId, int position, int? expectedVersionNumber, CancellationToken ct)
     {
-        var item = await _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
+        var item = await EffectiveDraftAsync(itemNodeId, ct);
         if (item == null || !item.IsActive)
             return (false, IContentZoneService.ItemNotFoundMessage);
 
@@ -854,7 +884,7 @@ public sealed class ContentZoneService : IContentZoneService
             return (false, IContentZoneService.VersionNotFoundMessage);
 
         var itemNodeId = historical.Version.NodeId;
-        var current = await _itemStore.GetCurrentDraftAsync(itemNodeId, ct);
+        var current = await EffectiveDraftAsync(itemNodeId, ct);
         if (current == null)
             return (false, IContentZoneService.ItemNotFoundMessage);
 
@@ -1090,6 +1120,47 @@ public sealed class ContentZoneService : IContentZoneService
             DeniedPublish, ct);
 
     private static PageZonePublishResult DeniedPublish(string reason) => new([], [reason]);
+
+    public async Task<List<Guid>> UnpublishRootZoneVariantAsync(Guid rootNodeId, CancellationToken ct = default)
+    {
+        if (Variant == ContentVariant.Default)
+            return [];
+
+        return await _lifecycle.RunAsync(
+            await RootOperationAsync(ContentLifecycleAction.Unpublish, rootNodeId, ct),
+            c => UnpublishRootZoneVariantCoreAsync(rootNodeId, c),
+            _ => new List<Guid>(), ct);
+    }
+
+    private async Task<List<Guid>> UnpublishRootZoneVariantCoreAsync(Guid rootNodeId, CancellationToken ct)
+    {
+        var zoneIds = await GetZoneTreeNodeIdsForPageAsync(rootNodeId, ct);
+        if (zoneIds.Count == 0)
+            return [];
+
+        // The variant's own live items (removed ones too: an inactive published version is live as "not shown").
+        var live = await _context.Set<ContentZoneItemDTO>()
+            .AsNoTracking()
+            .InVariant(Variant)
+            .Where(i => i.Version.State == ContentVersionState.Published && !i.Version.Node.IsDeleted)
+            .Where(ZoneRelations.InZones(zoneIds))
+            .Select(i => i.Version.NodeId)
+            .Distinct()
+            .ToListAsync(ct);
+
+        var unpublished = new List<Guid>();
+        foreach (var itemNodeId in live)
+        {
+            var result = await _itemStore.UnpublishAsync(itemNodeId, ct);
+            if (result.Success)
+                unpublished.Add(itemNodeId);
+            else
+                _logger.Warning("Unpublishing zone item {ItemNodeId} ({Culture}/{Segment}) with its root {RootNodeId} failed: {Error}",
+                    itemNodeId, Variant.Culture, Variant.Segment, rootNodeId, result.ErrorMessage);
+        }
+
+        return unpublished;
+    }
 
     private async Task<PageZonePublishResult> PublishItemsAsync(List<Guid> itemNodeIds, CancellationToken ct)
     {

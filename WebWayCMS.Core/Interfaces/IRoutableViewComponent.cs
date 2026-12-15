@@ -15,4 +15,14 @@ public interface IRoutableViewComponent
     /// </summary>
     Task<IReadOnlyList<CMSRouteDTO>> GenerateRoutesAsync(
         string parentRoute, Guid contentZoneItemNodeId, WidgetDisplayMode displayMode, CancellationToken ct);
+
+    /// <summary>
+    /// The route values this widget's item answers to per variant culture on its widget route, computed before the
+    /// widget renders (so the page head knows the alternates even when the widget renders in a page layout zone after
+    /// the head). <paramref name="routeValues"/> are the matched route's current values; null when the widget cannot
+    /// determine them.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>?> ResolveRouteAlternatesAsync(
+        Guid contentZoneItemNodeId, IReadOnlyDictionary<string, string> routeValues, CancellationToken ct)
+        => Task.FromResult<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>?>(null);
 }

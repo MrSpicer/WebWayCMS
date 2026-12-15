@@ -2,10 +2,12 @@ using NSubstitute;
 
 using NUnit.Framework;
 
+using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
+using WebWayCMS.Models;
 using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests;
@@ -203,5 +205,84 @@ public class InvariantWriteGuardTests
             Assert.That(async () => await Model().SaveUpsertAsync(new object()),
                 Throws.TypeOf<InvalidCastException>());
         }
+    }
+
+    [Test]
+    public async Task GetDefaultOwnedFieldsAsync_InATranslation_NamesTheInvariantsAndContainments()
+    {
+        IReadOnlyCollection<string> fields;
+        using (_scope.Use(Fr))
+            fields = await Model().GetDefaultOwnedFieldsAsync(_nodeId, typeof(FixtureInvariantUpsertViewModel));
+
+        Assert.That(fields, Is.EquivalentTo(new[]
+        {
+            nameof(FixtureInvariantUpsertViewModel.Code),
+            nameof(FixtureInvariantUpsertViewModel.ParentId),
+            nameof(FixtureInvariantUpsertViewModel.GroupIds),
+        }));
+    }
+
+    [Test]
+    public async Task GetDefaultOwnedFieldsAsync_InvariantMissingFromTheView_IsLeftOut()
+    {
+        IReadOnlyCollection<string> fields;
+        using (_scope.Use(Fr))
+            fields = await Model().GetDefaultOwnedFieldsAsync(_nodeId, typeof(BaseContentViewModel));
+
+        Assert.That(fields, Is.Empty);
+    }
+
+    [Test]
+    public async Task GetDefaultOwnedFieldsAsync_DefaultVariantEmptyIdOrNoDefaultVersion_IsEmpty()
+    {
+        var model = Model();
+        var inDefault = await model.GetDefaultOwnedFieldsAsync(_nodeId, typeof(FixtureInvariantUpsertViewModel));
+        IReadOnlyCollection<string> emptyId;
+        IReadOnlyCollection<string> variantOnly;
+        using (_scope.Use(Fr))
+        {
+            emptyId = await model.GetDefaultOwnedFieldsAsync(Guid.Empty, typeof(FixtureInvariantUpsertViewModel));
+            variantOnly = await model.GetDefaultOwnedFieldsAsync(Guid.NewGuid(), typeof(FixtureInvariantUpsertViewModel));
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(inDefault, Is.Empty);
+            Assert.That(emptyId, Is.Empty);
+            Assert.That(variantOnly, Is.Empty);
+            Assert.That(() => model.GetDefaultOwnedFieldsAsync(_nodeId, null!), Throws.ArgumentNullException);
+        });
+    }
+
+    [Test]
+    public async Task DeleteVariantAsync_ReportsTheStoresDistinctMessage()
+    {
+        _store.DeleteVariantAsync(_nodeId, Fr, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+        _store.DeleteVariantAsync(_nodeId, new ContentVariant("de", string.Empty), Arg.Any<CancellationToken>())
+            .Returns(new ContentWriteResult(false, ContentStore<ContentBlockDTO>.LiveVariantDeleteMessage));
+        _store.DeleteVariantAsync(_nodeId, new ContentVariant("es", string.Empty), Arg.Any<CancellationToken>())
+            .Returns(new ContentWriteResult(false, ContentStore<ContentBlockDTO>.VariantNotFoundMessage));
+        var model = Model();
+
+        var deleted = await model.DeleteVariantAsync(_nodeId, "fr", string.Empty);
+        var live = await model.DeleteVariantAsync(_nodeId, "de", string.Empty);
+        var missing = await model.DeleteVariantAsync(_nodeId, "es", string.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted.Success, Is.True);
+            Assert.That(live.Success, Is.False);
+            Assert.That(live.ErrorMessage, Does.Contain("live variant must be unpublished first"));
+            Assert.That(missing.Success, Is.False);
+            Assert.That(missing.ErrorMessage, Is.EqualTo(ContentStore<ContentBlockDTO>.VariantNotFoundMessage));
+        });
+    }
+
+    [Test]
+    public async Task IAdminCrudHandler_GetDefaultOwnedFieldsAsync_DefaultsToNone()
+    {
+        IAdminCrudHandler handler = new MinimalHandler();
+
+        Assert.That(await handler.GetDefaultOwnedFieldsAsync(Guid.NewGuid(), typeof(object)), Is.Empty);
     }
 }

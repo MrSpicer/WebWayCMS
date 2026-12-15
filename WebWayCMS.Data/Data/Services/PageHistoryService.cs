@@ -158,7 +158,7 @@ public sealed class PageHistoryService : IPageHistoryService
             return null;
 
         var zoneIds = await _tree.GetZoneTreeNodeIdsAsync(pageNodeId, ct);
-        var items = await _tree.CurrentDraftItems()
+        var items = await _tree.OwnCurrentDraftItems()
             .Where(ZoneRelations.InZones(zoneIds))
             .ToListAsync(ct);
         return new PageSetState(page, items);

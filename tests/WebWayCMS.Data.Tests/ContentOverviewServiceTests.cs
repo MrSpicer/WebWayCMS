@@ -123,4 +123,33 @@ public class ContentOverviewServiceTests
             Assert.That(() => service.GetRecentlyChangedAsync(null!, 1), Throws.ArgumentNullException);
         });
     }
+
+    [Test]
+    public async Task GetCountsByTypeAsync_CountsTheDefaultVariantOnly()
+    {
+        var page = Node("pages");
+        var frenchOnlyLive = Node("pages");
+        await SeedAsync(
+            Version(page, 1, ContentVersionState.Published, true, T0),
+            Version(page, 0, ContentVersionState.Draft, true, T0, culture: "fr"),
+            Version(frenchOnlyLive, 0, ContentVersionState.Published, true, T0, culture: "fr"));
+
+        var counts = await new ContentOverviewService(NewContext()).GetCountsByTypeAsync();
+
+        Assert.That(counts["pages"], Is.EqualTo(new ContentTypeCounts(1, 1, 0)),
+            "a translation's draft does not make the item pending, and is not another item");
+    }
+
+    [Test]
+    public async Task GetRecentlyChangedAsync_ReportsLiveInTheChangedVersionsVariant()
+    {
+        var page = Node("pages");
+        await SeedAsync(
+            Version(page, 1, ContentVersionState.Published, true, T0),
+            Version(page, 0, ContentVersionState.Draft, true, T0.AddMinutes(1), culture: "fr"));
+
+        var recent = await new ContentOverviewService(NewContext()).GetRecentlyChangedAsync(["pages"], 5);
+
+        Assert.That(recent.Single().IsLive, Is.False, "the newest change is the never-published translation");
+    }
 }

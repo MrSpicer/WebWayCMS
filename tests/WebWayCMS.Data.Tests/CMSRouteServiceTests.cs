@@ -44,13 +44,14 @@ public class CMSRouteServiceTests
     }
 
     private static CMSRouteDTO RouteRow(string pattern, bool isReserved = false,
-        Guid? id = null, Guid? owningContentNodeId = null, int order = 0) => new()
+        Guid? id = null, Guid? owningContentNodeId = null, int order = 0, Guid? routeNodeId = null) => new()
     {
         Id = id ?? Guid.NewGuid(),
         Pattern = pattern,
         IsReserved = isReserved,
         OwningContentType = "Page",
         OwningContentNodeId = owningContentNodeId,
+        RouteNodeId = routeNodeId,
         Order = order
     };
 
@@ -179,6 +180,125 @@ public class CMSRouteServiceTests
         var service = new CMSRouteService(NewContext(), _registry, variantScope: scope);
 
         Assert.That(await service.IsPatternAvailableAsync("/x"), Is.False);
+    }
+
+    [Test]
+    public async Task IsPatternAvailableAsync_NonDefaultRow_RefusesAShadowedDefaultFallback()
+    {
+        await SeedAsync(RouteRow("/about") with { Culture = string.Empty, OwningContentNodeId = Guid.NewGuid() });
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr-ca", string.Empty));
+        var service = new CMSRouteService(NewContext(), _registry, variantScope: scope);
+
+        var shadowed = await service.IsPatternAvailableAsync("/about");
+        var free = await service.IsPatternAvailableAsync("/other");
+        Assert.Multiple(() =>
+        {
+            Assert.That(shadowed, Is.False, "a translation's literal row would shadow the default page's fallback URL in fr-ca");
+            Assert.That(free, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task IsPatternAvailableAsync_DefaultRow_RefusesWhenANonDefaultRowAlreadyHasThePattern()
+    {
+        await SeedAsync(RouteRow("/about") with { Culture = "fr-ca", OwningContentNodeId = Guid.NewGuid() });
+        var service = new CMSRouteService(NewContext(), _registry);
+
+        Assert.That(await service.IsPatternAvailableAsync("/about"), Is.False);
+    }
+
+    [Test]
+    public async Task IsPatternAvailableAsync_ParentCultureFallback_Overlaps()
+    {
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.Cultures.Returns(new List<SiteCultureInfo>
+        {
+            new("en-us", true, 0), new("fr", false, 1), new("fr-ca", false, 2),
+        });
+        await SeedAsync(RouteRow("/about") with { Culture = "fr", OwningContentNodeId = Guid.NewGuid() });
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr-ca", string.Empty));
+        var service = new CMSRouteService(NewContext(), _registry, variantScope: scope, siteRegistry: sites);
+
+        Assert.That(await service.IsPatternAvailableAsync("/about"), Is.False);
+    }
+
+    [Test]
+    public async Task IsPatternAvailableAsync_UnrelatedCultures_DoNotOverlap()
+    {
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.Cultures.Returns(new List<SiteCultureInfo>
+        {
+            new("en-us", true, 0), new("fr", false, 1), new("de", false, 2),
+        });
+        await SeedAsync(RouteRow("/about") with { Culture = "de", OwningContentNodeId = Guid.NewGuid() });
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var service = new CMSRouteService(NewContext(), _registry, variantScope: scope, siteRegistry: sites);
+
+        Assert.That(await service.IsPatternAvailableAsync("/about"), Is.True);
+    }
+
+    [Test]
+    public async Task IsPatternAvailableAsync_SameOwnerOrRouteNodeAcrossCultures_IsAllowed()
+    {
+        var owner = Guid.NewGuid();
+        var routeNode = Guid.NewGuid();
+        await SeedAsync(RouteRow("/about") with { Culture = string.Empty, OwningContentNodeId = owner, RouteNodeId = routeNode });
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr-ca", string.Empty));
+        var byOwner = new CMSRouteService(NewContext(), _registry, variantScope: scope);
+        var byRouteNode = new CMSRouteService(NewContext(), _registry, variantScope: scope);
+
+        var ownerAllowed = await byOwner.IsPatternAvailableAsync("/about", excludeNodeId: owner);
+        var routeNodeAllowed = await byRouteNode.IsPatternAvailableAsync("/about", excludeRouteNodeId: routeNode);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ownerAllowed, Is.True);
+            Assert.That(routeNodeAllowed, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task UpsertAsync_NonDefaultRowShadowingADefaultFallback_IsRefused()
+    {
+        var defaultOwner = Guid.NewGuid();
+        await NewService().UpsertAsync(RouteRow("/about", owningContentNodeId: defaultOwner));
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr-ca", string.Empty));
+        var service = new CMSRouteService(NewContext(), _registry, variantScope: scope);
+
+        var result = await service.UpsertAsync(RouteRow("/about", owningContentNodeId: Guid.NewGuid()) with { Culture = "fr-ca" });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.ErrorMessage, Does.Contain("already in use"));
+        });
+    }
+
+    [Test]
+    public async Task UpsertAsync_SameOwnerAcrossCultures_AndSameManualRow_AreAllowed()
+    {
+        var owner = Guid.NewGuid();
+        await NewService().UpsertAsync(RouteRow("/about", owningContentNodeId: owner));
+        await NewService().UpsertAsync(RouteRow("/manual", owningContentNodeId: null));
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr-ca", string.Empty));
+        var service = new CMSRouteService(NewContext(), _registry, variantScope: scope);
+
+        var translated = await service.UpsertAsync(RouteRow("/about", owningContentNodeId: owner) with { Culture = "fr-ca" });
+        // The same manual row (same culture and pattern, no owner) replaces itself; another pattern in fr-ca is free.
+        var manual = await NewService().UpsertAsync(RouteRow("/manual", owningContentNodeId: null));
+        var translatedManual = await service.UpsertAsync(RouteRow("/manuel", owningContentNodeId: null) with { Culture = "fr-ca" });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(translated.Success, Is.True);
+            Assert.That(manual.Success, Is.True);
+            Assert.That(translatedManual.Success, Is.True);
+        });
     }
 
     [Test]

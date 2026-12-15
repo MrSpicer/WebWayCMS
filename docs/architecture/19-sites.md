@@ -58,8 +58,10 @@ evaluates the filter's parameters). Sites change only at boot today, so nothing 
 
 A declaration's `cultures` list is synced on every boot (a declaration without one leaves the existing
 cultures alone): tags are trimmed and lowercased and invalid ones skipped; the culture marked `default`
-(else the first) maps to the `""` variant, and the rest become URL prefixes. Enabling a new culture whose
-tag is already the first segment of a route is refused with a warning, so it can never shadow a live URL.
+(else the first) maps to the `""` variant, and the rest become URL prefixes. Changing the site's existing default
+culture is refused with a warning (the old default keeps the `""` variant; the requested tag is enabled as a prefix),
+because the `""` variant is the default culture and moving it would strand existing content and rows. Enabling a new
+culture whose tag is already the first segment of a route is refused with a warning, so it can never shadow a live URL.
 
 The seed's `site` block is read in both modes so that whichever host boots first creates the same site.
 The seed **sources** (`IContentSeedSourceProvider`s, `ContentSeedOptions`) are therefore registered in
@@ -151,8 +153,8 @@ background scope, which resolves the default site.
 existing name, or `"Default site"` for a new site). `hostnames` are trimmed and lowercased, and the first
 is primary. An invalid host name (a scheme, path or whitespace) or one another site holds is skipped with
 a warning. `cultures` is optional (absent keeps the existing enabled cultures); `culture` tags are
-normalized lowercase, `default` marks the one culture whose variant is `""`, and a culture that is already
-a route's first segment is skipped with a warning. `defaultPageLayout` is applied by the content seeder after its items (it resolves `@seed:` through the
+normalized lowercase, `default` marks the one culture whose variant is `""` (an existing default cannot be changed —
+a warning keeps the old one), and a culture that is already a route's first segment is skipped with a warning. `defaultPageLayout` is applied by the content seeder after its items (it resolves `@seed:` through the
 ledger) and synced on every boot, so the seed owns it; `ISiteService.SetDefaultPageLayoutAsync` writes it, and a change
 counts as a public change (cache bump). A page layout that is a site's default can't be deleted. The block is not part
 of any item's hash, so adding it re-applies nothing.

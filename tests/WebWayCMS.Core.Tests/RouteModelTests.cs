@@ -113,7 +113,7 @@ public class RouteModelTests
         var otherRow = new CMSRouteDTO { Id = Guid.NewGuid(), Pattern = "/other", RouteNodeId = Guid.NewGuid(), OwningContentNodeId = Guid.NewGuid() };
         _routeService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO> { otherRow, ownRow });
         _routeService.IsPatternAvailableAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(false);
-        _routeService.IsPatternAvailableAsync("/docs", null, ownRow.Id, Arg.Any<CancellationToken>()).Returns(true);
+        _routeService.IsPatternAvailableAsync("/docs", null, ownRow.Id, Arg.Any<CancellationToken>(), routeNode).Returns(true);
         _store.SaveDraftAsync(Arg.Any<RouteDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new ContentWriteResult(true, NodeId: routeNode));
 
@@ -135,8 +135,8 @@ public class RouteModelTests
         var defaultRow = new CMSRouteDTO { Id = Guid.NewGuid(), Pattern = "/about", Culture = string.Empty, RouteNodeId = routeNode, OwningContentNodeId = Guid.NewGuid() };
         // The French row comes first: taking the first row for the node would exclude the wrong row.
         _routeService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO> { frenchRow, defaultRow });
-        _routeService.IsPatternAvailableAsync("/about", null, defaultRow.Id, Arg.Any<CancellationToken>()).Returns(true);
-        _routeService.IsPatternAvailableAsync("/about", null, frenchRow.Id, Arg.Any<CancellationToken>()).Returns(false);
+        _routeService.IsPatternAvailableAsync("/about", null, defaultRow.Id, Arg.Any<CancellationToken>(), routeNode).Returns(true);
+        _routeService.IsPatternAvailableAsync("/about", null, frenchRow.Id, Arg.Any<CancellationToken>(), routeNode).Returns(false);
         _store.SaveDraftAsync(Arg.Any<RouteDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new ContentWriteResult(true, NodeId: routeNode));
 
@@ -149,7 +149,7 @@ public class RouteModelTests
     public async Task SaveExplicit_RouteListUnavailable_ChecksWithoutExclusion()
     {
         _routeService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns((List<CMSRouteDTO>)null!);
-        _routeService.IsPatternAvailableAsync("/docs", null, null, Arg.Any<CancellationToken>()).Returns(true);
+        _routeService.IsPatternAvailableAsync("/docs", null, null, Arg.Any<CancellationToken>(), Arg.Any<Guid?>()).Returns(true);
         _store.SaveDraftAsync(Arg.Any<RouteDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new ContentWriteResult(true, NodeId: Guid.NewGuid()));
 

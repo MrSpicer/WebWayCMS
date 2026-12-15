@@ -13,6 +13,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Mcp.Tests;
 
@@ -171,14 +172,23 @@ public class McpToolHelpersTests
         });
     }
 
+    private static IAdminVariantAxis SegmentAxis(params string[] values)
+    {
+        var axis = Substitute.For<IAdminVariantAxis>();
+        axis.Name.Returns("segment");
+        axis.GetOptions().Returns(values.Select(v => new AdminVariantAxisOption { Value = v, Label = v }).ToList());
+        return axis;
+    }
+
     [Test]
     public void ToVariant_NormalizesCultureAndSegment()
     {
+        var axes = new[] { SegmentAxis("seg") };
         Assert.Multiple(() =>
         {
-            Assert.That(McpToolHelpers.ToVariant(null, null), Is.EqualTo(ContentVariant.Default));
-            Assert.That(McpToolHelpers.ToVariant("  ", ""), Is.EqualTo(ContentVariant.Default));
-            Assert.That(McpToolHelpers.ToVariant(" FR-CA ", " seg "), Is.EqualTo(new ContentVariant("fr-ca", "seg")));
+            Assert.That(McpToolHelpers.ToVariant(null, null, axes: axes), Is.EqualTo(ContentVariant.Default));
+            Assert.That(McpToolHelpers.ToVariant("  ", "", axes: axes), Is.EqualTo(ContentVariant.Default));
+            Assert.That(McpToolHelpers.ToVariant(" FR-CA ", " seg ", axes: axes), Is.EqualTo(new ContentVariant("fr-ca", "seg")));
         });
     }
 
@@ -189,9 +199,25 @@ public class McpToolHelpersTests
     }
 
     [Test]
+    public void ToVariant_UnknownOrOverlongSegment_Throws()
+    {
+        var axes = new[] { SegmentAxis(new string('x', 65)) };
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => McpToolHelpers.ToVariant(null, "unknown", axes: axes),
+                Throws.TypeOf<McpException>().With.Message.Contains("not a known segment"));
+            Assert.That(() => McpToolHelpers.ToVariant(null, new string('x', 65), axes: axes),
+                Throws.TypeOf<McpException>().With.Message.Contains("too long"));
+            Assert.That(() => McpToolHelpers.ToVariant(null, "anything"),
+                Throws.TypeOf<McpException>().With.Message.Contains("not a known segment"));
+        });
+    }
+
+    [Test]
     public void UseVariant_DefaultOrNoScope_ReturnsNull_ElseOpensTheScope()
     {
         var scope = new ContentVariantScope();
+        var axes = new[] { SegmentAxis("seg") };
 
         Assert.Multiple(() =>
         {
@@ -199,7 +225,7 @@ public class McpToolHelpersTests
             Assert.That(McpToolHelpers.UseVariant(scope, null, null), Is.Null);
         });
 
-        using (McpToolHelpers.UseVariant(scope, "fr-ca", "seg"))
+        using (McpToolHelpers.UseVariant(scope, "fr-ca", "seg", axes: axes))
         {
             Assert.That(scope.Current, Is.EqualTo(new ContentVariant("fr-ca", "seg")));
         }

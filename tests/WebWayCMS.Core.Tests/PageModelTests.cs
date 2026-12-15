@@ -972,6 +972,38 @@ public class PageModelTests
     }
 
     [Test]
+    public async Task UnpublishPageAsync_TakesTheVariantsZoneItemsOffline()
+    {
+        var nodeId = Guid.NewGuid();
+        _store.UnpublishAsync(nodeId, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+
+        await _model.UnpublishPageAsync(nodeId);
+
+        await _contentZoneService.Received(1).UnpublishRootZoneVariantAsync(nodeId, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task DeleteVariantAsync_TakesTheDeletedVariantsZoneItemsOffline()
+    {
+        var nodeId = Guid.NewGuid();
+        var fr = new ContentVariant("fr", string.Empty);
+        var scope = new ContentVariantScope();
+        _store.DeleteVariantAsync(nodeId, fr, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+        ContentVariant? seen = null;
+        _contentZoneService.UnpublishRootZoneVariantAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(_ => { seen = scope.Current; return new List<Guid>(); });
+
+        var result = await ModelInVariant(scope).DeleteVariantAsync(nodeId, "fr", string.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.True);
+            Assert.That(seen, Is.EqualTo(fr), "unpublished in the deleted variant");
+            Assert.That(scope.Current, Is.EqualTo(ContentVariant.Default));
+        });
+    }
+
+    [Test]
     public async Task PublishAsync_Override_SuccessAndFailure()
     {
         _store.PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));

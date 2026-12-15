@@ -112,6 +112,18 @@ public sealed class SiteService : ISiteService
         var firstSegments = await RouteFirstSegmentsAsync(site.Id, ct);
 
         var requestedDefault = normalized.FirstOrDefault(n => n.IsDefault).Culture ?? normalized[0].Culture;
+        // The "" variant is the site's default culture, so changing which tag it maps to would leave existing default
+        // content answering at bare URLs under the new tag and make existing rows of that tag unreachable. Keep the
+        // existing default and warn instead.
+        var existingDefault = existing.FirstOrDefault(c => c.IsDefault);
+        if (existingDefault != null && !string.Equals(existingDefault.Culture, requestedDefault, StringComparison.Ordinal))
+        {
+            _logger.Warning(
+                "The content seed tries to change site {SiteId}'s default culture from '{OldDefault}' to '{RequestedDefault}', but the default culture maps to the bare URL variant and cannot be changed; keeping '{OldDefault}'.",
+                site.Id, existingDefault.Culture, requestedDefault, existingDefault.Culture);
+            requestedDefault = existingDefault.Culture;
+        }
+
         var enabled = new List<string>();
         foreach (var (culture, _) in normalized)
         {
@@ -133,7 +145,8 @@ public sealed class SiteService : ISiteService
         if (enabled.Count == 0)
             return;
 
-        var defaultCulture = enabled.Contains(requestedDefault) ? requestedDefault : enabled[0];
+        var defaultCulture = existingDefault?.Culture
+                             ?? (enabled.Contains(requestedDefault) ? requestedDefault : enabled[0]);
         var changed = false;
 
         // The filtered unique index allows one default per site. EF may order the new default's update before the

@@ -82,7 +82,7 @@ public sealed class RouteModel : AdminCrudModel<RouteDTO>
                 ? (await _routeService.GetAllRoutesAsync(ct) ?? [])
                     .FirstOrDefault(r => r.RouteNodeId == routeNodeId && r.Culture == culture)?.Id
                 : null;
-            if (!await _routeService.IsPatternAvailableAsync(pattern, null, ownRowId, ct))
+            if (!await _routeService.IsPatternAvailableAsync(pattern, null, ownRowId, ct, vm.NodeId))
                 return new AdminSaveResult(false, "This route pattern is already in use by another content item.", nameof(RouteUpsertViewModel.Pattern));
 
             vm.Pattern = pattern;

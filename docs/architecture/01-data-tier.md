@@ -531,7 +531,7 @@ routes, invalidated on every write and on every cross-host generation bump — s
 | `GetActiveRoutesAsync()` / `GetAllRoutesAsync()` | All routes ordered by `Order` then `Pattern.Length` |
 | `GetByOwningContentAsync(nodeId)` | Routes owned by a content node |
 | `GetByIdAsync(id)` | Exact row |
-| `IsPatternAvailableAsync(pattern, excludeNodeId?, excludeRouteId?)` | `true` if no route occupies that pattern (optional exclusions for edit-in-place; NULL-owner rows are handled explicitly, not dropped by SQL three-valued logic) |
+| `IsPatternAvailableAsync(pattern, excludeNodeId?, excludeRouteId?, ct?, excludeRouteNodeId?)` | `true` if no route occupies that pattern in the write culture or an overlapping fallback culture (optional exclusions for edit-in-place and same route item; NULL-owner rows are handled explicitly, not dropped by SQL three-valued logic) |
 | `UpsertAsync(route)` | Keys the replace on `(OwningContentNodeId, Pattern)`; returns `(bool Success, string? ErrorMessage, CMSRouteDTO? Route)` — a foreign owner on the same pattern is a collision (failure), never a silent steal |
 | `DeleteAsync(id)` / `DeleteByOwningContentAsync(nodeId)` | Hard-delete route(s) |
 

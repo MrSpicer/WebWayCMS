@@ -18,8 +18,13 @@ public interface ICMSRouteService
 
     Task<CMSRouteDTO?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
-    /// <summary>Whether no other route holds <paramref name="pattern"/> in the current write variant's culture.</summary>
-    Task<bool> IsPatternAvailableAsync(string pattern, Guid? excludeNodeId = null, Guid? excludeRouteId = null, CancellationToken ct = default);
+    /// <summary>
+    /// Whether no other route holds <paramref name="pattern"/> in the current write variant's culture, nor in a
+    /// culture whose fallback chain overlaps it (one would shadow the other's URL in the fallback culture).
+    /// </summary>
+    Task<bool> IsPatternAvailableAsync(
+        string pattern, Guid? excludeNodeId = null, Guid? excludeRouteId = null, CancellationToken ct = default,
+        Guid? excludeRouteNodeId = null);
 
     Task<(bool Success, string? ErrorMessage, CMSRouteDTO? Route)> UpsertAsync(CMSRouteDTO route, CancellationToken ct = default);
 

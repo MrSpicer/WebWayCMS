@@ -1,6 +1,7 @@
 using NUnit.Framework;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests;

@@ -127,6 +127,19 @@ public class ContentZoneModelTests
     }
 
     [Test]
+    public async Task DeleteItemVariantAsync_ReportsTheStoresResult()
+    {
+        var nodeId = Guid.NewGuid();
+        var variant = new Data.Services.Variants.ContentVariant("fr", string.Empty);
+        _itemStore.DeleteVariantAsync(nodeId, variant, Arg.Any<CancellationToken>())
+            .Returns(new ContentWriteResult(true));
+
+        var result = await _model.DeleteItemVariantAsync(nodeId, variant);
+
+        Assert.That(result.Success, Is.True);
+    }
+
+    [Test]
     public void Metadata()
     {
         Assert.Multiple(() =>
@@ -1540,5 +1553,62 @@ public class ContentZoneModelTests
         var index = (ContentZoneIndexViewModel)await _model.GetIndexViewModelAsync(query);
 
         Assert.That((index.Zones.Count, index.Paging.Total, index.Paging.HasPrevious), Is.EqualTo((1, 3, true)));
+    }
+
+    [Test]
+    public async Task GetItemByNodeIdAsync_UntranslatedItemInATranslation_FallsBackToTheDefaultsDraft()
+    {
+        var scope = new WebWayCMS.Data.Services.Variants.ContentVariantScope();
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService, _routeRegistration,
+            _pageHistory, _slotDiscovery,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var nodeId = Guid.NewGuid();
+        var english = new ContentZoneItemDTO { ComponentName = "En" };
+        WebWayCMS.Data.Services.Variants.ContentVariant? readIn = null;
+        _itemStore.GetCurrentDraftAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                readIn = scope.Current;
+                return readIn == WebWayCMS.Data.Services.Variants.ContentVariant.Default ? english : null;
+            });
+
+        ContentZoneItemDTO? shown;
+        using (scope.Use(new WebWayCMS.Data.Services.Variants.ContentVariant("fr", string.Empty)))
+            shown = await model.GetItemByNodeIdAsync(nodeId);
+        var missing = await model.GetItemByNodeIdAsync(Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown, Is.SameAs(english));
+            Assert.That(missing, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task GetItemByNodeIdAsync_ItemInAChildCulture_ShowsTheParentCulturesDraft()
+    {
+        var scope = new WebWayCMS.Data.Services.Variants.ContentVariantScope();
+        var sites = Substitute.For<WebWayCMS.Data.Services.Sites.ISiteContext>();
+        sites.Cultures.Returns(
+        [
+            new WebWayCMS.Data.Services.Sites.SiteCultureInfo("en", true, 0),
+            new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr", false, 1),
+            new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr-ca", false, 2)
+        ]);
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService, _routeRegistration,
+            _pageHistory, _slotDiscovery,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
+                variantScope: scope, sites: sites));
+        var nodeId = Guid.NewGuid();
+        var french = new ContentZoneItemDTO { ComponentName = "Fr" };
+        var english = new ContentZoneItemDTO { ComponentName = "En" };
+        _itemStore.GetCurrentDraftAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current.Culture switch { "fr" => french, "" => english, _ => null });
+
+        ContentZoneItemDTO? shown;
+        using (scope.Use(new WebWayCMS.Data.Services.Variants.ContentVariant("fr-ca", string.Empty)))
+            shown = await model.GetItemByNodeIdAsync(nodeId);
+
+        Assert.That(shown, Is.SameAs(french));
     }
 }

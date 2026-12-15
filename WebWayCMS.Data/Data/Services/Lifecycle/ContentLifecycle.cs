@@ -55,7 +55,17 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         => context is CmsDbContext cms && ByContext.TryGetValue(cms, out var lifecycle) ? lifecycle : null;
 
     public async Task<ContentGuardDecision> AuthorizeAsync(ContentOperation operation, CancellationToken ct = default)
-        => await CheckAsync(ContentLifecycleRequest.For(operation, _actors.Current), ct);
+        => await CheckAsync(ContentLifecycleRequest.For(WithVariant(operation), _actors.Current), ct);
+
+    /// <summary>
+    /// <paramref name="operation"/> naming the variant it writes: its own when the caller named one, else the ambient
+    /// write variant (<see cref="IContentVariantScope"/>; the admin switcher, MCP's culture/segment, the seeder), so a
+    /// guard and an event always see which language or segment an action touches.
+    /// </summary>
+    private ContentOperation WithVariant(ContentOperation operation)
+        => operation.Variant != ContentVariant.Default
+            ? operation
+            : operation with { Variant = _services.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default };
 
     public async Task<T> RunAsync<T>(
         ContentOperation operation, Func<CancellationToken, Task<T>> work, Func<string, T> denied, CancellationToken ct = default)
@@ -66,7 +76,7 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         if (CurrentRun.Value is { Completed: false })
             return await work(ct);
 
-        var request = ContentLifecycleRequest.For(operation, _actors.Current);
+        var request = ContentLifecycleRequest.For(WithVariant(operation), _actors.Current);
         var decision = await CheckAsync(request, ct);
         if (!decision.Allowed)
             return denied(decision.Reason ?? DeniedMessage(operation.Action));

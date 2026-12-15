@@ -10,6 +10,8 @@ using NUnit.Framework;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Article;
 using WebWayCMS.Services.Relations;
@@ -171,6 +173,32 @@ public class ArticleModelTests
             Assert.That((await _model.GetBySlugAsync("post"))!.Slug, Is.EqualTo("post"));
             Assert.That(await _model.GetBySlugAsync("missing"), Is.Null);
         });
+    }
+
+    [Test]
+    public async Task GetPublishedSlugsAsync_ReturnsEachCulturesPublishedSlug()
+    {
+        var nodeId = Guid.NewGuid();
+        ArticleDTO Version(string slug, string culture, string segment, ContentVersionState state)
+        {
+            var a = Article(Guid.NewGuid(), slug: slug, nodeId: nodeId);
+            a.Version.Culture = culture;
+            a.Version.Segment = segment;
+            a.Version.State = state;
+            return a;
+        }
+        _store.GetAllVersionsAsync(nodeId, Arg.Any<CancellationToken>()).Returns(new List<ArticleDTO>
+        {
+            Version("my-post", "", "", ContentVersionState.Published),
+            Version("draft", "", "", ContentVersionState.Draft),
+            Version("mon-article", "fr-ca", "", ContentVersionState.Published),
+            Version("vip", "de", "vip", ContentVersionState.Published),
+            Version("", "es", "", ContentVersionState.Published),
+        });
+
+        var slugs = await _model.GetPublishedSlugsAsync(nodeId);
+
+        Assert.That(slugs, Is.EqualTo(new Dictionary<string, string> { [""] = "my-post", ["fr-ca"] = "mon-article" }));
     }
 
     [Test]
@@ -430,6 +458,142 @@ public class ArticleModelTests
             Assert.That(explicitSlug.ErrorField, Is.EqualTo(nameof(ArticleUpsertViewModel.Slug)));
             await _store.DidNotReceive().SaveDraftAsync(Arg.Any<ArticleDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>());
         });
+    }
+
+    /// <summary>
+    /// A model whose store answers per write variant: <paramref name="drafts"/> holds each variant's current drafts,
+    /// and the site enables "fr" beside its default culture.
+    /// </summary>
+    private ArticleModel CultureModel(ContentVariantScope scope, Dictionary<ContentVariant, List<ArticleDTO>> drafts)
+    {
+        List<ArticleDTO> In() => drafts.GetValueOrDefault(scope.Current) ?? [];
+        _store.FindCurrentDraftsAsync(Arg.Any<Expression<Func<ArticleDTO, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(c => In().Where(c.Arg<Expression<Func<ArticleDTO, bool>>>().Compile()).ToList());
+        _store.GetCurrentDraftAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(c => In().FirstOrDefault(a => a.Version.Node.Id == c.Arg<Guid>()));
+        _store.SaveDraftAsync(Arg.Any<ArticleDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
+            .Returns(new ContentWriteResult(true, NodeId: Guid.NewGuid()));
+        var sites = Substitute.For<ISiteContext>();
+        sites.Cultures.Returns([new SiteCultureInfo("en", true, 0), new SiteCultureInfo("fr", false, 1)]);
+        return new ArticleModel(_store, _listStore, _mapper,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
+                variantScope: scope, sites: sites));
+    }
+
+    private static readonly ContentVariant Fr = new("fr", string.Empty);
+
+    private static ArticleDTO SlugOf(Guid nodeId, string slug) => Article(Guid.NewGuid(), slug: slug, nodeId: nodeId);
+
+    [Test]
+    public async Task SaveUpsertAsync_Translation_UntranslatedArticlesDefaultSlug_IsTaken()
+    {
+        var listId = Guid.NewGuid();
+        ListExists(listId);
+        var scope = new ContentVariantScope();
+        var other = Guid.NewGuid();
+        var model = CultureModel(scope, new() { [ContentVariant.Default] = [SlugOf(other, "my-post")] });
+
+        using var _ = scope.Use(Fr);
+        var result = await model.SaveUpsertAsync(ValidUpsert(listId));
+
+        Assert.That(result.ErrorField, Is.EqualTo(nameof(ArticleUpsertViewModel.Slug)));
+    }
+
+    [Test]
+    public async Task SaveUpsertAsync_Translation_ArticleTranslatedToAnotherSlug_FreesItsDefaultSlug()
+    {
+        var listId = Guid.NewGuid();
+        ListExists(listId);
+        var scope = new ContentVariantScope();
+        var other = Guid.NewGuid();
+        var model = CultureModel(scope, new()
+        {
+            [ContentVariant.Default] = [SlugOf(other, "my-post")],
+            [Fr] = [SlugOf(other, "autre")]
+        });
+
+        using var _ = scope.Use(Fr);
+        var result = await model.SaveUpsertAsync(ValidUpsert(listId));
+
+        Assert.That(result.Success, Is.True);
+    }
+
+    [Test]
+    public async Task SaveUpsertAsync_Translation_AnotherTranslationsSlug_IsTaken()
+    {
+        var listId = Guid.NewGuid();
+        ListExists(listId);
+        var scope = new ContentVariantScope();
+        var model = CultureModel(scope, new() { [Fr] = [SlugOf(Guid.NewGuid(), "my-post")] });
+
+        using var _ = scope.Use(Fr);
+        var result = await model.SaveUpsertAsync(ValidUpsert(listId));
+
+        Assert.That(result.ErrorField, Is.EqualTo(nameof(ArticleUpsertViewModel.Slug)));
+    }
+
+    [Test]
+    public async Task SaveUpsertAsync_DefaultLanguage_ClashesWithATranslatedSlugWhereTheItemIsUntranslated()
+    {
+        var listId = Guid.NewGuid();
+        ListExists(listId);
+        var scope = new ContentVariantScope();
+        var saved = Guid.NewGuid();
+        var model = CultureModel(scope, new()
+        {
+            [ContentVariant.Default] = [SlugOf(saved, "old")],
+            [Fr] = [SlugOf(Guid.NewGuid(), "my-post")]
+        });
+
+        var result = await model.SaveUpsertAsync(ValidUpsert(listId, nodeId: saved));
+
+        Assert.That(result.ErrorField, Is.EqualTo(nameof(ArticleUpsertViewModel.Slug)));
+    }
+
+    [Test]
+    public async Task SaveUpsertAsync_DefaultLanguage_ItemTranslatedInACulture_IgnoresThatCulture()
+    {
+        var listId = Guid.NewGuid();
+        ListExists(listId);
+        var scope = new ContentVariantScope();
+        var saved = Guid.NewGuid();
+        var model = CultureModel(scope, new()
+        {
+            [ContentVariant.Default] = [SlugOf(saved, "old")],
+            [Fr] = [SlugOf(saved, "ancien"), SlugOf(Guid.NewGuid(), "my-post")]
+        });
+
+        var result = await model.SaveUpsertAsync(ValidUpsert(listId, nodeId: saved));
+
+        Assert.That(result.Success, Is.True);
+    }
+
+    [Test]
+    public async Task SaveUpsertAsync_DefaultLanguageCreate_ChecksEveryEnabledCulture()
+    {
+        var listId = Guid.NewGuid();
+        ListExists(listId);
+        var scope = new ContentVariantScope();
+        var model = CultureModel(scope, new() { [Fr] = [SlugOf(Guid.NewGuid(), "my-post")] });
+
+        var result = await model.SaveUpsertAsync(ValidUpsert(listId));
+
+        Assert.That(result.ErrorField, Is.EqualTo(nameof(ArticleUpsertViewModel.Slug)));
+    }
+
+    [Test]
+    public async Task SaveUpsertAsync_Translation_KeepsItsOwnDefaultSlug()
+    {
+        var listId = Guid.NewGuid();
+        ListExists(listId);
+        var scope = new ContentVariantScope();
+        var saved = Guid.NewGuid();
+        var model = CultureModel(scope, new() { [ContentVariant.Default] = [SlugOf(saved, "my-post")] });
+
+        using var _ = scope.Use(Fr);
+        var result = await model.SaveUpsertAsync(ValidUpsert(listId, nodeId: saved));
+
+        Assert.That(result.Success, Is.True);
     }
 
     [Test]

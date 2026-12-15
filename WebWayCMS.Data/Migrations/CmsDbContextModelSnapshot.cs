@@ -611,8 +611,8 @@ namespace WebWayCMS.Data.Migrations
 
                     b.Property<string>("Segment")
                         .ValueGeneratedOnAdd()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
                         .HasDefaultValue("");
 
                     b.Property<DateTime>("AppliedUtc")

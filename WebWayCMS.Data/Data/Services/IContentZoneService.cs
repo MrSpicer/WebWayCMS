@@ -104,6 +104,13 @@ public interface IContentZoneService
     // A listed item that is not pending (already live, or outside the page's zone tree) is left alone.
     Task<PageZonePublishResult> PublishPageZoneItemsAsync(Guid pageNodeId, IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default);
 
+    // Unpublishes every zone item of a page's (or page layout's) tree that is live in the current write variant.
+    // Only a non-default variant cascades (a no-op in the default variant, whose items an unpublished root hides
+    // through containment visibility): a translation that goes offline falls back to the default root, so its
+    // own items must go offline with it. A republish puts them back (they become pending drafts). Returns the
+    // items unpublished.
+    Task<List<Guid>> UnpublishRootZoneVariantAsync(Guid rootNodeId, CancellationToken ct = default);
+
     // zone deletion: the zone (its ownership goes with its versions), its items, and the nested zones
     // those items own (at any depth)
     Task<bool> DeleteZoneAsync(Guid zoneNodeId, CancellationToken ct = default);

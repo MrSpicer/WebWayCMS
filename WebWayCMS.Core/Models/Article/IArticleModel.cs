@@ -13,6 +13,13 @@ public interface IArticleModel
     Task<ArticleViewModel?> GetBySlugAsync(string slug, CancellationToken ct = default);
 
     /// <summary>
+    /// The slug of the article's published version per variant culture (<c>""</c> = the site's default culture;
+    /// default segment only), for the page head's <c>hreflang</c> links on the article's own URL. Empty when nothing
+    /// is published.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> GetPublishedSlugsAsync(Guid nodeId, CancellationToken ct = default);
+
+    /// <summary>
     /// The visible articles of a list, sorted by <paramref name="sortOrder"/> (<see cref="ArticleSortOrder"/>)
     /// and capped at <paramref name="maxItems"/> when positive; null when the list is not visible.
     /// </summary>

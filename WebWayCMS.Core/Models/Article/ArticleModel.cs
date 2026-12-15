@@ -59,6 +59,14 @@ public sealed class ArticleModel : AdminCrudModel<ArticleDTO>, IArticleModel, IA
     public async Task<ArticleViewModel?> GetBySlugAsync(string slug, CancellationToken ct = default)
         => Map(await _store.GetBySlugAsync(slug, ct));
 
+    public async Task<IReadOnlyDictionary<string, string>> GetPublishedSlugsAsync(Guid nodeId, CancellationToken ct = default)
+        => (await _store.GetAllVersionsAsync(nodeId, ct))
+            .Where(v => v.Version.State == ContentVersionState.Published
+                     && v.Version.Segment.Length == 0
+                     && !string.IsNullOrEmpty(v.Version.Slug))
+            .GroupBy(v => v.Version.Culture, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Version.Slug!, StringComparer.Ordinal);
+
     public async Task<ArticleListViewModel?> GetListAsync(Guid articleListNodeId, int? maxItems, string? sortOrder, CancellationToken ct = default)
     {
         var list = await _listStore.GetAsync(articleListNodeId, ct);
@@ -134,14 +142,15 @@ public sealed class ArticleModel : AdminCrudModel<ArticleDTO>, IArticleModel, IA
     }
 
     /// <summary>
-    /// Article slugs are global (the widget resolves <c>/{page}/{slug}</c> across every list), so a slug
-    /// another article's current draft already uses is rejected. Compared in the stored (normalized) form.
+    /// Article slugs are global (the widget resolves <c>/{page}/{slug}</c> across every list) and unique per
+    /// culture, so a slug another article already answers to in that culture (its translated slug, else its default
+    /// one) is rejected. Compared in the stored (normalized) form.
     /// </summary>
     private async Task<bool> IsSlugAvailableAsync(string title, string? slug, Guid? excludeNodeId, CancellationToken ct)
     {
         var effectiveSlug = SlugNormalizer.Normalize(string.IsNullOrWhiteSpace(slug) ? title : slug);
-        var clashes = await _store.FindCurrentDraftsAsync(a => a.Version.Slug == effectiveSlug, ct);
-        return clashes.All(a => a.Version.Node.Id == excludeNodeId);
+        return !await IsSlugTakenAsync(
+            c => _store.FindCurrentDraftsAsync(a => a.Version.Slug == effectiveSlug, c), effectiveSlug, excludeNodeId, ct);
     }
 
     public override Task<object?> GetRestoreVersionViewModelAsync(Guid historicalId, CancellationToken ct = default)

@@ -15,8 +15,19 @@ public static class ContentQueryExtensions
 {
     public static IQueryable<T> AtReadContext<T>(this IQueryable<T> q, IContentReadContext ctx)
         where T : class, IVersionedContent
+        => q.WhereVersion(VersionAt(ctx));
+
+    /// <summary>
+    /// Each node's current draft in the best variant of <paramref name="chain"/> that has one (not deleted): what an
+    /// admin editing the chain's first variant sees for an item that variant does not have yet.
+    /// </summary>
+    public static IQueryable<T> CurrentDraftsIn<T>(this IQueryable<T> q, ContentVariantChain chain)
+        where T : class, IVersionedContent
+        => q.WhereVersion(VariantVersionPredicate.Build(chain, ContentReadMode.Draft));
+
+    private static IQueryable<T> WhereVersion<T>(this IQueryable<T> q, Expression<Func<ContentVersion, bool>> version)
+        where T : class, IVersionedContent
     {
-        var version = VersionAt(ctx);
         var entity = Expression.Parameter(typeof(T), "e");
         var body = new ParameterReplacer(version.Parameters[0], Expression.Property(entity, nameof(IVersionedContent.Version)))
             .Visit(version.Body);

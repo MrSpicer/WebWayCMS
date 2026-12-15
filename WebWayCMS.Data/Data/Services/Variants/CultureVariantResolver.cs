@@ -30,16 +30,25 @@ public sealed class CultureVariantResolver : IContentVariantResolver
         if (SiteCultures.Normalize(_http.HttpContext?.Items[CmsRequestCulture.ItemKey] as string) is not { } requested)
             return ContentVariantChain.Default;
 
-        var cultures = _site.Cultures;
-        if (cultures.Count == 0)
-            return ContentVariantChain.Default;
+        var entries = CultureEntries(requested, _site.Cultures);
+        return entries.Count == 0 ? ContentVariantChain.Default : new ContentVariantChain(entries);
+    }
+
+    /// <summary>
+    /// The culture part of a chain for <paramref name="requested"/> (normalized): the requested culture, then its
+    /// parent cultures the site enables (<c>fr-ca</c> → <c>fr</c>), best first, without the default variant (a chain
+    /// adds it last). Empty when the site enables no cultures, or when the tag is the default culture or not enabled.
+    /// </summary>
+    public static List<ContentVariant> CultureEntries(string requested, IReadOnlyList<Sites.SiteCultureInfo> cultures)
+    {
+        ArgumentNullException.ThrowIfNull(requested);
+        ArgumentNullException.ThrowIfNull(cultures);
 
         // The default culture's variant is "" and its URLs are bare, so it always reads the default chain.
-        if (cultures.FirstOrDefault(c => c.IsDefault)?.Culture == requested)
-            return ContentVariantChain.Default;
-
-        if (!cultures.Any(c => !c.IsDefault && c.Culture == requested))
-            return ContentVariantChain.Default;
+        if (cultures.Count == 0
+            || cultures.FirstOrDefault(c => c.IsDefault)?.Culture == requested
+            || !cultures.Any(c => !c.IsDefault && c.Culture == requested))
+            return [];
 
         var entries = new List<ContentVariant> { new(requested, string.Empty) };
 
@@ -53,6 +62,6 @@ public sealed class CultureVariantResolver : IContentVariantResolver
                 entries.Add(new ContentVariant(parent, string.Empty));
         }
 
-        return new ContentVariantChain(entries);
+        return entries;
     }
 }
