@@ -805,7 +805,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         // A segment must fit the column and name a segment the registered segment axis offers; an unknown one would
         // mint versions no resolver reads.
         var segment = ContentSegments.Normalize(item.Segment);
-        if (segment == null || !AdminVariantAxes.IsKnownSegment(segment, _variantAxes))
+        if (segment == null || !AdminVariantAxes.IsKnownSegment(segment, _variantAxes, _variantScope))
             return null;
 
         return new ContentVariant(culture, segment);

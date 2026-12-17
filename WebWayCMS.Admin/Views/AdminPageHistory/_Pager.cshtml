@@ -16,14 +16,14 @@
             <div class="buttons level-item">
                 @if (Model.HasNewer)
                 {
-                    <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-skip="@Math.Max(Model.Skip - Model.Take, 0)" asp-route-take="@Model.Take" asp-route-culture="@culture" asp-route-segment="@segment" class="button is-small">
+                    <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-skip="@Math.Max(Model.Skip - Model.Take, 0)" asp-route-take="@Model.Take" asp-route-segment="@segment" class="button is-small">
                         <span class="icon"><i class="fas fa-chevron-left" aria-hidden="true"></i></span>
                         <span>Newer</span>
                     </a>
                 }
                 @if (Model.HasOlder)
                 {
-                    <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-skip="@(Model.Skip + Model.Take)" asp-route-take="@Model.Take" asp-route-culture="@culture" asp-route-segment="@segment" class="button is-small">
+                    <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-skip="@(Model.Skip + Model.Take)" asp-route-take="@Model.Take" asp-route-segment="@segment" class="button is-small">
                         <span>Older</span>
                         <span class="icon"><i class="fas fa-chevron-right" aria-hidden="true"></i></span>
                     </a>

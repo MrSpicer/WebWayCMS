@@ -56,7 +56,7 @@ public sealed class VersionToolset
         if (vm == null)
             throw new McpException($"No version history found for nodeId '{nodeId}'.");
         // The selected variant's history (its version numbers count up separately from the other languages').
-        vm.RestrictToVariant(McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes));
+        vm.RestrictToVariant(McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope));
         return vm;
     }
 

@@ -97,6 +97,7 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
 
     public abstract string ContentType { get; }
     public abstract string DisplayName { get; }
+    public virtual bool IsCultureNeutral => false;
     public virtual string[]? WriteRoles => null;
     public virtual bool SupportsPublishing => true;
     public virtual bool SupportsPreview => false;
@@ -408,7 +409,9 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
     /// <summary>The picker list: every current draft as <c>{ id, title }</c>, titled by <see cref="PickerTitle"/>.</summary>
     public virtual async Task<IEnumerable<object>> GetApiListAsync(CancellationToken ct = default)
     {
-        var drafts = await Store.GetAllCurrentDraftsAsync(ct);
+        var drafts = _variantScope.Current == ContentVariant.Default
+            ? await Store.GetAllCurrentDraftsAsync(ct)
+            : await Store.GetAllCurrentDraftsInChainAsync(ct);
         return drafts.Select(d => (object)new { id = d.Version.Node.Id, title = PickerTitle(d) });
     }
 
@@ -466,6 +469,8 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
         ArgumentNullException.ThrowIfNull(orderedNodeIds);
         if (DeclaredContainment(relationName) is not { Attribute.Ordered: true })
             return (false, IAdminCrudHandler.ReorderNotSupportedMessage);
+        if (_variantScope.Current != ContentVariant.Default)
+            return (false, ReorderDefaultVariantMessage);
 
         var children = (await Store.FindCurrentDraftsRelatedAsync(relationName, parentNodeId, ct))
             .ToDictionary(c => c.Version.Node.Id);
@@ -545,6 +550,9 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
 
     /// <summary><see cref="ReorderRelatedAsync"/>'s error when the order is not the parent's children, each once.</summary>
     public const string ReorderSetMessage = "The new order must list every child exactly once.";
+
+    /// <summary><see cref="ReorderRelatedAsync"/>'s error outside the default language, which owns containment order.</summary>
+    public const string ReorderDefaultVariantMessage = "Reordering is only available in the default language.";
 
     /// <summary>This type's containment <paramref name="relationName"/>, if its upsert view model declares one.</summary>
     private RelationPropertyInfo? DeclaredContainment(string relationName)

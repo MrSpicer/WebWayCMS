@@ -84,7 +84,7 @@ public class AdminContentZoneController : Controller
         var layoutNodeId = page.Version.TargetOf(ContentRelationRegistry.ConfigPrefix + nameof(PageConfiguration.PageLayoutNodeId))
             ?? await SiteDefaultLayoutAsync(ct);
         return await RootEditorAsync(pageNodeId, page.Version.Title, "pages",
-            versions.Any(v => v.Version.State == ContentVersionState.Published), layoutNodeId, ct);
+            IsPublishedInVariant(versions), layoutNodeId, ct);
     }
 
     /// <summary>
@@ -100,7 +100,16 @@ public class AdminContentZoneController : Controller
 
         var versions = await _layoutStore.GetAllVersionsAsync(layoutNodeId, ct);
         return await RootEditorAsync(layoutNodeId, layout.Version.Title, PageLayoutModel.ContentTypeKey,
-            versions.Any(v => v.Version.State == ContentVersionState.Published), null, ct);
+            IsPublishedInVariant(versions), null, ct);
+    }
+
+    /// <summary>Whether the root is live in the selected variant (another language's publish does not make it live here).</summary>
+    private bool IsPublishedInVariant<T>(IReadOnlyCollection<T> versions) where T : IVersionedContent
+    {
+        var variant = _variantScope?.Current ?? ContentVariant.Default;
+        return versions.Any(v => v.Version.State == ContentVersionState.Published
+                              && v.Version.Culture == variant.Culture
+                              && v.Version.Segment == variant.Segment);
     }
 
     private async Task<IActionResult> RootEditorAsync(
@@ -156,15 +165,15 @@ public class AdminContentZoneController : Controller
         return RedirectWithVariant(nameof(LayoutZones), new { layoutNodeId });
     }
 
-    /// <summary>Redirects keeping the request's write variant, so the editor stays in the language it acted on.</summary>
+    /// <summary>Redirects keeping the editor's segment, and the culture query when the posted culture differs from the cookie.</summary>
     private IActionResult RedirectWithVariant(string action, object routeValues)
     {
         var variant = _variantScope?.Current ?? ContentVariant.Default;
         var values = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues);
-        if (variant.Culture.Length > 0)
-            values[ContentVariantScopeFilter.CultureKey] = variant.Culture;
         if (variant.Segment.Length > 0)
             values[ContentVariantScopeFilter.SegmentKey] = variant.Segment;
+        if (AdminCultureUrls.CultureOverride(HttpContext, _siteContext.Cultures) is { } culture)
+            values[ContentVariantScopeFilter.CultureKey] = culture;
         return RedirectToAction(action, values);
     }
 }

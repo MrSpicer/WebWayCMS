@@ -78,6 +78,11 @@ internal static class CmsMiddlewarePipeline
         // inside UseRouting.
         app.UseAuthentication();
 
+        // Admin mode only: the selected-culture cookie sets the request culture and write variant before routing, so
+        // the Dashboard and the admin editors load the selected culture (an unknown/disabled tag falls back to default).
+        if (app.Services.GetRequiredService<CmsDeploymentOptions>().IsAdminMode)
+            app.UseMiddleware<AdminCultureMiddleware>();
+
         // After authentication (the policy inspects User) and before routing (a hit skips the route
         // transformer, rate limiting, and authorization — safe because only anonymous 200s are ever
         // stored; a draft/snapshot mark set later by the transformer is re-checked at store time).

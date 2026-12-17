@@ -26,6 +26,7 @@ public sealed class ContentTypeRegistrationModel : AdminCrudModel<ContentTypeReg
     protected override IContentStore<ContentTypeRegistrationDTO> Store => _store;
 
     public override string ContentType => ContentTypeKey;
+    public override bool IsCultureNeutral => true;
     public override string DisplayName => "Content Type";
     public override string IndexViewPath => "~/Views/ContentTypeRegistration/Index.cshtml";
     public override string UpsertViewPath => "~/Views/ContentTypeRegistration/ContentTypeRegistrationUpsert.cshtml";

@@ -9,13 +9,28 @@ namespace WebWayCMS.Services.Variants;
 /// </summary>
 public static class AdminVariantAxes
 {
+    /// <summary>
+    /// Reads an axis's choices with the default variant open: a module's axis reads its own content (e.g. segment
+    /// items), which is default-variant content; under a selected segment the ambient scope would otherwise hide
+    /// them and the switcher could not leave the segment.
+    /// </summary>
+    public static IReadOnlyList<AdminVariantAxisOption> GetOptions(IAdminVariantAxis axis, IContentVariantScope? scope = null)
+    {
+        ArgumentNullException.ThrowIfNull(axis);
+        if (scope == null)
+            return axis.GetOptions();
+
+        using (scope.Use(ContentVariant.Default))
+            return axis.GetOptions();
+    }
+
     /// <summary>True for the default segment, or when the registered <c>segment</c> axis offers <paramref name="segment"/>.</summary>
-    public static bool IsKnownSegment(string segment, IEnumerable<IAdminVariantAxis>? axes)
+    public static bool IsKnownSegment(string segment, IEnumerable<IAdminVariantAxis>? axes, IContentVariantScope? scope = null)
     {
         if (segment.Length == 0)
             return true;
 
         var axis = axes?.FirstOrDefault(a => string.Equals(a.Name, ContentSegments.AxisName, StringComparison.OrdinalIgnoreCase));
-        return axis != null && axis.GetOptions().Any(o => string.Equals(o.Value, segment, StringComparison.Ordinal));
+        return axis != null && GetOptions(axis, scope).Any(o => string.Equals(o.Value, segment, StringComparison.Ordinal));
     }
 }

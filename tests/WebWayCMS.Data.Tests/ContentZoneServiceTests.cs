@@ -1285,6 +1285,82 @@ public class ContentZoneServiceTests
     }
 
     [Test]
+    public async Task GetLiveTreeItemsForPageAsync_UntranslatedContainer_KeepsItsTranslatedNestedWidgetLive()
+    {
+        var page = Guid.NewGuid();
+        var zone = await SeedPageZoneAsync(page);
+        var nestedZone = Guid.NewGuid();
+        var container = Item(zone, component: "Layout");
+        await SeedItemsAsync(container);
+        await SeedAssignmentsAsync(Nested(nestedZone, container.Version.Node.Id));
+        var widget = InCulture(Item(nestedZone, component: "Article"), "fr");
+        await SeedItemsAsync(widget);
+
+        var scope = new ContentVariantScope();
+        PageTreeLiveItems live;
+        using (scope.Use(Fr))
+            live = await NewService(variantScope: scope).GetLiveTreeItemsForPageAsync(page);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(live.Live.Select(i => i.Version.NodeId),
+                Is.EquivalentTo(new[] { container.Version.Node.Id, widget.Version.Node.Id }));
+            Assert.That(live.Removed, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task GetLiveTreeItemsForPageAsync_UntranslatedWidget_IsLiveInATranslation()
+    {
+        var page = Guid.NewGuid();
+        var zone = await SeedPageZoneAsync(page);
+        var widget = Item(zone, component: "Article");
+        await SeedItemsAsync(widget);
+
+        var scope = new ContentVariantScope();
+        PageTreeLiveItems live;
+        using (scope.Use(Fr))
+            live = await NewService(variantScope: scope).GetLiveTreeItemsForPageAsync(page);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(live.Live.Select(i => i.Version.NodeId), Is.EqualTo(new[] { widget.Version.Node.Id }));
+            Assert.That(live.Removed, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task PageZoneTree_OwnTreeItems_ExcludeTheSameCultureInAnotherSegment()
+    {
+        var page = Guid.NewGuid();
+        var zone = await SeedPageZoneAsync(page);
+        var item = Item(zone);
+        await SeedItemsAsync(item);
+
+        var scope = new ContentVariantScope();
+        List<ContentZoneItemDTO> live;
+        List<ContentZoneItemDTO> draft;
+        using (scope.Use(new ContentVariant(string.Empty, "vip")))
+        {
+            var tree = new PageZoneTree(NewContext(), scope);
+            live = await tree.GetOwnLiveTreeItemsAsync(page);
+            draft = await tree.GetOwnDraftTreeItemsAsync(page);
+        }
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            var tree = new PageZoneTree(NewContext(), scope);
+            live = await tree.GetOwnLiveTreeItemsAsync(page);
+            draft = await tree.GetOwnDraftTreeItemsAsync(page);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(live, Is.Empty);
+            Assert.That(draft, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task GetLiveTreeItemsForPageAsync_NoZones_ReturnsEmpty()
     {
         var items = await NewService().GetLiveTreeItemsForPageAsync(Guid.NewGuid());

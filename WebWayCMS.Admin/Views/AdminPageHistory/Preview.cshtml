@@ -22,15 +22,15 @@
     </div>
 
     <div class="buttons">
-        <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-culture="@culture" asp-route-segment="@segment" class="button is-primary">Compare &amp; revert</a>
-        <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Entry details</a>
-        <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Back to history</a>
+        <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button is-primary">Compare &amp; revert</a>
+        <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">Entry details</a>
+        <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@segment" class="button">Back to history</a>
     </div>
 
     @* /_preview/{page}/history/{entry} renders the entry (Admin only); /_preview responses may be framed same-origin. *@
     <iframe class="page-history-preview"
             title="Preview of @Model.PageTitle as published on @when UTC"
-            src="@($"{WebWayCMS.PreviewConstants.PathPrefix}/{Model.PageNodeId}/{WebWayCMS.PreviewConstants.HistorySegment}/{Model.Entry.Id}")"
+            src="@($"{WebWayCMS.PreviewConstants.PathPrefix}/{Model.PageNodeId}/{WebWayCMS.PreviewConstants.HistorySegment}/{Model.Entry.Id}{(culture != null ? "?culture=" + Uri.EscapeDataString(culture) : string.Empty)}")"
             style="width: 100%; height: 80vh; border: 1px solid #dbdbdb; border-radius: 4px;"></iframe>
 
 </div>

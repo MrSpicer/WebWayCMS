@@ -1,11 +1,25 @@
 @* The "⋯" actions menu of an admin list row: optional items, Version history, a divider, then Delete (opens the
    shared delete modal, _DeleteConfirmModal + admin.js). *@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Variants
+@using WebWayCMS.Data.Services.Sites
+@using WebWayCMS.Data.Services.Variants
 @model WebWayCMS.Admin.Partials.RowMenuModel
 @{
     var menuId = "row-menu-" + Model.Id;
-    var culture = string.IsNullOrEmpty(Model.Culture) ? null : Model.Culture;
     var segment = string.IsNullOrEmpty(Model.Segment) ? null : Model.Segment;
-    var deleteUrl = Url.Action("Delete", "AdminContent", new { contentType = Model.ContentType, id = Model.Id, returnUrl = Model.DeleteReturnUrl, culture, segment });
+    var deleteUrl = Url.Action("Delete", "AdminContent", new { contentType = Model.ContentType, id = Model.Id, returnUrl = Model.DeleteReturnUrl });
+    var deleteName = Model.DeleteName ?? Model.Title;
+    var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+    string? deleteMessage = null;
+    if (variant != ContentVariant.Default)
+    {
+        var cultures = Context.RequestServices.GetService<ISiteContext>()?.Cultures ?? [];
+        var language = AdminCultureSelection.DisplayName(AdminCultureSelection.CultureTagForVariant(variant, cultures));
+        deleteMessage = variant.Segment.Length > 0
+            ? $"Delete the selected segment version of \"{deleteName}\"? Its other versions are kept."
+            : $"Delete the {language} version of \"{deleteName}\"? Its other languages and versions are kept.";
+    }
 }
 
 <div class="dropdown is-right admin-row-menu" data-editing-node="@Model.Id">
@@ -21,7 +35,7 @@
             @Model.ItemsBefore?.Invoke(null)
             @if (Model.ShowHistory)
             {
-                <a href="@Url.Action("VersionHistory", "AdminContent", new { contentType = Model.ContentType, nodeId = Model.Id, culture, segment })" class="dropdown-item" role="menuitem">
+                <a href="@Url.Action("VersionHistory", "AdminContent", new { contentType = Model.ContentType, nodeId = Model.Id, segment })" class="dropdown-item" role="menuitem">
                     <span class="icon"><i class="fas fa-history" aria-hidden="true"></i></span>
                     <span>Version history</span>
                 </a>
@@ -34,9 +48,10 @@
             @Model.DangerItems?.Invoke(null)
             <button type="button" class="dropdown-item is-danger" role="menuitem"
                     data-delete-trigger
-                    data-delete-name="@(Model.DeleteName ?? Model.Title)"
+                    data-delete-name="@deleteName"
                     data-delete-descendants="@Model.DeleteDescendants"
                     data-delete-descendant-label="@Model.DeleteDescendantLabel"
+                    data-delete-message="@deleteMessage"
                     data-delete-url="@deleteUrl">
                 <span class="icon"><i class="fas fa-trash" aria-hidden="true"></i></span>
                 <span>Delete</span>

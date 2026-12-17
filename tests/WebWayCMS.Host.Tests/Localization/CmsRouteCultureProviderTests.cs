@@ -32,13 +32,15 @@ public class CmsRouteCultureProviderTests
         return site;
     }
 
-    private static HttpContext Context(ISiteContext? site = null, string? path = null, string? requestCulture = null)
+    private static HttpContext Context(ISiteContext? site = null, string? path = null, string? requestCulture = null, string? selection = null)
     {
         var context = new DefaultHttpContext();
         if (path != null)
             context.Request.Path = path;
         if (requestCulture != null)
             context.Items[CmsRequestCulture.ItemKey] = requestCulture;
+        if (selection != null)
+            context.Items[AdminCultureSelection.SelectionItemKey] = selection;
 
         var services = new ServiceCollection();
         if (site != null)
@@ -47,11 +49,21 @@ public class CmsRouteCultureProviderTests
         return context;
     }
 
-    private static async Task<string?> Determine(ISiteContext? site, string? path = null, string? requestCulture = null)
+    private static async Task<string?> Determine(
+        ISiteContext? site, string? path = null, string? requestCulture = null, string? selection = null)
     {
-        var context = Context(site, path, requestCulture);
+        var context = Context(site, path, requestCulture, selection);
         var result = await new CmsRouteCultureProvider().DetermineProviderCultureResult(context);
         return result?.Cultures.SingleOrDefault().ToString();
+    }
+
+    private static async Task<(string? Culture, string? UICulture)> DetermineBoth(
+        ISiteContext? site, string? path = null, string? selection = null, RequestLocalizationOptions? options = null)
+    {
+        var context = Context(site, path, selection: selection);
+        var provider = new CmsRouteCultureProvider { Options = options };
+        var result = await provider.DetermineProviderCultureResult(context);
+        return (result?.Cultures.SingleOrDefault().ToString(), result?.UICultures.SingleOrDefault().ToString());
     }
 
     [Test]
@@ -161,6 +173,87 @@ public class CmsRouteCultureProviderTests
     [Test]
     public async Task DetermineProviderCultureResult_NoSiteContext_ReturnsNull()
         => Assert.That(await Determine(site: null, "/about"), Is.Null);
+
+
+    [Test]
+    public async Task DetermineProviderCultureResult_AdminSelection_UsesSelectionAsUICultureOnly()
+    {
+        var options = new RequestLocalizationOptions
+        {
+            SupportedCultures = new List<CultureInfo> { CultureInfo.GetCultureInfo("en-us") },
+            SupportedUICultures = new List<CultureInfo> { CultureInfo.GetCultureInfo("en-us") }
+        };
+
+        var (culture, uiCulture) = await DetermineBoth(Site(English, French), "/wadmin/pages", "fr-ca", options);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(culture, Is.EqualTo(CultureInfo.InvariantCulture.Name));
+            Assert.That(uiCulture, Is.EqualTo("fr-ca"));
+            Assert.That(options.SupportedCultures!.Any(c => c.Name == CultureInfo.InvariantCulture.Name), Is.True);
+            Assert.That(options.SupportedUICultures!.Any(c => c.Name.Equals("fr-CA", StringComparison.OrdinalIgnoreCase)), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task DetermineProviderCultureResult_AdminDefaultCultureSelection_IsStillTheUICulture()
+    {
+        var (culture, uiCulture) = await DetermineBoth(Site(English, French), "/wadmin/pages", "en-us");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(culture, Is.EqualTo(CultureInfo.InvariantCulture.Name));
+            Assert.That(uiCulture, Is.EqualTo("en-us"));
+        });
+    }
+
+    [Test]
+    public async Task DetermineProviderCultureResult_AdminWithoutOptions_StillReturnsTheSelection()
+    {
+        var (culture, uiCulture) = await DetermineBoth(Site(English, French), "/wadmin/pages", "fr-ca");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(culture, Is.EqualTo(CultureInfo.InvariantCulture.Name));
+            Assert.That(uiCulture, Is.EqualTo("fr-ca"));
+        });
+    }
+
+    [Test]
+    public async Task DetermineProviderCultureResult_IdentityWithSelection_ReturnsSelection()
+    {
+        var result = await DetermineBoth(Site(English, French), "/Identity/Account/Login", "fr-ca");
+
+        Assert.That(result.UICulture, Is.EqualTo("fr-ca"));
+    }
+
+    [Test]
+    public async Task DetermineProviderCultureResult_IdentityWithDisabledSelection_FallsBackToSiteDefault()
+    {
+        var (culture, _) = await DetermineBoth(Site(English, French), "/Identity/Account/Login", "de");
+
+        Assert.That(culture, Is.EqualTo("en-us"));
+    }
+
+    [Test]
+    public async Task DetermineProviderCultureResult_AdminWithDisabledSelection_StaysNeutral()
+    {
+        var (culture, uiCulture) = await DetermineBoth(Site(English, French), "/wadmin/pages", "de");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(culture, Is.EqualTo(CultureInfo.InvariantCulture.Name));
+            Assert.That(uiCulture, Is.EqualTo(CultureInfo.InvariantCulture.Name));
+        });
+    }
+
+    [Test]
+    public async Task DetermineProviderCultureResult_AdminSelectionWithoutCultures_StaysNeutral()
+    {
+        var result = await DetermineBoth(Site(), "/wadmin/pages", "fr-ca");
+
+        Assert.That(result.Culture, Is.EqualTo(CultureInfo.InvariantCulture.Name));
+    }
 
     [Test]
     public async Task DetermineProviderCultureResult_UnsetPath_UsesSiteDefault()

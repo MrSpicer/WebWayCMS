@@ -240,7 +240,7 @@ public sealed class ContentToolset
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
-        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes);
+        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope);
         if (variant != ContentVariant.Default)
         {
             // A culture selects one translation: delete only it, never the whole item (and its child pages).
@@ -297,7 +297,7 @@ public sealed class ContentToolset
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
-        var selected = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes);
+        var selected = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope);
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         var variants = await handler.GetVariantsAsync(nodeId, ct);
@@ -338,7 +338,7 @@ public sealed class ContentToolset
         [Description("Optional: the id of the default-variant version to copy; the default variant's current draft when omitted.")] Guid? sourceVersionId = null,
         CancellationToken ct = default)
     {
-        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes);
+        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.CreateVariant, nodeId, _caller, _lifecycle, ct);
         return await handler.CreateVariantAsync(nodeId, variant.Culture, variant.Segment, sourceVersionId, ct);
@@ -353,7 +353,7 @@ public sealed class ContentToolset
         [Description("Optional: the variant segment (a module's opaque key).")] string? segment = null,
         CancellationToken ct = default)
     {
-        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes);
+        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         await McpToolHelpers.RequireAsync(handler, ContentLifecycleAction.DeleteVariant, nodeId, _caller, _lifecycle, ct);
         return await handler.DeleteVariantAsync(nodeId, variant.Culture, variant.Segment, ct);

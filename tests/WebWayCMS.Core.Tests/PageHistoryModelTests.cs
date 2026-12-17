@@ -6,6 +6,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.PageHistory;
 
@@ -243,6 +244,26 @@ public class PageHistoryModelTests
             Assert.That(vm.Items.Single(r => r.ItemNodeId == added).ZoneName, Is.EqualTo(PageHistoryModel.MissingZoneName));
             Assert.That(vm.Items[0].ZoneName, Is.EqualTo(PageHistoryModel.MissingZoneName), "rows sort by zone name");
         });
+    }
+
+    [Test]
+    public async Task GetEntryAsync_InATranslation_ReadsZoneNamesInTheDefaultVariant()
+    {
+        var scope = new ContentVariantScope();
+        var model = new PageHistoryModel(_history, _pageStore, _zoneStore, _registry, variantScope: scope);
+        var kept = Guid.NewGuid();
+        var entryState = new PageSetState(Page("New"), [Item(kept, _mainZone)]);
+        var entry = Entry(DateTime.UtcNow, entryState.Page.VersionId);
+        _history.GetAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entry);
+        _history.GetSnapshotStateAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entryState);
+        _zoneStore.GetCurrentDraftAsync(_mainZone, Arg.Any<CancellationToken>())
+            .Returns(ci => scope.Current == ContentVariant.Default ? new ContentZoneDTO { Name = "Main" } : null);
+
+        PageHistoryEntryViewModel? vm;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+            vm = await model.GetEntryAsync(_pageNodeId, entry.Id);
+
+        Assert.That(vm!.Items.Single().ZoneName, Is.EqualTo("Main"));
     }
 
     [Test]

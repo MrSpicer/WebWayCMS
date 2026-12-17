@@ -443,14 +443,14 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
     /// </summary>
     public async Task<VersionHistoryViewModel?> GetVersionHistoryViewModelAsync(Guid nodeId, CancellationToken ct = default)
     {
-        var versions = (await _model.GetAllItemVersionsAsync(nodeId, ct)).Where(InVariant).ToList();
+        var versions = InBestVariant(await _model.GetAllItemVersionsAsync(nodeId, ct));
         if (!versions.Any()) return null;
 
         var title = ItemTitle(versions.First());
         var rows = VersionRows(versions, $"{title} (this container)");
         foreach (var descendantId in await _model.GetDescendantItemNodeIdsAsync(nodeId, ct))
         {
-            var nested = (await _model.GetAllItemVersionsAsync(descendantId, ct)).Where(InVariant).ToList();
+            var nested = InBestVariant(await _model.GetAllItemVersionsAsync(descendantId, ct));
             if (nested.Count > 0)
                 rows.AddRange(VersionRows(nested, ItemTitle(nested.First())));
         }
@@ -471,8 +471,18 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         };
     }
 
-    private bool InVariant(ContentZoneItemDTO item)
-        => $"{item.Version.Culture}:{item.Version.Segment}" == Variant.Key;
+    private List<ContentZoneItemDTO> InBestVariant(List<ContentZoneItemDTO> versions)
+    {
+        foreach (var variant in _model.HistoryVariantChain)
+        {
+            var matching = versions
+                .Where(v => v.Version.Culture == variant.Culture && v.Version.Segment == variant.Segment)
+                .ToList();
+            if (matching.Count > 0)
+                return matching;
+        }
+        return [];
+    }
 
     /// <summary>One widget's history rows; latest and current version are per widget.</summary>
     private static List<VersionItemViewModel> VersionRows(List<ContentZoneItemDTO> versions, string widgetLabel)

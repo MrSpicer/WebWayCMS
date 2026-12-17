@@ -172,14 +172,18 @@ culture's row and content, so a missing translation never causes a 404. The chai
 so a literal route in a fallback culture beats a parameterized route in the requested culture (a default
 `/about/team` child page wins over a `fr-ca` `/about/{slug}` widget); culture rank then breaks ties. A
 reserved path behind the prefix
-(`/fr-ca/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP path) is a 404, never stripped. `UpsertAsync`
-refuses a pattern whose first segment is an enabled culture. `/_preview/{nodeId}?culture=fr` reads and
-pins that culture's draft for the request. Public links go through `ICmsLinkBuilder`, which prefixes the
+(`/fr-ca/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP path) is a 404, never stripped. The reserved-path
+check is one shared helper (`CmsReservedPaths`, Data), so `ICmsLinkBuilder` never prefixes those paths either.
+`UpsertAsync` refuses a pattern whose first segment is an enabled culture. `/_preview/{nodeId}?culture=fr&segment=…` reads and
+pins that variant's draft for the request. Route rows are keyed by culture only: a segment variant shares its
+culture's rows and never projects, unpublishes or deletes them. Public links go through `ICmsLinkBuilder`, which prefixes the
 current culture and prefers that culture's route row.
 
 **Slugs per culture.** Publishing a translated page projects a row in its culture for each **Derived** route
 from the translated slug, even when the route item itself is not translated (the default route item gives the mode,
-order and navigation name; nothing is published on it); re-projecting live descendants does the same. An untranslated
+order and navigation name; nothing is published on it); re-projecting live descendants does the same. A translated
+page's publish also registers the widget routes of its live widgets found through the fallback chain (so an untranslated
+Article widget gets the translated page's URL). An untranslated
 **Explicit** route gets no row in that culture, so the default row serves it. Slugs are unique per culture: among a
 page's siblings (articles: across all articles), an item answers in culture C to its C slug, else to its default slug.
 A save in C is checked against C; a default-language save is checked in the default culture and in every culture the

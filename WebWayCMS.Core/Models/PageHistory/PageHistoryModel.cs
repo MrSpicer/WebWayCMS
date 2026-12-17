@@ -1,6 +1,7 @@
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
 
 namespace WebWayCMS.Models.PageHistory;
@@ -16,13 +17,15 @@ public sealed class PageHistoryModel : IPageHistoryModel
     private readonly IContentStore<ContentZoneDTO> _zoneStore;
     private readonly IWidgetRegistry _registry;
     private readonly IContentStore<PageLayoutDTO>? _layoutStore;
+    private readonly IContentVariantScope? _variantScope;
 
     public PageHistoryModel(
         IPageHistoryService history,
         IContentStore<PageDTO> pageStore,
         IContentStore<ContentZoneDTO> zoneStore,
         IWidgetRegistry registry,
-        IContentStore<PageLayoutDTO>? layoutStore = null)
+        IContentStore<PageLayoutDTO>? layoutStore = null,
+        IContentVariantScope? variantScope = null)
     {
         _history = history ?? throw new ArgumentNullException(nameof(history));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
@@ -30,6 +33,7 @@ public sealed class PageHistoryModel : IPageHistoryModel
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         // Optional: without it only pages have a history here.
         _layoutStore = layoutStore;
+        _variantScope = variantScope;
     }
 
     public async Task<PageHistoryIndexViewModel?> GetIndexAsync(
@@ -186,10 +190,14 @@ public sealed class PageHistoryModel : IPageHistoryModel
     private async Task<List<PageHistoryItemRow>> ToRowsAsync(PageSetDiff diff, CancellationToken ct)
     {
         var zoneNames = new Dictionary<Guid, string>();
-        foreach (var zoneId in diff.Items.Select(d => d.Item.ContentZoneNodeId).Distinct())
+        // Zones are default-variant content; the selected language only varies the items.
+        using (_variantScope?.Use(ContentVariant.Default))
         {
-            var zone = await _zoneStore.GetCurrentDraftAsync(zoneId, ct);
-            zoneNames[zoneId] = zone?.Name ?? MissingZoneName;
+            foreach (var zoneId in diff.Items.Select(d => d.Item.ContentZoneNodeId).Distinct())
+            {
+                var zone = await _zoneStore.GetCurrentDraftAsync(zoneId, ct);
+                zoneNames[zoneId] = zone?.Name ?? MissingZoneName;
+            }
         }
 
         return diff.Items

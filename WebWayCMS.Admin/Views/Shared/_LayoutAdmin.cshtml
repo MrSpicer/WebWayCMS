@@ -1,4 +1,5 @@
 @using WebWayCMS.Controllers.Admin
+@using WebWayCMS.Data.Services.Sites
 @using WebWayCMS.Data.Services.Variants
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
@@ -15,10 +16,15 @@
     var variant = Context.RequestServices.GetService(typeof(IContentVariantScope)) is IContentVariantScope variantScope
         ? variantScope.Current
         : ContentVariant.Default;
+    var siteCultures = (Context.RequestServices.GetService(typeof(ISiteContext)) as ISiteContext)?.Cultures ?? [];
+    var variantCulture = AdminCultureSelection.CultureTagForVariant(variant, siteCultures);
+    var htmlLang = System.Globalization.CultureInfo.CurrentUICulture.Name;
+    if (string.IsNullOrEmpty(htmlLang))
+        htmlLang = "en";
 }
 
 <!DOCTYPE html>
-<html lang="en" class="admin-html">
+<html lang="@htmlLang" class="admin-html">
 
 <head>
 	<meta charset="utf-8">
@@ -45,10 +51,7 @@
 		@* Turns on editing-awareness.js: the heartbeat interval in seconds. *@
 		<meta name="editing-awareness" content="@editing!.HeartbeatSeconds" />
 	}
-	@if (variant.Culture.Length > 0)
-	{
-		<meta name="content-variant-culture" content="@variant.Culture" />
-	}
+	<meta name="content-variant-culture" content="@variantCulture" />
 	@if (variant.Segment.Length > 0)
 	{
 		<meta name="content-variant-segment" content="@variant.Segment" />

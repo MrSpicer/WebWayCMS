@@ -2111,6 +2111,104 @@ public class PageModelTests
         });
     }
 
+    [Test]
+    public async Task GetPageIndexAsync_TranslatedRead_UsesTheTranslatedTitle()
+    {
+        var nodeId = Guid.NewGuid();
+        var scope = new ContentVariantScope();
+        var english = Page(title: "About", nodeId: nodeId);
+        var french = Page(title: "À propos", nodeId: nodeId);
+        french.Version.Culture = "fr";
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current.Culture == "fr"
+                ? new List<PageDTO> { french }
+                : new List<PageDTO> { english });
+        _store.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns(new HashSet<Guid>());
+        _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>
+        {
+            RouteFor(nodeId, "/about"),
+            RouteFor(nodeId, "/a-propos") with { Culture = "fr" }
+        });
+        var model = new PageModel(_store, _mapper, _registry, _viewDiscovery, _routeRegistration, _cmsRouteService,
+            _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            variantScope: scope,
+            readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), ContentVariant.Default));
+
+        var index = await model.GetPageIndexAsync();
+
+        Assert.That(index.Pages.Single().Title, Is.EqualTo("À propos"));
+    }
+
+    [Test]
+    public async Task GetAdminPageIndexAsync_InATranslation_IncludesTranslatedChildUnderUntranslatedParent()
+    {
+        var scope = new ContentVariantScope();
+        var parent = Page(title: "Parent");
+        var child = ChildOf(parent, "Enfant");
+        child.Version.Culture = "fr";
+        _store.FindCurrentDraftsWithoutRelationInChainPageAsync(PageModel.ParentRelation, 0, 50, Arg.Any<CancellationToken>())
+            .Returns(new ContentPage<PageDTO>([parent], 1, 0, 50));
+        _store.FindCurrentDraftsRelatedToAnyInChainAsync(PageModel.ParentRelation, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(ci => ci.ArgAt<IReadOnlyCollection<Guid>>(1).Contains(parent.Version.Node.Id)
+                ? new List<PageDTO> { child }
+                : []);
+        _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>
+        {
+            RouteFor(parent.Version.Node.Id, "/parent"),
+            RouteFor(child.Version.Node.Id, "/parent/enfant") with { Culture = "fr" }
+        });
+        var model = new PageModel(_store, _mapper, _registry, _viewDiscovery, _routeRegistration, _cmsRouteService,
+            _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            variantScope: scope,
+            readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), ContentVariant.Default));
+
+        PageIndexViewModel vm;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+            vm = await model.GetAdminPageIndexAsync(0, 50);
+
+        Assert.Multiple(() =>
+        {
+            var root = vm.Pages.Single();
+            Assert.That(root.PageNodeId, Is.EqualTo(parent.Version.Node.Id));
+            Assert.That(root.Children.Single().PageNodeId, Is.EqualTo(child.Version.Node.Id));
+        });
+    }
+
+    [Test]
+    public async Task GetApiList_InATranslation_UsesTheFallbackChainPages()
+    {
+        var scope = new ContentVariantScope();
+        var translated = Page(title: "Bonjour");
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<PageDTO> { translated });
+        _store.GetAllCurrentDraftsInChainAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<PageDTO> { translated });
+        _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>
+        {
+            RouteFor(translated.Version.Node.Id, "/bonjour") with { Culture = "fr" }
+        });
+        var model = new PageModel(_store, _mapper, _registry, _viewDiscovery, _routeRegistration, _cmsRouteService,
+            _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            variantScope: scope);
+
+        List<object> list;
+        ContentPage<object> page;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            list = (await model.GetApiListAsync()).ToList();
+            page = await model.GetApiListPageAsync(0, 50);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(System.Text.Json.JsonSerializer.Serialize(list), Does.Contain("Bonjour").And.Contain("/bonjour"));
+            Assert.That(page.Total, Is.EqualTo(1));
+        });
+    }
+
     private sealed class FixedReadContext(params ContentVariant[] entries) : IContentReadContext
     {
         private readonly ContentVariantChain _chain = new(entries);

@@ -9,6 +9,7 @@ namespace WebWayCMS.Core.Tests;
 public class AdminVariantUrlsTests
 {
     private static readonly ContentVariant French = new("fr-ca", string.Empty);
+    private static readonly ContentVariant FrenchSegment = new("fr-ca", "seg");
 
     [Test]
     public void WithVariant_DefaultVariant_LeavesTheUrlUnchanged()
@@ -18,37 +19,37 @@ public class AdminVariantUrlsTests
     }
 
     [Test]
-    public void WithVariant_AddsTheVariantToAQueryUrl()
+    public void WithVariant_AddsOnlyTheSegmentOnAnItemScreen()
     {
-        Assert.That(AdminVariantUrls.WithVariant("/wadmin/pages?list=1", French),
-            Is.EqualTo("/wadmin/pages?list=1&culture=fr-ca"));
+        Assert.That(AdminVariantUrls.WithVariant("/wadmin/pages/edit/1?list=1", FrenchSegment),
+            Is.EqualTo("/wadmin/pages/edit/1?list=1&segment=seg"));
     }
 
     [Test]
-    public void WithVariant_AddsTheVariantToAUrlWithoutAQuery()
-    {
-        Assert.That(AdminVariantUrls.WithVariant("/wadmin/pages", new ContentVariant("fr-ca", "seg")),
-            Is.EqualTo("/wadmin/pages?culture=fr-ca&segment=seg"));
-    }
+    public void WithVariant_NeverAddsTheCulture()
+        => Assert.That(AdminVariantUrls.WithVariant("/wadmin/pages/edit/1", French),
+            Is.EqualTo("/wadmin/pages/edit/1"));
 
     [Test]
-    public void WithVariant_ReplacesAnExistingCultureRatherThanDuplicatingIt()
+    public void WithVariant_ListPath_DropsTheSegment()
+        => Assert.That(AdminVariantUrls.WithVariant("/wadmin/pages", FrenchSegment), Is.EqualTo("/wadmin/pages"));
+
+    [Test]
+    public void WithVariant_ReplacesAnExistingVariantQuery()
     {
-        var url = AdminVariantUrls.WithVariant("/wadmin/pages?culture=de&list=1", French);
+        var url = AdminVariantUrls.WithVariant("/wadmin/pages/edit/1?culture=de&segment=old&list=1", FrenchSegment);
 
         Assert.Multiple(() =>
         {
-            Assert.That(url, Is.EqualTo("/wadmin/pages?list=1&culture=fr-ca"));
+            Assert.That(url, Is.EqualTo("/wadmin/pages/edit/1?list=1&segment=seg"));
             Assert.That(url, Does.Not.Contain("culture=de"));
         });
     }
 
     [Test]
     public void WithVariant_KeepsAFragmentAtTheEnd()
-    {
-        Assert.That(AdminVariantUrls.WithVariant("/wadmin/pages#preview", French),
-            Is.EqualTo("/wadmin/pages?culture=fr-ca#preview"));
-    }
+        => Assert.That(AdminVariantUrls.WithVariant("/wadmin/pages/edit/1#preview", FrenchSegment),
+            Is.EqualTo("/wadmin/pages/edit/1?segment=seg#preview"));
 
     [Test]
     public void WithoutVariant_DropsTheVariantAndTheNamedKeys_KeepingTheRest()
@@ -60,6 +61,30 @@ public class AdminVariantUrlsTests
             Assert.That(url, Is.EqualTo("/wadmin/pages/edit/1?returnUrl=%2Fx#top"));
             Assert.That(AdminVariantUrls.WithoutVariant(string.Empty), Is.Empty);
             Assert.That(AdminVariantUrls.WithoutVariant("/a"), Is.EqualTo("/a"));
+        });
+    }
+
+    [Test]
+    public void WithoutCulture_RemovesCulture_KeepsSegmentAndExtraQuery()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(AdminVariantUrls.WithoutCulture("/wadmin/pages/edit/1?culture=fr&segment=vip&from=blank", "from"),
+                Is.EqualTo("/wadmin/pages/edit/1?segment=vip"));
+            Assert.That(AdminVariantUrls.WithoutCulture(string.Empty), Is.Empty);
+            Assert.That(AdminVariantUrls.WithoutCulture("/a"), Is.EqualTo("/a"));
+        });
+    }
+
+    [Test]
+    public void WithCulture_ReplacesCulture_KeepsSegmentAndExtraQuery()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(AdminVariantUrls.WithCulture("/wadmin/pages/edit/1?culture=fr&segment=vip", "en-us"),
+                Is.EqualTo("/wadmin/pages/edit/1?segment=vip&culture=en-us"));
+            Assert.That(AdminVariantUrls.WithCulture(string.Empty, "en-us"), Is.Empty);
+            Assert.That(AdminVariantUrls.WithCulture("/a", " "), Is.EqualTo("/a"));
         });
     }
 }

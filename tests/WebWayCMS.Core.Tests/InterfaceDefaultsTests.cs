@@ -26,6 +26,7 @@ public class InterfaceDefaultsTests
             Assert.That(await handler.GetIndexViewModelAsync(query), Is.EqualTo("index"));
             Assert.That(handler.SupportsVersionHistory, Is.False);
             Assert.That(handler.SupportsPreview, Is.False);
+            Assert.That(handler.IsCultureNeutral, Is.False);
             Assert.That(handler.SecondaryApiListKeys, Is.Empty);
             Assert.That(await handler.GetVersionHistoryViewModelAsync(Guid.NewGuid()), Is.Null);
             Assert.That(await handler.GetRestoreVersionViewModelAsync(Guid.NewGuid()), Is.Null);
@@ -178,6 +179,7 @@ public class InterfaceDefaultsTests
         Assert.Multiple(async () =>
         {
             Assert.That(model.SupportsPreview, Is.False);
+            Assert.That(model.IsCultureNeutral, Is.False);
             Assert.That(model.SecondaryApiListKeys, Is.Empty);
             Assert.That(await model.GetRestoreVersionViewModelAsync(Guid.NewGuid()), Is.Null);
         });

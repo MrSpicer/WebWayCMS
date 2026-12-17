@@ -257,6 +257,61 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
                .ToListAsync(ct), ContentReadMode.Draft, null, ct);
     }
 
+    public async Task<List<T>> GetAllCurrentDraftsInChainAsync(CancellationToken ct = default)
+    {
+        var chain = CurrentDraftChain();
+        if (chain.IsSingleEntry)
+            return await GetAllCurrentDraftsAsync(ct);
+
+        return await OverlayInvariantsAsync(await _set.AsNoTracking()
+               .CurrentDraftsIn(chain)
+               .OrderByDescending(e => e.Version.CreatedUtc)
+               .ToListAsync(ct), ContentReadMode.Draft, null, ct);
+    }
+
+    public Task<ContentPage<T>> GetCurrentDraftsInChainPageAsync(int skip, int take, CancellationToken ct = default)
+    {
+        var chain = CurrentDraftChain();
+        return chain.IsSingleEntry
+            ? GetCurrentDraftsPageAsync(skip, take, ct)
+            : PageAsync(
+                _set.AsNoTracking().CurrentDraftsIn(chain),
+                q => q.OrderByDescending(e => e.Version.CreatedUtc).ThenBy(e => e.Version.NodeId),
+                skip, take, ct);
+    }
+
+    public async Task<List<T>> FindCurrentDraftsRelatedToAnyInChainAsync(
+        string name, IReadOnlyCollection<Guid> targetNodeIds, CancellationToken ct = default)
+    {
+        if (targetNodeIds.Count == 0)
+            return [];
+
+        var chain = CurrentDraftChain();
+        if (chain.IsSingleEntry)
+            return await FindCurrentDraftsRelatedToAnyAsync(name, targetNodeIds, ct);
+
+        return await OverlayInvariantsAsync(await _set.AsNoTracking()
+               .CurrentDraftsIn(chain)
+               .Where(DraftRelatesTo(name, targetNodeIds))
+               .OrderByDescending(e => e.Version.CreatedUtc)
+               .ToListAsync(ct), ContentReadMode.Draft, null, ct);
+    }
+
+    public Task<ContentPage<T>> FindCurrentDraftsWithoutRelationInChainPageAsync(
+        string name, int skip, int take, CancellationToken ct = default)
+    {
+        var chain = CurrentDraftChain();
+        return chain.IsSingleEntry
+            ? FindCurrentDraftsWithoutRelationPageAsync(name, skip, take, ct)
+            : PageAsync(
+                _set.AsNoTracking().CurrentDraftsIn(chain).Where(DraftLacks(name)),
+                q => q.OrderByDescending(e => e.Version.CreatedUtc).ThenBy(e => e.Version.NodeId),
+                skip, take, ct);
+    }
+
+    private ContentVariantChain CurrentDraftChain()
+        => ContentVariantFallback.ChainFor(Variant, _context.SiteCultures);
+
     /// <summary>Counts <paramref name="query"/>, then reads one normalized page of it in <paramref name="order"/>.</summary>
     private async Task<ContentPage<T>> PageAsync(
         IQueryable<T> query, Func<IQueryable<T>, IOrderedQueryable<T>> order, int skip, int take, CancellationToken ct)

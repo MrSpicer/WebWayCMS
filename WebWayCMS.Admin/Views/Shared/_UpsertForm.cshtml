@@ -6,15 +6,9 @@
 @model WebWayCMS.Admin.Partials.UpsertFormModel
 @{
     var returnUrl = Model.ReturnUrl ?? AdminReturnUrl.Resolve(Context.Request, Url);
-    var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
     var cancelUrl = returnUrl
         ?? Model.CancelUrl
-        ?? Url.Action("Index", "AdminContent", new
-        {
-            contentType = Model.ContentType,
-            culture = variant.Culture.Length > 0 ? variant.Culture : null,
-            segment = variant.Segment.Length > 0 ? variant.Segment : null,
-        });
+        ?? Url.Action("Index", "AdminContent", new { contentType = Model.ContentType });
 }
 
 @await Component.InvokeAsync("VariantSwitcher")

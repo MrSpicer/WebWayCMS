@@ -24,6 +24,7 @@ public sealed class WidgetRegistrationModel : AdminCrudModel<WidgetRegistrationD
 
 
     public override string ContentType => "widgets";
+    public override bool IsCultureNeutral => true;
     public override string DisplayName => "Widget Registration";
     public override string IndexViewPath => "~/Views/WidgetRegistration/Index.cshtml";
     public override string UpsertViewPath => "~/Views/WidgetRegistration/WidgetRegistrationUpsert.cshtml";

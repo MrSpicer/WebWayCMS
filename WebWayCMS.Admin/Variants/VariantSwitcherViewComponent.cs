@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.WebUtilities;
 
 using WebWayCMS.Admin.Partials;
 using WebWayCMS.Controllers.Admin;
+using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.Variants;
 
@@ -12,18 +13,22 @@ namespace WebWayCMS.Admin.Variants;
 /// The admin variant switcher: one row of links per registered <see cref="IAdminVariantAxis"/> (the free culture axis,
 /// plus a paid module's segments). Each link reloads the current screen with the picked values as
 /// <c>?culture=…</c>/<c>?segment=…</c>, keeping the rest of the query (a list filter, a return URL, a parent preselect).
-/// Hidden when there is only one choice per axis (a default-only site), and never inside the picker modal.
+/// Hidden when there is only one choice per axis (a default-only site), on a culture-neutral screen, and never inside
+/// the picker modal. An axis whose current value is not the default is always shown, so a segment can always be left.
 /// </summary>
 [ViewComponent(Name = "VariantSwitcher")]
 public sealed class VariantSwitcherViewComponent : ViewComponent
 {
     private readonly IReadOnlyList<IAdminVariantAxis> _axes;
     private readonly IContentVariantScope _scope;
+    private readonly IAdminHandlerRegistry? _registry;
 
-    public VariantSwitcherViewComponent(IEnumerable<IAdminVariantAxis> axes, IContentVariantScope scope)
+    public VariantSwitcherViewComponent(
+        IEnumerable<IAdminVariantAxis> axes, IContentVariantScope scope, IAdminHandlerRegistry? registry = null)
     {
         _axes = (axes ?? throw new ArgumentNullException(nameof(axes))).ToList();
         _scope = scope ?? throw new ArgumentNullException(nameof(scope));
+        _registry = registry;
     }
 
     public IViewComponentResult Invoke()
@@ -31,11 +36,21 @@ public sealed class VariantSwitcherViewComponent : ViewComponent
         if (AdminModal.IsModalRequest(Request))
             return Content(string.Empty);
 
+        if (AdminCultureNeutral.IsNeutralRequest(HttpContext, _registry))
+            return Content(string.Empty);
+
         var current = CurrentValues(_scope.Current);
         var axes = _axes
-            .Select(axis => axis.GetOptions() is { } options && options.Count > 1
-                ? BuildAxis(axis, options, current)
-                : null)
+            // The selected culture is the navbar dropdown now; the switcher keeps the module axes (segments).
+            .Where(axis => !string.Equals(axis.Name, ContentVariantScopeFilter.CultureKey, StringComparison.OrdinalIgnoreCase))
+            .Select(axis =>
+            {
+                var options = AdminVariantAxes.GetOptions(axis, _scope);
+                var hasCurrent = !string.IsNullOrEmpty(current.GetValueOrDefault(axis.Name, string.Empty));
+                return options.Count > 1 || hasCurrent
+                    ? BuildAxis(axis, options, current)
+                    : null;
+            })
             .Where(axis => axis != null)
             .Cast<VariantAxisModel>()
             .ToList();
@@ -97,7 +112,9 @@ public sealed class VariantSwitcherViewComponent : ViewComponent
                 query[pair.Key] = pair.Value;
         }
 
-        var path = Request.PathBase + Request.Path;
-        return query.Count == 0 ? path : QueryHelpers.AddQueryString(path, query);
+        var path = (Request.PathBase + Request.Path).ToString();
+        // Admin links stop carrying ?culture= (the selected-culture cookie names the language).
+        var url = query.Count == 0 ? path : QueryHelpers.AddQueryString(path, query);
+        return AdminVariantUrls.WithoutCulture(url);
     }
 }

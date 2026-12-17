@@ -1,12 +1,24 @@
 @using Microsoft.AspNetCore.Identity
+@using WebWayCMS.Admin.Variants
 @using WebWayCMS.Models.CMSRoute;
 @using WebWayCMS.Data.Services.ContentTypes
+@using WebWayCMS.Data.Services.Sites
+@using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Controllers.Admin.Handlers
 @inject SignInManager<IdentityUser> SignInManager
 @inject IContentTypeRegistrationService ContentTypeRegistrations
 @inject IAdminHandlerRegistry AdminHandlers
+@inject ISiteContext SiteContext
 @{
     var currentPath = Context.Request.Path.Value ?? "";
+    var cultures = SiteContext.Cultures
+        .OrderBy(c => c.Order)
+        .ThenBy(c => c.Culture, StringComparer.Ordinal)
+        .ToList();
+    var selectedCulture = AdminCultureSelection.SelectedCultureTag(Context, cultures);
+    var showCulturePicker = cultures.Count > 1 && !AdminCultureNeutral.IsNeutralRequest(Context, AdminHandlers);
+    var cultureReturnUrl = showCulturePicker ? AdminCultureUrls.CultureSwitchReturnUrl(Context) : "/wadmin";
+    var siteHomeUrl = AdminCultureSelection.HomeUrl(selectedCulture, cultures);
     // Content type entries use the plural names admins gave them (/wadmin/contenttypes).
     var names = await ContentTypeRegistrations.GetPublishedByKeyAsync();
 
@@ -102,7 +114,27 @@
         </div>
 
         <div class="navbar-end">
-            <a class="navbar-item" href="/" target="_blank" rel="noopener">
+            @if (showCulturePicker)
+            {
+                <form asp-controller="AdminCulture" asp-action="Change" method="post" class="navbar-item admin-culture-switch">
+                    <input type="hidden" name="returnUrl" value="@cultureReturnUrl" />
+                    <div class="field">
+                        <div class="control">
+                            <div class="select is-small">
+                                <label class="is-sr-only" for="adminCultureSelect">Language</label>
+                                <select id="adminCultureSelect" name="culture" data-auto-submit>
+                                    @foreach (var culture in cultures)
+                                    {
+                                        <option value="@culture.Culture" selected="@(string.Equals(culture.Culture, selectedCulture, StringComparison.OrdinalIgnoreCase))">@AdminCultureSelection.DisplayName(culture.Culture)</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="button is-small is-sr-only">Switch language</button>
+                </form>
+            }
+            <a class="navbar-item" href="@siteHomeUrl" target="_blank" rel="noopener">
                 View Site
             </a>
             <partial name="_LoginNavPartial" />

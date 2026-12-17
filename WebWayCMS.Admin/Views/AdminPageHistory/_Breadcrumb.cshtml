@@ -5,7 +5,6 @@
 @model (Guid PageNodeId, string PageTitle, string Current, Guid? EntryId, bool IsLayout)
 @{
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
-    var culture = variant.Culture.Length > 0 ? variant.Culture : null;
     var segment = variant.Segment.Length > 0 ? variant.Segment : null;
     var crumbs = new List<AdminCrumb>
     {
@@ -13,11 +12,11 @@
             ? new("Page Layouts", Url.Action("Index", "AdminContent", new { contentType = "pagelayouts" })!)
             : new("Pages", Url.Action("Index", "AdminContent", new { contentType = "pages" })!),
         Model.IsLayout
-            ? new(Model.PageTitle, Url.Action("LayoutZones", "AdminContentZone", new { layoutNodeId = Model.PageNodeId, culture, segment })!)
-            : new(Model.PageTitle, Url.Action("PageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId, culture, segment })!),
+            ? new(Model.PageTitle, Url.Action("LayoutZones", "AdminContentZone", new { layoutNodeId = Model.PageNodeId, segment })!)
+            : new(Model.PageTitle, Url.Action("PageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId, segment })!),
     };
     if (Model.EntryId.HasValue)
-        crumbs.Add(new("History", Url.Action("Index", "AdminPageHistory", new { pageNodeId = Model.PageNodeId, culture, segment })!));
+        crumbs.Add(new("History", Url.Action("Index", "AdminPageHistory", new { pageNodeId = Model.PageNodeId, segment })!));
 }
 
 <partial name="_AdminPageHeader" model='new AdminPageHeaderModel((string)ViewData["Title"]!) { Crumbs = crumbs }' />

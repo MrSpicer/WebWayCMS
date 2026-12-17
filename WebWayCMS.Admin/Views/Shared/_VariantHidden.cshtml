@@ -1,17 +1,19 @@
 @using Microsoft.Extensions.DependencyInjection
 @using WebWayCMS.Admin.Variants
+@using WebWayCMS.Data.Services.Sites
 @using WebWayCMS.Data.Services.Variants
 @*
     The write variant of the current request, as hidden fields for a POST form: a save, publish, discard or history
-    action must act on the same variant the screen was opened in. Nothing is emitted for the default variant.
+    action must act on the same variant the screen was opened in. The culture field is always present, using the
+    default culture's own tag for the default variant, so a tab opened in one language never saves into the language
+    another tab selected (the cookie).
 *@
 @{
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+    var cultures = (Context.RequestServices.GetService<ISiteContext>()?.Cultures) ?? [];
+    var cultureTag = AdminCultureSelection.CultureTagForVariant(variant, cultures);
 }
-@if (variant.Culture.Length > 0)
-{
-    <input type="hidden" name="@ContentVariantScopeFilter.CultureKey" value="@variant.Culture" />
-}
+<input type="hidden" name="@ContentVariantScopeFilter.CultureKey" value="@cultureTag" />
 @if (variant.Segment.Length > 0)
 {
     <input type="hidden" name="@ContentVariantScopeFilter.SegmentKey" value="@variant.Segment" />

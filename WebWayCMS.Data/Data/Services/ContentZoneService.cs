@@ -1087,11 +1087,12 @@ public sealed class ContentZoneService : IContentZoneService
         // stops there). Zone scope is the whole tree, since a removed container keeps its nested zones.
         var zoneIds = await GetZoneTreeNodeIdsForPageAsync(pageNodeId, ct);
         var liveIds = live.Select(i => i.Version.NodeId).ToList();
+        var chain = ContentVariantFallback.ChainFor(Variant, _context.SiteCultures);
         var removed = zoneIds.Count == 0
             ? []
             : await _context.Set<ContentZoneItemDTO>()
                 .AsNoTracking()
-                .Published(Variant)
+                .PublishedIn(chain)
                 .Where(i => !liveIds.Contains(i.Version.NodeId))
                 .Where(ZoneRelations.InZones(zoneIds))
                 .ToListAsync(ct);

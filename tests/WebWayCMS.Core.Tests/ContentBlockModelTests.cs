@@ -5,6 +5,7 @@ using NUnit.Framework;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.ContentBlock;
 using WebWayCMS.Models.Shared;
@@ -254,5 +255,32 @@ public class ContentBlockModelTests
         var index = (ContentBlockIndexViewModel)await _model.GetIndexViewModelAsync(PagingQuery.For(1, 1));
 
         Assert.That((index.ContentBlocks.Count, index.Paging.Total, index.Paging.Skip, index.Paging.Take), Is.EqualTo((1, 3, 1, 1)));
+    }
+
+    [Test]
+    public async Task GetApiList_InATranslation_UsesTheFallbackChainReads()
+    {
+        var scope = new ContentVariantScope();
+        var model = new ContentBlockModel(_store, _mapper,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var defaultBlock = Dto(title: "Default");
+        var frBlock = Dto(title: "Français");
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ContentBlockDTO> { defaultBlock });
+        _store.GetAllCurrentDraftsInChainAsync(Arg.Any<CancellationToken>()).Returns(new List<ContentBlockDTO> { frBlock });
+
+        var defaultList = (await model.GetApiListAsync()).ToList();
+        List<string> translatedList;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            translatedList = (await model.GetApiListAsync())
+                .Select(i => (string)i.GetType().GetProperty("title")!.GetValue(i)!)
+                .ToList();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(defaultList, Has.Count.EqualTo(1));
+            Assert.That(translatedList, Is.EqualTo(new[] { "Français" }));
+        });
     }
 }

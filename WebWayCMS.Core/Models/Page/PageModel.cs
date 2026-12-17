@@ -55,6 +55,12 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     /// </summary>
     private bool OwnsRoutes => Variant == ContentVariant.Default;
 
+    /// <summary>
+    /// Route rows are keyed by culture only: a culture-level variant (the default or a translation) projects that
+    /// culture's rows. A segment variant shares its culture's URLs and must never rewrite or remove them.
+    /// </summary>
+    private bool ProjectsRoutes => Variant.Segment.Length == 0;
+
     public override string ContentType => "pages";
     public override string DisplayName => "Page";
     public override string IndexViewPath => "~/Views/AdminPage/Pages.cshtml";
@@ -117,7 +123,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
     public async Task<PageIndexViewModel> GetPageIndexAsync(CancellationToken ct = default)
     {
-        var pages = await _store.GetAllCurrentDraftsAsync(ct);
+        var pages = await GetAllDraftsForReadAsync(ct);
         var activeRoutes = OrderRoutesForRead(await _routeService.GetAllRoutesAsync(ct));
         var publishedNodeIds = await _store.GetPublishedNodeIdsAsync(ct) ?? [];
 
@@ -129,12 +135,35 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     }
 
     /// <summary>
+    /// The pages a read chain sees: the best current draft of each page in the chain's variants (the requested
+    /// culture's translated title wins; an untranslated page falls back to the default language's).
+    /// </summary>
+    private async Task<List<PageDTO>> GetAllDraftsForReadAsync(CancellationToken ct)
+    {
+        if (_readContext == null || _readContext.Variants.IsSingleEntry)
+            return await _store.GetAllCurrentDraftsAsync(ct);
+
+        var byNode = new Dictionary<Guid, PageDTO>();
+        foreach (var variant in _readContext.Variants.Entries)
+        {
+            using (_variantScope.Use(variant))
+            {
+                foreach (var page in await _store.GetAllCurrentDraftsAsync(ct))
+                    byNode.TryAdd(page.Version.Node.Id, page);
+            }
+        }
+        return byNode.Values.OrderByDescending(p => p.Version.CreatedUtc).ToList();
+    }
+
+    /// <summary>
     /// The admin Pages list: one page of the root pages (no parent page; newest first), each with its whole subtree
     /// of child pages, as a URL tree. <see cref="ListPaging.Total"/> counts root pages.
     /// </summary>
     public async Task<PageIndexViewModel> GetAdminPageIndexAsync(int skip, int take, CancellationToken ct = default)
     {
-        var roots = await _store.FindCurrentDraftsWithoutRelationPageAsync(ParentRelation, skip, take, ct);
+        var roots = _variantScope.Current == ContentVariant.Default
+            ? await _store.FindCurrentDraftsWithoutRelationPageAsync(ParentRelation, skip, take, ct)
+            : await _store.FindCurrentDraftsWithoutRelationInChainPageAsync(ParentRelation, skip, take, ct);
         var pages = await WithSubtreesAsync(roots.Items, ct);
         var activeRoutes = OrderRoutesForRead(await _routeService.GetAllRoutesAsync(ct));
         var publishedNodeIds = await _store.GetPublishedNodeIdsAsync(ct) ?? [];
@@ -155,7 +184,9 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         var level = seen.ToList();
         while (level.Count > 0)
         {
-            var children = (await _store.FindCurrentDraftsRelatedToAnyAsync(ParentRelation, level, ct))
+            var children = (_variantScope.Current == ContentVariant.Default
+                    ? await _store.FindCurrentDraftsRelatedToAnyAsync(ParentRelation, level, ct)
+                    : await _store.FindCurrentDraftsRelatedToAnyInChainAsync(ParentRelation, level, ct))
                 .Where(c => seen.Add(c.Version.Node.Id))
                 .ToList();
             pages.AddRange(children);
@@ -259,10 +290,10 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
         using var _ = ChangeSetScope.Begin(ChangeSetKind.Publish, nodeId, null);
 
-        if (!OwnsRoutes && draft.Version.EffectiveRelations().All(r => r.Name != RouteRelation))
+        if (!ProjectsRoutes || (!OwnsRoutes && draft.Version.EffectiveRelations().All(r => r.Name != RouteRelation)))
         {
-            // A non-default variant with no route items of its own gets no row in its culture: its URL and content
-            // fall back to the default culture's. Publish the page and its zones only.
+            // A segment shares its culture's route rows, and a non-default culture variant with no route items of
+            // its own gets no row in its culture: its URL and content fall back. Publish the page and its zones only.
             var published = await _store.PublishAsync(nodeId, ct);
             if (!published.Success) return (false, published.ErrorMessage, 0);
             var variantZones = await PublishZoneDraftsAsync(nodeId, [], new Dictionary<string, HashSet<Guid>>(), ct);
@@ -695,6 +726,8 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         IReadOnlyDictionary<string, HashSet<Guid>> fallbackCultureChanges, CancellationToken ct)
     {
         var zones = await _contentZoneService.PublishPageZonesAsync(pageNodeId, ct);
+        if (!ProjectsRoutes)
+            return (true, null);
 
         var errors = await RegisterPublishedZoneRoutesAsync(pageNodeId, zones, ct);
 
@@ -819,12 +852,15 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         // The route items stay as drafts; only this culture's projection goes away, so a translation going offline
         // never takes the whole page (every variant) down with it. The zone items' widget route rows go with it:
         // their patterns are prefixed from the page's URL. A republish re-registers the tree's live items
-        // (PublishZoneDraftsAsync), so the sweep is reversible.
-        await _routeRegistration.UnregisterContentRoutesAsync(nodeId, ct);
-        var tree = await _contentZoneService.GetLiveTreeItemsForPageAsync(nodeId, ct);
-        var owning = tree.Live.Concat(tree.Removed).Select(i => i.Version.Node.Id).ToList();
-        // Only this culture's rows: unpublishing one language leaves the others live.
-        await _routeService.DeleteByOwningContentsInCultureAsync(owning, VariantCulture, ct);
+        // (PublishZoneDraftsAsync), so the sweep is reversible. A segment shares its culture's rows and only unpublishes.
+        if (ProjectsRoutes)
+        {
+            await _routeRegistration.UnregisterContentRoutesAsync(nodeId, ct);
+            var tree = await _contentZoneService.GetLiveTreeItemsForPageAsync(nodeId, ct);
+            var owning = tree.Live.Concat(tree.Removed).Select(i => i.Version.Node.Id).ToList();
+            // Only this culture's rows: unpublishing one language leaves the others live.
+            await _routeService.DeleteByOwningContentsInCultureAsync(owning, VariantCulture, ct);
+        }
 
         // A translation that goes offline falls back to the default page, so its own zone items go offline with it
         // (they would otherwise show over the default page's). A republish puts them back.
@@ -1018,7 +1054,7 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
 
     /// <summary>One page of the picker list (<c>{ id, title, path }</c>, parent first), paged in memory so it keeps the paths.</summary>
     public override async Task<ContentPage<object>> GetApiListPageAsync(int skip, int take, CancellationToken ct = default)
-        => ContentPage<object>.From(await GetPickerListAsync(null, ct), skip, take);
+        => ContentPage<object>.From(await GetPickerListAsync(null, ct, includeFallback: false), skip, take);
 
     public override Task<IEnumerable<object>> GetApiListExcludingSubtreeAsync(Guid excludeSubtreeOf, CancellationToken ct = default)
         => GetPickerListAsync(excludeSubtreeOf, ct);
@@ -1029,9 +1065,11 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     /// drafts and their parent relation (not the URL tree, which merges pages sharing a path), and leaving
     /// out <paramref name="excludeSubtreeOf"/> and its descendants, which can't become its parent.
     /// </summary>
-    private async Task<IEnumerable<object>> GetPickerListAsync(Guid? excludeSubtreeOf, CancellationToken ct)
+    private async Task<IEnumerable<object>> GetPickerListAsync(Guid? excludeSubtreeOf, CancellationToken ct, bool includeFallback = true)
     {
-        var pages = await _store.GetAllCurrentDraftsAsync(ct);
+        var pages = _variantScope.Current == ContentVariant.Default || !includeFallback
+            ? await _store.GetAllCurrentDraftsAsync(ct)
+            : await _store.GetAllCurrentDraftsInChainAsync(ct);
         var routeMap = (await _routeService.GetAllRoutesAsync(ct))
             .Where(r => r.OwningContentType == "Page" && r.OwningContentNodeId.HasValue)
             // The admin lists the default culture's path, never a translation's.

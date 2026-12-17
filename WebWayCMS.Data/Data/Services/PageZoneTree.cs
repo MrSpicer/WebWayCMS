@@ -1,5 +1,3 @@
-using System.Linq.Expressions;
-
 using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
@@ -264,22 +262,39 @@ public sealed class PageZoneTree
 
     /// <summary>The active, published items the page shows live (see <see cref="WalkActiveItemsAsync"/>).</summary>
     public Task<List<ContentZoneItemDTO>> GetLiveTreeItemsAsync(Guid pageNodeId, CancellationToken ct = default)
-        => WalkActiveItemsAsync(pageNodeId, i => i.Version.State == ContentVersionState.Published, ct);
+        => WalkActiveItemsAsync(pageNodeId, ContentReadMode.Published, ct);
 
     /// <summary>The active current drafts the page shows in its editor (see <see cref="WalkActiveItemsAsync"/>).</summary>
     public Task<List<ContentZoneItemDTO>> GetDraftTreeItemsAsync(Guid pageNodeId, CancellationToken ct = default)
-        => WalkActiveItemsAsync(pageNodeId, i => i.Version.IsCurrentDraft, ct);
+        => WalkActiveItemsAsync(pageNodeId, ContentReadMode.Draft, ct);
+
+    /// <summary>The live tree items whose selected version belongs to the current variant itself.</summary>
+    public async Task<List<ContentZoneItemDTO>> GetOwnLiveTreeItemsAsync(Guid pageNodeId, CancellationToken ct = default)
+        => (await GetLiveTreeItemsAsync(pageNodeId, ct)).Where(i => IsOwnVariant(i.Version)).ToList();
+
+    /// <summary>The draft tree items whose selected version belongs to the current variant itself.</summary>
+    public async Task<List<ContentZoneItemDTO>> GetOwnDraftTreeItemsAsync(Guid pageNodeId, CancellationToken ct = default)
+        => (await GetDraftTreeItemsAsync(pageNodeId, ct)).Where(i => IsOwnVariant(i.Version)).ToList();
+
+    private bool IsOwnVariant(ContentVersion version)
+        => version.Culture == Variant.Culture && version.Segment == Variant.Segment;
 
     /// <summary>
-    /// The active items (at the version <paramref name="version"/> selects) in the page's zones, then in
-    /// the zones those items own, level by level. An inactive (removed) container is not rendered, so the
-    /// items nested in it are not part of what the page shows.
+    /// The active items (at the version <paramref name="mode"/> selects) in the page's zones, then in
+    /// the zones those items own, level by level. Each item is read from the best variant of the current
+    /// variant's fallback chain that has a version in that mode, so an untranslated container still exposes
+    /// its translated nested content. An inactive (removed) container is not rendered, so the items nested in
+    /// it are not part of what the page shows.
     /// </summary>
     private async Task<List<ContentZoneItemDTO>> WalkActiveItemsAsync(
-        Guid pageNodeId, Expression<Func<ContentZoneItemDTO, bool>> version, CancellationToken ct)
+        Guid pageNodeId, ContentReadMode mode, CancellationToken ct)
     {
         var items = new List<ContentZoneItemDTO>();
         var visited = new HashSet<Guid>();
+        var chain = ContentVariantFallback.ChainFor(Variant, _context.SiteCultures);
+        var activeQuery = mode == ContentReadMode.Draft
+            ? _context.Set<ContentZoneItemDTO>().AsNoTracking().CurrentDraftsIn(chain)
+            : _context.Set<ContentZoneItemDTO>().AsNoTracking().PublishedIn(chain);
 
         var frontier = await ZoneOwners()
             .Where(a => a.ParentPageNodeId == pageNodeId)
@@ -289,12 +304,9 @@ public sealed class PageZoneTree
         while (frontier.Count > 0)
         {
             var zoneIds = frontier.Where(visited.Add).ToList();
-            var level = await _context.Set<ContentZoneItemDTO>()
-                .AsNoTracking()
-                .Where(version)
+            var level = await activeQuery
                 .Where(ZoneRelations.InZones(zoneIds))
-                .InVariant(Variant)
-                .Where(i => i.IsActive && !i.Version.Node.IsDeleted)
+                .Where(i => i.IsActive)
                 .ToListAsync(ct);
             items.AddRange(level);
 

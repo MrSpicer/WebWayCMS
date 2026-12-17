@@ -72,4 +72,18 @@ public class ContentVariantScopeTests
     [Test]
     public void Current_NoHttpContext_IsTheDefaultVariant()
         => Assert.That(new ContentVariantScope(Accessor(null)).Current, Is.EqualTo(ContentVariant.Default));
+
+    [Test]
+    public void PinRequest_SetsTheRequestWideVariantAndMarksItPinned()
+    {
+        var context = new DefaultHttpContext();
+        ContentVariantScope.PinRequest(context, Fr);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Items[ContentVariantScope.ItemKey], Is.EqualTo(Fr));
+            Assert.That(ContentVariantScope.IsPinned(context), Is.True);
+            Assert.That(ContentVariantScope.IsPinned(new DefaultHttpContext()), Is.False);
+        });
+    }
 }

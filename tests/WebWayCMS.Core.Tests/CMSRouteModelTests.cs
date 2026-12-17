@@ -386,4 +386,8 @@ public class CMSRouteModelTests
     [Test]
     public void IsContentType_IsFalse_CmsRoutesAreNotAContentType()
         => Assert.That(_model.IsContentType, Is.False);
+
+    [Test]
+    public void IsCultureNeutral_IsTrue_CmsRoutesStayInTheDefaultVariant()
+        => Assert.That(_model.IsCultureNeutral, Is.True);
 }

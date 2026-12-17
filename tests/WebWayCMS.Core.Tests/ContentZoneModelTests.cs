@@ -14,6 +14,8 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Services;
@@ -151,6 +153,7 @@ public class ContentZoneModelTests
             Assert.That(_model.WriteRoles, Is.Null);
             Assert.That(_model.HasSecondaryApiList, Is.False);
             Assert.That(_model.RegistryHandler, Is.Not.Null);
+            Assert.That(_model.IsCultureNeutral, Is.True);
         });
     }
 
@@ -351,6 +354,47 @@ public class ContentZoneModelTests
             Assert.That(await _model.GetAllItemVersionsAsync(item.Version.Node.Id), Has.Count.EqualTo(1));
             Assert.That(await _model.GetItemsAsync(zone.Version.Node.Id), Has.Count.EqualTo(1));
             Assert.That(await _model.DeleteAsync(zone.Version.Node.Id), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task GetByIdAndGetZones_InANonDefaultVariant_ReadTheDefaultVariantZones()
+    {
+        var scope = new ContentVariantScope();
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService,
+            _routeRegistration, _pageHistory, _slotDiscovery,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var zone = Zone();
+        var seen = new List<ContentVariant>();
+        _zoneStore.GetCurrentDraftAsync(zone.Version.Node.Id, Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                seen.Add(scope.Current);
+                return scope.Current == ContentVariant.Default ? zone : null;
+            });
+        _zoneStore.FindCurrentDraftsAsync(Arg.Any<System.Linq.Expressions.Expression<Func<ContentZoneDTO, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                seen.Add(scope.Current);
+                return scope.Current == ContentVariant.Default ? new List<ContentZoneDTO> { zone } : [];
+            });
+
+        ContentZoneDTO? found;
+        List<ContentZoneDTO> zones;
+        List<ContentZoneDTO> none;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            found = await model.GetByIdAsync(zone.Version.Node.Id);
+            zones = await model.GetZonesAsync([zone.Version.Node.Id]);
+            none = await model.GetZonesAsync([]);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(found, Is.SameAs(zone));
+            Assert.That(zones.Single(), Is.SameAs(zone));
+            Assert.That(none, Is.Empty);
+            Assert.That(seen, Is.All.EqualTo(ContentVariant.Default));
         });
     }
 
@@ -1076,6 +1120,52 @@ public class ContentZoneModelTests
     {
         Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService, _routeRegistration, null!, _slotDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
             Throws.ArgumentNullException);
+    }
+
+    [Test]
+    public async Task ChildHandler_VersionHistory_UntranslatedWidgetFallsBackToItsParentCulture()
+    {
+        var scope = new ContentVariantScope();
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns(
+        [
+            new SiteCultureInfo("en", true, 0),
+            new SiteCultureInfo("fr", false, 1),
+            new SiteCultureInfo("fr-ca", false, 2)
+        ]);
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService,
+            _routeRegistration, _pageHistory, _slotDiscovery,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
+                variantScope: scope, sites: site));
+        var item = Item("C", "{}");
+        item.Version.Culture = "fr";
+        var nodeId = Guid.NewGuid();
+        _itemStore.GetAllVersionsAsync(nodeId, Arg.Any<CancellationToken>()).Returns(new List<ContentZoneItemDTO> { item });
+        var handler = new ContentZoneItemModel(model, variantScope: scope);
+
+        VersionHistoryViewModel? history;
+        using (scope.Use(new ContentVariant("fr-ca", string.Empty)))
+            history = await handler.GetVersionHistoryViewModelAsync(nodeId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(history, Is.Not.Null);
+            Assert.That(history!.Versions, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task ChildHandler_VersionHistory_NoVersionInAnyFallback_ReturnsNull()
+    {
+        var scope = new ContentVariantScope();
+        var handler = new ContentZoneItemModel(_model, variantScope: scope);
+        _itemStore.GetAllVersionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<ContentZoneItemDTO>());
+
+        VersionHistoryViewModel? history;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+            history = await handler.GetVersionHistoryViewModelAsync(Guid.NewGuid());
+
+        Assert.That(history, Is.Null);
     }
 
     [Test]

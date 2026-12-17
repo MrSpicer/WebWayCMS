@@ -72,7 +72,7 @@ public class PageHistoryServiceTests
         // Zone writes record their own entries only when a test asks for it, so the other tests see just
         // the entries they record explicitly.
         var zones = new ContentZoneService(ctx, zoneStore, items, rc, scope, Substitute.For<ICMSRouteService>(), tree,
-            recordZoneWrites ? recorder : Substitute.For<IPageHistoryRecorder>());
+            recordZoneWrites ? recorder : Substitute.For<IPageHistoryRecorder>(), variantScope: variantScope);
         var layouts = new ContentStore<PageLayoutDTO>(ctx, rc, scope, user, "pagelayouts", variantScope: variantScope);
         var history = new PageHistoryService(ctx, pageStore ?? pages, historyItemStore ?? items, tree, recorder, scope, new CmsTransaction(ctx), layouts, variantScope: variantScope);
         return new Graph(ctx, scope, pages, items, zones, history, tree, recorder, layouts);
@@ -1034,6 +1034,53 @@ public class PageHistoryServiceTests
             Assert.That((await DraftAsync(live)).ContentZoneNodeId, Is.EqualTo(main));
             Assert.That((await DraftAsync(live)).IsActive, Is.True);
             Assert.That((await DraftAsync(layout)).IsActive, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task DiscardUnpublishedChangesAsync_InATranslation_KeepsAWidgetUnderAnUntranslatedContainerLive()
+    {
+        var page = await CreatePageAsync();
+        var main = await ZoneAsync(page);
+        var layout = await AddItemAsync(main, "Layout");
+        await PublishZonesAsync(page);
+        var nested = await NestedZoneAsync(layout);
+        var scope = new ContentVariantScope();
+        var fr = new ContentVariant("fr", string.Empty);
+        var widgetId = Guid.Empty;
+        (bool Success, string? ErrorMessage) result;
+        var stillActive = false;
+
+        await using (var ctx = NewContext())
+        {
+            var g = NewGraph(context: ctx, variantScope: scope);
+            using (scope.Use(fr))
+            {
+                await g.Pages.CreateVariantAsync(page, fr);
+                var frPage = (await g.Pages.GetCurrentDraftAsync(page))!;
+                frPage.Version.Title = "Accueil";
+                await g.Pages.SaveDraftAsync(frPage, null);
+                await g.Pages.PublishAsync(page);
+                var item = new ContentZoneItemDTO
+                {
+                    ComponentName = "Article",
+                    ComponentPropertiesJson = "{}",
+                    IsActive = true,
+                    Version = new ContentVersion { Title = "Article", Node = new ContentNode() }
+                };
+                await g.Zones.AddItemAsync(nested, item);
+                widgetId = item.Version.Node.Id;
+                await g.Zones.PublishPageZonesAsync(page);
+                result = await g.History.DiscardUnpublishedChangesAsync(page);
+                stillActive = (await g.Items.GetCurrentDraftAsync(widgetId))!.IsActive;
+            }
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(widgetId, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(result.Success, Is.True, result.ErrorMessage);
+            Assert.That(stillActive, Is.True);
         });
     }
 

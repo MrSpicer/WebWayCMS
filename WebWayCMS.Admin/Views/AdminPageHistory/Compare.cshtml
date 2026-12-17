@@ -47,9 +47,9 @@
             {
                 <span class="tag is-success">The current draft already matches this entry</span>
             }
-            <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Preview entry</a>
-            <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Entry details</a>
-            <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Back to history</a>
+            <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">Preview entry</a>
+            <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">Entry details</a>
+            <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@segment" class="button">Back to history</a>
         </div>
     </div>
 

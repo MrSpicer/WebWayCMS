@@ -17,9 +17,6 @@ public sealed record RowMenuModel(string ContentType, string Id, string Title)
     /// <summary>A local URL the delete redirects back to.</summary>
     public string? DeleteReturnUrl { get; init; }
 
-    /// <summary>The variant the row was rendered in, carried to its history and delete links.</summary>
-    public string? Culture { get; init; }
-
     /// <summary>The variant segment the row was rendered in.</summary>
     public string? Segment { get; init; }
 

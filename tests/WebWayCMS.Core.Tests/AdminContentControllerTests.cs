@@ -9,6 +9,7 @@ using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
 
@@ -137,6 +138,40 @@ public class AdminContentControllerTests
         AsRoles("Editor");
 
         Assert.That(await _controller.EditPost("ct", null, default), Is.InstanceOf<RedirectToActionResult>());
+    }
+
+    [Test]
+    public async Task Delete_InATranslation_DeletesOnlyThatVariant()
+    {
+        var scope = new ContentVariantScope();
+        var controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(_registry), variantScope: scope);
+        _harness.Configure(controller, ["Admin"]);
+        var id = Guid.NewGuid();
+        _handler.DeleteVariantAsync(id, "fr", string.Empty, Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(true), new AdminSaveResult(false, "The variant is live"), new AdminSaveResult(false));
+
+        IActionResult deleted, live, failed;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            deleted = await controller.Delete("ct", id, null, default);
+            live = await controller.Delete("ct", id, null, default);
+            failed = await controller.Delete("ct", id, null, default);
+        }
+        _harness.Configure(controller, ["Viewer"]);
+        IActionResult forbidden;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+            forbidden = await controller.Delete("ct", id, null, default);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(deleted, Is.InstanceOf<RedirectToActionResult>());
+            Assert.That(controller.TempData["Success"], Is.EqualTo(AdminContentController.TranslationDeletedMessage));
+            Assert.That(live, Is.InstanceOf<RedirectToActionResult>());
+            Assert.That(failed, Is.InstanceOf<RedirectToActionResult>());
+            Assert.That(controller.TempData["Error"], Is.EqualTo("The selected version could not be deleted."));
+            Assert.That(forbidden, Is.InstanceOf<ForbidResult>());
+            await _handler.DidNotReceive().TryDeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        });
     }
 
     [Test]

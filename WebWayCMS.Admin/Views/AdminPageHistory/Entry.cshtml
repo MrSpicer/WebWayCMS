@@ -41,16 +41,16 @@
             </div>
             <div class="level-right">
                 <div class="level-item buttons">
-                    <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-culture="@culture" asp-route-segment="@segment" class="button is-primary">Compare &amp; revert</a>
-                    <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Preview</a>
+                    <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button is-primary">Compare &amp; revert</a>
+                    <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">Preview</a>
                     @if (Model.PreviousEntryId.HasValue)
                     {
-                        <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.PreviousEntryId" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Previous entry</a>
+                        <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.PreviousEntryId" asp-route-segment="@segment" class="button">Previous entry</a>
                     }
                     <button type="button" class="button is-danger is-light"
                             data-delete-trigger
                             data-delete-name="the history entry from @when UTC"
-                            data-delete-url="@Url.Action("Delete", "AdminPageHistory", new { pageNodeId = Model.PageNodeId, entryId = Model.Entry.Id, culture, segment })">
+                            data-delete-url="@Url.Action("Delete", "AdminPageHistory", new { pageNodeId = Model.PageNodeId, entryId = Model.Entry.Id, segment })">
                         Delete entry
                     </button>
                 </div>

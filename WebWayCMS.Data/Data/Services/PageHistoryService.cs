@@ -312,7 +312,7 @@ public sealed class PageHistoryService : IPageHistoryService
         if (current == null)
             return (false, IPageHistoryService.NotFoundMessage);
 
-        var liveItems = await _tree.GetLiveTreeItemsAsync(pageNodeId, ct);
+        var liveItems = await _tree.GetOwnLiveTreeItemsAsync(pageNodeId, ct);
 
         // What went live already passed metadata validation, so it is restored verbatim.
         return await ApplyAndRecordAsync(current, live, liveItems, (_, historical, _) => historical,

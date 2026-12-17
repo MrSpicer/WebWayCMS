@@ -20,6 +20,7 @@
         <footer class="modal-card-foot">
             <form id="deleteConfirmForm" method="post" style="display:contents">
                 @Html.AntiForgeryToken()
+                <partial name="_VariantHidden" />
                 <button type="submit" id="deleteModalConfirm" class="button is-danger">
                     <span class="icon"><i class="fas fa-trash" aria-hidden="true"></i></span>
                     <span>Delete</span>

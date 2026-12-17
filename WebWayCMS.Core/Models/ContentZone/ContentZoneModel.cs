@@ -37,6 +37,7 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     public const string CreateRefusedMessage = "Content zones are created by the page, page layout or widget that renders them, not here.";
 
     public override string ContentType => "contentzones";
+    public override bool IsCultureNeutral => true;
     public override string DisplayName => "Content Zone";
     public override string[]? WriteRoles => null;
     public override string IndexViewPath => "~/Views/AdminContentZone/ContentZones.cshtml";
@@ -75,6 +76,10 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
 
     /// <summary>Page-set history, consulted before an item version may be deleted.</summary>
     internal IPageHistoryService PageHistory { get; }
+
+    /// <summary>The current variant followed by its fallbacks, for item reads that learn a missing translation from the fallback.</summary>
+    internal IReadOnlyList<ContentVariant> HistoryVariantChain
+        => [VariantScope.Current, .. WriteVariantFallbacks];
 
     /// <summary>
     /// <see cref="IContentZoneService.RestoreItemVersionAsync"/>; a restore that changes a container's view
@@ -208,7 +213,8 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
 
     public async Task<ContentZoneDTO?> GetByIdAsync(Guid nodeId, CancellationToken ct = default)
     {
-        return await _zoneStore.GetCurrentDraftAsync(nodeId, ct);
+        using (VariantScope.Use(ContentVariant.Default))
+            return await _zoneStore.GetCurrentDraftAsync(nodeId, ct);
     }
 
     public async Task<ContentZoneItemDTO?> GetItemByNodeIdAsync(Guid itemNodeId, CancellationToken ct = default)
@@ -312,9 +318,14 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     internal Task<ContentPage<ContentZoneItemDTO>> GetCurrentDraftItemsInZonePageAsync(Guid zoneNodeId, int skip, int take, CancellationToken ct = default)
         => _itemStore.FindCurrentDraftsRelatedPageAsync(ZoneRelations.Zone, zoneNodeId, skip, take, ct);
 
-    /// <summary>The current drafts of the zones <paramref name="zoneNodeIds"/>.</summary>
+    /// <summary>The current drafts of the zones <paramref name="zoneNodeIds"/>. Zones are default-variant content.</summary>
     internal async Task<List<ContentZoneDTO>> GetZonesAsync(IReadOnlyCollection<Guid> zoneNodeIds, CancellationToken ct = default)
-        => zoneNodeIds.Count == 0 ? [] : await _zoneStore.FindCurrentDraftsAsync(z => zoneNodeIds.Contains(z.Version.NodeId), ct);
+    {
+        if (zoneNodeIds.Count == 0)
+            return [];
+        using (VariantScope.Use(ContentVariant.Default))
+            return await _zoneStore.FindCurrentDraftsAsync(z => zoneNodeIds.Contains(z.Version.NodeId), ct);
+    }
 
     /// <summary>The zone items that have a published version.</summary>
     internal Task<HashSet<Guid>> GetPublishedItemNodeIdsAsync(CancellationToken ct = default)

@@ -20,6 +20,7 @@ public sealed class PageControllerRegistrationModel : AdminCrudModel<PageControl
 
 
     public override string ContentType => "pagetypes";
+    public override bool IsCultureNeutral => true;
     public override string DisplayName => "Page Controller Registration";
     public override string IndexViewPath => "~/Views/PageControllerRegistration/Index.cshtml";
     public override string UpsertViewPath => "~/Views/PageControllerRegistration/PageControllerRegistrationUpsert.cshtml";

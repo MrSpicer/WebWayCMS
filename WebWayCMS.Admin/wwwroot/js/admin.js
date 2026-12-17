@@ -131,6 +131,13 @@ document.addEventListener('submit', function (e) {
 
 document.addEventListener('DOMContentLoaded', function () {
 
+    // A select that submits its form on change (the navbar language picker; no inline script, so CSP stays clean).
+    document.querySelectorAll('select[data-auto-submit]').forEach(function (select) {
+        select.addEventListener('change', function () {
+            if (select.form) select.form.requestSubmit();
+        });
+    });
+
     // ── Navbar burger ──────────────────────────────────────────
     const burger = document.getElementById('adminBurger');
     const navMenu = document.getElementById('adminNav');

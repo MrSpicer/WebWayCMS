@@ -98,4 +98,26 @@ public class CmsLinkBuilderTests
     [Test]
     public void Url_NoDefaultCultureConfigured_PrefixesTheCulture()
         => Assert.That(Builder(null, French).Url("/about", "fr"), Is.EqualTo("/fr/about"));
+
+    [TestCase("/wadmin")]
+    [TestCase("/wadmin/users")]
+    [TestCase("/WADMIN/Pages")]
+    [TestCase("/_preview/1")]
+    [TestCase("/Identity/Account/Login")]
+    [TestCase("/api/contentzones/items")]
+    [TestCase("/mcp")]
+    public void Url_ReservedPath_IsNotPrefixed(string pattern)
+    {
+        var expected = RoutePatternRules.Normalize(pattern);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Builder("fr", English, French).Url(pattern), Is.EqualTo(expected));
+            Assert.That(Builder(null, English, French).Url(pattern, "fr"), Is.EqualTo(expected));
+        });
+    }
+
+    [Test]
+    public void Url_PathOnlyStartingLikeAReservedPath_IsPrefixable()
+        => Assert.That(Builder("fr", English, French).Url("/wadminx"), Is.EqualTo("/fr/wadminx"));
 }

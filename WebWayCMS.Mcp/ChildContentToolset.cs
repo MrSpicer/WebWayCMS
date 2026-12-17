@@ -173,7 +173,7 @@ public sealed class ChildContentToolset
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var child = McpToolHelpers.ResolveHandler(_registry, childType);
-        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes);
+        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope);
         if (variant != ContentVariant.Default)
         {
             // A culture selects one translation: delete only it, never the whole item.
@@ -245,7 +245,7 @@ public sealed class ChildContentToolset
         var vm = await child.GetVersionHistoryViewModelAsync(nodeId, ct)
             ?? throw new McpException($"No version history found for node '{nodeId}'.");
         // The selected variant's history (its version numbers count up separately from the other languages').
-        vm.RestrictToVariant(McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes));
+        vm.RestrictToVariant(McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope));
         return vm;
     }
 

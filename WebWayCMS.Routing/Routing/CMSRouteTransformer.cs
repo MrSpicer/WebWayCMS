@@ -66,7 +66,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         // resolver. A reserved path behind the prefix (/fr-ca/wadmin, …) is a 404, never stripped into the site.
         if (TryStripCulture(httpContext, path, out var culture, out var strippedPath))
         {
-            if (IsReservedPath(strippedPath))
+            if (CmsReservedPaths.IsReserved(strippedPath))
                 return null!;
             httpContext.Items[CmsRequestCulture.ItemKey] = culture;
             path = strippedPath;
@@ -202,21 +202,10 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     private bool IsEnabledNonDefaultCulture(string segment)
         => _siteContext!.Cultures.Any(c => !c.IsDefault && string.Equals(c.Culture, segment, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Paths the culture prefix must never hide: they belong to other pipelines (admin, API, media, health).</summary>
-    private static bool IsReservedPath(string path)
-        => OnSegment(path, "/wadmin")
-            || OnSegment(path, PreviewConstants.PathPrefix)
-            || OnSegment(path, "/Identity")
-            || OnSegment(path, "/api")
-            || OnSegment(path, "/mcp");
-
-    private static bool OnSegment(string path, string prefix)
-        => path.Equals(prefix, StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
-
     /// <summary>
-    /// A preview may name a non-default culture with <c>?culture=</c>. It reads that culture's chain and, so draft
-    /// lookups (which use the write variant) return the culture's draft, opens the write scope for the request.
+    /// A preview may name a culture (<c>?culture=</c>) and a segment (<c>?segment=</c>). It reads that variant's
+    /// chain and, so draft lookups (which use the write variant) return the variant's draft, opens the write scope
+    /// for the request.
     /// </summary>
     private void ApplyPreviewCulture(HttpContext httpContext)
     {
@@ -224,13 +213,26 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
             return;
 
         var requested = SiteCultures.Normalize(httpContext.Request.Query["culture"].FirstOrDefault());
-        if (requested == null || !IsEnabledNonDefaultCulture(requested))
+        var culture = httpContext.Items[CmsRequestCulture.ItemKey] as string ?? string.Empty;
+        if (requested != null && SiteCultures.ResolveVariantCulture(requested, _siteContext.Cultures) is { } resolved)
+        {
+            culture = resolved;
+            if (culture.Length > 0)
+                httpContext.Items[CmsRequestCulture.ItemKey] = culture;
+            else
+                httpContext.Items.Remove(CmsRequestCulture.ItemKey);
+        }
+
+        var segment = ContentSegments.Normalize(httpContext.Request.Query["segment"].FirstOrDefault()) ?? string.Empty;
+        var variant = new ContentVariant(culture, segment);
+        if (variant == ContentVariant.Default)
             return;
 
-        httpContext.Items[CmsRequestCulture.ItemKey] = requested;
-        // Draft lookups use the write variant; pin them to the previewed culture for this whole request (the
+        if (culture.Length > 0)
+            httpContext.Items[CmsRequestCulture.ItemKey] = culture;
+        // Draft lookups use the write variant; pin them to the previewed variant for this whole request (the
         // transformer's own async flow ends before the controller runs, so an ambient scope set here would not last).
-        httpContext.Items[ContentVariantScope.ItemKey] = new ContentVariant(requested, string.Empty);
+        ContentVariantScope.PinRequest(httpContext, variant);
     }
 
     private static Guid? TryParsePreviewNodeId(string path)

@@ -194,6 +194,90 @@ public class PageRouteProjectionTests
     }
 
     [Test]
+    public async Task PublishPageAsync_SegmentVariant_LeavesCultureRoutesAlone()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", "vip"));
+        var model = NewModel(scope);
+        var pageId = Guid.NewGuid();
+        var routeId = Guid.NewGuid();
+        var page = Page(pageId, slug: "bonjour", routeIds: routeId);
+        page.Version.Culture = "fr";
+        page.Version.Segment = "vip";
+        _store.GetCurrentDraftAsync(pageId, Arg.Any<CancellationToken>()).Returns(page);
+
+        var result = await model.PublishPageAsync(pageId);
+
+        Assert.That(result.Success, Is.True);
+        await _zones.Received(1).PublishPageZonesAsync(pageId, Arg.Any<CancellationToken>());
+        await _routeService.DidNotReceive().UpsertAsync(Arg.Any<CMSRouteDTO>(), Arg.Any<CancellationToken>());
+        await _routeService.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _routeStore.DidNotReceive().PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task UnpublishPageAsync_SegmentVariant_LeavesCultureRoutesAlone()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", "vip"));
+        var model = NewModel(scope);
+        var pageId = Guid.NewGuid();
+        _store.UnpublishAsync(pageId, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+        _zones.UnpublishRootZoneVariantAsync(pageId, Arg.Any<CancellationToken>()).Returns(new List<Guid>());
+
+        var result = await model.UnpublishPageAsync(pageId);
+
+        Assert.That(result.Success, Is.True);
+        await _zones.Received(1).UnpublishRootZoneVariantAsync(pageId, Arg.Any<CancellationToken>());
+        await _routeRegistration.DidNotReceive().UnregisterContentRoutesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _routeService.DidNotReceive().DeleteByOwningContentsInCultureAsync(
+            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task PublishPageAsync_TranslatedPage_RegistersTheRouteOfAnUntranslatedWidget()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+        var pageId = Guid.NewGuid();
+        var routeId = Guid.NewGuid();
+        var page = Page(pageId, slug: "bonjour", routeIds: routeId);
+        page.Version.Culture = "fr";
+        _store.GetCurrentDraftAsync(pageId, Arg.Any<CancellationToken>()).Returns(page);
+        var route = Route(routeId, RouteMode.Derived);
+        route.Version.Culture = "fr";
+        _routeStore.GetCurrentDraftAsync(routeId, Arg.Any<CancellationToken>()).Returns(route);
+        var widget = new ContentZoneItemDTO
+        {
+            ComponentName = "Article",
+            IsActive = true,
+            MetadataJson = "{}",
+            Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } }
+        };
+        _zones.GetLiveTreeItemsForPageAsync(pageId, Arg.Any<CancellationToken>())
+            .Returns(new PageTreeLiveItems([widget], []));
+        var routeCalls = 0;
+        _routeService.GetByOwningContentAsync(pageId, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                routeCalls++;
+                return routeCalls < 3
+                    ? new List<CMSRouteDTO>()
+                    : new List<CMSRouteDTO> { new() { Pattern = "/bonjour", Culture = "fr", OwningContentNodeId = pageId } };
+            });
+        _routeRegistration.TryRegisterWidgetRoutesAsync(
+                Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns((true, (string?)null));
+
+        var result = await model.PublishPageAsync(pageId);
+
+        Assert.That(result.Success, Is.True);
+        await _routeRegistration.Received(1).TryRegisterWidgetRoutesAsync(
+            "Article", widget.Version.Node.Id, pageId, true, widget.MetadataJson, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task UnpublishPageAsync_NonDefaultVariant_RemovesOnlyItsCulturesRows()
     {
         var scope = new ContentVariantScope();

@@ -14,14 +14,16 @@ namespace WebWayCMS.Localization;
 /// The one request culture provider the CMS installs: it reads the culture the route transformer found in a URL
 /// prefix (or a preview's <c>?culture=</c>) so the view language and the content language always agree. A bare
 /// request uses the site's default culture (the default-only site has none, so the framework default stands).
-/// Admin surfaces (<see cref="AdminPathPrefix"/>, the Identity account-management pages) ignore the route culture
-/// and stay on the neutral (English) UI culture. A host may add further providers after the CMS's.
+/// Admin surfaces (<see cref="AdminPathPrefix"/>, the Identity pages) use the admin's selected culture as the
+/// <strong>UI culture only</strong> — the formatting culture stays invariant, so posted decimals parse the same in
+/// every language. With no selection they keep the neutral UI culture (admin) or follow the public culture (Identity
+/// account pages). A host may add further providers after the CMS's.
 /// </summary>
 public sealed class CmsRouteCultureProvider : RequestCultureProvider
 {
     private static readonly object SupportedGate = new();
 
-    /// <summary>The account-management area, which is admin tooling and stays in the neutral UI culture.</summary>
+    /// <summary>The account-management area, which is admin tooling.</summary>
     internal const string ManagePath = "/Identity/Account/Manage";
 
     public override Task<ProviderCultureResult?> DetermineProviderCultureResult(HttpContext httpContext)
@@ -29,15 +31,29 @@ public sealed class CmsRouteCultureProvider : RequestCultureProvider
         ArgumentNullException.ThrowIfNull(httpContext);
 
         var path = httpContext.Request.Path.ToString();
-        if (AdminPathPrefix.Matches(path) || IsOnSegment(path, ManagePath))
-            return Task.FromResult<ProviderCultureResult?>(new ProviderCultureResult(CultureInfo.InvariantCulture.Name));
-
-        // Only the site's enabled cultures are supported; the route transformer records an enabled one, but the
-        // provider re-checks so it stays the one place that decides (a paid module or host could set the item).
         var cultures = httpContext.RequestServices.GetService(typeof(ISiteContext)) is ISiteContext site
             ? site.Cultures
             : [];
 
+        var isAdminShell = AdminPathPrefix.Matches(path) || IsOnSegment(path, ManagePath);
+        var isIdentity = IsOnSegment(path, "/Identity");
+        var selection = AdminCultureSelection.ResolveEnabledCulture(
+            httpContext.Items[AdminCultureSelection.SelectionItemKey] as string, cultures);
+
+        if (isAdminShell || (isIdentity && selection != null))
+        {
+            if (selection != null)
+            {
+                RegisterSupported(CultureInfo.InvariantCulture.Name, selection);
+                return Task.FromResult<ProviderCultureResult?>(
+                    new ProviderCultureResult(CultureInfo.InvariantCulture.Name, selection));
+            }
+
+            return Task.FromResult<ProviderCultureResult?>(new ProviderCultureResult(CultureInfo.InvariantCulture.Name));
+        }
+
+        // Only the site's enabled cultures are supported; the route transformer records an enabled one, but the
+        // provider re-checks so it stays the one place that decides (a paid module or host could set the item).
         string? culture;
         if (SiteCultures.Normalize(httpContext.Items[CmsRequestCulture.ItemKey] as string) is { } requested
             && cultures.Any(c => !c.IsDefault && c.Culture == requested))
@@ -54,27 +70,30 @@ public sealed class CmsRouteCultureProvider : RequestCultureProvider
         if (culture is null)
             return Task.FromResult<ProviderCultureResult?>(null);
 
-        RegisterSupportedCulture(culture);
+        RegisterSupported(culture, culture);
         return Task.FromResult<ProviderCultureResult?>(new ProviderCultureResult(culture));
     }
 
     /// <summary>
-    /// Registers the culture about to be returned with the framework's supported lists. The request-localization
+    /// Registers the cultures about to be returned with the framework's supported lists. The request-localization
     /// middleware discards a provider result whose culture is not in <see cref="RequestLocalizationOptions.SupportedCultures"/>
     /// / <c>SupportedUICultures</c> — and those default to the server's culture — so, because this provider is the
-    /// authority on which cultures a request may use, it extends them lazily to the site's enabled cultures. The
-    /// lists are replaced rather than mutated, so a concurrent request never observes a half-written list.
+    /// authority on which cultures a request may use, it extends them lazily. The lists are replaced rather than
+    /// mutated, so a concurrent request never observes a half-written list.
     /// </summary>
-    private void RegisterSupportedCulture(string culture)
+    private void RegisterSupported(string formattingCulture, string uiCulture)
     {
         if (Options is not { } options)
             return;
 
-        var cultureInfo = CultureInfo.GetCultureInfo(culture);
+        var formatting = formattingCulture.Length == 0
+            ? CultureInfo.InvariantCulture
+            : CultureInfo.GetCultureInfo(formattingCulture);
+        var ui = CultureInfo.GetCultureInfo(uiCulture);
         lock (SupportedGate)
         {
-            options.SupportedCultures = WithCulture(options.SupportedCultures, cultureInfo);
-            options.SupportedUICultures = WithCulture(options.SupportedUICultures, cultureInfo);
+            options.SupportedCultures = WithCulture(options.SupportedCultures, formatting);
+            options.SupportedUICultures = WithCulture(options.SupportedUICultures, ui);
         }
     }
 

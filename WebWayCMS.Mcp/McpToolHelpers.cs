@@ -38,7 +38,7 @@ internal static class McpToolHelpers
     /// </summary>
     public static ContentVariant ToVariant(
         string? culture, string? segment, ISiteContext? site = null,
-        IEnumerable<IAdminVariantAxis>? axes = null)
+        IEnumerable<IAdminVariantAxis>? axes = null, IContentVariantScope? scope = null)
     {
         var normalized = string.IsNullOrWhiteSpace(culture) ? string.Empty : SiteCultures.Normalize(culture);
         if (normalized == null)
@@ -51,7 +51,7 @@ internal static class McpToolHelpers
         var normalizedSegment = ContentSegments.Normalize(segment);
         if (normalizedSegment == null)
             throw new McpException($"The segment '{segment}' is too long (maximum {ContentSegments.MaxLength} characters).");
-        if (!AdminVariantAxes.IsKnownSegment(normalizedSegment, axes))
+        if (!AdminVariantAxes.IsKnownSegment(normalizedSegment, axes, scope))
             throw new McpException($"'{segment}' is not a known segment.");
 
         return new ContentVariant(resolved, normalizedSegment);
@@ -67,7 +67,7 @@ internal static class McpToolHelpers
     {
         if (scope == null)
             return null;
-        var variant = ToVariant(culture, segment, site, axes);
+        var variant = ToVariant(culture, segment, site, axes, scope);
         return variant == ContentVariant.Default ? null : scope.Use(variant);
     }
 

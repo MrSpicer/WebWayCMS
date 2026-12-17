@@ -10,6 +10,7 @@ using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Admin.Partials;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
@@ -169,6 +170,22 @@ public class AdminContentControllerVariantTests
     }
 
     [Test]
+    public async Task Edit_InATranslationWithASegment_DefaultLanguageLinkDropsTheSegment()
+    {
+        _harness.Configure(_controller, ["Admin"]);
+        _controller.Request.Path = "/wadmin/ct/edit/x";
+        _controller.Request.QueryString = new QueryString("?culture=fr&segment=vip&from=blank");
+
+        IActionResult result;
+        using (_scope.Use(new ContentVariant("fr", "vip")))
+            result = await _controller.Edit("ct", _nodeId, default);
+        var view = (ViewResult)result;
+
+        Assert.That(view.ViewData[FormFieldsTagHelper.LockedHelpHtmlViewDataKey] as string,
+            Does.Contain("<a href=\"/wadmin/ct/edit/x\">Edit in the default language</a>"));
+    }
+
+    [Test]
     public async Task Edit_DefaultLanguage_LocksNothing()
     {
         _harness.Configure(_controller, ["Admin"]);
@@ -180,6 +197,32 @@ public class AdminContentControllerVariantTests
             Assert.That(view.ViewData.ContainsKey(FormFieldsTagHelper.LockedPropertiesViewDataKey), Is.False);
             Assert.That(view.ViewData.ContainsKey("Variant:Creating"), Is.False);
         });
+    }
+
+
+    [Test]
+    public async Task Publish_PostedCultureDifferentFromCookie_KeepsTheCultureQueryOnTheRedirect()
+    {
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns([new SiteCultureInfo("en-us", true, 0), new SiteCultureInfo("fr-ca", false, 1)]);
+        var controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(_registry),
+            variantScope: _scope, siteContext: site);
+        _harness.Configure(controller, ["Admin"]);
+        controller.Url = new Microsoft.AspNetCore.Mvc.Routing.UrlHelper(controller.ControllerContext);
+        controller.HttpContext.Request.ContentType = "application/x-www-form-urlencoded";
+        controller.HttpContext.Request.Form = new FormCollection(new Dictionary<string, StringValues>
+        {
+            [WebWayCMS.Admin.Variants.ContentVariantScopeFilter.CultureKey] = "en-us",
+        });
+        controller.HttpContext.Request.Headers.Cookie = $"{AdminCultureSelection.CookieName}=fr-ca";
+        _handler.SupportsPublishing.Returns(true);
+        _handler.PublishRoles.Returns((string[]?)null);
+        _handler.PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true));
+
+        var result = (LocalRedirectResult)await controller.Publish(
+            "ct", _nodeId, "/wadmin/ct/edit/00000000-0000-0000-0000-000000000001?segment=seg", default);
+
+        Assert.That(result.Url, Does.Contain("culture=en-us"));
     }
 
     [Test]

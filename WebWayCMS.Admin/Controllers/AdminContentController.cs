@@ -10,6 +10,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Editing;
@@ -40,6 +41,7 @@ public class AdminContentController : Controller
     private readonly IContentLifecycle? _lifecycle;
     private readonly IEditingAwarenessModel? _editing;
     private readonly IContentVariantScope? _variantScope;
+    private readonly ISiteContext? _siteContext;
 
     /// <param name="editing">Concurrent editing awareness of the edit form; none (unit tests) shows no presence.</param>
     /// <param name="lifecycle">
@@ -54,9 +56,11 @@ public class AdminContentController : Controller
         IWidgetInheritOptionsProvider? inheritOptions = null,
         IContentLifecycle? lifecycle = null,
         IEditingAwarenessModel? editing = null,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        ISiteContext? siteContext = null)
     {
         _variantScope = variantScope;
+        _siteContext = siteContext;
         _inheritOptions = inheritOptions;
         _lifecycle = lifecycle;
         _editing = editing;
@@ -226,9 +230,14 @@ public class AdminContentController : Controller
         if (locked.Count == 0)
             return;
 
-        // This form's own URL in the default language (a POST re-render posts to the same edit URL).
+        // This form's own URL in the default language (a POST re-render posts to the same edit URL). The culture
+        // query is the explicit switch (the link opens the default language; saving then keeps it if it differs
+        // from the selected-culture cookie).
         var defaultUrl = AdminVariantUrls.WithoutVariant(
             $"{Request.PathBase}{Request.Path}{Request.QueryString}", VariantStartingContentModel.QueryKey);
+        var defaultCulture = _siteContext?.Cultures.FirstOrDefault(c => c.IsDefault)?.Culture;
+        if (!string.IsNullOrEmpty(defaultCulture))
+            defaultUrl = AdminVariantUrls.WithCulture(defaultUrl, defaultCulture);
         ViewData[FormFieldsTagHelper.LockedPropertiesViewDataKey] = locked;
         ViewData[FormFieldsTagHelper.LockedHelpHtmlViewDataKey] =
             $"Shared by every language. <a href=\"{System.Text.Encodings.Web.HtmlEncoder.Default.Encode(defaultUrl)}\">Edit in the default language</a>";
@@ -369,12 +378,29 @@ public class AdminContentController : Controller
         return View(handler.UpsertViewPath, model);
     }
 
+    /// <summary>The flash when a delete removed only the selected language/segment version.</summary>
+    public const string TranslationDeletedMessage = "Deleted the selected version; the item's other languages and versions are kept.";
+
     [HttpPost("{contentType:admincontenttype}/delete/{id:guid}")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(string contentType, Guid id, string? returnUrl, CancellationToken ct)
     {
         if (Guard(contentType, out var handler) is { } denied) return denied;
-        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Delete, id, ct) is { } forbidden) return forbidden;
+
+        var variant = _variantScope?.Current ?? ContentVariant.Default;
+        if (variant != ContentVariant.Default)
+        {
+            if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.DeleteVariant, id, ct) is { } forbidden) return forbidden;
+
+            var deleted = await handler.DeleteVariantAsync(id, variant.Culture, variant.Segment, ct);
+            if (!deleted.Success)
+                TempData.FlashError(deleted.ErrorMessage ?? "The selected version could not be deleted.");
+            else
+                TempData.FlashSuccess(TranslationDeletedMessage);
+            return RedirectToLocalOrIndex(contentType, returnUrl);
+        }
+
+        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Delete, id, ct) is { } forbiddenDelete) return forbiddenDelete;
 
         var result = await handler.TryDeleteAsync(id, ct);
         if (!result.Success)
@@ -423,14 +449,17 @@ public class AdminContentController : Controller
     private IActionResult RedirectToLocalOrIndex(string contentType, string? returnUrl)
     {
         var variant = _variantScope?.Current ?? ContentVariant.Default;
+        var cultures = _siteContext?.Cultures ?? [];
         if (LocalReturnUrl(returnUrl) is { } local)
-            return LocalRedirect(AdminVariantUrls.WithVariant(local, variant));
+        {
+            var target = AdminVariantUrls.WithVariant(local, variant);
+            return LocalRedirect(AdminCultureUrls.WithCultureOverride(target, HttpContext, cultures));
+        }
 
         return RedirectToAction(nameof(Index), new
         {
             contentType,
-            culture = variant.Culture.Length > 0 ? variant.Culture : null,
-            segment = variant.Segment.Length > 0 ? variant.Segment : null,
+            culture = AdminCultureUrls.CultureOverride(HttpContext, cultures),
         });
     }
 
@@ -577,12 +606,9 @@ public class AdminContentController : Controller
         var local = LocalReturnUrl(returnUrl);
         if (local != null)
         {
-            vm.ReturnUrl = AdminVariantUrls.WithVariant(local, variant);
+            vm.ReturnUrl = AdminCultureUrls.WithCultureOverride(
+                AdminVariantUrls.WithVariant(local, variant), HttpContext, _siteContext?.Cultures ?? []);
             vm.BackUrl = vm.ReturnUrl;
-        }
-        else
-        {
-            vm.BackUrl = AdminVariantUrls.WithVariant(vm.BackUrl, variant);
         }
         return View("~/Views/AdminShared/VersionHistory.cshtml", vm);
     }
@@ -631,7 +657,7 @@ public class AdminContentController : Controller
         return RedirectToVersionHistory(contentType, nodeId, returnUrl);
     }
 
-    /// <summary>Back to the (variant-filtered) history of <paramref name="nodeId"/>, keeping the write variant.</summary>
+    /// <summary>Back to the (variant-filtered) history of <paramref name="nodeId"/>, keeping the segment and any culture override.</summary>
     private IActionResult RedirectToVersionHistory(string contentType, Guid nodeId, string? returnUrl)
     {
         var variant = _variantScope?.Current ?? ContentVariant.Default;
@@ -640,8 +666,8 @@ public class AdminContentController : Controller
             contentType,
             nodeId,
             returnUrl = LocalReturnUrl(returnUrl),
-            culture = variant.Culture.Length > 0 ? variant.Culture : null,
             segment = variant.Segment.Length > 0 ? variant.Segment : null,
+            culture = AdminCultureUrls.CultureOverride(HttpContext, _siteContext?.Cultures ?? []),
         });
     }
 

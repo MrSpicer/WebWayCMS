@@ -7,17 +7,17 @@
     ViewData["Title"] = $"Edit Zones: {Model.PageTitle}";
     var contentType = Model.ContentType;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
-    var culture = variant.Culture.Length > 0 ? variant.Culture : null;
+    var previewCulture = variant.Culture.Length > 0 ? variant.Culture : null;
     var segment = variant.Segment.Length > 0 ? variant.Segment : null;
     var editorUrl = Model.IsLayout
-        ? Url.Action("LayoutZones", "AdminContentZone", new { layoutNodeId = Model.PageNodeId, culture, segment })
-        : Url.Action("PageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId, culture, segment });
+        ? Url.Action("LayoutZones", "AdminContentZone", new { layoutNodeId = Model.PageNodeId, segment })
+        : Url.Action("PageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId, segment });
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
         Crumbs =
         [
-            new AdminCrumb(Model.ListLabel, Url.Action("Index", "AdminContent", new { contentType, culture, segment })!),
-            new AdminCrumb(Model.PageTitle, Url.Action("Edit", "AdminContent", new { contentType, id = Model.PageNodeId, culture, segment })!),
+            new AdminCrumb(Model.ListLabel, Url.Action("Index", "AdminContent", new { contentType })!),
+            new AdminCrumb(Model.PageTitle, Url.Action("Edit", "AdminContent", new { contentType, id = Model.PageNodeId, segment })!),
         ],
     };
 }
@@ -76,19 +76,19 @@
                             <button type="submit" class="button is-warning is-light">Unpublish</button>
                         </form>
                     }
-                    <a asp-controller="AdminPageHistory" asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-culture="@(variant.Culture.Length > 0 ? variant.Culture : null)" asp-route-segment="@(variant.Segment.Length > 0 ? variant.Segment : null)" class="button">
+                    <a asp-controller="AdminPageHistory" asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@(variant.Segment.Length > 0 ? variant.Segment : null)" class="button">
                         <span class="icon"><i class="fas fa-history" aria-hidden="true"></i></span>
                         <span>History</span>
                     </a>
                     @if (Model.LayoutNodeId is { } layoutNodeId)
                     {
-                        <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layoutNodeId" asp-route-culture="@culture" asp-route-segment="@segment" class="button">
+                        <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layoutNodeId" asp-route-segment="@segment" class="button">
                             <span class="icon"><i class="fas fa-columns" aria-hidden="true"></i></span>
                             <span>Edit layout</span>
                         </a>
                     }
-                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@contentType" asp-route-id="@Model.PageNodeId" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Edit @Model.KindLabel</a>
-                    <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="@contentType" asp-route-culture="@culture" asp-route-segment="@segment" class="button">Back to @Model.ListLabel</a>
+                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@contentType" asp-route-id="@Model.PageNodeId" asp-route-segment="@segment" class="button">Edit @Model.KindLabel</a>
+                    <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="@contentType" class="button">Back to @Model.ListLabel</a>
                 </div>
             </div>
         </div>
@@ -172,7 +172,7 @@
            request as a draft read, so drafts never leak site-wide. *@
         <iframe class="page-zones-preview mt-3"
                 title="Draft preview of @Model.PageTitle"
-                data-src="@Url.Action("Preview", "AdminContent", new { contentType, nodeId = Model.PageNodeId, culture = variant.Culture.Length > 0 ? variant.Culture : null, segment = variant.Segment.Length > 0 ? variant.Segment : null })"
+                data-src="@Url.Action("Preview", "AdminContent", new { contentType, nodeId = Model.PageNodeId, culture = previewCulture, segment = variant.Segment.Length > 0 ? variant.Segment : null })"
                 style="width: 100%; height: 80vh; border: 1px solid #dbdbdb; border-radius: 4px;"></iframe>
     </div>
 

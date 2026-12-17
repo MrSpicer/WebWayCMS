@@ -24,6 +24,12 @@ public interface IAdminCrudHandler
     bool IsContentType => true;
 
     /// <summary>
+    /// Whether this screen has no translations: registries, CMS routes and the single-zone editor. Such screens stay
+    /// in the default variant and show no language UI, whatever culture or segment the admin selected.
+    /// </summary>
+    bool IsCultureNeutral => false;
+
+    /// <summary>
     /// Roles allowed for write operations (Edit POST, Delete).
     /// null = Admin only. Provide ["Admin","Editor"] to also allow editors.
     /// </summary>

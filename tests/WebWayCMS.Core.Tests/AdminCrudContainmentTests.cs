@@ -5,6 +5,7 @@ using NUnit.Framework;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Models.Shared;
@@ -110,6 +111,28 @@ public class AdminCrudContainmentTests
             }));
         });
         _scope.Received(1).UseChangeNote("Position changed");
+    }
+
+    [Test]
+    public async Task ReorderRelated_InATranslation_IsRefusedWithoutSavingDrafts()
+    {
+        var scope = new ContentVariantScope();
+        var mapper = new MapperConfiguration(c => c.AddProfile(new FixtureFaqProfile())).CreateMapper();
+        var model = new FixtureFaqModel(_store, mapper,
+            new AdminCrudServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var a = Faq("A", 0);
+        var b = Faq("B", 1);
+        Children(a, b);
+
+        (bool Success, string? ErrorMessage) result;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+            result = await model.ReorderRelatedAsync(Topic, _topic, [b.Version.Node.Id, a.Version.Node.Id]);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result, Is.EqualTo((false, (string?)Models.Shared.AdminCrudModel<FixtureFaqDTO>.ReorderDefaultVariantMessage)));
+            await _store.DidNotReceive().SaveDraftAsync(Arg.Any<FixtureFaqDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>());
+        });
     }
 
     [Test]

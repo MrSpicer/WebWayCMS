@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.PageHistory;
 
@@ -19,11 +20,13 @@ public class AdminPageHistoryController : Controller
 
     private readonly IPageHistoryModel _model;
     private readonly IContentVariantScope? _variantScope;
+    private readonly ISiteContext? _siteContext;
 
-    public AdminPageHistoryController(IPageHistoryModel model, IContentVariantScope? variantScope = null)
+    public AdminPageHistoryController(IPageHistoryModel model, IContentVariantScope? variantScope = null, ISiteContext? siteContext = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _variantScope = variantScope;
+        _siteContext = siteContext;
     }
 
     [HttpGet("")]
@@ -88,26 +91,27 @@ public class AdminPageHistoryController : Controller
         return RedirectToVariant(nameof(Index), new { pageNodeId });
     }
 
-    /// <summary>Redirects keeping the request's write variant, so the history stays in the language it acted on.</summary>
+    /// <summary>Redirects keeping the history's segment, and the culture query when the posted culture differs from the cookie.</summary>
     private IActionResult RedirectToVariant(string action, object routeValues)
     {
-        var variant = _variantScope?.Current ?? ContentVariant.Default;
-        var values = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues);
-        if (variant.Culture.Length > 0)
-            values[WebWayCMS.Admin.Variants.ContentVariantScopeFilter.CultureKey] = variant.Culture;
-        if (variant.Segment.Length > 0)
-            values[WebWayCMS.Admin.Variants.ContentVariantScopeFilter.SegmentKey] = variant.Segment;
+        var values = VariantRouteValues(routeValues);
         return RedirectToAction(action, values);
     }
 
     private IActionResult RedirectToVariant(string action, string controller, object routeValues)
     {
+        var values = VariantRouteValues(routeValues);
+        return RedirectToAction(action, controller, values);
+    }
+
+    private Microsoft.AspNetCore.Routing.RouteValueDictionary VariantRouteValues(object routeValues)
+    {
         var variant = _variantScope?.Current ?? ContentVariant.Default;
         var values = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues);
-        if (variant.Culture.Length > 0)
-            values[WebWayCMS.Admin.Variants.ContentVariantScopeFilter.CultureKey] = variant.Culture;
         if (variant.Segment.Length > 0)
             values[WebWayCMS.Admin.Variants.ContentVariantScopeFilter.SegmentKey] = variant.Segment;
-        return RedirectToAction(action, controller, values);
+        if (WebWayCMS.Admin.Variants.AdminCultureUrls.CultureOverride(HttpContext, _siteContext?.Cultures ?? []) is { } culture)
+            values[WebWayCMS.Admin.Variants.ContentVariantScopeFilter.CultureKey] = culture;
+        return values;
     }
 }

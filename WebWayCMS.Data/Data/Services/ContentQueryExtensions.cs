@@ -25,6 +25,13 @@ public static class ContentQueryExtensions
         where T : class, IVersionedContent
         => q.WhereVersion(VariantVersionPredicate.Build(chain, ContentReadMode.Draft));
 
+    /// <summary>
+    /// Each node's published version in the best variant of <paramref name="chain"/> that has one (not deleted).
+    /// </summary>
+    public static IQueryable<T> PublishedIn<T>(this IQueryable<T> q, ContentVariantChain chain)
+        where T : class, IVersionedContent
+        => q.WhereVersion(VariantVersionPredicate.Build(chain, ContentReadMode.Published));
+
     private static IQueryable<T> WhereVersion<T>(this IQueryable<T> q, Expression<Func<ContentVersion, bool>> version)
         where T : class, IVersionedContent
     {

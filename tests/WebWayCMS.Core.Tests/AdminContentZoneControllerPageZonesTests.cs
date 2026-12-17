@@ -9,6 +9,7 @@ using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
 
 namespace WebWayCMS.Core.Tests;
@@ -78,6 +79,30 @@ public class AdminContentZoneControllerPageZonesTests
             Assert.That(vm.HasPendingZoneChanges, Is.True);
             Assert.That(vm.Slots, Is.SameAs(slots));
         });
+    }
+
+    [Test]
+    public async Task PageZones_IsPublishedOnlyInTheSelectedVariant()
+    {
+        var scope = new ContentVariantScope();
+        var controller = new AdminContentZoneController(_model, RegistrySubstitutes.Widgets(), _pageStore, _pageHistory,
+            _layoutStore, _sites, _siteContext, variantScope: scope);
+        new MvcHarness().Configure(controller, new[] { "Admin" });
+        var pageId = Guid.NewGuid();
+        var englishLive = Page(pageId, ContentVersionState.Published);
+        var frenchDraft = Page(pageId, ContentVersionState.Draft);
+        frenchDraft.Version.Culture = "fr";
+        _pageStore.GetCurrentDraftAsync(pageId, Arg.Any<CancellationToken>()).Returns(frenchDraft);
+        _pageStore.GetAllVersionsAsync(pageId, Arg.Any<CancellationToken>())
+            .Returns(new List<PageDTO> { frenchDraft, englishLive });
+        _pageHistory.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<Guid>());
+
+        PageZonesEditViewModel vm;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+            vm = (PageZonesEditViewModel)((ViewResult)await controller.PageZones(pageId, default)).Model!;
+
+        Assert.That(vm.IsPublished, Is.False);
     }
 
     [Test]

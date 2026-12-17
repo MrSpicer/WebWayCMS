@@ -1427,6 +1427,66 @@ public class CMSRouteTransformerTests
     }
 
     [Test]
+    public async Task TransformAsync_Preview_SegmentQuery_PinsTheSegmentVariant()
+    {
+        var nodeId = Guid.NewGuid();
+        StubPreviewPage(nodeId);
+        var context = PreviewContext($"/_preview/{nodeId}", "?segment=vip");
+
+        await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Items.ContainsKey(CmsRequestCulture.ItemKey), Is.False);
+            Assert.That(context.Items[ContentVariantScope.ItemKey], Is.EqualTo(new ContentVariant(string.Empty, "vip")));
+        });
+    }
+
+    [Test]
+    public async Task TransformAsync_Preview_CultureAndSegmentQuery_PinsBoth()
+    {
+        var nodeId = Guid.NewGuid();
+        StubPreviewPage(nodeId);
+        var context = PreviewContext($"/_preview/{nodeId}", "?culture=fr&segment=vip");
+
+        await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Items[CmsRequestCulture.ItemKey], Is.EqualTo("fr"));
+            Assert.That(context.Items[ContentVariantScope.ItemKey], Is.EqualTo(new ContentVariant("fr", "vip")));
+        });
+    }
+
+    [Test]
+    public async Task TransformAsync_Preview_DefaultCultureQuery_UsesTheDefaultVariant()
+    {
+        var nodeId = Guid.NewGuid();
+        StubPreviewPage(nodeId);
+        var context = PreviewContext($"/_preview/{nodeId}", "?culture=en-us&segment=vip");
+
+        await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Items.ContainsKey(CmsRequestCulture.ItemKey), Is.False);
+            Assert.That(context.Items[ContentVariantScope.ItemKey], Is.EqualTo(new ContentVariant(string.Empty, "vip")));
+        });
+    }
+
+    [Test]
+    public async Task TransformAsync_Preview_OverlongSegment_IsIgnored()
+    {
+        var nodeId = Guid.NewGuid();
+        StubPreviewPage(nodeId);
+        var context = PreviewContext($"/_preview/{nodeId}", "?segment=" + new string('x', 65));
+
+        await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
+
+        Assert.That(context.Items.ContainsKey(ContentVariantScope.ItemKey), Is.False);
+    }
+
+    [Test]
     public async Task TransformAsync_Preview_NoCultureQuery_IsIgnored()
     {
         var nodeId = Guid.NewGuid();

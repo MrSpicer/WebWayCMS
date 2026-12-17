@@ -27,7 +27,7 @@ public sealed class CmsLinkBuilder : ICmsLinkBuilder
     {
         var normalized = RoutePatternRules.Normalize(pattern);
         var tag = SiteCultures.Normalize(culture);
-        if (tag == null || IsDefaultCulture(tag))
+        if (tag == null || IsDefaultCulture(tag) || CmsReservedPaths.IsReserved(normalized))
             return normalized;
 
         return normalized == "/" ? "/" + tag : "/" + tag + normalized;

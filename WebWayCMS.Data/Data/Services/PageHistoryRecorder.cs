@@ -29,7 +29,7 @@ public sealed class PageHistoryRecorder : IPageHistoryRecorder
         if (page == null)
             return null;
 
-        return await RecordAsync(page, await _tree.GetDraftTreeItemsAsync(pageNodeId, ct), PageSetSnapshotKind.Draft, note, ct);
+        return await RecordAsync(page, await _tree.GetOwnDraftTreeItemsAsync(pageNodeId, ct), PageSetSnapshotKind.Draft, note, ct);
     }
 
     public async Task<PageSetSnapshot?> RecordPublishedAsync(Guid pageNodeId, string note, CancellationToken ct = default)
@@ -38,7 +38,7 @@ public sealed class PageHistoryRecorder : IPageHistoryRecorder
         if (page == null)
             return null;
 
-        return await RecordAsync(page, await _tree.GetLiveTreeItemsAsync(pageNodeId, ct), PageSetSnapshotKind.Published, note, ct);
+        return await RecordAsync(page, await _tree.GetOwnLiveTreeItemsAsync(pageNodeId, ct), PageSetSnapshotKind.Published, note, ct);
     }
 
     private async Task<PageSetSnapshot?> RecordAsync(

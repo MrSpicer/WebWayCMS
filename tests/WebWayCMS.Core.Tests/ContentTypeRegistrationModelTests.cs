@@ -86,6 +86,7 @@ public class ContentTypeRegistrationModelTests
             Assert.That(_model.UpsertViewPath, Is.EqualTo("~/Views/ContentTypeRegistration/ContentTypeRegistrationUpsert.cshtml"));
             Assert.That(_model.WriteRoles, Is.Null);
             Assert.That(handler.IsContentType, Is.True);
+            Assert.That(handler.IsCultureNeutral, Is.True);
             Assert.That(_model.CreateEmptyUpsertViewModel(), Is.TypeOf<ContentTypeRegistrationUpsertViewModel>());
         });
     }

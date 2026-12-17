@@ -55,6 +55,21 @@ public interface IContentStore<T> where T : class, IVersionedContent
     /// <summary>The current drafts with relation <paramref name="name"/> to any of <paramref name="targetNodeIds"/>, newest first.</summary>
     Task<List<T>> FindCurrentDraftsRelatedToAnyAsync(string name, IReadOnlyCollection<Guid> targetNodeIds, CancellationToken ct = default);
 
+    /// <summary>
+    /// Each item's current draft in the best variant of the ambient write variant's fallback chain (itself, its
+    /// culture without the segment, its enabled parent cultures, the default), newest first.
+    /// </summary>
+    Task<List<T>> GetAllCurrentDraftsInChainAsync(CancellationToken ct = default);
+
+    /// <summary>One page of <see cref="GetAllCurrentDraftsInChainAsync"/> (newest first), with the total.</summary>
+    Task<ContentPage<T>> GetCurrentDraftsInChainPageAsync(int skip, int take, CancellationToken ct = default);
+
+    /// <summary>The current drafts in the ambient write variant's fallback chain with relation <paramref name="name"/> to any of <paramref name="targetNodeIds"/>, newest first.</summary>
+    Task<List<T>> FindCurrentDraftsRelatedToAnyInChainAsync(string name, IReadOnlyCollection<Guid> targetNodeIds, CancellationToken ct = default);
+
+    /// <summary>One page of the chain's current drafts with no relation <paramref name="name"/> (e.g. root pages), newest first.</summary>
+    Task<ContentPage<T>> FindCurrentDraftsWithoutRelationInChainPageAsync(string name, int skip, int take, CancellationToken ct = default);
+
     /// <summary>Counts the current drafts' relation <paramref name="name"/> rows, grouped by target node.</summary>
     Task<Dictionary<Guid, int>> CountCurrentDraftsByRelationAsync(string name, CancellationToken ct = default);
 

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Primitives;
 
+using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.Variants;
@@ -11,10 +12,13 @@ namespace WebWayCMS.Admin.Variants;
 
 /// <summary>
 /// Turns the admin variant switcher's <c>?culture=…</c>/<c>?segment=…</c> (query or posted form) into the request's
-/// write variant, so the edit form, the page/layout zone editor and the history read and write that variant. A bare
-/// request (or the default values) keeps the default variant, so a default-only site is unchanged. It only acts on
-/// admin surfaces (<c>/wadmin</c> and the admin's <c>/api</c>): a public page reads its culture from the URL prefix
-/// alone, so <c>/about?culture=fr-ca</c> is the default page, as on a rendering-only host.
+/// write variant, so the edit form, the page/layout zone editor and the history read and write that variant. Precedence
+/// is posted/query culture, then the selected-culture cookie (set by <c>AdminCultureMiddleware</c>), then the site's
+/// default; a write variant pinned by the route transformer (the draft preview) is never overruled. A bare request keeps
+/// the selected culture, and a default-only site is unchanged. It only acts on admin surfaces (<c>/wadmin</c> and the
+/// admin's <c>/api</c>): a public page reads its culture from the URL prefix alone, so <c>/about?culture=fr-ca</c> is
+/// the default page, as on a rendering-only host. Screens whose handler is culture-neutral (registries, CMS routes, the
+/// single-zone editor) stay in the default variant.
 /// </summary>
 public sealed class ContentVariantScopeFilter : IAsyncActionFilter
 {
@@ -26,11 +30,19 @@ public sealed class ContentVariantScopeFilter : IAsyncActionFilter
 
     private readonly ISiteContext _site;
     private readonly IReadOnlyList<IAdminVariantAxis> _axes;
+    private readonly IContentVariantScope? _scope;
+    private readonly IAdminHandlerRegistry? _registry;
 
-    public ContentVariantScopeFilter(ISiteContext site, IEnumerable<IAdminVariantAxis>? axes = null)
+    public ContentVariantScopeFilter(
+        ISiteContext site,
+        IEnumerable<IAdminVariantAxis>? axes = null,
+        IContentVariantScope? scope = null,
+        IAdminHandlerRegistry? registry = null)
     {
         _site = site ?? throw new ArgumentNullException(nameof(site));
         _axes = axes?.ToList() ?? [];
+        _scope = scope;
+        _registry = registry;
     }
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
@@ -45,58 +57,56 @@ public sealed class ContentVariantScopeFilter : IAsyncActionFilter
             return;
         }
 
-        // A write variant something earlier pinned for the whole request is never overruled from the raw query here.
-        if (http.Items.ContainsKey(ContentVariantScope.ItemKey))
+        // A screen with no translations ignores the selection: its content is always the default variant.
+        if (AdminCultureNeutral.IsNeutralAction(context.ActionDescriptor, context.RouteData.Values, _registry))
+        {
+            http.Items.Remove(ContentVariantScope.ItemKey);
+            http.Items.Remove(ContentVariantScope.PinnedItemKey);
+            http.Items.Remove(CmsRequestCulture.ItemKey);
+            await next();
+            return;
+        }
+
+        // A write variant pinned for the whole request by the route transformer (the draft preview) is never overruled.
+        if (ContentVariantScope.IsPinned(http))
         {
             await next();
             return;
         }
 
-        var culture = await ReadAsync(http, CultureKey);
-        var segment = await ReadAsync(http, SegmentKey);
-        if (culture == null && segment == null)
-        {
-            await next();
-            return;
-        }
+        var rawCulture = await ReadAsync(http, CultureKey);
+        var rawSegment = await ReadAsync(http, SegmentKey);
 
-        var normalized = string.IsNullOrWhiteSpace(culture) ? string.Empty : SiteCultures.Normalize(culture);
-        if (normalized == null)
-        {
-            // An unparseable culture leaves the default variant: the form still loads, and nothing is written by accident.
-            await next();
-            return;
-        }
+        // Posted/query culture first, then the cookie selection (recorded by AdminCultureMiddleware), then the default.
+        var selectedCulture = rawCulture != null
+            ? AdminCultureSelection.ResolveEnabledCulture(rawCulture, _site.Cultures)
+            : null;
+        selectedCulture ??= AdminCultureSelection.SelectedCultureTag(http, _site.Cultures);
+        var variantCulture = AdminCultureSelection.VariantFor(selectedCulture, _site.Cultures).Culture;
 
-        // The default culture's own tag is the bare variant, and a tag the site has not enabled is refused: either
-        // would otherwise mint a version the site never reads.
-        normalized = SiteCultures.ResolveVariantCulture(normalized, _site.Cultures);
-        if (normalized == null)
-        {
-            await next();
-            return;
-        }
+        // An invalid or unlisted segment is ignored: the valid culture (or the default) is kept, the segment defaults.
+        var normalizedSegment = ContentSegments.Normalize(rawSegment);
+        if (normalizedSegment == null || !AdminVariantAxes.IsKnownSegment(normalizedSegment, _axes, _scope))
+            normalizedSegment = string.Empty;
 
-        var normalizedSegment = ContentSegments.Normalize(segment);
-        if (normalizedSegment == null || !AdminVariantAxes.IsKnownSegment(normalizedSegment, _axes))
-        {
-            await next();
-            return;
-        }
-
-        var variant = new ContentVariant(normalized, normalizedSegment);
+        var variant = new ContentVariant(variantCulture, normalizedSegment);
         if (variant == ContentVariant.Default)
         {
-            await next();
-            return;
+            http.Items.Remove(ContentVariantScope.ItemKey);
+            http.Items.Remove(CmsRequestCulture.ItemKey);
+        }
+        else
+        {
+            http.Items[ContentVariantScope.ItemKey] = variant;
+
+            // Draft reads follow the selected culture with its fallbacks (fr-ca → fr → default), like the culture's
+            // visitors: the zone editor shows an untranslated widget from the default language.
+            if (variant.Culture.Length > 0)
+                http.Items[CmsRequestCulture.ItemKey] = variant.Culture;
+            else
+                http.Items.Remove(CmsRequestCulture.ItemKey);
         }
 
-        http.Items[ContentVariantScope.ItemKey] = variant;
-
-        // Draft reads follow the selected culture with its fallbacks (fr-ca → fr → default), like the culture's
-        // visitors: the zone editor shows an untranslated widget from the default language.
-        if (variant.Culture.Length > 0 && !http.Items.ContainsKey(CmsRequestCulture.ItemKey))
-            http.Items[CmsRequestCulture.ItemKey] = variant.Culture;
         await next();
     }
 
