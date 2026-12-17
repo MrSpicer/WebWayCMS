@@ -211,4 +211,88 @@ public class FallbackListStoreTests
             });
         }
     }
+
+    [Test]
+    public async Task RelatedChainReads_DefaultVariant_UseThePlainCurrentDraftReads()
+    {
+        var (parent, _) = await SeedArticlesAsync();
+
+        await using var ctx = NewContext();
+        var store = Articles(ctx);
+
+        var related = await store.FindCurrentDraftsRelatedInChainAsync(ListRelation, parent);
+        var page = await store.FindCurrentDraftsRelatedInChainPageAsync(ListRelation, parent, 0, 10);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(related, Has.Count.EqualTo(2), "the translated and untranslated children's own drafts");
+            Assert.That(related.Select(r => r.Version.Culture), Is.All.EqualTo(""));
+            Assert.That((page.Total, page.Items.Count), Is.EqualTo((2, 2)));
+        });
+    }
+
+    [Test]
+    public async Task RelatedChainReads_NonDefaultVariant_FallBackPerItem()
+    {
+        var (parent, _) = await SeedArticlesAsync();
+
+        await using var ctx = NewContext();
+        using (_scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            var store = Articles(ctx);
+
+            var related = await store.FindCurrentDraftsRelatedInChainAsync(ListRelation, parent);
+            var page = await store.FindCurrentDraftsRelatedInChainPageAsync(ListRelation, parent, 0, 2);
+            var rest = await store.FindCurrentDraftsRelatedInChainPageAsync(ListRelation, parent, 2, 2);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(related, Has.Count.EqualTo(3), "translated, untranslated (through its fallback) and fr-only");
+                Assert.That(related.Select(r => r.Version.Culture), Is.EquivalentTo(new[] { "fr", "", "fr" }),
+                    "the untranslated child shows the default draft, marked by its own culture");
+                Assert.That((page.Total, page.Items.Count, rest.Items.Count), Is.EqualTo((3, 2, 1)));
+            });
+        }
+    }
+
+    [Test]
+    public async Task ChainCount_DefaultVariant_CountsThePlainCurrentDrafts()
+    {
+        var (parent, _) = await SeedArticlesAsync();
+
+        await using var ctx = NewContext();
+        var store = Articles(ctx);
+
+        var plain = await store.CountCurrentDraftsByRelationAsync(ListRelation, ct: default);
+        var chained = await store.CountCurrentDraftsByRelationInChainAsync(ListRelation, ct: default);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plain.GetValueOrDefault(parent), Is.EqualTo(2), "the translated and untranslated children");
+            Assert.That(chained.GetValueOrDefault(parent), Is.EqualTo(plain.GetValueOrDefault(parent)),
+                "the default variant keeps the plain count");
+        });
+    }
+
+    [Test]
+    public async Task ChainCount_NonDefaultVariant_MatchesWhatTheChainReadListsShow()
+    {
+        var (parent, other) = await SeedArticlesAsync();
+
+        await using var ctx = NewContext();
+        using (_scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            var store = Articles(ctx);
+
+            var counts = await store.CountCurrentDraftsByRelationInChainAsync(ListRelation, ct: default);
+
+            Assert.Multiple(() =>
+            {
+                // The translated (fr), the untranslated (through its fallback) and the fr-only child all show on
+                // the list's page, so the list's number must count all three — not 0 or 1.
+                Assert.That(counts.GetValueOrDefault(parent), Is.EqualTo(3));
+                Assert.That(counts.GetValueOrDefault(other), Is.EqualTo(1));
+            });
+        }
+    }
 }

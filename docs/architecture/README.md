@@ -185,6 +185,9 @@ Advisory presence and change notices on the admin edit screens (the generic edit
 ### [Area 22: Scheduled Publishing](22-scheduled-publishing.md)
 The admin host publishes a current draft when its publication date arrives and takes the live version down at its end date, through the content type's admin handler (the gate, page cascades and cache bumps included). A date counts only if it was in the future when it took effect, so display dates never fire. Setting a future date needs publish rights, and the schedule runs as the user who set it. List badges show pending schedules.
 
+### [Area 23: Content Variants](23-content-variants.md)
+One item can have a variant per language (culture) and segment, each with its own versions, drafts and publish state. Reads fall back along a culture chain that always ends in the default variant; routes are per culture behind a URL prefix; the admin, MCP and seed files all select the variant they write.
+
 ---
 
 ## Dependency Direction Guide
@@ -206,8 +209,9 @@ Reading order for newcomers:
 
 Dependencies only flow downward in this list. A layer only references layers beneath it.
 
-Areas 11–20 (Deployment Modes, MCP Server, Security, Host Extensibility, JSON Content Seeding,
-Media and Images, Content Relations, Caching, Sites, Content Lifecycle Gate) are cross-cutting rather than layered — read them when
+Areas 11–23 (Deployment Modes, MCP Server, Security, Host Extensibility, JSON Content Seeding,
+Media and Images, Content Relations, Caching, Sites, Content Lifecycle Gate,
+Concurrent Editing Awareness, Scheduled Publishing, Content Variants) are cross-cutting rather than layered — read them when
 you need them, in any order.
 
 ---

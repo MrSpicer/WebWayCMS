@@ -403,11 +403,33 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         => AdminSaveResult.FromWrite(
             await _model.CreateItemVariantAsync(nodeId, new ContentVariant(culture, segment), sourceVersionId, ct));
 
-    /// <summary>Deletes a zone item variant (never the default or a live one).</summary>
+    /// <summary>
+    /// Deletes a zone item variant (never the default or a live one). Deleting the item's last remaining variant
+    /// removes the item itself — its owned zones, its widget routes and its node — instead of leaving behind a node
+    /// with no version that the admin can no longer see; detecting it first means a failure changes nothing.
+    /// </summary>
     public async Task<AdminSaveResult> DeleteVariantAsync(
         Guid nodeId, string culture, string segment, CancellationToken ct = default)
     {
-        var result = await _model.DeleteItemVariantAsync(nodeId, new ContentVariant(culture, segment), ct);
+        var variant = new ContentVariant(culture, segment);
+        if (variant == ContentVariant.Default)
+            return new AdminSaveResult(false, ContentStore<ContentZoneItemDTO>.DefaultVariantDeleteMessage);
+
+        var versions = await _model.GetAllItemVersionsAsync(nodeId, ct);
+        var inVariant = versions
+            .Where(v => new ContentVariant(v.Version.Culture, v.Version.Segment) == variant)
+            .ToList();
+        if (inVariant.Count == 0)
+            return new AdminSaveResult(false, ContentStore<ContentZoneItemDTO>.VariantNotFoundMessage);
+        if (inVariant.Any(v => v.Version.State == ContentVersionState.Published))
+            return new AdminSaveResult(false, ContentStore<ContentZoneItemDTO>.LiveVariantDeleteMessage);
+
+        if (inVariant.Count == versions.Count)
+            return await _model.DeleteItemNodeAsync(nodeId, ct)
+                ? new AdminSaveResult(true, IAdminCrudHandler.LastVariantDeletedMessage)
+                : new AdminSaveResult(false, IContentZoneService.ItemNotFoundMessage);
+
+        var result = await _model.DeleteItemVariantAsync(nodeId, variant, ct);
         return result.Success
             ? new AdminSaveResult(true)
             : new AdminSaveResult(false, result.ErrorMessage ?? ContentStore<ContentZoneItemDTO>.VariantDeleteFailedMessage);

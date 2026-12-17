@@ -1,9 +1,18 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Partials
+@using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.Article
 @model ArticleListIndexViewModel
 
 @{
     ViewData["Title"] = "Article Lists";
     var newUrl = Url.Action("Create", "AdminContent", new { contentType = "articlelists" })!;
+    var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+}
+
+@{
+    var translations = await Context.RequestServices.GetRequiredService<IContentVariantLookup>()
+        .GetAsync(Model.ArticleLists.Select(l => l.NodeId).ToList());
 }
 
 <partial name="_AdminPageHeader" model='new AdminPageHeaderModel("Article Lists") { NewUrl = newUrl, NewLabel = "New Article List" }' />
@@ -32,22 +41,50 @@
                     <tbody>
                         @foreach (var list in Model.ArticleLists)
                         {
-                            <tr>
+                            // A fallback row shows another variant's draft: dimmed, tagged, offering Translate, no publish or delete.
+                            var fallback = RowVariantModel.From(
+                                new ContentVariant(list.SourceCulture, list.SourceSegment), variant);
+                            <tr class="@(fallback != null ? "admin-row-fallback" : null)">
                                 <td class="admin-list-main">
-                                    <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="articles" asp-route-list="@list.NodeId" class="admin-list-title">@list.Title</a>
+                                    @if (fallback != null)
+                                    {
+                                        <span class="admin-list-title">@list.Title</span>
+                                        <partial name="_RowVariantTag" model="fallback" />
+                                    }
+                                    else
+                                    {
+                                        <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="articles" asp-route-list="@list.NodeId" class="admin-list-title">@list.Title</a>
+                                        @if (translations.TryGetValue(list.NodeId, out var listVariants))
+                                        {
+                                            <partial name="_VariantTags" model="listVariants" />
+                                        }
+                                    }
                                 </td>
                                 <td class="is-hidden-mobile">@list.Slug</td>
                                 <td><a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="articles" asp-route-list="@list.NodeId" aria-label="@list.ArticleCount article(s) in @list.Title">@list.ArticleCount</a></td>
-                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(list.IsPublished, false, list.NodeId)" /></td>
+                                <td>
+                                    @if (fallback == null)
+                                    {
+                                        <partial name="_StatusBadge" model="new StatusBadgeModel(list.IsPublished, false, list.NodeId)" />
+                                    }
+                                </td>
                                 <td class="is-hidden-mobile">@list.ModificationDate.ToString("yyyy-MM-dd HH:mm")</td>
                                 <td>
                                     <div class="admin-row-actions">
-                                        <partial name="_RowPublishToggle" model='new RowPublishToggleModel("articlelists", list.NodeId, list.IsPublished)' />
-                                        <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="articles" asp-route-list="@list.NodeId" class="button is-small">
-                                            <span class="icon"><i class="fas fa-newspaper" aria-hidden="true"></i></span>
-                                            <span>Articles</span>
-                                        </a>
-                                        @{
+                                        @if (fallback != null)
+                                        {
+                                            <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="articlelists" asp-route-id="@list.NodeId" class="button is-small is-primary">
+                                                <span class="icon"><i class="fas fa-language" aria-hidden="true"></i></span>
+                                                <span>Translate</span>
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <partial name="_RowPublishToggle" model='new RowPublishToggleModel("articlelists", list.NodeId, list.IsPublished)' />
+                                            <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="articles" asp-route-list="@list.NodeId" class="button is-small">
+                                                <span class="icon"><i class="fas fa-newspaper" aria-hidden="true"></i></span>
+                                                <span>Articles</span>
+                                            </a>
                                             var rowMenu = new RowMenuModel("articlelists", list.NodeId.ToString(), list.Title)
                                             {
                                                 DeleteName = $"{list.Title} and its {list.ArticleCount} article(s)",
@@ -56,8 +93,8 @@
                                                     <span>Settings</span>
                                                 </a>,
                                             };
+                                            <partial name="_RowMenu" model="rowMenu" />
                                         }
-                                        <partial name="_RowMenu" model="rowMenu" />
                                     </div>
                                 </td>
                             </tr>

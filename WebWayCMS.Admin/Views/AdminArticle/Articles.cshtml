@@ -74,13 +74,23 @@
                     <tbody>
                         @foreach (var article in Model.Articles)
                         {
-                            <tr>
+                            // A fallback row shows another variant's draft: dimmed, tagged, offering Translate, no publish or delete.
+                            var fallback = RowVariantModel.From(
+                                new ContentVariant(article.SourceCulture, article.SourceSegment), variant);
+                            <tr class="@(fallback != null ? "admin-row-fallback" : null)">
                                 <td class="admin-list-main">
-                                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="articles" asp-route-id="@article.NodeId" asp-route-segment="@segment" class="admin-list-title">@article.Title</a>
-                                    @if (translations.TryGetValue(article.NodeId, out var articleVariants)
-                                        && TranslationsTagModel.From(articleVariants) is { } articleTag)
+                                    @if (fallback != null)
                                     {
-                                        <partial name="_TranslationsTag" model="articleTag" />
+                                        <span class="admin-list-title">@article.Title</span>
+                                        <partial name="_RowVariantTag" model="fallback" />
+                                    }
+                                    else
+                                    {
+                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="articles" asp-route-id="@article.NodeId" asp-route-segment="@segment" class="admin-list-title">@article.Title</a>
+                                        @if (translations.TryGetValue(article.NodeId, out var articleVariants))
+                                        {
+                                            <partial name="_VariantTags" model="articleVariants" />
+                                        }
                                     }
                                 </td>
                                 @if (!filtered)
@@ -88,16 +98,31 @@
                                     <td><a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="articles" asp-route-list="@article.ArticleListId">@article.ArticleListTitle</a></td>
                                 }
                                 <td class="is-hidden-mobile">@article.Slug</td>
-                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(article.IsPublished, false, article.NodeId)" /></td>
+                                <td>
+                                    @if (fallback == null)
+                                    {
+                                        <partial name="_StatusBadge" model="new StatusBadgeModel(article.IsPublished, false, article.NodeId)" />
+                                    }
+                                </td>
                                 <td class="is-hidden-mobile">@article.ModificationDate.ToString("yyyy-MM-dd HH:mm")</td>
                                 <td>
                                     <div class="admin-row-actions">
-                                        <partial name="_RowPublishToggle" model='new RowPublishToggleModel("articles", article.NodeId, article.IsPublished) { ReturnUrl = returnUrl }' />
-                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="articles" asp-route-id="@article.NodeId" asp-route-segment="@segment" class="button is-small">
-                                            <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
-                                            <span>Edit</span>
-                                        </a>
-                                        <partial name="_RowMenu" model='new RowMenuModel("articles", article.NodeId.ToString(), article.Title) { Segment = segment }' />
+                                        @if (fallback != null)
+                                        {
+                                            <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="articles" asp-route-id="@article.NodeId" asp-route-segment="@segment" class="button is-small is-primary">
+                                                <span class="icon"><i class="fas fa-language" aria-hidden="true"></i></span>
+                                                <span>Translate</span>
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <partial name="_RowPublishToggle" model='new RowPublishToggleModel("articles", article.NodeId, article.IsPublished) { ReturnUrl = returnUrl }' />
+                                            <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="articles" asp-route-id="@article.NodeId" asp-route-segment="@segment" class="button is-small">
+                                                <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
+                                                <span>Edit</span>
+                                            </a>
+                                            <partial name="_RowMenu" model='new RowMenuModel("articles", article.NodeId.ToString(), article.Title) { Segment = segment }' />
+                                        }
                                     </div>
                                 </td>
                             </tr>

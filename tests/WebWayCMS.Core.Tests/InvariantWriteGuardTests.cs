@@ -9,6 +9,7 @@ using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -257,11 +258,20 @@ public class InvariantWriteGuardTests
     [Test]
     public async Task DeleteVariantAsync_ReportsTheStoresDistinctMessage()
     {
+        // A default-variant version remains, so each delete is an ordinary variant delete; de's version is live.
+        var defaultDto = DefaultDto();
+        var frDto = DefaultDto();
+        frDto.Version.Culture = "fr";
+        frDto.Version.State = ContentVersionState.Draft;
+        var deDto = DefaultDto();
+        deDto.Version.Culture = "de";
+        deDto.Version.State = ContentVersionState.Published;
+        _store.GetAllVersionsAsync(_nodeId, Arg.Any<CancellationToken>()).Returns([defaultDto, frDto, deDto]);
         _store.DeleteVariantAsync(_nodeId, Fr, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
         _store.DeleteVariantAsync(_nodeId, new ContentVariant("de", string.Empty), Arg.Any<CancellationToken>())
-            .Returns(new ContentWriteResult(false, ContentStore<ContentBlockDTO>.LiveVariantDeleteMessage));
+            .Returns(new ContentWriteResult(false, ContentStore<FixtureInvariantDTO>.LiveVariantDeleteMessage));
         _store.DeleteVariantAsync(_nodeId, new ContentVariant("es", string.Empty), Arg.Any<CancellationToken>())
-            .Returns(new ContentWriteResult(false, ContentStore<ContentBlockDTO>.VariantNotFoundMessage));
+            .Returns(new ContentWriteResult(false, ContentStore<FixtureInvariantDTO>.VariantNotFoundMessage));
         var model = Model();
 
         var deleted = await model.DeleteVariantAsync(_nodeId, "fr", string.Empty);
@@ -275,6 +285,84 @@ public class InvariantWriteGuardTests
             Assert.That(live.ErrorMessage, Does.Contain("live variant must be unpublished first"));
             Assert.That(missing.Success, Is.False);
             Assert.That(missing.ErrorMessage, Is.EqualTo(ContentStore<ContentBlockDTO>.VariantNotFoundMessage));
+        });
+    }
+
+    [Test]
+    public async Task DeleteVariantAsync_LastRemainingVariant_RunsTheNodeDeleteInstead()
+    {
+        // The item's only versions are fr drafts: deleting the fr variant deletes the item, through the normal
+        // node delete (so the relation engine's checks and cascade apply), not the variant-only store delete.
+        var frDto = DefaultDto();
+        frDto.Version.Culture = "fr";
+        frDto.Version.State = ContentVersionState.Draft;
+        _store.GetAllVersionsAsync(_nodeId, Arg.Any<CancellationToken>()).Returns([frDto]);
+        _store.DeleteAsync(_nodeId, false, Arg.Any<CancellationToken>()).Returns(true);
+        var model = Model();
+
+        var deleted = await model.DeleteVariantAsync(_nodeId, "fr", string.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted.Success, Is.True);
+            Assert.That(deleted.ErrorMessage, Does.Contain("no version in any other language"));
+            Assert.That(() => _store.Received(1).DeleteAsync(_nodeId, false, Arg.Any<CancellationToken>()), Throws.Nothing);
+            Assert.That(() => _store.DidNotReceive().DeleteVariantAsync(Arg.Any<Guid>(), Arg.Any<ContentVariant>(), Arg.Any<CancellationToken>()), Throws.Nothing);
+        });
+    }
+
+    [Test]
+    public async Task DeleteVariantAsync_RefusedNodeDelete_LeavesTheItemIntact()
+    {
+        var frDto = DefaultDto();
+        frDto.Version.Culture = "fr";
+        frDto.Version.State = ContentVersionState.Draft;
+        _store.GetAllVersionsAsync(_nodeId, Arg.Any<CancellationToken>()).Returns([frDto]);
+        var deletes = Substitute.For<IContentDeleteService>();
+        deletes.DeleteAsync(Arg.Any<Guid>(), Arg.Any<Func<Guid, CancellationToken, Task<bool>>>(), Arg.Any<CancellationToken>())
+            .Returns((false, "It is still referenced.", 0));
+        var model = new FixtureInvariantModel(_store, _mapper, new AdminCrudServices(
+            Substitute.For<IChangeSetScope>(),
+            TestSupport.AcceptingBinder(),
+            deletes,
+            variantScope: _scope,
+            invariants: new InvariantFieldMap([typeof(FixtureInvariantDTO)])));
+
+        var deleted = await model.DeleteVariantAsync(_nodeId, "fr", string.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted.Success, Is.False);
+            Assert.That(deleted.ErrorMessage, Is.EqualTo("It is still referenced."));
+            Assert.That(() => _store.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()), Throws.Nothing);
+            Assert.That(() => _store.DidNotReceive().DeleteVariantAsync(Arg.Any<Guid>(), Arg.Any<ContentVariant>(), Arg.Any<CancellationToken>()), Throws.Nothing,
+                "a refused node delete leaves even the last variant in place");
+        });
+    }
+
+    [Test]
+    public async Task DeleteVariantAsync_LiveOrMissingOrDefaultVariant_IsRefused()
+    {
+        var frDto = DefaultDto();
+        frDto.Version.Culture = "fr";
+        frDto.Version.State = ContentVersionState.Published;
+        _store.GetAllVersionsAsync(_nodeId, Arg.Any<CancellationToken>()).Returns([frDto]);
+        var model = Model();
+
+        var live = await model.DeleteVariantAsync(_nodeId, "fr", string.Empty);
+        var missing = await model.DeleteVariantAsync(_nodeId, "de", string.Empty);
+        var defaultVariant = await model.DeleteVariantAsync(_nodeId, string.Empty, string.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(live.Success, Is.False);
+            Assert.That(live.ErrorMessage, Is.EqualTo(ContentStore<FixtureInvariantDTO>.LiveVariantDeleteMessage),
+                "a live variant is never deleted, not even to remove the whole item");
+            Assert.That(missing.Success, Is.False);
+            Assert.That(missing.ErrorMessage, Is.EqualTo(ContentStore<FixtureInvariantDTO>.VariantNotFoundMessage));
+            Assert.That(defaultVariant.Success, Is.False);
+            Assert.That(defaultVariant.ErrorMessage, Is.EqualTo(ContentStore<FixtureInvariantDTO>.DefaultVariantDeleteMessage));
+            Assert.That(() => _store.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()), Throws.Nothing);
         });
     }
 

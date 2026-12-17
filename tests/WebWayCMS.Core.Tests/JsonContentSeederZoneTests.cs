@@ -767,4 +767,25 @@ public class JsonContentSeederZoneTests
 
         await sites.DidNotReceive().SetDefaultPageLayoutAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
+    [Test]
+    public async Task Seed_TranslatedZoneItem_FirstBootWithPublish_SavesAndAppliesTheLaterItems()
+    {
+        // The default item is already seeded; the translation has no ledger row yet (first boot). With publish on,
+        // the pending-publish fast path used to dereference the null record and abort the whole run.
+        _ledger[ItemSeedId] = new ContentSeedRecordDTO { SeedId = ItemSeedId, NodeId = ItemNodeId, ContentHash = "item" };
+        var translated =
+            " {\"id\":\"" + ItemSeedId2 + "\",\"contentType\":\"contentzoneitems\",\"culture\":\"fr\"," +
+            "\"variantOf\":\"@seed:" + ItemSeedId + "\",\"publish\":true," +
+            "\"zone\":" + PageZone() + ",\"fields\":{\"componentName\":\"FaqCount\",\"isActive\":true}}";
+        var after = ZoneItem(id: ItemSeedId3);
+
+        await Seeder(Document(translated, after)).SeedAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_saved, Has.Count.EqualTo(2),
+                "the translated item saved, and the item after it still applied (no crash ended the run)");
+            Assert.That(_upserts.Any(r => r.SeedId == ItemSeedId2), Is.True, "the translation recorded");
+        });
+    }
 }

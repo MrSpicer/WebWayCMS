@@ -127,6 +127,7 @@ public class AdminContentController : Controller
         var vm = await handler.GetUpsertViewModelAsync(null, Request.Query, ct) ?? handler.CreateEmptyUpsertViewModel();
         // A parent's "New {child}" link names the parent by its relation property (e.g. ?ArticleListId=…).
         RelationPreselect.Apply(vm, Request.Query);
+        SetCreatingInVariantNotice(handler);
         if (AdminModal.IsModalRequest(Request))
             ViewData[AdminModal.ViewDataKey] = true;
         return View(handler.UpsertViewPath, vm);
@@ -163,25 +164,64 @@ public class AdminContentController : Controller
     }
 
     /// <summary>
-    /// The form of a translation that does not exist yet: the default language's version the <c>?from=</c> query
-    /// names (preselected: the latest published, else the current draft), or a blank slate, with the picker in
-    /// ViewData. Null when the default language has no current draft either.
+    /// On a create form in a non-default variant (a translation or a segment), the notice that the item is created
+    /// in that variant only, with a link to the same form in the default language. Culture-neutral screens
+    /// (registries, CMS routes, zones) never create into a variant, so they show no notice.
+    /// </summary>
+    private void SetCreatingInVariantNotice(IAdminCrudHandler handler)
+    {
+        if (AdminModal.IsModalRequest(Request) || handler.IsCultureNeutral)
+            return;
+
+        var variant = _variantScope?.Current ?? ContentVariant.Default;
+        if (variant == ContentVariant.Default)
+            return;
+
+        var cultures = _siteContext?.Cultures ?? [];
+        var defaultTag = cultures.FirstOrDefault(c => c.IsDefault)?.Culture;
+        if (defaultTag == null)
+            return;
+
+        ViewData["Variant:CreatingNew"] = true;
+        ViewData["Variant:CreatingNewCulture"] = variant.Culture;
+        if (variant.Culture.Length > 0 && defaultTag.Length > 0)
+        {
+            ViewData["Variant:CreatingNewDefaultCulture"] = defaultTag;
+            ViewData["Variant:CreatingNewDefaultUrl"] = AdminVariantUrls.WithCulture(
+                $"{Request.PathBase}{Request.Path}{Request.QueryString}", defaultTag);
+        }
+    }
+
+    /// <summary>
+    /// The form of a translation that does not exist yet: the version the <c>?from=</c> query names (preselected: the
+    /// latest published, else the current draft), or a blank slate, with the picker in ViewData. The starting content
+    /// is the draft the row showed — the first variant of the write variant's fallback chain that has one
+    /// (<c>fr-ca</c> → <c>fr</c> → default), so an item that exists only in an intermediate language opens with its
+    /// text instead of a 404. Null when no variant of the chain has a current draft.
     /// </summary>
     private async Task<object?> StartingContentAsync(
         IAdminCrudHandler handler, IContentVariantScope scope, Guid id, CancellationToken ct)
     {
-        object? current;
+        object? current = null;
         VersionHistoryViewModel? history = null;
-        using (scope.Use(ContentVariant.Default))
+        var source = ContentVariant.Default;
+        foreach (var fallback in ContentVariantFallback.After(scope.Current, _siteContext?.Cultures ?? []))
         {
-            current = await handler.GetUpsertViewModelAsync(id, Request.Query, ct);
-            if (current != null && handler.SupportsVersionHistory)
-                history = await handler.GetVersionHistoryViewModelAsync(id, ct);
+            using (scope.Use(fallback))
+            {
+                current = await handler.GetUpsertViewModelAsync(id, Request.Query, ct);
+                if (current == null)
+                    continue;
+                source = fallback;
+                if (handler.SupportsVersionHistory)
+                    history = await handler.GetVersionHistoryViewModelAsync(id, ct);
+                break;
+            }
         }
         if (current == null)
             return null;
 
-        history?.RestrictToVariant(ContentVariant.Default);
+        history?.RestrictToVariant(source);
         var versions = history?.Versions.Where(v => !v.IsDeleted).OrderByDescending(v => v.Version).ToList() ?? [];
         var latest = versions.FirstOrDefault(v => v.IsLatest);
         var preferred = versions.FirstOrDefault(v => v.IsPublished) ?? latest;
@@ -199,8 +239,8 @@ public class AdminContentController : Controller
         }
         else if (Guid.TryParse(selected, out var versionId) && versionId != latest?.Id)
         {
-            // An older version's values, saved against the default's current draft (the restore form's model).
-            using (scope.Use(ContentVariant.Default))
+            // An older version's values, saved against the source variant's current draft (the restore form's model).
+            using (scope.Use(source))
                 vm = await handler.GetRestoreVersionViewModelAsync(versionId, ct) ?? current;
         }
 
@@ -271,7 +311,8 @@ public class AdminContentController : Controller
                 CanWrite = RoleAccess.Allows(child.WriteRoles, User),
                 Culture = _variantScope?.Current.Culture ?? string.Empty,
                 Segment = _variantScope?.Current.Segment ?? string.Empty,
-                Children = await child.GetRelatedChildrenAsync(declaration.Name, parentNodeId, ct),
+                // The chain read, so a child not translated into the selected variant shows its fallback, marked.
+                Children = await child.GetRelatedChildrenInChainAsync(declaration.Name, parentNodeId, ct),
             });
         }
         return panels;
@@ -396,7 +437,10 @@ public class AdminContentController : Controller
             if (!deleted.Success)
                 TempData.FlashError(deleted.ErrorMessage ?? "The selected version could not be deleted.");
             else
-                TempData.FlashSuccess(TranslationDeletedMessage);
+                // A variant delete that removed the whole item (its last one) says so.
+                TempData.FlashSuccess(string.IsNullOrEmpty(deleted.ErrorMessage)
+                    ? TranslationDeletedMessage
+                    : deleted.ErrorMessage);
             return RedirectToLocalOrIndex(contentType, returnUrl);
         }
 

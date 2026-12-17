@@ -11,7 +11,26 @@
         ?? Url.Action("Index", "AdminContent", new { contentType = Model.ContentType });
 }
 
+@* The per-item language status strip (edit only; the create form has no item yet). *@
+@if (Model.NodeId is { } formNodeId && formNodeId != Guid.Empty)
+{
+    @await Component.InvokeAsync("VariantStatusStrip", new { contentType = Model.ContentType, nodeId = formNodeId })
+}
+
 @await Component.InvokeAsync("VariantSwitcher")
+
+@if (ViewData["Variant:CreatingNew"] is true)
+{
+    var createCulture = ViewData["Variant:CreatingNewCulture"] as string ?? string.Empty;
+    var defaultCulture = ViewData["Variant:CreatingNewDefaultCulture"] as string ?? string.Empty;
+    <div class="notification is-info is-light py-2">
+        <p>A new item is created in @(createCulture.Length > 0 ? WebWayCMS.Data.Services.Variants.AdminCultureSelection.DisplayName(createCulture) : "the selected segment") only.</p>
+        @if (ViewData["Variant:CreatingNewDefaultUrl"] is string defaultUrl && defaultCulture.Length > 0)
+        {
+            <p class="mb-0">Switch to the default language to create it there: <a href="@defaultUrl">create in @WebWayCMS.Data.Services.Variants.AdminCultureSelection.DisplayName(defaultCulture)</a></p>
+        }
+    </div>
+}
 
 @if (ViewData["Variant:Creating"] is true)
 {

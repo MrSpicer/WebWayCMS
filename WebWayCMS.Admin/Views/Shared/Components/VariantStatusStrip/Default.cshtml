@@ -1,0 +1,19 @@
+@using WebWayCMS.Admin.Partials
+@model VariantStatusStripModel
+
+@* The per-item language status strip: one button per enabled culture with its state for this item. Each posts
+   the selected-culture change (AdminCulture) and returns to this item in that language. *@
+<div class="variant-status-strip mb-3">
+    @foreach (var item in Model.Items)
+    {
+        <form asp-controller="AdminCulture" asp-action="Change" method="post" class="is-inline-block mr-1" data-testid="variant-status-item">
+            <input type="hidden" name="culture" value="@item.Culture" />
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <button type="submit" class="button is-small is-light@(item.IsCurrent ? " is-primary" : "")"
+                    title="Switch to @item.Label" aria-current="@(item.IsCurrent ? "true" : null)">
+                <span>@item.Label:</span>
+                <span class="@(item.State == "Not translated" ? "has-text-grey" : "")">@item.State</span>
+            </button>
+        </form>
+    }
+</div>

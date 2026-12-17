@@ -9,6 +9,18 @@
 
 .admin-list-table td { vertical-align: middle; }
 
+// A fallback row shows another variant's draft (the item is not translated into the selected language):
+// dimmed, read-only feel, its only action Translate.
+.admin-list-table,
+.admin-relation-children {
+  tr.admin-row-fallback {
+    td,
+    .admin-list-title { color: $v-text-muted; }
+
+    a.admin-list-title:hover { color: $v-text; }
+  }
+}
+
 .admin-list-title {
   color: $v-text;
   font-weight: 600;

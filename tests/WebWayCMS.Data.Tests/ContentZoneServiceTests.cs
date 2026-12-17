@@ -2303,6 +2303,48 @@ public class ContentZoneServiceTests
     }
 
     [Test]
+    public async Task RestoreItemVersionAsync_RestoresWithinTheRestoredVersionsOwnVariant()
+    {
+        var zoneNodeId = Guid.NewGuid();
+        var itemNodeId = Guid.NewGuid();
+        await SeedItemsAsync(Item(zoneNodeId, itemNodeId, 1, ordinal: 1, component: "En"));
+        var frOld = InCulture(Item(zoneNodeId, itemNodeId, 3, ordinal: 1, component: "FrOld",
+            state: ContentVersionState.Archived, currentDraft: false), "fr", existingNode: true);
+        await SeedItemsAsync(frOld);
+        await SeedItemsAsync(InCulture(Item(zoneNodeId, itemNodeId, 5, ordinal: 1, component: "FrNow"), "fr", existingNode: true));
+
+        // The fr-ca editor restores an older fr version: the check compares against, and the write edits, the
+        // fr draft it showed — no fr-ca version is silently started, whatever the editor's selected culture was.
+        var scope = new ContentVariantScope();
+        var service = NewService(CulturesContext(), variantScope: scope);
+        (bool Success, string? ErrorMessage) restored;
+        (bool Success, string? ErrorMessage) stale;
+        using (scope.Use(FrCa))
+        {
+            restored = await service.RestoreItemVersionAsync(frOld.VersionId, null, expectedVersionNumber: 5);
+            stale = await service.RestoreItemVersionAsync(frOld.VersionId, null, expectedVersionNumber: 4);
+        }
+
+        await using var check = CulturesContext();
+        var versions = await check.Set<ContentZoneItemDTO>().AsNoTracking().Include(i => i.Version)
+            .Where(i => i.Version.NodeId == itemNodeId).ToListAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(restored, Is.EqualTo((true, (string?)null)));
+            Assert.That(stale.Success, Is.False, "stale is the fr draft's own number (5), not the write scope's fallback");
+            Assert.That(versions.Where(v => v.Version.Culture == "fr").Select(v => v.ComponentName),
+                Is.EquivalentTo(new[] { "FrNow", "FrOld", "FrOld" }),
+                "a new fr draft carries the restored content; the shown fr draft is kept in history");
+            Assert.That(versions.Single(v => v.Version.Culture == "fr" && v.Version.IsCurrentDraft).ComponentName,
+                Is.EqualTo("FrOld"), "the restored content is the fr variant's current draft");
+            Assert.That(versions.Any(v => v.Version.Culture == "fr-ca"), Is.False,
+                "the restore does not silently start a translation of the item");
+            Assert.That(versions.Single(v => v.Version.Culture == "").ComponentName, Is.EqualTo("En"),
+                "the default draft is untouched");
+        });
+    }
+
+    [Test]
     public async Task RestoreItemVersionAsync_StaleExpectedVersion_ReturnsStaleMessage()
     {
         var zone = await SeedPageZoneAsync(Guid.NewGuid());

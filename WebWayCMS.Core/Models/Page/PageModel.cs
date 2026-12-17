@@ -131,7 +131,10 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         // changes; drafts equal to it (left by a discard or a revert) do not.
         var pendingPages = await _pageHistory.GetPagesWithUnpublishedChangesAsync(
             pages.Select(p => p.Version.Node.Id), ct) ?? [];
-        return new PageIndexViewModel { Pages = BuildTree(pages, activeRoutes, publishedNodeIds, pendingPages) };
+        return new PageIndexViewModel
+        {
+            Pages = BuildTree(pages, activeRoutes, publishedNodeIds, pendingPages, string.Empty, []),
+        };
     }
 
     /// <summary>
@@ -165,13 +168,24 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
             ? await _store.FindCurrentDraftsWithoutRelationPageAsync(ParentRelation, skip, take, ct)
             : await _store.FindCurrentDraftsWithoutRelationInChainPageAsync(ParentRelation, skip, take, ct);
         var pages = await WithSubtreesAsync(roots.Items, ct);
-        var activeRoutes = OrderRoutesForRead(await _routeService.GetAllRoutesAsync(ct));
+        var allRoutes = await _routeService.GetAllRoutesAsync(ct);
+        var activeRoutes = OrderRoutesForRead(allRoutes);
         var publishedNodeIds = await _store.GetPublishedNodeIdsAsync(ct) ?? [];
         var pendingPages = await _pageHistory.GetPagesWithUnpublishedChangesAsync(
             pages.Select(p => p.Version.Node.Id), ct) ?? [];
+        // The selected culture's own route rows, so a published row's View link opens that language's URL
+        // (its translated slug) instead of the default language's page.
+        var viewCulture = _variantScope.Current.Culture;
+        var cultureRoutes = viewCulture.Length == 0
+            ? []
+            : allRoutes
+                .Where(r => r.OwningContentType == "Page" && r.OwningContentNodeId.HasValue
+                            && string.Equals(r.Culture, viewCulture, StringComparison.OrdinalIgnoreCase))
+                .GroupBy(r => r.OwningContentNodeId!.Value)
+                .ToDictionary(g => g.Key, g => g.First().Pattern);
         return new PageIndexViewModel
         {
-            Pages = BuildTree(pages, activeRoutes, publishedNodeIds, pendingPages),
+            Pages = BuildTree(pages, activeRoutes, publishedNodeIds, pendingPages, viewCulture, cultureRoutes),
             Paging = ListPaging.Of(roots),
         };
     }
@@ -1105,9 +1119,17 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         }
 
         var excluded = excludeSubtreeOf is { } root ? SubtreeOf(root, children) : [];
+        var variant = _variantScope.Current;
         return ordered
             .Where(p => !excluded.Contains(p.Version.Node.Id))
-            .Select(p => (object)new { id = p.Version.Node.Id, title = p.Version.Title, path = paths[p.Version.Node.Id] })
+            // A page with no version in the selected variant shows its fallback, marked "Not translated".
+            .Select(p => (object)new
+            {
+                id = p.Version.Node.Id,
+                title = p.Version.Title + VariantRowLabels.FallbackSuffix(
+                    new ContentVariant(p.Version.Culture, p.Version.Segment), variant),
+                path = paths[p.Version.Node.Id],
+            })
             .ToList();
     }
 
@@ -1175,7 +1197,9 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
     }
 
     [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
-    private static List<PageTreeNode> BuildTree(List<PageDTO> pages, List<CMSRouteDTO> activeRoutes, HashSet<Guid> publishedNodeIds, HashSet<Guid> pendingPages)
+    private static List<PageTreeNode> BuildTree(
+        List<PageDTO> pages, List<CMSRouteDTO> activeRoutes, HashSet<Guid> publishedNodeIds, HashSet<Guid> pendingPages,
+        string viewCulture, Dictionary<Guid, string> cultureRoutes)
     {
         var routeMap = activeRoutes
             .Where(r => r.OwningContentType == "Page" && r.OwningContentNodeId.HasValue)
@@ -1209,7 +1233,9 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
                         IsPublished = IsNodePublished(page.Version.Node.Id, publishedNodeIds),
                         HasPendingChanges = HasPendingChanges(page.Version.Node.Id, publishedNodeIds, pendingPages),
                         IsHidden = page.Version.Node.IsHidden,
-                        ModificationDate = page.Version.CreatedUtc
+                        ModificationDate = page.Version.CreatedUtc,
+                        SourceCulture = page.Version.Culture,
+                        SourceSegment = page.Version.Segment
                     };
                     nodeMap["/"] = rootNode;
                     roots.Insert(0, rootNode);
@@ -1222,6 +1248,8 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
                     rootNode.HasPendingChanges = HasPendingChanges(page.Version.Node.Id, publishedNodeIds, pendingPages);
                     rootNode.IsHidden = page.Version.Node.IsHidden;
                     rootNode.ModificationDate = page.Version.CreatedUtc;
+                    rootNode.SourceCulture = page.Version.Culture;
+                    rootNode.SourceSegment = page.Version.Segment;
                 }
                 continue;
             }
@@ -1244,7 +1272,9 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
                         IsPublished = isLeaf && IsNodePublished(page.Version.Node.Id, publishedNodeIds),
                         HasPendingChanges = isLeaf && HasPendingChanges(page.Version.Node.Id, publishedNodeIds, pendingPages),
                         IsHidden = isLeaf && page.Version.Node.IsHidden,
-                        ModificationDate = isLeaf ? page.Version.CreatedUtc : null
+                        ModificationDate = isLeaf ? page.Version.CreatedUtc : null,
+                        SourceCulture = isLeaf ? page.Version.Culture : string.Empty,
+                        SourceSegment = isLeaf ? page.Version.Segment : string.Empty
                     };
                     nodeMap[currentPath] = node;
 
@@ -1269,6 +1299,8 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
                     node.HasPendingChanges = HasPendingChanges(page.Version.Node.Id, publishedNodeIds, pendingPages);
                     node.IsHidden = page.Version.Node.IsHidden;
                     node.ModificationDate = page.Version.CreatedUtc;
+                    node.SourceCulture = page.Version.Culture;
+                    node.SourceSegment = page.Version.Segment;
                 }
             }
         }
@@ -1276,8 +1308,21 @@ public sealed class PageModel : AdminCrudModel<PageDTO>, IPageModel, IRoutableCo
         var descendants = CountDescendants(pages);
         foreach (var node in nodeMap.Values)
         {
-            if (node.PageNodeId is { } id)
-                node.DescendantCount = descendants.GetValueOrDefault(id);
+            if (node.PageNodeId is not { } id)
+                continue;
+            node.DescendantCount = descendants.GetValueOrDefault(id);
+            // The View link: the page's public URL in the selected culture. A published row in that culture has
+            // its own route rows (its translated slug); a page live only through the fallback keeps the default
+            // pattern under the culture's prefix — the URL its visitors get.
+            if (node.IsPublished)
+            {
+                var pattern = cultureRoutes.GetValueOrDefault(id, node.Path);
+                node.ViewUrl = viewCulture.Length == 0
+                    ? pattern
+                    : string.Equals(pattern, "/", StringComparison.Ordinal)
+                        ? "/" + viewCulture
+                        : "/" + viewCulture + pattern;
+            }
         }
 
         return roots;

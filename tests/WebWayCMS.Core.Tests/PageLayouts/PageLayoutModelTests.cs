@@ -323,6 +323,12 @@ public class PageLayoutModelTests
         var nodeId = Guid.NewGuid();
         var fr = new ContentVariant("fr", string.Empty);
         var variants = new ContentVariantScope();
+        // The layout has a default-variant version too, so the fr delete is an ordinary variant delete.
+        var layout = Layout("L", nodeId: nodeId);
+        var frLayout = Layout("L fr", nodeId: nodeId);
+        frLayout.Version.Culture = "fr";
+        frLayout.Version.State = ContentVersionState.Draft;
+        _store.GetAllVersionsAsync(nodeId, Arg.Any<CancellationToken>()).Returns([layout, frLayout]);
         _store.DeleteVariantAsync(nodeId, fr, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
         ContentVariant? seen = null;
         _zones.UnpublishRootZoneVariantAsync(nodeId, Arg.Any<CancellationToken>())

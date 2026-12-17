@@ -135,6 +135,14 @@ public interface IAdminCrudHandler
         => Task.FromResult<IReadOnlyList<RelatedChild>>([]);
 
     /// <summary>
+    /// <see cref="GetRelatedChildrenAsync"/> along the ambient write variant's fallback chain, for the admin children
+    /// panel: a child with no version in the selected variant shows its fallback's draft, marked by the variant that
+    /// draft belongs to. MCP keeps the plain <see cref="GetRelatedChildrenAsync"/> (only the requested variant's items).
+    /// </summary>
+    Task<IReadOnlyList<RelatedChild>> GetRelatedChildrenInChainAsync(string relationName, Guid parentNodeId, CancellationToken ct = default)
+        => GetRelatedChildrenAsync(relationName, parentNodeId, ct);
+
+    /// <summary>
     /// Puts the children of <paramref name="parentNodeId"/> through the ordered containment
     /// <paramref name="relationName"/> in the order of <paramref name="orderedNodeIds"/> (every child, once);
     /// only the children that moved get a new version.
@@ -172,6 +180,12 @@ public interface IAdminCrudHandler
     /// <summary>Deletes every version of one variant (never the default, never a live one).</summary>
     Task<AdminSaveResult> DeleteVariantAsync(Guid nodeId, string culture, string segment, CancellationToken ct = default)
         => Task.FromResult(new AdminSaveResult(false, "Deleting variants is not supported for this content type."));
+
+    /// <summary>
+    /// The flash when a variant delete removed the whole item: the deleted variant was its last one, so nothing in
+    /// any other language or segment remains.
+    /// </summary>
+    const string LastVariantDeletedMessage = "The item had no version in any other language or segment, so the item itself was deleted.";
 
     /// <summary>
     /// The upsert view model properties of <paramref name="viewModelType"/> the default variant owns while the current

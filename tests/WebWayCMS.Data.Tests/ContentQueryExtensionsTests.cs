@@ -5,6 +5,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -28,6 +29,16 @@ public class ContentQueryExtensionsTests
         public ContentReadSnapshot? Snapshot { get; }
     }
 
+    /// <summary>A snapshot read of one culture: its chain (culture → default) and its captured entry.</summary>
+    private sealed class CultureSnapshotReadContext(string culture) : IContentReadContext
+    {
+        public ContentReadMode Mode => ContentReadMode.Snapshot;
+        public string Culture => culture;
+        public string Segment => string.Empty;
+        public ContentVariantChain Variants { get; } = new([new ContentVariant(culture, string.Empty)]);
+        public ContentReadSnapshot? Snapshot { get; init; }
+    }
+
     /// <summary>A node with an archived v0 and a published, current v1.</summary>
     private async Task<(Guid NodeId, Guid Archived, Guid Published)> SeedNodeAsync()
     {
@@ -40,7 +51,8 @@ public class ContentQueryExtensionsTests
         return (node.Id, archived.VersionId, published.VersionId);
     }
 
-    private static ContentBlockDTO Block(ContentNode node, int number, ContentVersionState state, bool currentDraft)
+    private static ContentBlockDTO Block(
+        ContentNode node, int number, ContentVersionState state, bool currentDraft, string culture = "")
     {
         var id = Guid.NewGuid();
         return new ContentBlockDTO
@@ -54,7 +66,8 @@ public class ContentQueryExtensionsTests
                 Node = node,
                 VersionNumber = number,
                 State = state,
-                IsCurrentDraft = currentDraft
+                IsCurrentDraft = currentDraft,
+                Culture = culture
             }
         };
     }
@@ -114,5 +127,59 @@ public class ContentQueryExtensionsTests
         IContentReadContext readContext = new TestReadContext(ContentReadMode.Published);
 
         Assert.That(readContext.Snapshot, Is.Null);
+    }
+
+    [Test]
+    public async Task AtReadContext_TranslatedSnapshot_UngovernedNodesFallBackAlongTheChain()
+    {
+        // A page-set history entry of a translated page: the page's own fr version is captured; the page layout
+        // exists only in the default language (published), and a widget has only an unpublished fr draft.
+        var page = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = "contentblocks" };
+        var layout = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = "contentblocks" };
+        var draftOnly = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = "contentblocks" };
+        var frPage = Block(page, 1, ContentVersionState.Published, true, culture: "fr");
+        var defaultLayout = Block(layout, 0, ContentVersionState.Published, true);
+        var frDraft = Block(draftOnly, 0, ContentVersionState.Draft, true, culture: "fr");
+        await using (var ctx = NewContext())
+        {
+            ctx.Set<ContentBlockDTO>().AddRange(frPage, defaultLayout, frDraft);
+            await ctx.SaveChangesAsync();
+        }
+
+        var read = await ReadAsync(new CultureSnapshotReadContext("fr")
+        {
+            Snapshot = new ContentReadSnapshot([page.Id], [frPage.VersionId]),
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(read, Is.EquivalentTo(new[] { frPage.VersionId, defaultLayout.VersionId }),
+                "the captured fr version, and the untranslated layout through its fallback's published version");
+            Assert.That(read, Does.Not.Contain(frDraft.VersionId), "a draft is never what a snapshot serves");
+        });
+    }
+
+    [Test]
+    public async Task AtReadContext_TranslatedSnapshot_DraftInAnotherCultureDoesNotLeak()
+    {
+        // The layout's default version is a pending draft, its published one is what the snapshot must serve.
+        var page = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = "contentblocks" };
+        var layout = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = "contentblocks" };
+        var frPage = Block(page, 1, ContentVersionState.Published, true, culture: "fr");
+        var layoutDraft = Block(layout, 2, ContentVersionState.Draft, false);
+        var layoutPublished = Block(layout, 1, ContentVersionState.Published, false);
+        await using (var ctx = NewContext())
+        {
+            ctx.Set<ContentBlockDTO>().AddRange(frPage, layoutDraft, layoutPublished);
+            await ctx.SaveChangesAsync();
+        }
+
+        var read = await ReadAsync(new CultureSnapshotReadContext("fr")
+        {
+            Snapshot = new ContentReadSnapshot([page.Id], [frPage.VersionId]),
+        });
+
+        Assert.That(read, Is.EquivalentTo(new[] { frPage.VersionId, layoutPublished.VersionId }),
+            "non-governed content reads as published, never as a pending draft");
     }
 }

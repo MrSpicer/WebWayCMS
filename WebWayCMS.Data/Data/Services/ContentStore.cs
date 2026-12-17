@@ -309,6 +309,34 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
                 skip, take, ct);
     }
 
+    public async Task<List<T>> FindCurrentDraftsRelatedInChainAsync(string name, Guid targetNodeId, CancellationToken ct = default)
+    {
+        var chain = CurrentDraftChain();
+        if (chain.IsSingleEntry)
+            return await FindCurrentDraftsRelatedAsync(name, targetNodeId, ct);
+
+        return await OverlayInvariantsAsync(await _set.AsNoTracking()
+               .CurrentDraftsIn(chain)
+               .Where(DraftRelatesTo(name, targetNodeId))
+               .OrderBy(DraftOrdinalOf(name, targetNodeId))
+               .ThenByDescending(e => e.Version.CreatedUtc)
+               .ToListAsync(ct), ContentReadMode.Draft, null, ct);
+    }
+
+    public Task<ContentPage<T>> FindCurrentDraftsRelatedInChainPageAsync(
+        string name, Guid targetNodeId, int skip, int take, CancellationToken ct = default)
+    {
+        var chain = CurrentDraftChain();
+        return chain.IsSingleEntry
+            ? FindCurrentDraftsRelatedPageAsync(name, targetNodeId, skip, take, ct)
+            : PageAsync(
+                _set.AsNoTracking().CurrentDraftsIn(chain).Where(DraftRelatesTo(name, targetNodeId)),
+                q => q.OrderBy(DraftOrdinalOf(name, targetNodeId))
+                      .ThenByDescending(e => e.Version.CreatedUtc)
+                      .ThenBy(e => e.Version.NodeId),
+                skip, take, ct);
+    }
+
     private ContentVariantChain CurrentDraftChain()
         => ContentVariantFallback.ChainFor(Variant, _context.SiteCultures);
 
@@ -339,6 +367,55 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         // node keeps its own), the rule of HasVariantRelation; counted in memory, one row set per node.
         var invariant = IsInvariantRelation(name);
         var own = await CurrentDrafts()
+            .Select(e => new
+            {
+                e.Version.NodeId,
+                Rows = e.Version.Relations.Where(r => r.Name == name)
+                    .Select(r => new { r.TargetNodeId, r.Kind }).ToList()
+            })
+            .ToListAsync(ct);
+        var nodeIds = own.Select(o => o.NodeId).ToList();
+        var defaults = await _set.AsNoTracking()
+            .CurrentDrafts(ContentVariant.Default)
+            .Where(e => nodeIds.Contains(e.Version.NodeId))
+            .Select(e => new
+            {
+                e.Version.NodeId,
+                Rows = e.Version.Relations.Where(r => r.Name == name)
+                    .Select(r => new { r.TargetNodeId, r.Kind }).ToList()
+            })
+            .ToDictionaryAsync(d => d.NodeId, d => d.Rows, ct);
+
+        return own
+            .SelectMany(o => defaults.TryGetValue(o.NodeId, out var owned)
+                ? o.Rows.Where(r => !invariant && r.Kind != RelationKind.Containment)
+                        .Concat(owned.Where(r => invariant || r.Kind == RelationKind.Containment))
+                : o.Rows)
+            .GroupBy(r => r.TargetNodeId)
+            .ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    public async Task<Dictionary<Guid, int>> CountCurrentDraftsByRelationInChainAsync(
+        string name, CancellationToken ct = default)
+    {
+        var chain = CurrentDraftChain();
+        if (chain.IsSingleEntry)
+            return await CountCurrentDraftsByRelationAsync(name, ct);
+
+        // One draft per node (the best variant of the chain that has one), so the count matches what the
+        // chain-read list shows — the same variant-relation rule per row set as the plain count.
+        if (!UsesVariantRelationRule(name))
+            return await _set.AsNoTracking()
+                .CurrentDraftsIn(chain)
+                .SelectMany(e => e.Version.Relations)
+                .Where(r => r.Name == name)
+                .GroupBy(r => r.TargetNodeId)
+                .Select(g => new { g.Key, Count = g.Count() })
+                .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+
+        var invariant = IsInvariantRelation(name);
+        var own = await _set.AsNoTracking()
+            .CurrentDraftsIn(chain)
             .Select(e => new
             {
                 e.Version.NodeId,

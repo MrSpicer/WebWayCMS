@@ -509,11 +509,15 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
 
         // This exact content was saved into this zone on an earlier boot and only its publish failed: queue the
         // publish alone. Saving it again would mint another identical version on every boot until it publishes.
+        // A first boot has no ledger row yet (a translated item is only recorded once it saves), so there is
+        // nothing pending: the save below runs. Without the record check the stored (default) item plus a
+        // publish flag would dereference a null record and abort the whole run.
         if (stored != null
+            && record != null
             && stored.ContentZoneNodeId == zone.ZoneNodeId
             && item.Publish
             && zone.PageNodeId is { } pendingPage
-            && string.Equals(record!.ContentHash, PublishPendingHash(hash), StringComparison.Ordinal))
+            && string.Equals(record.ContentHash, PublishPendingHash(hash), StringComparison.Ordinal))
         {
             QueueZonePublish(run, pendingPage, new QueuedZoneItem(item, source, stored.Version.Node.Id, hash, variant));
             return ApplyOutcome.Applied;

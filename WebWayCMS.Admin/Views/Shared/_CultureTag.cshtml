@@ -1,0 +1,12 @@
+@using WebWayCMS.Data.Services.Variants
+@model WebWayCMS.Admin.Partials.CultureTagModel
+
+@* The tag naming the culture a screen works in: rendered in the shared page header and on the Dashboard's rows.
+   Nothing for the site's default culture (or a one-culture site), so a default view is unchanged. *@
+@if (Model.Culture.Length > 0)
+{
+    <span class="tag is-info is-light ml-2" lang="@Model.Culture" title="Working in @AdminCultureSelection.DisplayName(Model.Culture)">
+        <span class="icon is-small"><i class="fas fa-globe" aria-hidden="true"></i></span>
+        <span>@AdminCultureSelection.DisplayName(Model.Culture)</span>
+    </span>
+}

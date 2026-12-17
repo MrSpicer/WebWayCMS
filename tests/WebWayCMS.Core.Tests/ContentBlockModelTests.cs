@@ -29,7 +29,7 @@ public class ContentBlockModelTests
         _model = new ContentBlockModel(_store, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
     }
 
-    private static ContentBlockDTO Dto(Guid? nodeId = null, int version = 0, string title = "T")
+    private static ContentBlockDTO Dto(Guid? nodeId = null, int version = 0, string title = "T", string culture = "")
     {
         var nid = nodeId ?? Guid.NewGuid();
         return new ContentBlockDTO
@@ -38,11 +38,13 @@ public class ContentBlockModelTests
             Content = "c",
             Version = new ContentVersion
             {
+                NodeId = nid,
                 Node = new ContentNode { Id = nid, CreatedUtc = DateTime.UtcNow },
                 Title = title,
                 Slug = "s",
                 VersionNumber = version,
-                State = ContentVersionState.Draft
+                State = ContentVersionState.Draft,
+                Culture = culture
             }
         };
     }
@@ -220,6 +222,34 @@ public class ContentBlockModelTests
     }
 
     [Test]
+    public async Task RestoreVersionAsync_StaleCheckComparesWithinTheRestoredVersionsVariant()
+    {
+        var scope = new ContentVariantScope();
+        var model = new ContentBlockModel(_store, _mapper,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var nodeId = Guid.NewGuid();
+        var frHistorical = Dto(nodeId: nodeId, version: 1, culture: "fr");
+        var frCurrent = Dto(nodeId: nodeId, version: 2, culture: "fr");
+        var defaultCurrent = Dto(nodeId: nodeId, version: 7);
+        _store.GetVersionAsync(frHistorical.VersionId, Arg.Any<CancellationToken>()).Returns(frHistorical);
+        _store.GetCurrentDraftAsync(nodeId, Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current.Culture == "fr" ? frCurrent : defaultCurrent);
+        _store.RestoreAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+
+        // The ambient scope is the default language, whose draft moved far past; the check must compare the FR
+        // draft (the restored version's own variant): 2 is fresh, 3 is stale.
+        var valid = await model.RestoreVersionAsync(frHistorical.VersionId, 2);
+        var stale = await model.RestoreVersionAsync(frHistorical.VersionId, 3);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(valid.Success, Is.True, "the default draft's newer number must not refuse an fr restore");
+            Assert.That(stale.Success, Is.False);
+            Assert.That(stale.ErrorMessage, Is.EqualTo(ContentStore<ContentBlockDTO>.StaleVersionMessage));
+        });
+    }
+
+    [Test]
     public async Task BaseHandlerDefaults_SecondaryApiListIsEmpty()
     {
         Assert.That(await _model.GetSecondaryApiListAsync("anything"), Is.Empty);
@@ -258,13 +288,37 @@ public class ContentBlockModelTests
     }
 
     [Test]
+    public async Task GetApiList_InATranslation_MarksTheFallbackDrafts()
+    {
+        var scope = new ContentVariantScope();
+        var model = new ContentBlockModel(_store, _mapper,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var untranslated = Dto(title: "English");
+        var viaFrench = Dto(title: "Via fr", culture: "fr");
+        _store.GetAllCurrentDraftsInChainAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<ContentBlockDTO> { untranslated, viaFrench });
+
+        List<string> titles;
+        using (scope.Use(new ContentVariant("fr-ca", string.Empty)))
+        {
+            titles = (await model.GetApiListAsync())
+                .Select(i => (string)i.GetType().GetProperty("title")!.GetValue(i)!)
+                .ToList();
+        }
+
+        Assert.That(titles, Is.EqualTo(new[] { "English — Not translated", "Via fr — Showing fr" }),
+            "a picker entry names the variant its shown draft came from");
+    }
+
+    [Test]
     public async Task GetApiList_InATranslation_UsesTheFallbackChainReads()
     {
         var scope = new ContentVariantScope();
         var model = new ContentBlockModel(_store, _mapper,
             new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
         var defaultBlock = Dto(title: "Default");
-        var frBlock = Dto(title: "Français");
+        // The chain read's result is the fr draft itself, so the picker's title carries no fallback suffix.
+        var frBlock = Dto(title: "Français", culture: "fr");
         _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ContentBlockDTO> { defaultBlock });
         _store.GetAllCurrentDraftsInChainAsync(Arg.Any<CancellationToken>()).Returns(new List<ContentBlockDTO> { frBlock });
 

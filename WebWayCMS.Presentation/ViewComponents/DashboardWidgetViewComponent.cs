@@ -19,13 +19,21 @@ namespace WebWayCMS.ViewComponents;
 /// </remarks>
 public abstract class DashboardWidgetViewComponent : WidgetViewComponent
 {
-    public async Task<IViewComponentResult> InvokeAsync()
+    /// <summary>
+    /// The widget item's configuration, as the zone passes it (the item's <c>ComponentPropertiesJson</c> bound
+    /// to its <c>ConfigurationType</c>, or an empty object for a widget that declares none). Only a widget with
+    /// a configuration type reads it.
+    /// </summary>
+    public async Task<IViewComponentResult> InvokeAsync(object? config = null)
     {
-        var mode = RenderModeFor(null);
+        // A widget that declares no configuration type is handed an empty anonymous object, not a
+        // WidgetConfiguration: pass null to the mode machinery in that case, exactly as before.
+        var widgetConfig = config as WidgetConfiguration;
+        var mode = RenderModeFor(widgetConfig);
 
         // The zone editor shows a description card; it never loads the figures.
         if (mode == WidgetRenderMode.Edit)
-            return ModeView((WidgetConfiguration?)null, (object?)null);
+            return ModeView(widgetConfig, (object?)null);
 
         if (mode != WidgetRenderMode.Admin || !HttpContext.User.IsInRole(UserProfileRules.AdminRole))
             return Content(string.Empty);
@@ -34,9 +42,9 @@ public abstract class DashboardWidgetViewComponent : WidgetViewComponent
         if (dashboard == null)
             return Content(string.Empty);
 
-        return ModeView((WidgetConfiguration?)null, await LoadAsync(dashboard, HttpContext.RequestAborted));
+        return ModeView(widgetConfig, await LoadAsync(dashboard, config, HttpContext.RequestAborted));
     }
 
-    /// <summary>Loads this widget's view model.</summary>
-    protected abstract Task<object> LoadAsync(IDashboardModel dashboard, CancellationToken ct);
+    /// <summary>Loads this widget's view model; <paramref name="config"/> is the widget item's configuration.</summary>
+    protected abstract Task<object> LoadAsync(IDashboardModel dashboard, object? config, CancellationToken ct);
 }

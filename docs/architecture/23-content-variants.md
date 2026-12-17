@@ -30,7 +30,10 @@ seed item — never a version the site cannot read.
 
 **Read fallback** is one ordered chain (`ContentVariantChain`): requested culture → enabled parents (`fr-ca` → `fr`) →
 default, always ending default, so a missing translation never 404s. `IContentReadContext.Variants` carries it; a
-single-entry chain keeps the old exact SQL.
+single-entry chain keeps the old exact SQL. A **page-history snapshot** read pins the nodes its entry governs to the
+captured version ids and reads every other node as *published in the request's chain* — so a translated entry's
+preview renders its untranslated layout, widgets and related content exactly as the live `/{culture}` URL does,
+instead of dropping everything that has no version in that culture.
 
 ## 4. Writes
 
@@ -156,9 +159,32 @@ publish/unpublish, discard, restore/delete version) and `_DeleteConfirmModal` ca
 filtered to the selected variant, and its "latest"/title are recomputed per variant
 (`VersionHistoryViewModel.RestrictToVariant`: version numbers count up separately per language). The Pages/Articles
 lists and the children panel show a "translations" tag, built from **one batched** `IContentVariantLookup` read per
-list (not a version-history read per row). The edit form of a not-yet-translated item offers a **Start from** picker
-(`?from=`: a default-language version, preselected the latest published, else the current draft, or `blank`, which
-empties the text fields, `VariantStartingContent`). In a translation the fields the default owns
+list (not a version-history read per row). **Every translatable list** (Pages, Articles, Article Lists, Content
+Blocks, Images, Page Layouts, the children panel) reads its rows along the fallback chain: a row whose shown draft is
+the item's fallback is dimmed (`admin-row-fallback`), tagged "Not translated" (or "Showing fr", `_RowVariantTag`/
+`RowVariantModel`), and offers **Translate** (the edit form with its Start-from picker) instead of a publish toggle,
+status badge or delete — the row models carry the shown draft's variant (`PageTreeNode.SourceCulture`/`SourceSegment`,
+`ArticleItemViewModel`, `RelatedChild`). Picker entries name it in their title ("About — Not translated",
+`VariantRowLabels.FallbackSuffix`); the children panel reads through
+`IAdminCrudHandler.GetRelatedChildrenInChainAsync` (MCP's `list_children` keeps the plain
+`GetRelatedChildrenAsync`). The Pages list's View link opens the page in the **selected culture's** URL
+(`PageTreeNode.ViewUrl`: that culture's route row — its translated slug — with the culture prefix, the default
+pattern under the prefix for a page live only through the fallback; the bare pattern in the default culture). A
+list's per-parent child counts follow the chain read too (`CountCurrentDraftsByRelationInChainAsync`), so an
+article list's number matches what its chain-read page shows. Restores (admin history and the zone editor)
+run in the **restored version's own variant**: the stale check compares against, and the write edits, that
+language's draft — matching `ContentStore.RestoreAsync` — whatever the caller's selected culture was. A **language status strip** (`VariantStatusStrip` view component, from
+`GetVariantsAsync`) replaces the switcher's culture row on the edit form, the version history and the zone editor:
+one button per enabled culture with its state for the item ("English: Live · Français: Draft · Español: Not
+translated"), posting the selected-culture change and staying on the item. The shared page header
+(`_AdminPageHeader`) tags the culture being worked in (`_CultureTag`), the translations tag lists cultures only,
+and `_SegmentsTag` names an item's segments by its axis labels. A create form in a non-default variant shows the
+notice that the item is created in that language only, with a link to the same form in the default language. The edit
+form of a not-yet-translated item offers a **Start from** picker
+(`?from=`: a version of **the language the row showed** — the first variant of the write variant's fallback chain
+that has a draft, `fr-ca` → `fr` → default — preselected the latest published, else the current draft, or `blank`,
+which empties the text fields, `VariantStartingContent`; an item that exists only in an intermediate language still
+opens with its text). In a translation the fields the default owns
 (`IAdminCrudHandler.GetDefaultOwnedFieldsAsync`: `[Invariant]` members and containments) render **locked**
 (`<form-fields>` `LockedPropertiesViewDataKey`: the control inside an `inert` wrapper, so its value still posts, plus
 an "Edit in the default language" link that drops both culture and segment). **Lists and pickers fall back along the
@@ -167,8 +193,11 @@ current value survives a save), the Pages admin list roots are the fallback chai
 include translated children of untranslated parents, and Page Navigation uses the translated title on a translated
 public page. Reordering a parent's children is default-variant-only (the UI hides the controls and the model refuses
 it), since containment order is invariant. Deleting in a non-default variant deletes only that translation/segment
-(matching MCP), with the confirm dialog saying so. Version history of an untranslated widget falls back to its
-parent/default culture's versions instead of 404ing.
+(matching MCP), with the confirm dialog saying so — unless it was the item's **last** remaining variant: then the
+normal node delete takes its place (the relation engine's containment/reference checks and cascade apply, and a
+refusal leaves everything intact), so no node is left behind with no version the admin can no longer see; the flash
+says the item itself was deleted (`IAdminCrudHandler.LastVariantDeletedMessage`). Version history of an untranslated
+widget falls back to its parent/default culture's versions instead of 404ing.
 
 **The zone editor in a translation shows what its visitors see**: each item from the first variant of the visitor
 chain that has a draft (`fr-ca` → `fr` → default, `ContentVariantFallback`; `PageZoneTree.CurrentDraftItems` via
@@ -195,7 +224,8 @@ was selected and show no language UI (`AdminCultureNeutral`).
 Content/child/version/page-history tools take optional `culture`/`segment` (the write/read variant, validated against
 the site's enabled cultures); `update_content`/`update_child` start a missing translation from the default's current
 draft (inside the save, so a refused update creates nothing), and `delete_content`/`delete_child` with a non-default
-culture delete **only that translation** (never the whole item and its child pages). `create_variant` starts a variant
+culture delete **only that translation** — unless it was the item's last remaining variant, when the normal node
+delete runs instead (see [§11](#11-admin-variant-switcher)). `create_variant` starts a variant
 (optionally from a default version) and `delete_variant` removes one; `get_content_state` reports each variant's state
 (`ContentVariantSummary`). The variant tools delegate to
 `IAdminCrudHandler.CreateVariantAsync`/`DeleteVariantAsync`/`GetVariantsAsync` (implemented by `AdminCrudModel`).
@@ -207,8 +237,15 @@ unpublishes that variant's live zone items (`IContentZoneService.UnpublishRootZo
 default variant, whose items an unpublished root hides), since the root falls back to the default one; a republish
 puts them back.
 
-The Dashboard counts (`ContentOverviewService`) count the default variant only; a recent change reports "live" in its
-own variant.
+The Dashboard covers the selected culture: `IContentOverviewService.GetVariantCountsByTypeAsync` counts the items
+with a version there (live/pending in their own state) plus **"n not translated"** (the default variant's items with
+none there; the cards' `ContentTypeCounts.NotTranslated` — shown even when nothing of the type is translated), and
+`GetRecentlyChangedInVariantAsync` lists that language's edits only. The Recent Changes widget's
+`IncludeEveryLanguage` checkbox (`DashboardRecentChangesConfiguration`, default **off**) widens the list to every
+language's changes; `RecentContentItem` carries the draft's culture/segment, the row shows the tag, and a change in
+another language than the selected one carries that language's `?culture=` in its Edit link (the same query-culture
+machinery a preview link uses) with the segment appended. The default variant keeps the whole-item counts
+(`GetCountsByTypeAsync`).
 
 ## 14. Seeding
 

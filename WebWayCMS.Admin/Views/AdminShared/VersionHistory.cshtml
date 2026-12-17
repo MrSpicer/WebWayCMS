@@ -19,6 +19,7 @@
 
 <div class="container is-fluid admin-page-body">
 
+        @await Component.InvokeAsync("VariantStatusStrip", new { contentType = Model.ContentType, nodeId = Model.NodeId })
         @await Component.InvokeAsync("VariantSwitcher")
 
         <div class="table-container">

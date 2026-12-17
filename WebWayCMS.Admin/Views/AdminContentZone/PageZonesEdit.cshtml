@@ -29,6 +29,7 @@
     @* Toolbar: draft status plus the page's (or layout's) publish actions. Zone edits below are drafts until Publish. *@
     <div class="level box py-2 mb-3 page-zones-toolbar">
         <div class="level-left">
+            @await Component.InvokeAsync("VariantStatusStrip", new { contentType = Model.ContentType, nodeId = Model.PageNodeId })
             @await Component.InvokeAsync("VariantSwitcher")
             <div class="level-item">
                 @if (!Model.IsPublished)

@@ -160,11 +160,39 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
         => AdminSaveResult.FromWrite(
             await Store.CreateVariantAsync(nodeId, new ContentVariant(culture, segment), sourceVersionId, ct));
 
-    /// <summary>Deletes every version of a variant through the store (refuses the default and a live variant).</summary>
+    /// <summary>
+    /// Deletes every version of a variant (never the default, never a live one). Deleting the item's last
+    /// remaining variant removes the item itself: the normal node delete takes the variant delete's place, so the
+    /// containment and reference checks (and the cascade) apply instead of leaving behind a node with no version
+    /// that the admin can no longer see or remove. Detecting it first means a refused check leaves everything intact.
+    /// </summary>
     public async Task<AdminSaveResult> DeleteVariantAsync(
         Guid nodeId, string culture, string segment, CancellationToken ct = default)
     {
         var variant = new ContentVariant(culture, segment);
+        if (variant == ContentVariant.Default)
+            return new AdminSaveResult(false, ContentStore<TDto>.DefaultVariantDeleteMessage);
+
+        var versions = await Store.GetAllVersionsAsync(nodeId, ct);
+        var inVariant = versions
+            .Where(v => new ContentVariant(v.Version.Culture, v.Version.Segment) == variant)
+            .ToList();
+        if (inVariant.Count == 0)
+            return new AdminSaveResult(false, ContentStore<TDto>.VariantNotFoundMessage);
+        if (inVariant.Any(v => v.Version.State == ContentVersionState.Published))
+            return new AdminSaveResult(false, ContentStore<TDto>.LiveVariantDeleteMessage);
+
+        if (inVariant.Count == versions.Count)
+        {
+            var deleted = await TryDeleteAsync(nodeId, ct);
+            return deleted.Success
+                ? new AdminSaveResult(true, IAdminCrudHandler.LastVariantDeletedMessage
+                    + (deleted.DeletedDescendants > 0
+                        ? $" {deleted.DeletedDescendants} item(s) it contained were deleted with it."
+                        : string.Empty))
+                : new AdminSaveResult(false, deleted.ErrorMessage);
+        }
+
         var result = await Store.DeleteVariantAsync(nodeId, variant, ct);
         if (!result.Success)
             return new AdminSaveResult(false, result.ErrorMessage ?? ContentStore<TDto>.VariantDeleteFailedMessage);
@@ -406,13 +434,22 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
 
     Task<bool> IContentDeleter.DeleteSelfAsync(Guid nodeId, CancellationToken ct) => DeleteSelfAsync(nodeId, ct);
 
-    /// <summary>The picker list: every current draft as <c>{ id, title }</c>, titled by <see cref="PickerTitle"/>.</summary>
+    /// <summary>
+    /// The picker list: every current draft as <c>{ id, title }</c>, titled by <see cref="PickerTitle"/>. In a
+    /// translation an item with no version in the selected variant is included through its fallback, its title
+    /// marked "Not translated" (<see cref="VariantRowLabels.FallbackSuffix"/>).
+    /// </summary>
     public virtual async Task<IEnumerable<object>> GetApiListAsync(CancellationToken ct = default)
     {
-        var drafts = _variantScope.Current == ContentVariant.Default
+        var variant = _variantScope.Current;
+        var drafts = variant == ContentVariant.Default
             ? await Store.GetAllCurrentDraftsAsync(ct)
             : await Store.GetAllCurrentDraftsInChainAsync(ct);
-        return drafts.Select(d => (object)new { id = d.Version.Node.Id, title = PickerTitle(d) });
+        return drafts.Select(d => (object)new
+        {
+            id = d.Version.Node.Id,
+            title = PickerTitle(d) + VariantRowLabels.FallbackSuffix(new ContentVariant(d.Version.Culture, d.Version.Segment), variant),
+        });
     }
 
     /// <summary>
@@ -444,7 +481,30 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
 
         var children = await Store.FindCurrentDraftsRelatedAsync(relationName, parentNodeId, ct);
         return children
-            .Select(c => new RelatedChild(c.Version.Node.Id, c.Version.Title, c.Version.State, c.Version.OrdinalOf(relationName)))
+            .Select(c => new RelatedChild(
+                c.Version.Node.Id, c.Version.Title, c.Version.State, c.Version.OrdinalOf(relationName),
+                c.Version.Culture, c.Version.Segment))
+            .ToList();
+    }
+
+    /// <summary>
+    /// <see cref="GetRelatedChildrenAsync"/> along the ambient write variant's fallback chain: a child with no
+    /// version in the selected variant is shown through its fallback, marked by the variant the shown draft
+    /// belongs to (the children panel). The default variant keeps the plain read.
+    /// </summary>
+    public virtual async Task<IReadOnlyList<RelatedChild>> GetRelatedChildrenInChainAsync(
+        string relationName, Guid parentNodeId, CancellationToken ct = default)
+    {
+        if (DeclaredContainment(relationName) == null)
+            return [];
+
+        var children = _variantScope.Current == ContentVariant.Default
+            ? await Store.FindCurrentDraftsRelatedAsync(relationName, parentNodeId, ct)
+            : await Store.FindCurrentDraftsRelatedInChainAsync(relationName, parentNodeId, ct);
+        return children
+            .Select(c => new RelatedChild(
+                c.Version.Node.Id, c.Version.Title, c.Version.State, c.Version.OrdinalOf(relationName),
+                c.Version.Culture, c.Version.Segment))
             .ToList();
     }
 
@@ -659,7 +719,9 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
 
     /// <summary>
     /// The restore through the lifecycle gate, refused with the stale-version message when the current draft moved
-    /// past <paramref name="expectedVersionNumber"/>.
+    /// past <paramref name="expectedVersionNumber"/>. The check compares within the restored version's own variant
+    /// (the store's restore rule): a caller in another language (MCP without a culture, a stale tab) must neither be
+    /// refused by that language's newer draft nor silently overwrite it.
     /// </summary>
     public async Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, int? expectedVersionNumber, CancellationToken ct = default)
     {
@@ -670,8 +732,10 @@ public abstract class AdminCrudModel<TDto> : VersionedModel<TDto>, IAdminCrudHan
             {
                 if (historical == null)
                     return new AdminSaveResult(false, IAdminCrudHandler.VersionNotFoundMessage);
-                var current = await Store.GetCurrentDraftAsync(historical.Version.NodeId, c);
-                if (current?.Version.VersionNumber != expectedVersionNumber.Value)
+                int? currentNumber;
+                using (_variantScope.Use(new ContentVariant(historical.Version.Culture, historical.Version.Segment)))
+                    currentNumber = (await Store.GetCurrentDraftAsync(historical.Version.NodeId, c))?.Version.VersionNumber;
+                if (currentNumber != expectedVersionNumber.Value)
                     return new AdminSaveResult(false, ContentStore<TDto>.StaleVersionMessage);
             }
             return await RestoreVersionCoreAsync(versionId, c);

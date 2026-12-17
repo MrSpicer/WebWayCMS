@@ -53,9 +53,14 @@ public class ArticleModelTests
         _store.FindCurrentDraftsRelatedPageAsync(ArticleModel.ListRelation, Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(c => ContentPage<ArticleDTO>.From(
                 _articles.Where(a => a.Version.TargetOf(ArticleModel.ListRelation) == c.ArgAt<Guid>(1)), c.ArgAt<int>(2), c.ArgAt<int>(3)));
+        _store.FindCurrentDraftsRelatedInChainPageAsync(ArticleModel.ListRelation, Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(c => ContentPage<ArticleDTO>.From(
+                _articles.Where(a => a.Version.TargetOf(ArticleModel.ListRelation) == c.ArgAt<Guid>(1)), c.ArgAt<int>(2), c.ArgAt<int>(3)));
         _store.GetCurrentDraftsPageAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(c => ContentPage<ArticleDTO>.From(_articles, c.ArgAt<int>(0), c.ArgAt<int>(1)));
-        _listStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ArticleListDTO>());
+        _store.GetCurrentDraftsInChainPageAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(c => ContentPage<ArticleDTO>.From(_articles, c.ArgAt<int>(0), c.ArgAt<int>(1)));
+        _listStore.GetAllCurrentDraftsInChainAsync(Arg.Any<CancellationToken>()).Returns(new List<ArticleListDTO>());
     }
 
     private static ArticleDTO Article(Guid listNodeId, string title = "T", string slug = "s", Guid? nodeId = null,
@@ -258,7 +263,7 @@ public class ArticleModelTests
     {
         var listA = Guid.NewGuid();
         var orphanList = Guid.NewGuid();
-        _listStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ArticleListDTO> { List(listA, "A") });
+        _listStore.GetAllCurrentDraftsInChainAsync(Arg.Any<CancellationToken>()).Returns(new List<ArticleListDTO> { List(listA, "A") });
         _articles.AddRange([Article(listA, "in A"), Article(orphanList, "orphan")]);
 
         var vm = (ArticleIndexViewModel)await _model.GetIndexViewModelAsync();
@@ -277,7 +282,7 @@ public class ArticleModelTests
     {
         var listA = Guid.NewGuid();
         var listB = Guid.NewGuid();
-        _listStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>())
+        _listStore.GetAllCurrentDraftsInChainAsync(Arg.Any<CancellationToken>())
             .Returns(new List<ArticleListDTO> { List(listA, "A"), List(listB, "B") });
         _articles.AddRange([Article(listA, "in A"), Article(listB, "in B")]);
 

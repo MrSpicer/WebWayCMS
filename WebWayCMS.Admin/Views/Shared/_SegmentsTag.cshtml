@@ -1,0 +1,9 @@
+@using WebWayCMS.Admin.Partials
+@model SegmentsTagModel
+
+@* The tag on a list row naming the segments the item has a version in (a module's segment axis labels). *@
+<span class="tag is-info is-light ml-2" data-segments="@string.Join(",", Model.Segments)"
+      title="Segments: @string.Join(", ", Model.Segments)">
+    <span class="icon is-small"><i class="fas fa-chart-pie" aria-hidden="true"></i></span>
+    <span>@string.Join(", ", Model.Segments)</span>
+</span>

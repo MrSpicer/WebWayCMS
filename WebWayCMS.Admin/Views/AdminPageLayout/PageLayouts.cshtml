@@ -1,3 +1,6 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Partials
+@using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.PageLayout
 
 @model PageLayoutIndexViewModel
@@ -5,6 +8,12 @@
 @{
     ViewData["Title"] = "Page Layouts";
     var newUrl = Url.Action("Create", "AdminContent", new { contentType = "pagelayouts" })!;
+    var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+}
+
+@{
+    var translations = await Context.RequestServices.GetRequiredService<IContentVariantLookup>()
+        .GetAsync(Model.PageLayouts.Select(l => l.NodeId).ToList());
 }
 
 <partial name="_AdminPageHeader" model='new AdminPageHeaderModel("Page Layouts") { NewUrl = newUrl, NewLabel = "New Page Layout" }' />
@@ -32,29 +41,63 @@
                     <tbody>
                         @foreach (var layout in Model.PageLayouts)
                         {
-                            <tr>
+                            // A fallback row shows another variant's draft: dimmed, tagged, offering Translate, no publish or delete.
+                            var fallback = RowVariantModel.From(
+                                new ContentVariant(layout.SourceCulture, layout.SourceSegment), variant);
+                            <tr class="@(fallback != null ? "admin-row-fallback" : null)">
                                 <td class="admin-list-main">
-                                    <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layout.NodeId" class="admin-list-title">@layout.Title</a>
+                                    @if (fallback != null)
+                                    {
+                                        <span class="admin-list-title">@layout.Title</span>
+                                        <partial name="_RowVariantTag" model="fallback" />
+                                    }
+                                    else
+                                    {
+                                        <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layout.NodeId" class="admin-list-title">@layout.Title</a>
+                                        @if (translations.TryGetValue(layout.NodeId, out var layoutVariants))
+                                        {
+                                            <partial name="_VariantTags" model="layoutVariants" />
+                                        }
+                                    }
                                     @if (layout.IsSiteDefault)
                                     {
                                         <span class="tag is-info is-light ml-2" title="Pages that pick no layout render in this one">Site default</span>
                                     }
                                 </td>
                                 <td class="is-hidden-mobile"><code>@layout.ViewName</code></td>
-                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(layout.IsPublished, layout.HasPendingChanges, layout.NodeId)" /></td>
+                                <td>
+                                    @if (fallback == null)
+                                    {
+                                        <partial name="_StatusBadge" model="new StatusBadgeModel(layout.IsPublished, layout.HasPendingChanges, layout.NodeId)" />
+                                    }
+                                </td>
                                 <td class="is-hidden-mobile">@layout.ModificationDate.ToString("yyyy-MM-dd HH:mm")</td>
                                 <td>
                                     <div class="admin-row-actions">
-                                        <partial name="_RowPublishToggle" model='new RowPublishToggleModel("pagelayouts", layout.NodeId, layout.IsPublished)' />
-                                        <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layout.NodeId" class="button is-small">
-                                            <span class="icon"><i class="fas fa-th-large" aria-hidden="true"></i></span>
-                                            <span>Edit zones</span>
-                                        </a>
-                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="pagelayouts" asp-route-id="@layout.NodeId" class="button is-small">
-                                            <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
-                                            <span>Edit</span>
-                                        </a>
-                                        <partial name="_RowMenu" model='new RowMenuModel("pagelayouts", layout.NodeId.ToString(), layout.Title)' />
+                                        @if (fallback != null)
+                                        {
+                                            <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="pagelayouts" asp-route-id="@layout.NodeId" class="button is-small is-primary">
+                                                <span class="icon"><i class="fas fa-language" aria-hidden="true"></i></span>
+                                                <span>Translate</span>
+                                            </a>
+                                            <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layout.NodeId" class="button is-small">
+                                                <span class="icon"><i class="fas fa-th-large" aria-hidden="true"></i></span>
+                                                <span>Edit zones</span>
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <partial name="_RowPublishToggle" model='new RowPublishToggleModel("pagelayouts", layout.NodeId, layout.IsPublished)' />
+                                            <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layout.NodeId" class="button is-small">
+                                                <span class="icon"><i class="fas fa-th-large" aria-hidden="true"></i></span>
+                                                <span>Edit zones</span>
+                                            </a>
+                                            <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="pagelayouts" asp-route-id="@layout.NodeId" class="button is-small">
+                                                <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
+                                                <span>Edit</span>
+                                            </a>
+                                            <partial name="_RowMenu" model='new RowMenuModel("pagelayouts", layout.NodeId.ToString(), layout.Title)' />
+                                        }
                                     </div>
                                 </td>
                             </tr>

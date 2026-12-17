@@ -131,10 +131,16 @@ public class PageModelTests
 
     /// <summary>Stubs the admin index's subtree read over <paramref name="pages"/> by their parent relation.</summary>
     private void StubChildren(params PageDTO[] pages)
-        => _store.FindCurrentDraftsRelatedToAnyAsync(PageModel.ParentRelation, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+    {
+        _store.FindCurrentDraftsRelatedToAnyAsync(PageModel.ParentRelation, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(c => pages
                 .Where(p => p.Version.TargetOf(PageModel.ParentRelation) is { } parent && c.ArgAt<IReadOnlyCollection<Guid>>(1).Contains(parent))
                 .ToList());
+        _store.FindCurrentDraftsRelatedToAnyInChainAsync(PageModel.ParentRelation, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(c => pages
+                .Where(p => p.Version.TargetOf(PageModel.ParentRelation) is { } parent && c.ArgAt<IReadOnlyCollection<Guid>>(1).Contains(parent))
+                .ToList());
+    }
 
     private static PageDTO ChildOf(PageDTO parent, string title)
     {
@@ -171,6 +177,52 @@ public class PageModelTests
             Assert.That(root.Children.Single().Children.Single().Path, Is.EqualTo("/a/b/c"));
             Assert.That((vm.Paging.Total, vm.Paging.Count, vm.Paging.HasNext), Is.EqualTo((2, 1, true)));
         });
+    }
+
+    [Test]
+    public async Task GetAdminPageIndexAsync_InATranslation_ViewLinksToThatCulturesUrl()
+    {
+        var scope = new ContentVariantScope();
+        var page = Page(title: "a");
+        var translated = Page(title: "b");
+        var home = Page(title: "h");
+        var all = new[] { page, translated, home };
+        _store.FindCurrentDraftsWithoutRelationInChainPageAsync(PageModel.ParentRelation, 0, 10, Arg.Any<CancellationToken>())
+            .Returns(new ContentPage<PageDTO>(all, 3, 0, 10));
+        _store.FindCurrentDraftsWithoutRelationPageAsync(PageModel.ParentRelation, 0, 10, Arg.Any<CancellationToken>())
+            .Returns(new ContentPage<PageDTO>(all, 3, 0, 10));
+        StubChildren();
+        _store.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>())
+            .Returns(all.Select(p => p.Version.Node.Id).ToHashSet());
+        var frRow = RouteFor(page.Version.Node.Id, "/a-fr");
+        frRow.Culture = "fr";
+        _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>
+        {
+            RouteFor(page.Version.Node.Id, "/a"),
+            frRow,
+            RouteFor(translated.Version.Node.Id, "/b"),
+            RouteFor(home.Version.Node.Id, "/"),
+        });
+
+        PageIndexViewModel vm;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            vm = await ModelInVariant(scope).GetAdminPageIndexAsync(0, 10);
+        }
+        var byPath = Flatten(vm.Pages).ToDictionary(n => n.Path, n => n.ViewUrl);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(byPath["/a"], Is.EqualTo("/fr/a-fr"),
+                "a translated slug is used, not the default pattern with a prefix");
+            Assert.That(byPath["/b"], Is.EqualTo("/fr/b"),
+                "a page live only through the fallback keeps the default pattern under the prefix");
+            Assert.That(byPath["/"], Is.EqualTo("/fr"), "the home's fr URL is the bare prefix");
+        });
+
+        // The default culture keeps today's bare pattern.
+        var defaultVm = await ModelInVariant(scope).GetAdminPageIndexAsync(0, 10);
+        Assert.That(Flatten(defaultVm.Pages).Single(n => n.Path == "/a").ViewUrl, Is.EqualTo("/a"));
     }
 
     [Test]
@@ -988,6 +1040,12 @@ public class PageModelTests
         var nodeId = Guid.NewGuid();
         var fr = new ContentVariant("fr", string.Empty);
         var scope = new ContentVariantScope();
+        // The page has a default-variant version too, so the fr delete is an ordinary variant delete.
+        var page = Page(nodeId: nodeId);
+        var frPage = Page(nodeId: nodeId);
+        frPage.Version.Culture = "fr";
+        frPage.Version.State = ContentVersionState.Draft;
+        _store.GetAllVersionsAsync(nodeId, Arg.Any<CancellationToken>()).Returns([page, frPage]);
         _store.DeleteVariantAsync(nodeId, fr, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
         ContentVariant? seen = null;
         _contentZoneService.UnpublishRootZoneVariantAsync(nodeId, Arg.Any<CancellationToken>())

@@ -1,5 +1,13 @@
-@* The one-row admin page header: ancestor crumbs, title, optional node id subtitle, "New …" button and actions. *@
+@* The one-row admin page header: ancestor crumbs, title, the working-culture tag, optional node id subtitle,
+   "New …" button and actions. *@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Data.Services.Variants
 @model WebWayCMS.Admin.Partials.AdminPageHeaderModel
+
+@{
+    // The culture this screen works in (empty for the site's default, so nothing shows on a one-culture site).
+    var headerCulture = Context.RequestServices.GetService<IContentVariantScope>()?.Current.Culture ?? string.Empty;
+}
 
 <div class="admin-page-header">
     <div class="container@(Model.Fluid ? " is-fluid" : "")">
@@ -16,7 +24,10 @@
                         </ul>
                     </nav>
                 }
-                <h1 class="title is-5">@Model.Title</h1>
+                <h1 class="title is-5 admin-page-heading-title">
+                    @Model.Title
+                    <partial name="_CultureTag" model="new WebWayCMS.Admin.Partials.CultureTagModel { Culture = headerCulture }" />
+                </h1>
                 @if (Model.NodeId is { } nodeId && nodeId != Guid.Empty)
                 {
                     <p class="subtitle is-7 has-text-grey"><code class="is-size-7" title="@nodeId">@nodeId</code></p>

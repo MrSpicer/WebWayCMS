@@ -34,7 +34,7 @@ public class DashboardWidgetViewComponentTests
     {
         _dashboard = Substitute.For<IDashboardModel>();
         _dashboard.GetQuickActionsAsync(Arg.Any<CancellationToken>()).Returns(QuickActions);
-        _dashboard.GetRecentChangesAsync(Arg.Any<CancellationToken>()).Returns(RecentChanges);
+        _dashboard.GetRecentChangesAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(RecentChanges);
         _dashboard.GetContentTypesAsync(Arg.Any<CancellationToken>()).Returns(ContentTypes);
         _dashboard.GetSystemTypesAsync(Arg.Any<CancellationToken>()).Returns(SystemTypes);
         _dashboard.GetSiteSummaryAsync(Arg.Any<CancellationToken>()).Returns(Site);
@@ -90,6 +90,26 @@ public class DashboardWidgetViewComponentTests
             Assert.That(ViewComponentHarness.Model(result), Is.Null);
         });
         Assert.That(_dashboard.ReceivedCalls(), Is.Empty);
+    }
+
+    [Test]
+    public async Task RecentChanges_ConfigurationChoosesEveryLanguageOrTheSelectedCulture()
+    {
+        var component = new DashboardRecentChangesViewComponent();
+        Attach(component, "DashboardRecentChanges");
+
+        await component.InvokeAsync(new DashboardRecentChangesConfiguration { IncludeEveryLanguage = true });
+        await component.InvokeAsync(new DashboardRecentChangesConfiguration { IncludeEveryLanguage = false });
+        // An empty stored configuration (or none at all) keeps the default: the selected culture only.
+        await component.InvokeAsync(new DashboardRecentChangesConfiguration());
+        await component.InvokeAsync(new { });
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(_dashboard.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IDashboardModel.GetRecentChangesAsync)), Is.EqualTo(4));
+            await _dashboard.Received(1).GetRecentChangesAsync(true, Arg.Any<CancellationToken>());
+            await _dashboard.Received(3).GetRecentChangesAsync(false, Arg.Any<CancellationToken>());
+        });
     }
 
     [Test]

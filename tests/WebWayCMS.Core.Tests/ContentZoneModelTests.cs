@@ -1155,6 +1155,80 @@ public class ContentZoneModelTests
     }
 
     [Test]
+    public async Task ChildHandler_DeleteVariantAsync_LastRemainingVariant_DeletesTheItemNode()
+    {
+        var scope = new ContentVariantScope();
+        var nodeId = Guid.NewGuid();
+        var frItem = Item("C", "{}");
+        frItem.Version.Culture = "fr";
+        frItem.Version.State = ContentVersionState.Draft;
+        _itemStore.GetAllVersionsAsync(nodeId, Arg.Any<CancellationToken>()).Returns([frItem]);
+        _service.DeleteItemAsync(nodeId, Arg.Any<CancellationToken>()).Returns(true);
+        var handler = new ContentZoneItemModel(_model, variantScope: scope);
+
+        var deleted = await handler.DeleteVariantAsync(nodeId, "fr", string.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted.Success, Is.True);
+            Assert.That(deleted.ErrorMessage, Is.EqualTo(IAdminCrudHandler.LastVariantDeletedMessage));
+            Assert.That(() => _service.Received(1).DeleteItemAsync(nodeId, Arg.Any<CancellationToken>()), Throws.Nothing);
+            Assert.That(() => _itemStore.DidNotReceive().DeleteVariantAsync(Arg.Any<Guid>(), Arg.Any<ContentVariant>(), Arg.Any<CancellationToken>()), Throws.Nothing);
+        });
+    }
+
+    [Test]
+    public async Task ChildHandler_DeleteVariantAsync_OrdinaryVariant_KeepsTheItem()
+    {
+        var scope = new ContentVariantScope();
+        var nodeId = Guid.NewGuid();
+        var defaultItem = Item("C", "{}");
+        var frItem = Item("C", "{}");
+        frItem.Version.Culture = "fr";
+        frItem.Version.State = ContentVersionState.Draft;
+        _itemStore.GetAllVersionsAsync(nodeId, Arg.Any<CancellationToken>()).Returns([defaultItem, frItem]);
+        _itemStore.DeleteVariantAsync(nodeId, new ContentVariant("fr", string.Empty), Arg.Any<CancellationToken>())
+            .Returns(new ContentWriteResult(true));
+        var handler = new ContentZoneItemModel(_model, variantScope: scope);
+
+        var deleted = await handler.DeleteVariantAsync(nodeId, "fr", string.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted.Success, Is.True);
+            Assert.That(deleted.ErrorMessage, Is.Null);
+            Assert.That(() => _service.DidNotReceive().DeleteItemAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()), Throws.Nothing);
+        });
+    }
+
+    [Test]
+    public async Task ChildHandler_DeleteVariantAsync_LiveMissingOrDefault_IsRefused()
+    {
+        var scope = new ContentVariantScope();
+        var nodeId = Guid.NewGuid();
+        var frLive = Item("C", "{}");
+        frLive.Version.Culture = "fr";
+        frLive.Version.State = ContentVersionState.Published;
+        _itemStore.GetAllVersionsAsync(nodeId, Arg.Any<CancellationToken>()).Returns([frLive]);
+        var handler = new ContentZoneItemModel(_model, variantScope: scope);
+
+        var live = await handler.DeleteVariantAsync(nodeId, "fr", string.Empty);
+        var missing = await handler.DeleteVariantAsync(nodeId, "de", string.Empty);
+        var defaultVariant = await handler.DeleteVariantAsync(nodeId, string.Empty, string.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(live.Success, Is.False);
+            Assert.That(live.ErrorMessage, Is.EqualTo(ContentStore<ContentZoneItemDTO>.LiveVariantDeleteMessage));
+            Assert.That(missing.Success, Is.False);
+            Assert.That(missing.ErrorMessage, Is.EqualTo(ContentStore<ContentZoneItemDTO>.VariantNotFoundMessage));
+            Assert.That(defaultVariant.Success, Is.False);
+            Assert.That(defaultVariant.ErrorMessage, Is.EqualTo(ContentStore<ContentZoneItemDTO>.DefaultVariantDeleteMessage));
+            Assert.That(() => _service.DidNotReceive().DeleteItemAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()), Throws.Nothing);
+        });
+    }
+
+    [Test]
     public async Task ChildHandler_VersionHistory_NoVersionInAnyFallback_ReturnsNull()
     {
         var scope = new ContentVariantScope();

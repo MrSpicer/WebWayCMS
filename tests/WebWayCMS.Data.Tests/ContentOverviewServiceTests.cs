@@ -3,6 +3,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -150,6 +151,120 @@ public class ContentOverviewServiceTests
 
         var recent = await new ContentOverviewService(NewContext()).GetRecentlyChangedAsync(["pages"], 5);
 
-        Assert.That(recent.Single().IsLive, Is.False, "the newest change is the never-published translation");
+        Assert.Multiple(() =>
+        {
+            Assert.That(recent.Single().IsLive, Is.False, "the newest change is the never-published translation");
+            Assert.That(recent.Select(r => (r.Culture, r.Segment)), Is.EqualTo(new[] { ("fr", "") }),
+                "a row carries the variant its draft belongs to");
+        });
+    }
+
+    [Test]
+    public async Task GetVariantCountsByTypeAsync_DefaultVariant_IsThePlainCount()
+    {
+        var page = Node("pages");
+        var translated = Node("pages");
+        await SeedAsync(
+            Version(page, 1, ContentVersionState.Published, true, T0),
+            Version(translated, 1, ContentVersionState.Draft, true, T0),
+            Version(translated, 0, ContentVersionState.Draft, true, T0, culture: "fr"));
+
+        var counts = await new ContentOverviewService(NewContext())
+            .GetVariantCountsByTypeAsync(new ContentVariant(string.Empty, string.Empty));
+
+        Assert.That(counts["pages"], Is.EqualTo(new ContentTypeCounts(2, 1, 0)),
+            "the default variant is the plain whole-item count, with no not-translated tag");
+    }
+
+    [Test]
+    public async Task GetVariantCountsByTypeAsync_CountsTranslatedLivePendingAndNotTranslated()
+    {
+        var liveTranslated = Node("pages");
+        var draftTranslated = Node("pages");
+        var pendingTranslated = Node("pages");
+        var untranslated = Node("pages");
+        var frOnly = Node("pages");
+        var deleted = Node("pages", isDeleted: true);
+        await SeedAsync(
+            // default-variant drafts: every item exists there (the deleted node does not count)
+            Version(liveTranslated, 1, ContentVersionState.Published, true, T0),
+            Version(draftTranslated, 1, ContentVersionState.Draft, true, T0),
+            Version(pendingTranslated, 1, ContentVersionState.Published, true, T0),
+            Version(untranslated, 1, ContentVersionState.Draft, true, T0),
+            Version(frOnly, 1, ContentVersionState.Draft, true, T0),
+            Version(deleted, 1, ContentVersionState.Draft, true, T0),
+            // the fr variant's own state per item
+            Version(liveTranslated, 0, ContentVersionState.Published, true, T0, culture: "fr"),
+            Version(draftTranslated, 0, ContentVersionState.Draft, true, T0, culture: "fr"),
+            Version(pendingTranslated, 0, ContentVersionState.Published, false, T0, culture: "fr"),
+            Version(pendingTranslated, 1, ContentVersionState.Draft, true, T0, culture: "fr"),
+            Version(frOnly, 0, ContentVersionState.Draft, true, T0, culture: "fr"));
+
+        var counts = await new ContentOverviewService(NewContext())
+            .GetVariantCountsByTypeAsync(new ContentVariant("fr", string.Empty));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(counts["pages"].Total, Is.EqualTo(4), "the items with a fr draft (fr-only included)");
+            Assert.That(counts["pages"].Live, Is.EqualTo(2));
+            Assert.That(counts["pages"].Pending, Is.EqualTo(1));
+            Assert.That(counts["pages"].NotTranslated, Is.EqualTo(1), "the default-only item");
+        });
+    }
+
+    [Test]
+    public async Task GetRecentlyChangedInVariantAsync_ListsTheVariantsOwnChanges()
+    {
+        var page = Node("pages");
+        var article = Node("Articles");
+        var otherCulture = Node("pages");
+        await SeedAsync(
+            Version(page, 1, ContentVersionState.Published, false, T0),
+            Version(page, 2, ContentVersionState.Draft, true, T0.AddHours(1), culture: "fr"),
+            Version(page, 3, ContentVersionState.Draft, true, T0.AddHours(2)),
+            Version(article, 1, ContentVersionState.Draft, true, T0.AddHours(3), culture: "fr"),
+            Version(otherCulture, 1, ContentVersionState.Draft, true, T0.AddHours(4), culture: "de"));
+        var service = new ContentOverviewService(NewContext());
+        var fr = new ContentVariant("fr", string.Empty);
+
+        var recent = await service.GetRecentlyChangedInVariantAsync(fr, ["pages", "articles"], 10);
+        var one = await service.GetRecentlyChangedInVariantAsync(fr, ["pages", "articles"], 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(recent.Select(r => r.NodeId), Is.EqualTo(new[] { article.Id, page.Id }),
+                "newest first, only the fr drafts, one per item");
+            Assert.That(recent[0], Is.EqualTo(new RecentContentItem(
+                article.Id, "Articles", "Articles 1", null, ContentVersionState.Draft, T0.AddHours(3), false, "fr")));
+            Assert.That(one, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task GetRecentlyChangedInVariantAsync_ReportsLiveInTheVariant()
+    {
+        var page = Node("pages");
+        await SeedAsync(
+            Version(page, 0, ContentVersionState.Published, true, T0, culture: "fr"),
+            Version(page, 1, ContentVersionState.Draft, true, T0.AddMinutes(1)));
+
+        var recent = await new ContentOverviewService(NewContext())
+            .GetRecentlyChangedInVariantAsync(new ContentVariant("fr", string.Empty), ["pages"], 10);
+
+        Assert.That(recent.Single().IsLive, Is.True, "live is reported in the changed version's own variant");
+    }
+
+    [Test]
+    public async Task GetRecentlyChangedInVariantAsync_NoKeysNothingToTakeOrNullKeys()
+    {
+        var service = new ContentOverviewService(NewContext());
+        var variant = new ContentVariant("fr", string.Empty);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await service.GetRecentlyChangedInVariantAsync(variant, [], 10), Is.Empty);
+            Assert.That(await service.GetRecentlyChangedInVariantAsync(variant, ["pages"], 0), Is.Empty);
+            Assert.That(() => service.GetRecentlyChangedInVariantAsync(variant, null!, 1), Throws.ArgumentNullException);
+        });
     }
 }

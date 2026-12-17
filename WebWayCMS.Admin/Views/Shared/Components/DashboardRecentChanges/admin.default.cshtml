@@ -33,7 +33,18 @@
                         @foreach (var item in Model.Items)
                         {
                             <tr>
-                                <td>@(string.IsNullOrWhiteSpace(item.Title) ? "(untitled)" : item.Title)</td>
+                                <td>
+                                    @(string.IsNullOrWhiteSpace(item.Title) ? "(untitled)" : item.Title)
+                                    @* The variant the shown draft belongs to: the culture's name, or the segment's. *@
+                                    @if (item.Culture.Length > 0)
+                                    {
+                                        <span class="tag is-info is-light ml-1">@WebWayCMS.Data.Services.Variants.AdminCultureSelection.DisplayName(item.Culture)</span>
+                                    }
+                                    else if (item.Segment.Length > 0)
+                                    {
+                                        <span class="tag is-info is-light ml-1" title="Segment">@item.Segment</span>
+                                    }
+                                </td>
                                 <td>@item.TypeName</td>
                                 <td>
                                     @if (string.IsNullOrWhiteSpace(item.ChangeNote))

@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Reflection;
 
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Variants;
@@ -47,8 +48,10 @@ public static class ContentQueryExtensions
 
     /// <summary>
     /// The version a read context selects. A snapshot read pins the nodes it governs to the captured
-    /// versions and reads everything else as published. A snapshot mode without a snapshot falls through to
-    /// the published branch.
+    /// versions and reads everything else as published along the request's variant chain: the entry captured only
+    /// its own variant's items, so the layout, untranslated widgets and other content a translated page renders
+    /// with appear exactly as its visitors see them (their fallback's published version). A snapshot mode without
+    /// a snapshot falls through to the published branch.
     /// </summary>
     private static Expression<Func<ContentVersion, bool>> VersionAt(IContentReadContext ctx)
     {
@@ -58,16 +61,35 @@ public static class ContentQueryExtensions
         {
             var governed = snapshot.GovernedNodeIds;
             var versions = snapshot.VersionIds;
-            return v => v.Culture == ctx.Culture
-                     && v.Segment == ctx.Segment
-                     && !v.Node.IsDeleted
-                     && (governed.Contains(v.NodeId)
-                            ? versions.Contains(v.Id)
-                            : v.State == ContentVersionState.Published);
+            var published = VariantVersionPredicate.Build(ctx.Variants, ContentReadMode.Published);
+            var v = Expression.Parameter(typeof(ContentVersion), "v");
+
+            // governed.Contains(v.NodeId) ? versions.Contains(v.Id) && culture match : publishedInChain(v)
+            var captured = Expression.AndAlso(
+                Expression.Call(GuidsContains, Expression.Constant(governed), Expression.Property(v, nameof(ContentVersion.NodeId))),
+                Expression.Call(GuidsContains, Expression.Constant(versions), Expression.Property(v, nameof(ContentVersion.Id))));
+            var pinned = Expression.AndAlso(
+                captured,
+                Expression.AndAlso(
+                    Expression.Equal(Expression.Property(v, nameof(ContentVersion.Culture)), Expression.Constant(ctx.Culture)),
+                    Expression.Equal(Expression.Property(v, nameof(ContentVersion.Segment)), Expression.Constant(ctx.Segment))));
+            var body = Expression.AndAlso(
+                Expression.Not(Expression.Property(Expression.Property(v, nameof(ContentVersion.Node)), nameof(ContentNode.IsDeleted))),
+                Expression.Condition(
+                    Expression.Call(GuidsContains, Expression.Constant(governed), Expression.Property(v, nameof(ContentVersion.NodeId))),
+                    pinned,
+                    new ParameterReplacer(published.Parameters[0], v).Visit(published.Body)!));
+            return Expression.Lambda<Func<ContentVersion, bool>>(body, v);
         }
 
         return VariantVersionPredicate.Build(ctx.Variants, ctx.Mode);
     }
+
+    /// <summary><see cref="Enumerable.Contains{TSource}"/> over the snapshot's captured id arrays.</summary>
+    private static readonly MethodInfo GuidsContains = typeof(Enumerable)
+        .GetMethods(BindingFlags.Public | BindingFlags.Static)
+        .Single(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2)
+        .MakeGenericMethod(typeof(Guid));
 
     /// <summary>Rewrites the version predicate's parameter to the content type's <c>Version</c> navigation.</summary>
     internal sealed class ParameterReplacer(ParameterExpression from, Expression to) : ExpressionVisitor

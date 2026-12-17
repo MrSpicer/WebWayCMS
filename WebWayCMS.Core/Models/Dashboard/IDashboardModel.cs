@@ -9,8 +9,12 @@ public interface IDashboardModel
     /// <summary>The Quick Actions widget: Create New and Manage links of the Content-section types.</summary>
     Task<DashboardQuickActions> GetQuickActionsAsync(CancellationToken ct = default);
 
-    /// <summary>The Recent Changes widget: the latest changes of the Content-section types.</summary>
-    Task<DashboardRecentChanges> GetRecentChangesAsync(CancellationToken ct = default);
+    /// <summary>
+    /// The Recent Changes widget: the latest changes of the Content-section types. With
+    /// <paramref name="everyLanguage"/> the list covers every variant's changes (each row named with its
+    /// language, its Edit link targeting it); otherwise only the selected culture's.
+    /// </summary>
+    Task<DashboardRecentChanges> GetRecentChangesAsync(bool everyLanguage = false, CancellationToken ct = default);
 
     /// <summary>The Content widget: a card per Content-section type (the navbar's Content dropdown).</summary>
     Task<IReadOnlyList<DashboardContentTypeCard>> GetContentTypesAsync(CancellationToken ct = default);

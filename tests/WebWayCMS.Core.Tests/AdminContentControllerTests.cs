@@ -4,11 +4,13 @@ using NSubstitute;
 
 using NUnit.Framework;
 
+using WebWayCMS.Admin.Partials;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
@@ -74,6 +76,177 @@ public class AdminContentControllerTests
             var view = await _controller.Index("ct", default) as ViewResult;
             Assert.That(view!.ViewName, Is.EqualTo("~/Index.cshtml"));
         });
+    }
+
+    private AdminContentController ControllerWithVariant(ContentVariantScope scope, ISiteContext? site)
+    {
+        var controller = new AdminContentController(
+            _registry, _widgetRegistry, new ContentRelationRegistry(_registry), variantScope: scope, siteContext: site);
+        _harness.Configure(controller, new[] { "Admin" });
+        controller.ControllerContext.HttpContext.Request.Path = "/wadmin/ct/create";
+        return controller;
+    }
+
+    private static ISiteContext Site()
+    {
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns(
+        [
+            new SiteCultureInfo("en", true, 0),
+            new SiteCultureInfo("fr", false, 1),
+        ]);
+        return site;
+    }
+
+    private static ISiteContext FrCaSite()
+    {
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns(
+        [
+            new SiteCultureInfo("en", true, 0),
+            new SiteCultureInfo("fr", false, 1),
+            new SiteCultureInfo("fr-ca", false, 2),
+        ]);
+        return site;
+    }
+
+    [Test]
+    public async Task Create_InATranslation_ShowsTheCreatingNoticeWithADefaultLanguageLink()
+    {
+        var scope = new ContentVariantScope();
+        var controller = ControllerWithVariant(scope, Site());
+
+        Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary viewData;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            viewData = ((ViewResult)await controller.Create("ct", default)).ViewData;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewData["Variant:CreatingNew"], Is.True);
+            Assert.That(viewData["Variant:CreatingNewCulture"], Is.EqualTo("fr"));
+            Assert.That(viewData["Variant:CreatingNewDefaultCulture"], Is.EqualTo("en"));
+            Assert.That(viewData["Variant:CreatingNewDefaultUrl"], Is.EqualTo("/wadmin/ct/create?culture=en"));
+        });
+    }
+
+    [Test]
+    public async Task Create_SegmentOnlyVariant_ShowsTheNoticeWithoutTheDefaultLanguageLink()
+    {
+        var scope = new ContentVariantScope();
+        var controller = ControllerWithVariant(scope, Site());
+
+        Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary viewData;
+        using (scope.Use(new ContentVariant(string.Empty, "seg")))
+        {
+            viewData = ((ViewResult)await controller.Create("ct", default)).ViewData;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewData["Variant:CreatingNew"], Is.True);
+            Assert.That(viewData["Variant:CreatingNewCulture"], Is.EqualTo(string.Empty));
+            Assert.That(viewData.ContainsKey("Variant:CreatingNewDefaultUrl"), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Create_DefaultVariantCultureNeutralModalOrNoCultures_ShowNoNotice()
+    {
+        var scope = new ContentVariantScope();
+        Assert.That(((ViewResult)await ControllerWithVariant(scope, Site()).Create("ct", default))
+            .ViewData.ContainsKey("Variant:CreatingNew"), Is.False, "the default variant");
+
+        var neutral = Substitute.For<IAdminCrudHandler>();
+        neutral.UpsertViewPath.Returns("~/Upsert.cshtml");
+        neutral.CreateEmptyUpsertViewModel().Returns(new FakeUpsert());
+        neutral.IsCultureNeutral.Returns(true);
+        _registry.GetHandler("ct").Returns(neutral);
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            Assert.That(((ViewResult)await ControllerWithVariant(scope, Site()).Create("ct", default))
+                .ViewData.ContainsKey("Variant:CreatingNew"), Is.False, "a culture-neutral screen");
+        }
+
+        _registry.GetHandler("ct").Returns(_handler);
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            Assert.That(((ViewResult)await ControllerWithVariant(scope, null).Create("ct", default))
+                .ViewData.ContainsKey("Variant:CreatingNew"), Is.False, "no site cultures known");
+
+            var modal = ControllerWithVariant(scope, Site());
+            modal.ControllerContext.HttpContext.Request.QueryString = new Microsoft.AspNetCore.Http.QueryString("?modal=1");
+            Assert.That(((ViewResult)await modal.Create("ct", default))
+                .ViewData.ContainsKey("Variant:CreatingNew"), Is.False, "the picker modal");
+        }
+    }
+
+    [Test]
+    public async Task Edit_TranslationWithNoDefaultVersion_StartsFromTheIntermediateLanguage()
+    {
+        var scope = new ContentVariantScope();
+        var controller = ControllerWithVariant(scope, FrCaSite());
+        var id = Guid.NewGuid();
+        var frVersion = new VersionItemViewModel { Id = Guid.NewGuid(), Version = 3, IsLatest = true, Culture = "fr" };
+        _handler.SupportsVersionHistory.Returns(true);
+        _handler.GetVersionHistoryViewModelAsync(id, Arg.Any<CancellationToken>())
+            .Returns(new VersionHistoryViewModel { Versions = [frVersion] });
+        // No fr-ca version and no default version either: only fr has a draft.
+        _handler.GetUpsertViewModelAsync(id, Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current.Culture == "fr" ? new FakeUpsert() : null);
+
+        ViewResult view;
+        using (scope.Use(new ContentVariant("fr-ca", string.Empty)))
+        {
+            view = (ViewResult)await controller.Edit("ct", id, default);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(view.Model, Is.InstanceOf<FakeUpsert>(), "no 404: the row's shown (fr) draft opens the form");
+            Assert.That(view.ViewData["Variant:Creating"], Is.True);
+            var starting = (VariantStartingContentModel)view.ViewData[VariantStartingContentModel.ViewDataKey]!;
+            Assert.That(starting.Options.Select(o => o.Label), Does.Contain("Version 3 · Current draft"),
+                "the Start-from picker lists the fr version it started from");
+        });
+    }
+
+    [Test]
+    public async Task Edit_TranslationPrefersTheShownIntermediateLanguage_OverTheDefault()
+    {
+        var scope = new ContentVariantScope();
+        var controller = ControllerWithVariant(scope, FrCaSite());
+        var id = Guid.NewGuid();
+        var shown = new FakeUpsert();
+        _handler.GetUpsertViewModelAsync(id, Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current == new ContentVariant("fr", string.Empty)
+                ? shown
+                : scope.Current == ContentVariant.Default ? new FakeUpsert() : null);
+
+        ViewResult view;
+        using (scope.Use(new ContentVariant("fr-ca", string.Empty)))
+        {
+            view = (ViewResult)await controller.Edit("ct", id, default);
+        }
+
+        Assert.That(view.Model, Is.SameAs(shown),
+            "the form starts from the text the row showed (fr), not the default language's");
+    }
+
+    [Test]
+    public async Task Edit_TranslationNoFallbackHasADraft_IsNotFound()
+    {
+        var scope = new ContentVariantScope();
+        var controller = ControllerWithVariant(scope, FrCaSite());
+        var id = Guid.NewGuid();
+        _handler.GetUpsertViewModelAsync(id, Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
+            .Returns((object?)null);
+
+        using (scope.Use(new ContentVariant("fr-ca", string.Empty)))
+        {
+            Assert.That(await controller.Edit("ct", id, default), Is.InstanceOf<NotFoundResult>());
+        }
     }
 
     [Test]
@@ -392,7 +565,9 @@ public class AdminContentControllerTests
         var kid = new RelatedChild(Guid.NewGuid(), "Kid 1", Data.Models.ContentVersionState.Draft, 0);
         _handler.GetUpsertViewModelAsync(parent, Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
             .Returns(new FakeUpsert());
-        _child.GetRelatedChildrenAsync(nameof(FakeChildUpsert.ParentId), parent, Arg.Any<CancellationToken>())
+        // The children panel reads along the fallback chain (a child not translated into the selected variant
+        // shows its fallback, marked by the variant the shown draft belongs to).
+        _child.GetRelatedChildrenInChainAsync(nameof(FakeChildUpsert.ParentId), parent, Arg.Any<CancellationToken>())
             .Returns([kid]);
 
         var view = (ViewResult)await _controller.Edit("ct", parent, default);

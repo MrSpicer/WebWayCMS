@@ -1,0 +1,27 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Partials
+@using WebWayCMS.Services.Variants
+@using WebWayCMS.Data.Services.Variants
+@model IReadOnlyList<ContentVariant>
+
+@* Both variant tags of a list row in one place: the cultures it is translated into (_TranslationsTag) and the
+   segments it has a version in (_SegmentsTag, named by the module's segment axis). Nothing renders for an item
+   with only the default variant. *@
+@{
+    var cultures = TranslationsTagModel.From(Model);
+    var axes = Context.RequestServices.GetService<IEnumerable<IAdminVariantAxis>>();
+    var segmentAxis = axes?.FirstOrDefault(a => string.Equals(a.Name, ContentSegments.AxisName, StringComparison.OrdinalIgnoreCase));
+    var segments = segmentAxis == null
+        ? null
+        : SegmentsTagModel.From(
+            Model,
+            AdminVariantAxes.GetOptions(segmentAxis, Context.RequestServices.GetService<IContentVariantScope>()));
+}
+@if (cultures != null)
+{
+    <partial name="_TranslationsTag" model="cultures" />
+}
+@if (segments != null)
+{
+    <partial name="_SegmentsTag" model="segments" />
+}

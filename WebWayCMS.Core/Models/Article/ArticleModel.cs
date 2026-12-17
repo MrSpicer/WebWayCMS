@@ -100,17 +100,23 @@ public sealed class ArticleModel : AdminCrudModel<ArticleDTO>, IArticleModel, IA
 
     private async Task<object> GetIndexViewModelAsync(Guid? listFilter, int skip, int take, CancellationToken ct)
     {
-        var lists = await _listStore.GetAllCurrentDraftsAsync(ct);
+        // The chain read, so an untranslated list's title still resolves (the filter's heading and dropdown
+        // name it), and the dropdown offers every list visible in the selected culture.
+        var lists = await _listStore.GetAllCurrentDraftsInChainAsync(ct);
         var listTitles = lists.ToDictionary(l => l.Version.Node.Id, l => l.Version.Title ?? string.Empty);
 
+        // The chain reads, so an article not translated into the selected variant shows its fallback, marked by the
+        // variant the shown draft belongs to; the default variant keeps the plain reads (and their SQL).
         var articles = listFilter.HasValue
-            ? await _store.FindCurrentDraftsRelatedPageAsync(ListRelation, listFilter.Value, skip, take, ct)
-            : await _store.GetCurrentDraftsPageAsync(skip, take, ct);
+            ? await _store.FindCurrentDraftsRelatedInChainPageAsync(ListRelation, listFilter.Value, skip, take, ct)
+            : await _store.GetCurrentDraftsInChainPageAsync(skip, take, ct);
 
         var items = articles.Items.Select(a =>
         {
             var item = _mapper.Map<ArticleItemViewModel>(a);
             item.ArticleListTitle = listTitles.GetValueOrDefault(item.ArticleListId, string.Empty);
+            item.SourceCulture = a.Version.Culture;
+            item.SourceSegment = a.Version.Segment;
             return item;
         }).ToList();
 

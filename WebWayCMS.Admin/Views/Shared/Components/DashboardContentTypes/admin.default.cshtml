@@ -44,7 +44,8 @@ else
 @functions {
     void RenderCountTags(DashboardContentTypeCard card)
     {
-        if (card.Counts.Total == 0)
+        // A type with nothing translated yet shows only its "not translated" tag — that is when it matters most.
+        if (card.Counts.Total == 0 && card.Counts.NotTranslated == 0)
             return;
         <div class="tags mt-2">
             @if (card.Counts.Live > 0)
@@ -58,6 +59,11 @@ else
             @if (card.Counts.Pending > 0)
             {
                 <span class="tag is-info">@card.Counts.Pending pending</span>
+            }
+            @* Set only by a per-culture count: items with no version in the selected language. *@
+            @if (card.Counts.NotTranslated > 0)
+            {
+                <span class="tag is-light" title="Items with no version in the selected language">@card.Counts.NotTranslated not translated</span>
             }
         </div>
     }

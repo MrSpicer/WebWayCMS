@@ -68,15 +68,22 @@
                         <tbody>
                             @foreach (var child in panel.Children)
                             {
-                                <tr data-child-id="@child.Id">
+                                // A fallback row shows another variant's draft: dimmed, tagged, its link reads Translate.
+                                var fallback = RowVariantModel.From(
+                                    new ContentVariant(child.Culture, child.Segment),
+                                    new ContentVariant(panel.Culture, panel.Segment));
+                                <tr data-child-id="@child.Id" class="@(fallback != null ? "admin-row-fallback" : null)">
                                     <td>
                                         <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@panel.ChildContentType" asp-route-id="@child.Id" asp-route-segment="@(panel.Segment.Length > 0 ? panel.Segment : null)">
                                             @(string.IsNullOrWhiteSpace(child.Title) ? "(untitled)" : child.Title)
                                         </a>
-                                        @if (translations.TryGetValue(child.Id, out var childVariants)
-                                            && TranslationsTagModel.From(childVariants) is { } childTag)
+                                        @if (fallback != null)
                                         {
-                                            <partial name="_TranslationsTag" model="childTag" />
+                                            <partial name="_RowVariantTag" model="fallback" />
+                                        }
+                                        else if (translations.TryGetValue(child.Id, out var childVariants))
+                                        {
+                                            <partial name="_VariantTags" model="childVariants" />
                                         }
                                     </td>
                                     <td><span class="tag">@child.State</span></td>

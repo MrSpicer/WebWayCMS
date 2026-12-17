@@ -62,8 +62,16 @@ public sealed class ImageModel : AdminCrudModel<ImageDTO>, IImageModel
 
     public async Task<ImageIndexViewModel> GetImageIndexAsync(int skip, int take, CancellationToken ct = default)
     {
-        var page = await _store.GetCurrentDraftsPageAsync(skip, take, ct);
-        var items = page.Items.Select(d => _mapper.Map<ImageItemViewModel>(d)).ToList();
+        // The chain read, so an image not translated into the selected variant shows its fallback, marked by the
+        // variant the shown draft belongs to; the default variant keeps the plain read (and its SQL).
+        var page = await _store.GetCurrentDraftsInChainPageAsync(skip, take, ct);
+        var items = page.Items.Select(d =>
+        {
+            var item = _mapper.Map<ImageItemViewModel>(d);
+            item.SourceCulture = d.Version.Culture;
+            item.SourceSegment = d.Version.Segment;
+            return item;
+        }).ToList();
         return new ImageIndexViewModel { Images = items, Paging = ListPaging.Of(page) };
     }
 

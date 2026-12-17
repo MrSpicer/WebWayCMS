@@ -13,6 +13,6 @@ namespace WebWayCMS.ViewComponents;
 )]
 public class DashboardSiteSummaryViewComponent : DashboardWidgetViewComponent
 {
-    protected override async Task<object> LoadAsync(IDashboardModel dashboard, CancellationToken ct)
+    protected override async Task<object> LoadAsync(IDashboardModel dashboard, object? config, CancellationToken ct)
         => await dashboard.GetSiteSummaryAsync(ct);
 }

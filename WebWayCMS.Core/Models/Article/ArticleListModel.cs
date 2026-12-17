@@ -45,8 +45,12 @@ public sealed class ArticleListModel : AdminCrudModel<ArticleListDTO>, IArticleL
 
     public async Task<ArticleListIndexViewModel> GetArticleListIndexAsync(int skip, int take, CancellationToken ct = default)
     {
-        var page = await _listStore.GetCurrentDraftsPageAsync(skip, take, ct);
-        var counts = await _articleStore.CountCurrentDraftsByRelationAsync(ArticleModel.ListRelation, ct);
+        // The chain read, so a list not translated into the selected variant shows its fallback, marked by the
+        // variant the shown draft belongs to; the default variant keeps the plain read (and its SQL).
+        var page = await _listStore.GetCurrentDraftsInChainPageAsync(skip, take, ct);
+        // The chain count, so a list's number matches what its (chain-read) articles page shows — a list can
+        // otherwise read 0 articles while its page lists the untranslated ones through their fallback.
+        var counts = await _articleStore.CountCurrentDraftsByRelationInChainAsync(ArticleModel.ListRelation, ct);
 
         return new ArticleListIndexViewModel
         {
@@ -55,6 +59,8 @@ public sealed class ArticleListModel : AdminCrudModel<ArticleListDTO>, IArticleL
             {
                 var item = _mapper.Map<ArticleListItemViewModel>(l);
                 item.ArticleCount = counts.GetValueOrDefault(l.Version.Node.Id);
+                item.SourceCulture = l.Version.Culture;
+                item.SourceSegment = l.Version.Segment;
                 return item;
             }).ToList()
         };

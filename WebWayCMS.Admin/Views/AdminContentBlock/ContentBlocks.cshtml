@@ -1,3 +1,6 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Partials
+@using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.ContentBlock
 
 @model ContentBlockIndexViewModel
@@ -5,6 +8,12 @@
 @{
     ViewData["Title"] = "Content Blocks";
     var newUrl = Url.Action("Create", "AdminContent", new { contentType = "contentblocks" })!;
+    var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+}
+
+@{
+    var translations = await Context.RequestServices.GetRequiredService<IContentVariantLookup>()
+        .GetAsync(Model.ContentBlocks.Select(b => b.NodeId).ToList());
 }
 
 <partial name="_AdminPageHeader" model='new AdminPageHeaderModel("Content Blocks") { NewUrl = newUrl, NewLabel = "New Content Block" }' />
@@ -32,21 +41,51 @@
                     <tbody>
                         @foreach (var cb in Model.ContentBlocks)
                         {
-                            <tr>
+                            // A fallback row shows another variant's draft: dimmed, tagged, offering Translate, no publish or delete.
+                            var fallback = RowVariantModel.From(
+                                new ContentVariant(cb.SourceCulture, cb.SourceSegment), variant);
+                            <tr class="@(fallback != null ? "admin-row-fallback" : null)">
                                 <td class="admin-list-main">
-                                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentblocks" asp-route-id="@cb.NodeId" class="admin-list-title">@cb.Title</a>
+                                    @if (fallback != null)
+                                    {
+                                        <span class="admin-list-title">@cb.Title</span>
+                                        <partial name="_RowVariantTag" model="fallback" />
+                                    }
+                                    else
+                                    {
+                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentblocks" asp-route-id="@cb.NodeId" class="admin-list-title">@cb.Title</a>
+                                        @if (translations.TryGetValue(cb.NodeId, out var blockVariants))
+                                        {
+                                            <partial name="_VariantTags" model="blockVariants" />
+                                        }
+                                    }
                                 </td>
                                 <td class="is-hidden-mobile">@cb.Slug</td>
-                                <td><partial name="_StatusBadge" model="new StatusBadgeModel(cb.IsPublished, false, cb.NodeId)" /></td>
+                                <td>
+                                    @if (fallback == null)
+                                    {
+                                        <partial name="_StatusBadge" model="new StatusBadgeModel(cb.IsPublished, false, cb.NodeId)" />
+                                    }
+                                </td>
                                 <td class="is-hidden-mobile">@cb.ModificationDate.ToString("yyyy-MM-dd HH:mm")</td>
                                 <td>
                                     <div class="admin-row-actions">
-                                        <partial name="_RowPublishToggle" model='new RowPublishToggleModel("contentblocks", cb.NodeId, cb.IsPublished)' />
-                                        <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentblocks" asp-route-id="@cb.NodeId" class="button is-small">
-                                            <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
-                                            <span>Edit</span>
-                                        </a>
-                                        <partial name="_RowMenu" model='new RowMenuModel("contentblocks", cb.NodeId.ToString(), cb.Title)' />
+                                        @if (fallback != null)
+                                        {
+                                            <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentblocks" asp-route-id="@cb.NodeId" class="button is-small is-primary">
+                                                <span class="icon"><i class="fas fa-language" aria-hidden="true"></i></span>
+                                                <span>Translate</span>
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <partial name="_RowPublishToggle" model='new RowPublishToggleModel("contentblocks", cb.NodeId, cb.IsPublished)' />
+                                            <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentblocks" asp-route-id="@cb.NodeId" class="button is-small">
+                                                <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
+                                                <span>Edit</span>
+                                            </a>
+                                            <partial name="_RowMenu" model='new RowMenuModel("contentblocks", cb.NodeId.ToString(), cb.Title)' />
+                                        }
                                     </div>
                                 </td>
                             </tr>

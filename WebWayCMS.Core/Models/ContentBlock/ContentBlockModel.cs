@@ -40,8 +40,16 @@ public sealed class ContentBlockModel : AdminCrudModel<ContentBlockDTO>, IConten
 
     public async Task<ContentBlockIndexViewModel> GetContentBlockIndexAsync(int skip, int take, CancellationToken ct = default)
     {
-        var page = await _store.GetCurrentDraftsPageAsync(skip, take, ct);
-        var items = page.Items.Select(d => _mapper.Map<ContentBlockItemViewModel>(d)).ToList();
+        // The chain read, so a block not translated into the selected variant shows its fallback, marked by the
+        // variant the shown draft belongs to; the default variant keeps the plain read (and its SQL).
+        var page = await _store.GetCurrentDraftsInChainPageAsync(skip, take, ct);
+        var items = page.Items.Select(d =>
+        {
+            var item = _mapper.Map<ContentBlockItemViewModel>(d);
+            item.SourceCulture = d.Version.Culture;
+            item.SourceSegment = d.Version.Segment;
+            return item;
+        }).ToList();
         return new ContentBlockIndexViewModel { ContentBlocks = items, Paging = ListPaging.Of(page) };
     }
 

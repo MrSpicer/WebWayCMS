@@ -1,0 +1,8 @@
+@using WebWayCMS.Admin.Partials
+@model RowVariantModel
+
+@* The tag on a dimmed list row: the shown draft is the item's fallback ("Not translated", or "Showing" the
+   culture it came from). The row also swaps its actions for a Translate button. *@
+<span class="tag is-warning is-light" data-fallback-row="@Model.Label" title="This item has no version in the selected language.">
+    @Model.Label
+</span>

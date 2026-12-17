@@ -32,7 +32,7 @@ public class ArticleListModelTests
 
         _articles = new List<ArticleDTO>();
         _listStore.StubCurrentDrafts();
-        _articleStore.CountCurrentDraftsByRelationAsync(ArticleModel.ListRelation, Arg.Any<CancellationToken>())
+        _articleStore.CountCurrentDraftsByRelationInChainAsync(ArticleModel.ListRelation, Arg.Any<CancellationToken>())
             .Returns(_ => _articles.GroupBy(a => a.Version.TargetOf(ArticleModel.ListRelation)!.Value).ToDictionary(g => g.Key, g => g.Count()));
     }
 

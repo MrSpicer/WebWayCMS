@@ -47,11 +47,13 @@ so a Layout sits flush on an admin page.
 The `/wadmin` Dashboard is a seeded `GenericAdminPage` (default `Index` view) whose `Main` zone holds a Rich Text header,
 a `OneThirdTwoThird` Layout with **Quick Actions** (`DashboardQuickActions`) and **Recent Changes**
 (`DashboardRecentChanges`), then **Content** (`DashboardContentTypes`), **Site** (`DashboardSiteSummary`) and **System**
-(`DashboardSystemTypes`). The five widgets (category "Dashboard", no configuration) derive from
+(`DashboardSystemTypes`). The five widgets (category "Dashboard") derive from
 `DashboardWidgetViewComponent`: each loads one `IDashboardModel` method (the described content types are memoized per
 request), ships only `admin.default` and `edit.default` (a description card), and renders nothing on a public page, for
 anyone but an Admin, or on a rendering-only host (no `IDashboardModel` there). They can be rearranged, removed or added
-to any admin page in the zone editor like any widget.
+to any admin page in the zone editor like any widget. Recent Changes is the one with a configuration
+(`DashboardRecentChangesConfiguration`): its `IncludeEveryLanguage` checkbox (default off) widens the list from the
+selected culture's changes to every language's, each row named with its language and linking there.
 
 **Removing the package from a host that used it** leaves its `WidgetRegistrations` rows and any zone items that use
 those widgets in the database; nothing cleans them up, and rendering an item whose view component is gone fails.

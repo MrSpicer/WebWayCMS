@@ -448,8 +448,10 @@ A third mode, `ContentReadMode.Snapshot`, renders a page-history entry: when the
 `ContentReadSnapshot(GovernedNodeIds, VersionIds)` (the `IContentReadContext.Snapshot` default member;
 null everywhere but an admin page-history preview), a governed node reads only a version in
 `VersionIds` — or nothing, which is how an item added after the entry is hidden — and every other node
-reads `Published`. `IPageHistoryService.GetReadSnapshotAsync` governs the page plus every item that
-has sat in its zone tree. Snapshot mode without a snapshot falls back to `Published`.
+reads `Published` **along the request's variant chain** (an entry captured in a translation renders its
+untranslated layout, widgets and related content through their fallback's published version, exactly as the
+live culture-prefixed URL does). `IPageHistoryService.GetReadSnapshotAsync` governs the page plus every
+item that has sat in its zone tree. Snapshot mode without a snapshot falls back to `Published`.
 
 **Reads (version-explicit / admin):**
 

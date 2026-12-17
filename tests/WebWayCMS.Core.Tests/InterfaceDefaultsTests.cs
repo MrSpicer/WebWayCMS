@@ -79,6 +79,8 @@ public class InterfaceDefaultsTests
         Assert.Multiple(async () =>
         {
             Assert.That(await handler.GetRelatedChildrenAsync("Parent", Guid.NewGuid()), Is.Empty);
+            Assert.That(await handler.GetRelatedChildrenInChainAsync("Parent", Guid.NewGuid()), Is.Empty,
+                "the chain twin defaults to the plain children read (MCP keeps the plain list)");
             Assert.That(await handler.ReorderRelatedAsync("Parent", Guid.NewGuid(), []),
                 Is.EqualTo((false, IAdminCrudHandler.ReorderNotSupportedMessage)));
             Assert.That(await handler.MoveRelatedAsync("Parent", Guid.NewGuid(), Guid.NewGuid(), 0, 1),

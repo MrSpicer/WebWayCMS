@@ -3,6 +3,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Users;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Models.Dashboard;
 
@@ -32,6 +33,7 @@ public sealed class DashboardModel : IDashboardModel
     private readonly IMediaLibrary _media;
     private readonly ISiteService? _sites;
     private readonly ISiteContext? _siteContext;
+    private readonly IContentVariantScope? _variantScope;
     private Task<IReadOnlyList<TypeEntry>>? _types;
 
     public DashboardModel(
@@ -43,7 +45,8 @@ public sealed class DashboardModel : IDashboardModel
         IUserAdminService users,
         IMediaLibrary media,
         ISiteService? sites = null,
-        ISiteContext? siteContext = null)
+        ISiteContext? siteContext = null,
+        IContentVariantScope? variantScope = null)
     {
         _contentTypes = contentTypes ?? throw new ArgumentNullException(nameof(contentTypes));
         _registrations = registrations ?? throw new ArgumentNullException(nameof(registrations));
@@ -54,7 +57,14 @@ public sealed class DashboardModel : IDashboardModel
         _media = media ?? throw new ArgumentNullException(nameof(media));
         _sites = sites;
         _siteContext = siteContext;
+        _variantScope = variantScope;
     }
+
+    /// <summary>
+    /// The admin's selected variant: the Dashboard's counts and Recent Changes cover the selected culture (the
+    /// cards add "n not translated"); the default variant keeps the whole-item counts.
+    /// </summary>
+    private ContentVariant Variant => _variantScope?.Current ?? ContentVariant.Default;
 
     public async Task<DashboardQuickActions> GetQuickActionsAsync(CancellationToken ct = default)
     {
@@ -64,22 +74,54 @@ public sealed class DashboardModel : IDashboardModel
             content.Select(t => new DashboardLink(t.Card.Name, t.Card.Href!, t.Card.IconClass)).ToList());
     }
 
-    public async Task<DashboardRecentChanges> GetRecentChangesAsync(CancellationToken ct = default)
+    public async Task<DashboardRecentChanges> GetRecentChangesAsync(bool everyLanguage = false, CancellationToken ct = default)
     {
         var content = Content(await TypesAsync(ct));
 
         // The overview matches keys case-insensitively, so every row's type is one of these.
         var contentByKey = content.ToDictionary(t => t.Card.Key, StringComparer.OrdinalIgnoreCase);
-        var recent = (await _overview.GetRecentlyChangedAsync(contentByKey.Keys, RecentCount, ct))
+        var variant = Variant;
+        var recentRows = everyLanguage
+            ? await _overview.GetRecentlyChangedAsync(contentByKey.Keys, RecentCount, ct)
+            : await _overview.GetRecentlyChangedInVariantAsync(variant, contentByKey.Keys, RecentCount, ct);
+        var recent = recentRows
             .Select(r =>
             {
                 var type = contentByKey[r.ContentTypeKey];
                 return new DashboardRecentItem(
                     r.Title, type.SingularName, r.ChangeNote, r.State, r.ChangedUtc, r.IsLive,
-                    $"/wadmin/{type.Card.Key}/edit/{r.NodeId}");
+                    EditHref(type.Card.Key, r, variant), r.Culture, r.Segment);
             })
             .ToList();
         return new DashboardRecentChanges(recent, CreateLinks(content).FirstOrDefault());
+    }
+
+    /// <summary>
+    /// A recent change's Edit link. An item's own screens keep its segment, so the link carries it. A change in
+    /// another language than the selected one carries that language's <c>?culture=</c> (the same query-culture
+    /// machinery a preview link uses, so the link opens the item in the language that changed) — in the selected
+    /// language the cookie selects it and the link stays bare.
+    /// </summary>
+    private string EditHref(string contentTypeKey, RecentContentItem row, ContentVariant selected)
+    {
+        var href = $"/wadmin/{contentTypeKey}/edit/{row.NodeId}";
+        var query = new List<string>();
+
+        var rowVariant = new ContentVariant(row.Culture, row.Segment);
+        if (rowVariant != selected)
+        {
+            // The default variant's own tag (e.g. "en") comes from the site's cultures; without them, only a
+            // named culture can be targeted.
+            var tag = row.Culture.Length > 0
+                ? row.Culture
+                : _siteContext?.Cultures.FirstOrDefault(c => c.IsDefault)?.Culture;
+            if (tag?.Length > 0)
+                query.Add($"culture={Uri.EscapeDataString(tag)}");
+        }
+        if (row.Segment.Length > 0)
+            query.Add($"segment={Uri.EscapeDataString(row.Segment)}");
+
+        return query.Count == 0 ? href : href + "?" + string.Join("&", query);
     }
 
     public async Task<IReadOnlyList<DashboardContentTypeCard>> GetContentTypesAsync(CancellationToken ct = default)
@@ -115,7 +157,10 @@ public sealed class DashboardModel : IDashboardModel
     private async Task<IReadOnlyList<TypeEntry>> DescribeTypesAsync(CancellationToken ct)
     {
         var published = await _registrations.GetPublishedByKeyAsync(ct);
-        var counts = await _overview.GetCountsByTypeAsync(ct);
+        // The selected culture's counts (plus "n not translated"); the default variant keeps the whole-item counts.
+        var counts = Variant == ContentVariant.Default
+            ? await _overview.GetCountsByTypeAsync(ct)
+            : await _overview.GetVariantCountsByTypeAsync(Variant, ct);
 
         return _contentTypes.All
             .Select(d => Describe(d, published, counts))

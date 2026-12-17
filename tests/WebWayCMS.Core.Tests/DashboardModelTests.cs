@@ -7,6 +7,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Users;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Dashboard;
 
 namespace WebWayCMS.Core.Tests;
@@ -163,8 +164,11 @@ public class DashboardModelTests
         });
         Handlers(Handler("pages", "Page"), Handler("widgets", "Widget"));
         Registrations(Registration("pages", "Page", "Pages"), Registration("widgets", "Widget", "Widgets"));
-        _overview.GetRecentlyChangedAsync(
-                Arg.Is<IReadOnlyCollection<string>>(k => k.SequenceEqual(new[] { "pages" })), DashboardModel.RecentCount, Arg.Any<CancellationToken>())
+        // The default (everyLanguage: false) covers the selected culture — the default variant here.
+        _overview.GetRecentlyChangedInVariantAsync(
+                Arg.Any<ContentVariant>(),
+                Arg.Is<IReadOnlyCollection<string>>(k => k.SequenceEqual(new[] { "pages" })),
+                DashboardModel.RecentCount, Arg.Any<CancellationToken>())
             .Returns(new List<RecentContentItem>
             {
                 new(nodeId, "Pages", "About", "Edited", ContentVersionState.Draft, changed, true),
@@ -230,5 +234,151 @@ public class DashboardModelTests
 
         await _registrations.Received(1).GetPublishedByKeyAsync(Arg.Any<CancellationToken>());
         await _overview.Received(1).GetCountsByTypeAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task EveryLanguage_ListsAllVariantsChanges_AndLinksEachToItsLanguage()
+    {
+        var frNode = Guid.NewGuid();
+        var changed = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        _contentTypes.All.Returns(new List<ContentTypeDescriptor> { new("pages", typeof(PageDTO), "Page", "Pages") });
+        Handlers(Handler("pages", "Page"));
+        Registrations(Registration("pages", "Page", "Pages"));
+        var defaultNode = Guid.NewGuid();
+        var segmentedNode = Guid.NewGuid();
+        _overview.GetRecentlyChangedAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new List<RecentContentItem>
+            {
+                new(frNode, "pages", "Accueil", "Edited", ContentVersionState.Draft, changed, true, "fr"),
+                new(defaultNode, "pages", "About", "Created", ContentVersionState.Draft, changed, true),
+                new(segmentedNode, "pages", "Segmented", "Edited", ContentVersionState.Draft, changed, true, "fr", "seg1"),
+            });
+
+        var recent = await Model().GetRecentChangesAsync(everyLanguage: true);
+
+        Assert.That(recent.Items.Select(i => i.EditHref), Is.EqualTo(new[]
+        {
+            $"/wadmin/pages/edit/{frNode}?culture=fr",
+            $"/wadmin/pages/edit/{defaultNode}",
+            $"/wadmin/pages/edit/{segmentedNode}?culture=fr&segment=seg1",
+        }), "a row of another language links there; a selected-language (default) row stays bare");
+    }
+
+    [Test]
+    public async Task EveryLanguage_DefaultLanguageRowWithoutItsTag_LinksToTheSelectedItem()
+    {
+        var defaultNode = Guid.NewGuid();
+        var changed = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var scope = new ContentVariantScope();
+        _contentTypes.All.Returns(new List<ContentTypeDescriptor> { new("pages", typeof(PageDTO), "Page", "Pages") });
+        Handlers(Handler("pages", "Page"));
+        Registrations(Registration("pages", "Page", "Pages"));
+        _overview.GetRecentlyChangedAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new List<RecentContentItem>
+            {
+                new(defaultNode, "pages", "About", "Edited", ContentVersionState.Draft, changed, true),
+            });
+        var model = new DashboardModel(_contentTypes, _registrations, _handlers, _overview, _routes, _users, _media,
+            variantScope: scope);
+
+        DashboardRecentChanges recent;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            // No site cultures known: the default language's own tag cannot be named, so the row links to the
+            // item as the admin sees it instead of guessing.
+            recent = await model.GetRecentChangesAsync(everyLanguage: true);
+        }
+
+        Assert.That(recent.Items.Single().EditHref, Is.EqualTo($"/wadmin/pages/edit/{defaultNode}"));
+
+        // A site whose cultures name no default: the tag still cannot be resolved, so the link stays bare.
+        var noDefaultContext = Substitute.For<WebWayCMS.Data.Services.Sites.ISiteContext>();
+        noDefaultContext.Cultures.Returns([new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr", false, 0)]);
+        var noDefaultModel = new DashboardModel(_contentTypes, _registrations, _handlers, _overview, _routes, _users, _media,
+            siteContext: noDefaultContext, variantScope: scope);
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            Assert.That((await noDefaultModel.GetRecentChangesAsync(everyLanguage: true)).Items.Single().EditHref,
+                Is.EqualTo($"/wadmin/pages/edit/{defaultNode}"));
+        }
+    }
+
+    [Test]
+    public async Task EveryLanguage_InATranslation_LinksTheDefaultLanguagesRowsThere()
+    {
+        var defaultNode = Guid.NewGuid();
+        var changed = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var scope = new ContentVariantScope();
+        var siteContext = Substitute.For<WebWayCMS.Data.Services.Sites.ISiteContext>();
+        siteContext.Cultures.Returns(
+        [
+            new WebWayCMS.Data.Services.Sites.SiteCultureInfo("en", true, 0),
+            new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr", false, 1),
+        ]);
+        _contentTypes.All.Returns(new List<ContentTypeDescriptor> { new("pages", typeof(PageDTO), "Page", "Pages") });
+        Handlers(Handler("pages", "Page"));
+        Registrations(Registration("pages", "Page", "Pages"));
+        _overview.GetRecentlyChangedAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new List<RecentContentItem>
+            {
+                new(defaultNode, "pages", "About", "Edited", ContentVersionState.Draft, changed, true),
+            });
+        var model = new DashboardModel(_contentTypes, _registrations, _handlers, _overview, _routes, _users, _media,
+            siteContext: siteContext, variantScope: scope);
+
+        DashboardRecentChanges recent;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            recent = await model.GetRecentChangesAsync(everyLanguage: true);
+        }
+
+        Assert.That(recent.Items.Single().EditHref, Is.EqualTo($"/wadmin/pages/edit/{defaultNode}?culture=en"),
+            "the default language's row targets it by its own tag, not the selected fr");
+    }
+
+    [Test]
+    public async Task InATranslation_CountsAndRecentChangesCoverTheSelectedCulture()
+    {
+        var nodeId = Guid.NewGuid();
+        var changed = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var scope = new ContentVariantScope();
+        _contentTypes.All.Returns(new List<ContentTypeDescriptor> { new("pages", typeof(PageDTO), "Page", "Pages") });
+        Handlers(Handler("pages", "Page"));
+        Registrations(Registration("pages", "Page", "Pages"));
+        _overview.GetVariantCountsByTypeAsync(Arg.Any<ContentVariant>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, ContentTypeCounts>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["pages"] = new(2, 1, 0, 3),
+            });
+        _overview.GetRecentlyChangedInVariantAsync(
+                Arg.Any<ContentVariant>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new List<RecentContentItem>
+            {
+                new(nodeId, "pages", "Accueil", "Edited", ContentVersionState.Draft, changed, false, "fr", "seg1"),
+            });
+        var model = new DashboardModel(_contentTypes, _registrations, _handlers, _overview, _routes, _users, _media,
+            variantScope: scope);
+
+        DashboardContentTypeCard card;
+        DashboardRecentChanges recent;
+        using (scope.Use(new ContentVariant("fr", "seg1")))
+        {
+            card = (await model.GetContentTypesAsync()).Single();
+            recent = await model.GetRecentChangesAsync();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((card.Counts.Total, card.Counts.NotTranslated), Is.EqualTo((2, 3)),
+                "the card counts the language's items and its not-translated ones");
+            Assert.That(recent.Items, Is.EqualTo(new[]
+            {
+                new DashboardRecentItem("Accueil", "Page", "Edited", ContentVersionState.Draft, changed, false,
+                    $"/wadmin/pages/edit/{nodeId}?segment=seg1", "fr", "seg1"),
+            }), "a recent change carries its variant and links to that segment");
+        });
+        await _overview.DidNotReceive().GetCountsByTypeAsync(Arg.Any<CancellationToken>());
+        await _overview.DidNotReceive().GetRecentlyChangedAsync(
+            Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 }

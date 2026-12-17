@@ -84,6 +84,49 @@ public class AdminCrudContainmentTests
     }
 
     [Test]
+    public async Task GetRelatedChildrenInChain_DefaultVariant_UsesThePlainRead()
+    {
+        var first = Faq("First", 0);
+        Children(first);
+
+        var children = await _model.GetRelatedChildrenInChainAsync(Topic, _topic);
+        var notAContainment = await _model.GetRelatedChildrenInChainAsync(nameof(FixtureFaqUpsertViewModel.RelatedFaqIds), _topic);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(children.Select(c => (c.Id, c.Title)), Is.EqualTo(new[] { (first.Version.Node.Id, "First") }));
+            Assert.That(notAContainment, Is.Empty);
+        });
+        await _store.DidNotReceive().FindCurrentDraftsRelatedInChainAsync(
+            Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task GetRelatedChildrenInChain_Translation_MarksTheFallbacksVariant()
+    {
+        var scope = new ContentVariantScope();
+        var mapper = new MapperConfiguration(c => c.AddProfile(new FixtureFaqProfile())).CreateMapper();
+        var model = new FixtureFaqModel(_store, mapper,
+            new AdminCrudServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var translated = Faq("Traduit", 0);
+        translated.Version.Culture = "fr";
+        var fallback = Faq("English", 1); // the default draft, shown through the fallback
+        _store.FindCurrentDraftsRelatedInChainAsync(Topic, _topic, Arg.Any<CancellationToken>())
+            .Returns([translated, fallback]);
+
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+        {
+            var children = await model.GetRelatedChildrenInChainAsync(Topic, _topic);
+
+            Assert.That(children, Is.EqualTo(new[]
+            {
+                new RelatedChild(translated.Version.Node.Id, "Traduit", ContentVersionState.Draft, 0, "fr", ""),
+                new RelatedChild(fallback.Version.Node.Id, "English", ContentVersionState.Draft, 1, "", ""),
+            }), "each child carries the variant the shown draft belongs to");
+        }
+    }
+
+    [Test]
     public async Task ReorderRelated_SavesOnlyTheChildrenThatMoved_WithTheirNewOrdinal()
     {
         var a = Faq("A", 0, version: 3);

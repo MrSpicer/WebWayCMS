@@ -302,6 +302,14 @@ public class ContentZoneModel : AdminCrudModel<ContentZoneDTO>, IContentZoneMode
     public Task<ContentWriteResult> DeleteItemVariantAsync(Guid nodeId, ContentVariant variant, CancellationToken ct = default)
         => _itemStore.DeleteVariantAsync(nodeId, variant, ct);
 
+    /// <summary>
+    /// Hard-deletes a zone item's node: its owned zones (their content included), its widget route rows and the
+    /// item itself. The item's own delete — what removing its last remaining variant runs, so no orphan node with
+    /// no version is left behind.
+    /// </summary>
+    internal Task<bool> DeleteItemNodeAsync(Guid itemNodeId, CancellationToken ct = default)
+        => _service.DeleteItemAsync(itemNodeId, ct);
+
     /// <summary><see cref="IContentZoneService.GetDescendantItemNodeIdsAsync"/>.</summary>
     internal Task<List<Guid>> GetDescendantItemNodeIdsAsync(Guid containerItemNodeId, CancellationToken ct = default)
         => _service.GetDescendantItemNodeIdsAsync(containerItemNodeId, ct);

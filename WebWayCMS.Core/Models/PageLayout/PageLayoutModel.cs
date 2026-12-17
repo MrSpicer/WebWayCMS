@@ -67,7 +67,9 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
     public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
     {
         var (skip, take) = ListPaging.FromQuery(query);
-        var page = await _store.GetCurrentDraftsPageAsync(skip, take, ct);
+        // The chain read, so a layout not translated into the selected variant shows its fallback, marked by the
+        // variant the shown draft belongs to; the default variant keeps the plain read (and its SQL).
+        var page = await _store.GetCurrentDraftsInChainPageAsync(skip, take, ct);
         var layouts = page.Items;
         var published = await _store.GetPublishedNodeIdsAsync(ct) ?? [];
         var pending = await _pageHistory.GetPagesWithUnpublishedChangesAsync(layouts.Select(l => l.Version.Node.Id), ct) ?? [];
@@ -87,7 +89,9 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
                     HasPendingChanges = published.Contains(l.Version.Node.Id) && pending.Contains(l.Version.Node.Id),
                     IsSiteDefault = siteDefault == l.Version.Node.Id,
                     CreationDate = l.Version.Node.CreatedUtc,
-                    ModificationDate = l.Version.CreatedUtc
+                    ModificationDate = l.Version.CreatedUtc,
+                    SourceCulture = l.Version.Culture,
+                    SourceSegment = l.Version.Segment
                 })
                 .ToList()
         };

@@ -883,6 +883,13 @@ public sealed class ContentZoneService : IContentZoneService
         if (historical == null)
             return (false, IContentZoneService.VersionNotFoundMessage);
 
+        // The restore runs in the restored version's own variant (the store's rule): the stale check compares
+        // against, and the write edits, that language's draft — whatever the caller's selected culture was
+        // (MCP without a culture, a stale tab). In the zone editor the shown draft is that variant's, so the
+        // behavior is unchanged there.
+        using var restoredVariantScope = _variantScope.Use(
+            new ContentVariant(historical.Version.Culture, historical.Version.Segment));
+
         var itemNodeId = historical.Version.NodeId;
         var current = await EffectiveDraftAsync(itemNodeId, ct);
         if (current == null)

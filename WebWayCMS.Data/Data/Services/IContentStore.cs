@@ -70,8 +70,23 @@ public interface IContentStore<T> where T : class, IVersionedContent
     /// <summary>One page of the chain's current drafts with no relation <paramref name="name"/> (e.g. root pages), newest first.</summary>
     Task<ContentPage<T>> FindCurrentDraftsWithoutRelationInChainPageAsync(string name, int skip, int take, CancellationToken ct = default);
 
+    /// <summary>
+    /// The chain twin of <see cref="FindCurrentDraftsRelatedAsync"/>: each related item's current draft in the best
+    /// variant of the ambient write variant's fallback chain that has one, by ordinal, then newest first.
+    /// </summary>
+    Task<List<T>> FindCurrentDraftsRelatedInChainAsync(string name, Guid targetNodeId, CancellationToken ct = default);
+
+    /// <summary>One page of <see cref="FindCurrentDraftsRelatedInChainAsync"/> (by ordinal, then newest first), with the total.</summary>
+    Task<ContentPage<T>> FindCurrentDraftsRelatedInChainPageAsync(string name, Guid targetNodeId, int skip, int take, CancellationToken ct = default);
+
     /// <summary>Counts the current drafts' relation <paramref name="name"/> rows, grouped by target node.</summary>
     Task<Dictionary<Guid, int>> CountCurrentDraftsByRelationAsync(string name, CancellationToken ct = default);
+
+    /// <summary>
+    /// The chain twin of <see cref="CountCurrentDraftsByRelationAsync"/>: counts the fallback chain's current drafts
+    /// (one per node, the best variant that has one), so a list's child count matches what its chain-read list shows.
+    /// </summary>
+    Task<Dictionary<Guid, int>> CountCurrentDraftsByRelationInChainAsync(string name, CancellationToken ct = default);
 
     /// <summary>Counts the current drafts grouped by <paramref name="keySelector"/>.</summary>
     Task<Dictionary<TKey, int>> CountCurrentDraftsByAsync<TKey>(Expression<Func<T, TKey>> keySelector, CancellationToken ct = default)
