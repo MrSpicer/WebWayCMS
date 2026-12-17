@@ -1,0 +1,222 @@
+# Area 23: Content Variants
+
+A content item can have one variant per language (culture) and segment, each with its own versions and publish state.
+
+**Depends on:** [Data Tier](01-data-tier.md), [CMS Routing](03-page-routing.md), [Sites](19-sites.md),
+[Content Relations](17-content-relations.md), [Caching](18-caching.md)
+
+---
+
+## 1. Overview
+
+The CMS ships the mechanism and the culture axis; a segment axis comes from a module (`IAdminVariantAxis`). A variant
+is `(Culture, Segment)`, both already columns on `ContentVersion` (`""` = the site's default culture / default
+segment, so existing data needs no migration). Every variant has its own versions, drafts, publish state and page
+history.
+
+## 2. Site Cultures
+
+**Site cultures** (`SiteCultures`: `Culture`, `IsDefault`, `Order`): enabled languages from the seed `site` block
+`"cultures"`, synced at boot. Changing an existing default culture is refused with a warning (the old default keeps
+the `""` variant; the requested tag is enabled as a prefix). The default culture maps to the `""` variant and its URLs
+are bare; each other culture is a URL **prefix** (`/fr-ca/about`). `ISiteRegistry`/`ISiteContext.Cultures` memoize
+them (an empty list too, so a default-only site has no per-request query); MCP `list_sites` reports them. Enabling a
+culture whose tag is already a route's first segment is refused with a warning. A write variant's culture is validated
+against them (`SiteCultures.ResolveVariantCulture`): the default culture's own tag maps to the bare `""` variant, an
+enabled non-default tag is kept, and an unenabled tag is ignored (admin filter), a protocol error (MCP) or a skipped
+seed item — never a version the site cannot read.
+
+## 3. Read Fallback
+
+**Read fallback** is one ordered chain (`ContentVariantChain`): requested culture → enabled parents (`fr-ca` → `fr`) →
+default, always ending default, so a missing translation never 404s. `IContentReadContext.Variants` carries it; a
+single-entry chain keeps the old exact SQL.
+
+## 4. Writes
+
+**Writes** are stamped by the ambient `IContentVariantScope` (default unless an admin switcher/MCP/seeder opens one);
+a request can also pin it on `HttpContext.Items` (`ContentVariantScope.ItemKey`, the `?culture=` preview). **A variant
+starts inside its first save:** `ContentStore.SaveDraftAsync` on a node with no current draft in the write variant
+takes a baseline: the current draft of the variant the saved entity was read in when the write variant falls back to
+it (`ContentVariantFallback`: culture without segment → enabled parent cultures → default; the zone editor edits the
+`fr` widget it shows in `fr-ca`), else the default's (a form maps a fresh entity). Relations are carried,
+`expectedVersionNumber` is checked against it, the baseline's draft is untouched, and the store mints the variant's
+first version ("Variant created", numbered after any older versions of that variant, else 0, reported as `Created`),
+so a refused save never leaves a half-started translation. The lifecycle gate fills `ContentOperation.Variant` from
+the write scope when a caller names none, so every guard and event sees the variant.
+
+## 5. Invariant Fields
+
+**Invariant fields** (`[Invariant]` + `InvariantFieldMap`, Data) are owned by the default variant: a non-default read
+overlays them from the default version in the same mode; a non-default save keeps them. Containments (except `Zone`
+placement/`IsActive`, which vary) are invariant, as are registered `InvariantRelation`s (e.g. a page's
+`config.PageLayoutNodeId`). Reference/Owned relations (`config.*`, `RouteIds`) vary.
+
+## 6. Routes
+
+**Routes are per culture** (`CMSRoutes.Culture`, unique `(Culture, Pattern)`): publishing a culture-level variant (the
+default or a translation) projects its culture's rows.
+
+**Segment variants share their culture's URLs:** they never project, unpublish or delete route rows, so publishing or
+unpublishing a segment leaves the culture's page and widget routes untouched. Publishing a translated page also
+registers the widget routes of the translated page's live widgets from its fallback chain (an untranslated Article
+widget gets its translated-page URL).
+
+**Slugs vary per culture:** a translated page's Derived route gets its culture's row from the translated slug even
+when the route item itself is not translated (the default's route item supplies mode, order and navigation name;
+nothing is published on it), and the re-projection of live descendants does the same; an untranslated **Explicit**
+route gets no row (the transformer falls back).
+
+**Slugs are unique per culture** (`AdminCrudModel.IsSlugTakenAsync`: page siblings, articles globally): in culture C
+an item answers to its C slug, else its default one; a save in C is checked in C, a default-language save in the
+default culture and every culture the item is not translated in.
+
+Pattern availability (`IsPatternAvailableAsync`, `UpsertAsync`) also checks cultures whose fallback chains overlap, so
+an explicit row in one culture cannot shadow another page's fallback URL in that culture (same owner/route node across
+cultures is allowed). A rebuild/unpublish deletes only the write culture's rows (a default-culture rebuild never
+removes a translation's URL; only a hard delete removes every culture's rows). A default rename also re-projects a
+translated descendant whose parent had no row in its culture, and re-derives the affected cultures' widget rows (never
+creating a translation).
+
+`CMSRouteTransformer` strips an enabled non-default prefix and matches the chain in one pass — a literal pattern beats
+a parameterized one in any culture, then the requested culture and its fallbacks in rank order, then the route's
+`Order`; a row outside the chain is never considered. A reserved path behind the prefix is a 404, and
+`ICmsLinkBuilder` never prefixes a reserved path (`/wadmin`, `/_preview`, `/Identity`, `/api`, `/mcp`; one shared
+`CmsReservedPaths` check in Data).
+
+`ICmsLinkBuilder` builds public links with the culture prefix; `PageHeadBuilder` emits `hreflang` alternates for
+**every enabled culture** (an untranslated page renders its fallback under the culture's prefix, which tells a visitor
+the page is not translated rather than redirecting them) — each culture's own row, else the default row behind its
+prefix — plus `x-default` (the default row).
+
+On a widget route (an article under the page) the routable widget reports its route values per variant culture
+(`WidgetRouteAlternates.Set` on `HttpContext.Items`, Core `Linking/`; the Article widget reports each culture's
+published slug via `IArticleModel.GetPublishedSlugsAsync`), and each culture's widget row (else the default row) is
+filled with its chain's first reported values (`WidgetRouteAlternates.Fill`); a widget that reports nothing gets no
+alternates. A widget that renders after the head (a page layout zone) is resolved before it renders
+(`IRoutableViewComponent.ResolveRouteAlternatesAsync`, Article looks up its published slugs) or falls back to the
+matched route values for the current culture. The `/wadmin/cmsroutes` list shows each row's culture, and editing a
+manual row keeps it in its own culture.
+
+## 7. Caching
+
+**Caching varies by the chain key** (output cache `variant` and the data cache key), and a publish in any variant
+bumps the generation. The `?culture=` and `?segment=` preview query pins the whole variant for the request.
+
+## 8. View Localization
+
+**View localization** (both modes): `CmsLocalizationRegistration` calls `AddLocalization` (`ResourcesPath =
+"Resources"`) and the pipeline calls `UseRequestLocalization` **after** `UseRouting`. `CmsRouteCultureProvider` reads
+the culture the transformer recorded in `CmsRequestCulture.ItemKey` (or the site's default culture when a request is
+bare), so the view language matches the content language; it also lazily adds that culture to the framework's
+`SupportedCultures`/`SupportedUICultures` (which the middleware would otherwise compare against the server's culture
+and discard). The framework query/cookie/Accept-Language providers are removed, and a host adds its own providers
+through `Configure<RequestLocalizationOptions>` after `AddWebWayCms*`. `/wadmin` and `/Identity/Account/Manage` and
+`/Identity` use the admin's selected culture as the **UI culture only** (`AdminCultureSelection`; formatting stays
+invariant); with no selection `/wadmin` and `/Identity/Account/Manage` stay neutral (English). The shipped public
+strings (widget `view.*`/`list.*`, the Presentation `_Layout`/Error/preview fallbacks, the login/registration/reset
+Identity pages) use `IViewLocalizer` / `IStringLocalizer<T>`; English is the neutral resource and no translations
+ship.
+
+## 9. Variants API
+
+`delete_variant` distinguishes a missing variant from a live one (`IContentStore.DeleteVariantAsync` returns
+`ContentWriteResult`). Segment values (admin `?segment=`, MCP, seed, store backstop) are trimmed, limited to 64
+characters, and a non-empty segment must be listed by the registered `segment` `IAdminVariantAxis` (no segment axis
+means no non-empty segment). Changing the seed's default culture is refused with a warning (see [Site
+Cultures](#2-site-cultures)).
+
+## 10. The Admin's Selected Culture
+
+**Admin selected culture** (admin mode): `AdminCultureMiddleware` (after `UseAuthentication`, before `UseRouting`)
+reads the `wwc_admin_culture` cookie for `/wadmin`, `/api` and `/Identity`, validates it against the site's enabled
+cultures (`AdminCultureSelection`), records the selection and on `/wadmin`/`/api` sets `CmsRequestCulture` and the
+write variant before routing (so the Dashboard loads the selected culture). The navbar dropdown posts to `POST
+/wadmin/culture` (antiforgery, enabled cultures only, local `returnUrl`; item screens return to their version history,
+lists drop the segment; hidden on culture-neutral screens and one-culture sites; names are in the language itself,
+with the region when regional variants share a language, e.g. `Français (Canada)`). Switching culture only rewrites
+real content-type edit screens to version history; a CMS page path such as `/wadmin/users/edit/{id}` stays on its
+screen.
+
+**View Site** opens the selected culture's home. `ContentVariantScopeFilter` (admin surfaces only: `/wadmin` and
+`/api`) resolves posted/query culture, then the cookie, then the default; a route-transformer pin
+(`ContentVariantScope.PinnedItemKey`) is never overruled. `_VariantHidden` and the `content-variant-culture` meta tag
+always name the culture (the default's own tag for the default variant), so an older tab never saves into the language
+another tab selected; a post-save redirect keeps `?culture=` only when the posted culture differs from the cookie
+(`AdminCultureUrls`). Admin links carry no `?culture=` (`/_preview` links still do); the segment stays on one item's
+own screens (edit, create, history, zone editor) and is dropped by every link to a list. `_LayoutAdmin` sets `<html
+lang>` from the UI culture.
+
+## 11. Admin Variant Switcher
+
+**Admin variant switcher** (admin mode): a link row per registered module `IAdminVariantAxis` (e.g. the TestHost's
+segment axis; the culture axis is hidden, since the navbar dropdown selects it) above every content edit form, the
+page/layout zone editor and the version history. `_VariantHidden` round-trips the variant on every POST (save,
+publish/unpublish, discard, restore/delete version) and `_DeleteConfirmModal` carries it too. Version history is
+filtered to the selected variant, and its "latest"/title are recomputed per variant
+(`VersionHistoryViewModel.RestrictToVariant`: version numbers count up separately per language). The Pages/Articles
+lists and the children panel show a "translations" tag, built from **one batched** `IContentVariantLookup` read per
+list (not a version-history read per row). The edit form of a not-yet-translated item offers a **Start from** picker
+(`?from=`: a default-language version, preselected the latest published, else the current draft, or `blank`, which
+empties the text fields, `VariantStartingContent`). In a translation the fields the default owns
+(`IAdminCrudHandler.GetDefaultOwnedFieldsAsync`: `[Invariant]` members and containments) render **locked**
+(`<form-fields>` `LockedPropertiesViewDataKey`: the control inside an `inert` wrapper, so its value still posts, plus
+an "Edit in the default language" link that drops both culture and segment). **Lists and pickers fall back along the
+variant chain** (`ContentStore` fallback-chain reads): entity pickers include untranslated items (so an untranslated
+current value survives a save), the Pages admin list roots are the fallback chain's root pages and its subtrees
+include translated children of untranslated parents, and Page Navigation uses the translated title on a translated
+public page. Reordering a parent's children is default-variant-only (the UI hides the controls and the model refuses
+it), since containment order is invariant. Deleting in a non-default variant deletes only that translation/segment
+(matching MCP), with the confirm dialog saying so. Version history of an untranslated widget falls back to its
+parent/default culture's versions instead of 404ing.
+
+**The zone editor in a translation shows what its visitors see**: each item from the first variant of the visitor
+chain that has a draft (`fr-ca` → `fr` → default, `ContentVariantFallback`; `PageZoneTree.CurrentDraftItems` via
+`CurrentDraftsIn`, the zone service's and `ContentZoneModel`'s item reads; `OwnCurrentDraftItems` is the variant
+alone, for pending changes and page-set history). Editing, removing, moving or reordering a fallback widget copies
+**the draft shown** into the translation through the store's first save (version-checked against it; the fallback's
+widget is untouched), so a widget that exists only in `fr` is editable in `fr-ca`, and a new item's ordinal counts
+every chain variant's items. Admin redirects and the zone editor/history links keep the variant
+(`AdminVariantUrls`/`_VariantHidden`), so an action does not silently return the editor to the default language. AJAX
+calls (`window.WebWayAdmin.request`) forward the screen's variant from the layout's `content-variant-*` meta tags. The
+widget configuration form (`/wadmin/widgets/registry/{name}/form`) follows the selected variant despite the `widgets`
+handler being culture-neutral, so its "Inherit from parent" choices come from the edited language; zones and their
+ownership are default-variant content, so zone names/filters (the zone items list and page history) read them in the
+default variant, and the page/layout zone editor's Published flag checks the selected variant only. Axis options
+(`IAdminVariantAxis.GetOptions`) are always read through `AdminVariantAxes.GetOptions` in the default variant scope,
+and the switcher always shows an axis whose current value is not the default (so a segment can always be left).
+
+**Culture-neutral screens** (`IAdminCrudHandler.IsCultureNeutral`: `widgets`, `pagetypes`, `contenttypes`,
+`formcomponents`, `cmsroutes` and `contentzones`, plus the single-zone editor) stay in the default variant whatever
+was selected and show no language UI (`AdminCultureNeutral`).
+
+## 12. MCP
+
+Content/child/version/page-history tools take optional `culture`/`segment` (the write/read variant, validated against
+the site's enabled cultures); `update_content`/`update_child` start a missing translation from the default's current
+draft (inside the save, so a refused update creates nothing), and `delete_content`/`delete_child` with a non-default
+culture delete **only that translation** (never the whole item and its child pages). `create_variant` starts a variant
+(optionally from a default version) and `delete_variant` removes one; `get_content_state` reports each variant's state
+(`ContentVariantSummary`). The variant tools delegate to
+`IAdminCrudHandler.CreateVariantAsync`/`DeleteVariantAsync`/`GetVariantsAsync` (implemented by `AdminCrudModel`).
+
+## 13. Unpublishing a Translation
+
+**Unpublishing a translation** (page or page layout, or deleting it: `AdminCrudModel.OnVariantDeletedAsync`) also
+unpublishes that variant's live zone items (`IContentZoneService.UnpublishRootZoneVariantAsync`; a no-op in the
+default variant, whose items an unpublished root hides), since the root falls back to the default one; a republish
+puts them back.
+
+The Dashboard counts (`ContentOverviewService`) count the default variant only; a recent change reports "live" in its
+own variant.
+
+## 14. Seeding
+
+A seed item may set `culture`/`segment` (the culture must be enabled on the site) and, to translate an existing item,
+`variantOf: "@seed:…"` (the default item's node) or a **raw node id**; it starts from the default's current draft and
+overlays its fields. The variant starts inside the ordinary save (no pre-created "Variant created" version; a save
+refused by validation leaves none behind). A segment must be listed by the `segment` admin variant axis and fit 64
+characters. `@seed:` references resolve through the default ledger row, else any variant's row, so an item that exists
+only in a non-default language still resolves. `ContentSeedRecords` is keyed by `(SeedId, Culture, Segment)`
+(migration `AddVariantToContentSeedRecords`), and a page's `publish`/zone items publish in their own variant. The
+rendering chain falls back, so an untranslated page keeps its default URL.
