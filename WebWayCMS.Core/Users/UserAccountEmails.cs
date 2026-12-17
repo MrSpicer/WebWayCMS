@@ -38,7 +38,7 @@ public sealed class UserAccountEmails : IUserAccountEmails
     {
         var code = Encode(await _users.GenerateUserTokenAsync(user, InvitationTokenProvider.ProviderName, InvitationTokenProvider.Purpose));
         var link = _links.AcceptInvitation(user.Id, code);
-        return await SendAsync(user.Email!, InvitationSubject,
+        return await SendAsync(user.Id, user.Email!, InvitationSubject,
             $"An administrator created an account for you. Set your password by <a href='{HtmlEncoder.Default.Encode(link)}'>clicking here</a>.");
     }
 
@@ -46,7 +46,7 @@ public sealed class UserAccountEmails : IUserAccountEmails
     {
         var code = Encode(await _users.GenerateEmailConfirmationTokenAsync(user));
         var link = _links.ConfirmEmail(user.Id, code);
-        return await SendAsync(user.Email!, ConfirmationSubject,
+        return await SendAsync(user.Id, user.Email!, ConfirmationSubject,
             $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(link)}'>clicking here</a>.");
     }
 
@@ -54,17 +54,17 @@ public sealed class UserAccountEmails : IUserAccountEmails
     {
         var code = Encode(await _users.GeneratePasswordResetTokenAsync(user));
         var link = _links.ResetPassword(code);
-        return await SendAsync(user.Email!, ResetSubject,
+        return await SendAsync(user.Id, user.Email!, ResetSubject,
             $"Please reset your password by <a href='{HtmlEncoder.Default.Encode(link)}'>clicking here</a>.");
     }
 
-    public Task<bool> SendEmailChangedNoticeAsync(string previousEmail, string newEmail) =>
-        SendAsync(previousEmail, EmailChangedSubject,
+    public Task<bool> SendEmailChangedNoticeAsync(string accountId, string previousEmail, string newEmail) =>
+        SendAsync(accountId, previousEmail, EmailChangedSubject,
             $"An administrator changed your account's email address to {HtmlEncoder.Default.Encode(newEmail)}. " +
             "If you didn't expect this, contact the site administrator.");
 
     private static string Encode(string token) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
 
-    private Task<bool> SendAsync(string email, string subject, string html) =>
-        _sender.TrySendEmailAsync(email, subject, html, _logger);
+    private Task<bool> SendAsync(string accountId, string email, string subject, string html) =>
+        _sender.TrySendEmailAsync(email, subject, html, _logger, accountId);
 }

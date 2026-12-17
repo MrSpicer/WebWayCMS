@@ -163,7 +163,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
 
                     await _emailSender.TrySendEmailAsync(Input.Email, "Confirm your email",
                         $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.",
-                        _logger);
+                        _logger, userId);
 
                     // A failed role assignment surfaces instead: the account exists but is unusable until an Admin fixes it.
                     if (!roleResult.Succeeded)

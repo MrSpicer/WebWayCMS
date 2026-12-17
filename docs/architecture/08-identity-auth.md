@@ -3,7 +3,7 @@
 **Namespaces:**
 - `WebWayCMS.Data.DbContexts` — `CmsDbContext`
 - `WebWayCMS.Services` — `UserService`
-- `WebWayCMS.Identity` — `SmtpEmailSender`, `LoggingEmailSender`, `SmtpOptions`, `GoogleAuthOptions`, `MicrosoftAuthOptions`, `GitHubAuthOptions`
+- `WebWayCMS.Identity` — `SmtpEmailSender`, `SmtpOptions`, `GoogleAuthOptions`, `MicrosoftAuthOptions`, `GitHubAuthOptions`
 - `WebWayCMS.Areas.Identity` — scaffolded ASP.NET Identity Razor Pages (in `WebWayCMS.Presentation`)
 - `WebWayCMS` — `AuthRateLimiting`, `CmsPasskeyEndpoints`
 
@@ -58,34 +58,29 @@ public class UserService
 
 ---
 
-## 3. Email Sending (`SmtpEmailSender` / `LoggingEmailSender`)
+## 3. Email Sending (`SmtpEmailSender`)
 
-`CmsIdentityRegistration.ConfigureEmailSender` registers a single `IEmailSender` chosen by whether
-`Smtp:Host` is set:
+`CmsIdentityRegistration.ConfigureEmailSender` registers a single `IEmailSender`:
 
 ```csharp
 services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
 
-var senderType = string.IsNullOrWhiteSpace(configuration["Smtp:Host"])
-    ? typeof(LoggingEmailSender)
-    : typeof(SmtpEmailSender);
-
+// SmtpEmailSender is registered unconditionally: an unconfigured SMTP host is only an error
+// when a send is actually attempted, and the sender throws naming the missing key then.
 // AddDefaultIdentity seeds a NoOpEmailSender IEmailSender before this runs, so TryAdd* alone
 // would be a no-op. Replace that framework default with the real sender, but leave a
 // host-registered IEmailSender untouched (a host that registers its own sender keeps it).
 var existing = services.FirstOrDefault(d => d.ServiceType == typeof(IEmailSender));
 if (existing is null || existing.ImplementationType == typeof(NoOpEmailSender))
-    services.Replace(ServiceDescriptor.Singleton(typeof(IEmailSender), senderType));
+    services.Replace(ServiceDescriptor.Singleton(typeof(IEmailSender), typeof(SmtpEmailSender)));
 ```
 
 - **`SmtpEmailSender`** is a real sender built on the BCL's `System.Net.Mail.SmtpClient` — no third-party
   package. It reads the `Smtp` section and, when `SendEmailAsync` is called, builds an HTML
-  `MailMessage` and delivers it over SMTP. It throws an `InvalidOperationException` naming the missing
-  key if `Smtp:Host` **or** `Smtp:FromAddress` is empty at send time.
-- **`LoggingEmailSender`** is the fallback when `Smtp:Host` is blank (any dev box or
-  `scripts/StartIntegrationHost.sh`). It never throws: it logs the recipient, subject, and full message
-  to Serilog, plus a `Warning` that the message was **not delivered** — so registration succeeds and the
-  confirmation link is recoverable from the log instead of a 500 with a half-created user.
+  `MailMessage` and delivers it over SMTP. It is registered unconditionally and throws an
+  `InvalidOperationException` naming the missing key if `Smtp:Host` **or** `Smtp:FromAddress` is empty at
+  send time — an unconfigured host is not an error until a send is attempted, and a failed send is never
+  faked into the log.
 
 **Host precedence:** `AddDefaultIdentity` itself registers a `NoOpEmailSender` `IEmailSender`; the CMS
 replaces that default with the sender chosen above, but leaves a host that has already registered its
@@ -95,7 +90,7 @@ own `IEmailSender` untouched — the CMS never overrides an explicit host regist
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `Smtp:Host` | `string` | — | SMTP server host. Blank ⇒ `LoggingEmailSender` (log-only). |
+| `Smtp:Host` | `string` | — | SMTP server host. Blank ⇒ a send attempt throws. |
 | `Smtp:Port` | `int` | `587` | SMTP server port (submission over TLS). |
 | `Smtp:EnableSsl` | `bool` | `true` | Use TLS (STARTTLS/SMTPS). |
 | `Smtp:UserName` | `string` | — | Optional user name for authenticated relays. |
@@ -105,7 +100,8 @@ own `IEmailSender` untouched — the CMS never overrides an explicit host regist
 
 Because `SignIn.RequireConfirmedAccount = true`, a host **must** configure `Smtp` (or a mail catcher
 like smtp4dev in development) for registration confirmation and password-reset emails to actually
-be delivered — otherwise they land in the log only.
+be delivered — otherwise the send fails (logged, never faked) and an Admin confirms the account
+through user management.
 
 **General email sending:** `IEmailSender` is also the CMS's general email API — a host site (or CMS
 code) that needs to send mail injects `IEmailSender` and gets the same configured sender; there is no
@@ -114,7 +110,8 @@ separate email service.
 **Send failures never break an account page:** the scaffolded `Register`, `ExternalLogin`,
 `ForgotPassword` and `ResendEmailConfirmation` pages send through
 `EmailSenderExtensions.TrySendEmailAsync` (`WebWayCMS.Identity`), which catches any exception and logs
-an error with the recipient and subject (never the body — it carries the token). An unreachable or
+an error with the subject, the thrown error, and the account id when the caller knows it (else the
+recipient) — never the body, which carries the token. An unreachable or
 misconfigured SMTP server therefore still lands the user on `RegisterConfirmation` /
 `ForgotPasswordConfirmation` (or the Resend page's usual "Verification email sent" message, which is the
 same whether or not the account exists); the user retries with Resend / Forgot password once mail works.
@@ -538,7 +535,7 @@ anyone else and on public pages, and their forms post to an Admin-only controlle
 | `IUserAdminService` / `UserAdminService` | Data (`Services/Users`) | Identity `UserManager`/`RoleManager` + the profile rows: list (role / status filters, paging), detail, invite, update, roles, confirm, lock/unlock, sign-out-everywhere, reset 2FA, revoke tokens, remove passkeys / external logins, soft delete / restore / purge, role CRUD, `RecordLoginAsync`. One Serilog audit line per write (`User management: {Actor} {Action} {TargetEmail} ({Target})`). |
 | `UserManagementGuards` | Data | Never leave no **active** Admin (in the Admin role, not locked, not deleted); no self-destructive action (delete, lock, removing your own Admin role). |
 | `IUserManagementModel` / `UserManagementModel` | Core (`Users`) | The service plus the account emails and password re-entry; returns one user-facing message. Used by the widget controller and the MCP tools. |
-| `IUserAccountEmails` / `IUserAccountLinks` | Core | Invitation, confirmation, reset and "email changed" emails, sent through `TrySendEmailAsync` (a failed send is reported in the message, never thrown); links from the current request's origin. |
+| `IUserAccountEmails` / `IUserAccountLinks` | Core | Invitation, confirmation, reset and "email changed" emails, sent through `TrySendEmailAsync` with the account id (a failed send is reported in the message and logged with the id, never thrown); links from the current request's origin. |
 | `AdminUserManagementController` | Admin | `POST /wadmin/usermanagement/…` (one action per operation, antiforgery, local `returnUrl`, TempData flash). |
 | `UsersViewComponent`, `UserRolesViewComponent` | Presentation (views in Admin) | The widgets. |
 | `UserToolset` | Mcp | The MCP tools. |

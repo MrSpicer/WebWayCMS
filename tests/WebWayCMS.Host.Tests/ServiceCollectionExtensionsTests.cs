@@ -321,26 +321,10 @@ public class ServiceCollectionExtensionsTests
     }
 
     [Test]
-    public void Provider_NoSmtp_ResolvesLoggingEmailSender()
+    public void Provider_NoSmtp_ResolvesSmtpEmailSender()
     {
         var builder = NewBuilder();
         AddConnection(builder);
-        builder.Services.AddWebWayCms(builder.Configuration);
-        using var app = builder.Build();
-
-        Assert.That(app.Services.GetRequiredService<IEmailSender>(), Is.InstanceOf<LoggingEmailSender>());
-    }
-
-    [Test]
-    public void Provider_WithSmtp_ResolvesSmtpEmailSender()
-    {
-        var builder = NewBuilder();
-        AddConnection(builder);
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["Smtp:Host"] = "smtp.example.com",
-            ["Smtp:FromAddress"] = "noreply@example.com",
-        });
         builder.Services.AddWebWayCms(builder.Configuration);
         using var app = builder.Build();
 

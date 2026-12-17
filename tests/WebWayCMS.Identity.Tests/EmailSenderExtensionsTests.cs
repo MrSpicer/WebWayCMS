@@ -27,14 +27,14 @@ public class EmailSenderExtensionsTests
     }
 
     [Test]
-    public async Task TrySendEmailAsync_SenderThrows_ReturnsFalseAndLogsError()
+    public async Task TrySendEmailAsync_SenderThrowsWithoutAccountId_ReturnsFalseAndLogsRecipientSubjectAndError()
     {
         var sender = Substitute.For<IEmailSender>();
         var failure = new InvalidOperationException("SMTP down");
         sender.SendEmailAsync(default!, default!, default!).ThrowsAsyncForAnyArgs(failure);
         var logger = Substitute.For<ILogger>();
 
-        var sent = await sender.TrySendEmailAsync("a@example.com", "Subject", "<p>secret-token</p>", logger);
+        var sent = await sender.TrySendEmailAsync("[EMAIL]", "Subject", "<p>secret-token</p>", logger);
 
         Assert.That(sent, Is.False);
         var log = logger.ReceivedCalls().Single(c => c.GetMethodInfo().Name == nameof(ILogger.Log));
@@ -43,7 +43,30 @@ public class EmailSenderExtensionsTests
         {
             Assert.That(args[0], Is.EqualTo(LogLevel.Error));
             Assert.That(args[3], Is.SameAs(failure));
-            Assert.That(args[2]!.ToString(), Does.Contain("a@example.com").And.Contain("Subject"));
+            Assert.That(args[2]!.ToString(), Does.Contain("[EMAIL]").And.Contain("Subject"));
+            Assert.That(args[2]!.ToString(), Does.Not.Contain("secret-token"));
+        });
+    }
+
+    [Test]
+    public async Task TrySendEmailAsync_SenderThrowsWithAccountId_ReturnsFalseAndLogsAccountSubjectAndError()
+    {
+        var sender = Substitute.For<IEmailSender>();
+        var failure = new InvalidOperationException("SMTP down");
+        sender.SendEmailAsync(default!, default!, default!).ThrowsAsyncForAnyArgs(failure);
+        var logger = Substitute.For<ILogger>();
+
+        var sent = await sender.TrySendEmailAsync("[EMAIL]", "Subject", "<p>secret-token</p>", logger, "u1");
+
+        Assert.That(sent, Is.False);
+        var log = logger.ReceivedCalls().Single(c => c.GetMethodInfo().Name == nameof(ILogger.Log));
+        var args = log.GetArguments();
+        Assert.Multiple(() =>
+        {
+            Assert.That(args[0], Is.EqualTo(LogLevel.Error));
+            Assert.That(args[3], Is.SameAs(failure));
+            Assert.That(args[2]!.ToString(), Does.Contain("u1").And.Contain("Subject"));
+            Assert.That(args[2]!.ToString(), Does.Not.Contain("[EMAIL]"));
             Assert.That(args[2]!.ToString(), Does.Not.Contain("secret-token"));
         });
     }

@@ -215,7 +215,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
 
                         await _emailSender.TrySendEmailAsync(Input.Email, "Confirm your email",
                             $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.",
-                            _logger);
+                            _logger, userId);
 
                         // If account confirmation is required, we need to show the link if we don't have a real email sender
                         // If account confirmation is required, we need to show the link if we don't have a real email sender.

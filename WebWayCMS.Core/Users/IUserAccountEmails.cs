@@ -19,5 +19,5 @@ public interface IUserAccountEmails
     Task<bool> SendPasswordResetAsync(IdentityUser user);
 
     /// <summary>Tells <paramref name="previousEmail"/> that an administrator changed the account's email.</summary>
-    Task<bool> SendEmailChangedNoticeAsync(string previousEmail, string newEmail);
+    Task<bool> SendEmailChangedNoticeAsync(string accountId, string previousEmail, string newEmail);
 }

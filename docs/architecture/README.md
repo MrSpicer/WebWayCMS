@@ -9,7 +9,7 @@ The libraries are distributed as NuGet packages: a host references the single um
 | Library | Contents |
 |---|---|
 | `WebWayCMS.Data` | DTOs, `CmsDbContext`, entity configurations, Services (content stores, media library/blob store), Migrations |
-| `WebWayCMS.Identity` | UserService, SmtpEmailSender, LoggingEmailSender, SmtpOptions, external-auth options |
+| `WebWayCMS.Identity` | UserService, SmtpEmailSender, SmtpOptions, external-auth options |
 | `WebWayCMS.Forms` | Attributes (`[FormProperty]`, `[PageController]`, `[ContentZoneComponent]`, `[CmsRoute]`), FormPropertyBuilder, FormFieldsTagHelper |
 | `WebWayCMS.Routing` | CMSRouteTransformer, NotReservedConstraint, PageControllerRegistry |
 | `WebWayCMS.ContentZones` | WidgetRegistry |

@@ -91,7 +91,8 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
                     Input.Email,
                     "Reset Password",
                     $"Please reset your password by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.",
-                    _logger);
+                    _logger,
+                    user.Id);
 
                 return RedirectToPage("./ForgotPasswordConfirmation");
             }

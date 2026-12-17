@@ -47,7 +47,7 @@ public class UserManagementModelTests
         _emails.SendInvitationAsync(Arg.Any<IdentityUser>()).Returns(true);
         _emails.SendConfirmationAsync(Arg.Any<IdentityUser>()).Returns(true);
         _emails.SendPasswordResetAsync(Arg.Any<IdentityUser>()).Returns(true);
-        _emails.SendEmailChangedNoticeAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        _emails.SendEmailChangedNoticeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
     }
 
     private static UserDetail Detail(UserStatus status = UserStatus.Active, bool invitePending = false, bool confirmed = true) => new(
@@ -198,7 +198,7 @@ public class UserManagementModelTests
         _service.UpdateAsync("u1", update, "actor", Arg.Any<CancellationToken>()).Returns(UserAdminResult.Ok("u1", OldEmail));
 
         var result = await _model.UpdateAsync("u1", update, Ui);
-        _emails.SendEmailChangedNoticeAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+        _emails.SendEmailChangedNoticeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(false);
         var noticeFailed = await _model.UpdateAsync("u1", update, Ui);
         _emails.SendConfirmationAsync(Arg.Any<IdentityUser>()).Returns(false);
         var confirmFailed = await _model.UpdateAsync("u1", update, Ui);
@@ -233,7 +233,7 @@ public class UserManagementModelTests
         });
         await _emails.Received(2).SendInvitationAsync(_target);
         await _emails.DidNotReceive().SendConfirmationAsync(Arg.Any<IdentityUser>());
-        await _emails.DidNotReceive().SendEmailChangedNoticeAsync(Arg.Any<string>(), Arg.Any<string>());
+        await _emails.DidNotReceive().SendEmailChangedNoticeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>());
     }
 
     [Test]

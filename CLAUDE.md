@@ -1279,10 +1279,12 @@
   capped at 10 000 / 86 400, `ValidateOnStart`); the integration host raises `PermitLimit` to 100 for its account e2e. The second-factor endpoints
   (`LoginWith2fa`, `LoginWithRecoveryCode`, Manage `EnableAuthenticator`/`TwoFactorAuthentication`) are
   limited too — segment-boundary matching keeps them distinct buckets from `/Login`.
-- **Email:** `IEmailSender` is the one email API (account mail and a host's general mail). The `Smtp`
-  section (`SmtpOptions`) selects `SmtpEmailSender` (BCL `SmtpClient`) when `Smtp:Host` is set, else
-  `LoggingEmailSender` (log only); a host-registered `IEmailSender` wins. The account pages send through
-  `EmailSenderExtensions.TrySendEmailAsync`, so a send failure is logged and the flow continues.
+- **Email:** `IEmailSender` is the one email API (account mail and a host's general mail).
+  `SmtpEmailSender` (BCL `SmtpClient`) is registered unconditionally; it throws naming the missing key when a
+  send is attempted without `Smtp:Host`/`FromAddress`; a host-registered `IEmailSender` wins. The account pages
+  send through `EmailSenderExtensions.TrySendEmailAsync`, so a send failure is logged (the account id when the
+  caller knows it, else the recipient; plus the subject and the thrown error — never the body) and the flow
+  continues.
   `RegisterConfirmation` is scaffolded (no user lookup, no raw link). The TestHost compose runs smtp4dev
   (UI/API `:45852`, SMTP `:45853`) and its Playwright `account.write.spec.ts` reads the mail from it.
 - **Identity hardening:** explicit account lockout (5 attempts / 15 min) and auth-cookie flags

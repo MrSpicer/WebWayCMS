@@ -78,7 +78,7 @@ public sealed class UserManagementModel : IUserManagementModel
         }
 
         var confirmed = await _emails.SendConfirmationAsync(user!);
-        var noticed = await _emails.SendEmailChangedNoticeAsync(result.PreviousEmail, user!.Email!);
+        var noticed = await _emails.SendEmailChangedNoticeAsync(user!.Id, result.PreviousEmail, user!.Email!);
         var message = $"Saved. {user.Email} must be confirmed before the user can sign in."
             + (confirmed
                 ? " A confirmation email was sent."

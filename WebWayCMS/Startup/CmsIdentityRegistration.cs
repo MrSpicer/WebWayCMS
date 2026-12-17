@@ -170,17 +170,15 @@ internal static class CmsIdentityRegistration
     {
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
 
-        var senderType = string.IsNullOrWhiteSpace(configuration["Smtp:Host"])
-            ? typeof(LoggingEmailSender)
-            : typeof(SmtpEmailSender);
-
+        // SmtpEmailSender is registered unconditionally: an unconfigured SMTP host is only an error
+        // when a send is actually attempted, and the sender throws naming the missing key then.
         // AddDefaultIdentity seeds a NoOpEmailSender IEmailSender before this runs, so TryAdd* alone
         // would be a no-op. Replace that framework default with the real sender, but leave a
         // host-registered IEmailSender untouched (a host that registers its own sender keeps it).
         var existing = services.FirstOrDefault(d => d.ServiceType == typeof(IEmailSender));
         if (existing is null || existing.ImplementationType == typeof(NoOpEmailSender))
         {
-            services.Replace(ServiceDescriptor.Singleton(typeof(IEmailSender), senderType));
+            services.Replace(ServiceDescriptor.Singleton(typeof(IEmailSender), typeof(SmtpEmailSender)));
         }
     }
 }

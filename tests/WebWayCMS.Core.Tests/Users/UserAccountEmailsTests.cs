@@ -74,7 +74,7 @@ public class UserAccountEmailsTests
     [Test]
     public async Task SendEmailChangedNoticeAsync_GoesToThePreviousAddressAndEncodesTheNewOne()
     {
-        await _emails.SendEmailChangedNoticeAsync("old@example.com", "<new>@example.com");
+        await _emails.SendEmailChangedNoticeAsync("u1", "old@example.com", "<new>@example.com");
 
         await _sender.Received(1).SendEmailAsync("old@example.com", UserAccountEmails.EmailChangedSubject,
             Arg.Is<string>(h => h.Contains("&lt;new&gt;@example.com")));
@@ -85,7 +85,7 @@ public class UserAccountEmailsTests
     {
         _sender.SendEmailAsync(default!, default!, default!).ThrowsAsyncForAnyArgs(new InvalidOperationException("down"));
 
-        Assert.That(await _emails.SendEmailChangedNoticeAsync("old@example.com", "new@example.com"), Is.False);
+        Assert.That(await _emails.SendEmailChangedNoticeAsync("u1", "old@example.com", "new@example.com"), Is.False);
     }
 
     [Test]
