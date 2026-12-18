@@ -54,4 +54,17 @@ public class DbContextTests
             Assert.That(verify.Set<ArticleListDTO>().Count(), Is.EqualTo(1));
         });
     }
+
+    [Test]
+    public void SiteCultureIsPublic_SentinelMatchesStoreDefault_SoAnExplicitFalseIsInserted()
+    {
+        using var ctx = TestContexts.Cms(TestContexts.NewDb());
+        var property = ctx.Model.FindEntityType(typeof(SiteCultureDTO))!.FindProperty(nameof(SiteCultureDTO.IsPublic))!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(property.GetDefaultValue(), Is.EqualTo(true));
+            Assert.That(property.Sentinel, Is.EqualTo(true));
+        });
+    }
 }

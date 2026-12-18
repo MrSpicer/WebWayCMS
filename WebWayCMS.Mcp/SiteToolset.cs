@@ -31,7 +31,7 @@ public sealed class SiteToolset
         return sites
             .Select(s => new McpSiteInfo(
                 s.Id, s.Name, s.IsDefault, s.Id == current, s.Hostnames, s.DefaultPageLayoutNodeId,
-                s.Cultures?.Select(c => new McpSiteCulture(c.Culture, c.IsDefault)).ToList()))
+                s.Cultures?.Select(c => new McpSiteCulture(c.Culture, c.IsDefault, c.IsPublic)).ToList()))
             .ToList();
     }
 }

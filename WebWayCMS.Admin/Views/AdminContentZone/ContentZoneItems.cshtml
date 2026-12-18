@@ -116,7 +116,7 @@
                                             <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
                                             <span>Edit</span>
                                         </a>
-                                        <partial name="_RowMenu" model='new RowMenuModel("contentzoneitems", item.Id.ToString(), item.Label) { DeleteReturnUrl = listUrl, Segment = segment }' />
+                                        <partial name="_RowMenu" model='new RowMenuModel("contentzoneitems", item.Id.ToString(), item.Label) { DeleteReturnUrl = listUrl, Segment = segment, DeleteRemovesItem = true }' />
                                     </div>
                                 </td>
                             </tr>

@@ -428,8 +428,9 @@ public class AdminContentController : Controller
     {
         if (Guard(contentType, out var handler) is { } denied) return denied;
 
+        // A zone item is removed in the selected variant (an inactive version), never deleted with its variant.
         var variant = _variantScope?.Current ?? ContentVariant.Default;
-        if (variant != ContentVariant.Default)
+        if (variant != ContentVariant.Default && !handler.DeleteRemovesItem)
         {
             if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.DeleteVariant, id, ct) is { } forbidden) return forbidden;
 

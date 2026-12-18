@@ -69,4 +69,36 @@ public class SiteCulturesTests
             Assert.That(SiteCultures.ResolveVariantCulture("fr-ca", []), Is.Null);
         });
     }
+
+    [TestCase("fr", "fr-ca")]
+    [TestCase("fr-ca", "fr-fr")]
+    [TestCase("zh-hans", "zh-hans-cn")]
+    [TestCase("zh-hans", "zh-cn")]
+    [TestCase("zh-hant", "zh-tw")]
+    [TestCase("zh", "zh-hans")]
+    [TestCase("qq", "qq-x1")]
+    public void SameLanguage_SameLanguageWithoutConflictingScript_ReturnsTrue(string first, string second)
+    {
+        Assert.That(SiteCultures.SameLanguage(first, second), Is.True);
+    }
+
+    [TestCase("fr", "de")]
+    [TestCase("zh-hans", "zh-hant")]
+    [TestCase("zh-hans", "zh-tw")]
+    [TestCase("zh-cn", "zh-hk")]
+    [TestCase("sr-latn", "sr-cyrl-rs")]
+    public void SameLanguage_OtherLanguageOrScript_ReturnsFalse(string first, string second)
+    {
+        Assert.That(SiteCultures.SameLanguage(first, second), Is.False);
+    }
+
+    [Test]
+    public void SameLanguage_NullTag_Throws()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => SiteCultures.SameLanguage(null!, "fr"), Throws.ArgumentNullException);
+            Assert.That(() => SiteCultures.SameLanguage("fr", null!), Throws.ArgumentNullException);
+        });
+    }
 }

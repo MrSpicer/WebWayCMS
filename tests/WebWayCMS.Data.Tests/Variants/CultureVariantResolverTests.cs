@@ -118,6 +118,26 @@ public class CultureVariantResolverTests
     }
 
     [Test]
+    public void Resolve_AdminOnlyParent_IsNeverAFallback()
+    {
+        var adminOnlyFrench = new SiteCultureInfo("fr", IsDefault: false, 1, IsPublic: false);
+        var site = Site(English, adminOnlyFrench, FrenchCanada);
+
+        Assert.That(Resolver(site, "fr-ca").Resolve().Entries,
+            Is.EqualTo(new[] { new ContentVariant("fr-ca", string.Empty), ContentVariant.Default }));
+    }
+
+    [Test]
+    public void Resolve_AdminOnlyCulture_StillResolvesItsOwnChain()
+    {
+        // A non-public culture is previewable (/preview?culture=es) and usable in the admin.
+        var adminOnlyFrench = new SiteCultureInfo("fr", IsDefault: false, 1, IsPublic: false);
+
+        Assert.That(Resolver(Site(English, adminOnlyFrench), "fr").Resolve().Entries,
+            Is.EqualTo(new[] { new ContentVariant("fr", string.Empty), ContentVariant.Default }));
+    }
+
+    [Test]
     public void Resolve_BlankItem_IsDefault()
         => Assert.That(Resolver(Site(English, French), " ").Resolve().Entries,
             Is.EqualTo(new[] { ContentVariant.Default }));

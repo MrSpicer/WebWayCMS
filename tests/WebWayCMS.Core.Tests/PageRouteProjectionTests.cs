@@ -297,6 +297,277 @@ public class PageRouteProjectionTests
         await _routeService.DidNotReceive().DeleteByOwningContentsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>A route table the substitutes read and write: rows per owning page.</summary>
+    private Dictionary<Guid, List<CMSRouteDTO>> StatefulRoutes()
+    {
+        var table = new Dictionary<Guid, List<CMSRouteDTO>>();
+        _routeService.GetByOwningContentAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci => table.TryGetValue(ci.Arg<Guid>(), out var rows) ? rows.ToList() : new List<CMSRouteDTO>());
+        _routeService.UpsertAsync(Arg.Any<CMSRouteDTO>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var row = ci.Arg<CMSRouteDTO>();
+                var rows = table.TryGetValue(row.OwningContentNodeId!.Value, out var existing) ? existing : table[row.OwningContentNodeId.Value] = [];
+                rows.RemoveAll(r => r.Culture == row.Culture && r.RouteNodeId == row.RouteNodeId);
+                rows.Add(row);
+                return (true, (string?)null, (CMSRouteDTO?)row);
+            });
+        _routeService.DeleteByOwningContentsInCultureAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var count = 0;
+                foreach (var id in ci.Arg<IReadOnlyCollection<Guid>>())
+                    count += table.GetValueOrDefault(id)?.RemoveAll(r => r.Culture == ci.Arg<string>()) ?? 0;
+                return count;
+            });
+        // The page's own rows in the write culture (the registration service unregisters the variant's culture).
+        _routeRegistration.UnregisterContentRoutesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                table.GetValueOrDefault(ci.Arg<Guid>())?.RemoveAll(r => r.Culture == "fr");
+                return Task.CompletedTask;
+            });
+        return table;
+    }
+
+    private static ContentZoneItemDTO Widget(string componentName) => new()
+    {
+        ComponentName = componentName,
+        IsActive = true,
+        MetadataJson = "{}",
+        Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } }
+    };
+
+    private static CMSRouteDTO DerivedRow(Guid ownerId, Guid routeId, string pattern, string culture = "") => new()
+    {
+        Pattern = pattern,
+        Culture = culture,
+        OwningContentNodeId = ownerId,
+        OwningContentType = "Page",
+        RouteNodeId = routeId,
+        DataTokensJson = "{\"RouteMode\":\"Derived\"}"
+    };
+
+    /// <summary>A child page of <paramref name="parentId"/> live in fr, with a Derived route item live in the default.</summary>
+    private PageDTO LiveFrChild(Guid parentId, Guid childRouteId)
+    {
+        var child = Page(parentId: parentId, slug: "article", routeIds: [childRouteId]);
+        child.Version.Culture = "fr";
+        child.Version.State = ContentVersionState.Published;
+        _store.GetAllVersionsAsync(child.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { child });
+        _routeStore.GetAllVersionsAsync(childRouteId, Arg.Any<CancellationToken>())
+            .Returns(new List<RouteDTO> { Route(childRouteId, RouteMode.Derived) });
+        return child;
+    }
+
+    [Test]
+    public async Task PublishPageAsync_FirstTranslatedPublishWithANewSlug_MovesTheTranslatedChildren()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+        var routeId = Guid.NewGuid();
+        var childRouteId = Guid.NewGuid();
+        var parent = Page(slug: "journal", routeIds: routeId);
+        parent.Version.Culture = "fr";
+        var parentId = parent.Version.Node.Id;
+        var child = LiveFrChild(parentId, childRouteId);
+        var childId = child.Version.Node.Id;
+        _store.GetCurrentDraftAsync(parentId, Arg.Any<CancellationToken>()).Returns(parent);
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { parent, child });
+        var route = Route(routeId, RouteMode.Derived);
+        _routeStore.GetCurrentDraftAsync(routeId, Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current == ContentVariant.Default ? route : null);
+        var table = StatefulRoutes();
+        // The parent is live in the default only (/blog); the child's fr row derived from it.
+        table[parentId] = [DerivedRow(parentId, routeId, "/blog")];
+        table[childId] = [DerivedRow(childId, childRouteId, "/blog/article", "fr")];
+
+        var result = await model.PublishPageAsync(parentId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.True, result.ErrorMessage);
+            Assert.That(result.DescendantsUpdated, Is.EqualTo(1));
+            Assert.That(table[childId].Single(r => r.Culture == "fr").Pattern, Is.EqualTo("/journal/article"));
+        });
+    }
+
+    [Test]
+    public async Task PublishPageAsync_FirstTranslatedPublishWithTheDefaultSlug_LeavesTheChildrenAlone()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+        var routeId = Guid.NewGuid();
+        var parent = Page(slug: "blog", routeIds: routeId);
+        parent.Version.Culture = "fr";
+        var parentId = parent.Version.Node.Id;
+        _store.GetCurrentDraftAsync(parentId, Arg.Any<CancellationToken>()).Returns(parent);
+        var route = Route(routeId, RouteMode.Derived);
+        _routeStore.GetCurrentDraftAsync(routeId, Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current == ContentVariant.Default ? route : null);
+        var table = StatefulRoutes();
+        table[parentId] = [DerivedRow(parentId, routeId, "/blog")];
+
+        var result = await model.PublishPageAsync(parentId);
+
+        Assert.That(result.DescendantsUpdated, Is.EqualTo(0));
+        await _store.DidNotReceive().GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task UnpublishPageAsync_Translation_MovesItsTranslatedChildrenBackUnderTheDefaultUrl()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+        var routeId = Guid.NewGuid();
+        var childRouteId = Guid.NewGuid();
+        var parentId = Guid.NewGuid();
+        var parent = Page(parentId, slug: "journal", routeIds: routeId);
+        var child = LiveFrChild(parentId, childRouteId);
+        var childId = child.Version.Node.Id;
+        _store.UnpublishAsync(parentId, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { parent, child });
+        var table = StatefulRoutes();
+        table[parentId] = [DerivedRow(parentId, routeId, "/blog"), DerivedRow(parentId, routeId, "/journal", "fr")];
+        table[childId] = [DerivedRow(childId, childRouteId, "/journal/article", "fr")];
+
+        var result = await model.UnpublishPageAsync(parentId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.True);
+            Assert.That(table[childId].Single(r => r.Culture == "fr").Pattern, Is.EqualTo("/blog/article"));
+        });
+    }
+
+    [Test]
+    public async Task UnpublishPageAsync_Translation_ChildRowConflict_RollsTheUnpublishBack()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+        var routeId = Guid.NewGuid();
+        var childRouteId = Guid.NewGuid();
+        var parentId = Guid.NewGuid();
+        var parent = Page(parentId, slug: "journal", routeIds: routeId);
+        var child = LiveFrChild(parentId, childRouteId);
+        _store.UnpublishAsync(parentId, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { parent, child });
+        _routeService.GetByOwningContentAsync(parentId, Arg.Any<CancellationToken>())
+            .Returns(new List<CMSRouteDTO> { DerivedRow(parentId, routeId, "/blog") });
+        _routeService.UpsertAsync(Arg.Any<CMSRouteDTO>(), Arg.Any<CancellationToken>())
+            .Returns((false, "taken", (CMSRouteDTO?)null));
+
+        var outcomes = CaptureTransactionOutcomes();
+
+        var result = await model.UnpublishPageAsync(parentId);
+
+        // The unpublish, the row deletes and the child moves go together or not at all.
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.ErrorMessage, Is.EqualTo("The unpublish was rolled back: the child URL '/blog/article' could not be moved. taken"));
+            Assert.That(outcomes, Is.EqualTo(new[] { false }));
+        });
+        await _zones.DidNotReceive().UnpublishRootZoneVariantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _routeRegistry.Received(1).Invalidate();
+    }
+
+    [Test]
+    public async Task UnpublishPageAsync_StoreRefuses_RollsBackAndKeepsTheRows()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+        var pageId = Guid.NewGuid();
+        _store.UnpublishAsync(pageId, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(false, "nope"));
+        var outcomes = CaptureTransactionOutcomes();
+
+        var result = await model.UnpublishPageAsync(pageId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo((false, (string?)"nope")));
+            Assert.That(outcomes, Is.EqualTo(new[] { false }));
+        });
+        await _routeRegistration.DidNotReceive().UnregisterContentRoutesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task UnpublishPageAsync_Translation_MovesTheWidgetUrlsOfItsMovedChildren()
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+        var routeId = Guid.NewGuid();
+        var childRouteId = Guid.NewGuid();
+        var parentId = Guid.NewGuid();
+        var parent = Page(parentId, slug: "journal", routeIds: routeId);
+        var child = LiveFrChild(parentId, childRouteId);
+        var childId = child.Version.Node.Id;
+        _store.UnpublishAsync(parentId, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { parent, child });
+        var table = StatefulRoutes();
+        table[parentId] = [DerivedRow(parentId, routeId, "/blog"), DerivedRow(parentId, routeId, "/journal", "fr")];
+        table[childId] = [DerivedRow(childId, childRouteId, "/journal/article", "fr")];
+        var translated = Widget("Article");
+        var untranslated = Widget("Article");
+        table[translated.Version.Node.Id] = [DerivedRow(translated.Version.Node.Id, Guid.NewGuid(), "/journal/article/{slug}", "fr")];
+        _zones.GetLiveTreeItemsForPageAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(new PageTreeLiveItems([translated, untranslated], []));
+        _routeRegistration.TryRegisterWidgetRoutesAsync(
+                Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns((true, (string?)null));
+
+        var result = await model.UnpublishPageAsync(parentId);
+
+        Assert.That(result.Success, Is.True, result.ErrorMessage);
+        await _routeRegistration.Received(1).TryRegisterWidgetRoutesAsync(
+            "Article", translated.Version.Node.Id, childId, true, translated.MetadataJson, Arg.Any<CancellationToken>());
+        // An untranslated widget never gains a URL in the culture.
+        await _routeRegistration.DidNotReceive().TryRegisterWidgetRoutesAsync(
+            Arg.Any<string>(), untranslated.Version.Node.Id, Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+    }
+
+    [TestCase("bad route", "bad route")]
+    [TestCase(null, "Failed to register routes for widget 'Article'.")]
+    public async Task UnpublishPageAsync_Translation_AMovedChildsWidgetUrlFails_ReportsIt(string? error, string expected)
+    {
+        var scope = new ContentVariantScope();
+        using var _ = scope.Use(new ContentVariant("fr", string.Empty));
+        var model = NewModel(scope);
+        var routeId = Guid.NewGuid();
+        var childRouteId = Guid.NewGuid();
+        var parentId = Guid.NewGuid();
+        var parent = Page(parentId, slug: "journal", routeIds: routeId);
+        var child = LiveFrChild(parentId, childRouteId);
+        var childId = child.Version.Node.Id;
+        _store.UnpublishAsync(parentId, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { parent, child });
+        var table = StatefulRoutes();
+        table[parentId] = [DerivedRow(parentId, routeId, "/blog"), DerivedRow(parentId, routeId, "/journal", "fr")];
+        table[childId] = [DerivedRow(childId, childRouteId, "/journal/article", "fr")];
+        var widget = Widget("Article");
+        table[widget.Version.Node.Id] = [DerivedRow(widget.Version.Node.Id, Guid.NewGuid(), "/journal/article/{slug}", "fr")];
+        _zones.GetLiveTreeItemsForPageAsync(childId, Arg.Any<CancellationToken>())
+            .Returns(new PageTreeLiveItems([widget], []));
+        _routeRegistration.TryRegisterWidgetRoutesAsync(
+                Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns((false, error));
+
+        var result = await model.UnpublishPageAsync(parentId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.ErrorMessage, Is.EqualTo("Page unpublished; some child pages' widget routes could not be updated: " + expected));
+        });
+        await _zones.Received(1).UnpublishRootZoneVariantAsync(parentId, Arg.Any<CancellationToken>());
+    }
+
     private static PageDTO Page(Guid? nodeId = null, Guid? parentId = null, string slug = "docs",
         string controller = "GenericPage", params Guid[] routeIds)
     {

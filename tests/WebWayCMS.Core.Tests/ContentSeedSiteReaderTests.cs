@@ -78,6 +78,20 @@ public class ContentSeedSiteReaderTests
     }
 
     [Test]
+    public void ReadDeclaredSites_CulturePublicFlag_TrueByDefaultFalseWhenDeclared()
+    {
+        var json = $$"""{ "site": { "id": "{{SiteId}}", "cultures": [ { "culture": "en-us", "default": true }, { "culture": "es", "public": false } ] }, "items": [] }""";
+
+        var sites = Reader(sources: new ContentSeedSource("a.json", json)).ReadDeclaredSites();
+
+        Assert.That(sites[0].Cultures.Select(c => (c.Culture, c.IsPublic)), Is.EqualTo(new[]
+        {
+            ("en-us", true),
+            ("es", false)
+        }));
+    }
+
+    [Test]
     public void ReadDeclaredSites_SeedingDisabled_DeclaresNothing()
     {
         var sites = Reader(enabled: false, new ContentSeedSource("a.json", $$"""{ "site": { "id": "{{SiteId}}" } }""")).ReadDeclaredSites();

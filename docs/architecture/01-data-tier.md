@@ -198,7 +198,10 @@ another.
 - **Discard** (`IPageHistoryService.DiscardUnpublishedChangesAsync`, the page editor's "Discard changes"):
   the revert mechanics with what is live as the target — edited items get their live content and placement
   back, never-live items (or live as removed) become inactive drafts, the page returns to its published
-  fields. Nothing is deleted, it is recorded, so it can be undone; refused (`NotPublishedMessage`) when the
+  fields. In a translation, a widget whose own draft has no counterpart in the target (it was live there only
+  through its fallback, e.g. a default widget edited in `fr`) gets the fallback's live content, placement and
+  active state instead of being taken off the page; a revert to an entry from before it was translated does the
+  same. Nothing is deleted, it is recorded, so it can be undone; refused (`NotPublishedMessage`) when the
   page is not published.
 - **Pending changes** (`GetPagesWithUnpublishedChangesAsync`) compare by content: the page draft vs. the
   live page, plus `PageZoneTree.GetPagesWithPendingZoneChangesAsync` (a current draft that differs from its
@@ -282,7 +285,8 @@ mentions a relation (e.g. a mapper-built DTO of a type without that property) ke
 **Cross-type queries** (`IContentRelations`, registered in both modes): `GetLiveReferrersAsync(target, kind?)`,
 `GetLiveChildrenAsync(parent)`, `GetLiveOwnedTargetsAsync(source)`, `GetNodesAsync(ids)` and
 `GetCurrentDraftTargetAsync(source, name)` (the current draft's first target of a relation; the relation
-binder walks it for the containment cycle guard). "Live" means a
+binder walks it for the containment cycle guard; in a translation it reads the first variant of the write
+variant's fallback chain that has a draft, with the default-owned rows from the default draft). "Live" means a
 source's current draft or published version; historical rows are ignored (they are what the delete policy
 must not trip over).
 

@@ -163,7 +163,7 @@ public sealed class ChildContentToolset
     }
 
     [McpServerTool(Name = "delete_child", OpenWorld = false)] // Destructive left at its true default
-    [Description("Deletes a child item by id (delete_content on its type: what it contains goes with it, and deletedDescendants counts that). A content zone item is not deleted but removed: it gets an inactive version (a draft on a page until the page is published; live at once in a global zone), so restore_child_version or a page history revert can bring it back. With culture/segment selecting a non-default variant it deletes only that translation (the child's other languages are kept).")]
+    [Description("Deletes a child item by id (delete_content on its type: what it contains goes with it, and deletedDescendants counts that). A content zone item is not deleted but removed: it gets an inactive version (a draft on a page until the page is published; live at once in a global zone), so restore_child_version or a page history revert can bring it back. With culture/segment selecting a non-default variant it deletes only that translation (the child's other languages are kept); a content zone item is instead removed in that variant (an inactive version there). Use delete_variant to delete a zone item's translation.")]
     public async Task<McpDeleteResult> DeleteChild(
         [Description("The child content type.")] string childType,
         [Description("The id of the child to delete.")] Guid id,
@@ -174,7 +174,8 @@ public sealed class ChildContentToolset
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var child = McpToolHelpers.ResolveHandler(_registry, childType);
         var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope);
-        if (variant != ContentVariant.Default)
+        // A zone item is removed in the variant (an inactive version), never deleted with its variant.
+        if (variant != ContentVariant.Default && !child.DeleteRemovesItem)
         {
             // A culture selects one translation: delete only it, never the whole item.
             await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.DeleteVariant, id, _caller, _lifecycle, ct);

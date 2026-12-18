@@ -133,6 +133,10 @@ screens' Preview frame. Same shape as the draft preview, with three differences:
    item added since is hidden), while everything else — articles, content blocks, images, navigation,
    other pages — reads as currently published. A rendering-only host's `PublishedContentReadContext` can
    never enter snapshot mode.
+4. **The entry's own variant** — the transformer marks the entry's culture (`CmsRequestCulture`) and pins
+   its culture/segment (`ContentVariantScope.PinRequest`), ignoring any `?culture=`, so a segment entry's
+   captured items match the read (the snapshot read context starts its chain with the pinned variant) and an
+   entry opened after switching language still renders in its own.
 
 > **Routing precedence.** Attribute-routed controllers are mapped via `app.MapControllers()`
 > **before** the dynamic route, so real controller routes such as `AdminContentController`'s
@@ -165,7 +169,7 @@ ASP.NET routing.
 
 **Cultures.** Every row also carries a `Culture` (default `""`, the site's default culture). The unique
 index is `(Culture, Pattern)`, so one page can have a different URL per language. A site's enabled cultures
-are its `SiteCultures` rows (see [19-sites](19-sites.md)). The transformer strips an enabled **non-default**
+are its `SiteCultures` rows (see [19-sites](19-sites.md)). The transformer strips an enabled **non-default public**
 culture's first segment (`/fr-ca/about` → `/about`), records it in `HttpContext.Items` (`CmsRequestCulture.ItemKey`)
 and matches the request's chain (fr-ca → fr → default): an untranslated page falls back to the default
 culture's row and content, so a missing translation never causes a 404. The chain is matched in one pass,
@@ -174,7 +178,9 @@ so a literal route in a fallback culture beats a parameterized route in the requ
 reserved path behind the prefix
 (`/fr-ca/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP path) is a 404, never stripped. The reserved-path
 check is one shared helper (`CmsReservedPaths`, Data), so `ICmsLinkBuilder` never prefixes those paths either.
-`UpsertAsync` refuses a pattern whose first segment is an enabled culture. `/_preview/{nodeId}?culture=fr&segment=…` reads and
+An admin-only culture (declared `"public": false`) has no visitor URLs: its prefix is never stripped — so
+`/es/…` is a 404 — and it never serves as a fallback for another public culture. `UpsertAsync` refuses a
+pattern whose first segment is an enabled culture. `/_preview/{nodeId}?culture=fr&segment=…` reads and
 pins that variant's draft for the request. Route rows are keyed by culture only: a segment variant shares its
 culture's rows and never projects, unpublishes or deletes them. Public links go through `ICmsLinkBuilder`, which prefixes the
 current culture and prefers that culture's route row.
@@ -192,7 +198,7 @@ fallback chains overlap (the culture itself, its enabled parents and the default
 e.g. a translation's literal pattern equal to an untranslated page's default pattern — cannot shadow another page's
 fallback URL in that culture. The same owner/route item across its own cultures is allowed.
 
-**hreflang.** `PageHeadBuilder` emits an alternate for **every enabled culture** — that culture's row, else the
+**hreflang.** `PageHeadBuilder` emits an alternate for **every enabled public culture** — that culture's row, else the
 default row behind its prefix (an untranslated page renders its fallback content under the visitor's language,
 which tells them the page is not translated) — plus `x-default` (the default row). On a widget route under the page
 (an article), the routable widget reports its route values per variant culture through

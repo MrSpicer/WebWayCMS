@@ -9,6 +9,7 @@ using WebWayCMS.Controllers;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Interfaces;
 using WebWayCMS.Mapping;
@@ -223,6 +224,41 @@ public class PageModelTests
         // The default culture keeps today's bare pattern.
         var defaultVm = await ModelInVariant(scope).GetAdminPageIndexAsync(0, 10);
         Assert.That(Flatten(defaultVm.Pages).Single(n => n.Path == "/a").ViewUrl, Is.EqualTo("/a"));
+    }
+
+    [Test]
+    public async Task GetAdminPageIndexAsync_InAnAdminOnlyCulture_ViewLinksToTheDefaultUrl()
+    {
+        var scope = new ContentVariantScope();
+        var page = Page(title: "a");
+        _store.FindCurrentDraftsWithoutRelationInChainPageAsync(PageModel.ParentRelation, 0, 10, Arg.Any<CancellationToken>())
+            .Returns(new ContentPage<PageDTO>([page], 1, 0, 10));
+        StubChildren();
+        _store.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns(new HashSet<Guid> { page.Version.Node.Id });
+        var esRow = RouteFor(page.Version.Node.Id, "/a-es");
+        esRow.Culture = "es";
+        _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<CMSRouteDTO> { RouteFor(page.Version.Node.Id, "/a"), esRow });
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.Cultures.Returns(new List<SiteCultureInfo>
+        {
+            new("en", true, 0),
+            new("es", false, 1, IsPublic: false),
+        });
+        var model = new PageModel(_store, _mapper, _registry, _viewDiscovery, _routeRegistration, _cmsRouteService,
+            _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry,
+            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
+                variantScope: scope),
+            scope, siteRegistry: sites);
+
+        PageIndexViewModel vm;
+        using (scope.Use(new ContentVariant("es", string.Empty)))
+        {
+            vm = await model.GetAdminPageIndexAsync(0, 10);
+        }
+
+        // /es/... is a 404 for an admin-only culture; its pages answer only at the bare URL.
+        Assert.That(vm.Pages.Single().ViewUrl, Is.EqualTo("/a"));
     }
 
     [Test]
@@ -2064,6 +2100,26 @@ public class PageModelTests
         _changeSetScope.Received(1).Begin(ChangeSetKind.Publish, pageNodeId, null);
     }
 
+
+    [Test]
+    public async Task PublishZoneItemsAsync_InASegment_LeavesTheCulturesWidgetRoutesAlone()
+    {
+        var scope = new ContentVariantScope();
+        var pageNodeId = Guid.NewGuid();
+        var removed = ZoneItem("A");
+        removed.IsActive = false;
+        IReadOnlyCollection<Guid> ids = [removed.Version.Node.Id];
+        _contentZoneService.PublishPageZoneItemsAsync(pageNodeId, ids, Arg.Any<CancellationToken>())
+            .Returns(new PageZonePublishResult([removed], ["item failed."]));
+
+        PageZonePublishResult result;
+        using (scope.Use(new ContentVariant(string.Empty, "vip")))
+            result = await ModelInVariant(scope).PublishZoneItemsAsync(pageNodeId, ids);
+
+        // An inactive item would otherwise delete the default culture's /blog/{slug} row for every visitor.
+        Assert.That(result.Errors, Is.EqualTo(new[] { "item failed." }));
+        await _routeRegistration.DidNotReceiveWithAnyArgs().TryRegisterWidgetRoutesAsync(default!, default, default, default, default, default);
+    }
 
     private const string PageLayoutRelation = "config.PageLayoutNodeId";
 

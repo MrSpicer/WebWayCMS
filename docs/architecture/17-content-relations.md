@@ -169,11 +169,15 @@ Read-context aware queries live on the store:
 `IContentRelations` answers the cross-type, **live-only** (current draft and published) questions the delete
 policy and binder need: `GetLiveReferrersAsync(target, kind?)`, `GetLiveChildrenAsync(parent)`,
 `GetLiveOwnedTargetsAsync(source)`, `GetCurrentDraftTargetAsync(source, name)` (the first target),
-`GetCurrentDraftTargetsAsync(source, name)` (every target, by ordinal) and `GetNodesAsync(ids)`.
+`GetCurrentDraftTargetsAsync(source, name)` (every target, by ordinal) and `GetNodesAsync(ids)`. The two
+current-draft target reads use the first variant of the write variant's fallback chain that has a draft (zones and
+untranslated items exist only in a fallback).
 One read follows the read context instead: `GetTargetsAtReadContextAsync(source, name)` — the targets of the
 source's version as a store read would select it (published, current draft in a preview, the captured version
 in a snapshot; through `IContentReadCache` in Published mode, never inside a transaction), used to resolve a
-widget's inherited fields. It selects versions with the version-level `ContentQueryExtensions.AtReadContext`
+widget's inherited fields. In a translation, both kinds of target read take the rows the default variant owns
+(containments except the zone placement, and registered `InvariantRelation`s) from the default version in the same
+mode, like the store's overlay. It selects versions with the version-level `ContentQueryExtensions.AtReadContext`
 overload, which shares its predicate with the content-type one.
 There is no relation cache: relations are auto-included with `ContentVersion`, and referrer lookups use the
 `(TargetNodeId, Name)` index.

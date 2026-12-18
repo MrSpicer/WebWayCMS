@@ -80,7 +80,10 @@ public static class AdminCultureSelection
         return ResolveSelection(http?.Request.Cookies[CookieName], cultures);
     }
 
-    /// <summary>The culture's home URL: bare for the default culture, prefixed for another enabled culture.</summary>
+    /// <summary>
+    /// The culture's home URL: bare for the default culture, prefixed for another enabled public culture. An
+    /// admin-only culture (not public) has no visitor URLs, so the site's bare home opens instead.
+    /// </summary>
     public static string HomeUrl(string? selectedCulture, IReadOnlyList<SiteCultureInfo> cultures)
     {
         ArgumentNullException.ThrowIfNull(cultures);
@@ -89,7 +92,7 @@ public static class AdminCultureSelection
             return "/";
 
         var match = cultures.First(c => string.Equals(c.Culture, selected, StringComparison.OrdinalIgnoreCase));
-        return match.IsDefault ? "/" : "/" + match.Culture;
+        return match is { IsDefault: true } or { IsPublic: false } ? "/" : "/" + match.Culture;
     }
 
     /// <summary>

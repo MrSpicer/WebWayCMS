@@ -1093,6 +1093,44 @@ public class CMSRouteTransformerTests
         });
     }
 
+    [Test]
+    public async Task TransformAsync_HistoryPreview_ReadsInTheEntrysOwnVariant()
+    {
+        var pageNodeId = Guid.NewGuid();
+        var (entryId, page, _) = WireHistoryEntry(pageNodeId);
+        _pageHistory.GetAsync(entryId, Arg.Any<CancellationToken>())
+            .Returns(new PageSetSnapshot { Id = entryId, PageNodeId = pageNodeId, PageVersionId = page.VersionId, Culture = "fr", Segment = "vip" });
+        // The link names another culture (the admin's selection): the entry's own variant wins.
+        var context = CreatePreviewHttpContext($"/_preview/{pageNodeId}/history/{entryId}", "Admin");
+        context.Request.QueryString = new QueryString("?culture=es");
+
+        await _transformer.TransformAsync(context, new RouteValueDictionary());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Items[CmsRequestCulture.ItemKey], Is.EqualTo("fr"));
+            Assert.That(context.Items[ContentVariantScope.ItemKey], Is.EqualTo(new ContentVariant("fr", "vip")));
+            Assert.That(ContentVariantScope.IsPinned(context), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task TransformAsync_HistoryPreview_DefaultVariantEntry_ClearsAnyCultureAndPinsNothing()
+    {
+        var pageNodeId = Guid.NewGuid();
+        var (entryId, _, _) = WireHistoryEntry(pageNodeId);
+        var context = CreatePreviewHttpContext($"/_preview/{pageNodeId}/history/{entryId}", "Admin");
+        context.Items[CmsRequestCulture.ItemKey] = "fr";
+
+        await _transformer.TransformAsync(context, new RouteValueDictionary());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Items.ContainsKey(CmsRequestCulture.ItemKey), Is.False);
+            Assert.That(ContentVariantScope.IsPinned(context), Is.False);
+        });
+    }
+
     [TestCase(null)]
     [TestCase("Editor")]
     [TestCase("Viewer")]
@@ -1347,6 +1385,23 @@ public class CMSRouteTransformerTests
         await CultureTransformer(EnAndFr()).TransformAsync(context, new RouteValueDictionary());
 
         await _routeService.Received(1).MatchRouteAsync("/de/about", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task TransformAsync_AdminOnlyCulturePrefix_IsNotStripped()
+    {
+        // An admin-only culture has no visitor URLs: its prefix stays part of the path, so /fr/… is a 404.
+        var context = CreateHttpContext("/fr/about");
+        _routeService.MatchRouteAsync("/fr/about", Arg.Any<CancellationToken>())
+            .Returns(CreateMatchResult("CodeBased", "Home", pattern: "/fr/about"));
+
+        await CultureTransformer(
+                new SiteCultureInfo("en-us", true, 0),
+                new SiteCultureInfo("fr", false, 1, IsPublic: false))
+            .TransformAsync(context, new RouteValueDictionary());
+
+        await _routeService.Received(1).MatchRouteAsync("/fr/about", Arg.Any<CancellationToken>());
+        Assert.That(context.Items.ContainsKey(CmsRequestCulture.ItemKey), Is.False);
     }
 
     [TestCase("/fr/wadmin")]

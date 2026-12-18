@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 
 using NUnit.Framework;
 
+using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Startup;
 
@@ -39,6 +40,27 @@ public class PreviewAwareReadContextVariantTests
         var variants = For(ctx, resolver).Variants;
 
         Assert.That(variants.Entries, Is.EqualTo(new[] { FrVip, Fr, ContentVariant.Default }));
+    }
+
+    [Test]
+    public void Variants_SnapshotPinnedToAVariant_StartsWithIt()
+    {
+        var ctx = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, PreviewConstants.AdminRole)], "TestAuth"))
+        };
+        ctx.Items[PreviewConstants.SnapshotRequestItemKey] = new ContentReadSnapshot([Guid.NewGuid()], [Guid.NewGuid()]);
+        ctx.Items[ContentVariantScope.ItemKey] = FrVip;
+        var resolver = new CountingResolver(Fr);
+
+        var context = For(ctx, resolver);
+
+        // A segment entry's captured items carry its segment, so the snapshot read must start with it.
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.Variants.Entries, Is.EqualTo(new[] { FrVip, Fr, ContentVariant.Default }));
+            Assert.That(context.Segment, Is.EqualTo("vip"));
+        });
     }
 
     [Test]

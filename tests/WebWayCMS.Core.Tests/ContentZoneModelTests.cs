@@ -541,6 +541,7 @@ public class ContentZoneModelTests
             Assert.That(child.DisplayName, Is.EqualTo("Content Zone Item"));
             Assert.That(child.WriteRoles, Is.Null);
             Assert.That(child.SupportsPublishing, Is.False);
+            Assert.That(child.DeleteRemovesItem, Is.True);
             Assert.That(child.IndexViewPath, Does.Contain("ContentZoneItems.cshtml"));
             Assert.That(child.UpsertViewPath, Does.Contain("ContentZoneItemUpsert.cshtml"));
             Assert.That(child.SupportsVersionHistory, Is.True);

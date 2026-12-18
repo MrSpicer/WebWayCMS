@@ -120,4 +120,16 @@ public class CmsLinkBuilderTests
     [Test]
     public void Url_PathOnlyStartingLikeAReservedPath_IsPrefixable()
         => Assert.That(Builder("fr", English, French).Url("/wadminx"), Is.EqualTo("/fr/wadminx"));
+
+    [Test]
+    public void Url_AdminOnlyCulture_IsBare()
+    {
+        var spanish = new SiteCultureInfo("es", false, 2, IsPublic: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Builder("es", English, French, spanish).Url("/about"), Is.EqualTo("/about"));
+            Assert.That(Builder(null, English, French, spanish).Url("/about", "es"), Is.EqualTo("/about"));
+        });
+    }
 }

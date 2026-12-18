@@ -21,6 +21,13 @@ public record SiteCultureDTO
     /// <summary>True for the one culture whose variant is the default (<c>""</c>).</summary>
     public bool IsDefault { get; set; }
 
+    /// <summary>
+    /// False for an admin-only language: usable in the admin and <c>/_preview?culture=</c>, but its URL prefix is
+    /// never stripped (so a prefixed request is a 404), it gets no <c>hreflang</c> links and it never serves as a
+    /// fallback for another public culture. The default culture is always public.
+    /// </summary>
+    public bool IsPublic { get; set; } = true;
+
     /// <summary>The display/fallback order (the default is normally first).</summary>
     public int Order { get; set; }
 }

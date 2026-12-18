@@ -348,6 +348,28 @@ public class AdminContentControllerTests
     }
 
     [Test]
+    public async Task Delete_InATranslation_OnAHandlerThatRemoves_RemovesTheItemThere()
+    {
+        var scope = new ContentVariantScope();
+        var controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(_registry), variantScope: scope);
+        _harness.Configure(controller, ["Admin"]);
+        var id = Guid.NewGuid();
+        _handler.DeleteRemovesItem.Returns(true);
+        _handler.TryDeleteAsync(id, Arg.Any<CancellationToken>()).Returns((true, (string?)null, 0));
+
+        IActionResult result;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+            result = await controller.Delete("ct", id, null, default);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result, Is.InstanceOf<RedirectToActionResult>());
+            await _handler.Received(1).TryDeleteAsync(id, Arg.Any<CancellationToken>());
+            await _handler.DidNotReceiveWithAnyArgs().DeleteVariantAsync(default, default!, default!, default);
+        });
+    }
+
+    [Test]
     public async Task Delete_NotFound_Forbidden_Success()
     {
         Assert.That(await _controller.Delete("missing", Guid.NewGuid(), null, default), Is.InstanceOf<NotFoundObjectResult>());

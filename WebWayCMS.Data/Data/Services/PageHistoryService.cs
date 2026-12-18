@@ -280,7 +280,11 @@ public sealed class PageHistoryService : IPageHistoryService
         if (target == null)
             return (false, IPageHistoryService.NotFoundMessage);
 
-        return await ApplyAndRecordAsync(current, target.Page, target.Items, restorableMetadata,
+        // The entry records only the variant's active items: one the variant already had its own version of when the
+        // entry was taken (created no later than it) was removed in the variant then, so it stays off the page.
+        var takenUtc = snapshot.CreatedUtc;
+        return await ApplyAndRecordAsync(current, target.Page, target.Items,
+            q => q.InVariant(Variant).Where(i => i.Version.CreatedUtc <= takenUtc), restorableMetadata,
             ChangeSetKind.Restore, $"Reverted to page history from {snapshot.CreatedUtc:yyyy-MM-dd HH:mm} UTC", ct);
     }
 
@@ -315,7 +319,8 @@ public sealed class PageHistoryService : IPageHistoryService
         var liveItems = await _tree.GetOwnLiveTreeItemsAsync(pageNodeId, ct);
 
         // What went live already passed metadata validation, so it is restored verbatim.
-        return await ApplyAndRecordAsync(current, live, liveItems, (_, historical, _) => historical,
+        // A widget with a published version of the variant's own that is not in the live set is removed live.
+        return await ApplyAndRecordAsync(current, live, liveItems, q => q.Published(Variant), (_, historical, _) => historical,
             ChangeSetKind.Discard, "Discarded unpublished changes", ct);
     }
 
@@ -323,10 +328,13 @@ public sealed class PageHistoryService : IPageHistoryService
     /// Writes <paramref name="targetPage"/> and <paramref name="targetItems"/> over the current drafts as new
     /// versions, in one transaction under one change set noted <paramref name="note"/>: the page and each
     /// target item get the target content and placement (equal ones are skipped), and every other item in
-    /// the tree becomes an inactive draft. On success, records the result as a Draft history entry.
+    /// the tree becomes an inactive draft. In a translation, an item the variant had no version of its own of in the
+    /// target state (none matched by <paramref name="ownAtTarget"/>) instead gets its live fallback back. On success,
+    /// records the result as a Draft history entry.
     /// </summary>
     private async Task<(bool Success, string? ErrorMessage)> ApplyAndRecordAsync(
         PageSetState current, IVersionedContent targetPage, List<ContentZoneItemDTO> targetItems,
+        Func<IQueryable<ContentZoneItemDTO>, IQueryable<ContentZoneItemDTO>> ownAtTarget,
         RestorableMetadata restorableMetadata, ChangeSetKind kind, string note, CancellationToken ct)
     {
         var pageNodeId = current.Page.Version.NodeId;
@@ -340,6 +348,10 @@ public sealed class PageHistoryService : IPageHistoryService
                 return (false, "A zone or widget in this history entry no longer exists on the page; nothing was reverted.");
         }
 
+        var targetNodeIds = targetItems.Select(i => i.Version.NodeId).ToHashSet();
+        var fallbacks = await LiveFallbacksAsync(
+            current.Items.Select(i => i.Version.NodeId).Where(id => !targetNodeIds.Contains(id)).ToList(), ownAtTarget, ct);
+
         string? error = null;
 
         using var changeSet = _changeSetScope.Begin(kind, pageNodeId, note);
@@ -347,7 +359,7 @@ public sealed class PageHistoryService : IPageHistoryService
         await _transaction.RunAsync(async token =>
         {
             error = await ApplyPageAsync(current.Page, targetPage, token)
-                 ?? await ApplyItemsAsync(current.Items, targetItems, currentByNode, restorableMetadata, token);
+                 ?? await ApplyItemsAsync(current.Items, targetItems, currentByNode, fallbacks, restorableMetadata, token);
             return error == null;
         }, ct);
 
@@ -356,6 +368,43 @@ public sealed class PageHistoryService : IPageHistoryService
 
         await _recorder.RecordDraftAsync(pageNodeId, note, ct);
         return (true, null);
+    }
+
+    /// <summary>
+    /// In a non-default variant, the version the variant's visitors see for each of <paramref name="nodeIds"/> when the
+    /// variant has none of its own: the published version of the first fallback (<see cref="ContentVariantFallback"/>)
+    /// that has one. A widget the translation started from its fallback after the target state (a discard's live set,
+    /// a reverted entry) goes back to that, instead of being taken off the translated page. A node the variant already
+    /// had a version of its own of in the target state (<paramref name="ownAtTarget"/>) is left out: it was removed
+    /// in the translation, so it stays removed. Empty in the default.
+    /// </summary>
+    private async Task<Dictionary<Guid, ContentZoneItemDTO>> LiveFallbacksAsync(
+        List<Guid> nodeIds, Func<IQueryable<ContentZoneItemDTO>, IQueryable<ContentZoneItemDTO>> ownAtTarget, CancellationToken ct)
+    {
+        var fallbacks = new Dictionary<Guid, ContentZoneItemDTO>();
+        if (nodeIds.Count == 0 || Variant == ContentVariant.Default)
+            return fallbacks;
+
+        var ownNodeIds = await ownAtTarget(_context.Set<ContentZoneItemDTO>().AsNoTracking())
+            .Where(i => nodeIds.Contains(i.Version.NodeId))
+            .Select(i => i.Version.NodeId)
+            .Distinct()
+            .ToListAsync(ct);
+        nodeIds = nodeIds.Except(ownNodeIds).ToList();
+        if (nodeIds.Count == 0)
+            return fallbacks;
+
+        foreach (var variant in ContentVariantFallback.After(Variant, _context.SiteCultures))
+        {
+            var published = await _context.Set<ContentZoneItemDTO>()
+                .AsNoTracking()
+                .Published(variant)
+                .Where(i => nodeIds.Contains(i.Version.NodeId))
+                .ToListAsync(ct);
+            foreach (var item in published)
+                fallbacks.TryAdd(item.Version.NodeId, item);
+        }
+        return fallbacks;
     }
 
     /// <summary>Writes the target root's content over the current one as a new draft (nothing when they are equal).</summary>
@@ -424,6 +473,7 @@ public sealed class PageHistoryService : IPageHistoryService
         List<ContentZoneItemDTO> currentItems,
         List<ContentZoneItemDTO> targetItems,
         Dictionary<Guid, ContentZoneItemDTO> currentByNode,
+        Dictionary<Guid, ContentZoneItemDTO> fallbacks,
         RestorableMetadata restorableMetadata,
         CancellationToken ct)
     {
@@ -445,12 +495,30 @@ public sealed class PageHistoryService : IPageHistoryService
             writes.Add((existing, reverted));
         }
 
+        // A translation's widget that the target state showed through its fallback gets the fallback's live content,
+        // placement and active state back (the translated page shows what its visitors saw before the edit).
+        foreach (var extra in currentItems.Where(i => fallbacks.ContainsKey(i.Version.NodeId)))
+        {
+            var fallback = fallbacks[extra.Version.NodeId];
+            var restored = extra with
+            {
+                ComponentName = fallback.ComponentName,
+                ComponentPropertiesJson = fallback.ComponentPropertiesJson,
+                MetadataJson = fallback.MetadataJson,
+                IsActive = fallback.IsActive,
+                Version = extra.Version with { }
+            };
+            restored.Version.ReplaceAllRelationsFrom(fallback.Version.Relations);
+            writes.Add((extra, restored));
+        }
+
         // Everything else in the tree is taken off the page as an inactive draft (never deleted). One that
         // would share an ordinal with a restored widget moves to the end of its zone, so a later restore of
         // it never collides.
-        var targetNodeIds = targetItems.Select(i => i.Version.NodeId).ToHashSet();
-        var takenOrdinals = targetItems.Select(i => (i.ContentZoneNodeId, i.Ordinal)).ToHashSet();
-        var lastOrdinal = currentItems.Concat(targetItems)
+        var targetNodeIds = targetItems.Select(i => i.Version.NodeId).Concat(fallbacks.Keys).ToHashSet();
+        var placed = targetItems.Concat(fallbacks.Values).ToList();
+        var takenOrdinals = placed.Select(i => (i.ContentZoneNodeId, i.Ordinal)).ToHashSet();
+        var lastOrdinal = currentItems.Concat(placed)
             .GroupBy(i => i.ContentZoneNodeId)
             .ToDictionary(g => g.Key, g => g.Max(i => i.Ordinal));
         foreach (var extra in currentItems

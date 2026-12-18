@@ -170,8 +170,8 @@ throttle and `ApiTokenService` are unit-tested to the 100% gate.
 | `list_secondary_content` | List a type's additional named list, keyed by one of its `secondaryApiListKeys`; same `skip`/`take` paging and result shape as `list_content` |
 | `get_content` | Fetch a single item |
 | `create_content` | Create an item |
-| `update_content` | Update an item; an optional `culture`/`segment` selects the variant (validated against the site's enabled cultures), and a missing translation starts from the default variant's current draft. A future `publicationDate` / `publicationEndDate` (UTC) schedules a publish / unpublish and needs publish rights ([Area 22](22-scheduled-publishing.md)) |
-| `delete_content` | Delete an item, with everything it contains (an article list's articles; a page's whole subtree of child pages with their zones and routes): returns `{ deleted, deletedDescendants }` (zones and zone items are not counted); a delete the relation engine refuses (the item is still referenced) throws with the reason. With a non-default `culture`/`segment` it deletes **only that translation** (the item's other languages are kept). |
+| `update_content` | Update an item; an optional `culture`/`segment` selects the variant (validated against the site's enabled cultures), and a missing translation starts from the current draft of the first variant of its fallback chain that has one (`fr-ca` → `fr` → default). A future `publicationDate` / `publicationEndDate` (UTC) schedules a publish / unpublish and needs publish rights ([Area 22](22-scheduled-publishing.md)) |
+| `delete_content` | Delete an item, with everything it contains (an article list's articles; a page's whole subtree of child pages with their zones and routes): returns `{ deleted, deletedDescendants }` (zones and zone items are not counted); a delete the relation engine refuses (the item is still referenced) throws with the reason. With a non-default `culture`/`segment` it deletes **only that translation** (the item's other languages are kept; a content zone item is removed in that variant instead). |
 | `publish_content` | Publish the current draft of an item (gated on `SupportsPublishing`; refused when its `publicationEndDate` has passed; a draft waiting on a future `publicationDate` is scheduled instead: success with "Scheduled: goes live at …") |
 | `unpublish_content` | Unpublish the published version of an item |
 | `get_content_state` | Report an item's published/draft/current-version state |
@@ -221,7 +221,7 @@ placed under a parent by a `[ContentRelation(Kind = Containment)]`; there is no 
 | `create_child` | `parentType`, `parentKey`, `childType`, `fields`, `relation?` | `create_content` on the child type with its containment set to the parent (the argument wins over `fields`) |
 | `reorder_children` | `parentType`, `parentKey`, `childType`, `orderedIds`, `relation?` | Ordered containments only; every child once |
 | `move_child` | `parentType`, `targetParentKey`, `childType`, `childId`, `position?`, `expectedVersionNumber?`, `relation?` | Re-parent (a new draft), at `position` for an ordered containment; refused with the stale message when the child changed since `expectedVersionNumber` |
-| `get_child`, `update_child`, `delete_child` | `childType`, `id` (+ `fields`, optional `culture`/`segment`) | The child type's ordinary handler operations. `update_child` starts a missing translation from the default's draft; `delete_child` with a non-default culture deletes only that translation. |
+| `get_child`, `update_child`, `delete_child` | `childType`, `id` (+ `fields`, optional `culture`/`segment`) | The child type's ordinary handler operations. `update_child` starts a missing translation from its first fallback's draft; `delete_child` with a non-default culture deletes only that translation (a zone item is removed in that variant; `delete_variant` deletes its translation). |
 | `list_child_versions`, `get_child_version`, `restore_child_version`, `delete_child_version` | `childType`, `nodeId` / `versionId` (+ `expectedVersionNumber?` on restore) | The child type's version history |
 
 `parentKey`/`targetParentKey` are node ids. `relation` (the child's relation field name, case-insensitive) is
@@ -246,7 +246,8 @@ same one-step restore as the admin history page (`IAdminCrudHandler.RestoreVersi
 the widget, configuration, settings, active state, zone and position come back, refused (a failed save result)
 when the old zone no longer exists on the page; an unknown version throws. `move_child` moves a zone item only
 between zones of one page (never into its own nested zones; `position` default last). `delete_child` on a zone
-item **removes** it (an inactive version), so a restore or page revert brings it back.
+item **removes** it (an inactive version, in the requested variant when a culture/segment is given), so a restore or
+page revert brings it back.
 
 `reorder_children` and `move_child` surface a handler failure as a thrown `McpException` carrying the
 handler's message, never as a bare `false` result.

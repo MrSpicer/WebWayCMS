@@ -76,21 +76,23 @@ public sealed class SiteService : ISiteService
                 .ThenBy(c => c.Order)
                 .ThenBy(c => c.Culture)
                 .ToListAsync(ct))
-            .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order))
+            .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order, c.IsPublic))
             .ToList();
 
     /// <summary>
     /// Applies a declaration's cultures. Empty means "not declared" (the existing cultures are left alone). The
-    /// default culture's variant is <c>""</c> (no URL prefix); every other culture is a URL prefix. Enabling a new
-    /// culture whose tag is the first segment of an existing route is refused with a warning, so it can never shadow
-    /// a live URL. A declared culture the database already has is kept even if it is not declared.
+    /// default culture's variant is <c>""</c> (no URL prefix); every other culture is a URL prefix. A declared
+    /// culture's <c>public</c> flag is applied as declared (absent means public); the default culture is always
+    /// public. Enabling a new culture whose tag is the first segment of an existing route is refused with a warning,
+    /// so it can never shadow a live URL. A declared culture the database already has is kept even if it is not
+    /// declared; a culture that is no longer declared keeps its public flag.
     /// </summary>
     private async Task SyncCulturesAsync(SiteDTO site, IReadOnlyList<SiteCultureDefinition> declared, CancellationToken ct)
     {
         if (declared.Count == 0)
             return;
 
-        var normalized = new List<(string Culture, bool IsDefault)>();
+        var normalized = new List<(string Culture, bool IsDefault, bool IsPublic)>();
         foreach (var entry in declared)
         {
             if (SiteCultures.Normalize(entry.Culture) is not { } culture)
@@ -101,7 +103,7 @@ public sealed class SiteService : ISiteService
 
             if (normalized.Exists(n => n.Culture == culture))
                 continue;
-            normalized.Add((culture, entry.IsDefault));
+            normalized.Add((culture, entry.IsDefault, entry.IsPublic));
         }
 
         if (normalized.Count == 0)
@@ -125,7 +127,7 @@ public sealed class SiteService : ISiteService
         }
 
         var enabled = new List<string>();
-        foreach (var (culture, _) in normalized)
+        foreach (var (culture, _, _) in normalized)
         {
             if (existingByCulture.ContainsKey(culture) || culture == requestedDefault)
             {
@@ -172,10 +174,13 @@ public sealed class SiteService : ISiteService
             }
 
             var isDefault = culture == defaultCulture;
-            if (row.Order != index || row.IsDefault != isDefault)
+            // The default culture's URLs are bare, so it is public by definition.
+            var isPublic = isDefault || normalized.First(n => n.Culture == culture).IsPublic;
+            if (row.Order != index || row.IsDefault != isDefault || row.IsPublic != isPublic)
             {
                 row.Order = index;
                 row.IsDefault = isDefault;
+                row.IsPublic = isPublic;
                 changed = true;
             }
         }
@@ -345,6 +350,6 @@ public sealed class SiteService : ISiteService
                site.Hostnames.OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal).Select(h => h.Hostname).ToList(),
                site.DefaultPageLayoutNodeId,
                site.Cultures.OrderByDescending(c => c.IsDefault).ThenBy(c => c.Order).ThenBy(c => c.Culture, StringComparer.Ordinal)
-                   .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order))
-                   .ToList());
+                    .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order, c.IsPublic))
+                    .ToList());
 }

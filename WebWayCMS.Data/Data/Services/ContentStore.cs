@@ -1149,9 +1149,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     /// <remarks>
     /// The first save of a non-default variant (a translation, a segment copy) that has no current draft yet starts
     /// it here from a baseline: the current draft of the variant <paramref name="entity"/>'s version was read in, when
-    /// that variant is one the write variant falls back to (<see cref="ContentVariantFallback"/>: the zone editor
-    /// edits the fallback it shows, e.g. <c>fr</c> in <c>fr-ca</c>), else the default variant's (a form maps a fresh
-    /// entity). Its relations carry forward, the posted <paramref name="expectedVersionNumber"/> is checked against it
+    /// that variant is a non-default one the write variant falls back to (<see cref="ContentVariantFallback"/>: the
+    /// zone editor edits the fallback it shows, e.g. <c>fr</c> in <c>fr-ca</c>), else the first fallback that has a
+    /// current draft (a form maps a fresh entity, which names no variant; the edit form started from that same draft). Its relations carry forward, the posted <paramref name="expectedVersionNumber"/> is checked against it
     /// (that is what the form or zone editor showed), and the new version is the variant's first. The baseline's draft
     /// is left untouched. Doing it inside the save means a save that fails never leaves a half-started variant behind.
     /// </remarks>
@@ -1163,7 +1163,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         var startsVariant = false;
         if (currentDraft == null && Variant != ContentVariant.Default)
         {
-            currentDraft = await TrackedCurrentDraftAsync(nodeId, BaselineVariant(entity.Version), ct);
+            currentDraft = await TrackedBaselineDraftAsync(nodeId, entity.Version, ct);
             startsVariant = currentDraft != null;
         }
 
@@ -1289,17 +1289,29 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private Task<ContentVersion?> FindCurrentDraftAsync(Guid nodeId, CancellationToken ct)
         => _versions.InVariant(Variant).FirstOrDefaultAsync(v => v.NodeId == nodeId && v.IsCurrentDraft, ct);
 
-    /// <summary>A variant's current draft of <paramref name="nodeId"/>, tracked, with its version (deleted nodes included).</summary>
     /// <summary>
-    /// The variant a write variant's first version starts from: <paramref name="read"/>'s variant when the write variant
-    /// falls back to it, else the default variant.
+    /// The tracked draft a write variant's first version starts from: the current draft of <paramref name="read"/>'s
+    /// variant when that is a non-default variant the write variant falls back to (the zone editor saves the entity it
+    /// read there), else the current draft of the first fallback that has one (<c>fr-ca</c> → <c>fr</c> → default:
+    /// what the admin's edit form and Start-from picker showed for an entity mapped fresh, with no variant). Null
+    /// when no fallback has a current draft.
     /// </summary>
-    private ContentVariant BaselineVariant(ContentVersion read)
+    private async Task<T?> TrackedBaselineDraftAsync(Guid nodeId, ContentVersion read, CancellationToken ct)
     {
+        var fallbacks = ContentVariantFallback.After(Variant, _context.SiteCultures);
         var source = new ContentVariant(read.Culture, read.Segment);
-        // Not a fallback: FirstOrDefault answers default(ContentVariant), which is the default variant.
-        return ContentVariantFallback.After(Variant, _context.SiteCultures).FirstOrDefault(v => v == source);
+        if (source != ContentVariant.Default && fallbacks.Contains(source))
+            return await TrackedCurrentDraftAsync(nodeId, source, ct);
+
+        foreach (var fallback in fallbacks)
+        {
+            if (await TrackedCurrentDraftAsync(nodeId, fallback, ct) is { } draft)
+                return draft;
+        }
+        return null;
     }
+
+    /// <summary>A variant's current draft of <paramref name="nodeId"/>, tracked, with its version (deleted nodes included).</summary>
 
     private Task<T?> TrackedCurrentDraftAsync(Guid nodeId, ContentVariant variant, CancellationToken ct)
         => _set.Include(e => e.Version)

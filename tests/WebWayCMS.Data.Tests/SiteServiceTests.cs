@@ -420,4 +420,53 @@ public class SiteServiceTests
 
         Assert.That((await StoredCulturesAsync(Declared)).Select(c => c.Culture), Is.EqualTo(new[] { "en-us", "fr" }));
     }
+
+    [Test]
+    public async Task EnsureDefaultSite_DeclaredPublicFlags_AreStored()
+    {
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("en-us", true),
+            new SiteCultureDefinition("fr", false, IsPublic: false))]);
+
+        Assert.That((await StoredCulturesAsync(Declared)).Select(c => (c.Culture, c.IsPublic)), Is.EqualTo(new[]
+        {
+            ("en-us", true),
+            ("fr", false)
+        }));
+    }
+
+    [Test]
+    public async Task EnsureDefaultSite_DefaultCultureDeclaredAdminOnly_IsStillPublic()
+    {
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("en-us", true, IsPublic: false))]);
+
+        Assert.That((await StoredCulturesAsync(Declared)).Single(c => c.IsDefault).IsPublic, Is.True);
+    }
+
+    [Test]
+    public async Task EnsureDefaultSite_CultureNoLongerDeclared_KeepsItsPublicFlag()
+    {
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("en-us", true),
+            new SiteCultureDefinition("fr", false, IsPublic: false))]);
+
+        await NewService().EnsureDefaultSiteAsync([Declaration(Declared)]);
+
+        Assert.That((await StoredCulturesAsync(Declared)).Single(c => c.Culture == "fr").IsPublic, Is.False);
+    }
+
+    [Test]
+    public async Task EnsureDefaultSite_ReDeclaredWithoutTheFlag_IsPublicAgain()
+    {
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("en-us", true),
+            new SiteCultureDefinition("fr", false, IsPublic: false))]);
+
+        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+            new SiteCultureDefinition("en-us", true),
+            new SiteCultureDefinition("fr", false))]);
+
+        Assert.That((await StoredCulturesAsync(Declared)).Single(c => c.Culture == "fr").IsPublic, Is.True);
+    }
 }

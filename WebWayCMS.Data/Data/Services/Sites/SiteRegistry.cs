@@ -66,7 +66,7 @@ public sealed class SiteRegistry : ISiteRegistry
             .OrderByDescending(c => c.IsDefault)
             .ThenBy(c => c.Order)
             .ThenBy(c => c.Culture)
-            .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order))
+            .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order, c.IsPublic))
             .ToList();
     }
 

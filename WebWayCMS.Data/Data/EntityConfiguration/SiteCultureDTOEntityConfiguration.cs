@@ -18,6 +18,10 @@ public sealed class SiteCultureDTOEntityConfiguration : IEntityTypeConfiguration
               .OnDelete(DeleteBehavior.Cascade);
 
         entity.Property(e => e.Culture).IsRequired().HasMaxLength(SiteCultureDTO.CultureMaxLength);
+        // The public flag defaults on, so an existing database's cultures all stay public when the column lands.
+        // The sentinel matches the store default: with the CLR default (false) as sentinel EF would leave an
+        // explicit false out of the INSERT and the database would store true, publishing an admin-only culture.
+        entity.Property(e => e.IsPublic).HasDefaultValue(true).HasSentinel(true);
 
         entity.HasIndex(e => new { e.SiteId, e.Culture })
               .IsUnique()

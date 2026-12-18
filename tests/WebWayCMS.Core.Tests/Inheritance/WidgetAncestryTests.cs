@@ -5,6 +5,8 @@ using NUnit.Framework;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Pages;
 using WebWayCMS.Services.WidgetInheritance;
 
@@ -164,5 +166,48 @@ public class WidgetAncestryTests
             Assert.That(ancestors.Select(a => a.NodeId), Is.EqualTo(new[] { container }));
             Assert.That(ancestors[0].Subjects, Is.Empty, "nothing configured");
         });
+    }
+
+    [Test]
+    public async Task GetAncestorsAsync_InATranslation_ReadsUntranslatedContainersAndPagesAlongTheChain()
+    {
+        var scope = new ContentVariantScope();
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns([new SiteCultureInfo("en", true, 0), new SiteCultureInfo("fr", false, 1), new SiteCultureInfo("fr-ca", false, 2)]);
+        var ancestry = new WidgetAncestry(_relations, _items, _pages, _widgets, _controllers, scope, site);
+        var (zone, container, outerZone, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        OwnedBy(zone, container);
+        InZone(container, outerZone);
+        OwnedBy(outerZone, page);
+        // The container exists only in fr, the page only in the default.
+        _items.GetCurrentDraftAsync(container, Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current.Culture == "fr" ? new ContentZoneItemDTO { ComponentName = "Topic" } : null);
+        _pages.GetCurrentDraftAsync(page, Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current == ContentVariant.Default ? new PageDTO { ControllerName = "Configured" } : null);
+
+        IReadOnlyList<WidgetAncestor> ancestors;
+        using (scope.Use(new ContentVariant("fr-ca", string.Empty)))
+            ancestors = await ancestry.GetAncestorsAsync(null, zone);
+
+        Assert.That(ancestors.Select(a => (a.Kind, a.NodeId)), Is.EqualTo(new[]
+        {
+            (WidgetContextFrameKind.Item, container),
+            (WidgetContextFrameKind.Page, page),
+        }));
+    }
+
+    [Test]
+    public async Task GetAncestorsAsync_InATranslation_NothingInTheChain_StopsTheWalk()
+    {
+        var scope = new ContentVariantScope();
+        var ancestry = new WidgetAncestry(_relations, _items, _pages, _widgets, _controllers, scope);
+        var (zone, owner) = (Guid.NewGuid(), Guid.NewGuid());
+        OwnedBy(zone, owner);
+
+        IReadOnlyList<WidgetAncestor> ancestors;
+        using (scope.Use(new ContentVariant("fr", string.Empty)))
+            ancestors = await ancestry.GetAncestorsAsync(null, zone);
+
+        Assert.That(ancestors, Is.Empty);
     }
 }

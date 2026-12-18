@@ -46,7 +46,7 @@ public sealed class ContentSeedSiteReader
             declared.Add(new SiteDefinition(site.Id, site.Name, site.Hostnames ?? [], source.Name)
             {
                 Cultures = (site.Cultures ?? [])
-                    .Select(c => new SiteCultureDefinition(c.Culture ?? string.Empty, c.Default))
+                    .Select(c => new SiteCultureDefinition(c.Culture ?? string.Empty, c.Default, c.Public ?? true))
                     .ToList()
             });
         }

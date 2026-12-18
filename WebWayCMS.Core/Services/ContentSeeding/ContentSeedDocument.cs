@@ -9,5 +9,13 @@ public sealed class ContentSeedDocument
     /// <summary>The installation's site (see <see cref="ContentSeedSite"/>); null when the document declares none.</summary>
     public ContentSeedSite? Site { get; set; }
 
+    /// <summary>
+    /// <c>"language"</c> makes the document's translated items apply by language: an item naming <c>fr</c> applies to
+    /// <c>fr</c> when the site enables it, and to each enabled regional French culture that cannot already fall back
+    /// to it; when no French is enabled the items are skipped quietly. Absent (or any other value) keeps the exact
+    /// culture match and its warning.
+    /// </summary>
+    public string? CultureMatch { get; set; }
+
     public List<ContentSeedItem>? Items { get; set; } = new();
 }

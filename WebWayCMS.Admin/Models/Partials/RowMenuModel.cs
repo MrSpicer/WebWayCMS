@@ -20,6 +20,12 @@ public sealed record RowMenuModel(string ContentType, string Id, string Title)
     /// <summary>The variant segment the row was rendered in.</summary>
     public string? Segment { get; init; }
 
+    /// <summary>
+    /// The delete removes the item (a zone item's inactive version) in the selected variant instead of deleting that
+    /// variant, so the confirmation keeps its ordinary wording in a translation.
+    /// </summary>
+    public bool DeleteRemovesItem { get; init; }
+
     /// <summary>Descendants the delete takes with it, named in the confirmation (e.g. child pages).</summary>
     public int? DeleteDescendants { get; init; }
     public string? DeleteDescendantLabel { get; init; }

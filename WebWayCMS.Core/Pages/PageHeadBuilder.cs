@@ -95,8 +95,9 @@ public sealed class PageHeadBuilder : IPageHeadBuilder
     }
 
     /// <summary>
-    /// One <c>hreflang</c> link per enabled culture, plus <c>x-default</c> for the default culture's URL. Every culture
-    /// gets one even without a translation: its URL serves the page through the culture's fallback chain, so a
+    /// One <c>hreflang</c> link per enabled public culture, plus <c>x-default</c> for the default culture's URL
+    /// (an admin-only culture has no visitor URLs, so it gets none). Every culture gets one even without a
+    /// translation: its URL serves the page through the culture's fallback chain, so a
     /// visitor who asked for French stays on the French URL. On the page's own URL each link is the page's route row
     /// in that culture, else the default row behind the culture's prefix. On a widget route (an article under the page)
     /// each link is the widget's route row in that culture filled with the values the widget reported for it
@@ -108,7 +109,7 @@ public sealed class PageHeadBuilder : IPageHeadBuilder
         if (_links == null || _sites == null || _routes == null)
             return string.Empty;
 
-        var cultures = _sites.Cultures;
+        var cultures = _sites.Cultures.Where(c => c.IsPublic).ToList();
         if (cultures.Count == 0)
             return string.Empty;
 

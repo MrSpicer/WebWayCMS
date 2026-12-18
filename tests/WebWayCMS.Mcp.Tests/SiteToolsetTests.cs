@@ -43,4 +43,31 @@ public class SiteToolsetTests
         }).Using<McpSiteInfo>((x, y) => x.Id == y.Id && x.Name == y.Name && x.IsDefault == y.IsDefault
             && x.IsCurrent == y.IsCurrent && x.Hostnames.SequenceEqual(y.Hostnames)));
     }
+
+    [Test]
+    public async Task ListSites_ReportsTheCulturesWithTheirPublicFlag()
+    {
+        var current = Guid.NewGuid();
+        var sites = Substitute.For<ISiteService>();
+        sites.ListAsync(Arg.Any<CancellationToken>()).Returns(new List<SiteInfo>
+        {
+            new(current, "Main", true, [], Cultures: new List<SiteCultureInfo>
+            {
+                new("en-us", true, 0),
+                new("fr", false, 1),
+                new("es", false, 2, IsPublic: false)
+            }),
+        });
+        var context = Substitute.For<ISiteContext>();
+        context.SiteId.Returns(current);
+
+        var result = await new SiteToolset(sites, context).ListSites();
+
+        Assert.That(result.Single().Cultures, Is.EqualTo(new[]
+        {
+            new McpSiteCulture("en-us", true, true),
+            new McpSiteCulture("fr", false, true),
+            new McpSiteCulture("es", false, false),
+        }));
+    }
 }

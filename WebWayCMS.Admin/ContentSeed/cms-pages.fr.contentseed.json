@@ -1,0 +1,48 @@
+{
+  "cultureMatch": "language",
+  "items": [
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000201",
+      "contentType": "pages",
+      "culture": "fr",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-000000000003",
+      "publish": true,
+      "fields": {
+        "title": "Tableau de bord"
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000202",
+      "contentType": "pages",
+      "culture": "fr",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-000000000004",
+      "publish": true,
+      "fields": {
+        "title": "Utilisateurs"
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000203",
+      "contentType": "pages",
+      "culture": "fr",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-000000000006",
+      "publish": true,
+      "fields": {
+        "title": "Rôles"
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000204",
+      "contentType": "contentzoneitems",
+      "culture": "fr",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-000000000008",
+      "zone": {
+        "page": "@seed:c5ed0000-0000-4000-8000-000000000003",
+        "slot": "Main"
+      },
+      "fields": {
+        "componentPropertiesJson": "{\"Content\":\"<div class=\\\"level mb-3\\\"><div class=\\\"level-left\\\"><div><h1 class=\\\"title is-4\\\">Tableau de bord</h1><p class=\\\"subtitle is-6\\\">Bienvenue sur WebWay CMS !</p></div></div><div class=\\\"level-right\\\"><a class=\\\"button is-light\\\" href=\\\"/\\\" target=\\\"_blank\\\"><span class=\\\"icon\\\"><i class=\\\"fas fa-external-link-alt\\\"></i></span><span>Voir le site</span></a></div></div>\"}"
+      }
+    }
+  ]
+}

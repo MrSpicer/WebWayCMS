@@ -106,6 +106,14 @@ public class AdminCultureSelectionTests
     }
 
     [Test]
+    public void HomeUrl_AdminOnlyCulture_IsTheBareHome()
+    {
+        var cultures = new[] { English, new SiteCultureInfo("es", false, 1, IsPublic: false) };
+
+        Assert.That(AdminCultureSelection.HomeUrl("es", cultures), Is.EqualTo("/"));
+    }
+
+    [Test]
     public void RedirectCulture_PostedDifferentFromCookie_ReturnsPostedTag()
     {
         Assert.Multiple(() =>

@@ -82,7 +82,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         var historyPreview = TryParseHistoryPreview(path);
         if (historyPreview.HasValue)
         {
-            ApplyPreviewCulture(httpContext);
+            // The entry's own variant decides the read (ResolveHistoryPreviewAsync), not the query.
             return (await ResolveHistoryPreviewAsync(httpContext, historyPreview.Value.PageNodeId, historyPreview.Value.EntryId)) ?? null!;
         }
 
@@ -196,11 +196,13 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     }
 
     /// <summary>
-    /// Cultures are enabled per site; only a non-default one is a URL prefix (the default's URLs are bare). Callers
-    /// hold a site context (they check for one first).
+    /// Cultures are enabled per site; only a non-default public one is a URL prefix (the default's URLs are bare, and
+    /// an admin-only culture's prefix is never stripped, so its paths stay a 404). Callers hold a site context (they
+    /// check for one first).
     /// </summary>
     private bool IsEnabledNonDefaultCulture(string segment)
-        => _siteContext!.Cultures.Any(c => !c.IsDefault && string.Equals(c.Culture, segment, StringComparison.OrdinalIgnoreCase));
+        => _siteContext!.Cultures.Any(c => !c.IsDefault && c.IsPublic
+            && string.Equals(c.Culture, segment, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// A preview may name a culture (<c>?culture=</c>) and a segment (<c>?segment=</c>). It reads that variant's
@@ -294,6 +296,24 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         };
     }
 
+    /// <summary>
+    /// A page-history preview reads in the variant its entry belongs to, whatever culture the admin selected or the
+    /// link named: the entry's culture marks the request (its chain falls back like the live <c>/{culture}</c> URL)
+    /// and a non-default variant is pinned, so the read context starts with the entry's segment and the captured
+    /// items match it.
+    /// </summary>
+    private static void ApplyEntryVariant(HttpContext httpContext, PageSetSnapshot entry)
+    {
+        if (entry.Culture.Length > 0)
+            httpContext.Items[CmsRequestCulture.ItemKey] = entry.Culture;
+        else
+            httpContext.Items.Remove(CmsRequestCulture.ItemKey);
+
+        var variant = new ContentVariant(entry.Culture, entry.Segment);
+        if (variant != ContentVariant.Default)
+            ContentVariantScope.PinRequest(httpContext, variant);
+    }
+
     /// <summary>Parses <c>/_preview/{pageNodeId}/history/{entryId}</c>.</summary>
     private static (Guid PageNodeId, Guid EntryId)? TryParseHistoryPreview(string path)
     {
@@ -326,6 +346,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         var entry = await _pageHistory.GetAsync(entryId, ct);
         if (entry == null || entry.PageNodeId != pageNodeId)
             return null;
+        ApplyEntryVariant(httpContext, entry);
 
         // The entry's FKs keep its page (or layout) version alive for as long as the entry exists; a null would be
         // a broken invariant — fall back to the not-found path rather than crash the request.

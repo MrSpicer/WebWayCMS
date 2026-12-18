@@ -350,6 +350,9 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         return await _model.RemoveItemAsync(id, ct);
     }
 
+    /// <summary>A delete removes the item (an inactive version) in the selected variant; it never deletes a variant.</summary>
+    public bool DeleteRemovesItem => true;
+
     public async Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteAsync(Guid id, CancellationToken ct = default)
         => await DeleteAsync(id, ct)
             ? (true, null, 0)

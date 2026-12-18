@@ -38,6 +38,14 @@ public interface IAdminCrudHandler
     /// <summary>Whether this content type can be explicitly published/unpublished.</summary>
     bool SupportsPublishing => true;
 
+    /// <summary>
+    /// Whether a delete removes the item (an inactive version in the selected variant, restorable) instead of deleting
+    /// it: content zone items. A delete in a non-default variant then removes the item there through
+    /// <see cref="TryDeleteAsync"/> rather than deleting that variant (deleting a variant stays the explicit
+    /// <see cref="DeleteVariantAsync"/>, e.g. MCP <c>delete_variant</c>).
+    /// </summary>
+    bool DeleteRemovesItem => false;
+
     /// <summary>Whether this content type can be previewed (renders its current draft).</summary>
     bool SupportsPreview => false;
 

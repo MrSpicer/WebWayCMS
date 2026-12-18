@@ -1085,6 +1085,122 @@ public class PageHistoryServiceTests
     }
 
     [Test]
+    public async Task DiscardUnpublishedChangesAsync_InATranslation_AWidgetLiveOnlyThroughItsFallback_GoesBackToIt()
+    {
+        var page = await CreatePageAsync();
+        var main = await ZoneAsync(page);
+        var widget = await AddItemAsync(main, "Shared", "{\"v\":1}");
+        await PublishZonesAsync(page);
+        var scope = new ContentVariantScope();
+        var fr = new ContentVariant("fr", string.Empty);
+        (bool Success, string? ErrorMessage) result;
+        ContentZoneItemDTO? frWidget;
+
+        await using (var ctx = NewContext())
+        {
+            var g = NewGraph(context: ctx, variantScope: scope);
+            using (scope.Use(fr))
+            {
+                await g.Pages.CreateVariantAsync(page, fr);
+                await g.Pages.PublishAsync(page);
+                // Editing the untranslated widget in fr starts its fr draft from the default's.
+                var shown = (await g.Zones.GetItemByNodeIdAsync(widget))!;
+                Assert.That(await g.Zones.UpdateItemAsync(shown with { ComponentPropertiesJson = "{\"v\":2}" }), Is.True);
+
+                result = await g.History.DiscardUnpublishedChangesAsync(page);
+                frWidget = await g.Items.GetCurrentDraftAsync(widget);
+            }
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.True, result.ErrorMessage);
+            Assert.That(frWidget!.IsActive, Is.True, "the widget stays on the translated page");
+            Assert.That(frWidget.ComponentPropertiesJson, Is.EqualTo("{\"v\":1}"), "with its fallback's live content");
+            Assert.That(frWidget.ContentZoneNodeId, Is.EqualTo(main));
+            Assert.That(frWidget.Version.Culture, Is.EqualTo("fr"));
+        });
+    }
+
+    [Test]
+    public async Task DiscardUnpublishedChangesAsync_InATranslation_AWidgetRemovedLiveInTheTranslation_StaysRemoved()
+    {
+        var page = await CreatePageAsync();
+        var main = await ZoneAsync(page);
+        var widget = await AddItemAsync(main, "Shared", "{\"v\":1}");
+        await PublishZonesAsync(page);
+        var scope = new ContentVariantScope();
+        var fr = new ContentVariant("fr", string.Empty);
+        (bool Success, string? ErrorMessage) result;
+        ContentZoneItemDTO? frWidget;
+
+        await using (var ctx = NewContext())
+        {
+            var g = NewGraph(context: ctx, variantScope: scope);
+            using (scope.Use(fr))
+            {
+                await g.Pages.CreateVariantAsync(page, fr);
+                await g.Pages.PublishAsync(page);
+                // The translation removes the widget and that goes live; the default still shows it.
+                Assert.That(await g.Zones.RemoveItemAsync(widget), Is.True);
+                await g.Zones.PublishPageZonesAsync(page);
+                var frPage = (await g.Pages.GetCurrentDraftAsync(page))!;
+                frPage.Version.Title = "Brouillon";
+                await g.Pages.SaveDraftAsync(frPage, null);
+
+                result = await g.History.DiscardUnpublishedChangesAsync(page);
+                frWidget = await g.Items.GetCurrentDraftAsync(widget);
+            }
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.True, result.ErrorMessage);
+            Assert.That(frWidget!.Version.Culture, Is.EqualTo("fr"));
+            Assert.That(frWidget.IsActive, Is.False, "the widget the translation removed stays off its page");
+        });
+    }
+
+    [Test]
+    public async Task RevertAsync_InATranslation_ToAnEntryThatHadTheWidgetRemoved_KeepsItRemoved()
+    {
+        var page = await CreatePageAsync();
+        var main = await ZoneAsync(page);
+        var widget = await AddItemAsync(main, "Shared", "{\"v\":1}");
+        await PublishZonesAsync(page);
+        var scope = new ContentVariantScope();
+        var fr = new ContentVariant("fr", string.Empty);
+        (bool Success, string? ErrorMessage) result;
+        ContentZoneItemDTO? frWidget;
+
+        await using (var ctx = NewContext())
+        {
+            var g = NewGraph(context: ctx, variantScope: scope);
+            using (scope.Use(fr))
+            {
+                await g.Pages.CreateVariantAsync(page, fr);
+                await g.Pages.PublishAsync(page);
+                Assert.That(await g.Zones.RemoveItemAsync(widget), Is.True);
+                var removedEntry = (await g.History.RecordDraftAsync(page, "removed in fr"))!.Id;
+                // Later the translation puts it back.
+                var removed = (await g.Items.GetCurrentDraftAsync(widget))!;
+                Assert.That(await g.Zones.UpdateItemAsync(removed with { IsActive = true, ComponentPropertiesJson = "{\"v\":3}" }), Is.True);
+
+                var token = (await g.History.GetDraftStateTokenAsync(page))!;
+                result = await g.History.RevertAsync(removedEntry, token, KeepMetadata);
+                frWidget = await g.Items.GetCurrentDraftAsync(widget);
+            }
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.True, result.ErrorMessage);
+            Assert.That(frWidget!.Version.Culture, Is.EqualTo("fr"));
+            Assert.That(frWidget.IsActive, Is.False, "the entry had the widget removed in the translation");
+        });
+    }
+
+    [Test]
     public async Task GetPagesWithUnpublishedChangesAsync_ComparesThePageByContent()
     {
         var neverLive = await CreatePageAsync(publish: false);

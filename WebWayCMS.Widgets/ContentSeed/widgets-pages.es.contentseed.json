@@ -1,0 +1,15 @@
+{
+  "cultureMatch": "language",
+  "items": [
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000305",
+      "contentType": "pages",
+      "culture": "es",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-00000000000f",
+      "publish": true,
+      "fields": {
+        "title": "Registros"
+      }
+    }
+  ]
+}

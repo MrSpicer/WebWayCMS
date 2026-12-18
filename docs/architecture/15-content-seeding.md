@@ -210,7 +210,16 @@ id:
   translation therefore still resolves.
 - **Variant seed items** — an item may set `culture`/`segment` (the culture must be enabled on the site; the default
   culture's own tag maps to the bare default variant; a segment is trimmed, at most 64 characters, and must be listed by
-  the registered `segment` `IAdminVariantAxis`). To translate an existing item it sets `variantOf` to the
+  the registered `segment` `IAdminVariantAxis`). A document may set `"cultureMatch": "language"`: an item whose culture
+  the site does not enable then applies once per enabled culture of the same written language (`fr` → `fr-ca` when
+  that is the only French enabled, and to the bare variant on a French-default site; the script must not differ, so
+  `zh-hans` never applies to `zh-hant`, `zh-tw` or `zh-hk` — `SiteCultures.SameLanguage`) and is **skipped quietly**
+  when no culture of that language is enabled; without the setting a not-enabled culture keeps its per-item warning.
+  An item whose culture is enabled applies as itself and also to every other enabled non-default culture of its
+  language that cannot fall back to it (`fr-ca` when `fr` is admin-only, since an admin-only culture is never a
+  fallback), never to a more general culture (`fr-ca` text stays out of `fr`). A regional culture that already falls
+  back to it needs no copy of its own. To translate an existing
+  item it sets `variantOf` to the
   default item's `@seed:{guid}` reference **or a raw node id**; the merge base is read from that item's default-variant
   current draft and only its fields change. The variant starts inside the ordinary save, so a save refused by
   validation creates no variant (and a successful translation apply mints one version, not a separate "Variant
@@ -355,8 +364,16 @@ not recreated until the shipped entry changes, and `WEBWAYCMS_SKIP_CONTENTSEED` 
 off therefore has **no Home page and no `/wadmin` Dashboard, Users or Roles page** (the admin content screens
 under `/wadmin/{contentType}` still work). A rendering-only host seeds nothing (§2).
 
+The CMS ships its admin-page titles (Dashboard, Users, Roles and the Dashboard heading) in French, Spanish and
+Simplified Chinese as `cms-pages.{fr,es,zh-hans}.contentseed.json` beside the default file; all three match by
+language (`"cultureMatch": "language"`), so they apply to whatever cultures of that language a site enables (a
+French-default site gets them in its bare variant) and are skipped quietly on sites with none. The Home page is
+deliberately not translated (hosts rewrite it).
+
 An optional package ships its own pages the same way, from its module: `WebWayCMS.Widgets` embeds
-`ContentSeed/widgets-pages.contentseed.json` and calls `AddContentSeedAssembly` in `WidgetsModule`. Its seed ids
+`ContentSeed/widgets-pages.contentseed.json` — plus the translated Logs page titles
+`widgets-pages.{fr,es,zh-hans}.contentseed.json`, also matching by language — and calls `AddContentSeedAssembly` in
+`WidgetsModule`. Its seed ids
 continue the CMS's range — `…00f` / `…010`: the Logs page (child of the Dashboard `…003` through a cross-file
 `@seed:` reference → `/wadmin/logs`) and its `LogViewer` widget in List mode — so a host without the package has
 no Logs page (database logging and the MCP log tools still work).

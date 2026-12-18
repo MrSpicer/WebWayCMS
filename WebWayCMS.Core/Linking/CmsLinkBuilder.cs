@@ -27,12 +27,19 @@ public sealed class CmsLinkBuilder : ICmsLinkBuilder
     {
         var normalized = RoutePatternRules.Normalize(pattern);
         var tag = SiteCultures.Normalize(culture);
-        if (tag == null || IsDefaultCulture(tag) || CmsReservedPaths.IsReserved(normalized))
+        if (tag == null || !HasPrefix(tag) || CmsReservedPaths.IsReserved(normalized))
             return normalized;
 
         return normalized == "/" ? "/" + tag : "/" + tag + normalized;
     }
 
-    private bool IsDefaultCulture(string culture)
-        => _sites.Cultures.FirstOrDefault(c => c.IsDefault)?.Culture == culture;
+    /// <summary>
+    /// Whether URLs of <paramref name="culture"/> carry its prefix: not the default culture (bare URLs) and not an
+    /// admin-only culture (the transformer never strips its prefix, so its pages answer only at the bare URL).
+    /// </summary>
+    private bool HasPrefix(string culture)
+    {
+        var match = _sites.Cultures.FirstOrDefault(c => c.Culture == culture);
+        return match is not ({ IsDefault: true } or { IsPublic: false });
+    }
 }

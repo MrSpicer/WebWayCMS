@@ -36,8 +36,10 @@ public sealed class CultureVariantResolver : IContentVariantResolver
 
     /// <summary>
     /// The culture part of a chain for <paramref name="requested"/> (normalized): the requested culture, then its
-    /// parent cultures the site enables (<c>fr-ca</c> → <c>fr</c>), best first, without the default variant (a chain
-    /// adds it last). Empty when the site enables no cultures, or when the tag is the default culture or not enabled.
+    /// parent cultures the site enables and makes public (<c>fr-ca</c> → <c>fr</c>), best first, without the default
+    /// variant (a chain adds it last). Empty when the site enables no cultures, or when the tag is the default
+    /// culture or not enabled. An admin-only culture (not public) never serves as a fallback for another culture;
+    /// the requested culture itself stays in its own chain, so the admin and <c>/?culture=</c> previews still read it.
     /// </summary>
     public static List<ContentVariant> CultureEntries(string requested, IReadOnlyList<Sites.SiteCultureInfo> cultures)
     {
@@ -52,12 +54,12 @@ public sealed class CultureVariantResolver : IContentVariantResolver
 
         var entries = new List<ContentVariant> { new(requested, string.Empty) };
 
-        // fr-ca falls back to fr when the site enables it, then to the default.
+        // fr-ca falls back to fr when the site enables it publicly, then to the default.
         var parts = requested.Split('-');
         for (var length = parts.Length - 1; length >= 1; length--)
         {
             var parent = string.Join('-', parts.Take(length));
-            if (cultures.Any(c => !c.IsDefault && c.Culture == parent)
+            if (cultures.Any(c => !c.IsDefault && c.IsPublic && c.Culture == parent)
                 && !entries.Exists(e => e.Culture == parent))
                 entries.Add(new ContentVariant(parent, string.Empty));
         }

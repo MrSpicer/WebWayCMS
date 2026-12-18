@@ -408,4 +408,21 @@ public class ContentToolsetTests
             await _handler.DidNotReceive().TryDeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         });
     }
+
+    [Test]
+    public async Task DeleteContent_WithACulture_OnAHandlerThatRemoves_RemovesTheItemInThatVariant()
+    {
+        var id = Guid.NewGuid();
+        _handler.DeleteRemovesItem.Returns(true);
+        _handler.TryDeleteAsync(id, Arg.Any<CancellationToken>()).Returns((true, (string?)null, 0));
+
+        var result = await _tools.DeleteContent("contentblocks", id, culture: "fr-ca");
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result.Deleted, Is.True);
+            await _handler.Received(1).TryDeleteAsync(id, Arg.Any<CancellationToken>());
+            await _handler.DidNotReceiveWithAnyArgs().DeleteVariantAsync(default, default!, default!, default);
+        });
+    }
 }

@@ -943,4 +943,225 @@ public class JsonContentSeederTests
         await _records.Received(1).UpsertAsync(
             Arg.Is<ContentSeedRecordDTO>(r => r.Culture == string.Empty), Arg.Any<CancellationToken>());
     }
+
+    private static ISiteContext Site(params (string Culture, bool IsDefault, bool IsPublic)[] cultures)
+    {
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns(cultures
+            .Select((c, i) => new SiteCultureInfo(c.Culture, c.IsDefault, i, c.IsPublic))
+            .ToList());
+        return site;
+    }
+
+    private static string LanguageFile(string? culture = null, string? fields = "{\"title\":\"À propos\"}")
+        => "{\"cultureMatch\":\"language\",\"items\":[{" +
+           "\"id\":\"" + SeedId + "\",\"contentType\":\"pages\"" +
+           (culture == null ? string.Empty : ",\"culture\":\"" + culture + "\"") +
+           ",\"fields\":" + fields + "}]}";
+
+    [Test]
+    public async Task Seed_LanguageMatch_UnenabledCulture_AppliesToEachEnabledCultureOfThatLanguage()
+    {
+        StubHandler();
+        var recorded = new List<ContentSeedRecordDTO>();
+        _records.UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask)
+            .AndDoes(c => recorded.Add(c.Arg<ContentSeedRecordDTO>()));
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("fr.json", LanguageFile("fr"))) }, _registry, _records, OptionsOf(),
+            siteContext: Site(("en-us", true, true), ("fr-ca", false, true), ("fr-fr", false, true)));
+
+        await _seeder.SeedAsync();
+
+        await _handler.Received(2).SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+        Assert.That(recorded.Select(r => r.Culture), Is.EqualTo(new[] { "fr-ca", "fr-fr" }));
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_EnabledExactCulture_AppliesAsItselfAndNotToItsRegions()
+    {
+        StubHandler();
+        var recorded = new List<ContentSeedRecordDTO>();
+        _records.UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask)
+            .AndDoes(c => recorded.Add(c.Arg<ContentSeedRecordDTO>()));
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("fr.json", LanguageFile("fr"))) }, _registry, _records, OptionsOf(),
+            siteContext: Site(("en-us", true, true), ("fr", false, true), ("fr-ca", false, true)));
+
+        await _seeder.SeedAsync();
+
+        // fr-ca already falls back to fr, so it needs no copy of its own.
+        await _handler.Received(1).SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+        Assert.That(recorded.Select(r => r.Culture), Is.EqualTo(new[] { "fr" }));
+    }
+
+    private List<ContentSeedRecordDTO> RecordUpserts()
+    {
+        var recorded = new List<ContentSeedRecordDTO>();
+        _records.UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask)
+            .AndDoes(c => recorded.Add(c.Arg<ContentSeedRecordDTO>()));
+        return recorded;
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_EnabledAdminOnlyCulture_AlsoAppliesToItsPublicRegions()
+    {
+        StubHandler();
+        var recorded = RecordUpserts();
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("fr.json", LanguageFile("fr"))) }, _registry, _records, OptionsOf(),
+            siteContext: Site(("en-us", true, true), ("fr", false, false), ("fr-ca", false, true)));
+
+        await _seeder.SeedAsync();
+
+        // An admin-only fr is never fr-ca's fallback, so fr-ca gets its own copy.
+        Assert.That(recorded.Select(r => r.Culture), Is.EqualTo(new[] { "fr", "fr-ca" }));
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_EnabledRegionalCulture_NeverAppliesToItsParentOrTheDefault()
+    {
+        StubHandler();
+        var recorded = RecordUpserts();
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("fr.json", LanguageFile("fr-ca"))) }, _registry, _records, OptionsOf(),
+            siteContext: Site(("fr-fr", true, true), ("fr", false, true), ("fr-ca", false, true)));
+
+        await _seeder.SeedAsync();
+
+        Assert.That(recorded.Select(r => r.Culture), Is.EqualTo(new[] { "fr-ca" }));
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_ExactDefaultCulture_AppliesOnlyAsTheBareVariant()
+    {
+        StubHandler();
+        var recorded = RecordUpserts();
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("fr.json", LanguageFile("fr"))) }, _registry, _records, OptionsOf(),
+            siteContext: Site(("fr", true, true), ("fr-ca", false, true)));
+
+        await _seeder.SeedAsync();
+
+        Assert.That(recorded.Select(r => r.Culture), Is.EqualTo(new[] { string.Empty }));
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_OtherScriptOfTheLanguage_IsSkipped()
+    {
+        StubHandler();
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("zh.json", LanguageFile("zh-hans"))) }, _registry, _records, OptionsOf(),
+            siteContext: Site(("zh-hant", true, true), ("zh-tw", false, true), ("en", false, true)));
+
+        await _seeder.SeedAsync();
+
+        // Simplified text never lands in a Traditional culture, least of all the default variant.
+        await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+        await _records.DidNotReceive().UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_UnenabledScript_AppliesToTheSameScriptOnly()
+    {
+        StubHandler();
+        var recorded = RecordUpserts();
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("zh.json", LanguageFile("zh-hans"))) }, _registry, _records, OptionsOf(),
+            siteContext: Site(("en", true, true), ("zh-tw", false, true), ("zh-cn", false, true)));
+
+        await _seeder.SeedAsync();
+
+        Assert.That(recorded.Select(r => r.Culture), Is.EqualTo(new[] { "zh-cn" }));
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_DefaultCultureOfThatLanguage_AppliesToTheBareVariant()
+    {
+        StubHandler();
+        var recorded = new List<ContentSeedRecordDTO>();
+        _records.UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask)
+            .AndDoes(c => recorded.Add(c.Arg<ContentSeedRecordDTO>()));
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("fr.json", LanguageFile("fr"))) }, _registry, _records, OptionsOf(),
+            siteContext: Site(("fr-ca", true, true)));
+
+        await _seeder.SeedAsync();
+
+        Assert.That(recorded.Select(r => r.Culture), Is.EqualTo(new[] { string.Empty }));
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_NoCultureOfThatLanguage_IsSkippedQuietly()
+    {
+        StubHandler();
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("fr.json", LanguageFile("fr"))) }, _registry, _records, OptionsOf(),
+            siteContext: Site(("en-us", true, true), ("de", false, true)));
+
+        await _seeder.SeedAsync();
+
+        await _records.DidNotReceiveWithAnyArgs().GetAsync(default, default!, default!, default);
+        await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+        await _records.DidNotReceive().UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_ItemWithoutCulture_AppliesOnce()
+    {
+        StubHandler();
+        var seeder = new JsonContentSeeder(new[] { Provider(Source("a.json", LanguageFile())) }, _registry, _records, OptionsOf(),
+            siteContext: Site(("en-us", true, true), ("fr", false, true)));
+
+        await seeder.SeedAsync();
+
+        await _handler.Received(1).SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_InvalidCultureTag_KeepsTheOrdinaryPath()
+    {
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("a.json", LanguageFile("not a tag!"))) }, _registry, _records, OptionsOf(),
+            siteContext: Site(("en-us", true, true)));
+
+        await _seeder.SeedAsync();
+
+        await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_NoSiteContext_KeepsTheOrdinaryPath()
+    {
+        StubHandler();
+        var recorded = new List<ContentSeedRecordDTO>();
+        _records.UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask)
+            .AndDoes(c => recorded.Add(c.Arg<ContentSeedRecordDTO>()));
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("fr.json", LanguageFile("fr"))) }, _registry, _records, OptionsOf());
+
+        await _seeder.SeedAsync();
+
+        // The enabled cultures are unknown, so the tag is accepted unchanged (today's behaviour).
+        await _handler.Received(1).SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+        Assert.That(recorded.Select(r => r.Culture), Is.EqualTo(new[] { "fr" }));
+    }
+
+    [Test]
+    public async Task Seed_LanguageMatch_BootWithTheRecordedHash_DoesNotSaveAgain()
+    {
+        StubHandler();
+        var site = Site(("en-us", true, true), ("fr-ca", false, true));
+        ContentSeedRecordDTO? captured = null;
+        _records.UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask)
+            .AndDoes(c => captured = c.Arg<ContentSeedRecordDTO>());
+        _seeder = new JsonContentSeeder(new[] { Provider(Source("fr.json", LanguageFile("fr"))) }, _registry, _records, OptionsOf(),
+            siteContext: site);
+
+        await _seeder.SeedAsync();
+
+        // The next boot replays the same expansion, so its hash and ledger key match: nothing is saved again.
+        _records.GetAsync(SeedId, "fr-ca", string.Empty, Arg.Any<CancellationToken>()).Returns(captured!);
+        _handler.ClearReceivedCalls();
+        _records.ClearReceivedCalls();
+
+        await _seeder.SeedAsync();
+
+        await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+        await _records.DidNotReceive().UpsertAsync(Arg.Any<ContentSeedRecordDTO>(), Arg.Any<CancellationToken>());
+    }
 }

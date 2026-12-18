@@ -386,6 +386,35 @@ public class PageHeadBuilderTests
     }
 
     [Test]
+    public async Task BuildAsync_AdminOnlyCulture_GetsNoAlternateButThePublicOnesDo()
+    {
+        // An admin-only culture has no visitor URLs, so it never appears in hreflang links.
+        var (page, _, routes) = RoutedPage(
+            new CMSRouteDTO { Pattern = "/about", Culture = string.Empty },
+            new CMSRouteDTO { Pattern = "/a-propos", Culture = "fr" },
+            new CMSRouteDTO { Pattern = "/acerca", Culture = "es" });
+        var cultures = Substitute.For<ISiteContext>();
+        cultures.Cultures.Returns(new List<SiteCultureInfo>
+        {
+            new("en-us", true, 0),
+            new("fr", false, 1),
+            new("es", false, 2, IsPublic: false)
+        });
+        var readContext = new FixedReadContext(ContentVariant.Default);
+        var builder = new PageHeadBuilder(_urls, _images, new CmsLinkBuilder(readContext, cultures), cultures, routes);
+
+        var head = await builder.BuildAsync(Context(page, null), null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"en-us\""));
+            Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"fr\""));
+            Assert.That(head.AlternatesHtml, Does.Not.Contain("hreflang=\"es\""));
+            Assert.That(head.AlternatesHtml, Does.Contain("x-default"));
+        });
+    }
+
+    [Test]
     public async Task BuildAsync_PreviewWithCultures_EmitsNoAlternates()
     {
         var page = Page();

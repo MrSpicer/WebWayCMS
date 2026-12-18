@@ -155,4 +155,97 @@ public class VariantFirstSaveTests
 
         Assert.That(result.Success, Is.False);
     }
+
+    private CmsDbContext CulturesContext()
+    {
+        var site = Substitute.For<WebWayCMS.Data.Services.Sites.ISiteContext>();
+        site.SiteId.Returns(Guid.Empty);
+        site.Cultures.Returns(
+        [
+            new WebWayCMS.Data.Services.Sites.SiteCultureInfo("en", true, 0),
+            new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr", false, 1),
+            new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr-ca", false, 2)
+        ]);
+        return new CmsDbContext(new DbContextOptionsBuilder<CmsDbContext>()
+            .UseInMemoryDatabase(_db)
+            .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
+            .Options, siteContext: site);
+    }
+
+    private static ContentVariant FrCa => new("fr-ca", string.Empty);
+
+    /// <summary>Saves <paramref name="edits"/> + 1 versions of <paramref name="nodeId"/> in fr (numbered 0…edits).</summary>
+    private async Task SaveFrAsync(Guid nodeId, int edits)
+    {
+        await using var ctx = CulturesContext();
+        var scope = new ContentVariantScope();
+        var store = TestStore.Create<ContentBlockDTO>(ctx, "contentblocks", variantScope: scope);
+        var baseline = await store.GetCurrentDraftAsync(nodeId);
+        using (scope.Use(Fr))
+        {
+            for (var i = 0; i <= edits; i++)
+            {
+                var draft = i == 0 ? baseline : await store.GetCurrentDraftAsync(nodeId);
+                draft!.Content = $"fr{i}";
+                Assert.That((await store.SaveDraftAsync(draft, null)).Success, Is.True);
+            }
+        }
+    }
+
+    /// <summary>A form's post: a fresh entity naming no variant.</summary>
+    private static ContentBlockDTO FreshPost(Guid nodeId, string content)
+        => new() { Content = content, Version = new ContentVersion { Title = "T", Node = new ContentNode { Id = nodeId } } };
+
+    [Test]
+    public async Task SaveDraftAsync_FirstRegionalSaveOfAFreshEntity_StartsFromTheParentCulturesDraft()
+    {
+        var nodeId = await CreateDefaultAsync(edits: 1);
+        await SaveFrAsync(nodeId, edits: 4);
+
+        await using var ctx = CulturesContext();
+        var scope = new ContentVariantScope();
+        var store = TestStore.Create<ContentBlockDTO>(ctx, "contentblocks", variantScope: scope);
+        ContentWriteResult stale;
+        ContentWriteResult result;
+        using (scope.Use(FrCa))
+        {
+            // The edit form showed fr's draft (version 4), so its number is what the post carries.
+            stale = await store.SaveDraftAsync(FreshPost(nodeId, "fr-ca"), expectedVersionNumber: 1);
+            result = await store.SaveDraftAsync(FreshPost(nodeId, "fr-ca"), expectedVersionNumber: 4);
+        }
+
+        using var check = NewContext();
+        var versions = await check.Set<ContentVersion>().AsNoTracking().Where(v => v.NodeId == nodeId).ToListAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(stale.Success, Is.False, "the default's number is not what the form showed");
+            Assert.That(result.Success, Is.True);
+            Assert.That(versions.Single(v => v.Culture == "fr-ca").IsCurrentDraft, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task SaveDraftAsync_FirstRegionalSaveOfAnItemOnlyInTheParentCulture_StartsFromIt()
+    {
+        // An item that exists only in fr (the default variant has no version).
+        Guid nodeId;
+        await using (var seed = CulturesContext())
+        {
+            var scope = new ContentVariantScope();
+            var store = TestStore.Create<ContentBlockDTO>(seed, "contentblocks", variantScope: scope);
+            var dto = new ContentBlockDTO { Content = "fr", Version = new ContentVersion { Title = "T", Node = new ContentNode() } };
+            using (scope.Use(Fr))
+                await store.SaveDraftAsync(dto, null);
+            nodeId = dto.Version.Node!.Id;
+        }
+
+        await using var ctx = CulturesContext();
+        var writeScope = new ContentVariantScope();
+        var writer = TestStore.Create<ContentBlockDTO>(ctx, "contentblocks", variantScope: writeScope);
+        ContentWriteResult result;
+        using (writeScope.Use(FrCa))
+            result = await writer.SaveDraftAsync(FreshPost(nodeId, "fr-ca"), expectedVersionNumber: 0);
+
+        Assert.That(result.Success, Is.True, result.ErrorMessage);
+    }
 }

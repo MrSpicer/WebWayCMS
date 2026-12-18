@@ -35,7 +35,8 @@ internal sealed class PreviewAwareReadContext : IContentReadContext
     /// <summary>
     /// The resolver's chain. A draft read on an admin screen pinned to a non-default write variant (the admin variant
     /// switcher, <see cref="ContentVariantScope.ItemKey"/>) starts with that variant, so the editor shows what that
-    /// variant's visitors see: its own items first, then the fallbacks. Memoized per inputs, since the transformer and
+    /// variant's visitors see: its own items first, then the fallbacks. A page-history snapshot read starts with its
+    /// entry's pinned variant the same way, so a segment entry's captured items match the read. Memoized per inputs, since the transformer and
     /// the admin filter mark the request after the context may first be read; a read with no HttpContext (a cache
     /// factory off the request's flow) keeps the memoized chain.
     /// </summary>
@@ -49,7 +50,8 @@ internal sealed class PreviewAwareReadContext : IContentReadContext
                 return _variants;
 
             var culture = ctx?.Items[CmsRequestCulture.ItemKey] as string;
-            var pinned = IsDraftRequest() && ctx!.Items[ContentVariantScope.ItemKey] is ContentVariant v && v != ContentVariant.Default
+            var pinned = (IsDraftRequest() || ReadSnapshot() != null)
+                         && ctx!.Items[ContentVariantScope.ItemKey] is ContentVariant v && v != ContentVariant.Default
                 ? v
                 : (ContentVariant?)null;
             if (_variants != null && _memoCulture == culture && _memoPinned == pinned)

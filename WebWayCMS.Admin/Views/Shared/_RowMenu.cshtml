@@ -12,7 +12,7 @@
     var deleteName = Model.DeleteName ?? Model.Title;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
     string? deleteMessage = null;
-    if (variant != ContentVariant.Default)
+    if (variant != ContentVariant.Default && !Model.DeleteRemovesItem)
     {
         var cultures = Context.RequestServices.GetService<ISiteContext>()?.Cultures ?? [];
         var language = AdminCultureSelection.DisplayName(AdminCultureSelection.CultureTagForVariant(variant, cultures));

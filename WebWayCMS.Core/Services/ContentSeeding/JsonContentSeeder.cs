@@ -166,7 +166,8 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
                 else
                     seenIds[item.Id] = source.Name;
 
-                pending.Add((item, source));
+                foreach (var application in LanguageMatches(item, document))
+                    pending.Add((application, source));
             }
         }
 
@@ -220,6 +221,81 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
 
         await _sites.SetDefaultPageLayoutAsync(siteId, layoutNodeId, ct);
     }
+
+    /// <summary>
+    /// The applications of an item: itself, unless its document matches by language
+    /// (<c>"cultureMatch": "language"</c>). Then an item whose culture the site does not enable becomes one copy per
+    /// enabled culture of the same written language (<see cref="SiteCultures.SameLanguage"/>: <c>zh-hans</c> never
+    /// matches <c>zh-hant</c> or <c>zh-tw</c>), or nothing when none is enabled. So a shipped <c>fr</c> file applies
+    /// to <c>fr-ca</c> when that is the only French enabled (the copy's culture makes the ledger key and the variant
+    /// match), and to the bare variant on a French-default site; on a site with no French it is skipped quietly. An
+    /// item whose culture is enabled applies as itself and also to each other enabled non-default culture of its
+    /// language that cannot fall back to it (<c>fr-ca</c> when <c>fr</c> is admin-only, since an admin-only culture
+    /// is never a fallback), but never to a more general culture (<c>fr-ca</c> text stays out of <c>fr</c>). An
+    /// invalid tag keeps the ordinary path, so its warning still fires.
+    /// </summary>
+    private IEnumerable<ContentSeedItem> LanguageMatches(ContentSeedItem item, ContentSeedDocument document)
+    {
+        if (!string.Equals(document.CultureMatch, "language", StringComparison.OrdinalIgnoreCase)
+            || Blank(item.Culture))
+            return [item];
+
+        // The enabled cultures are unknown (a bare host): keep the ordinary path.
+        var cultures = _siteContext?.Cultures;
+        if (cultures == null)
+            return [item];
+
+        var normalized = SiteCultures.Normalize(item.Culture);
+        if (normalized == null)
+            return [item];
+
+        var variant = SiteCultures.ResolveVariantCulture(normalized, cultures);
+
+        // The site's default culture: every other culture already falls back to it.
+        if (variant == SiteCultures.DefaultCulture)
+            return [item];
+
+        var targets = cultures
+            .Where(c => c.Culture != normalized && SiteCultures.SameLanguage(c.Culture, normalized))
+            .Where(c => variant == null || NeedsOwnCopy(c, normalized, cultures))
+            .Select(c => c.Culture)
+            .ToList();
+
+        if (variant != null)
+            return [item, .. targets.Select(target => CopyForCulture(item, target))];
+
+        if (targets.Count == 0)
+        {
+            _logger.Debug("Content seed item '{SeedId}' names culture '{Culture}' and no culture of that language is enabled on this site; skipping.", item.Id, normalized);
+            return [];
+        }
+
+        return targets.Select(target => CopyForCulture(item, target));
+    }
+
+    /// <summary>
+    /// Whether an enabled culture needs its own copy of an item seeded in another enabled culture of its language:
+    /// not the default (it owns its own content), not a more general culture than the item's, and its read chain
+    /// does not already reach the item's culture.
+    /// </summary>
+    private static bool NeedsOwnCopy(SiteCultureInfo culture, string itemCulture, IReadOnlyList<SiteCultureInfo> cultures)
+        => !culture.IsDefault
+           && !itemCulture.StartsWith(culture.Culture + "-", StringComparison.Ordinal)
+           && !CultureVariantResolver.CultureEntries(culture.Culture, cultures).Exists(e => e.Culture == itemCulture);
+
+    /// <summary>The same item applied in another culture: every field and locator is shared, only the culture differs.</summary>
+    private static ContentSeedItem CopyForCulture(ContentSeedItem item, string culture)
+        => new()
+        {
+            Id = item.Id,
+            ContentType = item.ContentType,
+            Publish = item.Publish,
+            Fields = item.Fields,
+            Zone = item.Zone,
+            Culture = culture,
+            Segment = item.Segment,
+            VariantOf = item.VariantOf,
+        };
 
     private async Task ApplyPassesAsync(
         List<(ContentSeedItem Item, ContentSeedSource Source)> pending,

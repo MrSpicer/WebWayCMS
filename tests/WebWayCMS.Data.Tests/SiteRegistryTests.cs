@@ -98,7 +98,7 @@ public class SiteRegistryTests
     public void SetDefaultSite_EmptyId_Throws()
         => Assert.That(() => NewRegistry().SetDefaultSite(Guid.Empty), Throws.ArgumentException);
 
-    private async Task AddCultureAsync(Guid siteId, string culture, bool isDefault, int order)
+    private async Task AddCultureAsync(Guid siteId, string culture, bool isDefault, int order, bool isPublic = true)
     {
         await using var ctx = TestContexts.Cms(_db);
         ctx.Set<SiteCultureDTO>().Add(new SiteCultureDTO
@@ -107,9 +107,27 @@ public class SiteRegistryTests
             SiteId = siteId,
             Culture = culture,
             IsDefault = isDefault,
+            IsPublic = isPublic,
             Order = order
         });
         await ctx.SaveChangesAsync();
+    }
+
+    [Test]
+    public async Task Cultures_LoadsThePublicFlag()
+    {
+        var site = Guid.NewGuid();
+        await AddSiteAsync(site, isDefault: true);
+        await AddCultureAsync(site, "en-us", isDefault: true, order: 0);
+        await AddCultureAsync(site, "es", isDefault: false, order: 1, isPublic: false);
+
+        var cultures = NewRegistry().Cultures;
+
+        Assert.That(cultures.Select(c => (c.Culture, c.IsPublic)), Is.EqualTo(new[]
+        {
+            ("en-us", true),
+            ("es", false)
+        }));
     }
 
     [Test]

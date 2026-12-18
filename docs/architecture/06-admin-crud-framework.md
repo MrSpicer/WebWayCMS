@@ -86,6 +86,7 @@ public interface IAdminCrudHandler
     IAdminRegistryHandler? RegistryHandler { get; }
 
     bool SupportsPublishing => true;
+    bool DeleteRemovesItem => false;   // true for zone items: a delete in a translation removes it there
     bool SupportsPreview => false;
     string[]? PublishRoles => WriteRoles;
     Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default);
