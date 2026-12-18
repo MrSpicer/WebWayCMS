@@ -5,6 +5,8 @@ using NUnit.Framework;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Linking;
 using WebWayCMS.Models.CMSRoute;
 using WebWayCMS.ViewComponents;
@@ -324,4 +326,35 @@ public class RouteNavigationViewComponentTests
 
         Assert.That(vm.Items, Is.Empty);
     }
+
+    /// <summary>The admin menu's titles on a screen whose content chain is the default variant alone.</summary>
+    private IEnumerable<string> AdminMenuTitles(string? selection, bool withSites = true)
+    {
+        var routeItem = Guid.NewGuid();
+        Routes(
+            Route("/wadmin", navigationName: "Dashboard") with { RouteNodeId = routeItem },
+            Route("/wadmin", navigationName: "Tableau de bord") with { RouteNodeId = routeItem, Culture = "fr" });
+
+        var sites = Substitute.For<ISiteContext>();
+        sites.Cultures.Returns([new SiteCultureInfo("en", true, 0), new SiteCultureInfo("fr", false, 1), new SiteCultureInfo("fr-ca", false, 2)]);
+        var component = new RouteNavigationViewComponent(_routeRegistry, Links(string.Empty, string.Empty), withSites ? sites : null);
+        var widget = WidgetComponentHarness.Attach(component);
+        widget.Hit("RouteNavigation", WidgetRenderMode.View, "default", "view.Default");
+        component.HttpContext.Items[AdminCultureSelection.SelectionItemKey] = selection;
+
+        var result = component.InvokeAsync(new RouteNavigationConfiguration { AdminRoutes = true }).GetAwaiter().GetResult();
+        return ((RouteNavigationViewModel)ViewComponentHarness.Model(result)!).Items.Select(i => i.Title);
+    }
+
+    [TestCase("fr", "Tableau de bord")]
+    [TestCase("fr-ca", "Tableau de bord")]
+    [TestCase("en", "Dashboard")]
+    [TestCase("de", "Dashboard")]
+    [TestCase(null, "Dashboard")]
+    public void Invoke_AdminRoutes_FollowTheSelectedAdminCultureNotTheContentCulture(string? selection, string expected)
+        => Assert.That(AdminMenuTitles(selection), Is.EqualTo(new[] { expected }));
+
+    [Test]
+    public void Invoke_AdminRoutes_WithoutASiteContext_UseTheContentCulture()
+        => Assert.That(AdminMenuTitles("fr", withSites: false), Is.EqualTo(new[] { "Dashboard" }));
 }

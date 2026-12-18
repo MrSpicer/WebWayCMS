@@ -133,13 +133,6 @@ document.addEventListener('submit', function (e) {
 
 document.addEventListener('DOMContentLoaded', function () {
 
-    // A select that submits its form on change (the navbar language picker; no inline script, so CSP stays clean).
-    document.querySelectorAll('select[data-auto-submit]').forEach(function (select) {
-        select.addEventListener('change', function () {
-            if (select.form) select.form.requestSubmit();
-        });
-    });
-
     // ── Navbar burger ──────────────────────────────────────────
     const burger = document.getElementById('adminBurger');
     const navMenu = document.getElementById('adminNav');
@@ -152,7 +145,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // ── Navbar dropdowns (Content, Advanced) ─────────────────
+    // ── Navbar dropdowns (Content, Advanced, language) ─────────────────
     // One open at a time; closes on outside click / Escape.
     const navbarDropdowns = Array.from(document.querySelectorAll('.admin-navbar [data-navbar-dropdown]'))
         .map(function (dropdown) { return { dropdown: dropdown, trigger: dropdown.querySelector('.navbar-link') }; })

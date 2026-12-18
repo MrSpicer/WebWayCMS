@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Linking;
 using WebWayCMS.Models.CMSRoute;
 
@@ -20,11 +22,16 @@ public class RouteNavigationViewComponent : WidgetViewComponent
 {
     private readonly ICMSRouteRegistry _routeRegistry;
     private readonly ICmsLinkBuilder? _links;
+    private readonly ISiteContext? _sites;
 
-    public RouteNavigationViewComponent(ICMSRouteRegistry routeRegistry, ICmsLinkBuilder? links = null)
+    public RouteNavigationViewComponent(
+        ICMSRouteRegistry routeRegistry,
+        ICmsLinkBuilder? links = null,
+        ISiteContext? sites = null)
     {
         _routeRegistry = routeRegistry ?? throw new ArgumentNullException(nameof(routeRegistry));
         _links = links;
+        _sites = sites;
     }
 
     public async Task<IViewComponentResult> InvokeAsync(RouteNavigationConfiguration? config = null)
@@ -45,7 +52,7 @@ public class RouteNavigationViewComponent : WidgetViewComponent
         // it has no URL on this site in the request's language, so linking it would 404.
         if (_links != null)
         {
-            var rank = RankByCulture(_links.CultureOrder);
+            var rank = RankByCulture(AdminCultureOrder(config) ?? _links.CultureOrder);
             routes = routes
                 .Where(r => rank.ContainsKey(r.Culture))
                 .GroupBy(r => r.RouteNodeId ?? r.Id)
@@ -56,6 +63,25 @@ public class RouteNavigationViewComponent : WidgetViewComponent
 
         var items = BuildTree(routes);
         return ModeView(config, new RouteNavigationViewModel { Items = items });
+    }
+
+    /// <summary>
+    /// The admin menu follows the admin's selected language, like the labels around it, even on a culture-neutral
+    /// screen whose content stays in the default variant. Null for a public menu, or with no recorded selection.
+    /// </summary>
+    private IReadOnlyList<string>? AdminCultureOrder(RouteNavigationConfiguration config)
+    {
+        if (!config.AdminRoutes || _sites == null)
+            return null;
+
+        var cultures = _sites.Cultures;
+        var selected = AdminCultureSelection.ResolveEnabledCulture(
+            HttpContext.Items[AdminCultureSelection.SelectionItemKey] as string, cultures);
+        if (selected == null)
+            return null;
+
+        return ContentVariantFallback.ChainFor(AdminCultureSelection.VariantFor(selected, cultures), cultures)
+            .Entries.Select(e => e.Culture).ToList();
     }
 
     private static Dictionary<string, int> RankByCulture(IReadOnlyList<string> order)

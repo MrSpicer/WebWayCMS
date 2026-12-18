@@ -87,9 +87,19 @@ body.admin-shell {
         @include navbar-highlight(background-color, $overlay-navbar-hover);
       }
 
-      &[aria-current="page"] {
+      &[aria-current="page"],
+      &[aria-current="true"] {
         @include navbar-highlight(background, $current-page-bg);
       }
+    }
+
+    // The language menu's entries submit a form: buttons that look like the other menus' links.
+    button.navbar-item {
+      width: 100%;
+      border: 0;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
     }
   }
 }

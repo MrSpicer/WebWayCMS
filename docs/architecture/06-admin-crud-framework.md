@@ -371,7 +371,7 @@ Handlers are variant-aware through `AdminCrudModel`; a type needs no code for tr
 
 - **Culture-neutral screens.** `IAdminCrudHandler.IsCultureNeutral` (default `false`) is `true` for registry screens
   (`widgets`, `pagetypes`, `contenttypes`, `formcomponents`, `cmsroutes`, `contentzones`): they ignore the selected
-  culture and show no language UI.
+  culture and show no per-item language UI (the navbar and its language dropdown still follow the selection).
 - **Variant operations.** `CreateVariantAsync`, `DeleteVariantAsync` and `GetVariantsAsync` back the variant switcher,
   the status strip and MCP `create_variant`/`delete_variant`/`get_content_state`.
 - **Lists fall back.** In a non-default language a list shows each item's best draft in the culture's fallback chain.

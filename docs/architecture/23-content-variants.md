@@ -141,10 +141,10 @@ bare), so the view language matches the content language; it also lazily adds th
 and discard). The framework query/cookie/Accept-Language providers are removed, and a host adds its own providers
 through `Configure<RequestLocalizationOptions>` after `AddWebWayCms*`. `/wadmin` and `/Identity/Account/Manage` and
 `/Identity` use the admin's selected culture as the **UI culture only** (`AdminCultureSelection`; formatting stays
-invariant); with no selection `/wadmin` and `/Identity/Account/Manage` stay neutral (English). The shipped public
-strings (widget `view.*`/`list.*`, the Presentation `_Layout`/Error/preview fallbacks) use `IViewLocalizer`; English is
-the neutral resource and no public translations ship. The admin and Identity pages ship in French, Spanish and
-Simplified Chinese: see [09-cms-presentation](09-cms-presentation.md#7-localization).
+invariant); with no selection `/wadmin` and `/Identity/Account/Manage` stay neutral (English). The CMS's own
+public strings (the Article widget's "not found" text, the Error page, the login links) use the package localizer
+(`CmsViewLocalizer<TPackage>`); English is the neutral resource. They ship in French, Spanish and Simplified Chinese,
+like the admin and Identity pages: see [09-cms-presentation](09-cms-presentation.md#7-localization).
 
 ## 9. Variants API
 
@@ -161,7 +161,7 @@ reads the `wwc_admin_culture` cookie for `/wadmin`, `/api` and `/Identity`, vali
 cultures (`AdminCultureSelection`), records the selection and on `/wadmin`/`/api` sets `CmsRequestCulture` and the
 write variant before routing (so the Dashboard loads the selected culture). The navbar dropdown posts to `POST
 /wadmin/culture` (antiforgery, enabled cultures only, local `returnUrl`; item screens return to their version history,
-lists drop the segment; hidden on culture-neutral screens and one-culture sites; names are in the language itself,
+lists drop the segment; shown on every admin screen, hidden on one-culture sites; names are in the language itself,
 with the region when regional variants share a language, e.g. `Français (Canada)`). Switching culture only rewrites
 real content-type edit screens to version history; a CMS page path such as `/wadmin/users/edit/{id}` stays on its
 screen.
@@ -252,7 +252,10 @@ and the switcher always shows an axis whose current value is not the default (so
 
 **Culture-neutral screens** (`IAdminCrudHandler.IsCultureNeutral`: `widgets`, `pagetypes`, `contenttypes`,
 `formcomponents`, `cmsroutes` and `contentzones`, plus the single-zone editor) stay in the default variant whatever
-was selected and show no language UI (`AdminCultureNeutral`).
+was selected and show no per-item language UI (`AdminCultureNeutral`). The navbar around them still follows the
+selection: the language dropdown is there (switching stays on the screen), and the admin menu
+(`RouteNavigation` with `AdminRoutes`) picks its page names by the selected culture's fallback chain, not the
+screen's content culture.
 
 ## 12. MCP
 

@@ -89,6 +89,24 @@ public class AdminCultureControllerTests
     }
 
     [Test]
+    public void Change_CultureNeutralEditScreen_StaysOnTheSameScreen()
+    {
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns([English, French]);
+        var widgets = Substitute.For<IAdminCrudHandler>();
+        widgets.IsCultureNeutral.Returns(true);
+        var handlers = Substitute.For<IAdminHandlerRegistry>();
+        handlers.GetHandler("widgets").Returns(widgets);
+        var controller = new AdminCultureController(site, handlers);
+        new MvcHarness().Configure(controller, ["Admin"]);
+        controller.Url = new UrlHelper(controller.ControllerContext);
+
+        var result = (LocalRedirectResult)controller.Change("fr-ca", "/wadmin/widgets/edit/123");
+
+        Assert.That(result.Url, Is.EqualTo("/wadmin/widgets/edit/123"));
+    }
+
+    [Test]
     public void Change_DefaultCultureTag_IsAccepted()
     {
         var controller = Build(English, French);

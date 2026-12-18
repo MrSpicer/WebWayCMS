@@ -12,7 +12,7 @@ namespace WebWayCMS.Controllers.Admin;
 /// <summary>
 /// Sets the admin's selected culture (the navbar dropdown): only a culture the current site enables is accepted, and
 /// only a local return URL is followed. On an item's own screen the redirect lands on its version history in the new
-/// culture; lists drop the segment. The selected culture is kept in a browser cookie for the admin surfaces.
+/// culture (a culture-neutral screen has no translations, so it stays put); lists drop the segment. The selected culture is kept in a browser cookie for the admin surfaces.
 /// </summary>
 [Authorize(Roles = "Admin")]
 [Route("wadmin/culture")]
@@ -48,7 +48,7 @@ public class AdminCultureController : Controller
         var local = Url.LocalOrDefault(returnUrl, "/wadmin")!;
         var isContentType = _handlers == null
             ? null
-            : new Func<string, bool>(key => _handlers.GetHandler(key) != null);
+            : new Func<string, bool>(key => _handlers.GetHandler(key) is { IsCultureNeutral: false });
         return LocalRedirect(AdminCultureUrls.RedirectAfterCultureChange(local, isContentType));
     }
 }

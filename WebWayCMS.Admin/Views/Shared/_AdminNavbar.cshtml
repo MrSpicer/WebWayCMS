@@ -16,7 +16,8 @@
         .ThenBy(c => c.Culture, StringComparer.Ordinal)
         .ToList();
     var selectedCulture = AdminCultureSelection.SelectedCultureTag(Context, cultures);
-    var showCulturePicker = cultures.Count > 1 && !AdminCultureNeutral.IsNeutralRequest(Context, AdminHandlers);
+    // Shown on culture-neutral screens too: it also sets the admin's own language.
+    var showCulturePicker = cultures.Count > 1;
     var cultureReturnUrl = showCulturePicker ? AdminCultureUrls.CultureSwitchReturnUrl(Context) : "/wadmin";
     var siteHomeUrl = AdminCultureSelection.HomeUrl(selectedCulture, cultures);
     // Content type entries use the plural names admins gave them (/wadmin/contenttypes).
@@ -116,23 +117,23 @@
         <div class="navbar-end">
             @if (showCulturePicker)
             {
-                <form asp-controller="AdminCulture" asp-action="Change" method="post" class="navbar-item admin-culture-switch">
-                    <input type="hidden" name="returnUrl" value="@cultureReturnUrl" />
-                    <div class="field">
-                        <div class="control">
-                            <div class="select is-small">
-                                <label class="is-sr-only" for="adminCultureSelect">@Localizer["Language"]</label>
-                                <select id="adminCultureSelect" name="culture" data-auto-submit>
-                                    @foreach (var culture in cultures)
-                                    {
-                                        <option value="@culture.Culture" selected="@(string.Equals(culture.Culture, selectedCulture, StringComparison.OrdinalIgnoreCase))">@AdminCultureSelection.DisplayName(culture.Culture)</option>
-                                    }
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    <button type="submit" class="button is-small is-sr-only">@Localizer["Switch language"]</button>
-                </form>
+                <div class="navbar-item has-dropdown" id="cultureDropdown" data-navbar-dropdown>
+                    <button type="button" class="navbar-link" id="cultureDropdownTrigger" aria-expanded="false" aria-controls="cultureDropdownMenu">
+                        <span class="icon"><i class="fas fa-globe" aria-hidden="true"></i></span>
+                        <span class="is-sr-only">@Localizer["Language"]</span>
+                        <span>@AdminCultureSelection.DisplayName(selectedCulture ?? "")</span>
+                    </button>
+                    <form asp-controller="AdminCulture" asp-action="Change" method="post" class="navbar-dropdown is-right"
+                          id="cultureDropdownMenu" aria-label="@Localizer["Switch language"]">
+                        <input type="hidden" name="returnUrl" value="@cultureReturnUrl" />
+                        @foreach (var culture in cultures)
+                        {
+                            var isSelected = string.Equals(culture.Culture, selectedCulture, StringComparison.OrdinalIgnoreCase);
+                            <button type="submit" class="navbar-item" name="culture" value="@culture.Culture" lang="@culture.Culture"
+                                    aria-current="@(isSelected ? "true" : null)">@AdminCultureSelection.DisplayName(culture.Culture)</button>
+                        }
+                    </form>
+                </div>
             }
             <a class="navbar-item" href="@siteHomeUrl" target="_blank" rel="noopener">
                 @Localizer["View Site"]
