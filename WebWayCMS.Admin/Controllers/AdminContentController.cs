@@ -254,6 +254,10 @@ public class AdminContentController : Controller
                 selected == VariantStartingContentModel.BlankValue))
             .ToList();
         ViewData[VariantStartingContentModel.ViewDataKey] = new VariantStartingContentModel(options);
+        // The save starts the translation: it is checked against the translation's own draft (none yet), never the
+        // version it started from, so an edit of that one in another tab does not refuse it.
+        if (vm is WebWayCMS.Models.BaseContentViewModel content)
+            content.ExpectedVersionNumber = ContentVariant.NotStartedVersionNumber;
         return vm;
     }
 
@@ -279,8 +283,12 @@ public class AdminContentController : Controller
         if (!string.IsNullOrEmpty(defaultCulture))
             defaultUrl = AdminVariantUrls.WithCulture(defaultUrl, defaultCulture);
         ViewData[FormFieldsTagHelper.LockedPropertiesViewDataKey] = locked;
-        ViewData[FormFieldsTagHelper.LockedHelpHtmlViewDataKey] =
-            $"Shared by every language. <a href=\"{System.Text.Encodings.Web.HtmlEncoder.Default.Encode(defaultUrl)}\">Edit in the default language</a>";
+        // HTML in the admin's language (the resource's value is trusted markup; only the URL is a value).
+        const string lockedHelp = "Shared by every language. <a href=\"{0}\">Edit in the default language</a>";
+        ViewData[FormFieldsTagHelper.LockedHelpHtmlViewDataKey] = string.Format(
+            System.Globalization.CultureInfo.InvariantCulture,
+            WebWayCMS.Forms.Localization.CmsTextLocalizer.Shared.FindName(lockedHelp) ?? lockedHelp,
+            System.Text.Encodings.Web.HtmlEncoder.Default.Encode(defaultUrl));
     }
 
     /// <summary>

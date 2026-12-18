@@ -53,6 +53,69 @@ public class AdminContentZoneControllerPageZonesTests
         Assert.That(await _controller.PageZones(Guid.NewGuid(), default), Is.InstanceOf<NotFoundResult>());
     }
 
+    /// <summary>A controller whose write variant is <paramref name="variant"/>; the stores answer only in the default.</summary>
+    private AdminContentZoneController InVariant(ContentVariant variant, ContentVariantScope scope)
+    {
+        _pageStore.GetCurrentDraftAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current == ContentVariant.Default ? Page(Guid.NewGuid(), ContentVersionState.Published, "Users") : null);
+        _layoutStore.GetCurrentDraftAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current == ContentVariant.Default
+                ? new PageLayoutDTO { Version = new ContentVersion { Title = "Wide" } }
+                : null);
+        var controller = new AdminContentZoneController(_model, RegistrySubstitutes.Widgets(), _pageStore, _pageHistory,
+            _layoutStore, _sites, _siteContext, variantScope: scope);
+        new MvcHarness().Configure(controller, new[] { "Admin" });
+        scope.Use(variant);
+        return controller;
+    }
+
+    [Test]
+    public async Task PageZones_PageNotTranslated_OffersToTranslateIt()
+    {
+        var pageId = Guid.NewGuid();
+        var controller = InVariant(new ContentVariant("fr", string.Empty), new ContentVariantScope());
+
+        var view = (ViewResult)await controller.PageZones(pageId, default);
+        var model = (WebWayCMS.Admin.Partials.NotInVariantModel)view.Model!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(view.ViewName, Is.EqualTo("~/Views/AdminContentZone/NotInVariant.cshtml"));
+            Assert.That(model, Is.EqualTo(new WebWayCMS.Admin.Partials.NotInVariantModel("pages", pageId, "Users", false, true, null)));
+        });
+    }
+
+    [Test]
+    public async Task LayoutZones_LayoutWithoutTheSegment_OffersToCreateIt()
+    {
+        var layoutId = Guid.NewGuid();
+        var controller = InVariant(new ContentVariant(string.Empty, "visitor"), new ContentVariantScope());
+
+        var view = (ViewResult)await controller.LayoutZones(layoutId, default);
+
+        Assert.That(view.Model, Is.EqualTo(new WebWayCMS.Admin.Partials.NotInVariantModel(
+            "pagelayouts", layoutId, "Wide", true, false, "visitor")));
+    }
+
+    [Test]
+    public async Task PageZones_MissingInEveryVariant_ReturnsNotFound()
+    {
+        var scope = new ContentVariantScope();
+        var controller = InVariant(new ContentVariant("fr", string.Empty), scope);
+        _pageStore.GetCurrentDraftAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((PageDTO?)null);
+
+        Assert.That(await controller.PageZones(Guid.NewGuid(), default), Is.InstanceOf<NotFoundResult>());
+    }
+
+    [Test]
+    public async Task PageZones_MissingInTheDefaultVariant_ReturnsNotFound()
+    {
+        var controller = InVariant(ContentVariant.Default, new ContentVariantScope());
+        _pageStore.GetCurrentDraftAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((PageDTO?)null);
+
+        Assert.That(await controller.PageZones(Guid.NewGuid(), default), Is.InstanceOf<NotFoundResult>());
+    }
+
     [Test]
     public async Task PageZones_PublishedPageWithZoneDrafts_ReadsDraftsAndReportsPending()
     {

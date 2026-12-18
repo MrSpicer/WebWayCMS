@@ -4,8 +4,8 @@
 
 @{
     var isNew = Model.NodeId == null || Model.NodeId == Guid.Empty;
-    ViewData["Title"] = isNew ? "New Item" : "Edit Item";
-    var zoneName = Model.ZoneName ?? "Zone";
+    ViewData["Title"] = isNew ? Localizer.GetString("New Item").Value : Localizer.GetString("Edit Item").Value;
+    var zoneName = Model.ZoneName ?? Localizer.GetString("Zone").Value;
     var allItemsUrl = Url.Action("Index", "AdminContent", new { contentType = "contentzoneitems" })!;
     var zoneItemsUrl = allItemsUrl + "?" + ContentZoneItemModel.ZoneQueryKey + "=" + Model.ContentZoneNodeId;
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
@@ -14,7 +14,7 @@
         NodeId = Model.NodeId,
         Crumbs =
         [
-            new AdminCrumb("Content Zone Items", allItemsUrl),
+            new AdminCrumb(Localizer.GetString("Content Zone Items").Value, allItemsUrl),
             new AdminCrumb(zoneName, zoneItemsUrl),
         ],
     };

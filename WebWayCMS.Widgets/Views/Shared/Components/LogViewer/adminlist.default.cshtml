@@ -16,34 +16,34 @@
 }
 
 <section class="mb-5" data-testid="logs-widget">
-    <h2 class="title is-5">Logs</h2>
+    <h2 class="title is-5">@Localizer["Logs"]</h2>
 
     <form method="get" action="@Model.ListUrl" class="mb-3" data-testid="log-filters">
         <div class="field is-grouped is-grouped-multiline">
             <div class="control">
                 <div class="select is-small">
-                    <select name="level" aria-label="Minimum level">
-                        <option value="">All levels</option>
+                    <select name="level" aria-label="@Localizer["Minimum level"]">
+                        <option value="">@Localizer["All levels"]</option>
                         @foreach (var level in levels)
                         {
-                            <option value="@level.ToString().ToLowerInvariant()" selected="@(Model.Filter.Level == level)">@level and above</option>
+                            <option value="@level.ToString().ToLowerInvariant()" selected="@(Model.Filter.Level == level)">@Localizer["{0} and above", Localizer.GetString(level.ToString()).Value]</option>
                         }
                     </select>
                 </div>
             </div>
             <div class="control">
-                <input class="input is-small" type="datetime-local" name="from" value="@Time(Model.Filter.From)" aria-label="From (UTC)" title="From (UTC)" />
+                <input class="input is-small" type="datetime-local" name="from" value="@Time(Model.Filter.From)" aria-label="@Localizer["From (UTC)"]" title="@Localizer["From (UTC)"]" />
             </div>
             <div class="control">
-                <input class="input is-small" type="datetime-local" name="to" value="@Time(Model.Filter.To)" aria-label="To (UTC)" title="To (UTC)" />
+                <input class="input is-small" type="datetime-local" name="to" value="@Time(Model.Filter.To)" aria-label="@Localizer["To (UTC)"]" title="@Localizer["To (UTC)"]" />
             </div>
             <div class="control">
-                <input class="input is-small" type="search" name="q" value="@Model.Filter.Text" placeholder="Search message, exception, source" aria-label="Search" />
+                <input class="input is-small" type="search" name="q" value="@Model.Filter.Text" placeholder="@Localizer["Search message, exception, source"]" aria-label="@Localizer["Search"]" />
             </div>
-            <div class="control"><button type="submit" class="button is-small">Filter</button></div>
+            <div class="control"><button type="submit" class="button is-small">@Localizer["Filter"]</button></div>
             @if (Model.Filter.IsActive)
             {
-                <div class="control"><a class="button is-small is-text" href="@Model.ListUrl">Clear filter</a></div>
+                <div class="control"><a class="button is-small is-text" href="@Model.ListUrl">@Localizer["Clear filter"]</a></div>
             }
         </div>
     </form>
@@ -53,7 +53,7 @@
         <div class="card admin-empty-state">
             <div class="card-content has-text-centered py-5">
                 <span class="icon is-large has-text-grey-light mb-3"><i class="fas fa-list-alt fa-2x" aria-hidden="true"></i></span>
-                <p class="title is-6">No log entries match</p>
+                <p class="title is-6">@Localizer["No log entries match"]</p>
             </div>
         </div>
     }
@@ -61,14 +61,14 @@
     {
         <div class="table-container admin-list-container">
             <table class="table is-fullwidth is-hoverable admin-list-table" data-testid="logs-table">
-                <caption class="is-sr-only">Log entries</caption>
+                <caption class="is-sr-only">@Localizer["Log entries"]</caption>
                 <thead>
                     <tr>
-                        <th scope="col">Time (UTC)</th>
-                        <th scope="col">Level</th>
-                        <th scope="col">Message</th>
-                        <th scope="col" class="is-hidden-mobile">Source</th>
-                        <th scope="col" class="is-hidden-mobile">Host</th>
+                        <th scope="col">@Localizer["Time (UTC)"]</th>
+                        <th scope="col">@Localizer["Level"]</th>
+                        <th scope="col">@Localizer["Message"]</th>
+                        <th scope="col" class="is-hidden-mobile">@Localizer["Source"]</th>
+                        <th scope="col" class="is-hidden-mobile">@Localizer["Host"]</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -82,7 +82,7 @@
                                 <a href="@Model.DetailUrl(stored.Id)" class="admin-list-title">@(entry.Message.Length > 200 ? entry.Message[..200] + "…" : entry.Message)</a>
                                 @if (entry.Exception != null)
                                 {
-                                    <span class="tag is-danger is-light ml-1">exception</span>
+                                    <span class="tag is-danger is-light ml-1">@Localizer["exception"]</span>
                                 }
                             </td>
                             <td class="is-hidden-mobile is-size-7">@entry.Category</td>
@@ -94,18 +94,18 @@
         </div>
     }
 
-    <nav class="level mt-3" aria-label="Log pages" data-testid="logs-pager">
+    <nav class="level mt-3" aria-label="@Localizer["Log pages"]" data-testid="logs-pager">
         <div class="level-left">
-            <p class="level-item is-size-7 has-text-grey">Showing @first–@last of @listPage.Total</p>
+            <p class="level-item is-size-7 has-text-grey">@Localizer["Showing {0}–{1} of {2}", first, last, listPage.Total]</p>
         </div>
         <div class="level-right">
             @if (Model.PreviousPageUrl != null)
             {
-                <a class="level-item button is-small" href="@Model.PreviousPageUrl" rel="prev">Newer</a>
+                <a class="level-item button is-small" href="@Model.PreviousPageUrl" rel="prev">@Localizer["Newer"]</a>
             }
             @if (Model.NextPageUrl != null)
             {
-                <a class="level-item button is-small" href="@Model.NextPageUrl" rel="next">Older</a>
+                <a class="level-item button is-small" href="@Model.NextPageUrl" rel="next">@Localizer["Older"]</a>
             }
         </div>
     </nav>

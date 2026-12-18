@@ -5,7 +5,7 @@
 @model ArticleListIndexViewModel
 
 @{
-    ViewData["Title"] = "Article Lists";
+    ViewData["Title"] = Localizer.GetString("Article Lists").Value;
     var newUrl = Url.Action("Create", "AdminContent", new { contentType = "articlelists" })!;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
 }
@@ -15,27 +15,27 @@
         .GetAsync(Model.ArticleLists.Select(l => l.NodeId).ToList());
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel("Article Lists") { NewUrl = newUrl, NewLabel = "New Article List" }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Article Lists").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Article List").Value }' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (Model.Paging.Total == 0)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-list", "No article lists yet") { Subtitle = "Create your first article list to get started.", CreateUrl = newUrl, CreateLabel = "New Article List" }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-list", Localizer.GetString("No article lists yet").Value) { Subtitle = Localizer.GetString("Create your first article list to get started.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Article List").Value }' />
         }
         else
         {
             <div class="table-container admin-list-container">
                 <table class="table is-fullwidth is-hoverable admin-list-table">
-                    <caption class="is-sr-only">List of article lists</caption>
+                    <caption class="is-sr-only">@Localizer["List of article lists"]</caption>
                     <thead>
                         <tr>
-                            <th scope="col">Title</th>
-                            <th scope="col" class="is-hidden-mobile">Slug</th>
-                            <th scope="col">Articles</th>
-                            <th scope="col">Status</th>
-                            <th scope="col" class="is-hidden-mobile">Modified</th>
-                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
+                            <th scope="col">@Localizer["Title"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Slug"]</th>
+                            <th scope="col">@Localizer["Articles"]</th>
+                            <th scope="col">@Localizer["Status"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Modified"]</th>
+                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -75,7 +75,7 @@
                                         {
                                             <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="articlelists" asp-route-id="@list.NodeId" class="button is-small is-primary">
                                                 <span class="icon"><i class="fas fa-language" aria-hidden="true"></i></span>
-                                                <span>Translate</span>
+                                                <span>@Localizer["Translate"]</span>
                                             </a>
                                         }
                                         else
@@ -83,14 +83,14 @@
                                             <partial name="_RowPublishToggle" model='new RowPublishToggleModel("articlelists", list.NodeId, list.IsPublished)' />
                                             <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="articles" asp-route-list="@list.NodeId" class="button is-small">
                                                 <span class="icon"><i class="fas fa-newspaper" aria-hidden="true"></i></span>
-                                                <span>Articles</span>
+                                                <span>@Localizer["Articles"]</span>
                                             </a>
                                             var rowMenu = new RowMenuModel("articlelists", list.NodeId.ToString(), list.Title)
                                             {
                                                 DeleteName = $"{list.Title} and its {list.ArticleCount} article(s)",
                                                 ItemsBefore = @<a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="articlelists" asp-route-id="@list.NodeId" class="dropdown-item" role="menuitem">
                                                     <span class="icon"><i class="fas fa-cog" aria-hidden="true"></i></span>
-                                                    <span>Settings</span>
+                                                    <span>@Localizer["Settings"]</span>
                                                 </a>,
                                             };
                                             <partial name="_RowMenu" model="rowMenu" />

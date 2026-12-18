@@ -353,3 +353,66 @@ component renders empty content when no image is selected — it also runs live 
 inline editor, where a freshly dropped widget has no configuration yet.
 
 See [16-media-and-images](16-media-and-images.md).
+
+## 7. Localization
+
+The admin, the Identity pages and the built-in widgets' admin views ship in English, French, Spanish and Simplified
+Chinese. The UI culture is the admin's selected culture ([23-content-variants](23-content-variants.md#10-the-admins-selected-culture));
+the neutral culture is English and looks nothing up. Terms and tone: [translation glossary](../translation-glossary.md).
+
+**Package resources.** Each package that shows text marks its assembly with `[assembly: CmsStrings("{Package}.Resources.{X}Resources")]`
+and ships `Resources/{X}Resources.{fr,es,zh-Hans}.resx`, keyed by the English text (an empty neutral `.resx` holds the
+build item). The resource manager walks culture parents, so `fr-CA` uses `fr` and `zh-hans` uses `zh-Hans`. Keys
+ignore case (the resource compiler keeps only one of two keys that differ in case), and a text that starts in lowercase
+gets its translation in lowercase, so `password` and `Password` share one entry.
+`ICmsTextLocalizer` (`CmsTextLocalizer.Shared`, registered in both modes) reads them:
+
+| Lookup | Finds |
+|---|---|
+| `Find(assembly, text)` | `text` in one assembly's resource |
+| `FindName(name)` | a name (type, widget, page type, form component, category) in any package's resource |
+| `FindMessage(message)` | a built message: an exact key, else a `{0}` placeholder key matching the whole message, its values filled in (each translated when it is a known name) |
+
+**Views.** The packages' `_ViewImports` inject `CmsViewLocalizer<TPackage>` as `Localizer`: the host's per-view
+resource first, then the package's resource, then the English text.
+
+- `Localizer["Text"]` is for static view text. It always formats, so literal braces are doubled (`{{userId}}`), and the
+  value is trusted HTML.
+- `Localizer.GetString(value)` is for anything dynamic (a flash, a change note, a stored state). It HTML-encodes and
+  falls back to `FindMessage`. Never pass dynamic text to the indexer.
+- `Localizer.Name(name)` translates a registry or type name.
+
+**Form fields.** `FormFieldsTagHelper` translates labels, help, placeholders, group headings, pattern messages and
+dropdown labels when it renders (`FormPropertyLocalizer`): the declaring assembly's resource, then any package's
+names. The registries, the database registrations and MCP `describe_content_type` stay English.
+
+**Messages.** Services and models build English messages (MCP and the logs read them unchanged) and the admin
+translates them where it shows them:
+
+- `MessageLocalizationFilter` (an admin MVC filter) translates ModelState errors and the `error` of a JSON reply.
+- `_LayoutAdmin` shows flashes and the views show change notes through `Localizer.GetString`.
+- A message with values needs a placeholder key, e.g. `Component '{0}' not found.`
+- DataAnnotations go through `CmsStringLocalizer`. `CmsValidationMessageProvider` gives the common attributes their
+  English text as an explicit message, because MVC (and the client `data-val-*` attributes) only localizes explicit messages.
+
+**Scripts.** `cms-text.js` (Presentation, loaded first) defines `window.WebWayText(key, …args)` (`WebWayAdmin.text`
+in the admin). `_LayoutAdmin` and `_IdentityLayout` render the translations of `AdminScriptTexts.Keys` /
+`PresentationScriptTexts.Keys` as JSON in `<html data-cms-text>` (`CmsScriptText.Build`): a data attribute, not an
+inline script. A new script text is added to the list and to the resources.
+
+**Rich text.** `_LayoutAdmin` loads the pinned CKEditor release's `translations/{fr,es,zh-cn}.umd.js` with SRI
+(`CkEditorLanguage`: `zh-hans` → `zh-cn`, regional tags use their language; English loads nothing) and `admin.js`
+passes it as the editor's UI language. The content language is the culture being edited (`content-variant-culture`).
+The files are under `CspPolicyBuilder.CkEditorScriptSource`, so the CSP needs no new source. A CKEditor upgrade needs
+new hashes for these files too.
+
+**Completeness.** `TranslationCompletenessTests` (Host.Tests) reads the sources and fails when a view key, a
+`[FormProperty]` text, a shown code message (flashes, model errors, JSON errors, `…Message` constants,
+`(false, "…")` results) or a script text is missing in any of the three languages, or when placeholders differ.
+
+**Stays English:** log messages, MCP, and the account pages Microsoft's Identity UI package still serves (e.g.
+Manage/Email, LoginWith2fa).
+
+**A host's own types** add the same: `[assembly: CmsStrings(...)]` on the host assembly and its own
+`Resources/*.{culture}.resx` with the English texts of its `[FormProperty]` attributes, type and widget names and
+messages; its views can use its own per-view resources through the same `Localizer`.

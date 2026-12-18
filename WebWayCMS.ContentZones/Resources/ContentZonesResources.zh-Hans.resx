@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Admin Label" xml:space="preserve">
+    <value>管理标签</value>
+  </data>
+  <data name="Admin Note" xml:space="preserve">
+    <value>管理备注</value>
+  </data>
+  <data name="Anchor Id" xml:space="preserve">
+    <value>锚点 ID</value>
+  </data>
+  <data name="Anchor id must start with a letter and may contain only letters, numbers, underscores, hyphens, colons and dots." xml:space="preserve">
+    <value>锚点 ID 必须以字母开头，且只能包含字母、数字、下划线、连字符、冒号和点。</value>
+  </data>
+  <data name="CSS Class" xml:space="preserve">
+    <value>CSS 类</value>
+  </data>
+  <data name="CSS class may contain only letters, numbers, underscores, hyphens and spaces." xml:space="preserve">
+    <value>CSS 类只能包含字母、数字、下划线、连字符和空格。</value>
+  </data>
+  <data name="Display Mode" xml:space="preserve">
+    <value>显示模式</value>
+  </data>
+  <data name="Extra CSS classes applied to the rendered item wrapper." xml:space="preserve">
+    <value>应用于所呈现项目外层容器的额外 CSS 类。</value>
+  </data>
+  <data name="Id attribute set on the rendered item wrapper (e.g. for in-page links)." xml:space="preserve">
+    <value>设置在所呈现项目外层容器上的 id 属性（例如用于页内链接）。</value>
+  </data>
+  <data name="List" xml:space="preserve">
+    <value>列表</value>
+  </data>
+  <data name="List View" xml:space="preserve">
+    <value>列表视图</value>
+  </data>
+  <data name="Optional note shown under the label in the zone editor." xml:space="preserve">
+    <value>在区域编辑器中显示于标签下方的可选备注。</value>
+  </data>
+  <data name="Render a single item or a list. The configuration options change with the mode." xml:space="preserve">
+    <value>呈现单个项目或列表。配置选项随模式而变化。</value>
+  </data>
+  <data name="Shown in the zone editor toolbar instead of the component name." xml:space="preserve">
+    <value>在区域编辑器工具栏中代替组件名称显示。</value>
+  </data>
+  <data name="Single item" xml:space="preserve">
+    <value>单个项目</value>
+  </data>
+  <data name="View" xml:space="preserve">
+    <value>视图</value>
+  </data>
+  <data name="View variant for list rendering. Leave empty for the default list view." xml:space="preserve">
+    <value>列表呈现所用的视图变体。留空则使用默认列表视图。</value>
+  </data>
+  <data name="View variant for single-item rendering. Leave empty for the default view." xml:space="preserve">
+    <value>单个项目呈现所用的视图变体。留空则使用默认视图。</value>
+  </data>
+</root>

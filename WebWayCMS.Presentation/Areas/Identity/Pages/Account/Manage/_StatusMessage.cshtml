@@ -4,5 +4,5 @@
 @if (!string.IsNullOrEmpty(Model))
 {
     var statusMessageClass = Model.StartsWith("Error") ? "is-danger" : "is-success";
-    <div class="notification @statusMessageClass" role="alert">@Model</div>
+    <div class="notification @statusMessageClass" role="alert">@Localizer.GetString(Model)</div>
 }

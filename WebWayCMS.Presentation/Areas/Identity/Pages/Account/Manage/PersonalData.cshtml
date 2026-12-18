@@ -1,22 +1,22 @@
 ﻿@page
 @model PersonalDataModel
 @{
-    ViewData["Title"] = "Personal Data";
+    ViewData["Title"] = Localizer.GetString("Personal Data").Value;
     ViewData["ActivePage"] = ManageNavPages.PersonalData;
 }
 
 
 <div class="columns">
     <div class="column is-half">
-        <p>Your account contains personal data that you have given us. This page allows you to download or delete that data.</p>
+        <p>@Localizer["Your account contains personal data that you have given us. This page allows you to download or delete that data."]</p>
         <p>
-            <strong>Deleting this data will permanently remove your account, and this cannot be recovered.</strong>
+            <strong>@Localizer["Deleting this data will permanently remove your account, and this cannot be recovered."]</strong>
         </p>
         <form id="download-data" asp-page="DownloadPersonalData" method="post">
-            <button class="button is-primary" type="submit">Download</button>
+            <button class="button is-primary" type="submit">@Localizer["Download"]</button>
         </form>
         <p>
-            <a id="delete" asp-page="DeletePersonalData" class="button is-danger">Delete</a>
+            <a id="delete" asp-page="DeletePersonalData" class="button is-danger">@Localizer["Delete"]</a>
         </p>
     </div>
 </div>

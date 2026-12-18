@@ -3,14 +3,14 @@
     <div class="modal-background" id="deleteModalBg"></div>
     <div class="modal-card">
         <header class="modal-card-head">
-            <h2 class="modal-card-title" id="deleteModalTitle">Confirm Delete</h2>
-            <button class="delete" aria-label="Close dialog" id="deleteModalClose"></button>
+            <h2 class="modal-card-title" id="deleteModalTitle">@Localizer["Confirm Delete"]</h2>
+            <button class="delete" aria-label="@Localizer["Close dialog"]" id="deleteModalClose"></button>
         </header>
         <section class="modal-card-body">
-            <p id="deleteModalMessage">Are you sure you want to delete this item? This cannot be undone.</p>
+            <p id="deleteModalMessage">@Localizer["Are you sure you want to delete this item? This cannot be undone."]</p>
             @* Shown for a trigger with data-delete-password (e.g. deleting a user): the acting user's password. *@
             <div class="field mt-3" id="deleteModalPasswordField" hidden>
-                <label class="label" for="deleteModalPassword">Your password</label>
+                <label class="label" for="deleteModalPassword">@Localizer["Your password"]</label>
                 <div class="control">
                     <input class="input" type="password" id="deleteModalPassword" name="CurrentPassword"
                            form="deleteConfirmForm" autocomplete="current-password" />
@@ -23,10 +23,10 @@
                 <partial name="_VariantHidden" />
                 <button type="submit" id="deleteModalConfirm" class="button is-danger">
                     <span class="icon"><i class="fas fa-trash" aria-hidden="true"></i></span>
-                    <span>Delete</span>
+                    <span>@Localizer["Delete"]</span>
                 </button>
             </form>
-            <button class="button" id="deleteModalCancel">Cancel</button>
+            <button class="button" id="deleteModalCancel">@Localizer["Cancel"]</button>
         </footer>
     </div>
 </div>

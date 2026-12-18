@@ -2,7 +2,7 @@
 @using WebWayCMS.Models.Dashboard
 @* The Dashboard's Site section: the current site's name, CMS routes, users by account state and the media library. *@
 <h2 class="title is-6 mb-2">
-    Site
+    @Localizer["Site"]
     @if (!string.IsNullOrEmpty(Model.SiteName))
     {
         <span class="has-text-weight-normal has-text-grey" data-testid="dashboard-site-name">· @Model.SiteName</span>
@@ -14,7 +14,7 @@
             <div class="level is-mobile">
                 <div class="level-left">
                     <div>
-                        <p class="heading"><a href="/wadmin/cmsroutes">CMS Routes</a></p>
+                        <p class="heading"><a href="/wadmin/cmsroutes">@Localizer["CMS Routes"]</a></p>
                         <p class="title">@Model.ActiveRouteCount</p>
                     </div>
                 </div>
@@ -31,17 +31,17 @@
             <div class="level is-mobile">
                 <div class="level-left">
                     <div>
-                        <p class="heading"><a href="/wadmin/users">Users</a></p>
+                        <p class="heading"><a href="/wadmin/users">@Localizer["Users"]</a></p>
                         <p class="title">@Model.Users.Total</p>
                         <div class="tags mt-2">
-                            <span class="tag is-success">@Model.Users.Active active</span>
+                            <span class="tag is-success">@Localizer["{0} active", Model.Users.Active]</span>
                             @if (Model.Users.Unconfirmed > 0)
                             {
-                                <span class="tag is-warning">@Model.Users.Unconfirmed unconfirmed</span>
+                                <span class="tag is-warning">@Localizer["{0} unconfirmed", Model.Users.Unconfirmed]</span>
                             }
                             @if (Model.Users.Locked > 0)
                             {
-                                <span class="tag is-danger">@Model.Users.Locked locked</span>
+                                <span class="tag is-danger">@Localizer["{0} locked", Model.Users.Locked]</span>
                             }
                         </div>
                     </div>
@@ -62,16 +62,16 @@
                         <p class="heading">
                             @if (Model.MediaHref != null)
                             {
-                                <a href="@Model.MediaHref">Media</a>
+                                <a href="@Model.MediaHref">@Localizer["Media"]</a>
                             }
                             else
                             {
-                                @:Media
+                                @Localizer["Media"]
                             }
                         </p>
                         <p class="title">@Model.Media.Count</p>
                         <div class="tags mt-2">
-                            <span class="tag is-link">@DashboardFormat.Bytes(Model.Media.TotalBytes) stored</span>
+                            <span class="tag is-link">@Localizer["{0} stored", DashboardFormat.Bytes(Model.Media.TotalBytes)]</span>
                         </div>
                     </div>
                 </div>

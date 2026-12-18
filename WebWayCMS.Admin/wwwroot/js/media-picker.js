@@ -50,7 +50,7 @@
             }
             setPreview(picker, payload.url);
         } catch (e) {
-            showError(picker, e.message || 'The image could not be uploaded.');
+            showError(picker, e.message || WebWayText('The image could not be uploaded.'));
         }
     }
 

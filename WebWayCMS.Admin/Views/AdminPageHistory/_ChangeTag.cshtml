@@ -5,11 +5,11 @@
     var since = ViewData["Since"] is true;
     var (css, text) = Model switch
     {
-        PageSetChange.Added => ("is-success", since ? "Added since" : "Added"),
-        PageSetChange.Removed => ("is-danger", since ? "Removed since" : "Removed"),
-        PageSetChange.Changed => ("is-warning", "Changed"),
-        PageSetChange.Moved => ("is-info", "Moved"),
-        _ => ("is-light", "Unchanged")
+        PageSetChange.Added => ("is-success", since ? Localizer.GetString("Added since").Value : Localizer.GetString("Added").Value),
+        PageSetChange.Removed => ("is-danger", since ? Localizer.GetString("Removed since").Value : Localizer.GetString("Removed").Value),
+        PageSetChange.Changed => ("is-warning", Localizer.GetString("Changed").Value),
+        PageSetChange.Moved => ("is-info", Localizer.GetString("Moved").Value),
+        _ => ("is-light", Localizer.GetString("Unchanged").Value)
     };
 }
 <span class="tag @css">@text</span>

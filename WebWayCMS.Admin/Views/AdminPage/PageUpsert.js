@@ -33,7 +33,7 @@
                 configArea.classList.remove('is-hidden');
                 var heading = document.getElementById('configurationHeading');
                 if (heading) {
-                    heading.textContent = name + ' Settings';
+                    heading.textContent = WebWayText('{0} Settings', name);
                 }
             })
             .catch(function (err) {
@@ -66,7 +66,7 @@
 
         var defaultOption = document.createElement('option');
         defaultOption.value = '';
-        defaultOption.textContent = '-- Default --';
+        defaultOption.textContent = '-- ' + WebWayText('Default') + ' --';
         viewNameSelect.appendChild(defaultOption);
 
         availableViews.forEach(function (viewName) {

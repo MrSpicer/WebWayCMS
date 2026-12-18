@@ -232,6 +232,25 @@ public class RouteModelTests
     }
 
     [Test]
+    public async Task GetApiListAsync_ADerivedRouteInAFrenchAdmin_IsTitledInFrench()
+    {
+        _store.StubCurrentDrafts(Route(pattern: "", mode: RouteMode.Derived));
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("fr");
+        try
+        {
+            var title = System.Text.Json.JsonSerializer.Serialize((await _model.GetApiListAsync()).Single(),
+                new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+
+            Assert.That(title, Does.Contain("\"title\":\"(dérivée)\""));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Test]
     public async Task GetIndexViewModelAsync_Query_PagesTheRoutes()
     {
         _store.StubCurrentDrafts(Route(), Route(), Route());

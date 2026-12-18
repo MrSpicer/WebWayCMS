@@ -79,7 +79,7 @@
                     {
                         <div>
                             <p>
-                                @Localizer["There are no external authentication services configured. See this"] <a href="https://go.microsoft.com/fwlink/?LinkID=532715">@Localizer["article about setting up this ASP.NET application to support logging in via external services"]</a>.
+                                @Localizer["There are no external authentication services configured. See this <a href=\"{0}\">article about setting up this ASP.NET application to support logging in via external services</a>.", "https://go.microsoft.com/fwlink/?LinkID=532715"]
                             </p>
                         </div>
                     }
@@ -89,7 +89,7 @@
                             <div class="buttons">
                                 @foreach (var provider in Model.ExternalLogins!)
                                 {
-                                    var providerTitle = $"{Localizer["Log in using your"].Value} {provider.DisplayName} {Localizer["account"].Value}";
+                                    var providerTitle = Localizer.GetString("Log in using your {0} account", provider.DisplayName ?? provider.Name).Value;
                                     <button type="submit" class="button is-primary" name="provider" value="@provider.Name" title="@providerTitle">@provider.DisplayName</button>
                                 }
                             </div>

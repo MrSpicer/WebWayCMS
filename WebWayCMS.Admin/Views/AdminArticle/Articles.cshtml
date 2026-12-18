@@ -6,25 +6,25 @@
 
 @{
     var filtered = Model.SelectedListId.HasValue;
-    var listTitle = Model.SelectedListTitle ?? "Unknown list";
-    ViewData["Title"] = filtered ? listTitle + " - Articles" : "Articles";
+    var listTitle = Model.SelectedListTitle ?? Localizer.GetString("Unknown list").Value;
+    ViewData["Title"] = filtered ? Localizer.GetString("{0} — Articles", listTitle).Value : Localizer.GetString("Articles").Value;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
     var segment = variant.Segment.Length > 0 ? variant.Segment : null;
     var newUrl = Url.Action("Create", "AdminContent", new { contentType = "articles", ArticleListId = Model.SelectedListId, segment })!;
     // Publish/unpublish come back here (filter included); the controller only follows local URLs.
     var returnUrl = Context.Request.Path + Context.Request.QueryString;
-    var header = new AdminPageHeaderModel(filtered ? listTitle + " — Articles" : "Articles")
+    var header = new AdminPageHeaderModel(filtered ? Localizer.GetString("{0} — Articles", listTitle).Value : Localizer.GetString("Articles").Value)
     {
-        Crumbs = [new AdminCrumb("Article Lists", Url.Action("Index", "AdminContent", new { contentType = "articlelists" })!)],
+        Crumbs = [new AdminCrumb(Localizer.GetString("Article Lists").Value, Url.Action("Index", "AdminContent", new { contentType = "articlelists" })!)],
         NewUrl = newUrl,
-        NewLabel = "New Article",
+        NewLabel = Localizer.GetString("New Article").Value,
         Below = @<form method="get" asp-controller="AdminContent" asp-action="Index" asp-route-contentType="articles" class="mt-3">
             <div class="field has-addons">
                 <div class="control">
-                    <label class="is-sr-only" for="article-list-filter">Article list</label>
+                    <label class="is-sr-only" for="article-list-filter">@Localizer["Article list"]</label>
                     <div class="select is-small">
                         <select id="article-list-filter" name="list">
-                            <option value="">All lists</option>
+                            <option value="">@Localizer["All lists"]</option>
                             @foreach (var list in Model.ArticleLists)
                             {
                                 <option value="@list.NodeId" selected="@(list.NodeId == Model.SelectedListId)">@list.Title</option>
@@ -33,7 +33,7 @@
                     </div>
                 </div>
                 <div class="control">
-                    <button type="submit" class="button is-small">Filter</button>
+                    <button type="submit" class="button is-small">@Localizer["Filter"]</button>
                 </div>
             </div>
         </form>,
@@ -51,24 +51,24 @@
 
         @if (Model.Paging.Total == 0)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-newspaper", "No articles yet") { Subtitle = filtered ? "Create the first article in this list." : "Create your first article.", CreateUrl = newUrl, CreateLabel = "New Article" }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-newspaper", Localizer.GetString("No articles yet").Value) { Subtitle = filtered ? Localizer.GetString("Create the first article in this list.").Value : Localizer.GetString("Create your first article.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Article").Value }' />
         }
         else
         {
             <div class="table-container admin-list-container">
                 <table class="table is-fullwidth is-hoverable admin-list-table">
-                    <caption class="is-sr-only">@(filtered ? "Articles in " + listTitle : "All articles")</caption>
+                    <caption class="is-sr-only">@(filtered ? Localizer.GetString("Articles in {0}", listTitle).Value : Localizer.GetString("All articles").Value)</caption>
                     <thead>
                         <tr>
-                            <th scope="col">Title</th>
+                            <th scope="col">@Localizer["Title"]</th>
                             @if (!filtered)
                             {
-                                <th scope="col">List</th>
+                                <th scope="col">@Localizer["List"]</th>
                             }
-                            <th scope="col" class="is-hidden-mobile">Slug</th>
-                            <th scope="col">Status</th>
-                            <th scope="col" class="is-hidden-mobile">Modified</th>
-                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Slug"]</th>
+                            <th scope="col">@Localizer["Status"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Modified"]</th>
+                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -111,7 +111,7 @@
                                         {
                                             <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="articles" asp-route-id="@article.NodeId" asp-route-segment="@segment" class="button is-small is-primary">
                                                 <span class="icon"><i class="fas fa-language" aria-hidden="true"></i></span>
-                                                <span>Translate</span>
+                                                <span>@Localizer["Translate"]</span>
                                             </a>
                                         }
                                         else
@@ -119,7 +119,7 @@
                                             <partial name="_RowPublishToggle" model='new RowPublishToggleModel("articles", article.NodeId, article.IsPublished) { ReturnUrl = returnUrl }' />
                                             <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="articles" asp-route-id="@article.NodeId" asp-route-segment="@segment" class="button is-small">
                                                 <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
-                                                <span>Edit</span>
+                                                <span>@Localizer["Edit"]</span>
                                             </a>
                                             <partial name="_RowMenu" model='new RowMenuModel("articles", article.NodeId.ToString(), article.Title) { Segment = segment }' />
                                         }

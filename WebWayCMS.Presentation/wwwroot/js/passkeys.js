@@ -1,6 +1,9 @@
 (function () {
   'use strict';
 
+  // Texts in the admin's language (cms-text.js); English where the layout loads no translations.
+  var T = window.WebWayText || function (key) { return key; };
+
   // --- Base64 helper + PublicKeyCredential.toJSON polyfill -------------------------
   //
   // PublicKeyCredential.toJSON() is not yet universally supported (notably Safari and some
@@ -98,7 +101,7 @@
 
       fetch('/Identity/Account/PasskeyRequestOptions', { method: 'POST' })
         .then(function (response) {
-          if (!response.ok) throw new Error('Could not begin passkey sign-in.');
+          if (!response.ok) throw new Error(T('Could not begin passkey sign-in.'));
           return response.text();
         })
         .then(function (text) { return JSON.parse(text); })
@@ -117,12 +120,12 @@
               window.location.href = returnUrl;
             }
           } else if (status) {
-            status.textContent = (result.body && result.body.title) ? result.body.title : 'Passkey sign-in failed.';
+            status.textContent = (result.body && result.body.title) ? T(result.body.title) : T('Passkey sign-in failed.');
           }
         })
         .catch(function (err) {
           if (isUserCancellation(err)) return;
-          if (status) status.textContent = 'Passkey sign-in failed.';
+          if (status) status.textContent = T('Passkey sign-in failed.');
         });
     });
   }
@@ -138,7 +141,7 @@
 
       fetch('/Identity/Account/PasskeyCreationOptions', { method: 'POST' })
         .then(function (response) {
-          if (!response.ok) throw new Error('Could not begin passkey creation.');
+          if (!response.ok) throw new Error(T('Could not begin passkey creation.'));
           return response.text();
         })
         .then(function (text) { return JSON.parse(text); })
@@ -148,12 +151,12 @@
           if (response.ok) {
             window.location.reload();
           } else if (status) {
-            status.textContent = 'Failed to add passkey.';
+            status.textContent = T('Failed to add passkey.');
           }
         })
         .catch(function (err) {
           if (isUserCancellation(err)) return;
-          if (status) status.textContent = 'Failed to add passkey.';
+          if (status) status.textContent = T('Failed to add passkey.');
         });
     });
   }

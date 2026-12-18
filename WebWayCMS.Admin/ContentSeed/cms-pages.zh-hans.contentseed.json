@@ -9,6 +9,11 @@
       "publish": true,
       "fields": {
         "title": "仪表板"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "仪表板"
+        }
       }
     },
     {
@@ -19,6 +24,11 @@
       "publish": true,
       "fields": {
         "title": "用户"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "用户"
+        }
       }
     },
     {
@@ -29,6 +39,11 @@
       "publish": true,
       "fields": {
         "title": "角色"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "角色"
+        }
       }
     },
     {

@@ -2,12 +2,12 @@
 
 @{
     var isEdit = Model?.NodeId != null && Model.NodeId != Guid.Empty;
-    ViewData["Title"] = isEdit ? "Edit Article List" : "New Article List";
+    ViewData["Title"] = isEdit ? Localizer.GetString("Edit Article List").Value : Localizer.GetString("New Article List").Value;
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
         Fluid = false,
         NodeId = Model?.NodeId,
-        Crumbs = [new AdminCrumb("Article Lists", Url.Action("Index", "AdminContent", new { contentType = "articlelists" })!)],
+        Crumbs = [new AdminCrumb(Localizer.GetString("Article Lists").Value, Url.Action("Index", "AdminContent", new { contentType = "articlelists" })!)],
     };
     var form = new UpsertFormModel("articlelists", Model!)
     {

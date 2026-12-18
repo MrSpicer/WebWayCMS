@@ -39,12 +39,12 @@
            || currentPath.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase) ? "page" : null;
 }
 
-<nav class="navbar admin-navbar" role="navigation" aria-label="Administration">
+<nav class="navbar admin-navbar" role="navigation" aria-label="@Localizer["Administration"]">
     <div class="navbar-brand">
         @* <a class="navbar-item admin-logo" href="/wadmin" aria-label="CMS Admin Home">
             <span>CMS Admin</span>
         </a> *@
-        <button id="adminBurger" class="navbar-burger" aria-label="Toggle navigation menu"   aria-expanded="false"
+        <button id="adminBurger" class="navbar-burger" aria-label="@Localizer["Toggle navigation menu"]"   aria-expanded="false"
                 aria-controls="adminNav">
             <span aria-hidden="true"></span>
             <span aria-hidden="true"></span>
@@ -64,14 +64,14 @@
             {
                 <div class="navbar-item has-dropdown" id="contentDropdown" data-navbar-dropdown>
                     <button class="navbar-link" id="contentDropdownTrigger" aria-expanded="false" aria-controls="contentDropdownMenu">
-                        Content
+                        @Localizer["Content"]
                     </button>
                     <div class="navbar-dropdown" id="contentDropdownMenu">
                         @foreach (var type in contentTypes)
                         {
                             var href = "/wadmin/" + type.Key;
                             <a class="navbar-item" href="@href" aria-current="@CurrentFor(href)">
-                                @type.Name
+                                @Localizer.Name(type.Name)
                             </a>
                         }
                     </div>
@@ -79,35 +79,35 @@
             }
             <div class="navbar-item has-dropdown" id="advancedDropdown" data-navbar-dropdown>
                 <button class="navbar-link" id="advancedDropdownTrigger" aria-expanded="false" aria-controls="advancedDropdownMenu">
-                    Advanced
+                    @Localizer["Advanced"]
                 </button>
                 <div class="navbar-dropdown" id="advancedDropdownMenu">
                     <a class="navbar-item" href="/wadmin/widgets" aria-current="@(currentPath.StartsWith("/wadmin/widgets") ? "page" : null)">
-                        @names.PluralDisplayNameOr("widgets", "Widgets")
+                        @Localizer.Name(names.PluralDisplayNameOr("widgets", "Widgets"))
                     </a>
                     <a class="navbar-item" href="/wadmin/formcomponents" aria-current="@(currentPath.StartsWith("/wadmin/formcomponents") ? "page" : null)">
-                        Form Components
+                        @Localizer["Form Components"]
                     </a>
                     <a class="navbar-item" href="/wadmin/pagetypes" aria-current="@(currentPath.StartsWith("/wadmin/pagetypes") ? "page" : null)">
-                        @names.PluralDisplayNameOr("pagetypes", "Page Types")
+                        @Localizer.Name(names.PluralDisplayNameOr("pagetypes", "Page Types"))
                     </a>
                     <a class="navbar-item" href="/wadmin/cmsroutes" aria-current="@(currentPath.StartsWith("/wadmin/cmsroutes") ? "page" : null)">
-                        CMS Routes
+                        @Localizer["CMS Routes"]
                     </a>
                     <a class="navbar-item" href="/wadmin/contentzones" aria-current="@(currentPath.StartsWith("/wadmin/contentzones") ? "page" : null)">
-                        @names.PluralDisplayNameOr("contentzones", "Content Zones")
+                        @Localizer.Name(names.PluralDisplayNameOr("contentzones", "Content Zones"))
                     </a>
                     <a class="navbar-item" href="/wadmin/contentzoneitems" aria-current="@CurrentFor("/wadmin/contentzoneitems")">
-                        @names.PluralDisplayNameOr("contentzoneitems", "Content Zone Items")
+                        @Localizer.Name(names.PluralDisplayNameOr("contentzoneitems", "Content Zone Items"))
                     </a>
                     <a class="navbar-item" href="/wadmin/routes" aria-current="@CurrentFor("/wadmin/routes")">
-                        @names.PluralDisplayNameOr("routes", "Routes")
+                        @Localizer.Name(names.PluralDisplayNameOr("routes", "Routes"))
                     </a>
                     <a class="navbar-item" href="/wadmin/contenttypes" aria-current="@(currentPath.StartsWith("/wadmin/contenttypes") ? "page" : null)">
-                        @names.PluralDisplayNameOr("contenttypes", "Content Types")
+                        @Localizer.Name(names.PluralDisplayNameOr("contenttypes", "Content Types"))
                     </a>
                     <a class="navbar-item" href="/wadmin/apitokens" aria-current="@(currentPath.StartsWith("/wadmin/apitokens") ? "page" : null)">
-                        API Tokens
+                        @Localizer["API Tokens"]
                     </a>
                 </div>
             </div>
@@ -121,7 +121,7 @@
                     <div class="field">
                         <div class="control">
                             <div class="select is-small">
-                                <label class="is-sr-only" for="adminCultureSelect">Language</label>
+                                <label class="is-sr-only" for="adminCultureSelect">@Localizer["Language"]</label>
                                 <select id="adminCultureSelect" name="culture" data-auto-submit>
                                     @foreach (var culture in cultures)
                                     {
@@ -131,11 +131,11 @@
                             </div>
                         </div>
                     </div>
-                    <button type="submit" class="button is-small is-sr-only">Switch language</button>
+                    <button type="submit" class="button is-small is-sr-only">@Localizer["Switch language"]</button>
                 </form>
             }
             <a class="navbar-item" href="@siteHomeUrl" target="_blank" rel="noopener">
-                View Site
+                @Localizer["View Site"]
             </a>
             <partial name="_LoginNavPartial" />
         </div>

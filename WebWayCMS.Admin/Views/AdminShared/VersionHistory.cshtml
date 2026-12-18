@@ -6,11 +6,11 @@
 @model VersionHistoryViewModel
 
 @{
-    ViewData["Title"] = "Version History — " + Model.ItemTitle;
+    ViewData["Title"] = Localizer.GetString("Version History — {0}", Model.ItemTitle).Value;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
-    var header = new AdminPageHeaderModel("Version History")
+    var header = new AdminPageHeaderModel(Localizer.GetString("Version History").Value)
     {
-        Crumbs = [new AdminCrumb(Model.ReturnUrl != null ? "Back" : "Back to listing", Model.BackUrl)],
+        Crumbs = [new AdminCrumb(Model.ReturnUrl != null ? Localizer.GetString("Back").Value : Localizer.GetString("Back to listing").Value, Model.BackUrl)],
         Subtitle = Model.ItemTitle,
     };
 }
@@ -24,21 +24,21 @@
 
         <div class="table-container">
             <table class="table is-fullwidth is-striped">
-                <caption class="is-sr-only">Version history for @Model.ItemTitle</caption>
+                <caption class="is-sr-only">@Localizer["Version history for {0}", Model.ItemTitle]</caption>
                 <thead>
                     <tr>
                         @if (Model.IsCombined)
                         {
-                            <th scope="col">Widget</th>
+                            <th scope="col">@Localizer["Widget"]</th>
                         }
-                        <th scope="col">Version</th>
-                        <th scope="col">Title</th>
-                        <th scope="col">State</th>
-                        <th scope="col">Author</th>
-                        <th scope="col">Change Note</th>
-                        <th scope="col">Modified</th>
-                        <th scope="col">Created</th>
-                        <th scope="col"><span class="is-sr-only">Actions</span></th>
+                        <th scope="col">@Localizer["Version"]</th>
+                        <th scope="col">@Localizer["Title"]</th>
+                        <th scope="col">@Localizer["State"]</th>
+                        <th scope="col">@Localizer["Author"]</th>
+                        <th scope="col">@Localizer["Change Note"]</th>
+                        <th scope="col">@Localizer["Modified"]</th>
+                        <th scope="col">@Localizer["Created"]</th>
+                        <th scope="col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -56,19 +56,19 @@
                             <td>
                                 @if (v.State == ContentVersionState.Published)
                                 {
-                                    <span class="tag is-success">Published</span>
+                                    <span class="tag is-success">@Localizer["Published"]</span>
                                 }
                                 else if (v.State == ContentVersionState.Draft)
                                 {
-                                    <span class="tag is-warning">Draft</span>
+                                    <span class="tag is-warning">@Localizer["Draft"]</span>
                                 }
                                 else if (v.State == ContentVersionState.Archived)
                                 {
-                                    <span class="tag is-dark">Archived</span>
+                                    <span class="tag is-dark">@Localizer["Archived"]</span>
                                 }
                                 else
                                 {
-                                    <span class="tag is-light">@v.State</span>
+                                    <span class="tag is-light">@Localizer.GetString(v.State.ToString())</span>
                                 }
                             </td>
                             <td>
@@ -88,7 +88,7 @@
                             <td>
                                 @if (!string.IsNullOrWhiteSpace(v.ChangeNote))
                                 {
-                                    @v.ChangeNote
+                                    @Localizer.GetString(v.ChangeNote)
                                 }
                                 else
                                 {
@@ -118,14 +118,14 @@
                                             {
                                                 <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
                                             }
-                                            <button type="submit" class="button is-small">Restore</button>
+                                            <button type="submit" class="button is-small">@Localizer["Restore"]</button>
                                         </form>
                                         <button type="button" class="button is-small is-danger is-light"
                                                 data-delete-trigger
                                                 data-delete-name="@deleteName"
                                                 data-delete-url="@Url.Action("VersionDelete", "AdminContent", new { contentType = Model.ContentType, nodeId = Model.NodeId, id = v.Id, returnUrl = Model.ReturnUrl })">
                                             <span class="icon"><i class="fas fa-trash" aria-hidden="true"></i></span>
-                                            <span>Delete</span>
+                                            <span>@Localizer["Delete"]</span>
                                         </button>
                                     }
                                 </div>

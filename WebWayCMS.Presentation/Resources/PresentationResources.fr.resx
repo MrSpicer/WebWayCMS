@@ -1,0 +1,612 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="'{0}' and '{1}' do not match." xml:space="preserve">
+    <value>« {0} » et « {1} » ne correspondent pas.</value>
+  </data>
+  <data name="-- Default --" xml:space="preserve">
+    <value>-- Par défaut --</value>
+  </data>
+  <data name="-- Loading... --" xml:space="preserve">
+    <value>-- Chargement… --</value>
+  </data>
+  <data name="-- Select --" xml:space="preserve">
+    <value>-- Choisir --</value>
+  </data>
+  <data name="A page's content renders here." xml:space="preserve">
+    <value>Le contenu d’une page s’affiche ici.</value>
+  </data>
+  <data name="A personal access token lets an AI agent use the CMS's MCP endpoint as you, with your current roles. Send it as &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt;. Anyone who has the token can act as you, so keep it secret and revoke it when it's no longer needed." xml:space="preserve">
+    <value>Un jeton d’accès personnel permet à un agent d’IA d’utiliser le point de terminaison MCP du CMS en votre nom, avec vos rôles actuels. Envoyez-le sous la forme &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt;. Toute personne qui détient le jeton peut agir en votre nom : gardez-le secret et révoquez-le dès qu’il n’est plus nécessaire.</value>
+  </data>
+  <data name="Accept invitation" xml:space="preserve">
+    <value>Accepter l’invitation</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>Actif</value>
+  </data>
+  <data name="Add a passkey" xml:space="preserve">
+    <value>Ajouter une clé d’accès</value>
+  </data>
+  <data name="Add another service to log in." xml:space="preserve">
+    <value>Ajoutez un autre service pour vous connecter.</value>
+  </data>
+  <data name="Add authenticator app" xml:space="preserve">
+    <value>Ajouter une application d’authentification</value>
+  </data>
+  <data name="An error occurred while processing your request." xml:space="preserve">
+    <value>Une erreur s’est produite lors du traitement de votre demande.</value>
+  </data>
+  <data name="API tokens" xml:space="preserve">
+    <value>Jetons d’API</value>
+  </data>
+  <data name="Authenticator app" xml:space="preserve">
+    <value>Application d’authentification</value>
+  </data>
+  <data name="breadcrumbs" xml:space="preserve">
+    <value>fil d’Ariane</value>
+  </data>
+  <data name="Change password" xml:space="preserve">
+    <value>Changer le mot de passe</value>
+  </data>
+  <data name="Choose an image..." xml:space="preserve">
+    <value>Choisir une image…</value>
+  </data>
+  <data name="Click here to Logout" xml:space="preserve">
+    <value>Cliquez ici pour vous déconnecter</value>
+  </data>
+  <data name="Column1" xml:space="preserve">
+    <value>Colonne 1</value>
+  </data>
+  <data name="Column2" xml:space="preserve">
+    <value>Colonne 2</value>
+  </data>
+  <data name="Column3" xml:space="preserve">
+    <value>Colonne 3</value>
+  </data>
+  <data name="Column4" xml:space="preserve">
+    <value>Colonne 4</value>
+  </data>
+  <data name="Configure authenticator app" xml:space="preserve">
+    <value>Configurer l’application d’authentification</value>
+  </data>
+  <data name="Confirm email" xml:space="preserve">
+    <value>Confirmer l’e-mail</value>
+  </data>
+  <data name="Confirm new password" xml:space="preserve">
+    <value>Confirmer le nouveau mot de passe</value>
+  </data>
+  <data name="Confirm Password" xml:space="preserve">
+    <value>Confirmer le mot de passe</value>
+  </data>
+  <data name="Content" xml:space="preserve">
+    <value>Contenu</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>Copié</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copier</value>
+  </data>
+  <data name="Copy .mcp.json" xml:space="preserve">
+    <value>Copier .mcp.json</value>
+  </data>
+  <data name="Could not begin passkey creation." xml:space="preserve">
+    <value>Impossible de commencer la création de la clé d’accès.</value>
+  </data>
+  <data name="Could not begin passkey sign-in." xml:space="preserve">
+    <value>Impossible de commencer la connexion par clé d’accès.</value>
+  </data>
+  <data name="Create a new account." xml:space="preserve">
+    <value>Créer un nouveau compte.</value>
+  </data>
+  <data name="Create token" xml:space="preserve">
+    <value>Créer le jeton</value>
+  </data>
+  <data name="Created" xml:space="preserve">
+    <value>Créé</value>
+  </data>
+  <data name="Current password" xml:space="preserve">
+    <value>Mot de passe actuel</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="Delete data and close my account" xml:space="preserve">
+    <value>Supprimer les données et fermer mon compte</value>
+  </data>
+  <data name="Delete Personal Data" xml:space="preserve">
+    <value>Supprimer les données personnelles</value>
+  </data>
+  <data name="Deleting this data will permanently remove your account, and this cannot be recovered." xml:space="preserve">
+    <value>La suppression de ces données supprimera définitivement votre compte, sans possibilité de récupération.</value>
+  </data>
+  <data name="Didn't get the email?" xml:space="preserve">
+    <value>Vous n’avez pas reçu l’e-mail ?</value>
+  </data>
+  <data name="Disable 2FA" xml:space="preserve">
+    <value>Désactiver la 2FA</value>
+  </data>
+  <data name="Disable two-factor authentication (2FA)" xml:space="preserve">
+    <value>Désactiver l’authentification à deux facteurs (2FA)</value>
+  </data>
+  <data name="Disabling 2FA does not change the keys used in authenticator apps. If you wish to change the key used in an authenticator app you should &lt;a href=&quot;{0}&quot;&gt;reset your authenticator keys.&lt;/a&gt;" xml:space="preserve">
+    <value>Désactiver la 2FA ne change pas les clés utilisées dans les applications d’authentification. Pour changer la clé utilisée dans une application d’authentification, vous devez &lt;a href="{0}"&gt;réinitialiser vos clés d’authentification.&lt;/a&gt;</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Télécharger</value>
+  </data>
+  <data name="Download a two-factor authenticator app like Microsoft Authenticator for {0} and {1} or Google Authenticator for {2} and {3}." xml:space="preserve">
+    <value>Téléchargez une application d’authentification à deux facteurs comme Microsoft Authenticator pour {0} et {1} ou Google Authenticator pour {2} et {3}.</value>
+  </data>
+  <data name="Download Your Data" xml:space="preserve">
+    <value>Télécharger vos données</value>
+  </data>
+  <data name="e.g. Claude Code on my laptop" xml:space="preserve">
+    <value>p. ex. Claude Code sur mon portable</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Modifier</value>
+  </data>
+  <data name="Edit {0}" xml:space="preserve">
+    <value>Modifier {0}</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>E-mail</value>
+  </data>
+  <data name="Enter your email." xml:space="preserve">
+    <value>Saisissez votre adresse e-mail.</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>Erreur</value>
+  </data>
+  <data name="Error." xml:space="preserve">
+    <value>Erreur.</value>
+  </data>
+  <data name="Expired" xml:space="preserve">
+    <value>Expiré</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>Expiration</value>
+  </data>
+  <data name="External logins" xml:space="preserve">
+    <value>Connexions externes</value>
+  </data>
+  <data name="Failed to add passkey." xml:space="preserve">
+    <value>Impossible d’ajouter la clé d’accès.</value>
+  </data>
+  <data name="First related item" xml:space="preserve">
+    <value>Premier élément lié</value>
+  </data>
+  <data name="Footer" xml:space="preserve">
+    <value>Pied de page</value>
+  </data>
+  <data name="For Claude Code, put this in &lt;code&gt;.mcp.json&lt;/code&gt;:" xml:space="preserve">
+    <value>Pour Claude Code, placez ceci dans &lt;code&gt;.mcp.json&lt;/code&gt; :</value>
+  </data>
+  <data name="Forget this browser" xml:space="preserve">
+    <value>Oublier ce navigateur</value>
+  </data>
+  <data name="Forgot password confirmation" xml:space="preserve">
+    <value>Confirmation de mot de passe oublié</value>
+  </data>
+  <data name="Forgot your password?" xml:space="preserve">
+    <value>Mot de passe oublié ?</value>
+  </data>
+  <data name="Formatted text shown by this widget (up to about 4000 characters; use a Content Block for longer or reusable content)." xml:space="preserve">
+    <value>Texte mis en forme affiché par ce widget (environ 4 000 caractères au maximum ; utilisez un bloc de contenu pour un contenu plus long ou réutilisable).</value>
+  </data>
+  <data name="Generate Recovery Codes" xml:space="preserve">
+    <value>Générer des codes de récupération</value>
+  </data>
+  <data name="Generate two-factor authentication (2FA) recovery codes" xml:space="preserve">
+    <value>Générer des codes de récupération pour l’authentification à deux facteurs (2FA)</value>
+  </data>
+  <data name="Generating new recovery codes does not change the keys used in authenticator apps. If you wish to change the key used in an authenticator app you should &lt;a href=&quot;{0}&quot;&gt;reset your authenticator keys.&lt;/a&gt;" xml:space="preserve">
+    <value>Générer de nouveaux codes de récupération ne change pas les clés utilisées dans les applications d’authentification. Pour changer la clé utilisée dans une application d’authentification, vous devez &lt;a href="{0}"&gt;réinitialiser vos clés d’authentification.&lt;/a&gt;</value>
+  </data>
+  <data name="Header" xml:space="preserve">
+    <value>En-tête</value>
+  </data>
+  <data name="Hero" xml:space="preserve">
+    <value>Bannière</value>
+  </data>
+  <data name="If you lose your device and don't have the recovery codes you will lose access to your account." xml:space="preserve">
+    <value>Si vous perdez votre appareil et n’avez pas les codes de récupération, vous perdrez l’accès à votre compte.</value>
+  </data>
+  <data name="If you reset your authenticator key your authenticator app will not work until you reconfigure it." xml:space="preserve">
+    <value>Si vous réinitialisez votre clé d’authentification, votre application d’authentification ne fonctionnera plus tant que vous ne l’aurez pas reconfigurée.</value>
+  </data>
+  <data name="Inherit from parent" xml:space="preserve">
+    <value>Hériter du parent</value>
+  </data>
+  <data name="Inherit {0} from" xml:space="preserve">
+    <value>Hériter {0} de</value>
+  </data>
+  <data name="Last used" xml:space="preserve">
+    <value>Dernière utilisation</value>
+  </data>
+  <data name="Left" xml:space="preserve">
+    <value>Gauche</value>
+  </data>
+  <data name="Log in" xml:space="preserve">
+    <value>Se connecter</value>
+  </data>
+  <data name="Log in using your {0} account" xml:space="preserve">
+    <value>Se connecter avec votre compte {0}</value>
+  </data>
+  <data name="Log out" xml:space="preserve">
+    <value>Se déconnecter</value>
+  </data>
+  <data name="Login" xml:space="preserve">
+    <value>Connexion</value>
+  </data>
+  <data name="Logout" xml:space="preserve">
+    <value>Déconnexion</value>
+  </data>
+  <data name="Main" xml:space="preserve">
+    <value>Principal</value>
+  </data>
+  <data name="Manage account" xml:space="preserve">
+    <value>Gérer le compte</value>
+  </data>
+  <data name="Manage your external logins" xml:space="preserve">
+    <value>Gérer vos connexions externes</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>Jamais</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>Nouveau</value>
+  </data>
+  <data name="New password" xml:space="preserve">
+    <value>Nouveau mot de passe</value>
+  </data>
+  <data name="New token" xml:space="preserve">
+    <value>Nouveau jeton</value>
+  </data>
+  <data name="New {0}" xml:space="preserve">
+    <value>Créer : {0}</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>Non</value>
+  </data>
+  <data name="No content." xml:space="preserve">
+    <value>Aucun contenu.</value>
+  </data>
+  <data name="No file selected" xml:space="preserve">
+    <value>Aucun fichier sélectionné</value>
+  </data>
+  <data name="Once you have scanned the QR code or input the key above, your two factor authentication app will provide you with a unique code. Enter the code in the confirmation box below." xml:space="preserve">
+    <value>Une fois le code QR scanné ou la clé ci-dessus saisie, votre application d’authentification à deux facteurs vous fournira un code unique. Saisissez ce code dans la zone de confirmation ci-dessous.</value>
+  </data>
+  <data name="Passkey name" xml:space="preserve">
+    <value>Nom de la clé d’accès</value>
+  </data>
+  <data name="Passkey sign-in failed." xml:space="preserve">
+    <value>La connexion par clé d’accès a échoué.</value>
+  </data>
+  <data name="Passkeys" xml:space="preserve">
+    <value>Clés d’accès</value>
+  </data>
+  <data name="Passkeys let you sign in without a password using your device (Windows Hello, Touch ID, or a security key)." xml:space="preserve">
+    <value>Les clés d’accès vous permettent de vous connecter sans mot de passe avec votre appareil (Windows Hello, Touch ID ou une clé de sécurité).</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Mot de passe</value>
+  </data>
+  <data name="Personal Data" xml:space="preserve">
+    <value>Données personnelles</value>
+  </data>
+  <data name="Phone number" xml:space="preserve">
+    <value>Numéro de téléphone</value>
+  </data>
+  <data name="Please check your email to confirm your account." xml:space="preserve">
+    <value>Veuillez consulter vos e-mails pour confirmer votre compte.</value>
+  </data>
+  <data name="Please check your email to reset your password." xml:space="preserve">
+    <value>Veuillez consulter vos e-mails pour réinitialiser votre mot de passe.</value>
+  </data>
+  <data name="Please choose your username." xml:space="preserve">
+    <value>Veuillez choisir votre nom d’utilisateur.</value>
+  </data>
+  <data name="Please confirm your new password." xml:space="preserve">
+    <value>Veuillez confirmer votre nouveau mot de passe.</value>
+  </data>
+  <data name="Please confirm your password." xml:space="preserve">
+    <value>Veuillez confirmer votre mot de passe.</value>
+  </data>
+  <data name="Please enter a valid value." xml:space="preserve">
+    <value>Veuillez saisir une valeur valide.</value>
+  </data>
+  <data name="Please enter an email address for this site below and click the Register button to finish logging in." xml:space="preserve">
+    <value>Veuillez saisir ci-dessous une adresse e-mail pour ce site, puis cliquer sur le bouton S’inscrire pour terminer la connexion.</value>
+  </data>
+  <data name="Please enter your new password." xml:space="preserve">
+    <value>Veuillez saisir votre nouveau mot de passe.</value>
+  </data>
+  <data name="Please enter your old password." xml:space="preserve">
+    <value>Veuillez saisir votre ancien mot de passe.</value>
+  </data>
+  <data name="Please enter your password." xml:space="preserve">
+    <value>Veuillez saisir votre mot de passe.</value>
+  </data>
+  <data name="Please enter your phone number." xml:space="preserve">
+    <value>Veuillez saisir votre numéro de téléphone.</value>
+  </data>
+  <data name="Press Ctrl+C" xml:space="preserve">
+    <value>Appuyez sur Ctrl+C</value>
+  </data>
+  <data name="Privacy and cookie policy have not been accepted." xml:space="preserve">
+    <value>La politique de confidentialité et de cookies n’a pas été acceptée.</value>
+  </data>
+  <data name="Profile" xml:space="preserve">
+    <value>Profil</value>
+  </data>
+  <data name="Put these codes in a safe place." xml:space="preserve">
+    <value>Conservez ces codes en lieu sûr.</value>
+  </data>
+  <data name="Recovery codes" xml:space="preserve">
+    <value>Codes de récupération</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>S’inscrire</value>
+  </data>
+  <data name="Register as a new user" xml:space="preserve">
+    <value>S’inscrire comme nouvel utilisateur</value>
+  </data>
+  <data name="Register confirmation" xml:space="preserve">
+    <value>Confirmation d’inscription</value>
+  </data>
+  <data name="Register using your {0} account." xml:space="preserve">
+    <value>Inscrivez-vous avec votre compte {0}.</value>
+  </data>
+  <data name="Registered Logins" xml:space="preserve">
+    <value>Connexions enregistrées</value>
+  </data>
+  <data name="Remember me?" xml:space="preserve">
+    <value>Se souvenir de moi ?</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Retirer</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Renommer</value>
+  </data>
+  <data name="Request ID:" xml:space="preserve">
+    <value>ID de la demande :</value>
+  </data>
+  <data name="Resend" xml:space="preserve">
+    <value>Renvoyer</value>
+  </data>
+  <data name="Resend email confirmation" xml:space="preserve">
+    <value>Renvoyer l’e-mail de confirmation</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>Réinitialiser</value>
+  </data>
+  <data name="Reset authenticator app" xml:space="preserve">
+    <value>Réinitialiser l’application d’authentification</value>
+  </data>
+  <data name="Reset authenticator key" xml:space="preserve">
+    <value>Réinitialiser la clé d’authentification</value>
+  </data>
+  <data name="Reset Password" xml:space="preserve">
+    <value>Réinitialiser le mot de passe</value>
+  </data>
+  <data name="Reset password confirmation" xml:space="preserve">
+    <value>Confirmation de réinitialisation du mot de passe</value>
+  </data>
+  <data name="Reset recovery codes" xml:space="preserve">
+    <value>Réinitialiser les codes de récupération</value>
+  </data>
+  <data name="Reset your password." xml:space="preserve">
+    <value>Réinitialisez votre mot de passe.</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>Révoquer</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>Révoqué</value>
+  </data>
+  <data name="Right" xml:space="preserve">
+    <value>Droite</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Enregistrer</value>
+  </data>
+  <data name="Scan the QR Code or enter this key &lt;kbd&gt;{0}&lt;/kbd&gt; into your two factor authenticator app. Spaces and casing do not matter." xml:space="preserve">
+    <value>Scannez le code QR ou saisissez cette clé &lt;kbd&gt;{0}&lt;/kbd&gt; dans votre application d’authentification à deux facteurs. Les espaces et la casse n’ont pas d’importance.</value>
+  </data>
+  <data name="Select item" xml:space="preserve">
+    <value>Choisir un élément</value>
+  </data>
+  <data name="Set password" xml:space="preserve">
+    <value>Définir le mot de passe</value>
+  </data>
+  <data name="Set up authenticator app" xml:space="preserve">
+    <value>Configurer l’application d’authentification</value>
+  </data>
+  <data name="Set your password." xml:space="preserve">
+    <value>Définissez votre mot de passe.</value>
+  </data>
+  <data name="Sidebar" xml:space="preserve">
+    <value>Barre latérale</value>
+  </data>
+  <data name="Sign in with a passkey" xml:space="preserve">
+    <value>Se connecter avec une clé d’accès</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Statut</value>
+  </data>
+  <data name="The field {0} must be a number." xml:space="preserve">
+    <value>Le champ {0} doit être un nombre.</value>
+  </data>
+  <data name="The field {0} must be a string with a maximum length of {1}." xml:space="preserve">
+    <value>Le champ {0} doit être une chaîne d’au plus {1} caractères.</value>
+  </data>
+  <data name="The field {0} must be a string with a minimum length of {2} and a maximum length of {1}." xml:space="preserve">
+    <value>Le champ {0} doit comporter entre {2} et {1} caractères.</value>
+  </data>
+  <data name="The field {0} must be between {1} and {2}." xml:space="preserve">
+    <value>Le champ {0} doit être compris entre {1} et {2}.</value>
+  </data>
+  <data name="The new password and confirmation password do not match." xml:space="preserve">
+    <value>Le nouveau mot de passe et sa confirmation ne correspondent pas.</value>
+  </data>
+  <data name="The password and confirmation password do not match." xml:space="preserve">
+    <value>Le mot de passe et sa confirmation ne correspondent pas.</value>
+  </data>
+  <data name="The value '{0}' is invalid." xml:space="preserve">
+    <value>La valeur « {0} » n’est pas valide.</value>
+  </data>
+  <data name="The {0} field is not a valid e-mail address." xml:space="preserve">
+    <value>Le champ {0} n’est pas une adresse e-mail valide.</value>
+  </data>
+  <data name="The {0} field is not a valid fully-qualified http, https, or ftp URL." xml:space="preserve">
+    <value>Le champ {0} n’est pas une URL http, https ou ftp complète valide.</value>
+  </data>
+  <data name="The {0} field is not a valid phone number." xml:space="preserve">
+    <value>Le champ {0} n’est pas un numéro de téléphone valide.</value>
+  </data>
+  <data name="The {0} field is required." xml:space="preserve">
+    <value>Le champ {0} est obligatoire.</value>
+  </data>
+  <data name="The {0} must be at least {2} and at max {1} characters long." xml:space="preserve">
+    <value>Le champ {0} doit comporter entre {2} et {1} caractères.</value>
+  </data>
+  <data name="There are no external authentication services configured. See this &lt;a href=&quot;{0}&quot;&gt;article about setting up this ASP.NET application to support logging in via external services&lt;/a&gt;." xml:space="preserve">
+    <value>Aucun service d’authentification externe n’est configuré. Consultez cet &lt;a href="{0}"&gt;article sur la configuration de cette application ASP.NET pour la connexion via des services externes&lt;/a&gt;.</value>
+  </data>
+  <data name="This action only disables 2FA." xml:space="preserve">
+    <value>Cette action désactive uniquement la 2FA.</value>
+  </data>
+  <data name="This field is required." xml:space="preserve">
+    <value>Ce champ est obligatoire.</value>
+  </data>
+  <data name="This process disables 2FA until you verify your authenticator app. If you do not complete your authenticator app configuration you may lose access to your account." xml:space="preserve">
+    <value>Cette procédure désactive la 2FA jusqu’à ce que vous vérifiiez votre application d’authentification. Si vous ne terminez pas la configuration de votre application d’authentification, vous risquez de perdre l’accès à votre compte.</value>
+  </data>
+  <data name="To use an authenticator app go through the following steps:" xml:space="preserve">
+    <value>Pour utiliser une application d’authentification, suivez les étapes suivantes :</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>Jeton</value>
+  </data>
+  <data name="Token &lt;strong&gt;{0}&lt;/strong&gt; created. Copy it now: it won't be shown again." xml:space="preserve">
+    <value>Jeton &lt;strong&gt;{0}&lt;/strong&gt; créé. Copiez-le maintenant : il ne sera plus affiché.</value>
+  </data>
+  <data name="Two-factor authentication" xml:space="preserve">
+    <value>Authentification à deux facteurs</value>
+  </data>
+  <data name="Two-factor authentication (2FA)" xml:space="preserve">
+    <value>Authentification à deux facteurs (2FA)</value>
+  </data>
+  <data name="Update password" xml:space="preserve">
+    <value>Mettre à jour le mot de passe</value>
+  </data>
+  <data name="Use a local account to log in." xml:space="preserve">
+    <value>Utilisez un compte local pour vous connecter.</value>
+  </data>
+  <data name="Use a passkey to log in." xml:space="preserve">
+    <value>Utilisez une clé d’accès pour vous connecter.</value>
+  </data>
+  <data name="Use another service to log in." xml:space="preserve">
+    <value>Utilisez un autre service pour vous connecter.</value>
+  </data>
+  <data name="Use another service to register." xml:space="preserve">
+    <value>Utilisez un autre service pour vous inscrire.</value>
+  </data>
+  <data name="Value exceeds the maximum." xml:space="preserve">
+    <value>La valeur dépasse le maximum.</value>
+  </data>
+  <data name="Value is below the minimum." xml:space="preserve">
+    <value>La valeur est inférieure au minimum.</value>
+  </data>
+  <data name="Value is too long." xml:space="preserve">
+    <value>La valeur est trop longue.</value>
+  </data>
+  <data name="Value is too short." xml:space="preserve">
+    <value>La valeur est trop courte.</value>
+  </data>
+  <data name="Verification Code" xml:space="preserve">
+    <value>Code de vérification</value>
+  </data>
+  <data name="Verify" xml:space="preserve">
+    <value>Vérifier</value>
+  </data>
+  <data name="Which related {0}" xml:space="preserve">
+    <value>Quel élément lié pour {0}</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>Oui</value>
+  </data>
+  <data name="You can &lt;a href=&quot;{0}&quot;&gt;generate a new set of recovery codes&lt;/a&gt;." xml:space="preserve">
+    <value>Vous pouvez &lt;a href="{0}"&gt;générer un nouveau jeu de codes de récupération&lt;/a&gt;.</value>
+  </data>
+  <data name="You do not have a local username/password for this site. Add a local account so you can log in without an external login." xml:space="preserve">
+    <value>Vous n’avez pas de nom d’utilisateur ni de mot de passe locaux pour ce site. Ajoutez un compte local pour pouvoir vous connecter sans connexion externe.</value>
+  </data>
+  <data name="You have 1 recovery code left." xml:space="preserve">
+    <value>Il vous reste 1 code de récupération.</value>
+  </data>
+  <data name="You have no API tokens yet." xml:space="preserve">
+    <value>Vous n’avez encore aucun jeton d’API.</value>
+  </data>
+  <data name="You have no passkeys yet." xml:space="preserve">
+    <value>Vous n’avez encore aucune clé d’accès.</value>
+  </data>
+  <data name="You have no recovery codes left." xml:space="preserve">
+    <value>Il ne vous reste aucun code de récupération.</value>
+  </data>
+  <data name="You have successfully logged out of the application." xml:space="preserve">
+    <value>Vous vous êtes bien déconnecté de l’application.</value>
+  </data>
+  <data name="You have {0} recovery codes left." xml:space="preserve">
+    <value>Il vous reste {0} codes de récupération.</value>
+  </data>
+  <data name="You must &lt;a href=&quot;{0}&quot;&gt;generate a new set of recovery codes&lt;/a&gt; before you can log in with a recovery code." xml:space="preserve">
+    <value>Vous devez &lt;a href="{0}"&gt;générer un nouveau jeu de codes de récupération&lt;/a&gt; avant de pouvoir vous connecter avec un code de récupération.</value>
+  </data>
+  <data name="You must accept the policy before you can enable two factor authentication." xml:space="preserve">
+    <value>Vous devez accepter la politique avant de pouvoir activer l’authentification à deux facteurs.</value>
+  </data>
+  <data name="You should &lt;a href=&quot;{0}&quot;&gt;generate a new set of recovery codes&lt;/a&gt;." xml:space="preserve">
+    <value>Vous devriez &lt;a href="{0}"&gt;générer un nouveau jeu de codes de récupération&lt;/a&gt;.</value>
+  </data>
+  <data name="You're setting the password for &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Vous définissez le mot de passe de &lt;strong&gt;{0}&lt;/strong&gt;.</value>
+  </data>
+  <data name="You've successfully authenticated with &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Vous vous êtes authentifié avec &lt;strong&gt;{0}&lt;/strong&gt;.</value>
+  </data>
+  <data name="Your account contains personal data that you have given us. This page allows you to download or delete that data." xml:space="preserve">
+    <value>Votre compte contient des données personnelles que vous nous avez fournies. Cette page vous permet de les télécharger ou de les supprimer.</value>
+  </data>
+  <data name="Your password has been reset. Please &lt;a href=&quot;{0}&quot;&gt;click here to log in&lt;/a&gt;." xml:space="preserve">
+    <value>Votre mot de passe a été réinitialisé. Veuillez &lt;a href="{0}"&gt;cliquer ici pour vous connecter&lt;/a&gt;.</value>
+  </data>
+  <data name="Your password is set and your email is confirmed." xml:space="preserve">
+    <value>Votre mot de passe est défini et votre adresse e-mail est confirmée.</value>
+  </data>
+  <data name="{0} (not provided here)" xml:space="preserve">
+    <value>{0} (non fourni ici)</value>
+  </data>
+  <data name="{0} (not related now)" xml:space="preserve">
+    <value>{0} (plus lié)</value>
+  </data>
+</root>

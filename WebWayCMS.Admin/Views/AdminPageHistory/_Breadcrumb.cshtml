@@ -16,7 +16,7 @@
             : new(Model.PageTitle, Url.Action("PageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId, segment })!),
     };
     if (Model.EntryId.HasValue)
-        crumbs.Add(new("History", Url.Action("Index", "AdminPageHistory", new { pageNodeId = Model.PageNodeId, segment })!));
+        crumbs.Add(new(Localizer.GetString("History").Value, Url.Action("Index", "AdminPageHistory", new { pageNodeId = Model.PageNodeId, segment })!));
 }
 
 <partial name="_AdminPageHeader" model='new AdminPageHeaderModel((string)ViewData["Title"]!) { Crumbs = crumbs }' />

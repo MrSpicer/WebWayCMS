@@ -41,7 +41,7 @@
         foreach (var obj in Model.ZoneObjects.OrderBy(o => o.Ordinal))
         {
             // The item's metadata (cog editor) overrides the toolbar label and adds a note.
-            var toolbarLabel = string.IsNullOrWhiteSpace(obj.Metadata.AdminLabel) ? obj.ComponentName : obj.Metadata.AdminLabel;
+            var toolbarLabel = string.IsNullOrWhiteSpace(obj.Metadata.AdminLabel) ? Localizer.Name(obj.ComponentName) : obj.Metadata.AdminLabel;
             var adminNote = string.IsNullOrWhiteSpace(obj.Metadata.AdminNote) ? null : obj.Metadata.AdminNote;
             // Nested zones rendered by this item (e.g. a Layout's columns) are owned by it. WidgetViewComponent
             // also sets this from the item's config; this covers widgets that don't derive from it.
@@ -49,7 +49,7 @@
             <div class="zone-object zone-object-edit" data-item-id="@obj.Id" data-component-name="@obj.ComponentName" data-ordinal="@obj.Ordinal" data-zone-id="@obj.ZoneId" data-version="@obj.VersionNumber">
                 <div class="zone-object-toolbar">
                     @* Drag to move within or between this page's zones; arrow keys reorder (content-zone-drag.js). *@
-                    <button type="button" class="zone-drag-handle" title="Drag to move · ↑/↓ to reorder" aria-label="Move @toolbarLabel">
+                    <button type="button" class="zone-drag-handle" title="@Localizer["Drag to move · ↑/↓ to reorder"]" aria-label="@Localizer.GetString("Move {0}", toolbarLabel)">
                         <span class="icon">
                             <i class="fas fa-grip-vertical" aria-hidden="true"></i>
                         </span>
@@ -62,24 +62,24 @@
                     {
                         <span class="zone-object-note" title="@adminNote">@adminNote</span>
                     }
-                    <button type="button" class="zone-edit-item" title="Edit @toolbarLabel" aria-label="Edit @toolbarLabel">
+                    <button type="button" class="zone-edit-item" title="@Localizer.GetString("Edit {0}", toolbarLabel)" aria-label="@Localizer.GetString("Edit {0}", toolbarLabel)">
                         <span class="icon">
                             <i class="fas fa-edit" aria-hidden="true"></i>
                         </span>
                     </button>
-                    <button type="button" class="zone-settings-item" title="Widget settings" aria-label="Widget settings">
+                    <button type="button" class="zone-settings-item" title="@Localizer["Widget settings"]" aria-label="@Localizer["Widget settings"]">
                         <span class="icon">
                             <i class="fas fa-cog" aria-hidden="true"></i>
                         </span>
                     </button>
                     @* The item's version history; Back (and restore/delete) return to this editor. *@
-                    <a class="zone-history-item" title="History of @toolbarLabel" aria-label="History of @toolbarLabel"
+                    <a class="zone-history-item" title="@Localizer.GetString("History of {0}", toolbarLabel)" aria-label="@Localizer.GetString("History of {0}", toolbarLabel)"
                        href="@Url.Action("VersionHistory", "AdminContent", new { contentType = "contentzoneitems", nodeId = obj.Id, returnUrl = editorReturnUrl })">
                         <span class="icon">
                             <i class="fas fa-history" aria-hidden="true"></i>
                         </span>
                     </a>
-                    <button type="button" class="zone-delete-item" title="Delete @toolbarLabel" aria-label="Delete @toolbarLabel">
+                    <button type="button" class="zone-delete-item" title="@Localizer.GetString("Delete {0}", toolbarLabel)" aria-label="@Localizer.GetString("Delete {0}", toolbarLabel)">
                         <span class="icon">
                             <i class="fas fa-trash" aria-hidden="true"></i>
                         </span>
@@ -96,7 +96,7 @@
     <div class="zone-add-widget">
         <button type="button" class="button is-primary is-outlined is-small zone-add-btn" data-modal="@modalId">
             <span class="icon"><i class="fas fa-plus" aria-hidden="true"></i></span>
-            <span>Add Widget</span>
+            <span>@Localizer["Add Widget"]</span>
         </button>
     </div>
 </div>
@@ -106,8 +106,8 @@
     <div class="modal-background"></div>
     <div class="modal-card">
         <header class="modal-card-head">
-            <h2 class="modal-card-title" id="@modalTitleId">Add Widget</h2>
-            <button class="delete" aria-label="Close dialog"></button>
+            <h2 class="modal-card-title" id="@modalTitleId">@Localizer["Add Widget"]</h2>
+            <button class="delete" aria-label="@Localizer["Close dialog"]"></button>
         </header>
         <section class="modal-card-body">
             @* Inline error notification — shown by JS on error *@
@@ -123,18 +123,18 @@
                 <input type="hidden" name="componentPropertiesJson" class="component-props-json" />
 
                 <div class="field">
-                    <label class="label" for="componentSelector-@modalId">Component</label>
+                    <label class="label" for="componentSelector-@modalId">@Localizer["Component"]</label>
                     <div class="control">
                         <div class="select is-fullwidth">
                             <select id="componentSelector-@modalId" name="componentName" class="component-selector" required aria-required="true">
-                                <option value="">-- Select a component --</option>
+                                <option value="">@Localizer["-- Select a component --"]</option>
                                 @foreach (var category in componentsByCategory.OrderBy(c => c.Key))
                                 {
-                                    <optgroup label="@category.Key">
+                                    <optgroup label="@Localizer.Name(category.Key)">
                                         @foreach (var component in category.Value.OrderBy(c => c.Order).ThenBy(c => c.DisplayName))
                                         {
-                                            <option value="@component.Name" data-description="@component.Description" data-supports-list="@(component.SupportsList ? "true" : "false")">
-                                                @component.DisplayName
+                                            <option value="@component.Name" data-description="@Localizer.Name(component.Description)" data-supports-list="@(component.SupportsList ? "true" : "false")">
+                                                @Localizer.Name(component.DisplayName)
                                             </option>
                                         }
                                     </optgroup>
@@ -142,23 +142,23 @@
                             </select>
                         </div>
                     </div>
-                    <p class="help component-description">Select a component to configure.</p>
+                    <p class="help component-description">@Localizer["Select a component to configure."]</p>
                 </div>
 
                 @* Single/List toggle — shown by JS only for widgets that support list mode. Single and
                    List have different configuration fields, so switching re-renders the form. *@
                 <div class="field cz-display-mode-field" style="display: none;">
-                    <label class="label" id="czDisplayModeLabel-@modalId">Display Mode</label>
+                    <label class="label" id="czDisplayModeLabel-@modalId">@Localizer["Display Mode"]</label>
                     <div class="buttons has-addons cz-display-mode-toggle" role="group" aria-labelledby="czDisplayModeLabel-@modalId">
-                        <button type="button" class="button is-small" data-display-mode="Single" aria-pressed="true">Single item</button>
-                        <button type="button" class="button is-small" data-display-mode="List" aria-pressed="false">List</button>
+                        <button type="button" class="button is-small" data-display-mode="Single" aria-pressed="true">@Localizer["Single item"]</button>
+                        <button type="button" class="button is-small" data-display-mode="List" aria-pressed="false">@Localizer["List"]</button>
                     </div>
-                    <p class="help cz-display-mode-help">Change it later in the widget settings (cog).</p>
+                    <p class="help cz-display-mode-help">@Localizer["Change it later in the widget settings (cog)."]</p>
                 </div>
 
                 <div class="dynamic-properties-container" style="display: none;" aria-live="polite">
                     <hr />
-                    <h3 class="subtitle is-5">Configuration</h3>
+                    <h3 class="subtitle is-5">@Localizer["Configuration"]</h3>
                     <div class="dynamic-properties">
                         <!-- Dynamic form fields inserted here -->
                     </div>
@@ -166,8 +166,8 @@
             </form>
         </section>
         <footer class="modal-card-foot">
-            <button type="button" class="button is-success save-widget-btn">Save</button>
-            <button type="button" class="button cancel-btn">Cancel</button>
+            <button type="button" class="button is-success save-widget-btn">@Localizer["Save"]</button>
+            <button type="button" class="button cancel-btn">@Localizer["Cancel"]</button>
         </footer>
     </div>
 </div>
@@ -178,8 +178,8 @@
     <div class="modal-background"></div>
     <div class="modal-card">
         <header class="modal-card-head">
-            <h2 class="modal-card-title" id="@settingsTitleId">Widget Settings</h2>
-            <button class="delete" aria-label="Close dialog"></button>
+            <h2 class="modal-card-title" id="@settingsTitleId">@Localizer["Widget Settings"]</h2>
+            <button class="delete" aria-label="@Localizer["Close dialog"]"></button>
         </header>
         <section class="modal-card-body">
             @* Inline error notification — shown by JS on error *@
@@ -192,8 +192,8 @@
             </form>
         </section>
         <footer class="modal-card-foot">
-            <button type="button" class="button is-success cz-settings-save">Save</button>
-            <button type="button" class="button cancel-btn">Cancel</button>
+            <button type="button" class="button is-success cz-settings-save">@Localizer["Save"]</button>
+            <button type="button" class="button cancel-btn">@Localizer["Cancel"]</button>
         </footer>
     </div>
 </div>

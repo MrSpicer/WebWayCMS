@@ -20,7 +20,7 @@
         <div class="columns">
             <div class="column is-one-third">
                 <h2 class="title is-5">@Localizer["Set your password."]</h2>
-                <p class="mb-3">@Localizer["You're setting the password for"] <strong>@Model.Email</strong>.</p>
+                <p class="mb-3">@Localizer["You're setting the password for <strong>{0}</strong>.", Model.Email ?? string.Empty]</p>
                 <hr />
                 <form method="post">
                     <div asp-validation-summary="ModelOnly" class="has-text-danger" role="alert"></div>

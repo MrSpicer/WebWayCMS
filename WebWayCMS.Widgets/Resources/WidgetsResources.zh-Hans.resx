@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Admin Pages" xml:space="preserve">
+    <value>管理页面</value>
+  </data>
+  <data name="All levels" xml:space="preserve">
+    <value>所有级别</value>
+  </data>
+  <data name="Article" xml:space="preserve">
+    <value>文章</value>
+  </data>
+  <data name="Article List" xml:space="preserve">
+    <value>文章列表</value>
+  </data>
+  <data name="Article not found." xml:space="preserve">
+    <value>未找到文章。</value>
+  </data>
+  <data name="Choose an existing image content item." xml:space="preserve">
+    <value>选择一个现有的图片内容项。</value>
+  </data>
+  <data name="Clear filter" xml:space="preserve">
+    <value>清除筛选</value>
+  </data>
+  <data name="Content Block" xml:space="preserve">
+    <value>内容块</value>
+  </data>
+  <data name="Critical" xml:space="preserve">
+    <value>严重</value>
+  </data>
+  <data name="CSS class" xml:space="preserve">
+    <value>CSS 类</value>
+  </data>
+  <data name="Debug" xml:space="preserve">
+    <value>调试</value>
+  </data>
+  <data name="Entries per page (1-200). Leave empty for 50." xml:space="preserve">
+    <value>每页条目数（1-200）。留空则为 50。</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="Exception" xml:space="preserve">
+    <value>异常</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>筛选</value>
+  </data>
+  <data name="From (UTC)" xml:space="preserve">
+    <value>起始 (UTC)</value>
+  </data>
+  <data name="Host" xml:space="preserve">
+    <value>主机</value>
+  </data>
+  <data name="Image" xml:space="preserve">
+    <value>图片</value>
+  </data>
+  <data name="Information" xml:space="preserve">
+    <value>信息</value>
+  </data>
+  <data name="Level" xml:space="preserve">
+    <value>级别</value>
+  </data>
+  <data name="Log entries" xml:space="preserve">
+    <value>日志条目</value>
+  </data>
+  <data name="Log entry not found." xml:space="preserve">
+    <value>未找到日志条目。</value>
+  </data>
+  <data name="Log pages" xml:space="preserve">
+    <value>日志分页</value>
+  </data>
+  <data name="Log Viewer (list)" xml:space="preserve">
+    <value>日志查看器（列表）</value>
+  </data>
+  <data name="Log Viewer (single entry)" xml:space="preserve">
+    <value>日志查看器（单条记录）</value>
+  </data>
+  <data name="Logs" xml:space="preserve">
+    <value>日志</value>
+  </data>
+  <data name="Max Items" xml:space="preserve">
+    <value>最大项目数</value>
+  </data>
+  <data name="Message" xml:space="preserve">
+    <value>消息</value>
+  </data>
+  <data name="Minimum level" xml:space="preserve">
+    <value>最低级别</value>
+  </data>
+  <data name="Newer" xml:space="preserve">
+    <value>较新</value>
+  </data>
+  <data name="Newest first" xml:space="preserve">
+    <value>最新优先</value>
+  </data>
+  <data name="No article list chosen." xml:space="preserve">
+    <value>未选择文章列表。</value>
+  </data>
+  <data name="No content." xml:space="preserve">
+    <value>无内容。</value>
+  </data>
+  <data name="No image selected." xml:space="preserve">
+    <value>未选择图片。</value>
+  </data>
+  <data name="No log entries match" xml:space="preserve">
+    <value>没有匹配的日志条目</value>
+  </data>
+  <data name="No pages." xml:space="preserve">
+    <value>无页面。</value>
+  </data>
+  <data name="Older" xml:space="preserve">
+    <value>较旧</value>
+  </data>
+  <data name="Oldest first" xml:space="preserve">
+    <value>最早优先</value>
+  </data>
+  <data name="Optional class applied to the rendered image." xml:space="preserve">
+    <value>应用于所呈现图片的可选类。</value>
+  </data>
+  <data name="Page Size" xml:space="preserve">
+    <value>每页数量</value>
+  </data>
+  <data name="Properties" xml:space="preserve">
+    <value>属性</value>
+  </data>
+  <data name="Request" xml:space="preserve">
+    <value>请求</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>搜索</value>
+  </data>
+  <data name="Search message, exception, source" xml:space="preserve">
+    <value>搜索消息、异常、来源</value>
+  </data>
+  <data name="Select the content block to display in this zone." xml:space="preserve">
+    <value>选择要在此区域中显示的内容块。</value>
+  </data>
+  <data name="Show caption" xml:space="preserve">
+    <value>显示说明文字</value>
+  </data>
+  <data name="Show Draft Pages" xml:space="preserve">
+    <value>显示草稿页面</value>
+  </data>
+  <data name="Show Hidden Pages" xml:space="preserve">
+    <value>显示隐藏页面</value>
+  </data>
+  <data name="Showing {0}–{1} of {2}" xml:space="preserve">
+    <value>显示第 {0}–{1} 项，共 {2} 项</value>
+  </data>
+  <data name="Shows the article named in the URL, or the configured article." xml:space="preserve">
+    <value>显示 URL 中指定的文章或已配置的文章。</value>
+  </data>
+  <data name="Shows the log entry named by the URL (entry/{{logId}})." xml:space="preserve">
+    <value>显示 URL 指定的日志条目（entry/{{logId}}）。</value>
+  </data>
+  <data name="Sort Order" xml:space="preserve">
+    <value>排序方式</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>来源</value>
+  </data>
+  <data name="Template" xml:space="preserve">
+    <value>模板</value>
+  </data>
+  <data name="The article list to display. Nothing renders until one is chosen." xml:space="preserve">
+    <value>要显示的文章列表。选择之前不会呈现任何内容。</value>
+  </data>
+  <data name="The article to show when the URL does not name one. Leave empty to show only articles opened from a list." xml:space="preserve">
+    <value>当 URL 未指定文章时显示的文章。留空则仅显示从列表中打开的文章。</value>
+  </data>
+  <data name="The most articles to show. Leave empty (or 0) to show them all." xml:space="preserve">
+    <value>最多显示的文章数。留空（或 0）则全部显示。</value>
+  </data>
+  <data name="Time (UTC)" xml:space="preserve">
+    <value>时间 (UTC)</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>标题</value>
+  </data>
+  <data name="To (UTC)" xml:space="preserve">
+    <value>截止 (UTC)</value>
+  </data>
+  <data name="Trace" xml:space="preserve">
+    <value>跟踪</value>
+  </data>
+  <data name="Trace id" xml:space="preserve">
+    <value>跟踪 ID</value>
+  </data>
+  <data name="Warning" xml:space="preserve">
+    <value>警告</value>
+  </data>
+  <data name="When enabled, displays pages whose route starts with /wadmin." xml:space="preserve">
+    <value>启用后，显示路由以 /wadmin 开头的页面。</value>
+  </data>
+  <data name="When enabled, includes pages marked as hidden." xml:space="preserve">
+    <value>启用后，包括标记为隐藏的页面。</value>
+  </data>
+  <data name="When enabled, includes unpublished (draft) pages in navigation." xml:space="preserve">
+    <value>启用后，在导航中包括未发布（草稿）页面。</value>
+  </data>
+  <data name="{0} and above" xml:space="preserve">
+    <value>{0} 及以上</value>
+  </data>
+  <data name="{0} entries per page, newest first. Opens each entry at entry/{{logId}} under this page." xml:space="preserve">
+    <value>每页 {0} 条，最新的在前。每条记录在此页面下的 entry/{{logId}} 打开。</value>
+  </data>
+</root>

@@ -1,14 +1,14 @@
 @page
 @model ExternalLoginsModel
 @{
-    ViewData["Title"] = "Manage your external logins";
+    ViewData["Title"] = Localizer.GetString("Manage your external logins").Value;
     ViewData["ActivePage"] = ManageNavPages.ExternalLogins;
 }
 
 <partial name="_StatusMessage" for="StatusMessage" />
 @if (Model.CurrentLogins?.Count > 0)
 {
-    <h3 class="title is-5">Registered Logins</h3>
+    <h3 class="title is-5">@Localizer["Registered Logins"]</h3>
     <table class="table is-fullwidth">
         <tbody>
             @foreach (var login in Model.CurrentLogins)
@@ -22,7 +22,7 @@
                                 <div class="control">
                                     <input asp-for="@login.LoginProvider" name="LoginProvider" type="hidden" />
                                     <input asp-for="@login.ProviderKey" name="ProviderKey" type="hidden" />
-                                    <button type="submit" class="button is-small is-primary" title="Remove this @login.ProviderDisplayName login from your account">Remove</button>
+                                    <button type="submit" class="button is-small is-primary" title="Remove this @login.ProviderDisplayName login from your account">@Localizer["Remove"]</button>
                                 </div>
                             </form>
                         }
@@ -38,7 +38,7 @@
 }
 @if (Model.OtherLogins?.Count > 0)
 {
-    <h4 class="title is-6">Add another service to log in.</h4>
+    <h4 class="title is-6">@Localizer["Add another service to log in."]</h4>
     <hr />
     <form id="link-login-form" asp-page-handler="LinkLogin" method="post">
         <div id="socialLoginList">

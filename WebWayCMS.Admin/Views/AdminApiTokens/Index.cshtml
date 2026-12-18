@@ -3,13 +3,13 @@
 
 @{
     Layout = "~/Views/Shared/_LayoutAdmin.cshtml";
-    ViewData["Title"] = "API Tokens";
+    ViewData["Title"] = Localizer.GetString("API Tokens").Value;
     var now = DateTime.UtcNow;
-    var header = new AdminPageHeaderModel("API Tokens")
+    var header = new AdminPageHeaderModel(Localizer.GetString("API Tokens").Value)
     {
         Actions = @<a href="/Identity/Account/Manage/ApiTokens" class="button is-primary is-small">
                        <span class="icon"><i class="fas fa-key" aria-hidden="true"></i></span>
-                       <span>My tokens</span>
+                       <span>@Localizer["My tokens"]</span>
                    </a>,
     };
 }
@@ -18,29 +18,28 @@
 
 <div class="container is-fluid admin-page-body">
     <p class="mb-3 has-text-grey">
-        Personal access tokens for the MCP endpoint. A token acts as its user with that user's current roles.
-        Users create their own under their account's API tokens page.
+        @Localizer["Personal access tokens for the MCP endpoint. A token acts as its user with that user's current roles. Users create their own under their account's API tokens page."]
     </p>
 
     @if (Model.Count == 0)
     {
-        <partial name="_EmptyState" model='new EmptyStateModel("fa-key", "No API tokens yet")' />
+        <partial name="_EmptyState" model='new EmptyStateModel("fa-key", Localizer.GetString("No API tokens yet").Value)' />
     }
     else
     {
         <div class="table-container admin-list-container">
             <table class="table is-fullwidth is-hoverable admin-list-table">
-                <caption class="is-sr-only">Every user's API tokens</caption>
+                <caption class="is-sr-only">@Localizer["Every user's API tokens"]</caption>
                 <thead>
                     <tr>
-                        <th scope="col">User</th>
-                        <th scope="col">Name</th>
-                        <th scope="col" class="is-hidden-mobile">Token</th>
-                        <th scope="col" class="is-hidden-mobile">Created</th>
-                        <th scope="col">Expires</th>
-                        <th scope="col">Last used</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
+                        <th scope="col">@Localizer["User"]</th>
+                        <th scope="col">@Localizer["Name"]</th>
+                        <th scope="col" class="is-hidden-mobile">@Localizer["Token"]</th>
+                        <th scope="col" class="is-hidden-mobile">@Localizer["Created"]</th>
+                        <th scope="col">@Localizer["Expires"]</th>
+                        <th scope="col">@Localizer["Last used"]</th>
+                        <th scope="col">@Localizer["Status"]</th>
+                        <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -54,20 +53,20 @@
                             <td class="admin-list-main">@token.Name</td>
                             <td class="is-hidden-mobile"><code>@token.Prefix…</code></td>
                             <td class="is-hidden-mobile">@token.CreatedUtc.ToString("yyyy-MM-dd HH:mm")</td>
-                            <td>@(token.ExpiresUtc?.ToString("yyyy-MM-dd HH:mm") ?? "Never")</td>
-                            <td>@(token.LastUsedUtc?.ToString("yyyy-MM-dd HH:mm") ?? "Never")</td>
+                            <td>@(token.ExpiresUtc?.ToString("yyyy-MM-dd HH:mm") ?? Localizer.GetString("Never").Value)</td>
+                            <td>@(token.LastUsedUtc?.ToString("yyyy-MM-dd HH:mm") ?? Localizer.GetString("Never").Value)</td>
                             <td>
                                 @if (revoked)
                                 {
-                                    <span class="tag">Revoked</span>
+                                    <span class="tag">@Localizer["Revoked"]</span>
                                 }
                                 else if (expired)
                                 {
-                                    <span class="tag is-warning is-light">Expired</span>
+                                    <span class="tag is-warning is-light">@Localizer["Expired"]</span>
                                 }
                                 else
                                 {
-                                    <span class="tag is-success is-light">Active</span>
+                                    <span class="tag is-success is-light">@Localizer["Active"]</span>
                                 }
                             </td>
                             <td class="admin-actions-col">
@@ -75,7 +74,7 @@
                                 {
                                     <form method="post" asp-action="Revoke" asp-route-id="@token.Id">
                                         <button type="submit" class="button is-danger is-light is-small"
-                                                aria-label="Revoke @token.Name for @(item.UserEmail ?? token.UserId)">Revoke</button>
+                                                aria-label="@Localizer.GetString("Revoke {0} for {1}", token.Name, item.UserEmail ?? token.UserId)">@Localizer["Revoke"]</button>
                                     </form>
                                 }
                             </td>

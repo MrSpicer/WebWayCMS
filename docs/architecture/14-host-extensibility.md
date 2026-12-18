@@ -241,6 +241,26 @@ has no tolerance for malformed shapes: a throw there silently drops the *entire*
 not just the offending field. A component that renders multiple inputs sharing one name (e.g. a radio
 group) is therefore safe only on **model-bound** forms (a content type's own upsert form).
 
+### Translating a Host's Own Types
+
+A host type is translatable content with no extra code: every variant feature (fallback reads, the variant switcher,
+per-culture routes, MCP and seed `culture`) applies. Mark fields every language shares with `[Invariant]`.
+
+For the **admin text** of its types (names, `[FormProperty]` texts, axis labels, messages) the host adds a resource the
+admin finds by itself:
+
+```csharp
+[assembly: CmsStrings("MySite.Resources.HostResources")]   // the root namespace + folder + file name
+namespace MySite;
+public sealed class HostResources;
+```
+
+with `Resources/HostResources.resx` (empty) and `Resources/HostResources.{fr,es,zh-Hans}.resx`, keyed by the English
+text (`"FAQ Topic"`, `"New FAQ Topic"`, `"FAQ Topics"`, a label, a help text). The name in the attribute is the
+manifest name, which uses the project's root namespace as MSBuild writes it (a project named `My-Site` keeps the hyphen).
+The host's views use the same `Localizer` with their own per-view resources. See
+[09-cms-presentation](09-cms-presentation.md#7-localization); the TestHost's `HostResources` is a worked example.
+
 ## 7. Known Limits (Out of Scope)
 
 - No rollback/uninstall semantics for host migrations, and non-Npgsql providers are unsupported

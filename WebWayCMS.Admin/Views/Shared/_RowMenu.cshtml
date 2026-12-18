@@ -17,8 +17,8 @@
         var cultures = Context.RequestServices.GetService<ISiteContext>()?.Cultures ?? [];
         var language = AdminCultureSelection.DisplayName(AdminCultureSelection.CultureTagForVariant(variant, cultures));
         deleteMessage = variant.Segment.Length > 0
-            ? $"Delete the selected segment version of \"{deleteName}\"? Its other versions are kept."
-            : $"Delete the {language} version of \"{deleteName}\"? Its other languages and versions are kept.";
+            ? Localizer.GetString("Delete the selected segment version of \"{0}\"? Its other versions are kept.", deleteName).Value
+            : Localizer.GetString("Delete the {0} version of \"{1}\"? Its other languages and versions are kept.", language, deleteName).Value;
     }
 }
 
@@ -26,7 +26,7 @@
     <div class="dropdown-trigger">
         <button type="button" class="button is-small admin-row-menu-trigger" data-row-menu-trigger
                 aria-haspopup="true" aria-expanded="false" aria-controls="@menuId"
-                aria-label="More actions for @Model.Title">
+                aria-label="@Localizer.GetString("More actions for {0}", Model.Title)">
             <span class="icon"><i class="fas fa-ellipsis-v" aria-hidden="true"></i></span>
         </button>
     </div>
@@ -37,7 +37,7 @@
             {
                 <a href="@Url.Action("VersionHistory", "AdminContent", new { contentType = Model.ContentType, nodeId = Model.Id, segment })" class="dropdown-item" role="menuitem">
                     <span class="icon"><i class="fas fa-history" aria-hidden="true"></i></span>
-                    <span>Version history</span>
+                    <span>@Localizer["Version history"]</span>
                 </a>
             }
             @Model.ItemsAfter?.Invoke(null)
@@ -50,11 +50,12 @@
                     data-delete-trigger
                     data-delete-name="@deleteName"
                     data-delete-descendants="@Model.DeleteDescendants"
-                    data-delete-descendant-label="@Model.DeleteDescendantLabel"
+                    data-delete-descendant-label="@(Model.DeleteDescendantLabel is { } label ? Localizer.Name(label) : null)"
+                    data-delete-descendant-label-plural="@(Model.DeleteDescendantLabel is { } singular ? Localizer.Name(Model.DeleteDescendantPluralLabel ?? singular + "s") : null)"
                     data-delete-message="@deleteMessage"
                     data-delete-url="@deleteUrl">
                 <span class="icon"><i class="fas fa-trash" aria-hidden="true"></i></span>
-                <span>Delete</span>
+                <span>@Localizer["Delete"]</span>
             </button>
         </div>
     </div>

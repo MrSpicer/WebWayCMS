@@ -21,4 +21,25 @@ public class VariantRowLabelsTests
     public void FallbackSuffix_AnotherCulturesDraft_SaysShowingIt()
         => Assert.That(VariantRowLabels.FallbackSuffix(new ContentVariant("fr", ""), new ContentVariant("fr-ca", "")),
             Is.EqualTo(" — Showing fr"));
+
+    [Test]
+    public void FallbackSuffix_FrenchAdmin_IsTranslated()
+    {
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("fr");
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(VariantRowLabels.FallbackSuffix(ContentVariant.Default, new ContentVariant("fr", "")),
+                    Is.EqualTo(" — Non traduit"));
+                Assert.That(VariantRowLabels.FallbackSuffix(new ContentVariant("es", ""), new ContentVariant("es", "vip")),
+                    Is.EqualTo(" — Affiche es"));
+            });
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
+    }
 }

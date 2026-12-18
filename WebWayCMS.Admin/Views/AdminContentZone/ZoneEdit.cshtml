@@ -2,10 +2,10 @@
 @model ContentZoneViewModel
 
 @{
-    ViewData["Title"] = $"Edit Zone: {Model.Name}";
+    ViewData["Title"] = Localizer.GetString("Edit Zone: {0}", Model.Name).Value;
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
-        Crumbs = [new AdminCrumb("Content Zones", Url.Action("Index", "AdminContent", new { contentType = "contentzones" })!)],
+        Crumbs = [new AdminCrumb(Localizer.GetString("Content Zones").Value, Url.Action("Index", "AdminContent", new { contentType = "contentzones" })!)],
     };
 }
 

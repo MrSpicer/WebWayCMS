@@ -5,7 +5,7 @@
 
 @{
     var when = Model.Entry.CreatedUtc.ToString("yyyy-MM-dd HH:mm");
-    ViewData["Title"] = $"Preview {when} UTC: {Model.PageTitle}";
+    ViewData["Title"] = Localizer.GetString("Preview {0} UTC: {1}", when, Model.PageTitle).Value;
     var crumb = (Model.PageNodeId, Model.PageTitle, "Preview " + when, (Guid?)Model.Entry.Id, Model.IsLayout);
 }
 
@@ -16,15 +16,13 @@
 <div class="container is-fluid admin-page-body">
 
     <div class="notification is-info is-light" role="status">
-        This is the page as it was at @when UTC (@Model.Entry.Note): the page and its widgets are shown exactly as
-        they were then. Everything else on it — articles, content blocks, images, navigation and other pages — is shown as it
-        is published now.
+        @Localizer["This is the page as it was at {0} UTC ({1}): the page and its widgets are shown exactly as they were then. Everything else on it — articles, content blocks, images, navigation and other pages — is shown as it is published now.", when, Localizer.GetString(Model.Entry.Note ?? string.Empty).Value]
     </div>
 
     <div class="buttons">
-        <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button is-primary">Compare &amp; revert</a>
-        <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">Entry details</a>
-        <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@segment" class="button">Back to history</a>
+        <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button is-primary">@Localizer["Compare &amp; revert"]</a>
+        <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">@Localizer["Entry details"]</a>
+        <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@segment" class="button">@Localizer["Back to history"]</a>
     </div>
 
     @* /_preview/{page}/history/{entry} renders the entry (Admin only) in the entry's own culture and segment, whatever

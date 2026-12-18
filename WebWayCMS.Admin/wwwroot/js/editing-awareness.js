@@ -20,11 +20,25 @@
     const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
 
+    const T = window.WebWayText;
     const SCREEN_LABELS = {
-        Form: 'the edit form',
-        PageZones: 'the page zone editor',
-        LayoutZones: 'the layout zone editor',
-        Zone: 'a zone editor'
+        Form: T('the edit form'),
+        PageZones: T('the page zone editor'),
+        LayoutZones: T('the layout zone editor'),
+        Zone: T('a zone editor')
+    };
+
+    // The change sentences, whole clauses so each language can word them: [own change, someone else's], for a
+    // change to the screen's item ("this") and to something else on its page.
+    const CLAUSES = {
+        Created: { item: [T('You{0} saved this'), T('{0} saved this')], page: [T('You{0} added something on this page'), T('{0} added something on this page')] },
+        Deleted: { item: [T('You{0} deleted this'), T('{0} deleted this')], page: [T('You{0} deleted something on this page'), T('{0} deleted something on this page')] },
+        Restored: { item: [T('You{0} restored an earlier version of this'), T('{0} restored an earlier version of this')], page: [T('You{0} restored an earlier version of something on this page'), T('{0} restored an earlier version of something on this page')] },
+        Published: { item: [T('You{0} published this'), T('{0} published this')], page: [T('You{0} published something on this page'), T('{0} published something on this page')] },
+        Unpublished: { item: [T('You{0} took this offline'), T('{0} took this offline')], page: [T('You{0} took something on this page offline'), T('{0} took something on this page offline')] },
+        VersionDeleted: { item: [T('You{0} deleted an old version of this'), T('{0} deleted an old version of this')], page: [T('You{0} deleted an old version of something on this page'), T('{0} deleted an old version of something on this page')] },
+        PublishReverted: { item: [T('You{0} changed this'), T('{0} changed this')], page: [T('You{0} changed something on this page'), T('{0} changed something on this page')] },
+        Saved: { item: [T('You{0} saved this'), T('{0} saved this')], page: [T('You{0} saved something on this page'), T('{0} saved something on this page')] }
     };
 
     let warned = false;
@@ -44,18 +58,18 @@
 
     function ago(utc) {
         const seconds = Math.max(0, Math.round((Date.now() + clockSkewMs - parseUtc(utc)) / 1000));
-        if (seconds < 45) return 'just now';
+        if (seconds < 45) return T('just now');
         const minutes = Math.round(seconds / 60);
-        if (minutes < 60) return minutes === 1 ? '1 minute ago' : minutes + ' minutes ago';
+        if (minutes < 60) return minutes === 1 ? T('1 minute ago') : T('{0} minutes ago', minutes);
         const hours = Math.round(minutes / 60);
-        if (hours < 24) return hours === 1 ? '1 hour ago' : hours + ' hours ago';
+        if (hours < 24) return hours === 1 ? T('1 hour ago') : T('{0} hours ago', hours);
         const days = Math.round(hours / 24);
-        return days === 1 ? '1 day ago' : days + ' days ago';
+        return days === 1 ? T('1 day ago') : T('{0} days ago', days);
     }
 
     function joinNames(names) {
         if (names.length <= 1) return names.join('');
-        return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+        return T('{0} and {1}', names.slice(0, -1).join(', '), names[names.length - 1]);
     }
 
     // Runs fn now and then on the heartbeat (slower while hidden, again at once when the tab shows).
@@ -110,30 +124,17 @@
             }
         }, true);
 
-        function subject(change) {
-            return (!isZoneScreen || change.isScreenItem) ? 'this' : 'something on this page';
-        }
-
         function variantLabel(v) { return v ? ' \u00b7 ' + v : ''; }
 
         function describeChange(change) {
-            const who = (change.isSelf ? 'You' : change.name) + variantLabel(change.variant);
-            const where = change.isSelf
-                ? (change.via === 'Mcp' ? ' via MCP' : ' in another tab')
-                : (change.via === 'Mcp' ? ' via MCP' : '');
-            const what = subject(change);
-            let verb;
-            switch (change.kind) {
-                case 'Created': verb = what === 'this' ? 'saved ' + what : 'added ' + what; break;
-                case 'Deleted': verb = 'deleted ' + what; break;
-                case 'Restored': verb = 'restored an earlier version of ' + what; break;
-                case 'Published': verb = 'published ' + what; break;
-                case 'Unpublished': verb = 'took ' + what + ' offline'; break;
-                case 'VersionDeleted': verb = 'deleted an old version of ' + what; break;
-                case 'PublishReverted': verb = 'changed ' + what; break;
-                default: verb = 'saved ' + what;
-            }
-            return who + ' ' + verb + where + ' ' + ago(change.occurredUtc) + '.';
+            const clauses = CLAUSES[change.kind] || CLAUSES.Saved;
+            const forms = (!isZoneScreen || change.isScreenItem) ? clauses.item : clauses.page;
+            // The clauses are already translated (T leaves an unfilled {0} in place); fill in who.
+            const clause = change.isSelf
+                ? forms[0].replace('{0}', variantLabel(change.variant))
+                : forms[1].replace('{0}', change.name + variantLabel(change.variant));
+            const where = change.via === 'Mcp' ? T(' via MCP') : (change.isSelf ? T(' in another tab') : '');
+            return T('{0}{1} {2}.', clause, where, ago(change.occurredUtc));
         }
 
         function describeEditors() {
@@ -146,16 +147,19 @@
                 const parts = [];
                 const sameNames = unique(sameScreen.map(function (e) { return e.name + variantLabel(e.variant); }));
                 if (sameNames.length > 0) {
-                    parts.push(joinNames(sameNames) + (sameNames.length === 1 ? ' is' : ' are') + ' also editing this');
+                    parts.push(sameNames.length === 1
+                        ? T('{0} is also editing this', sameNames[0])
+                        : T('{0} are also editing this', joinNames(sameNames)));
                 }
                 otherScreens.forEach(function (e) {
-                    parts.push(e.name + variantLabel(e.variant) + ' has ' + (SCREEN_LABELS[e.screen] || 'an editor') + ' open'
-                        + (isZoneScreen ? ' on this page' : ''));
+                    const who = e.name + variantLabel(e.variant);
+                    const what = SCREEN_LABELS[e.screen] || T('an editor');
+                    parts.push(isZoneScreen ? T('{0} has {1} open on this page', who, what) : T('{0} has {1} open', who, what));
                 });
                 lines.push(parts.join('; ') + '.');
             }
             if (self.length > 0) {
-                lines.push('You also have this open in another tab.');
+                lines.push(T('You also have this open in another tab.'));
             }
             return lines;
         }
@@ -182,7 +186,7 @@
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'button is-small is-warning admin-editing-reload';
-                button.textContent = 'Reload';
+                button.textContent = T('Reload');
                 // A GET of the screen's URL, never location.reload(): after a refused save the page is a POST
                 // result, and a reload would resubmit the stale form.
                 button.addEventListener('click', function () { window.location.assign(window.location.href); });
@@ -195,7 +199,7 @@
             const boxes = [];
             if (lastStale) {
                 boxes.push(notification('is-warning', 'fas fa-exclamation-triangle',
-                    describeChange(lastStale) + ' Reload before saving, or your save will be refused.', true));
+                    describeChange(lastStale) + ' ' + T('Reload before saving, or your save will be refused.'), true));
             }
             if (lastInfo && (!lastStale || lastInfo.id > lastStale.id)) {
                 boxes.push(notification('is-info', 'fas fa-info-circle', describeChange(lastInfo), false));
@@ -272,13 +276,13 @@
 
         function describe(entries) {
             return entries.map(function (e) {
-                return (e.isSelf ? 'You (another tab)' : e.name) + ' — ' + (SCREEN_LABELS[e.screen] || 'an editor');
+                return (e.isSelf ? T('You (another tab)') : e.name) + ' — ' + (SCREEN_LABELS[e.screen] || T('an editor'));
             }).join('\n');
         }
 
         function label(entries) {
-            const names = unique(entries.map(function (e) { return e.isSelf ? 'You' : e.name; }));
-            return names.length === 1 ? names[0] + ' editing' : names.length + ' editing';
+            const names = unique(entries.map(function (e) { return e.isSelf ? T('You') : e.name; }));
+            return T('{0} editing', names.length === 1 ? names[0] : names.length);
         }
 
         function render(active) {

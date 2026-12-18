@@ -9,6 +9,11 @@
       "publish": true,
       "fields": {
         "title": "Registros"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Registros"
+        }
       }
     }
   ]

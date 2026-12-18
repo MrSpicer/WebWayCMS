@@ -11,7 +11,7 @@ namespace WebWayCMS.Models.Editing;
 /// <remarks>
 /// A screen's <b>group</b> is its item plus its root: presence on any of them shows, so a page's form, its zone
 /// editor and the single-zone editors of its zones see each other. A form follows the changes of its own item; a zone
-/// editor follows every change in its root's tree. Edits, restores and deletes make a screen stale (reload before
+/// editor follows every change in its root's tree, both in the screen's own variant only. Edits, restores and deletes make a screen stale (reload before
 /// saving); publish, unpublish and version deletes are informational.
 /// </remarks>
 public sealed class EditingAwarenessModel : IEditingAwarenessModel
@@ -101,7 +101,11 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
         var rows = (await _activity.ListSinceAsync(
             request.NodeId, followedRoot, request.Cursor, MaxChangesPerBeat, ct)).ToList();
         var cursor = rows.Count == 0 ? request.Cursor : Math.Max(request.Cursor, rows.Max(r => r.Id));
-        var changes = rows.Where(r => r.EditorSessionId != request.SessionId).ToList();
+        // A screen edits one variant: only that variant's changes (and a delete of the whole item) concern it.
+        var changes = rows
+            .Where(r => r.EditorSessionId != request.SessionId)
+            .Where(r => IsWholeItemDelete(r.Action) || SameVariant(r.Culture, r.Segment, request.Culture, request.Segment))
+            .ToList();
 
         var names = await NamesAsync(others.Select(p => p.UserId).Concat(changes.Select(c => c.UserId)), ct);
         var editors = Entries(others, userId, names);
@@ -115,7 +119,7 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
                 c.NodeId,
                 c.NodeId == request.NodeId,
                 c.OccurredUtc,
-                IsStaleKind(c.Kind) && (IsWholeItemDelete(c.Action) || SameVariant(c.Culture, c.Segment, request.Culture, request.Segment)),
+                IsStaleKind(c.Kind),
                 VariantLabel(c.Culture, c.Segment)))
             .ToList();
 

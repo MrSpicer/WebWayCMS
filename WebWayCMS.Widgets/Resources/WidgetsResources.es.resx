@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Admin Pages" xml:space="preserve">
+    <value>Páginas de administración</value>
+  </data>
+  <data name="All levels" xml:space="preserve">
+    <value>Todos los niveles</value>
+  </data>
+  <data name="Article" xml:space="preserve">
+    <value>Artículo</value>
+  </data>
+  <data name="Article List" xml:space="preserve">
+    <value>Lista de artículos</value>
+  </data>
+  <data name="Article not found." xml:space="preserve">
+    <value>Artículo no encontrado.</value>
+  </data>
+  <data name="Choose an existing image content item." xml:space="preserve">
+    <value>Elija una imagen existente.</value>
+  </data>
+  <data name="Clear filter" xml:space="preserve">
+    <value>Quitar filtro</value>
+  </data>
+  <data name="Content Block" xml:space="preserve">
+    <value>Bloque de contenido</value>
+  </data>
+  <data name="Critical" xml:space="preserve">
+    <value>Crítico</value>
+  </data>
+  <data name="CSS class" xml:space="preserve">
+    <value>Clase CSS</value>
+  </data>
+  <data name="Debug" xml:space="preserve">
+    <value>Depuración</value>
+  </data>
+  <data name="Entries per page (1-200). Leave empty for 50." xml:space="preserve">
+    <value>Entradas por página (1-200). Déjelo vacío para 50.</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Exception" xml:space="preserve">
+    <value>Excepción</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>Filtrar</value>
+  </data>
+  <data name="From (UTC)" xml:space="preserve">
+    <value>Desde (UTC)</value>
+  </data>
+  <data name="Host" xml:space="preserve">
+    <value>Host</value>
+  </data>
+  <data name="Image" xml:space="preserve">
+    <value>Imagen</value>
+  </data>
+  <data name="Information" xml:space="preserve">
+    <value>Información</value>
+  </data>
+  <data name="Level" xml:space="preserve">
+    <value>Nivel</value>
+  </data>
+  <data name="Log entries" xml:space="preserve">
+    <value>Entradas de registro</value>
+  </data>
+  <data name="Log entry not found." xml:space="preserve">
+    <value>Entrada de registro no encontrada.</value>
+  </data>
+  <data name="Log pages" xml:space="preserve">
+    <value>Páginas del registro</value>
+  </data>
+  <data name="Log Viewer (list)" xml:space="preserve">
+    <value>Visor de registros (lista)</value>
+  </data>
+  <data name="Log Viewer (single entry)" xml:space="preserve">
+    <value>Visor de registros (una entrada)</value>
+  </data>
+  <data name="Logs" xml:space="preserve">
+    <value>Registros</value>
+  </data>
+  <data name="Max Items" xml:space="preserve">
+    <value>Máximo de elementos</value>
+  </data>
+  <data name="Message" xml:space="preserve">
+    <value>Mensaje</value>
+  </data>
+  <data name="Minimum level" xml:space="preserve">
+    <value>Nivel mínimo</value>
+  </data>
+  <data name="Newer" xml:space="preserve">
+    <value>Más recientes</value>
+  </data>
+  <data name="Newest first" xml:space="preserve">
+    <value>Más recientes primero</value>
+  </data>
+  <data name="No article list chosen." xml:space="preserve">
+    <value>No se ha elegido ninguna lista de artículos.</value>
+  </data>
+  <data name="No content." xml:space="preserve">
+    <value>Sin contenido.</value>
+  </data>
+  <data name="No image selected." xml:space="preserve">
+    <value>No hay ninguna imagen seleccionada.</value>
+  </data>
+  <data name="No log entries match" xml:space="preserve">
+    <value>Ninguna entrada de registro coincide</value>
+  </data>
+  <data name="No pages." xml:space="preserve">
+    <value>No hay páginas.</value>
+  </data>
+  <data name="Older" xml:space="preserve">
+    <value>Más antiguas</value>
+  </data>
+  <data name="Oldest first" xml:space="preserve">
+    <value>Más antiguos primero</value>
+  </data>
+  <data name="Optional class applied to the rendered image." xml:space="preserve">
+    <value>Clase opcional que se aplica a la imagen mostrada.</value>
+  </data>
+  <data name="Page Size" xml:space="preserve">
+    <value>Tamaño de página</value>
+  </data>
+  <data name="Properties" xml:space="preserve">
+    <value>Propiedades</value>
+  </data>
+  <data name="Request" xml:space="preserve">
+    <value>Solicitud</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Buscar</value>
+  </data>
+  <data name="Search message, exception, source" xml:space="preserve">
+    <value>Buscar en mensaje, excepción, origen</value>
+  </data>
+  <data name="Select the content block to display in this zone." xml:space="preserve">
+    <value>Seleccione el bloque de contenido que se muestra en esta zona.</value>
+  </data>
+  <data name="Show caption" xml:space="preserve">
+    <value>Mostrar pie de foto</value>
+  </data>
+  <data name="Show Draft Pages" xml:space="preserve">
+    <value>Mostrar páginas en borrador</value>
+  </data>
+  <data name="Show Hidden Pages" xml:space="preserve">
+    <value>Mostrar páginas ocultas</value>
+  </data>
+  <data name="Showing {0}–{1} of {2}" xml:space="preserve">
+    <value>Mostrando {0}–{1} de {2}</value>
+  </data>
+  <data name="Shows the article named in the URL, or the configured article." xml:space="preserve">
+    <value>Muestra el artículo indicado en la URL o el artículo configurado.</value>
+  </data>
+  <data name="Shows the log entry named by the URL (entry/{{logId}})." xml:space="preserve">
+    <value>Muestra la entrada de registro indicada por la URL (entry/{{logId}}).</value>
+  </data>
+  <data name="Sort Order" xml:space="preserve">
+    <value>Orden</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>Origen</value>
+  </data>
+  <data name="Template" xml:space="preserve">
+    <value>Plantilla</value>
+  </data>
+  <data name="The article list to display. Nothing renders until one is chosen." xml:space="preserve">
+    <value>La lista de artículos que se muestra. No se muestra nada hasta elegir una.</value>
+  </data>
+  <data name="The article to show when the URL does not name one. Leave empty to show only articles opened from a list." xml:space="preserve">
+    <value>El artículo que se muestra cuando la URL no indica ninguno. Déjelo vacío para mostrar solo los artículos abiertos desde una lista.</value>
+  </data>
+  <data name="The most articles to show. Leave empty (or 0) to show them all." xml:space="preserve">
+    <value>El máximo de artículos que se muestran. Déjelo vacío (o 0) para mostrarlos todos.</value>
+  </data>
+  <data name="Time (UTC)" xml:space="preserve">
+    <value>Hora (UTC)</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Título</value>
+  </data>
+  <data name="To (UTC)" xml:space="preserve">
+    <value>Hasta (UTC)</value>
+  </data>
+  <data name="Trace" xml:space="preserve">
+    <value>Seguimiento</value>
+  </data>
+  <data name="Trace id" xml:space="preserve">
+    <value>Id. de seguimiento</value>
+  </data>
+  <data name="Warning" xml:space="preserve">
+    <value>Advertencia</value>
+  </data>
+  <data name="When enabled, displays pages whose route starts with /wadmin." xml:space="preserve">
+    <value>Si está activado, muestra las páginas cuya ruta empieza por /wadmin.</value>
+  </data>
+  <data name="When enabled, includes pages marked as hidden." xml:space="preserve">
+    <value>Si está activado, incluye las páginas marcadas como ocultas.</value>
+  </data>
+  <data name="When enabled, includes unpublished (draft) pages in navigation." xml:space="preserve">
+    <value>Si está activado, incluye las páginas no publicadas (borradores) en la navegación.</value>
+  </data>
+  <data name="{0} and above" xml:space="preserve">
+    <value>{0} y superiores</value>
+  </data>
+  <data name="{0} entries per page, newest first. Opens each entry at entry/{{logId}} under this page." xml:space="preserve">
+    <value>{0} entradas por página, las más recientes primero. Abre cada entrada en entry/{{logId}} bajo esta página.</value>
+  </data>
+</root>

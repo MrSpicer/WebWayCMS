@@ -90,6 +90,8 @@ internal static class CmsAdminRegistration
         services.TryAddEnumerable(ServiceDescriptor.Scoped<WebWayCMS.Services.Variants.IAdminVariantAxis, Admin.Variants.CultureAdminVariantAxis>());
         services.AddScoped<Admin.Variants.ContentVariantScopeFilter>();
         services.Configure<MvcOptions>(o => o.Filters.Add<Admin.Variants.ContentVariantScopeFilter>());
+        // Validation errors and JSON { error } replies in the admin's language.
+        services.Configure<MvcOptions>(o => o.Filters.Add<Admin.Localization.MessageLocalizationFilter>());
         // One batched read for the list rows' "translations" tags.
         services.AddScoped<WebWayCMS.Data.Services.Variants.IContentVariantLookup, WebWayCMS.Data.Services.Variants.ContentVariantLookup>();
 

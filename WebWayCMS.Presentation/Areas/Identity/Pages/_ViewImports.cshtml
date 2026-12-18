@@ -3,4 +3,5 @@
 @using WebWayCMS.Presentation.Areas.Identity
 @using WebWayCMS.Presentation.Areas.Identity.Pages
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
-@inject IViewLocalizer Localizer
+@using WebWayCMS.Forms.Localization
+@inject CmsViewLocalizer<WebWayCMS.Presentation.PresentationResources> Localizer

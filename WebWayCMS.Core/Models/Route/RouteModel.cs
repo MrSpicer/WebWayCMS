@@ -102,6 +102,11 @@ public sealed class RouteModel : AdminCrudModel<RouteDTO>
     }
 
     /// <summary>A route is titled by its pattern; a derived route has none.</summary>
+    /// <remarks>The placeholder is in the admin's language (the picker reads it as JSON, past the views' localizer).</remarks>
     protected override string PickerTitle(RouteDTO item)
-        => string.IsNullOrWhiteSpace(item.Pattern) ? "(derived)" : item.Pattern;
+        => string.IsNullOrWhiteSpace(item.Pattern)
+            ? WebWayCMS.Forms.Localization.CmsTextLocalizer.Shared.FindName(DerivedTitle) ?? DerivedTitle
+            : item.Pattern;
+
+    private const string DerivedTitle = "(derived)";
 }

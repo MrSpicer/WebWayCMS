@@ -4,45 +4,45 @@
 @model ContentZoneIndexViewModel
 
 @{
-    ViewData["Title"] = "Content Zones";
+    ViewData["Title"] = Localizer.GetString("Content Zones").Value;
 }
 
 @* No "New Zone": a zone is created by the page, page layout or widget that renders it. *@
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel("Content Zones")' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Content Zones").Value)' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (Model.FilterPageId.HasValue || Model.FilterParentZoneId.HasValue)
         {
             var label = Model.FilterPageId.HasValue
-                ? $"page: {Model.FilterPageRoute ?? Model.FilterPageId.ToString()}"
-                : $"zone: {Model.FilterParentZoneName ?? Model.FilterParentZoneId.ToString()}";
+                ? Localizer["Filtered by page: {0}", Model.FilterPageRoute ?? Model.FilterPageId.ToString()!]
+                : Localizer["Filtered by zone: {0}", Model.FilterParentZoneName ?? Model.FilterParentZoneId.ToString()!];
             <div class="message is-info">
                 <div class="message-body">
-                    Filtered by @label
-                    <a href="@Url.Action("Index", "AdminContent", new { contentType = "contentzones" })" class="ml-3 button is-small">Clear filter</a>
+                    @label
+                    <a href="@Url.Action("Index", "AdminContent", new { contentType = "contentzones" })" class="ml-3 button is-small">@Localizer["Clear filter"]</a>
                 </div>
             </div>
         }
 
         @if (Model.Paging.Total == 0)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-th-large", "No content zones yet") { Subtitle = "Zones appear when a page, page layout or widget first renders them." }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-th-large", Localizer.GetString("No content zones yet").Value) { Subtitle = Localizer.GetString("Zones appear when a page, page layout or widget first renders them.").Value }' />
         }
         else
         {
             <div class="table-container admin-list-container">
                 <table class="table is-fullwidth is-hoverable admin-list-table">
-                    <caption class="is-sr-only">List of content zones</caption>
+                    <caption class="is-sr-only">@Localizer["List of content zones"]</caption>
                     <thead>
                         <tr>
-                            <th scope="col">Name</th>
-                            <th scope="col">Status</th>
-                            <th scope="col" class="is-hidden-mobile">Modified</th>
-                            <th scope="col" class="is-hidden-mobile">Version</th>
-                            <th scope="col" class="is-hidden-mobile">Assignments</th>
-                            <th scope="col" class="is-hidden-mobile">Owner</th>
-                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
+                            <th scope="col">@Localizer["Name"]</th>
+                            <th scope="col">@Localizer["Status"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Modified"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Version"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Assignments"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Owner"]</th>
+                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -64,11 +64,11 @@
                                     @if (Model.AssignmentCountsByNodeId.GetValueOrDefault(zone.Version.Node.Id, 0) == 0)
                                     {
                                         @* An ownerless zone (a global zone of an older release): nothing renders it any more. *@
-                                        <span class="tag is-warning" title="Nothing renders this zone; it can be deleted.">None</span>
+                                        <span class="tag is-warning" title="Nothing renders this zone; it can be deleted.">@Localizer["None"]</span>
                                     }
                                     else
                                     {
-                                        <span class="tag is-light">Yes</span>
+                                        <span class="tag is-light">@Localizer["Yes"]</span>
                                     }
                                 </td>
                                 <td>
@@ -76,7 +76,7 @@
                                         <partial name="_RowPublishToggle" model='new RowPublishToggleModel("contentzones", zone.Version.Node.Id, zone.Version.State == ContentVersionState.Published)' />
                                         <a href="/wadmin/contentzones/zone-edit/@zone.Version.Node.Id" class="button is-small">
                                             <span class="icon"><i class="fas fa-th-large" aria-hidden="true"></i></span>
-                                            <span>Edit zone</span>
+                                            <span>@Localizer["Edit zone"]</span>
                                         </a>
                                         @{
                                             var rowMenu = new RowMenuModel("contentzones", zone.Version.Node.Id.ToString(), zone.Name)
@@ -84,18 +84,18 @@
                                                 ItemsBefore = @<text>
                                                     <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzones" asp-route-id="@zone.Version.Node.Id" class="dropdown-item" role="menuitem">
                                                         <span class="icon"><i class="fas fa-cog" aria-hidden="true"></i></span>
-                                                        <span>Settings</span>
+                                                        <span>@Localizer["Settings"]</span>
                                                     </a>
                                                     @if (Model.ZoneIdsWithChildren.Contains(zone.Version.Node.Id))
                                                     {
                                                         <a href="@Url.Action("Index", "AdminContent", new { contentType = "contentzones" })?zoneId=@zone.Version.Node.Id" class="dropdown-item" role="menuitem">
                                                             <span class="icon"><i class="fas fa-sitemap" aria-hidden="true"></i></span>
-                                                            <span>Child zones</span>
+                                                            <span>@Localizer["Child zones"]</span>
                                                         </a>
                                                     }
                                                     <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="contentzoneitems" asp-route-ContentZoneNodeId="@zone.Version.Node.Id" class="dropdown-item" role="menuitem">
                                                         <span class="icon"><i class="fas fa-list" aria-hidden="true"></i></span>
-                                                        <span>Items (advanced)</span>
+                                                        <span>@Localizer["Items (advanced)"]</span>
                                                     </a>
                                                 </text>,
                                             };

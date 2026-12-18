@@ -26,16 +26,16 @@
     var previousSkip = Model.Skip >= Model.Total
         ? Math.Max(0, (Model.Total - 1) / Model.Take * Model.Take)
         : Math.Max(Model.Skip - Model.Take, 0);
-    <nav class="level my-3" aria-label="List pages">
+    <nav class="level my-3" aria-label="@Localizer["List pages"]">
         <div class="level-left">
             <p class="level-item has-text-grey">
                 @if (Model.Count == 0)
                 {
-                    @:No items on this page (@Model.Total in all)
+                    @Localizer["No items on this page ({0} in all)", Model.Total]
                 }
                 else
                 {
-                    @:Showing @(Model.Skip + 1)–@(Model.Skip + Model.Count) of @Model.Total
+                    @Localizer["Showing {0}–{1} of {2}", Model.Skip + 1, Model.Skip + Model.Count, Model.Total]
                 }
             </p>
         </div>
@@ -45,13 +45,13 @@
                 {
                     <a href="@PageUrl(previousSkip)" class="button is-small">
                         <span class="icon"><i class="fas fa-chevron-left" aria-hidden="true"></i></span>
-                        <span>Previous</span>
+                        <span>@Localizer["Previous"]</span>
                     </a>
                 }
                 @if (Model.HasNext)
                 {
                     <a href="@PageUrl(Model.Skip + Model.Take)" class="button is-small">
-                        <span>Next</span>
+                        <span>@Localizer["Next"]</span>
                         <span class="icon"><i class="fas fa-chevron-right" aria-hidden="true"></i></span>
                     </a>
                 }

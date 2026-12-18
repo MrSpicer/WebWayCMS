@@ -6,7 +6,7 @@
 @model ContentBlockIndexViewModel
 
 @{
-    ViewData["Title"] = "Content Blocks";
+    ViewData["Title"] = Localizer.GetString("Content Blocks").Value;
     var newUrl = Url.Action("Create", "AdminContent", new { contentType = "contentblocks" })!;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
 }
@@ -16,26 +16,26 @@
         .GetAsync(Model.ContentBlocks.Select(b => b.NodeId).ToList());
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel("Content Blocks") { NewUrl = newUrl, NewLabel = "New Content Block" }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Content Blocks").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Content Block").Value }' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (Model.Paging.Total == 0)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-cube", "No content blocks yet") { Subtitle = "Create reusable content blocks to embed across your site.", CreateUrl = newUrl, CreateLabel = "New Content Block" }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-cube", Localizer.GetString("No content blocks yet").Value) { Subtitle = Localizer.GetString("Create reusable content blocks to embed across your site.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Content Block").Value }' />
         }
         else
         {
             <div class="table-container admin-list-container">
                 <table class="table is-fullwidth is-hoverable admin-list-table">
-                    <caption class="is-sr-only">List of content blocks</caption>
+                    <caption class="is-sr-only">@Localizer["List of content blocks"]</caption>
                     <thead>
                         <tr>
-                            <th scope="col">Title</th>
-                            <th scope="col" class="is-hidden-mobile">Slug</th>
-                            <th scope="col">Status</th>
-                            <th scope="col" class="is-hidden-mobile">Modified</th>
-                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
+                            <th scope="col">@Localizer["Title"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Slug"]</th>
+                            <th scope="col">@Localizer["Status"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Modified"]</th>
+                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -74,7 +74,7 @@
                                         {
                                             <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentblocks" asp-route-id="@cb.NodeId" class="button is-small is-primary">
                                                 <span class="icon"><i class="fas fa-language" aria-hidden="true"></i></span>
-                                                <span>Translate</span>
+                                                <span>@Localizer["Translate"]</span>
                                             </a>
                                         }
                                         else
@@ -82,7 +82,7 @@
                                             <partial name="_RowPublishToggle" model='new RowPublishToggleModel("contentblocks", cb.NodeId, cb.IsPublished)' />
                                             <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentblocks" asp-route-id="@cb.NodeId" class="button is-small">
                                                 <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
-                                                <span>Edit</span>
+                                                <span>@Localizer["Edit"]</span>
                                             </a>
                                             <partial name="_RowMenu" model='new RowMenuModel("contentblocks", cb.NodeId.ToString(), cb.Title)' />
                                         }

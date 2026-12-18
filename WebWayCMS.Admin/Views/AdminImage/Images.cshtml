@@ -6,7 +6,7 @@
 @model ImageIndexViewModel
 
 @{
-    ViewData["Title"] = "Images";
+    ViewData["Title"] = Localizer.GetString("Images").Value;
     var newUrl = Url.Action("Create", "AdminContent", new { contentType = "images" })!;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
 }
@@ -16,27 +16,27 @@
         .GetAsync(Model.Images.Select(i => i.NodeId).ToList());
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel("Images") { NewUrl = newUrl, NewLabel = "New Image" }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Images").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Image").Value }' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (Model.Paging.Total == 0)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-image", "No images yet") { Subtitle = "Upload images to use across your site.", CreateUrl = newUrl, CreateLabel = "New Image" }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-image", Localizer.GetString("No images yet").Value) { Subtitle = Localizer.GetString("Upload images to use across your site.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Image").Value }' />
         }
         else
         {
             <div class="table-container admin-list-container">
                 <table class="table is-fullwidth is-hoverable admin-list-table">
-                    <caption class="is-sr-only">List of images</caption>
+                    <caption class="is-sr-only">@Localizer["List of images"]</caption>
                     <thead>
                         <tr>
-                            <th scope="col"><span class="is-sr-only">Preview</span></th>
-                            <th scope="col">Title</th>
-                            <th scope="col" class="is-hidden-mobile">Slug</th>
-                            <th scope="col">Status</th>
-                            <th scope="col" class="is-hidden-mobile">Modified</th>
-                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
+                            <th scope="col"><span class="is-sr-only">@Localizer["Preview"]</span></th>
+                            <th scope="col">@Localizer["Title"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Slug"]</th>
+                            <th scope="col">@Localizer["Status"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Modified"]</th>
+                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -76,7 +76,7 @@
                                         {
                                             <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="images" asp-route-id="@cb.NodeId" class="button is-small is-primary">
                                                 <span class="icon"><i class="fas fa-language" aria-hidden="true"></i></span>
-                                                <span>Translate</span>
+                                                <span>@Localizer["Translate"]</span>
                                             </a>
                                         }
                                         else
@@ -84,13 +84,13 @@
                                             <partial name="_RowPublishToggle" model='new RowPublishToggleModel("images", cb.NodeId, cb.IsPublished)' />
                                             <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="images" asp-route-id="@cb.NodeId" class="button is-small">
                                                 <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
-                                                <span>Edit</span>
+                                                <span>@Localizer["Edit"]</span>
                                             </a>
                                             var rowMenu = new RowMenuModel("images", cb.NodeId.ToString(), cb.Title)
                                             {
                                                 ItemsAfter = @<a href="@WebWayCMS.Media.MediaUrl.For(cb.BlobHash)" target="_blank" rel="noopener" class="dropdown-item" role="menuitem">
                                                     <span class="icon"><i class="fas fa-external-link-alt" aria-hidden="true"></i></span>
-                                                    <span>Open image</span>
+                                                    <span>@Localizer["Open image"]</span>
                                                 </a>,
                                             };
                                             <partial name="_RowMenu" model="rowMenu" />

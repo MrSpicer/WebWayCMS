@@ -3,7 +3,7 @@
 
 @* The "translations" tag on a list row: which non-default variants the item has. *@
 <span class="tag is-info is-light ml-2" data-translations="@string.Join(",", Model.Cultures)"
-      title="Translations: @string.Join(", ", Model.Cultures)">
+      title="@Localizer.GetString("Translations: {0}", string.Join(", ", Model.Cultures))">
     <span class="icon is-small"><i class="fas fa-language" aria-hidden="true"></i></span>
     <span>@string.Join(", ", Model.Cultures)</span>
 </span>

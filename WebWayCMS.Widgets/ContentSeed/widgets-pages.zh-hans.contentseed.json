@@ -9,6 +9,11 @@
       "publish": true,
       "fields": {
         "title": "日志"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "日志"
+        }
       }
     }
   ]

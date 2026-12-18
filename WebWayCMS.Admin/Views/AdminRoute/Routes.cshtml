@@ -1,9 +1,9 @@
 @model WebWayCMS.Models.Route.RouteIndexViewModel
 @{
-    ViewData["Title"] = "Routes";
-    var header = new AdminPageHeaderModel("Routes")
+    ViewData["Title"] = Localizer.GetString("Routes").Value;
+    var header = new AdminPageHeaderModel(Localizer.GetString("Routes").Value)
     {
-        Crumbs = [new AdminCrumb("Routes", Url.Action("Index", "AdminContent", new { contentType = "routes" })!)],
+        Crumbs = [new AdminCrumb(Localizer.GetString("Routes").Value, Url.Action("Index", "AdminContent", new { contentType = "routes" })!)],
     };
 }
 
@@ -14,22 +14,22 @@
         <div class="card-content">
             @if (Model.Paging.Total == 0)
             {
-                <p class="has-text-grey">No route drafts.</p>
+                <p class="has-text-grey">@Localizer["No route drafts."]</p>
             }
             else
             {
                 <table class="table is-fullwidth is-hoverable">
                     <thead>
-                        <tr><th>Pattern</th><th>Mode</th><th>Navigation name</th><th></th></tr>
+                        <tr><th>@Localizer["Pattern"]</th><th>@Localizer["Mode"]</th><th>@Localizer["Navigation name"]</th><th></th></tr>
                     </thead>
                     <tbody>
                         @foreach (var route in Model.Routes.OrderBy(r => r.Order).ThenBy(r => r.Pattern))
                         {
                             <tr>
-                                <td>@(string.IsNullOrWhiteSpace(route.Pattern) ? "(derived)" : route.Pattern)</td>
+                                <td>@(string.IsNullOrWhiteSpace(route.Pattern) ? Localizer.GetString("(derived)").Value : route.Pattern)</td>
                                 <td>@route.Mode</td>
                                 <td>@route.NavigationName</td>
-                                <td><a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="routes" asp-route-id="@route.Version.Node.Id">Edit</a></td>
+                                <td><a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="routes" asp-route-id="@route.Version.Node.Id">@Localizer["Edit"]</a></td>
                             </tr>
                         }
                     </tbody>

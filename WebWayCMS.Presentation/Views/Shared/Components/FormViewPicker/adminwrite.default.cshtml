@@ -9,7 +9,7 @@
 <form-field field="@field">
     <div class="select is-fullwidth">
         <select @Html.Raw(attrs)>
-            <option value="">-- Default --</option>
+            <option value="">@Localizer["-- Default --"]</option>
             @foreach (var (optValue, optLabel) in Model.Options)
             {
                 var selected = string.Equals(optValue, strValue, StringComparison.OrdinalIgnoreCase) ? " selected" : "";

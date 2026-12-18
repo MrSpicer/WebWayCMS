@@ -6,16 +6,16 @@
     renamed, and deleted once it has no members. Members are assigned on each user's management screen.
 *@
 <section class="mb-5" data-testid="user-roles-widget">
-    <h2 class="title is-5">Roles</h2>
+    <h2 class="title is-5">@Localizer["Roles"]</h2>
 
     <div class="table-container admin-list-container">
         <table class="table is-fullwidth is-hoverable admin-list-table" data-testid="roles-table">
-            <caption class="is-sr-only">Roles</caption>
+            <caption class="is-sr-only">@Localizer["Roles"]</caption>
             <thead>
                 <tr>
-                    <th scope="col">Role</th>
-                    <th scope="col">Members</th>
-                    <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
+                    <th scope="col">@Localizer["Role"]</th>
+                    <th scope="col">@Localizer["Members"]</th>
+                    <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                 </tr>
             </thead>
             <tbody>
@@ -26,7 +26,7 @@
                             @role.Name
                             @if (role.IsBuiltIn)
                             {
-                                <span class="tag is-light ml-2">Built-in</span>
+                                <span class="tag is-light ml-2">@Localizer["Built-in"]</span>
                             }
                         </td>
                         <td data-testid="role-members">@role.MemberCount</td>
@@ -40,17 +40,17 @@
                                         <input type="hidden" name="name" value="@role.Name" />
                                         <div class="control">
                                             <input class="input is-small" name="newName" value="@role.Name" required
-                                                   maxlength="@UserProfileRules.MaxRoleNameLength" aria-label="New name for @role.Name" />
+                                                   maxlength="@UserProfileRules.MaxRoleNameLength" aria-label="@Localizer.GetString("New name for {0}", role.Name)" />
                                         </div>
-                                        <div class="control"><button type="submit" class="button is-small">Rename</button></div>
+                                        <div class="control"><button type="submit" class="button is-small">@Localizer["Rename"]</button></div>
                                     </form>
                                     <form method="post" action="@UserManagementRoutes.Action("roles/delete")">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
                                         <input type="hidden" name="name" value="@role.Name" />
-                                        <button type="submit" class="button is-small is-danger is-light" aria-label="Delete @role.Name"
+                                        <button type="submit" class="button is-small is-danger is-light" aria-label="@Localizer.GetString("Delete {0}", role.Name)"
                                                 disabled="@(role.MemberCount > 0)"
-                                                title="@(role.MemberCount > 0 ? "Remove its members first" : null)">Delete</button>
+                                                title="@(role.MemberCount > 0 ? Localizer.GetString("Remove its members first").Value : null)">@Localizer["Delete"]</button>
                                     </form>
                                 </div>
                             }
@@ -65,9 +65,9 @@
         @Html.AntiForgeryToken()
         <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
         <div class="control">
-            <input class="input is-small" name="name" id="new-role-name" placeholder="New role name" required
-                   maxlength="@UserProfileRules.MaxRoleNameLength" aria-label="New role name" />
+            <input class="input is-small" name="name" id="new-role-name" placeholder="@Localizer["New role name"]" required
+                   maxlength="@UserProfileRules.MaxRoleNameLength" aria-label="@Localizer["New role name"]" />
         </div>
-        <div class="control"><button type="submit" class="button is-primary is-small" id="create-role-submit">Add role</button></div>
+        <div class="control"><button type="submit" class="button is-primary is-small" id="create-role-submit">@Localizer["Add role"]</button></div>
     </form>
 </section>

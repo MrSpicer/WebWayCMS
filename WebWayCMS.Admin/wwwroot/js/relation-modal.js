@@ -97,13 +97,13 @@
 
         var frame = document.createElement('iframe');
         frame.className = 'relation-modal-frame';
-        frame.title = 'Create or edit related content';
+        frame.title = WebWayText('Create or edit related content');
         frame.src = url;
 
         var close = document.createElement('button');
         close.type = 'button';
         close.className = 'modal-close is-large';
-        close.setAttribute('aria-label', 'Close');
+        close.setAttribute('aria-label', WebWayText('Close'));
         close.addEventListener('click', function () { closeModal(modal); });
 
         background.addEventListener('click', function () { closeModal(modal); });

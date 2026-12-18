@@ -2,12 +2,12 @@
 
 @{
     var isEdit = Model?.NodeId != null && Model.NodeId != Guid.Empty;
-    ViewData["Title"] = isEdit ? "Edit Widget" : "New Widget";
+    ViewData["Title"] = isEdit ? Localizer.GetString("Edit Widget").Value : Localizer.GetString("New Widget").Value;
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
         Fluid = false,
         NodeId = Model?.NodeId,
-        Crumbs = [new AdminCrumb("Widgets", Url.Action("Index", "AdminContent", new { contentType = "widgets" })!)],
+        Crumbs = [new AdminCrumb(Localizer.GetString("Widgets").Value, Url.Action("Index", "AdminContent", new { contentType = "widgets" })!)],
     };
     var form = new UpsertFormModel("widgets", Model!)
     {
@@ -17,9 +17,9 @@
             @if (Model != null && Model.NodeId.HasValue)
             {
                 <div class="field">
-                    <label class="label">List Mode</label>
-                    <p>@(Model.SupportsList ? "Supported" : "Not supported")</p>
-                    <p class="help">Set by the widget's code (<code>[ContentZoneComponent(SupportsList = true)]</code>); not editable here.</p>
+                    <label class="label">@Localizer["List Mode"]</label>
+                    <p>@(Model.SupportsList ? Localizer.GetString("Supported").Value : Localizer.GetString("Not supported").Value)</p>
+                    <p class="help">@Localizer["Set by the widget's code ({0}); not editable here.", new Microsoft.AspNetCore.Html.HtmlString("<code>[ContentZoneComponent(SupportsList = true)]</code>")]</p>
                 </div>
             }
         </text>,

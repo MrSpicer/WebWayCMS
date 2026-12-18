@@ -22,6 +22,12 @@ public readonly record struct ContentVariant
         _segment = segment;
     }
 
+    /// <summary>
+    /// The expected version number of a form that starts a variant (a translation with no version yet): the save
+    /// starts it, and is refused as stale only if the variant got a draft of its own meanwhile.
+    /// </summary>
+    public const int NotStartedVersionNumber = -1;
+
     /// <summary>The default variant: the site's default culture and the default segment.</summary>
     public static ContentVariant Default => new(string.Empty, string.Empty);
 

@@ -1,0 +1,612 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="'{0}' and '{1}' do not match." xml:space="preserve">
+    <value>“{0}”与“{1}”不匹配。</value>
+  </data>
+  <data name="-- Default --" xml:space="preserve">
+    <value>-- 默认 --</value>
+  </data>
+  <data name="-- Loading... --" xml:space="preserve">
+    <value>-- 加载中… --</value>
+  </data>
+  <data name="-- Select --" xml:space="preserve">
+    <value>-- 请选择 --</value>
+  </data>
+  <data name="A page's content renders here." xml:space="preserve">
+    <value>页面内容在此呈现。</value>
+  </data>
+  <data name="A personal access token lets an AI agent use the CMS's MCP endpoint as you, with your current roles. Send it as &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt;. Anyone who has the token can act as you, so keep it secret and revoke it when it's no longer needed." xml:space="preserve">
+    <value>个人访问令牌允许 AI 代理以您的身份、按您当前的角色使用 CMS 的 MCP 端点。请以 &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt; 的形式发送。任何持有该令牌的人都能以您的身份操作，因此请妥善保密，并在不再需要时撤销。</value>
+  </data>
+  <data name="Accept invitation" xml:space="preserve">
+    <value>接受邀请</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>有效</value>
+  </data>
+  <data name="Add a passkey" xml:space="preserve">
+    <value>添加通行密钥</value>
+  </data>
+  <data name="Add another service to log in." xml:space="preserve">
+    <value>添加其他登录服务。</value>
+  </data>
+  <data name="Add authenticator app" xml:space="preserve">
+    <value>添加身份验证器应用</value>
+  </data>
+  <data name="An error occurred while processing your request." xml:space="preserve">
+    <value>处理您的请求时出错。</value>
+  </data>
+  <data name="API tokens" xml:space="preserve">
+    <value>API 令牌</value>
+  </data>
+  <data name="Authenticator app" xml:space="preserve">
+    <value>身份验证器应用</value>
+  </data>
+  <data name="breadcrumbs" xml:space="preserve">
+    <value>导航路径</value>
+  </data>
+  <data name="Change password" xml:space="preserve">
+    <value>更改密码</value>
+  </data>
+  <data name="Choose an image..." xml:space="preserve">
+    <value>选择图片…</value>
+  </data>
+  <data name="Click here to Logout" xml:space="preserve">
+    <value>点击此处退出登录</value>
+  </data>
+  <data name="Column1" xml:space="preserve">
+    <value>第 1 列</value>
+  </data>
+  <data name="Column2" xml:space="preserve">
+    <value>第 2 列</value>
+  </data>
+  <data name="Column3" xml:space="preserve">
+    <value>第 3 列</value>
+  </data>
+  <data name="Column4" xml:space="preserve">
+    <value>第 4 列</value>
+  </data>
+  <data name="Configure authenticator app" xml:space="preserve">
+    <value>配置身份验证器应用</value>
+  </data>
+  <data name="Confirm email" xml:space="preserve">
+    <value>确认电子邮件</value>
+  </data>
+  <data name="Confirm new password" xml:space="preserve">
+    <value>确认新密码</value>
+  </data>
+  <data name="Confirm Password" xml:space="preserve">
+    <value>确认密码</value>
+  </data>
+  <data name="Content" xml:space="preserve">
+    <value>内容</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>已复制</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Copy .mcp.json" xml:space="preserve">
+    <value>复制 .mcp.json</value>
+  </data>
+  <data name="Could not begin passkey creation." xml:space="preserve">
+    <value>无法开始创建通行密钥。</value>
+  </data>
+  <data name="Could not begin passkey sign-in." xml:space="preserve">
+    <value>无法开始通行密钥登录。</value>
+  </data>
+  <data name="Create a new account." xml:space="preserve">
+    <value>创建新账户。</value>
+  </data>
+  <data name="Create token" xml:space="preserve">
+    <value>创建令牌</value>
+  </data>
+  <data name="Created" xml:space="preserve">
+    <value>创建时间</value>
+  </data>
+  <data name="Current password" xml:space="preserve">
+    <value>当前密码</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Delete data and close my account" xml:space="preserve">
+    <value>删除数据并关闭我的账户</value>
+  </data>
+  <data name="Delete Personal Data" xml:space="preserve">
+    <value>删除个人数据</value>
+  </data>
+  <data name="Deleting this data will permanently remove your account, and this cannot be recovered." xml:space="preserve">
+    <value>删除这些数据将永久移除您的账户，且无法恢复。</value>
+  </data>
+  <data name="Didn't get the email?" xml:space="preserve">
+    <value>没有收到电子邮件？</value>
+  </data>
+  <data name="Disable 2FA" xml:space="preserve">
+    <value>停用双重验证</value>
+  </data>
+  <data name="Disable two-factor authentication (2FA)" xml:space="preserve">
+    <value>停用双重身份验证 (2FA)</value>
+  </data>
+  <data name="Disabling 2FA does not change the keys used in authenticator apps. If you wish to change the key used in an authenticator app you should &lt;a href=&quot;{0}&quot;&gt;reset your authenticator keys.&lt;/a&gt;" xml:space="preserve">
+    <value>停用双重验证不会更改身份验证器应用使用的密钥。如果要更改身份验证器应用中的密钥，请&lt;a href="{0}"&gt;重置身份验证器密钥。&lt;/a&gt;</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>下载</value>
+  </data>
+  <data name="Download a two-factor authenticator app like Microsoft Authenticator for {0} and {1} or Google Authenticator for {2} and {3}." xml:space="preserve">
+    <value>下载双重身份验证器应用，例如适用于 {0} 和 {1} 的 Microsoft Authenticator，或适用于 {2} 和 {3} 的 Google Authenticator。</value>
+  </data>
+  <data name="Download Your Data" xml:space="preserve">
+    <value>下载您的数据</value>
+  </data>
+  <data name="e.g. Claude Code on my laptop" xml:space="preserve">
+    <value>例如：我笔记本电脑上的 Claude Code</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>编辑</value>
+  </data>
+  <data name="Edit {0}" xml:space="preserve">
+    <value>编辑{0}</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>电子邮件</value>
+  </data>
+  <data name="Enter your email." xml:space="preserve">
+    <value>请输入您的电子邮件。</value>
+  </data>
+  <data name="Error" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="Error." xml:space="preserve">
+    <value>错误。</value>
+  </data>
+  <data name="Expired" xml:space="preserve">
+    <value>已过期</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>过期时间</value>
+  </data>
+  <data name="External logins" xml:space="preserve">
+    <value>外部登录</value>
+  </data>
+  <data name="Failed to add passkey." xml:space="preserve">
+    <value>无法添加通行密钥。</value>
+  </data>
+  <data name="First related item" xml:space="preserve">
+    <value>第一个相关项目</value>
+  </data>
+  <data name="Footer" xml:space="preserve">
+    <value>页脚</value>
+  </data>
+  <data name="For Claude Code, put this in &lt;code&gt;.mcp.json&lt;/code&gt;:" xml:space="preserve">
+    <value>如使用 Claude Code，请将以下内容放入 &lt;code&gt;.mcp.json&lt;/code&gt;：</value>
+  </data>
+  <data name="Forget this browser" xml:space="preserve">
+    <value>忘记此浏览器</value>
+  </data>
+  <data name="Forgot password confirmation" xml:space="preserve">
+    <value>忘记密码确认</value>
+  </data>
+  <data name="Forgot your password?" xml:space="preserve">
+    <value>忘记密码？</value>
+  </data>
+  <data name="Formatted text shown by this widget (up to about 4000 characters; use a Content Block for longer or reusable content)." xml:space="preserve">
+    <value>此小组件显示的格式化文本（最多约 4000 个字符；较长或需重复使用的内容请使用内容块）。</value>
+  </data>
+  <data name="Generate Recovery Codes" xml:space="preserve">
+    <value>生成恢复代码</value>
+  </data>
+  <data name="Generate two-factor authentication (2FA) recovery codes" xml:space="preserve">
+    <value>生成双重身份验证 (2FA) 恢复代码</value>
+  </data>
+  <data name="Generating new recovery codes does not change the keys used in authenticator apps. If you wish to change the key used in an authenticator app you should &lt;a href=&quot;{0}&quot;&gt;reset your authenticator keys.&lt;/a&gt;" xml:space="preserve">
+    <value>生成新的恢复代码不会更改身份验证器应用使用的密钥。如果要更改身份验证器应用中的密钥，请&lt;a href="{0}"&gt;重置身份验证器密钥。&lt;/a&gt;</value>
+  </data>
+  <data name="Header" xml:space="preserve">
+    <value>页眉</value>
+  </data>
+  <data name="Hero" xml:space="preserve">
+    <value>主视觉</value>
+  </data>
+  <data name="If you lose your device and don't have the recovery codes you will lose access to your account." xml:space="preserve">
+    <value>如果您丢失了设备且没有恢复代码，将无法访问您的账户。</value>
+  </data>
+  <data name="If you reset your authenticator key your authenticator app will not work until you reconfigure it." xml:space="preserve">
+    <value>如果重置身份验证器密钥，您的身份验证器应用在重新配置之前将无法使用。</value>
+  </data>
+  <data name="Inherit from parent" xml:space="preserve">
+    <value>从上级继承</value>
+  </data>
+  <data name="Inherit {0} from" xml:space="preserve">
+    <value>{0} 的继承来源</value>
+  </data>
+  <data name="Last used" xml:space="preserve">
+    <value>上次使用</value>
+  </data>
+  <data name="Left" xml:space="preserve">
+    <value>左侧</value>
+  </data>
+  <data name="Log in" xml:space="preserve">
+    <value>登录</value>
+  </data>
+  <data name="Log in using your {0} account" xml:space="preserve">
+    <value>使用您的 {0} 账户登录</value>
+  </data>
+  <data name="Log out" xml:space="preserve">
+    <value>退出登录</value>
+  </data>
+  <data name="Login" xml:space="preserve">
+    <value>登录</value>
+  </data>
+  <data name="Logout" xml:space="preserve">
+    <value>退出登录</value>
+  </data>
+  <data name="Main" xml:space="preserve">
+    <value>主要</value>
+  </data>
+  <data name="Manage account" xml:space="preserve">
+    <value>管理账户</value>
+  </data>
+  <data name="Manage your external logins" xml:space="preserve">
+    <value>管理您的外部登录</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>从未</value>
+  </data>
+  <data name="New" xml:space="preserve">
+    <value>新建</value>
+  </data>
+  <data name="New password" xml:space="preserve">
+    <value>新密码</value>
+  </data>
+  <data name="New token" xml:space="preserve">
+    <value>新令牌</value>
+  </data>
+  <data name="New {0}" xml:space="preserve">
+    <value>新建{0}</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="No content." xml:space="preserve">
+    <value>无内容。</value>
+  </data>
+  <data name="No file selected" xml:space="preserve">
+    <value>未选择文件</value>
+  </data>
+  <data name="Once you have scanned the QR code or input the key above, your two factor authentication app will provide you with a unique code. Enter the code in the confirmation box below." xml:space="preserve">
+    <value>扫描二维码或输入上面的密钥后，您的双重身份验证应用将提供一个唯一代码。请在下面的确认框中输入该代码。</value>
+  </data>
+  <data name="Passkey name" xml:space="preserve">
+    <value>通行密钥名称</value>
+  </data>
+  <data name="Passkey sign-in failed." xml:space="preserve">
+    <value>通行密钥登录失败。</value>
+  </data>
+  <data name="Passkeys" xml:space="preserve">
+    <value>通行密钥</value>
+  </data>
+  <data name="Passkeys let you sign in without a password using your device (Windows Hello, Touch ID, or a security key)." xml:space="preserve">
+    <value>通行密钥让您无需密码即可使用设备登录（Windows Hello、Touch ID 或安全密钥）。</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="Personal Data" xml:space="preserve">
+    <value>个人数据</value>
+  </data>
+  <data name="Phone number" xml:space="preserve">
+    <value>电话号码</value>
+  </data>
+  <data name="Please check your email to confirm your account." xml:space="preserve">
+    <value>请查看您的电子邮件以确认账户。</value>
+  </data>
+  <data name="Please check your email to reset your password." xml:space="preserve">
+    <value>请查看您的电子邮件以重置密码。</value>
+  </data>
+  <data name="Please choose your username." xml:space="preserve">
+    <value>请选择您的用户名。</value>
+  </data>
+  <data name="Please confirm your new password." xml:space="preserve">
+    <value>请确认您的新密码。</value>
+  </data>
+  <data name="Please confirm your password." xml:space="preserve">
+    <value>请确认您的密码。</value>
+  </data>
+  <data name="Please enter a valid value." xml:space="preserve">
+    <value>请输入有效的值。</value>
+  </data>
+  <data name="Please enter an email address for this site below and click the Register button to finish logging in." xml:space="preserve">
+    <value>请在下方输入用于本站点的电子邮件地址，然后点击“注册”按钮完成登录。</value>
+  </data>
+  <data name="Please enter your new password." xml:space="preserve">
+    <value>请输入您的新密码。</value>
+  </data>
+  <data name="Please enter your old password." xml:space="preserve">
+    <value>请输入您的旧密码。</value>
+  </data>
+  <data name="Please enter your password." xml:space="preserve">
+    <value>请输入您的密码。</value>
+  </data>
+  <data name="Please enter your phone number." xml:space="preserve">
+    <value>请输入您的电话号码。</value>
+  </data>
+  <data name="Press Ctrl+C" xml:space="preserve">
+    <value>请按 Ctrl+C</value>
+  </data>
+  <data name="Privacy and cookie policy have not been accepted." xml:space="preserve">
+    <value>尚未接受隐私和 Cookie 政策。</value>
+  </data>
+  <data name="Profile" xml:space="preserve">
+    <value>个人资料</value>
+  </data>
+  <data name="Put these codes in a safe place." xml:space="preserve">
+    <value>请将这些代码保存在安全的地方。</value>
+  </data>
+  <data name="Recovery codes" xml:space="preserve">
+    <value>恢复代码</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>注册</value>
+  </data>
+  <data name="Register as a new user" xml:space="preserve">
+    <value>注册为新用户</value>
+  </data>
+  <data name="Register confirmation" xml:space="preserve">
+    <value>注册确认</value>
+  </data>
+  <data name="Register using your {0} account." xml:space="preserve">
+    <value>使用您的 {0} 账户注册。</value>
+  </data>
+  <data name="Registered Logins" xml:space="preserve">
+    <value>已注册的登录方式</value>
+  </data>
+  <data name="Remember me?" xml:space="preserve">
+    <value>记住我？</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>重命名</value>
+  </data>
+  <data name="Request ID:" xml:space="preserve">
+    <value>请求 ID：</value>
+  </data>
+  <data name="Resend" xml:space="preserve">
+    <value>重新发送</value>
+  </data>
+  <data name="Resend email confirmation" xml:space="preserve">
+    <value>重新发送确认电子邮件</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>重置</value>
+  </data>
+  <data name="Reset authenticator app" xml:space="preserve">
+    <value>重置身份验证器应用</value>
+  </data>
+  <data name="Reset authenticator key" xml:space="preserve">
+    <value>重置身份验证器密钥</value>
+  </data>
+  <data name="Reset Password" xml:space="preserve">
+    <value>重置密码</value>
+  </data>
+  <data name="Reset password confirmation" xml:space="preserve">
+    <value>重置密码确认</value>
+  </data>
+  <data name="Reset recovery codes" xml:space="preserve">
+    <value>重置恢复代码</value>
+  </data>
+  <data name="Reset your password." xml:space="preserve">
+    <value>重置您的密码。</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>撤销</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>已撤销</value>
+  </data>
+  <data name="Right" xml:space="preserve">
+    <value>右侧</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Scan the QR Code or enter this key &lt;kbd&gt;{0}&lt;/kbd&gt; into your two factor authenticator app. Spaces and casing do not matter." xml:space="preserve">
+    <value>扫描二维码，或在您的双重身份验证器应用中输入此密钥 &lt;kbd&gt;{0}&lt;/kbd&gt;。空格和大小写无关紧要。</value>
+  </data>
+  <data name="Select item" xml:space="preserve">
+    <value>选择项目</value>
+  </data>
+  <data name="Set password" xml:space="preserve">
+    <value>设置密码</value>
+  </data>
+  <data name="Set up authenticator app" xml:space="preserve">
+    <value>设置身份验证器应用</value>
+  </data>
+  <data name="Set your password." xml:space="preserve">
+    <value>设置您的密码。</value>
+  </data>
+  <data name="Sidebar" xml:space="preserve">
+    <value>侧边栏</value>
+  </data>
+  <data name="Sign in with a passkey" xml:space="preserve">
+    <value>使用通行密钥登录</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="The field {0} must be a number." xml:space="preserve">
+    <value>{0} 字段必须是数字。</value>
+  </data>
+  <data name="The field {0} must be a string with a maximum length of {1}." xml:space="preserve">
+    <value>{0} 字段必须是最多 {1} 个字符的字符串。</value>
+  </data>
+  <data name="The field {0} must be a string with a minimum length of {2} and a maximum length of {1}." xml:space="preserve">
+    <value>{0} 字段的长度必须介于 {2} 到 {1} 个字符之间。</value>
+  </data>
+  <data name="The field {0} must be between {1} and {2}." xml:space="preserve">
+    <value>{0} 字段必须介于 {1} 和 {2} 之间。</value>
+  </data>
+  <data name="The new password and confirmation password do not match." xml:space="preserve">
+    <value>新密码与确认密码不匹配。</value>
+  </data>
+  <data name="The password and confirmation password do not match." xml:space="preserve">
+    <value>密码与确认密码不匹配。</value>
+  </data>
+  <data name="The value '{0}' is invalid." xml:space="preserve">
+    <value>值“{0}”无效。</value>
+  </data>
+  <data name="The {0} field is not a valid e-mail address." xml:space="preserve">
+    <value>{0} 字段不是有效的电子邮件地址。</value>
+  </data>
+  <data name="The {0} field is not a valid fully-qualified http, https, or ftp URL." xml:space="preserve">
+    <value>{0} 字段不是有效的完整 http、https 或 ftp URL。</value>
+  </data>
+  <data name="The {0} field is not a valid phone number." xml:space="preserve">
+    <value>{0} 字段不是有效的电话号码。</value>
+  </data>
+  <data name="The {0} field is required." xml:space="preserve">
+    <value>{0} 字段为必填项。</value>
+  </data>
+  <data name="The {0} must be at least {2} and at max {1} characters long." xml:space="preserve">
+    <value>{0} 的长度必须介于 {2} 到 {1} 个字符之间。</value>
+  </data>
+  <data name="There are no external authentication services configured. See this &lt;a href=&quot;{0}&quot;&gt;article about setting up this ASP.NET application to support logging in via external services&lt;/a&gt;." xml:space="preserve">
+    <value>未配置任何外部身份验证服务。请参阅这篇&lt;a href="{0}"&gt;关于设置此 ASP.NET 应用以支持通过外部服务登录的文章&lt;/a&gt;。</value>
+  </data>
+  <data name="This action only disables 2FA." xml:space="preserve">
+    <value>此操作仅停用双重验证。</value>
+  </data>
+  <data name="This field is required." xml:space="preserve">
+    <value>此字段为必填项。</value>
+  </data>
+  <data name="This process disables 2FA until you verify your authenticator app. If you do not complete your authenticator app configuration you may lose access to your account." xml:space="preserve">
+    <value>此过程会停用双重验证，直到您验证身份验证器应用。如果未完成身份验证器应用的配置，您可能会无法访问您的账户。</value>
+  </data>
+  <data name="To use an authenticator app go through the following steps:" xml:space="preserve">
+    <value>要使用身份验证器应用，请执行以下步骤：</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>令牌</value>
+  </data>
+  <data name="Token &lt;strong&gt;{0}&lt;/strong&gt; created. Copy it now: it won't be shown again." xml:space="preserve">
+    <value>令牌 &lt;strong&gt;{0}&lt;/strong&gt; 已创建。请立即复制：它不会再次显示。</value>
+  </data>
+  <data name="Two-factor authentication" xml:space="preserve">
+    <value>双重身份验证</value>
+  </data>
+  <data name="Two-factor authentication (2FA)" xml:space="preserve">
+    <value>双重身份验证 (2FA)</value>
+  </data>
+  <data name="Update password" xml:space="preserve">
+    <value>更新密码</value>
+  </data>
+  <data name="Use a local account to log in." xml:space="preserve">
+    <value>使用本地账户登录。</value>
+  </data>
+  <data name="Use a passkey to log in." xml:space="preserve">
+    <value>使用通行密钥登录。</value>
+  </data>
+  <data name="Use another service to log in." xml:space="preserve">
+    <value>使用其他服务登录。</value>
+  </data>
+  <data name="Use another service to register." xml:space="preserve">
+    <value>使用其他服务注册。</value>
+  </data>
+  <data name="Value exceeds the maximum." xml:space="preserve">
+    <value>值超过最大值。</value>
+  </data>
+  <data name="Value is below the minimum." xml:space="preserve">
+    <value>值低于最小值。</value>
+  </data>
+  <data name="Value is too long." xml:space="preserve">
+    <value>值过长。</value>
+  </data>
+  <data name="Value is too short." xml:space="preserve">
+    <value>值过短。</value>
+  </data>
+  <data name="Verification Code" xml:space="preserve">
+    <value>验证码</value>
+  </data>
+  <data name="Verify" xml:space="preserve">
+    <value>验证</value>
+  </data>
+  <data name="Which related {0}" xml:space="preserve">
+    <value>哪个相关的{0}</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="You can &lt;a href=&quot;{0}&quot;&gt;generate a new set of recovery codes&lt;/a&gt;." xml:space="preserve">
+    <value>您可以&lt;a href="{0}"&gt;生成一组新的恢复代码&lt;/a&gt;。</value>
+  </data>
+  <data name="You do not have a local username/password for this site. Add a local account so you can log in without an external login." xml:space="preserve">
+    <value>您在本站点没有本地用户名/密码。请添加本地账户，以便无需外部登录即可登录。</value>
+  </data>
+  <data name="You have 1 recovery code left." xml:space="preserve">
+    <value>您还剩 1 个恢复代码。</value>
+  </data>
+  <data name="You have no API tokens yet." xml:space="preserve">
+    <value>您还没有 API 令牌。</value>
+  </data>
+  <data name="You have no passkeys yet." xml:space="preserve">
+    <value>您还没有通行密钥。</value>
+  </data>
+  <data name="You have no recovery codes left." xml:space="preserve">
+    <value>您没有剩余的恢复代码。</value>
+  </data>
+  <data name="You have successfully logged out of the application." xml:space="preserve">
+    <value>您已成功退出应用。</value>
+  </data>
+  <data name="You have {0} recovery codes left." xml:space="preserve">
+    <value>您还剩 {0} 个恢复代码。</value>
+  </data>
+  <data name="You must &lt;a href=&quot;{0}&quot;&gt;generate a new set of recovery codes&lt;/a&gt; before you can log in with a recovery code." xml:space="preserve">
+    <value>您必须先&lt;a href="{0}"&gt;生成一组新的恢复代码&lt;/a&gt;，才能使用恢复代码登录。</value>
+  </data>
+  <data name="You must accept the policy before you can enable two factor authentication." xml:space="preserve">
+    <value>您必须先接受该政策，才能启用双重身份验证。</value>
+  </data>
+  <data name="You should &lt;a href=&quot;{0}&quot;&gt;generate a new set of recovery codes&lt;/a&gt;." xml:space="preserve">
+    <value>建议您&lt;a href="{0}"&gt;生成一组新的恢复代码&lt;/a&gt;。</value>
+  </data>
+  <data name="You're setting the password for &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>您正在为 &lt;strong&gt;{0}&lt;/strong&gt; 设置密码。</value>
+  </data>
+  <data name="You've successfully authenticated with &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>您已成功通过 &lt;strong&gt;{0}&lt;/strong&gt; 进行身份验证。</value>
+  </data>
+  <data name="Your account contains personal data that you have given us. This page allows you to download or delete that data." xml:space="preserve">
+    <value>您的账户包含您提供给我们的个人数据。此页面可让您下载或删除这些数据。</value>
+  </data>
+  <data name="Your password has been reset. Please &lt;a href=&quot;{0}&quot;&gt;click here to log in&lt;/a&gt;." xml:space="preserve">
+    <value>您的密码已重置。请&lt;a href="{0}"&gt;点击此处登录&lt;/a&gt;。</value>
+  </data>
+  <data name="Your password is set and your email is confirmed." xml:space="preserve">
+    <value>您的密码已设置，电子邮件已确认。</value>
+  </data>
+  <data name="{0} (not provided here)" xml:space="preserve">
+    <value>{0}（此处未提供）</value>
+  </data>
+  <data name="{0} (not related now)" xml:space="preserve">
+    <value>{0}（当前未关联）</value>
+  </data>
+</root>

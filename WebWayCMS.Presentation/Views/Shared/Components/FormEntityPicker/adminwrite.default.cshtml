@@ -7,8 +7,8 @@
     var canWrite = ViewData[WebWayCMS.ViewComponents.Forms.FormEntityPicker.CanWriteViewDataKey] as bool? == true;
     var typeName = ViewData[WebWayCMS.ViewComponents.Forms.FormEntityPicker.TypeNameViewDataKey] as string;
     var typePlural = ViewData[WebWayCMS.ViewComponents.Forms.FormEntityPicker.TypePluralViewDataKey] as string;
-    var newLabel = string.IsNullOrWhiteSpace(typeName) ? "New" : "New " + typeName;
-    var editLabel = string.IsNullOrWhiteSpace(typeName) ? "Edit" : "Edit " + typeName;
+    var newLabel = string.IsNullOrWhiteSpace(typeName) ? Localizer.GetString("New").Value : Localizer.GetString("New {0}", Localizer.Name(typeName)).Value;
+    var editLabel = string.IsNullOrWhiteSpace(typeName) ? Localizer.GetString("Edit").Value : Localizer.GetString("Edit {0}", Localizer.Name(typeName)).Value;
     var createUrl = canWrite && !string.IsNullOrEmpty(contentType)
         ? $"/wadmin/{Uri.EscapeDataString(contentType!)}/create?modal=1"
         : null;
@@ -45,22 +45,22 @@
         @<div class="entity-picker-inherit" data-inherit-prop="@Model.Name" data-inherit-mode="@(inheriting ? "inherit" : "select")">
             <div class="buttons has-addons mb-1">
                 <button type="button" class="button is-small entity-picker-inherit-toggle@(inheriting ? "" : " is-primary is-selected")"
-                        data-inherit-mode-value="select" aria-pressed="@(inheriting ? "false" : "true")">Select item</button>
+                        data-inherit-mode-value="select" aria-pressed="@(inheriting ? "false" : "true")">@Localizer["Select item"]</button>
                 <button type="button" class="button is-small entity-picker-inherit-toggle@(inheriting ? " is-primary is-selected" : "")"
-                        data-inherit-mode-value="inherit" aria-pressed="@(inheriting ? "true" : "false")">Inherit from parent</button>
+                        data-inherit-mode-value="inherit" aria-pressed="@(inheriting ? "true" : "false")">@Localizer["Inherit from parent"]</button>
             </div>
             <div class="entity-picker-inherit-source@(inheriting ? "" : " is-hidden")">
                 <div class="select is-fullwidth">
-                    <select class="entity-picker-inherit-select" aria-label="Inherit @Model.Label from">
+                    <select class="entity-picker-inherit-select" aria-label="@Localizer.GetString("Inherit {0} from", Model.Label)">
                         @if (storedBinding != null && !storedOffered)
                         {
                             <option value="@BindingValue(storedBinding)" selected>
-                                @(storedBinding.Relation == null ? storedBinding.ContentType : storedBinding.ContentType + " › " + storedBinding.Relation) (not provided here)
+                                @Localizer["{0} (not provided here)", storedBinding.Relation == null ? storedBinding.ContentType : storedBinding.ContentType + " › " + storedBinding.Relation]
                             </option>
                         }
                         @foreach (var option in inheritOptions)
                         {
-                            <option value="@BindingValue(option.Binding)" selected="@IsSelected(option.Binding)">@option.Label</option>
+                            <option value="@BindingValue(option.Binding)" selected="@IsSelected(option.Binding)">@Localizer.GetString(option.Label)</option>
                         }
                     </select>
                 </div>
@@ -71,15 +71,15 @@
                     {
                         var shown = IsSelected(option.Binding);
                         <div class="select is-fullwidth mt-1 entity-picker-inherit-item-field@(shown ? "" : " is-hidden")" data-inherit-binding="@BindingValue(option.Binding)">
-                            <select class="entity-picker-inherit-item" aria-label="Which related @Model.Label">
-                                <option value="">First related item</option>
+                            <select class="entity-picker-inherit-item" aria-label="@Localizer.GetString("Which related {0}", Model.Label)">
+                                <option value="">@Localizer["First related item"]</option>
                                 @foreach (var item in option.Items)
                                 {
                                     <option value="@item.NodeId" selected="@(shown && storedBinding!.Item == item.NodeId)">@item.Title</option>
                                 }
                                 @if (shown && storedBinding!.Item is { } picked && option.Items.All(i => i.NodeId != picked))
                                 {
-                                    <option value="@picked" selected>@picked (not related now)</option>
+                                    <option value="@picked" selected>@Localizer["{0} (not related now)", picked]</option>
                                 }
                             </select>
                         </div>
@@ -105,8 +105,8 @@
             .Data("name", Model.InputName)
             .Data("modal-create", createUrl ?? string.Empty)
             .Data("modal-edit-base", editBase ?? string.Empty)
-            .Data("type-name", typeName ?? string.Empty)
-            .Data("type-plural", typePlural ?? string.Empty)
+            .Data("type-name", Localizer.Name(typeName))
+            .Data("type-plural", Localizer.Name(typePlural))
             .Attr("id", Model.ElementId);
 
         if (Model.JsonBound)
@@ -125,7 +125,7 @@
                     {
                         <div class="select">
                             <select class="entity-picker-add">
-                                <option value="">-- Loading... --</option>
+                                <option value="">@Localizer["-- Loading... --"]</option>
                             </select>
                         </div>
                     }
@@ -148,8 +148,8 @@
             .Data("current-value", Model.StringValue)
             .Data("modal-create", createUrl ?? string.Empty)
             .Data("modal-edit-base", editBase ?? string.Empty)
-            .Data("type-name", typeName ?? string.Empty)
-            .Data("type-plural", typePlural ?? string.Empty)
+            .Data("type-name", Localizer.Name(typeName))
+            .Data("type-plural", Localizer.Name(typePlural))
             .Build();
         <form-field field="@Model">
             @if (inheritOffered)
@@ -159,7 +159,7 @@
             <div class="entity-picker-actions@(pickerHidden)">
                 <div class="select is-fullwidth">
                     <select @Html.Raw(attrs)>
-                        <option value="">-- Loading... --</option>
+                        <option value="">@Localizer["-- Loading... --"]</option>
                     </select>
                 </div>
                 @if (createUrl != null)

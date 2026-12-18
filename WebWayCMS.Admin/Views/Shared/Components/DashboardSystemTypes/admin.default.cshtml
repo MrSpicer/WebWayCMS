@@ -2,7 +2,7 @@
 @* The Dashboard's System section: registries, zone structure, route items and store-only types. *@
 @if (Model.Any())
 {
-    <h2 class="title is-6 mb-2">System</h2>
+    <h2 class="title is-6 mb-2">@Localizer["System"]</h2>
     <div class="columns is-multiline mb-3 stats-row" data-testid="dashboard-system-types">
         @foreach (var card in Model)
         {

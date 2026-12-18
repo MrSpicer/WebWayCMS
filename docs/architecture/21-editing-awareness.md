@@ -120,6 +120,8 @@ MCP writes therefore need no extra code. They are recorded with `Via = Mcp` and 
   3. Lists the feed rows after the cursor:
      - A form follows its own item only.
      - A zone editor follows its root and the root's whole tree.
+     - Only the screen's own variant counts: a change in another language or segment (to the same item or its tree)
+       is left out, except a delete of the whole item, which removes every variant.
      - Rows carrying the caller's own `EditorSessionId` are left out, but they still advance the cursor.
   4. Returns the new cursor and the server clock.
 

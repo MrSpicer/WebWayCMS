@@ -166,6 +166,13 @@ A `ContentLifecycleEvent(Request, Changes, OccurredUtc, IsGated)` carries the ac
   the lifecycle gate: {ContentChangeKind} of {ContentTypeKey} {NodeId}". A new entry point that forgets the
   gate shows up in the log (`/wadmin/logs`, MCP `list_logs`) rather than silently.
 
+## Variants
+
+Every operation names the variant it writes: `ContentOperation.Variant` is the caller's, else the ambient write scope's
+(`IContentVariantScope`), so a guard can refuse, and an event handler react to, one language or segment only. Deleting
+or unpublishing a translation is its own operation on that variant; deleting the item's last variant is the ordinary
+node delete. See [23-content-variants](23-content-variants.md#4-writes).
+
 ## 7. Registration
 
 | Registration | Where |

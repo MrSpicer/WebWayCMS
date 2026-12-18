@@ -123,16 +123,19 @@
     // The single-option placeholder a picker shows while it loads or when it cannot.
     function placeholderOption(kind, entityType, el) {
         var names = typeNames(el, entityType);
-        var text = kind === 'unknown' ? 'Unknown entity type: ' + entityType
-            : kind === 'loading' ? 'Loading ' + names.plural + '...'
-            : 'Failed to load ' + names.plural;
+        var text = kind === 'unknown' ? WebWayText('Unknown entity type: {0}', entityType)
+            : kind === 'loading' ? WebWayText('Loading {0}...', names.plural)
+            : WebWayText('Failed to load {0}', names.plural);
         return '<option value="">-- ' + escapeHtml(text) + ' --</option>';
     }
 
     // The empty option of a loaded picker: "-- Select Article List --" (or "-- Add … --" for a multi picker).
     function emptyOption(verb, entityType, el) {
         var name = typeNames(el, entityType).name;
-        return '<option value="">-- ' + escapeHtml(name ? verb + ' ' + name : verb) + ' --</option>';
+        var text = verb === 'Add'
+            ? (name ? WebWayText('Add {0}', name) : WebWayText('Add'))
+            : (name ? WebWayText('Select {0}', name) : WebWayText('Select'));
+        return '<option value="">-- ' + escapeHtml(text) + ' --</option>';
     }
 
     function loadEntityPickerOptions(select, entityType) {
@@ -226,11 +229,11 @@
             var item = document.createElement('li');
             item.className = 'entity-picker-value';
 
-            var up = button('↑', 'Move up');
+            var up = button('↑', WebWayText('Move up'));
             up.disabled = index === 0;
             up.addEventListener('click', function () { move(container, index, -1); });
 
-            var down = button('↓', 'Move down');
+            var down = button('↓', WebWayText('Move down'));
             down.disabled = index === values.length - 1;
             down.addEventListener('click', function () { move(container, index, 1); });
 
@@ -239,14 +242,14 @@
 
             var editBase = container.dataset.modalEditBase;
             if (editBase) {
-                var edit = button('Edit', 'Edit');
+                var edit = button(WebWayText('Edit'), WebWayText('Edit'));
                 edit.className = 'button is-small is-white entity-picker-value-edit';
                 edit.dataset.id = value;
                 edit.dataset.modalEditBase = editBase;
                 item.appendChild(edit);
             }
 
-            var remove = button('×', 'Remove');
+            var remove = button('×', WebWayText('Remove'));
             remove.addEventListener('click', function () {
                 var current = readMultiValues(container);
                 current.splice(index, 1);

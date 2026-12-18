@@ -1,17 +1,17 @@
 @page
 @model ShowRecoveryCodesModel
 @{
-    ViewData["Title"] = "Recovery codes";
+    ViewData["Title"] = Localizer.GetString("Recovery codes").Value;
     ViewData["ActivePage"] = ManageNavPages.TwoFactorAuthentication;
 }
 
 <partial name="_StatusMessage" for="StatusMessage" />
 <div class="notification is-warning">
     <p>
-        <strong>Put these codes in a safe place.</strong>
+        <strong>@Localizer["Put these codes in a safe place."]</strong>
     </p>
     <p>
-        If you lose your device and don't have the recovery codes you will lose access to your account.
+        @Localizer["If you lose your device and don't have the recovery codes you will lose access to your account."]
     </p>
 </div>
 <div class="content">

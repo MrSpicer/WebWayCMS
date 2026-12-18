@@ -111,7 +111,7 @@ function initContentZones() {
                 setDisplayMode('Single');
                 updateDisplayModeField();
                 componentSelector.disabled = false;
-                modal.querySelector('.modal-card-title').textContent = 'Add Widget';
+                modal.querySelector('.modal-card-title').textContent = WebWayText('Add Widget');
                 dynamicContainer.style.display = 'none';
                 dynamicProperties.innerHTML = '';
                 if (propsJsonInput) propsJsonInput.value = '{}';
@@ -136,19 +136,20 @@ function initContentZones() {
             btn.addEventListener('click', async function () {
                 const zoneObject = this.closest('.zone-object-edit');
                 const itemId = zoneObject.dataset.itemId;
-                const componentName = zoneObject.querySelector('.zone-object-label')?.textContent.trim() || 'this widget';
+                const componentName = zoneObject.querySelector('.zone-object-label')?.textContent.trim() || WebWayText('this widget');
 
                 if (window.WebWayAdmin.isEmptyGuid(itemId)) {
-                    alert('Cannot delete: Item ID not found.');
+                    alert(WebWayText('Cannot delete: Item ID not found.'));
                     return;
                 }
 
                 // A container (e.g. a layout) takes the widgets in its zones with it: say how many.
                 const nestedCount = zoneObject.querySelectorAll('.zone-object-edit').length;
-                const message = nestedCount > 0
-                    ? 'Remove "' + componentName + '" and the ' + nestedCount + ' widget' + (nestedCount === 1 ? '' : 's')
-                        + ' inside it? They stay in their history and can be restored from there.'
-                    : 'Remove "' + componentName + '"? It stays in its history and can be restored from there.';
+                const message = nestedCount === 1
+                    ? WebWayText('Remove "{0}" and the 1 widget inside it? They stay in their history and can be restored from there.', componentName)
+                    : nestedCount > 1
+                        ? WebWayText('Remove "{0}" and the {1} widgets inside it? They stay in their history and can be restored from there.', componentName, nestedCount)
+                        : WebWayText('Remove "{0}"? It stays in its history and can be restored from there.', componentName);
                 if (!confirm(message)) {
                     return;
                 }
@@ -164,7 +165,7 @@ function initContentZones() {
                     window.location.reload();
                 } catch (error) {
                     console.error('Error deleting widget:', error);
-                    alert('Failed to delete widget: ' + error.message);
+                    alert(WebWayText('Failed to delete widget: {0}', error.message));
                 }
             });
         });
@@ -176,7 +177,7 @@ function initContentZones() {
                 const itemId = zoneObject.dataset.itemId;
 
                 if (window.WebWayAdmin.isEmptyGuid(itemId)) {
-                    alert('Cannot edit: Item ID not found.');
+                    alert(WebWayText('Cannot edit: Item ID not found.'));
                     return;
                 }
 
@@ -192,12 +193,12 @@ function initContentZones() {
                     componentSelector.value = data.componentName;
                     componentSelector.disabled = true;
                     if (propsJsonInput) propsJsonInput.value = data.componentPropertiesJson || '{}';
-                    modal.querySelector('.modal-card-title').textContent = 'Edit Widget';
+                    modal.querySelector('.modal-card-title').textContent = WebWayText('Edit Widget');
                     componentSelector.dispatchEvent(new Event('change'));
                     modal.classList.add('is-active');
                 } catch (error) {
                     console.error('Error loading widget data:', error);
-                    alert('Failed to load widget data: ' + error.message);
+                    alert(WebWayText('Failed to load widget data: {0}', error.message));
                 }
             });
         });
@@ -306,15 +307,15 @@ function initContentZones() {
                 btn.addEventListener('click', async function () {
                     const zoneObject = this.closest('.zone-object-edit');
                     settingsItemId = zoneObject.dataset.itemId;
-                    settingsComponentName = zoneObject.dataset.componentName || 'widget';
+                    settingsComponentName = zoneObject.dataset.componentName || WebWayText('widget');
                     settingsItemVersion = czItemVersion(zoneObject);
 
                     if (window.WebWayAdmin.isEmptyGuid(settingsItemId)) {
-                        alert('Cannot open settings: item ID not found.');
+                        alert(WebWayText('Cannot open settings: item ID not found.'));
                         return;
                     }
 
-                    settingsTitle.textContent = 'Widget Settings — ' + settingsComponentName;
+                    settingsTitle.textContent = WebWayText('Widget Settings — {0}', settingsComponentName);
                     settingsFields.innerHTML = '<p class="has-text-grey">Loading settings…</p>';
                     hideSettingsError();
                     settingsModal.classList.add('is-active');
@@ -367,7 +368,7 @@ function initContentZones() {
 
             const componentName = componentSelector.value;
             if (!componentName) {
-                alert('Please select a component.');
+                alert(WebWayText('Please select a component.'));
                 return;
             }
 
@@ -401,7 +402,7 @@ function initContentZones() {
                 window.location.reload();
             } catch (error) {
                 console.error('Error saving widget:', error);
-                alert('Failed to save widget: ' + error.message);
+                alert(WebWayText('Failed to save widget: {0}', error.message));
             }
         });
     });

@@ -28,7 +28,11 @@ public sealed record RowMenuModel(string ContentType, string Id, string Title)
 
     /// <summary>Descendants the delete takes with it, named in the confirmation (e.g. child pages).</summary>
     public int? DeleteDescendants { get; init; }
+    /// <summary>The descendants' noun in the confirmation (e.g. "child page"), translated when shown.</summary>
     public string? DeleteDescendantLabel { get; init; }
+
+    /// <summary>The plural of <see cref="DeleteDescendantLabel"/>; empty means the label plus "s".</summary>
+    public string? DeleteDescendantPluralLabel { get; init; }
 
     /// <summary>Items before Version history.</summary>
     public Func<object?, IHtmlContent>? ItemsBefore { get; init; }

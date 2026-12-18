@@ -10,29 +10,29 @@
         @<time data-utc-time="@item.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture)">@item.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) UTC</time>;
     var end = schedule?.UnpublishUtc;
     Func<DateTime?, Microsoft.AspNetCore.Mvc.Razor.HelperResult> ends =
-        @<text>@if (item is { } at) {<text> · Ends </text>@time(at)}</text>;
+        @<text>@if (item is { } at) {<text> · @Localizer["Ends"] </text>@time(at)}</text>;
 }
 
 @if (!Model.IsPublished)
 {
     @if (schedule?.PublishUtc is { } start)
     {
-        <span class="tag is-info is-light admin-status"><span class="status-dot" aria-hidden="true"></span>Scheduled · @time(start)</span>
+        <span class="tag is-info is-light admin-status"><span class="status-dot" aria-hidden="true"></span>@Localizer["Scheduled"] · @time(start)</span>
     }
     else
     {
-        <span class="tag is-light admin-status"><span class="status-dot" aria-hidden="true"></span>Draft</span>
+        <span class="tag is-light admin-status"><span class="status-dot" aria-hidden="true"></span>@Localizer["Draft"]</span>
     }
 }
 else if (schedule?.PublishUtc is { } update)
 {
-    <span class="tag is-info admin-status"><span class="status-dot" aria-hidden="true"></span>Live · Update scheduled @time(update)@(ends(end))</span>
+    <span class="tag is-info admin-status"><span class="status-dot" aria-hidden="true"></span>@Localizer["Live"] · @Localizer["Update scheduled"] @time(update)@(ends(end))</span>
 }
 else if (Model.HasPendingChanges)
 {
-    <span class="tag is-warning admin-status"><span class="status-dot" aria-hidden="true"></span>Live · Changes pending@(ends(end))</span>
+    <span class="tag is-warning admin-status"><span class="status-dot" aria-hidden="true"></span>@Localizer["Live"] · @Localizer["Changes pending"]@(ends(end))</span>
 }
 else
 {
-    <span class="tag is-success admin-status"><span class="status-dot" aria-hidden="true"></span>Live@(ends(end))</span>
+    <span class="tag is-success admin-status"><span class="status-dot" aria-hidden="true"></span>@Localizer["Live"]@(ends(end))</span>
 }

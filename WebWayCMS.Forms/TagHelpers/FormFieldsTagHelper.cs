@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Attributes;
 using WebWayCMS.Forms;
+using WebWayCMS.Forms.Localization;
 
 namespace WebWayCMS.TagHelpers;
 
@@ -117,6 +118,10 @@ public class FormFieldsTagHelper : TagHelper
 
         if (properties.Count == 0)
             return;
+
+        // Labels, help and dropdown texts in the admin's language (absent outside the CMS's DI: English).
+        if (ViewContext.HttpContext.RequestServices.GetService<ICmsTextLocalizer>() is { } text)
+            FormPropertyLocalizer.Localize(properties, modelType, text);
 
         // Widget configuration forms carry, per relation property, the "inherit from parent" choices and
         // the stored bindings (DynamicConfigurationForm.Render); every other form has neither.

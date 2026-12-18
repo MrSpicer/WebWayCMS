@@ -3,12 +3,12 @@
 
 @{
     var isEdit = Model?.NodeId != null && Model.NodeId != Guid.Empty;
-    ViewData["Title"] = isEdit ? "Edit Page" : "Create Page";
+    ViewData["Title"] = isEdit ? Localizer.GetString("Edit Page").Value : Localizer.GetString("Create Page").Value;
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
         Fluid = false,
         NodeId = Model?.NodeId,
-        Crumbs = [new AdminCrumb("Pages", Url.Action("Index", "AdminContent", new { contentType = "pages" })!)],
+        Crumbs = [new AdminCrumb(Localizer.GetString("Pages").Value, Url.Action("Index", "AdminContent", new { contentType = "pages" })!)],
     };
     var form = new UpsertFormModel("pages", Model!)
     {
@@ -17,8 +17,8 @@
         FormId = "pageForm",
         // Filled by page-upsert.js with the selected page type's configuration fields.
         AfterFields = @<div id="configurationArea" class="is-hidden">
-                           <h2 id="configurationHeading" class="subtitle mt-4">Configuration</h2>
-                           <p class="help mb-3">These settings belong to the selected page type and will be applied when the page renders.</p>
+                           <h2 id="configurationHeading" class="subtitle mt-4">@Localizer["Configuration"]</h2>
+                           <p class="help mb-3">@Localizer["These settings belong to the selected page type and will be applied when the page renders."]</p>
                            <div id="configFields"></div>
                        </div>,
     };

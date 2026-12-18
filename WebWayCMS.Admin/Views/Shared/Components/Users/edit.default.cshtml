@@ -9,20 +9,22 @@
 <div class="box" data-testid="users-widget-edit">
     <p class="has-text-weight-semibold">
         <span class="icon"><i class="fas fa-users" aria-hidden="true"></i></span>
-        Users @(isList ? "(list)" : "(single user)")
+        @(isList ? Localizer["Users (list)"] : Localizer["Users (single user)"])
     </p>
     <p class="is-size-7 has-text-grey">
         @if (isList)
         {
-            @:@Model.EffectivePageSize per page@(Model.ShowInvite ? ", with the Invite form" : string.Empty). Opens each user at edit/{userId} under this page.
+            @(Model.ShowInvite
+                ? Localizer["{0} per page, with the Invite form. Opens each user at edit/{{userId}} under this page.", Model.EffectivePageSize]
+                : Localizer["{0} per page. Opens each user at edit/{{userId}} under this page.", Model.EffectivePageSize])
         }
         else if (!string.IsNullOrWhiteSpace(Model.UserId))
         {
-            @:Manages user @Model.UserId (or the user named by the URL).
+            @Localizer["Manages user {0} (or the user named by the URL).", Model.UserId]
         }
         else
         {
-            @:Manages the user named by the URL (edit/{userId}). Choose a user ID to show one when the URL names none.
+            @Localizer["Manages the user named by the URL (edit/{{userId}}). Choose a user ID to show one when the URL names none."]
         }
     </p>
 </div>

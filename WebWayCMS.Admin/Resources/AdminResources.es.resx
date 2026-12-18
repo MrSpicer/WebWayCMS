@@ -1,0 +1,1647 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name=" in another tab" xml:space="preserve">
+    <value> en otra pestaña</value>
+  </data>
+  <data name=" via MCP" xml:space="preserve">
+    <value> mediante MCP</value>
+  </data>
+  <data name="(derived)" xml:space="preserve">
+    <value>(derivado)</value>
+  </data>
+  <data name="(unnamed)" xml:space="preserve">
+    <value>(sin nombre)</value>
+  </data>
+  <data name="(untitled)" xml:space="preserve">
+    <value>(sin título)</value>
+  </data>
+  <data name="-- Select a component --" xml:space="preserve">
+    <value>-- Seleccione un componente --</value>
+  </data>
+  <data name="1 day ago" xml:space="preserve">
+    <value>hace 1 día</value>
+  </data>
+  <data name="1 hour ago" xml:space="preserve">
+    <value>hace 1 hora</value>
+  </data>
+  <data name="1 minute ago" xml:space="preserve">
+    <value>hace 1 minuto</value>
+  </data>
+  <data name="A card per content type in the navbar's Content menu, with total, live, draft and pending counts." xml:space="preserve">
+    <value>Una tarjeta por tipo de contenido del menú Contenido, con el total y los recuentos de publicados, borradores y pendientes.</value>
+  </data>
+  <data name="A card per other registered type (registries, zone structure, routes, store-only types) with its count." xml:space="preserve">
+    <value>Una tarjeta por cada otro tipo registrado (registros, estructura de zonas, rutas, tipos sin pantalla) con su recuento.</value>
+  </data>
+  <data name="A new item is created in the selected segment only." xml:space="preserve">
+    <value>Un elemento nuevo se crea solo en el segmento seleccionado.</value>
+  </data>
+  <data name="A new item is created in {0} only." xml:space="preserve">
+    <value>Un elemento nuevo se crea solo en {0}.</value>
+  </data>
+  <data name="A page layout names an MVC layout file and holds the content of its layout zones." xml:space="preserve">
+    <value>Un diseño de página indica un archivo de diseño MVC y contiene el contenido de sus zonas.</value>
+  </data>
+  <data name="a zone editor" xml:space="preserve">
+    <value>un editor de zona</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>Cuenta</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>Acciones</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>Activo</value>
+  </data>
+  <data name="Active API tokens" xml:space="preserve">
+    <value>Tokens de API activos</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Añadir</value>
+  </data>
+  <data name="Add child page" xml:space="preserve">
+    <value>Añadir página secundaria</value>
+  </data>
+  <data name="Add page here" xml:space="preserve">
+    <value>Añadir página aquí</value>
+  </data>
+  <data name="Add role" xml:space="preserve">
+    <value>Añadir rol</value>
+  </data>
+  <data name="Add Widget" xml:space="preserve">
+    <value>Añadir widget</value>
+  </data>
+  <data name="Add widgets in a page's or page layout's zone editor." xml:space="preserve">
+    <value>Añada widgets en el editor de zonas de una página o de un diseño de página.</value>
+  </data>
+  <data name="Add {0}" xml:space="preserve">
+    <value>Añadir: {0}</value>
+  </data>
+  <data name="Added" xml:space="preserve">
+    <value>Añadido</value>
+  </data>
+  <data name="Added since" xml:space="preserve">
+    <value>Añadido desde entonces</value>
+  </data>
+  <data name="Administration" xml:space="preserve">
+    <value>Administración</value>
+  </data>
+  <data name="Advanced" xml:space="preserve">
+    <value>Avanzado</value>
+  </data>
+  <data name="All (not deleted)" xml:space="preserve">
+    <value>Todos (no eliminados)</value>
+  </data>
+  <data name="All articles" xml:space="preserve">
+    <value>Todos los artículos</value>
+  </data>
+  <data name="All lists" xml:space="preserve">
+    <value>Todas las listas</value>
+  </data>
+  <data name="All roles" xml:space="preserve">
+    <value>Todos los roles</value>
+  </data>
+  <data name="All users" xml:space="preserve">
+    <value>Todos los usuarios</value>
+  </data>
+  <data name="an editor" xml:space="preserve">
+    <value>un editor</value>
+  </data>
+  <data name="API Tokens" xml:space="preserve">
+    <value>Tokens de API</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>Aprobado</value>
+  </data>
+  <data name="Archived" xml:space="preserve">
+    <value>Archivado</value>
+  </data>
+  <data name="Are you sure you want to delete this item? This cannot be undone." xml:space="preserve">
+    <value>¿Seguro que desea eliminar este elemento? No se puede deshacer.</value>
+  </data>
+  <data name="Article list" xml:space="preserve">
+    <value>Lista de artículos</value>
+  </data>
+  <data name="Article Lists" xml:space="preserve">
+    <value>Listas de artículos</value>
+  </data>
+  <data name="Articles" xml:space="preserve">
+    <value>Artículos</value>
+  </data>
+  <data name="Articles in {0}" xml:space="preserve">
+    <value>Artículos de {0}</value>
+  </data>
+  <data name="Assignments" xml:space="preserve">
+    <value>Asignaciones</value>
+  </data>
+  <data name="Author" xml:space="preserve">
+    <value>Autor</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Volver</value>
+  </data>
+  <data name="Back to editor" xml:space="preserve">
+    <value>Volver al editor</value>
+  </data>
+  <data name="Back to history" xml:space="preserve">
+    <value>Volver al historial</value>
+  </data>
+  <data name="Back to listing" xml:space="preserve">
+    <value>Volver a la lista</value>
+  </data>
+  <data name="Back to Page Layouts" xml:space="preserve">
+    <value>Volver a diseños de página</value>
+  </data>
+  <data name="Back to Pages" xml:space="preserve">
+    <value>Volver a páginas</value>
+  </data>
+  <data name="Built-in" xml:space="preserve">
+    <value>Integrado</value>
+  </data>
+  <data name="By" xml:space="preserve">
+    <value>Por</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="Cannot delete: Item ID not found." xml:space="preserve">
+    <value>No se puede eliminar: no se encontró el id. del elemento.</value>
+  </data>
+  <data name="Cannot edit: Item ID not found." xml:space="preserve">
+    <value>No se puede editar: no se encontró el id. del elemento.</value>
+  </data>
+  <data name="Cannot open settings: item ID not found." xml:space="preserve">
+    <value>No se puede abrir la configuración: no se encontró el id. del elemento.</value>
+  </data>
+  <data name="Category" xml:space="preserve">
+    <value>Categoría</value>
+  </data>
+  <data name="Change" xml:space="preserve">
+    <value>Cambio</value>
+  </data>
+  <data name="Change it later in the widget settings (cog)." xml:space="preserve">
+    <value>Puede cambiarlo más tarde en la configuración del widget (engranaje).</value>
+  </data>
+  <data name="Change Note" xml:space="preserve">
+    <value>Nota del cambio</value>
+  </data>
+  <data name="Changed" xml:space="preserve">
+    <value>Modificado</value>
+  </data>
+  <data name="Changes" xml:space="preserve">
+    <value>Cambios</value>
+  </data>
+  <data name="Changes are relative to the entry before this one." xml:space="preserve">
+    <value>Los cambios son respecto a la entrada anterior.</value>
+  </data>
+  <data name="Changes pending" xml:space="preserve">
+    <value>Cambios pendientes</value>
+  </data>
+  <data name="Changing it also changes the username. The new address must be confirmed before the user can sign in." xml:space="preserve">
+    <value>Cambiarlo también cambia el nombre de usuario. La nueva dirección debe confirmarse antes de que el usuario pueda iniciar sesión.</value>
+  </data>
+  <data name="child item" xml:space="preserve">
+    <value>elemento secundario</value>
+  </data>
+  <data name="child items" xml:space="preserve">
+    <value>elementos secundarios</value>
+  </data>
+  <data name="child page" xml:space="preserve">
+    <value>página secundaria</value>
+  </data>
+  <data name="child pages" xml:space="preserve">
+    <value>páginas secundarias</value>
+  </data>
+  <data name="Child zones" xml:space="preserve">
+    <value>Zonas secundarias</value>
+  </data>
+  <data name="Clear filter" xml:space="preserve">
+    <value>Quitar filtro</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="Close dialog" xml:space="preserve">
+    <value>Cerrar el cuadro de diálogo</value>
+  </data>
+  <data name="CLR type" xml:space="preserve">
+    <value>Tipo CLR</value>
+  </data>
+  <data name="CMS route, user and media library summaries." xml:space="preserve">
+    <value>Resúmenes de rutas del CMS, usuarios y biblioteca de medios.</value>
+  </data>
+  <data name="CMS Routes" xml:space="preserve">
+    <value>Rutas del CMS</value>
+  </data>
+  <data name="Compare &amp;amp; revert" xml:space="preserve">
+    <value>Comparar y revertir</value>
+  </data>
+  <data name="Compare with {0} UTC: {1}" xml:space="preserve">
+    <value>Comparar con {0} UTC: {1}</value>
+  </data>
+  <data name="Component" xml:space="preserve">
+    <value>Componente</value>
+  </data>
+  <data name="Configuration" xml:space="preserve">
+    <value>Configuración</value>
+  </data>
+  <data name="Confirm Delete" xml:space="preserve">
+    <value>Confirmar eliminación</value>
+  </data>
+  <data name="Content" xml:space="preserve">
+    <value>Contenido</value>
+  </data>
+  <data name="Content Blocks" xml:space="preserve">
+    <value>Bloques de contenido</value>
+  </data>
+  <data name="Content Type" xml:space="preserve">
+    <value>Tipo de contenido</value>
+  </data>
+  <data name="Content Types" xml:space="preserve">
+    <value>Tipos de contenido</value>
+  </data>
+  <data name="Content Zone Items" xml:space="preserve">
+    <value>Elementos de zona</value>
+  </data>
+  <data name="Content Zones" xml:space="preserve">
+    <value>Zonas de contenido</value>
+  </data>
+  <data name="Controller" xml:space="preserve">
+    <value>Controlador</value>
+  </data>
+  <data name="create in {0}" xml:space="preserve">
+    <value>crear en {0}</value>
+  </data>
+  <data name="Create New" xml:space="preserve">
+    <value>Crear</value>
+  </data>
+  <data name="Create New and Manage links for every content type in the navbar's Content menu." xml:space="preserve">
+    <value>Enlaces Crear y Gestionar para cada tipo de contenido del menú Contenido.</value>
+  </data>
+  <data name="Create or edit related content" xml:space="preserve">
+    <value>Crear o editar el contenido relacionado</value>
+  </data>
+  <data name="Create Page" xml:space="preserve">
+    <value>Crear página</value>
+  </data>
+  <data name="Create reusable content blocks to embed across your site." xml:space="preserve">
+    <value>Cree bloques de contenido reutilizables para insertarlos en todo el sitio.</value>
+  </data>
+  <data name="Create routes to map URL patterns to controllers." xml:space="preserve">
+    <value>Cree rutas para asignar patrones de URL a controladores.</value>
+  </data>
+  <data name="Create segment version" xml:space="preserve">
+    <value>Crear la versión del segmento</value>
+  </data>
+  <data name="Create the first article in this list." xml:space="preserve">
+    <value>Cree el primer artículo de esta lista.</value>
+  </data>
+  <data name="Create your first article list to get started." xml:space="preserve">
+    <value>Cree su primera lista de artículos para empezar.</value>
+  </data>
+  <data name="Create your first article." xml:space="preserve">
+    <value>Cree su primer artículo.</value>
+  </data>
+  <data name="Create your first page to get started." xml:space="preserve">
+    <value>Cree su primera página para empezar.</value>
+  </data>
+  <data name="Created" xml:space="preserve">
+    <value>Creado</value>
+  </data>
+  <data name="Culture" xml:space="preserve">
+    <value>Referencia cultural</value>
+  </data>
+  <data name="Danger zone" xml:space="preserve">
+    <value>Zona de peligro</value>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>Predeterminado</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Eliminar</value>
+  </data>
+  <data name="Delete &quot;{0}&quot; and its {1} {2}? This cannot be undone." xml:space="preserve">
+    <value>¿Eliminar «{0}» y sus {1} {2}? Esta acción no se puede deshacer.</value>
+  </data>
+  <data name="Delete &quot;{0}&quot;? This cannot be undone." xml:space="preserve">
+    <value>¿Eliminar «{0}»? Esta acción no se puede deshacer.</value>
+  </data>
+  <data name="Delete entry" xml:space="preserve">
+    <value>Eliminar entrada</value>
+  </data>
+  <data name="Delete permanently" xml:space="preserve">
+    <value>Eliminar definitivamente</value>
+  </data>
+  <data name="Delete the selected segment version of &quot;{0}&quot;? Its other versions are kept." xml:space="preserve">
+    <value>¿Eliminar la versión del segmento seleccionado de «{0}»? Se conservan sus demás versiones.</value>
+  </data>
+  <data name="Delete the {0} version of &quot;{1}&quot;? Its other languages and versions are kept." xml:space="preserve">
+    <value>¿Eliminar la versión en {0} de «{1}»? Se conservan sus demás idiomas y versiones.</value>
+  </data>
+  <data name="Delete user" xml:space="preserve">
+    <value>Eliminar usuario</value>
+  </data>
+  <data name="Delete {0}" xml:space="preserve">
+    <value>Eliminar {0}</value>
+  </data>
+  <data name="Delete {0} permanently? Their roles, logins, passkeys, API tokens and profile go too, and the email becomes free. This cannot be undone." xml:space="preserve">
+    <value>¿Eliminar {0} definitivamente? También se eliminan sus roles, inicios de sesión, claves de acceso, tokens de API y perfil, y el correo queda libre. No se puede deshacer.</value>
+  </data>
+  <data name="Delete {0}? The account is locked and hidden from the list; you can restore it later or delete it permanently." xml:space="preserve">
+    <value>¿Eliminar {0}? La cuenta se bloquea y se oculta de la lista; podrá restaurarla más tarde o eliminarla definitivamente.</value>
+  </data>
+  <data name="Deleted" xml:space="preserve">
+    <value>Eliminado</value>
+  </data>
+  <data name="Deleted {0}. The account is locked and its email stays reserved until it is restored or deleted permanently." xml:space="preserve">
+    <value>Eliminado el {0}. La cuenta está bloqueada y su correo sigue reservado hasta que se restaure o se elimine definitivamente.</value>
+  </data>
+  <data name="Discard changes" xml:space="preserve">
+    <value>Descartar cambios</value>
+  </data>
+  <data name="Display Mode" xml:space="preserve">
+    <value>Modo de visualización</value>
+  </data>
+  <data name="Display Name" xml:space="preserve">
+    <value>Nombre visible</value>
+  </data>
+  <data name="Draft" xml:space="preserve">
+    <value>Borrador</value>
+  </data>
+  <data name="Drag to move · ↑/↓ to reorder" xml:space="preserve">
+    <value>Arrastre para mover · ↑/↓ para reordenar</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Editar</value>
+  </data>
+  <data name="Edit Article" xml:space="preserve">
+    <value>Editar artículo</value>
+  </data>
+  <data name="Edit Article List" xml:space="preserve">
+    <value>Editar lista de artículos</value>
+  </data>
+  <data name="Edit CMS Route" xml:space="preserve">
+    <value>Editar ruta del CMS</value>
+  </data>
+  <data name="Edit Content Block" xml:space="preserve">
+    <value>Editar bloque de contenido</value>
+  </data>
+  <data name="Edit Content Type" xml:space="preserve">
+    <value>Editar tipo de contenido</value>
+  </data>
+  <data name="Edit Content Zone" xml:space="preserve">
+    <value>Editar zona de contenido</value>
+  </data>
+  <data name="Edit Form Component" xml:space="preserve">
+    <value>Editar componente de formulario</value>
+  </data>
+  <data name="Edit from its owner" xml:space="preserve">
+    <value>Editar desde su propietario</value>
+  </data>
+  <data name="Edit Image" xml:space="preserve">
+    <value>Editar imagen</value>
+  </data>
+  <data name="Edit Item" xml:space="preserve">
+    <value>Editar elemento</value>
+  </data>
+  <data name="Edit layout" xml:space="preserve">
+    <value>Editar diseño</value>
+  </data>
+  <data name="Edit Page" xml:space="preserve">
+    <value>Editar página</value>
+  </data>
+  <data name="Edit Page Layout" xml:space="preserve">
+    <value>Editar diseño de página</value>
+  </data>
+  <data name="Edit Page Type" xml:space="preserve">
+    <value>Editar tipo de página</value>
+  </data>
+  <data name="Edit Route" xml:space="preserve">
+    <value>Editar ruta</value>
+  </data>
+  <data name="Edit the layout's zones" xml:space="preserve">
+    <value>Editar las zonas del diseño</value>
+  </data>
+  <data name="Edit the page's zones" xml:space="preserve">
+    <value>Editar las zonas de la página</value>
+  </data>
+  <data name="Edit Widget" xml:space="preserve">
+    <value>Editar widget</value>
+  </data>
+  <data name="Edit zone" xml:space="preserve">
+    <value>Editar zona</value>
+  </data>
+  <data name="Edit Zone: {0}" xml:space="preserve">
+    <value>Editar zona: {0}</value>
+  </data>
+  <data name="Edit zones" xml:space="preserve">
+    <value>Editar zonas</value>
+  </data>
+  <data name="Edit Zones: {0}" xml:space="preserve">
+    <value>Editar zonas: {0}</value>
+  </data>
+  <data name="Edit {0}" xml:space="preserve">
+    <value>Editar {0}</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>Correo electrónico</value>
+  </data>
+  <data name="Email confirmed" xml:space="preserve">
+    <value>Correo confirmado</value>
+  </data>
+  <data name="Ends" xml:space="preserve">
+    <value>Finaliza</value>
+  </data>
+  <data name="Entry details" xml:space="preserve">
+    <value>Detalles de la entrada</value>
+  </data>
+  <data name="Every change to this page layout or its widgets records an entry; {0} entries are what went live. Reverting to any entry restores it as drafts (the revert is recorded too, so it can be undone); the live site changes only when you publish." xml:space="preserve">
+    <value>Cada cambio en este diseño de página o en sus widgets registra una entrada; las entradas {0} son las que se publicaron. Revertir a cualquier entrada la restaura como borrador (la reversión también se registra, así que se puede deshacer); el sitio en línea solo cambia al publicar.</value>
+  </data>
+  <data name="Every change to this page or its widgets records an entry; {0} entries are what went live. Reverting to any entry restores it as drafts (the revert is recorded too, so it can be undone); the live site changes only when you publish." xml:space="preserve">
+    <value>Cada cambio en esta página o en sus widgets registra una entrada; las entradas {0} son las que se publicaron. Revertir a cualquier entrada la restaura como borrador (la reversión también se registra, así que se puede deshacer); el sitio en línea solo cambia al publicar.</value>
+  </data>
+  <data name="Every content type registered in code. Names and descriptions are editable; registrations are created and kept in sync by the code." xml:space="preserve">
+    <value>Todos los tipos de contenido registrados en el código. Los nombres y descripciones se pueden editar; el código crea y sincroniza los registros.</value>
+  </data>
+  <data name="Every user's API tokens" xml:space="preserve">
+    <value>Tokens de API de todos los usuarios</value>
+  </data>
+  <data name="Expired" xml:space="preserve">
+    <value>Caducado</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>Caduca</value>
+  </data>
+  <data name="External logins" xml:space="preserve">
+    <value>Inicios de sesión externos</value>
+  </data>
+  <data name="Failed attempts" xml:space="preserve">
+    <value>Intentos fallidos</value>
+  </data>
+  <data name="Failed to delete" xml:space="preserve">
+    <value>No se pudo eliminar</value>
+  </data>
+  <data name="Failed to delete widget: {0}" xml:space="preserve">
+    <value>No se pudo eliminar el widget: {0}</value>
+  </data>
+  <data name="Failed to load available views" xml:space="preserve">
+    <value>No se pudieron cargar las vistas disponibles</value>
+  </data>
+  <data name="Failed to load configuration form" xml:space="preserve">
+    <value>No se pudo cargar el formulario de configuración</value>
+  </data>
+  <data name="Failed to load entities" xml:space="preserve">
+    <value>No se pudieron cargar los elementos</value>
+  </data>
+  <data name="Failed to load form" xml:space="preserve">
+    <value>No se pudo cargar el formulario</value>
+  </data>
+  <data name="Failed to load item" xml:space="preserve">
+    <value>No se pudo cargar el elemento</value>
+  </data>
+  <data name="Failed to load item data" xml:space="preserve">
+    <value>No se pudieron cargar los datos del elemento</value>
+  </data>
+  <data name="Failed to load the settings form" xml:space="preserve">
+    <value>No se pudo cargar el formulario de configuración</value>
+  </data>
+  <data name="Failed to load widget data: {0}" xml:space="preserve">
+    <value>No se pudieron cargar los datos del widget: {0}</value>
+  </data>
+  <data name="Failed to load {0}" xml:space="preserve">
+    <value>No se pudo cargar: {0}</value>
+  </data>
+  <data name="Failed to move widget" xml:space="preserve">
+    <value>No se pudo mover el widget</value>
+  </data>
+  <data name="Failed to move widget: {0}" xml:space="preserve">
+    <value>No se pudo mover el widget: {0}</value>
+  </data>
+  <data name="Failed to save" xml:space="preserve">
+    <value>No se pudo guardar</value>
+  </data>
+  <data name="Failed to save settings" xml:space="preserve">
+    <value>No se pudo guardar la configuración</value>
+  </data>
+  <data name="Failed to save widget: {0}" xml:space="preserve">
+    <value>No se pudo guardar el widget: {0}</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>Filtrar</value>
+  </data>
+  <data name="Filter by role" xml:space="preserve">
+    <value>Filtrar por rol</value>
+  </data>
+  <data name="Filter by status" xml:space="preserve">
+    <value>Filtrar por estado</value>
+  </data>
+  <data name="Filtered by page: {0}" xml:space="preserve">
+    <value>Filtrado por página: {0}</value>
+  </data>
+  <data name="Filtered by zone: {0}" xml:space="preserve">
+    <value>Filtrado por zona: {0}</value>
+  </data>
+  <data name="First name" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="Form Components" xml:space="preserve">
+    <value>Componentes de formulario</value>
+  </data>
+  <data name="Go to the newest entries" xml:space="preserve">
+    <value>Ir a las entradas más recientes</value>
+  </data>
+  <data name="History" xml:space="preserve">
+    <value>Historial</value>
+  </data>
+  <data name="History of {0}" xml:space="preserve">
+    <value>Historial de {0}</value>
+  </data>
+  <data name="History pages" xml:space="preserve">
+    <value>Páginas del historial</value>
+  </data>
+  <data name="Images" xml:space="preserve">
+    <value>Imágenes</value>
+  </data>
+  <data name="Inactive" xml:space="preserve">
+    <value>Inactivo</value>
+  </data>
+  <data name="InReview" xml:space="preserve">
+    <value>En revisión</value>
+  </data>
+  <data name="Invite user" xml:space="preserve">
+    <value>Invitar usuario</value>
+  </data>
+  <data name="Invited" xml:space="preserve">
+    <value>Invitado</value>
+  </data>
+  <data name="Items (advanced)" xml:space="preserve">
+    <value>Elementos (avanzado)</value>
+  </data>
+  <data name="Items in: {0}" xml:space="preserve">
+    <value>Elementos de: {0}</value>
+  </data>
+  <data name="Items with no version in the selected language" xml:space="preserve">
+    <value>Elementos sin versión en el idioma seleccionado</value>
+  </data>
+  <data name="just now" xml:space="preserve">
+    <value>justo ahora</value>
+  </data>
+  <data name="Key" xml:space="preserve">
+    <value>Clave</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
+  <data name="Last login" xml:space="preserve">
+    <value>Último inicio de sesión</value>
+  </data>
+  <data name="Last name" xml:space="preserve">
+    <value>Apellidos</value>
+  </data>
+  <data name="Last used" xml:space="preserve">
+    <value>Último uso</value>
+  </data>
+  <data name="Latest" xml:space="preserve">
+    <value>Última</value>
+  </data>
+  <data name="Layout file" xml:space="preserve">
+    <value>Archivo de diseño</value>
+  </data>
+  <data name="Layout history: {0}" xml:space="preserve">
+    <value>Historial del diseño: {0}</value>
+  </data>
+  <data name="Layout history: {0} — {1} UTC" xml:space="preserve">
+    <value>Historial del diseño: {0} — {1} UTC</value>
+  </data>
+  <data name="List" xml:space="preserve">
+    <value>Lista</value>
+  </data>
+  <data name="List Mode" xml:space="preserve">
+    <value>Modo lista</value>
+  </data>
+  <data name="List of article lists" xml:space="preserve">
+    <value>Lista de listas de artículos</value>
+  </data>
+  <data name="List of CMS routes" xml:space="preserve">
+    <value>Lista de rutas del CMS</value>
+  </data>
+  <data name="List of content blocks" xml:space="preserve">
+    <value>Lista de bloques de contenido</value>
+  </data>
+  <data name="List of content type registrations" xml:space="preserve">
+    <value>Lista de registros de tipos de contenido</value>
+  </data>
+  <data name="List of content zone items" xml:space="preserve">
+    <value>Lista de elementos de zona</value>
+  </data>
+  <data name="List of content zones" xml:space="preserve">
+    <value>Lista de zonas de contenido</value>
+  </data>
+  <data name="List of form component registrations" xml:space="preserve">
+    <value>Lista de registros de componentes de formulario</value>
+  </data>
+  <data name="List of images" xml:space="preserve">
+    <value>Lista de imágenes</value>
+  </data>
+  <data name="List of page controller registrations" xml:space="preserve">
+    <value>Lista de registros de tipos de página</value>
+  </data>
+  <data name="List of page layouts" xml:space="preserve">
+    <value>Lista de diseños de página</value>
+  </data>
+  <data name="List of pages" xml:space="preserve">
+    <value>Lista de páginas</value>
+  </data>
+  <data name="List of widget registrations" xml:space="preserve">
+    <value>Lista de registros de widgets</value>
+  </data>
+  <data name="List pages" xml:space="preserve">
+    <value>Páginas de la lista</value>
+  </data>
+  <data name="Lists roles with their member counts; creates, renames and deletes custom roles." xml:space="preserve">
+    <value>Muestra los roles con su número de miembros; crea, cambia el nombre y elimina roles personalizados.</value>
+  </data>
+  <data name="Live" xml:space="preserve">
+    <value>En línea</value>
+  </data>
+  <data name="Load" xml:space="preserve">
+    <value>Cargar</value>
+  </data>
+  <data name="Loading {0}..." xml:space="preserve">
+    <value>Cargando: {0}…</value>
+  </data>
+  <data name="local" xml:space="preserve">
+    <value>local</value>
+  </data>
+  <data name="Lock" xml:space="preserve">
+    <value>Bloquear</value>
+  </data>
+  <data name="Locked" xml:space="preserve">
+    <value>Bloqueado</value>
+  </data>
+  <data name="Locked until" xml:space="preserve">
+    <value>Bloqueado hasta</value>
+  </data>
+  <data name="Manage" xml:space="preserve">
+    <value>Gestionar</value>
+  </data>
+  <data name="Manage {0}" xml:space="preserve">
+    <value>Gestionar {0}</value>
+  </data>
+  <data name="Manages the user named by the URL (edit/{{userId}}). Choose a user ID to show one when the URL names none." xml:space="preserve">
+    <value>Gestiona el usuario indicado por la URL (edit/{{userId}}). Elija un ID de usuario para mostrarlo cuando la URL no indique ninguno.</value>
+  </data>
+  <data name="Manages user {0} (or the user named by the URL)." xml:space="preserve">
+    <value>Gestiona el usuario {0} (o el indicado por la URL).</value>
+  </data>
+  <data name="Mark email confirmed" xml:space="preserve">
+    <value>Marcar correo como confirmado</value>
+  </data>
+  <data name="Media" xml:space="preserve">
+    <value>Medios</value>
+  </data>
+  <data name="Members" xml:space="preserve">
+    <value>Miembros</value>
+  </data>
+  <data name="Mode" xml:space="preserve">
+    <value>Modo</value>
+  </data>
+  <data name="Modified" xml:space="preserve">
+    <value>Modificado</value>
+  </data>
+  <data name="More actions for {0}" xml:space="preserve">
+    <value>Más acciones para {0}</value>
+  </data>
+  <data name="Move down" xml:space="preserve">
+    <value>Bajar</value>
+  </data>
+  <data name="Move up" xml:space="preserve">
+    <value>Subir</value>
+  </data>
+  <data name="Move {0}" xml:space="preserve">
+    <value>Mover {0}</value>
+  </data>
+  <data name="Move {0} down" xml:space="preserve">
+    <value>Bajar {0}</value>
+  </data>
+  <data name="Move {0} up" xml:space="preserve">
+    <value>Subir {0}</value>
+  </data>
+  <data name="Moved" xml:space="preserve">
+    <value>Movido</value>
+  </data>
+  <data name="My tokens" xml:space="preserve">
+    <value>Mis tokens</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="Navigation Name" xml:space="preserve">
+    <value>Nombre de navegación</value>
+  </data>
+  <data name="Needed only when granting the Admin role." xml:space="preserve">
+    <value>Solo es necesaria al conceder el rol Admin.</value>
+  </data>
+  <data name="Needed only when the invite grants the Admin role." xml:space="preserve">
+    <value>Solo es necesaria si la invitación concede el rol Admin.</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>Nunca</value>
+  </data>
+  <data name="New Article" xml:space="preserve">
+    <value>Nuevo artículo</value>
+  </data>
+  <data name="New Article List" xml:space="preserve">
+    <value>Nueva lista de artículos</value>
+  </data>
+  <data name="New CMS Route" xml:space="preserve">
+    <value>Nueva ruta del CMS</value>
+  </data>
+  <data name="New Content Block" xml:space="preserve">
+    <value>Nuevo bloque de contenido</value>
+  </data>
+  <data name="New Content Zone" xml:space="preserve">
+    <value>Nueva zona de contenido</value>
+  </data>
+  <data name="New Form Component" xml:space="preserve">
+    <value>Nuevo componente de formulario</value>
+  </data>
+  <data name="New Image" xml:space="preserve">
+    <value>Nueva imagen</value>
+  </data>
+  <data name="New Item" xml:space="preserve">
+    <value>Nuevo elemento</value>
+  </data>
+  <data name="New name for {0}" xml:space="preserve">
+    <value>Nuevo nombre para {0}</value>
+  </data>
+  <data name="New Page" xml:space="preserve">
+    <value>Nueva página</value>
+  </data>
+  <data name="New Page Layout" xml:space="preserve">
+    <value>Nuevo diseño de página</value>
+  </data>
+  <data name="New Page Type" xml:space="preserve">
+    <value>Nuevo tipo de página</value>
+  </data>
+  <data name="New role name" xml:space="preserve">
+    <value>Nombre del nuevo rol</value>
+  </data>
+  <data name="New Route" xml:space="preserve">
+    <value>Nueva ruta</value>
+  </data>
+  <data name="New Widget" xml:space="preserve">
+    <value>Nuevo widget</value>
+  </data>
+  <data name="New {0}" xml:space="preserve">
+    <value>Crear: {0}</value>
+  </data>
+  <data name="Newer" xml:space="preserve">
+    <value>Más recientes</value>
+  </data>
+  <data name="Next" xml:space="preserve">
+    <value>Siguiente</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="No API tokens yet" xml:space="preserve">
+    <value>Aún no hay tokens de API</value>
+  </data>
+  <data name="No article lists yet" xml:space="preserve">
+    <value>Aún no hay listas de artículos</value>
+  </data>
+  <data name="No articles yet" xml:space="preserve">
+    <value>Aún no hay artículos</value>
+  </data>
+  <data name="No content blocks yet" xml:space="preserve">
+    <value>Aún no hay bloques de contenido</value>
+  </data>
+  <data name="No content store is registered for this key any more." xml:space="preserve">
+    <value>Ya no hay ningún almacén de contenido registrado para esta clave.</value>
+  </data>
+  <data name="No content type registrations" xml:space="preserve">
+    <value>No hay registros de tipos de contenido</value>
+  </data>
+  <data name="No content types are registered." xml:space="preserve">
+    <value>No hay tipos de contenido registrados.</value>
+  </data>
+  <data name="No content yet." xml:space="preserve">
+    <value>Aún no hay contenido.</value>
+  </data>
+  <data name="No content zones yet" xml:space="preserve">
+    <value>Aún no hay zonas de contenido</value>
+  </data>
+  <data name="No edit preview — this widget renders its public view on the site." xml:space="preserve">
+    <value>Sin vista previa de edición: este widget muestra su vista pública en el sitio.</value>
+  </data>
+  <data name="No form component registrations" xml:space="preserve">
+    <value>No hay registros de componentes de formulario</value>
+  </data>
+  <data name="No history yet. An entry is recorded every time this page layout or one of its widgets changes." xml:space="preserve">
+    <value>Aún no hay historial. Se registra una entrada cada vez que cambia este diseño de página o uno de sus widgets.</value>
+  </data>
+  <data name="No history yet. An entry is recorded every time this page or one of its widgets changes." xml:space="preserve">
+    <value>Aún no hay historial. Se registra una entrada cada vez que cambia esta página o uno de sus widgets.</value>
+  </data>
+  <data name="No images yet" xml:space="preserve">
+    <value>Aún no hay imágenes</value>
+  </data>
+  <data name="No items in this zone yet" xml:space="preserve">
+    <value>Aún no hay elementos en esta zona</value>
+  </data>
+  <data name="No items on this page ({0} in all)" xml:space="preserve">
+    <value>No hay elementos en esta página ({0} en total)</value>
+  </data>
+  <data name="No page layouts yet" xml:space="preserve">
+    <value>Aún no hay diseños de página</value>
+  </data>
+  <data name="No page type registrations" xml:space="preserve">
+    <value>No hay registros de tipos de página</value>
+  </data>
+  <data name="No pages yet" xml:space="preserve">
+    <value>Aún no hay páginas</value>
+  </data>
+  <data name="No route drafts." xml:space="preserve">
+    <value>No hay borradores de rutas.</value>
+  </data>
+  <data name="No routes yet" xml:space="preserve">
+    <value>Aún no hay rutas</value>
+  </data>
+  <data name="No routes." xml:space="preserve">
+    <value>No hay rutas.</value>
+  </data>
+  <data name="No users match" xml:space="preserve">
+    <value>Ningún usuario coincide</value>
+  </data>
+  <data name="No widget registrations" xml:space="preserve">
+    <value>No hay registros de widgets</value>
+  </data>
+  <data name="No widgets." xml:space="preserve">
+    <value>No hay widgets.</value>
+  </data>
+  <data name="No zone items yet" xml:space="preserve">
+    <value>Aún no hay elementos de zona</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Ninguno</value>
+  </data>
+  <data name="Not published" xml:space="preserve">
+    <value>No publicado</value>
+  </data>
+  <data name="Not set" xml:space="preserve">
+    <value>No establecida</value>
+  </data>
+  <data name="Not shown on the page — drag these widgets into a zone above, or remove them." xml:space="preserve">
+    <value>No se muestra en la página: arrastre estos widgets a una zona de arriba o elimínelos.</value>
+  </data>
+  <data name="Not supported" xml:space="preserve">
+    <value>No admitido</value>
+  </data>
+  <data name="Not translated" xml:space="preserve">
+    <value>Sin traducir</value>
+  </data>
+  <data name="Nothing here yet." xml:space="preserve">
+    <value>Aún no hay nada.</value>
+  </data>
+  <data name="Nothing renders this item's zone." xml:space="preserve">
+    <value>Nada muestra la zona de este elemento.</value>
+  </data>
+  <data name="Now “{0}”, was “{1}” (title, URL, page type or configuration differ)." xml:space="preserve">
+    <value>Ahora «{0}», antes «{1}» (difieren el título, la URL, el tipo de página o la configuración).</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Desactivada</value>
+  </data>
+  <data name="Older" xml:space="preserve">
+    <value>Más antiguas</value>
+  </data>
+  <data name="On" xml:space="preserve">
+    <value>Activada</value>
+  </data>
+  <data name="Open image" xml:space="preserve">
+    <value>Abrir imagen</value>
+  </data>
+  <data name="Order" xml:space="preserve">
+    <value>Orden</value>
+  </data>
+  <data name="Orphaned" xml:space="preserve">
+    <value>Huérfano</value>
+  </data>
+  <data name="Owned by content" xml:space="preserve">
+    <value>Pertenece a un contenido</value>
+  </data>
+  <data name="Owned by {0}" xml:space="preserve">
+    <value>Pertenece a {0}</value>
+  </data>
+  <data name="Owner" xml:space="preserve">
+    <value>Propietario</value>
+  </data>
+  <data name="Owning Type" xml:space="preserve">
+    <value>Tipo propietario</value>
+  </data>
+  <data name="Page" xml:space="preserve">
+    <value>Página</value>
+  </data>
+  <data name="Page history for {0}" xml:space="preserve">
+    <value>Historial de la página {0}</value>
+  </data>
+  <data name="Page history: {0}" xml:space="preserve">
+    <value>Historial de la página: {0}</value>
+  </data>
+  <data name="Page history: {0} — {1} UTC" xml:space="preserve">
+    <value>Historial de la página: {0} — {1} UTC</value>
+  </data>
+  <data name="Page layout" xml:space="preserve">
+    <value>Diseño de página</value>
+  </data>
+  <data name="Page Layouts" xml:space="preserve">
+    <value>Diseños de página</value>
+  </data>
+  <data name="Page settings" xml:space="preserve">
+    <value>Configuración de la página</value>
+  </data>
+  <data name="Page settings changed" xml:space="preserve">
+    <value>Configuración de la página modificada</value>
+  </data>
+  <data name="Page title" xml:space="preserve">
+    <value>Título de la página</value>
+  </data>
+  <data name="Page Types" xml:space="preserve">
+    <value>Tipos de página</value>
+  </data>
+  <data name="Page updated" xml:space="preserve">
+    <value>Página actualizada</value>
+  </data>
+  <data name="Pages" xml:space="preserve">
+    <value>Páginas</value>
+  </data>
+  <data name="Pages that pick no layout render in this one" xml:space="preserve">
+    <value>Las páginas que no eligen diseño se muestran en este</value>
+  </data>
+  <data name="Passkeys" xml:space="preserve">
+    <value>Claves de acceso</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Contraseña</value>
+  </data>
+  <data name="Pattern" xml:space="preserve">
+    <value>Patrón</value>
+  </data>
+  <data name="Pending changes" xml:space="preserve">
+    <value>Cambios pendientes</value>
+  </data>
+  <data name="Personal access tokens for the MCP endpoint. A token acts as its user with that user's current roles. Users create their own under their account's API tokens page." xml:space="preserve">
+    <value>Tokens de acceso personal para el punto de conexión MCP. Un token actúa como su usuario, con los roles actuales de ese usuario. Los usuarios crean los suyos en la página Tokens de API de su cuenta.</value>
+  </data>
+  <data name="Phone number" xml:space="preserve">
+    <value>Número de teléfono</value>
+  </data>
+  <data name="Please select a component." xml:space="preserve">
+    <value>Seleccione un componente.</value>
+  </data>
+  <data name="Position" xml:space="preserve">
+    <value>Posición</value>
+  </data>
+  <data name="Position in the zone" xml:space="preserve">
+    <value>Posición en la zona</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Vista previa</value>
+  </data>
+  <data name="Preview draft" xml:space="preserve">
+    <value>Vista previa del borrador</value>
+  </data>
+  <data name="Preview entry" xml:space="preserve">
+    <value>Vista previa de la entrada</value>
+  </data>
+  <data name="Preview {0} UTC: {1}" xml:space="preserve">
+    <value>Vista previa de {0} UTC: {1}</value>
+  </data>
+  <data name="Previous" xml:space="preserve">
+    <value>Anterior</value>
+  </data>
+  <data name="Previous entry" xml:space="preserve">
+    <value>Entrada anterior</value>
+  </data>
+  <data name="Projected" xml:space="preserve">
+    <value>Proyectado</value>
+  </data>
+  <data name="Publish" xml:space="preserve">
+    <value>Publicar</value>
+  </data>
+  <data name="Published" xml:space="preserve">
+    <value>Publicado</value>
+  </data>
+  <data name="Quick Actions" xml:space="preserve">
+    <value>Acciones rápidas</value>
+  </data>
+  <data name="Recent Changes" xml:space="preserve">
+    <value>Cambios recientes</value>
+  </data>
+  <data name="Register field editors to make them available in admin forms." xml:space="preserve">
+    <value>Registre editores de campo para que estén disponibles en los formularios de administración.</value>
+  </data>
+  <data name="Register page controllers to make them available as page types." xml:space="preserve">
+    <value>Registre controladores de página para que estén disponibles como tipos de página.</value>
+  </data>
+  <data name="Register ViewComponents to make them available in content zones." xml:space="preserve">
+    <value>Registre ViewComponents para que estén disponibles en las zonas de contenido.</value>
+  </data>
+  <data name="Registrations are created at startup for every registered content store." xml:space="preserve">
+    <value>Los registros se crean al iniciar para cada almacén de contenido registrado.</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>Recargar</value>
+  </data>
+  <data name="Reload before saving, or your save will be refused." xml:space="preserve">
+    <value>Recargue antes de guardar o se rechazará el cambio.</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Quitar</value>
+  </data>
+  <data name="Remove &quot;{0}&quot; and the 1 widget inside it? They stay in their history and can be restored from there." xml:space="preserve">
+    <value>¿Quitar «{0}» y el widget que contiene? Permanecen en su historial y se pueden restaurar desde allí.</value>
+  </data>
+  <data name="Remove &quot;{0}&quot; and the {1} widgets inside it? They stay in their history and can be restored from there." xml:space="preserve">
+    <value>¿Quitar «{0}» y los {1} widgets que contiene? Permanecen en su historial y se pueden restaurar desde allí.</value>
+  </data>
+  <data name="Remove &quot;{0}&quot;? It stays in its history and can be restored from there." xml:space="preserve">
+    <value>¿Quitar «{0}»? Permanece en su historial y se puede restaurar desde allí.</value>
+  </data>
+  <data name="Remove its members first" xml:space="preserve">
+    <value>Quite primero sus miembros</value>
+  </data>
+  <data name="Remove passkeys" xml:space="preserve">
+    <value>Quitar claves de acceso</value>
+  </data>
+  <data name="Removed" xml:space="preserve">
+    <value>Quitado</value>
+  </data>
+  <data name="Removed since" xml:space="preserve">
+    <value>Quitado desde entonces</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Cambiar nombre</value>
+  </data>
+  <data name="Request failed" xml:space="preserve">
+    <value>La solicitud falló</value>
+  </data>
+  <data name="Resend confirmation email" xml:space="preserve">
+    <value>Reenviar correo de confirmación</value>
+  </data>
+  <data name="Resend invitation" xml:space="preserve">
+    <value>Reenviar invitación</value>
+  </data>
+  <data name="Reserved" xml:space="preserve">
+    <value>Reservado</value>
+  </data>
+  <data name="Reset two-factor" xml:space="preserve">
+    <value>Restablecer autenticación en dos pasos</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Restaurar</value>
+  </data>
+  <data name="Return this page and its widgets to what is live? This is recorded in page history and can be undone from there." xml:space="preserve">
+    <value>¿Devolver esta página y sus widgets a la versión en línea? Esto se registra en el historial de la página y se puede deshacer desde allí.</value>
+  </data>
+  <data name="Return this page layout and its widgets to what is live? This is recorded in page history and can be undone from there." xml:space="preserve">
+    <value>¿Devolver este diseño de página y sus widgets a la versión en línea? Esto se registra en el historial de la página y se puede deshacer desde allí.</value>
+  </data>
+  <data name="Revert page to this entry" xml:space="preserve">
+    <value>Revertir la página a esta entrada</value>
+  </data>
+  <data name="Revert this page and all of its widgets to the entry from {0} UTC? The result is a draft: review it in the editor, then publish." xml:space="preserve">
+    <value>¿Revertir esta página y todos sus widgets a la entrada de {0} UTC? El resultado es un borrador: revíselo en el editor y luego publique.</value>
+  </data>
+  <data name="Revert this page layout and all of its widgets to the entry from {0} UTC? The result is a draft: review it in the editor, then publish." xml:space="preserve">
+    <value>¿Revertir este diseño de página y todos sus widgets a la entrada de {0} UTC? El resultado es un borrador: revíselo en el editor y luego publique.</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>Revocar</value>
+  </data>
+  <data name="Revoke API tokens" xml:space="preserve">
+    <value>Revocar tokens de API</value>
+  </data>
+  <data name="Revoke {0} for {1}" xml:space="preserve">
+    <value>Revocar {0} de {1}</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>Revocado</value>
+  </data>
+  <data name="Role" xml:space="preserve">
+    <value>Rol</value>
+  </data>
+  <data name="Roles" xml:space="preserve">
+    <value>Roles</value>
+  </data>
+  <data name="Routes" xml:space="preserve">
+    <value>Rutas</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="Save and Publish" xml:space="preserve">
+    <value>Guardar y publicar</value>
+  </data>
+  <data name="Save as Draft" xml:space="preserve">
+    <value>Guardar como borrador</value>
+  </data>
+  <data name="Save roles" xml:space="preserve">
+    <value>Guardar roles</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>Guardado</value>
+  </data>
+  <data name="Saved." xml:space="preserve">
+    <value>Guardado.</value>
+  </data>
+  <data name="Scheduled" xml:space="preserve">
+    <value>Programado</value>
+  </data>
+  <data name="Security" xml:space="preserve">
+    <value>Seguridad</value>
+  </data>
+  <data name="Segment" xml:space="preserve">
+    <value>Segmento</value>
+  </data>
+  <data name="Segments: {0}" xml:space="preserve">
+    <value>Segmentos: {0}</value>
+  </data>
+  <data name="Select" xml:space="preserve">
+    <value>Seleccionar</value>
+  </data>
+  <data name="Select a component to configure." xml:space="preserve">
+    <value>Seleccione un componente para configurarlo.</value>
+  </data>
+  <data name="Select {0}" xml:space="preserve">
+    <value>Seleccionar: {0}</value>
+  </data>
+  <data name="Send invitation" xml:space="preserve">
+    <value>Enviar invitación</value>
+  </data>
+  <data name="Send password reset" xml:space="preserve">
+    <value>Enviar restablecimiento de contraseña</value>
+  </data>
+  <data name="Set" xml:space="preserve">
+    <value>Establecida</value>
+  </data>
+  <data name="Set by the widget's code ({0}); not editable here." xml:space="preserve">
+    <value>Lo define el código del widget ({0}); no se puede editar aquí.</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Configuración</value>
+  </data>
+  <data name="Shared by every language. &lt;a href=&quot;{0}&quot;&gt;Edit in the default language&lt;/a&gt;" xml:space="preserve">
+    <value>Compartido por todos los idiomas. &lt;a href="{0}"&gt;Editar en el idioma predeterminado&lt;/a&gt;</value>
+  </data>
+  <data name="Showing {0}–{1} of {2}" xml:space="preserve">
+    <value>Mostrando {0}–{1} de {2}</value>
+  </data>
+  <data name="Sign out everywhere" xml:space="preserve">
+    <value>Cerrar sesión en todas partes</value>
+  </data>
+  <data name="Sign-in" xml:space="preserve">
+    <value>Inicio de sesión</value>
+  </data>
+  <data name="Single item" xml:space="preserve">
+    <value>Elemento único</value>
+  </data>
+  <data name="Site" xml:space="preserve">
+    <value>Sitio</value>
+  </data>
+  <data name="Site default" xml:space="preserve">
+    <value>Predeterminado del sitio</value>
+  </data>
+  <data name="Skip to main content" xml:space="preserve">
+    <value>Saltar al contenido principal</value>
+  </data>
+  <data name="Slug" xml:space="preserve">
+    <value>Slug</value>
+  </data>
+  <data name="Start from" xml:space="preserve">
+    <value>Empezar desde</value>
+  </data>
+  <data name="Starting content" xml:space="preserve">
+    <value>Contenido inicial</value>
+  </data>
+  <data name="State" xml:space="preserve">
+    <value>Estado</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Estado</value>
+  </data>
+  <data name="Supported" xml:space="preserve">
+    <value>Admitido</value>
+  </data>
+  <data name="Switch language" xml:space="preserve">
+    <value>Cambiar idioma</value>
+  </data>
+  <data name="Switch to the default language to create it there:" xml:space="preserve">
+    <value>Cambie al idioma predeterminado para crearlo allí:</value>
+  </data>
+  <data name="Switch to {0}" xml:space="preserve">
+    <value>Cambiar a {0}</value>
+  </data>
+  <data name="System" xml:space="preserve">
+    <value>Sistema</value>
+  </data>
+  <data name="The current draft already matches this entry" xml:space="preserve">
+    <value>El borrador actual ya coincide con esta entrada</value>
+  </data>
+  <data name="The current draft of this page compared with the entry from {0} UTC ({1}). Each row says how a widget changed &lt;em&gt;since&lt;/em&gt; that entry. Reverting undoes all of it as drafts — widgets added since are removed (kept as inactive drafts, never deleted) — and nothing changes on the live site until you publish." xml:space="preserve">
+    <value>El borrador actual de esta página comparado con la entrada de {0} UTC ({1}). Cada fila indica cómo cambió un widget &lt;em&gt;desde&lt;/em&gt; esa entrada. Revertir lo deshace todo como borradores (los widgets añadidos desde entonces se quitan, se conservan como borradores inactivos y nunca se eliminan) y nada cambia en el sitio en línea hasta que publique.</value>
+  </data>
+  <data name="The current draft of this page layout compared with the entry from {0} UTC ({1}). Each row says how a widget changed &lt;em&gt;since&lt;/em&gt; that entry. Reverting undoes all of it as drafts — widgets added since are removed (kept as inactive drafts, never deleted) — and nothing changes on the live site until you publish." xml:space="preserve">
+    <value>El borrador actual de este diseño de página comparado con la entrada de {0} UTC ({1}). Cada fila indica cómo cambió un widget &lt;em&gt;desde&lt;/em&gt; esa entrada. Revertir lo deshace todo como borradores (los widgets añadidos desde entonces se quitan, se conservan como borradores inactivos y nunca se eliminan) y nada cambia en el sitio en línea hasta que publique.</value>
+  </data>
+  <data name="the edit form" xml:space="preserve">
+    <value>el formulario de edición</value>
+  </data>
+  <data name="the history entry from {0} UTC" xml:space="preserve">
+    <value>la entrada del historial de {0} UTC</value>
+  </data>
+  <data name="The image could not be uploaded." xml:space="preserve">
+    <value>No se pudo subir la imagen.</value>
+  </data>
+  <data name="The latest changed items of the Content menu's types, with their status and an Edit link." xml:space="preserve">
+    <value>Los últimos elementos modificados de los tipos del menú Contenido, con su estado y un enlace Editar.</value>
+  </data>
+  <data name="the layout zone editor" xml:space="preserve">
+    <value>el editor de zonas del diseño</value>
+  </data>
+  <data name="The new order could not be saved." xml:space="preserve">
+    <value>No se pudo guardar el nuevo orden.</value>
+  </data>
+  <data name="the page zone editor" xml:space="preserve">
+    <value>el editor de zonas de la página</value>
+  </data>
+  <data name="There are no entries this far back." xml:space="preserve">
+    <value>No hay entradas tan antiguas.</value>
+  </data>
+  <data name="These settings belong to the selected page type and will be applied when the page renders." xml:space="preserve">
+    <value>Esta configuración pertenece al tipo de página seleccionado y se aplicará cuando se muestre la página.</value>
+  </data>
+  <data name="This is the page as it was at {0} UTC ({1}): the page and its widgets are shown exactly as they were then. Everything else on it — articles, content blocks, images, navigation and other pages — is shown as it is published now." xml:space="preserve">
+    <value>Esta es la página tal como era el {0} UTC ({1}): la página y sus widgets se muestran exactamente como eran entonces. Todo lo demás (artículos, bloques de contenido, imágenes, navegación y otras páginas) se muestra tal como está publicado ahora.</value>
+  </data>
+  <data name="This is the page's first history entry." xml:space="preserve">
+    <value>Es la primera entrada del historial de la página.</value>
+  </data>
+  <data name="this item" xml:space="preserve">
+    <value>este elemento</value>
+  </data>
+  <data name="This item has no version in the selected language." xml:space="preserve">
+    <value>Este elemento no tiene versión en el idioma seleccionado.</value>
+  </data>
+  <data name="This language has no version yet. Saving creates it from the content below; fields shared by every language stay the default language's." xml:space="preserve">
+    <value>Este idioma aún no tiene versión. Al guardar, se crea a partir del contenido de abajo; los campos comunes a todos los idiomas siguen siendo los del idioma predeterminado.</value>
+  </data>
+  <data name="This page has no version for this segment yet. Create it first, then edit its zones." xml:space="preserve">
+    <value>Esta página aún no tiene versión para este segmento. Créela primero y luego edite sus zonas.</value>
+  </data>
+  <data name="This page has no version in this language yet. Translate it first, then edit its zones." xml:space="preserve">
+    <value>Esta página aún no tiene versión en este idioma. Tradúzcala primero y luego edite sus zonas.</value>
+  </data>
+  <data name="This page has no zones yet. Its template creates them the first time it renders — loading the preview…" xml:space="preserve">
+    <value>Esta página aún no tiene zonas. Su plantilla las crea la primera vez que se muestra; cargando la vista previa…</value>
+  </data>
+  <data name="This page layout has no version for this segment yet. Create it first, then edit its zones." xml:space="preserve">
+    <value>Este diseño de página aún no tiene versión para este segmento. Créelo primero y luego edite sus zonas.</value>
+  </data>
+  <data name="This page layout has no version in this language yet. Translate it first, then edit its zones." xml:space="preserve">
+    <value>Este diseño de página aún no tiene versión en este idioma. Tradúzcalo primero y luego edite sus zonas.</value>
+  </data>
+  <data name="This page layout has no zones yet. Its template creates them the first time it renders — loading the preview…" xml:space="preserve">
+    <value>Este diseño de página aún no tiene zonas. Su plantilla las crea la primera vez que se muestra; cargando la vista previa…</value>
+  </data>
+  <data name="this widget" xml:space="preserve">
+    <value>este widget</value>
+  </data>
+  <data name="Time zone: {0}" xml:space="preserve">
+    <value>Zona horaria: {0}</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Título</value>
+  </data>
+  <data name="Toggle navigation menu" xml:space="preserve">
+    <value>Mostrar u ocultar el menú de navegación</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>Token</value>
+  </data>
+  <data name="Translate" xml:space="preserve">
+    <value>Traducir</value>
+  </data>
+  <data name="Translate page" xml:space="preserve">
+    <value>Traducir la página</value>
+  </data>
+  <data name="Translate page layout" xml:space="preserve">
+    <value>Traducir el diseño de página</value>
+  </data>
+  <data name="Translations: {0}" xml:space="preserve">
+    <value>Traducciones: {0}</value>
+  </data>
+  <data name="Two-factor" xml:space="preserve">
+    <value>Dos pasos</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="Unchanged" xml:space="preserve">
+    <value>Sin cambios</value>
+  </data>
+  <data name="Unconfirmed" xml:space="preserve">
+    <value>Sin confirmar</value>
+  </data>
+  <data name="Unknown entity type: {0}" xml:space="preserve">
+    <value>Tipo de elemento desconocido: {0}</value>
+  </data>
+  <data name="Unknown list" xml:space="preserve">
+    <value>Lista desconocida</value>
+  </data>
+  <data name="Unlock" xml:space="preserve">
+    <value>Desbloquear</value>
+  </data>
+  <data name="Unplaced content" xml:space="preserve">
+    <value>Contenido sin colocar</value>
+  </data>
+  <data name="Unpublish" xml:space="preserve">
+    <value>Despublicar</value>
+  </data>
+  <data name="until an Admin unlocks it" xml:space="preserve">
+    <value>hasta que un administrador lo desbloquee</value>
+  </data>
+  <data name="Up to date" xml:space="preserve">
+    <value>Actualizado</value>
+  </data>
+  <data name="Update scheduled" xml:space="preserve">
+    <value>Actualización programada</value>
+  </data>
+  <data name="Upload images to use across your site." xml:space="preserve">
+    <value>Suba imágenes para usarlas en todo el sitio.</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>Usuario</value>
+  </data>
+  <data name="User list pages" xml:space="preserve">
+    <value>Páginas de la lista de usuarios</value>
+  </data>
+  <data name="User not found. It may have been deleted permanently." xml:space="preserve">
+    <value>Usuario no encontrado. Puede que se haya eliminado definitivamente.</value>
+  </data>
+  <data name="User roles" xml:space="preserve">
+    <value>Roles de usuario</value>
+  </data>
+  <data name="Users" xml:space="preserve">
+    <value>Usuarios</value>
+  </data>
+  <data name="Users (list)" xml:space="preserve">
+    <value>Usuarios (lista)</value>
+  </data>
+  <data name="Users (single user)" xml:space="preserve">
+    <value>Usuarios (un solo usuario)</value>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>Versión</value>
+  </data>
+  <data name="Version History" xml:space="preserve">
+    <value>Historial de versiones</value>
+  </data>
+  <data name="Version history for {0}" xml:space="preserve">
+    <value>Historial de versiones de {0}</value>
+  </data>
+  <data name="Version History — {0}" xml:space="preserve">
+    <value>Historial de versiones — {0}</value>
+  </data>
+  <data name="View" xml:space="preserve">
+    <value>Ver</value>
+  </data>
+  <data name="View Component" xml:space="preserve">
+    <value>ViewComponent</value>
+  </data>
+  <data name="View Site" xml:space="preserve">
+    <value>Ver el sitio</value>
+  </data>
+  <data name="When (UTC)" xml:space="preserve">
+    <value>Fecha (UTC)</value>
+  </data>
+  <data name="Widget" xml:space="preserve">
+    <value>Widget</value>
+  </data>
+  <data name="Widget history" xml:space="preserve">
+    <value>Historial de widgets</value>
+  </data>
+  <data name="Widget Registrations" xml:space="preserve">
+    <value>Registros de widgets</value>
+  </data>
+  <data name="Widget Settings" xml:space="preserve">
+    <value>Configuración del widget</value>
+  </data>
+  <data name="Widget Settings — {0}" xml:space="preserve">
+    <value>Configuración del widget — {0}</value>
+  </data>
+  <data name="Widgets" xml:space="preserve">
+    <value>Widgets</value>
+  </data>
+  <data name="Widgets in this entry" xml:space="preserve">
+    <value>Widgets de esta entrada</value>
+  </data>
+  <data name="Working in {0}" xml:space="preserve">
+    <value>Trabajando en {0}</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>Sí</value>
+  </data>
+  <data name="You" xml:space="preserve">
+    <value>Usted</value>
+  </data>
+  <data name="You (another tab)" xml:space="preserve">
+    <value>Usted (otra pestaña)</value>
+  </data>
+  <data name="You also have this open in another tab." xml:space="preserve">
+    <value>También lo tiene abierto en otra pestaña.</value>
+  </data>
+  <data name="Your password" xml:space="preserve">
+    <value>Su contraseña</value>
+  </data>
+  <data name="You{0} added something on this page" xml:space="preserve">
+    <value>Usted{0} añadió algo en esta página</value>
+  </data>
+  <data name="You{0} changed something on this page" xml:space="preserve">
+    <value>Usted{0} cambió algo de esta página</value>
+  </data>
+  <data name="You{0} changed this" xml:space="preserve">
+    <value>Usted{0} cambió esto</value>
+  </data>
+  <data name="You{0} deleted an old version of something on this page" xml:space="preserve">
+    <value>Usted{0} eliminó una versión antigua de algo de esta página</value>
+  </data>
+  <data name="You{0} deleted an old version of this" xml:space="preserve">
+    <value>Usted{0} eliminó una versión antigua de esto</value>
+  </data>
+  <data name="You{0} deleted something on this page" xml:space="preserve">
+    <value>Usted{0} eliminó algo de esta página</value>
+  </data>
+  <data name="You{0} deleted this" xml:space="preserve">
+    <value>Usted{0} eliminó esto</value>
+  </data>
+  <data name="You{0} published something on this page" xml:space="preserve">
+    <value>Usted{0} publicó algo de esta página</value>
+  </data>
+  <data name="You{0} published this" xml:space="preserve">
+    <value>Usted{0} publicó esto</value>
+  </data>
+  <data name="You{0} restored an earlier version of something on this page" xml:space="preserve">
+    <value>Usted{0} restauró una versión anterior de algo de esta página</value>
+  </data>
+  <data name="You{0} restored an earlier version of this" xml:space="preserve">
+    <value>Usted{0} restauró una versión anterior de esto</value>
+  </data>
+  <data name="You{0} saved something on this page" xml:space="preserve">
+    <value>Usted{0} guardó algo de esta página</value>
+  </data>
+  <data name="You{0} saved this" xml:space="preserve">
+    <value>Usted{0} guardó esto</value>
+  </data>
+  <data name="You{0} took something on this page offline" xml:space="preserve">
+    <value>Usted{0} retiró algo de esta página</value>
+  </data>
+  <data name="You{0} took this offline" xml:space="preserve">
+    <value>Usted{0} retiró esto</value>
+  </data>
+  <data name="Zone" xml:space="preserve">
+    <value>Zona</value>
+  </data>
+  <data name="Zones appear when a page, page layout or widget first renders them." xml:space="preserve">
+    <value>Las zonas aparecen cuando una página, un diseño de página o un widget las muestra por primera vez.</value>
+  </data>
+  <data name="{0} active" xml:space="preserve">
+    <value>{0} activos</value>
+  </data>
+  <data name="{0} added something on this page" xml:space="preserve">
+    <value>{0} añadió algo en esta página</value>
+  </data>
+  <data name="{0} and {1}" xml:space="preserve">
+    <value>{0} y {1}</value>
+  </data>
+  <data name="{0} are also editing this" xml:space="preserve">
+    <value>{0} también están editando esto</value>
+  </data>
+  <data name="{0} changed something on this page" xml:space="preserve">
+    <value>{0} cambió algo de esta página</value>
+  </data>
+  <data name="{0} changed this" xml:space="preserve">
+    <value>{0} cambió esto</value>
+  </data>
+  <data name="{0} days ago" xml:space="preserve">
+    <value>hace {0} días</value>
+  </data>
+  <data name="{0} deleted an old version of something on this page" xml:space="preserve">
+    <value>{0} eliminó una versión antigua de algo de esta página</value>
+  </data>
+  <data name="{0} deleted an old version of this" xml:space="preserve">
+    <value>{0} eliminó una versión antigua de esto</value>
+  </data>
+  <data name="{0} deleted something on this page" xml:space="preserve">
+    <value>{0} eliminó algo de esta página</value>
+  </data>
+  <data name="{0} deleted this" xml:space="preserve">
+    <value>{0} eliminó esto</value>
+  </data>
+  <data name="{0} draft" xml:space="preserve">
+    <value>{0} en borrador</value>
+  </data>
+  <data name="{0} editing" xml:space="preserve">
+    <value>{0} editando</value>
+  </data>
+  <data name="{0} has {1} open" xml:space="preserve">
+    <value>{0} tiene abierto {1}</value>
+  </data>
+  <data name="{0} has {1} open on this page" xml:space="preserve">
+    <value>{0} tiene abierto {1} en esta página</value>
+  </data>
+  <data name="{0} hours ago" xml:space="preserve">
+    <value>hace {0} horas</value>
+  </data>
+  <data name="{0} is also editing this" xml:space="preserve">
+    <value>{0} también está editando esto</value>
+  </data>
+  <data name="{0} live" xml:space="preserve">
+    <value>{0} en línea</value>
+  </data>
+  <data name="{0} locked" xml:space="preserve">
+    <value>{0} bloqueados</value>
+  </data>
+  <data name="{0} minutes ago" xml:space="preserve">
+    <value>hace {0} minutos</value>
+  </data>
+  <data name="{0} not translated" xml:space="preserve">
+    <value>{0} sin traducir</value>
+  </data>
+  <data name="{0} pending" xml:space="preserve">
+    <value>{0} pendientes</value>
+  </data>
+  <data name="{0} per page, with the Invite form. Opens each user at edit/{{userId}} under this page." xml:space="preserve">
+    <value>{0} por página, con el formulario de invitación. Abre cada usuario en edit/{{userId}} bajo esta página.</value>
+  </data>
+  <data name="{0} per page. Opens each user at edit/{{userId}} under this page." xml:space="preserve">
+    <value>{0} por página. Abre cada usuario en edit/{{userId}} bajo esta página.</value>
+  </data>
+  <data name="{0} published something on this page" xml:space="preserve">
+    <value>{0} publicó algo de esta página</value>
+  </data>
+  <data name="{0} published this" xml:space="preserve">
+    <value>{0} publicó esto</value>
+  </data>
+  <data name="{0} restored an earlier version of something on this page" xml:space="preserve">
+    <value>{0} restauró una versión anterior de algo de esta página</value>
+  </data>
+  <data name="{0} restored an earlier version of this" xml:space="preserve">
+    <value>{0} restauró una versión anterior de esto</value>
+  </data>
+  <data name="{0} saved something on this page" xml:space="preserve">
+    <value>{0} guardó algo de esta página</value>
+  </data>
+  <data name="{0} saved this" xml:space="preserve">
+    <value>{0} guardó esto</value>
+  </data>
+  <data name="{0} Settings" xml:space="preserve">
+    <value>Configuración de {0}</value>
+  </data>
+  <data name="{0} stored" xml:space="preserve">
+    <value>{0} almacenados</value>
+  </data>
+  <data name="{0} took something on this page offline" xml:space="preserve">
+    <value>{0} retiró algo de esta página</value>
+  </data>
+  <data name="{0} took this offline" xml:space="preserve">
+    <value>{0} retiró esto</value>
+  </data>
+  <data name="{0} unconfirmed" xml:space="preserve">
+    <value>{0} sin confirmar</value>
+  </data>
+  <data name="{0} — Articles" xml:space="preserve">
+    <value>{0} — Artículos</value>
+  </data>
+  <data name="{0}:" xml:space="preserve">
+    <value>{0}:</value>
+  </data>
+  <data name="{0}{1} {2}." xml:space="preserve">
+    <value>{0}{1} {2}.</value>
+  </data>
+</root>

@@ -1170,7 +1170,10 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (currentDraft == null)
             return (new ContentWriteResult(false, NotFoundMessage), false);
 
-        if (expectedVersionNumber.HasValue && currentDraft.Version.VersionNumber != expectedVersionNumber.Value)
+        // A variant's first save is checked against nothing: the baseline is another variant's draft, and a change
+        // there must not refuse a translation. A form that starts one expects NotStartedVersionNumber, which a
+        // variant draft created meanwhile (by another tab) never matches.
+        if (!startsVariant && expectedVersionNumber.HasValue && currentDraft.Version.VersionNumber != expectedVersionNumber.Value)
             return (new ContentWriteResult(false, StaleVersionMessage), false);
 
         // Every save is history: versions are never rewritten in place, so each save mints a new current

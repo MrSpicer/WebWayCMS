@@ -9,6 +9,11 @@
       "publish": true,
       "fields": {
         "title": "Journaux"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Journaux"
+        }
       }
     }
   ]

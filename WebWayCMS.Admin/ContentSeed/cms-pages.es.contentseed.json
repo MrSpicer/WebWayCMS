@@ -9,6 +9,11 @@
       "publish": true,
       "fields": {
         "title": "Panel"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Panel"
+        }
       }
     },
     {
@@ -19,6 +24,11 @@
       "publish": true,
       "fields": {
         "title": "Usuarios"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Usuarios"
+        }
       }
     },
     {
@@ -29,6 +39,11 @@
       "publish": true,
       "fields": {
         "title": "Roles"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Roles"
+        }
       }
     },
     {

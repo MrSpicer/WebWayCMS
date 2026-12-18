@@ -16,6 +16,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Forms;
 using WebWayCMS.Models.Page;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Services.Relations;
@@ -295,6 +296,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             Culture = culture,
             Segment = item.Segment,
             VariantOf = item.VariantOf,
+            Related = item.Related,
         };
 
     private async Task ApplyPassesAsync(
@@ -445,6 +447,9 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         if (model == null)
             return SkipUnmergeable(item, mergeError);
 
+        if (item.Related is { Count: > 0 } && await ApplyRelatedAsync(item, existing, variant, ct) is { } relatedOutcome)
+            return relatedOutcome;
+
         var result = await handler.SaveUpsertAsync(model, ct);
         if (!result.Success)
         {
@@ -477,6 +482,59 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     /// The upsert view model a seed item merges onto: its own variant's draft when it has one, else (a variant
     /// item's first apply) the default variant's current draft, so the store's first save starts the variant from it.
     /// </summary>
+    /// <summary>
+    /// Saves the targets of the item's <see cref="ContentSeedItem.Related"/> relations in its variant, each with the
+    /// relation's fields overlaid. Null when every target saved; else the outcome that skips the item (retried on the
+    /// next boot, since its hash is not recorded).
+    /// </summary>
+    private async Task<ApplyOutcome?> ApplyRelatedAsync(
+        ContentSeedItem item, object? existing, ContentVariant variant, CancellationToken ct)
+    {
+        if (existing == null)
+        {
+            _logger.Warning("Content seed item '{SeedId}' sets 'related' but is new: only an existing item (or its translation) has relation targets; skipping.", item.Id);
+            return ApplyOutcome.Skipped;
+        }
+
+        var relations = RelationProperties.Describe(existing.GetType());
+        var values = RelationProperties.Read(existing);
+        foreach (var (name, fields) in item.Related!)
+        {
+            var relation = relations.FirstOrDefault(r => r.Name == name);
+            var targetHandler = relation == null ? null : _registry.GetHandler(relation.Attribute.TargetContentType);
+            var targets = values.Where(v => v.Name == name).OrderBy(v => v.Ordinal).Select(v => v.TargetNodeId).ToList();
+            // An object applies to every target; an array to the targets in order (null skips one).
+            var perTarget = fields.ValueKind == JsonValueKind.Array
+                ? fields.EnumerateArray().Take(targets.Count).ToList()
+                : targets.Select(_ => fields).ToList();
+            if (targetHandler == null || perTarget.Any(f => f.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null)))
+            {
+                _logger.Warning("Content seed item '{SeedId}' has a 'related' entry '{Relation}' that is not a relation of its type with a fields object (or an array of them); skipping.", item.Id, name);
+                return ApplyOutcome.Skipped;
+            }
+
+            for (var i = 0; i < perTarget.Count; i++)
+            {
+                if (ContentFieldMerger.TryGetObject(perTarget[i]) is not { } overlay)
+                    continue;
+                StripIdentityKeys(overlay);
+                var targetModel = await GetUpsertForVariantAsync(targetHandler, targets[i], variant, ct);
+                var (merged, mergeError) = targetModel == null
+                    ? (null, "the target no longer exists")
+                    : ContentFieldMerger.TryMerge(targetModel, overlay);
+                var saved = merged == null ? null : await targetHandler.SaveUpsertAsync(merged, ct);
+                if (saved is not { Success: true })
+                {
+                    _logger.Warning("Content seed item '{SeedId}' could not save its '{Relation}' target {TargetNodeId}: {ErrorMessage}; will retry next boot.",
+                        item.Id, name, targets[i], saved?.ErrorMessage ?? mergeError);
+                    return ApplyOutcome.Skipped;
+                }
+            }
+        }
+
+        return null;
+    }
+
     private async Task<object?> GetUpsertForVariantAsync(
         IAdminCrudHandler handler, Guid nodeId, ContentVariant variant, CancellationToken ct)
     {

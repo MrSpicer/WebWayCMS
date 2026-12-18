@@ -2,12 +2,12 @@
 
 @{
     var isEdit = Model?.NodeId != null && Model.NodeId != Guid.Empty;
-    ViewData["Title"] = isEdit ? "Edit Image" : "New Image";
+    ViewData["Title"] = isEdit ? Localizer.GetString("Edit Image").Value : Localizer.GetString("New Image").Value;
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
         Fluid = false,
         NodeId = Model?.NodeId,
-        Crumbs = [new AdminCrumb("Images", Url.Action("Index", "AdminContent", new { contentType = "images" })!)],
+        Crumbs = [new AdminCrumb(Localizer.GetString("Images").Value, Url.Action("Index", "AdminContent", new { contentType = "images" })!)],
     };
     var form = new UpsertFormModel("images", Model!)
     {

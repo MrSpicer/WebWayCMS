@@ -81,8 +81,9 @@ public class VariantFirstSaveTests
     }
 
     [Test]
-    public async Task SaveDraftAsync_FirstSaveOfAVariant_ChecksTheDefaultDraftsVersion()
+    public async Task SaveDraftAsync_FirstSaveOfAVariant_IgnoresTheBaselinesVersion()
     {
+        // The default draft moved on (another tab) since the translation form loaded: the translation still starts.
         var nodeId = await CreateDefaultAsync(edits: 1);
 
         await using var ctx = NewContext();
@@ -94,14 +95,9 @@ public class VariantFirstSaveTests
         using (scope.Use(Fr))
             result = await store.SaveDraftAsync(fallback!, expectedVersionNumber: fallback!.Version.VersionNumber - 1);
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.Success, Is.False);
-            Assert.That(result.ErrorMessage, Is.EqualTo(ContentStore<ContentBlockDTO>.StaleVersionMessage));
-        });
+        Assert.That(result.Success, Is.True);
         using var check = NewContext();
-        Assert.That(await check.Set<ContentVersion>().AnyAsync(v => v.NodeId == nodeId && v.Culture == "fr"), Is.False,
-            "a refused first save leaves no variant behind");
+        Assert.That(await check.Set<ContentVersion>().AnyAsync(v => v.NodeId == nodeId && v.Culture == "fr"), Is.True);
     }
 
     [Test]
@@ -205,21 +201,22 @@ public class VariantFirstSaveTests
         await using var ctx = CulturesContext();
         var scope = new ContentVariantScope();
         var store = TestStore.Create<ContentBlockDTO>(ctx, "contentblocks", variantScope: scope);
-        ContentWriteResult stale;
         ContentWriteResult result;
+        ContentWriteResult second;
         using (scope.Use(FrCa))
         {
-            // The edit form showed fr's draft (version 4), so its number is what the post carries.
-            stale = await store.SaveDraftAsync(FreshPost(nodeId, "fr-ca"), expectedVersionNumber: 1);
-            result = await store.SaveDraftAsync(FreshPost(nodeId, "fr-ca"), expectedVersionNumber: 4);
+            // The form of a translation not started yet expects no version of its own.
+            result = await store.SaveDraftAsync(FreshPost(nodeId, "fr-ca"), ContentVariant.NotStartedVersionNumber);
+            // Another tab's form of the same new translation: fr-ca now has a draft of its own, so it is stale.
+            second = await store.SaveDraftAsync(FreshPost(nodeId, "fr-ca 2"), ContentVariant.NotStartedVersionNumber);
         }
 
         using var check = NewContext();
         var versions = await check.Set<ContentVersion>().AsNoTracking().Where(v => v.NodeId == nodeId).ToListAsync();
         Assert.Multiple(() =>
         {
-            Assert.That(stale.Success, Is.False, "the default's number is not what the form showed");
             Assert.That(result.Success, Is.True);
+            Assert.That(second.ErrorMessage, Is.EqualTo(ContentStore<ContentBlockDTO>.StaleVersionMessage));
             Assert.That(versions.Single(v => v.Culture == "fr-ca").IsCurrentDraft, Is.True);
         });
     }

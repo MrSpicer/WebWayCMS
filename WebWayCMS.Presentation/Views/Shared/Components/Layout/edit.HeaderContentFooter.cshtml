@@ -4,9 +4,9 @@
     Nested zones inherit edit mode from the zone that renders this widget.
 *@
 
-<p class="heading is-6 has-text-weight-bold">Header</p>
+<p class="heading is-6 has-text-weight-bold">@Localizer["Header"]</p>
 @await Component.InvokeAsync("ContentZone", new { zoneName = "Header" })
-<p class="heading is-6 has-text-weight-bold">Content</p>
+<p class="heading is-6 has-text-weight-bold">@Localizer["Content"]</p>
 @await Component.InvokeAsync("ContentZone", new { zoneName = "Content" })
-<p class="heading is-6 has-text-weight-bold">Footer</p>
+<p class="heading is-6 has-text-weight-bold">@Localizer["Footer"]</p>
 @await Component.InvokeAsync("ContentZone", new { zoneName = "Footer" })

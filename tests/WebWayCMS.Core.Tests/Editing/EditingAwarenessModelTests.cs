@@ -272,7 +272,7 @@ public class EditingAwarenessModelTests
     }
 
     [Test]
-    public async Task BeatAsync_StalenessAndLabels_ArePerVariant()
+    public async Task BeatAsync_OnlyTheScreensOwnVariantsChanges_AreReported()
     {
         var session = Guid.NewGuid();
         var page = Guid.NewGuid();
@@ -286,15 +286,19 @@ public class EditingAwarenessModelTests
         var status = await _model.BeatAsync(
             Me, Request(session, page, page, EditorScreen.PageZones) with { Culture = "fr" });
 
-        Assert.That(status!.Changes, Is.EqualTo(new[]
+        // The default variant's edit is another item's business for a French screen: left out, though it moves the cursor.
+        Assert.Multiple(() =>
         {
-            new EditingChangeEntry(6, "Jane", false, "Mcp", "Save", "Edited", item, false, Now.AddMinutes(-2), true, "fr"),
-            new EditingChangeEntry(7, "Jane", false, "Mcp", "Save", "Edited", page, true, Now.AddMinutes(-2), false)
-        }));
+            Assert.That(status!.Changes, Is.EqualTo(new[]
+            {
+                new EditingChangeEntry(6, "Jane", false, "Mcp", "Save", "Edited", item, false, Now.AddMinutes(-2), true, "fr")
+            }));
+            Assert.That(status.Cursor, Is.EqualTo(7));
+        });
     }
 
     [Test]
-    public async Task BeatAsync_WholeItemDelete_MakesEveryVariantStale_ButAVariantDeleteOnlyItsOwn()
+    public async Task BeatAsync_WholeItemDelete_ReachesEveryVariant_ButAVariantDeleteOnlyItsOwn()
     {
         var session = Guid.NewGuid();
         var page = Guid.NewGuid();
@@ -309,7 +313,7 @@ public class EditingAwarenessModelTests
 
         var status = await _model.BeatAsync(Me, Request(session, page, page, EditorScreen.PageZones));
 
-        Assert.That(status!.Changes.Select(c => c.MakesStale), Is.EqualTo(new[] { true, false }));
+        Assert.That(status!.Changes.Select(c => (c.Id, c.MakesStale)), Is.EqualTo(new[] { (6L, true) }));
     }
 
     // ─── leave and lists ─────────────────────────────────────────────────────

@@ -6,6 +6,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Services;
@@ -31,6 +32,7 @@ public class ContentZoneApiController : ControllerBase
     private readonly IRelationBinder _relationBinder;
     private readonly IContentTypeRegistry? _contentTypes;
     private readonly ContentRelationRegistry? _relations;
+    private readonly IContentVariantScope _variantScope;
 
     public ContentZoneApiController(
         IContentZoneService service,
@@ -39,8 +41,10 @@ public class ContentZoneApiController : ControllerBase
         IWidgetRegistry widgetRegistry,
         IRelationBinder relationBinder,
         IContentTypeRegistry? contentTypes = null,
-        ContentRelationRegistry? relations = null)
+        ContentRelationRegistry? relations = null,
+        IContentVariantScope? variantScope = null)
     {
+        _variantScope = variantScope ?? new ContentVariantScope();
         // The registries an inherit binding is checked against (WidgetInheritBindingJson.Normalize).
         _contentTypes = contentTypes;
         _relations = relations;
@@ -391,8 +395,12 @@ public class ContentZoneApiController : ControllerBase
     private IActionResult StaleItem() => Conflict(new { error = ContentStore<ContentZoneItemDTO>.StaleVersionMessage });
 
     /// <summary>The 409 when <paramref name="item"/> is no longer the version the client rendered, else null.</summary>
+    /// <summary>
+    /// The stale answer when the item moved past the caller's version. An item shown through its fallback starts the
+    /// write variant, so only that variant's own draft counts.
+    /// </summary>
     private IActionResult? StaleCheck(ContentZoneItemDTO item, int? expectedVersionNumber)
-        => expectedVersionNumber.HasValue && item.Version.VersionNumber != expectedVersionNumber.Value ? StaleItem() : null;
+        => VariantVersionCheck.IsStale(item.Version, expectedVersionNumber, _variantScope.Current) ? StaleItem() : null;
 
     /// <summary>
     /// Clears the widget routes of an item in an ownerless zone (a global zone of an older release), which

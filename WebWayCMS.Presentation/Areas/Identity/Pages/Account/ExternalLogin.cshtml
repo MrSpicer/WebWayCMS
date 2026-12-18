@@ -10,7 +10,7 @@
             <h2 class="title is-5">@Localizer["Register using your {0} account.", Model.ProviderDisplayName]</h2>
             <hr />
             <p class="is-info">
-                @Localizer["You've successfully authenticated with"] <strong>@Model.ProviderDisplayName</strong>.
+                @Localizer["You've successfully authenticated with <strong>{0}</strong>.", Model.ProviderDisplayName ?? string.Empty]
                 @Localizer["Please enter an email address for this site below and click the Register button to finish logging in."]
             </p>
             <div asp-validation-summary="ModelOnly" class="has-text-danger" role="alert"></div>

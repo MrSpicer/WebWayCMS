@@ -1,0 +1,1734 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="'UserManagement:InvitationLifetimeDays' must be between 1 and 90." xml:space="preserve">
+    <value>« UserManagement:InvitationLifetimeDays » doit être compris entre 1 et 90.</value>
+  </data>
+  <data name="'{0}' could not be deleted." xml:space="preserve">
+    <value>« {0} » n’a pas pu être supprimé.</value>
+  </data>
+  <data name="'{0}' could not be saved." xml:space="preserve">
+    <value>« {0} » n’a pas pu être enregistré.</value>
+  </data>
+  <data name="'{0}' could not be updated to drop its reference to '{1}'." xml:space="preserve">
+    <value>« {0} » n’a pas pu être mis à jour pour retirer sa référence à « {1} ».</value>
+  </data>
+  <data name="'{0}' is a built-in role and can't be deleted." xml:space="preserve">
+    <value>« {0} » est un rôle intégré et ne peut pas être supprimé.</value>
+  </data>
+  <data name="'{0}' is a built-in role and can't be renamed." xml:space="preserve">
+    <value>« {0} » est un rôle intégré et ne peut pas être renommé.</value>
+  </data>
+  <data name="'{0}' is used by {1} item(s): {2}." xml:space="preserve">
+    <value>« {0} » est utilisé par {1} élément(s) : {2}.</value>
+  </data>
+  <data name="'{0}' still has {1} member(s). Remove them from the role first." xml:space="preserve">
+    <value>« {0} » compte encore {1} membre(s). Retirez-les d’abord du rôle.</value>
+  </data>
+  <data name="(derived)" xml:space="preserve">
+    <value>(dérivée)</value>
+  </data>
+  <data name="/about or /blog/{slug}" xml:space="preserve">
+    <value>/a-propos ou /blog/{slug}</value>
+  </data>
+  <data name="A card per content type in the navbar's Content menu, with total, live, draft and pending counts." xml:space="preserve">
+    <value>Une carte par type de contenu du menu Contenu, avec le total et le nombre d’éléments en ligne, en brouillon et en attente.</value>
+  </data>
+  <data name="A card per other registered type (registries, zone structure, routes, store-only types) with its count." xml:space="preserve">
+    <value>Une carte par autre type enregistré (registres, structure des zones, routes, types sans écran) avec son nombre d’éléments.</value>
+  </data>
+  <data name="A code must be supplied for password reset." xml:space="preserve">
+    <value>Un code doit être fourni pour réinitialiser le mot de passe.</value>
+  </data>
+  <data name="A confirmation email was sent." xml:space="preserve">
+    <value>Un e-mail de confirmation a été envoyé.</value>
+  </data>
+  <data name="A deleted user has this email. Restore it, or delete it permanently first." xml:space="preserve">
+    <value>Un utilisateur supprimé possède cet e-mail. Restaurez-le, ou supprimez-le d’abord définitivement.</value>
+  </data>
+  <data name="A fixed pattern" xml:space="preserve">
+    <value>Un modèle fixe</value>
+  </data>
+  <data name="A form component with this name already exists." xml:space="preserve">
+    <value>Un composant de formulaire portant ce nom existe déjà.</value>
+  </data>
+  <data name="A media blob cannot be empty." xml:space="preserve">
+    <value>Un fichier média ne peut pas être vide.</value>
+  </data>
+  <data name="A media blob hash is required." xml:space="preserve">
+    <value>L’empreinte du fichier média est obligatoire.</value>
+  </data>
+  <data name="A media content type is required." xml:space="preserve">
+    <value>Le type de contenu du média est obligatoire.</value>
+  </data>
+  <data name="A media file cannot be empty." xml:space="preserve">
+    <value>Un fichier média ne peut pas être vide.</value>
+  </data>
+  <data name="A notification was sent to {0}." xml:space="preserve">
+    <value>Une notification a été envoyée à {0}.</value>
+  </data>
+  <data name="A page with this slug already exists at this location." xml:space="preserve">
+    <value>Une page avec ce slug existe déjà à cet emplacement.</value>
+  </data>
+  <data name="A role name can be at most {0} characters." xml:space="preserve">
+    <value>Un nom de rôle peut comporter au plus {0} caractères.</value>
+  </data>
+  <data name="A role named '{0}' already exists." xml:space="preserve">
+    <value>Un rôle nommé « {0} » existe déjà.</value>
+  </data>
+  <data name="A seed token must be at least {0} characters." xml:space="preserve">
+    <value>Un jeton initial doit comporter au moins {0} caractères.</value>
+  </data>
+  <data name="A simple admin-only page with configurable heading and content" xml:space="preserve">
+    <value>Une page simple réservée à l’administration, avec un titre et un contenu configurables</value>
+  </data>
+  <data name="A simple page with configurable heading and content" xml:space="preserve">
+    <value>Une page simple avec un titre et un contenu configurables</value>
+  </data>
+  <data name="A token name can be at most {0} characters." xml:space="preserve">
+    <value>Un nom de jeton peut comporter au plus {0} caractères.</value>
+  </data>
+  <data name="A token name is required." xml:space="preserve">
+    <value>Un nom de jeton est obligatoire.</value>
+  </data>
+  <data name="A user is required." xml:space="preserve">
+    <value>Un utilisateur est obligatoire.</value>
+  </data>
+  <data name="A user with this email already exists." xml:space="preserve">
+    <value>Un utilisateur avec cet e-mail existe déjà.</value>
+  </data>
+  <data name="A widget cannot be moved into itself." xml:space="preserve">
+    <value>Un widget ne peut pas être déplacé dans lui-même.</value>
+  </data>
+  <data name="A zone or widget in this history entry no longer exists on the page; nothing was reverted." xml:space="preserve">
+    <value>Une zone ou un widget de cette entrée d’historique n’existe plus sur la page ; rien n’a été rétabli.</value>
+  </data>
+  <data name="About Us" xml:space="preserve">
+    <value>À propos</value>
+  </data>
+  <data name="Account locked out." xml:space="preserve">
+    <value>Compte verrouillé.</value>
+  </data>
+  <data name="Account locked. The user can't sign in until it is unlocked." xml:space="preserve">
+    <value>Compte verrouillé. L’utilisateur ne peut pas se connecter tant qu’il n’est pas déverrouillé.</value>
+  </data>
+  <data name="Account unlocked." xml:space="preserve">
+    <value>Compte déverrouillé.</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>Actif</value>
+  </data>
+  <data name="Added to {0}" xml:space="preserve">
+    <value>Ajouté à {0}</value>
+  </data>
+  <data name="Added {0} to {1}" xml:space="preserve">
+    <value>{0} ajouté à {1}</value>
+  </data>
+  <data name="Additional Head Tags" xml:space="preserve">
+    <value>Balises d’en-tête supplémentaires</value>
+  </data>
+  <data name="Admin Routes" xml:space="preserve">
+    <value>Routes d’administration</value>
+  </data>
+  <data name="Advanced" xml:space="preserve">
+    <value>Avancé</value>
+  </data>
+  <data name="Alt Text" xml:space="preserve">
+    <value>Texte alternatif</value>
+  </data>
+  <data name="An error occurred while saving the content block." xml:space="preserve">
+    <value>Une erreur s’est produite lors de l’enregistrement du bloc de contenu.</value>
+  </data>
+  <data name="An error occurred while saving the image." xml:space="preserve">
+    <value>Une erreur s’est produite lors de l’enregistrement de l’image.</value>
+  </data>
+  <data name="An error occurred while saving the page layout." xml:space="preserve">
+    <value>Une erreur s’est produite lors de l’enregistrement de la mise en page.</value>
+  </data>
+  <data name="An error occurred." xml:space="preserve">
+    <value>Une erreur s’est produite.</value>
+  </data>
+  <data name="An item with this id already exists." xml:space="preserve">
+    <value>Un élément avec cet ID existe déjà.</value>
+  </data>
+  <data name="Another article already uses this slug." xml:space="preserve">
+    <value>Un autre article utilise déjà ce slug.</value>
+  </data>
+  <data name="Another user already has this email." xml:space="preserve">
+    <value>Un autre utilisateur possède déjà cet e-mail.</value>
+  </data>
+  <data name="API tokens revoked." xml:space="preserve">
+    <value>Jetons d’API révoqués.</value>
+  </data>
+  <data name="Article" xml:space="preserve">
+    <value>Article</value>
+  </data>
+  <data name="Article List" xml:space="preserve">
+    <value>Liste d’articles</value>
+  </data>
+  <data name="Article List Id" xml:space="preserve">
+    <value>ID de la liste d’articles</value>
+  </data>
+  <data name="Article Lists" xml:space="preserve">
+    <value>Listes d’articles</value>
+  </data>
+  <data name="Articles" xml:space="preserve">
+    <value>Articles</value>
+  </data>
+  <data name="Author" xml:space="preserve">
+    <value>Auteur</value>
+  </data>
+  <data name="Author Name" xml:space="preserve">
+    <value>Nom de l’auteur</value>
+  </data>
+  <data name="Blank (empty text fields)" xml:space="preserve">
+    <value>Vide (champs de texte vides)</value>
+  </data>
+  <data name="Blob Hash" xml:space="preserve">
+    <value>Empreinte du fichier</value>
+  </data>
+  <data name="Body" xml:space="preserve">
+    <value>Corps</value>
+  </data>
+  <data name="Boolean" xml:space="preserve">
+    <value>Booléen</value>
+  </data>
+  <data name="Canonical URL" xml:space="preserve">
+    <value>URL canonique</value>
+  </data>
+  <data name="Caption" xml:space="preserve">
+    <value>Légende</value>
+  </data>
+  <data name="Category" xml:space="preserve">
+    <value>Catégorie</value>
+  </data>
+  <data name="Checkbox" xml:space="preserve">
+    <value>Case à cocher</value>
+  </data>
+  <data name="Checkbox for boolean values." xml:space="preserve">
+    <value>Case à cocher pour les valeurs booléennes.</value>
+  </data>
+  <data name="Choose a file to upload." xml:space="preserve">
+    <value>Choisissez un fichier à téléverser.</value>
+  </data>
+  <data name="Choose an expiry from the list." xml:space="preserve">
+    <value>Choisissez une expiration dans la liste.</value>
+  </data>
+  <data name="Choose the content zone this item belongs to." xml:space="preserve">
+    <value>Choisissez la zone de contenu à laquelle appartient cet élément.</value>
+  </data>
+  <data name="CMS Route" xml:space="preserve">
+    <value>Route du CMS</value>
+  </data>
+  <data name="CMS route, user and media library summaries." xml:space="preserve">
+    <value>Résumés des routes du CMS, des utilisateurs et de la médiathèque.</value>
+  </data>
+  <data name="Color Picker" xml:space="preserve">
+    <value>Sélecteur de couleur</value>
+  </data>
+  <data name="Color picker input." xml:space="preserve">
+    <value>Champ de sélection de couleur.</value>
+  </data>
+  <data name="Comma-separated keywords. Most search engines ignore them." xml:space="preserve">
+    <value>Mots-clés séparés par des virgules. La plupart des moteurs de recherche les ignorent.</value>
+  </data>
+  <data name="Component '{0}' not found." xml:space="preserve">
+    <value>Composant « {0} » introuvable.</value>
+  </data>
+  <data name="Component Name" xml:space="preserve">
+    <value>Nom du composant</value>
+  </data>
+  <data name="Component name is required." xml:space="preserve">
+    <value>Le nom du composant est obligatoire.</value>
+  </data>
+  <data name="Component Properties (JSON)" xml:space="preserve">
+    <value>Propriétés du composant (JSON)</value>
+  </data>
+  <data name="Configuration is required." xml:space="preserve">
+    <value>La configuration est obligatoire.</value>
+  </data>
+  <data name="Configuration Type" xml:space="preserve">
+    <value>Type de configuration</value>
+  </data>
+  <data name="Confirm your email address before signing in." xml:space="preserve">
+    <value>Confirmez votre adresse e-mail avant de vous connecter.</value>
+  </data>
+  <data name="Constraints" xml:space="preserve">
+    <value>Contraintes</value>
+  </data>
+  <data name="Content" xml:space="preserve">
+    <value>Contenu</value>
+  </data>
+  <data name="Content Block" xml:space="preserve">
+    <value>Bloc de contenu</value>
+  </data>
+  <data name="Content Blocks" xml:space="preserve">
+    <value>Blocs de contenu</value>
+  </data>
+  <data name="Content edited" xml:space="preserve">
+    <value>Contenu modifié</value>
+  </data>
+  <data name="Content item not found." xml:space="preserve">
+    <value>Élément de contenu introuvable.</value>
+  </data>
+  <data name="Content Type" xml:space="preserve">
+    <value>Type de contenu</value>
+  </data>
+  <data name="Content type registration not found." xml:space="preserve">
+    <value>Type de contenu introuvable.</value>
+  </data>
+  <data name="Content type registrations are created from code (a registered content store), not here." xml:space="preserve">
+    <value>Les types de contenu sont créés depuis le code (un magasin de contenu enregistré), pas ici.</value>
+  </data>
+  <data name="Content type registrations are managed by code and can't be deleted." xml:space="preserve">
+    <value>Les types de contenu sont gérés par le code et ne peuvent pas être supprimés.</value>
+  </data>
+  <data name="Content Types" xml:space="preserve">
+    <value>Types de contenu</value>
+  </data>
+  <data name="Content Zone" xml:space="preserve">
+    <value>Zone de contenu</value>
+  </data>
+  <data name="Content Zone Item" xml:space="preserve">
+    <value>Élément de zone</value>
+  </data>
+  <data name="Content zone item not found." xml:space="preserve">
+    <value>Élément de zone introuvable.</value>
+  </data>
+  <data name="Content zone item {0} could not be published." xml:space="preserve">
+    <value>L’élément de zone {0} n’a pas pu être publié.</value>
+  </data>
+  <data name="Content Zone Items" xml:space="preserve">
+    <value>Éléments de zone</value>
+  </data>
+  <data name="Content zone not found." xml:space="preserve">
+    <value>Zone de contenu introuvable.</value>
+  </data>
+  <data name="Content Zones" xml:space="preserve">
+    <value>Zones de contenu</value>
+  </data>
+  <data name="Content zones are created by the page, page layout or widget that renders them, not here." xml:space="preserve">
+    <value>Les zones de contenu sont créées par la page, la mise en page ou le widget qui les affiche, pas ici.</value>
+  </data>
+  <data name="ContentZoneNodeId" xml:space="preserve">
+    <value>ContentZoneNodeId</value>
+  </data>
+  <data name="Controller '{0}' not found." xml:space="preserve">
+    <value>Contrôleur « {0} » introuvable.</value>
+  </data>
+  <data name="Controller Name" xml:space="preserve">
+    <value>Nom du contrôleur</value>
+  </data>
+  <data name="Controller name is required." xml:space="preserve">
+    <value>Le nom du contrôleur est obligatoire.</value>
+  </data>
+  <data name="Controller Type" xml:space="preserve">
+    <value>Type du contrôleur</value>
+  </data>
+  <data name="Could not add the new user to the {0} role." xml:space="preserve">
+    <value>Impossible d’ajouter le nouvel utilisateur au rôle {0}.</value>
+  </data>
+  <data name="Could not resolve the content zone." xml:space="preserve">
+    <value>Impossible de déterminer la zone de contenu.</value>
+  </data>
+  <data name="Create New and Manage links for every content type in the navbar's Content menu." xml:space="preserve">
+    <value>Liens Créer et Gérer pour chaque type de contenu du menu Contenu.</value>
+  </data>
+  <data name="Creating variants is not supported for this content type." xml:space="preserve">
+    <value>La création de variantes n’est pas prise en charge pour ce type de contenu.</value>
+  </data>
+  <data name="Css Class" xml:space="preserve">
+    <value>Classe CSS</value>
+  </data>
+  <data name="CSS icon class (e.g. 'fas fa-cube')." xml:space="preserve">
+    <value>Classe CSS de l’icône (p. ex. 'fas fa-cube').</value>
+  </data>
+  <data name="CSS icon class (e.g. 'fas fa-file')." xml:space="preserve">
+    <value>Classe CSS de l’icône (p. ex. 'fas fa-file').</value>
+  </data>
+  <data name="Custom CSS" xml:space="preserve">
+    <value>CSS personnalisé</value>
+  </data>
+  <data name="Dashboard" xml:space="preserve">
+    <value>Tableau de bord</value>
+  </data>
+  <data name="Data Tokens" xml:space="preserve">
+    <value>Jetons de données</value>
+  </data>
+  <data name="Data Type Names JSON" xml:space="preserve">
+    <value>Noms des types de données (JSON)</value>
+  </data>
+  <data name="Date &amp; Time Picker" xml:space="preserve">
+    <value>Sélecteur de date et d’heure</value>
+  </data>
+  <data name="Date and time picker." xml:space="preserve">
+    <value>Sélecteur de date et d’heure.</value>
+  </data>
+  <data name="Date Picker" xml:space="preserve">
+    <value>Sélecteur de date</value>
+  </data>
+  <data name="Date-only picker." xml:space="preserve">
+    <value>Sélecteur de date seule.</value>
+  </data>
+  <data name="Default ({0})" xml:space="preserve">
+    <value>Par défaut ({0})</value>
+  </data>
+  <data name="Defaults" xml:space="preserve">
+    <value>Valeurs par défaut</value>
+  </data>
+  <data name="Delete the user first; only a deleted user can be deleted permanently." xml:space="preserve">
+    <value>Supprimez d’abord l’utilisateur ; seul un utilisateur supprimé peut être supprimé définitivement.</value>
+  </data>
+  <data name="Deleted the selected version; the item's other languages and versions are kept." xml:space="preserve">
+    <value>Version sélectionnée supprimée ; les autres langues et versions de l’élément sont conservées.</value>
+  </data>
+  <data name="Deleted, together with the {0} item(s) it contained." xml:space="preserve">
+    <value>Supprimé, ainsi que les {0} élément(s) qu’il contenait.</value>
+  </data>
+  <data name="Deleting variants is not supported for this content type." xml:space="preserve">
+    <value>La suppression de variantes n’est pas prise en charge pour ce type de contenu.</value>
+  </data>
+  <data name="Derived follows the owner's slug and parent. Explicit keeps the pattern you type." xml:space="preserve">
+    <value>Dérivé suit le slug et le parent du propriétaire. Explicite conserve le modèle saisi.</value>
+  </data>
+  <data name="Derived from the owner's slug" xml:space="preserve">
+    <value>Dérivé du slug du propriétaire</value>
+  </data>
+  <data name="Describe the image for screen readers and for when it cannot be displayed." xml:space="preserve">
+    <value>Décrivez l’image pour les lecteurs d’écran et pour le cas où elle ne peut pas s’afficher.</value>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="Discarded unpublished changes" xml:space="preserve">
+    <value>Modifications non publiées abandonnées</value>
+  </data>
+  <data name="Display mode must be Single or List." xml:space="preserve">
+    <value>Le mode d’affichage doit être Single ou List.</value>
+  </data>
+  <data name="Display Name" xml:space="preserve">
+    <value>Nom affiché</value>
+  </data>
+  <data name="Don't follow links (nofollow)" xml:space="preserve">
+    <value>Ne pas suivre les liens (nofollow)</value>
+  </data>
+  <data name="Draft" xml:space="preserve">
+    <value>Brouillon</value>
+  </data>
+  <data name="Dropdown" xml:space="preserve">
+    <value>Liste déroulante</value>
+  </data>
+  <data name="Dropdown populated from an entity API list." xml:space="preserve">
+    <value>Liste déroulante alimentée par une liste d’API d’éléments.</value>
+  </data>
+  <data name="Dropdown populated with available views for a ViewComponent." xml:space="preserve">
+    <value>Liste déroulante des vues disponibles pour un ViewComponent.</value>
+  </data>
+  <data name="Dropdown populated with registered page controllers." xml:space="preserve">
+    <value>Liste déroulante des contrôleurs de page enregistrés.</value>
+  </data>
+  <data name="Dropdown populated with the MVC layout files (Views/Shared/_Layout*.cshtml)." xml:space="preserve">
+    <value>Liste déroulante des fichiers de disposition MVC (Views/Shared/_Layout*.cshtml).</value>
+  </data>
+  <data name="Dropdown select from predefined or enum options." xml:space="preserve">
+    <value>Liste déroulante d’options prédéfinies ou d’énumération.</value>
+  </data>
+  <data name="e.g., Default" xml:space="preserve">
+    <value>p. ex. Default</value>
+  </data>
+  <data name="Edit this in the default language." xml:space="preserve">
+    <value>Modifiez ceci dans la langue par défaut.</value>
+  </data>
+  <data name="Edit this route from its page." xml:space="preserve">
+    <value>Modifiez cette route depuis sa page.</value>
+  </data>
+  <data name="Editor Type Alias" xml:space="preserve">
+    <value>Alias du type d’éditeur</value>
+  </data>
+  <data name="Email Input" xml:space="preserve">
+    <value>Champ e-mail</value>
+  </data>
+  <data name="Email input with validation." xml:space="preserve">
+    <value>Champ e-mail avec validation.</value>
+  </data>
+  <data name="Email marked as confirmed." xml:space="preserve">
+    <value>E-mail marqué comme confirmé.</value>
+  </data>
+  <data name="Enter a role name." xml:space="preserve">
+    <value>Saisissez un nom de rôle.</value>
+  </data>
+  <data name="Enter a user ID (a GUID)." xml:space="preserve">
+    <value>Saisissez un ID d’utilisateur (un GUID).</value>
+  </data>
+  <data name="Enter a valid email address." xml:space="preserve">
+    <value>Saisissez une adresse e-mail valide.</value>
+  </data>
+  <data name="Enter a valid phone number." xml:space="preserve">
+    <value>Saisissez un numéro de téléphone valide.</value>
+  </data>
+  <data name="Entity Picker" xml:space="preserve">
+    <value>Sélecteur d’élément</value>
+  </data>
+  <data name="Error confirming your email." xml:space="preserve">
+    <value>Erreur lors de la confirmation de votre e-mail.</value>
+  </data>
+  <data name="Error from external provider: {0}" xml:space="preserve">
+    <value>Erreur du fournisseur externe : {0}</value>
+  </data>
+  <data name="Error loading external login information during confirmation." xml:space="preserve">
+    <value>Erreur lors du chargement des informations de connexion externe pendant la confirmation.</value>
+  </data>
+  <data name="Error loading external login information." xml:space="preserve">
+    <value>Erreur lors du chargement des informations de connexion externe.</value>
+  </data>
+  <data name="Every language's changes" xml:space="preserve">
+    <value>Modifications de toutes les langues</value>
+  </data>
+  <data name="ExpectedVersionNumber" xml:space="preserve">
+    <value>ExpectedVersionNumber</value>
+  </data>
+  <data name="Extra &lt;meta&gt; and &lt;link&gt; tags for the page head, e.g. &lt;meta name=&quot;author&quot; content=&quot;...&quot;&gt;. Other markup is removed." xml:space="preserve">
+    <value>Balises &lt;meta&gt; et &lt;link&gt; supplémentaires pour l’en-tête de la page, p. ex. &lt;meta name="author" content="..."&gt;. Tout autre balisage est retiré.</value>
+  </data>
+  <data name="Failed to add content zone item." xml:space="preserve">
+    <value>Impossible d’ajouter l’élément de zone.</value>
+  </data>
+  <data name="Failed to delete item." xml:space="preserve">
+    <value>Impossible de supprimer l’élément.</value>
+  </data>
+  <data name="Failed to move item." xml:space="preserve">
+    <value>Impossible de déplacer l’élément.</value>
+  </data>
+  <data name="Failed to move the widget." xml:space="preserve">
+    <value>Impossible de déplacer le widget.</value>
+  </data>
+  <data name="Failed to project the page routes." xml:space="preserve">
+    <value>Impossible de générer les routes de la page.</value>
+  </data>
+  <data name="Failed to publish a route." xml:space="preserve">
+    <value>Impossible de publier une route.</value>
+  </data>
+  <data name="Failed to register routes for widget '{0}'." xml:space="preserve">
+    <value>Impossible d’enregistrer les routes du widget « {0} ».</value>
+  </data>
+  <data name="Failed to register the page route." xml:space="preserve">
+    <value>Impossible d’enregistrer la route de la page.</value>
+  </data>
+  <data name="Failed to register widget route." xml:space="preserve">
+    <value>Impossible d’enregistrer la route du widget.</value>
+  </data>
+  <data name="Failed to reorder the items." xml:space="preserve">
+    <value>Impossible de réordonner les éléments.</value>
+  </data>
+  <data name="Failed to restore the widget." xml:space="preserve">
+    <value>Impossible de restaurer le widget.</value>
+  </data>
+  <data name="Failed to save item." xml:space="preserve">
+    <value>Impossible d’enregistrer l’élément.</value>
+  </data>
+  <data name="Failed to save passkey." xml:space="preserve">
+    <value>Impossible d’enregistrer la clé d’accès.</value>
+  </data>
+  <data name="Failed to save route." xml:space="preserve">
+    <value>Impossible d’enregistrer la route.</value>
+  </data>
+  <data name="Failed to update metadata." xml:space="preserve">
+    <value>Impossible de mettre à jour les métadonnées.</value>
+  </data>
+  <data name="Failed to update page." xml:space="preserve">
+    <value>Impossible de mettre à jour la page.</value>
+  </data>
+  <data name="fields must be a JSON object" xml:space="preserve">
+    <value>fields doit être un objet JSON</value>
+  </data>
+  <data name="Form Component Registration" xml:space="preserve">
+    <value>Composant de formulaire</value>
+  </data>
+  <data name="Form component registration not found." xml:space="preserve">
+    <value>Composant de formulaire introuvable.</value>
+  </data>
+  <data name="Fully qualified CLR type name of the controller class." xml:space="preserve">
+    <value>Nom de type CLR complet de la classe du contrôleur.</value>
+  </data>
+  <data name="Fully qualified type name of the configuration class. Properties are auto-discovered on save." xml:space="preserve">
+    <value>Nom de type complet de la classe de configuration. Les propriétés sont détectées automatiquement à l’enregistrement.</value>
+  </data>
+  <data name="Fully qualified type name of the configuration class. Properties are auto-discovered on save. For a widget declared in code it is reset from the code on every boot." xml:space="preserve">
+    <value>Nom de type complet de la classe de configuration. Les propriétés sont détectées automatiquement à l’enregistrement. Pour un widget déclaré dans le code, il est rétabli depuis le code à chaque démarrage.</value>
+  </data>
+  <data name="General" xml:space="preserve">
+    <value>Général</value>
+  </data>
+  <data name="Generic Admin Page" xml:space="preserve">
+    <value>Page d’administration générique</value>
+  </data>
+  <data name="Generic Page" xml:space="preserve">
+    <value>Page générique</value>
+  </data>
+  <data name="Grouping category (e.g. 'Content', 'Navigation')." xml:space="preserve">
+    <value>Catégorie de regroupement (p. ex. 'Content', 'Navigation').</value>
+  </data>
+  <data name="Grouping category (e.g. 'Content', 'System')." xml:space="preserve">
+    <value>Catégorie de regroupement (p. ex. 'Content', 'System').</value>
+  </data>
+  <data name="Grouping category." xml:space="preserve">
+    <value>Catégorie de regroupement.</value>
+  </data>
+  <data name="Guid Input" xml:space="preserve">
+    <value>Champ GUID</value>
+  </data>
+  <data name="GUID input with optional entity picker." xml:space="preserve">
+    <value>Champ GUID avec sélecteur d’élément facultatif.</value>
+  </data>
+  <data name="Height" xml:space="preserve">
+    <value>Hauteur</value>
+  </data>
+  <data name="Hidden" xml:space="preserve">
+    <value>Masqué</value>
+  </data>
+  <data name="Hidden Field" xml:space="preserve">
+    <value>Champ masqué</value>
+  </data>
+  <data name="Hidden form field." xml:space="preserve">
+    <value>Champ de formulaire masqué.</value>
+  </data>
+  <data name="Hide from search engines (noindex)" xml:space="preserve">
+    <value>Masquer aux moteurs de recherche (noindex)</value>
+  </data>
+  <data name="History entry deleted." xml:space="preserve">
+    <value>Entrée d’historique supprimée.</value>
+  </data>
+  <data name="History entry not found." xml:space="preserve">
+    <value>Entrée d’historique introuvable.</value>
+  </data>
+  <data name="Icon Class" xml:space="preserve">
+    <value>Classe de l’icône</value>
+  </data>
+  <data name="Image" xml:space="preserve">
+    <value>Image</value>
+  </data>
+  <data name="Image Picker" xml:space="preserve">
+    <value>Sélecteur d’image</value>
+  </data>
+  <data name="Images" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="In your local time. A future date schedules the publish: Save and Publish (or Publish) makes it go live at that time. Clear it to publish now. Needs publish rights." xml:space="preserve">
+    <value>Dans votre heure locale. Une date future planifie la publication : Enregistrer et publier (ou Publier) le met en ligne à cette date. Effacez-la pour publier maintenant. Nécessite le droit de publier.</value>
+  </data>
+  <data name="In your local time. A future date takes the item down at that time, once it is published. Must be after the publication date." xml:space="preserve">
+    <value>Dans votre heure locale. Une date future retire l’élément à ce moment-là, une fois publié. Doit être postérieure à la date de publication.</value>
+  </data>
+  <data name="Include Reserved Routes" xml:space="preserve">
+    <value>Inclure les routes réservées</value>
+  </data>
+  <data name="Incorrect password." xml:space="preserve">
+    <value>Mot de passe incorrect.</value>
+  </data>
+  <data name="Inline CSS styles to be injected into the page head. Do not include &lt;style&gt; tags." xml:space="preserve">
+    <value>Styles CSS en ligne à injecter dans l’en-tête de la page. N’incluez pas de balises &lt;style&gt;.</value>
+  </data>
+  <data name="Invalid login attempt." xml:space="preserve">
+    <value>Tentative de connexion non valide.</value>
+  </data>
+  <data name="Invited {0}." xml:space="preserve">
+    <value>{0} a été invité.</value>
+  </data>
+  <data name="Is Default For Type" xml:space="preserve">
+    <value>Par défaut pour le type</value>
+  </data>
+  <data name="Item not found." xml:space="preserve">
+    <value>Élément introuvable.</value>
+  </data>
+  <data name="JSON array of CLR type names this component supports." xml:space="preserve">
+    <value>Tableau JSON des noms de types CLR pris en charge par ce composant.</value>
+  </data>
+  <data name="JSON of additional route data tokens." xml:space="preserve">
+    <value>JSON des jetons de données de route supplémentaires.</value>
+  </data>
+  <data name="JSON of default route values, e.g. {&quot;controller&quot;:&quot;GenericPage&quot;,&quot;action&quot;:&quot;Index&quot;}." xml:space="preserve">
+    <value>JSON des valeurs de route par défaut, p. ex. {"controller":"GenericPage","action":"Index"}.</value>
+  </data>
+  <data name="JSON of route constraints, e.g. {&quot;slug&quot;:&quot;regex([a-z0-9-]+)&quot;}." xml:space="preserve">
+    <value>JSON des contraintes de route, p. ex. {"slug":"regex([a-z0-9-]+)"}.</value>
+  </data>
+  <data name="Keywords" xml:space="preserve">
+    <value>Mots-clés</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>Disposition</value>
+  </data>
+  <data name="Layout created" xml:space="preserve">
+    <value>Mise en page créée</value>
+  </data>
+  <data name="Layout edited" xml:space="preserve">
+    <value>Mise en page modifiée</value>
+  </data>
+  <data name="Layout File" xml:space="preserve">
+    <value>Fichier de disposition</value>
+  </data>
+  <data name="Layout Picker" xml:space="preserve">
+    <value>Sélecteur de disposition</value>
+  </data>
+  <data name="Leave empty for a top-level page. A move takes effect when the page is published." xml:space="preserve">
+    <value>Laissez vide pour une page de premier niveau. Un déplacement prend effet à la publication de la page.</value>
+  </data>
+  <data name="Link text for this route in navigation widgets. Routes with no navigation name are not shown." xml:space="preserve">
+    <value>Texte du lien de cette route dans les widgets de navigation. Les routes sans nom de navigation ne sont pas affichées.</value>
+  </data>
+  <data name="Link text in navigation widgets. Empty hides the route from them." xml:space="preserve">
+    <value>Texte du lien dans les widgets de navigation. Vide, la route y est masquée.</value>
+  </data>
+  <data name="Lists roles with their member counts; creates, renames and deletes custom roles." xml:space="preserve">
+    <value>Liste les rôles et leur nombre de membres ; crée, renomme et supprime les rôles personnalisés.</value>
+  </data>
+  <data name="Lists the application's database log entries (level, time and text filters, paging) and shows one on its own entry/{logId} route." xml:space="preserve">
+    <value>Liste les entrées du journal de l’application en base de données (filtres par niveau, date et texte, pagination) et en affiche une sur sa propre route entry/{logId}.</value>
+  </data>
+  <data name="Lists users (role and status filters, paging, invitations) and manages a user on its own edit/{userId} route." xml:space="preserve">
+    <value>Liste les utilisateurs (filtres par rôle et statut, pagination, invitations) et gère un utilisateur sur sa propre route edit/{userId}.</value>
+  </data>
+  <data name="Live" xml:space="preserve">
+    <value>En ligne</value>
+  </data>
+  <data name="Live · Draft" xml:space="preserve">
+    <value>En ligne · Brouillon</value>
+  </data>
+  <data name="Log Viewer" xml:space="preserve">
+    <value>Visionneuse de journaux</value>
+  </data>
+  <data name="Media" xml:space="preserve">
+    <value>Médias</value>
+  </data>
+  <data name="Meta Description" xml:space="preserve">
+    <value>Méta-description</value>
+  </data>
+  <data name="Metadata (JSON)" xml:space="preserve">
+    <value>Métadonnées (JSON)</value>
+  </data>
+  <data name="Metadata must be a JSON object." xml:space="preserve">
+    <value>Les métadonnées doivent être un objet JSON.</value>
+  </data>
+  <data name="Metadata must be at most {0} characters." xml:space="preserve">
+    <value>Les métadonnées peuvent comporter au plus {0} caractères.</value>
+  </data>
+  <data name="Mode" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="Move is not supported for this relation." xml:space="preserve">
+    <value>Le déplacement n’est pas pris en charge pour cette relation.</value>
+  </data>
+  <data name="Moved to position {0}" xml:space="preserve">
+    <value>Déplacé en position {0}</value>
+  </data>
+  <data name="Moved to {0} (layout changed)" xml:space="preserve">
+    <value>Déplacé vers {0} (disposition modifiée)</value>
+  </data>
+  <data name="Moved to {0} (position {1})" xml:space="preserve">
+    <value>Déplacé vers {0} (position {1})</value>
+  </data>
+  <data name="Moved {0} to {1}" xml:space="preserve">
+    <value>{0} déplacé vers {1}</value>
+  </data>
+  <data name="Moved {0} within {1}" xml:space="preserve">
+    <value>{0} déplacé dans {1}</value>
+  </data>
+  <data name="Multi-line text area." xml:space="preserve">
+    <value>Zone de texte sur plusieurs lignes.</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="Names can be at most {0} characters." xml:space="preserve">
+    <value>Les noms peuvent comporter au plus {0} caractères.</value>
+  </data>
+  <data name="Navigation" xml:space="preserve">
+    <value>Navigation</value>
+  </data>
+  <data name="Navigation Name" xml:space="preserve">
+    <value>Nom de navigation</value>
+  </data>
+  <data name="New accounts can't be created on this site. Ask an administrator for an invitation." xml:space="preserve">
+    <value>Impossible de créer de nouveaux comptes sur ce site. Demandez une invitation à un administrateur.</value>
+  </data>
+  <data name="No admin handler publishes this content type." xml:space="preserve">
+    <value>Aucun gestionnaire d’administration ne publie ce type de contenu.</value>
+  </data>
+  <data name="No deleter registered for '{0}'." xml:space="preserve">
+    <value>Aucun gestionnaire de suppression n’est enregistré pour « {0} ».</value>
+  </data>
+  <data name="No item ids." xml:space="preserve">
+    <value>Aucun ID d’élément.</value>
+  </data>
+  <data name="No {0} found with id '{1}'." xml:space="preserve">
+    <value>Aucun élément « {0} » trouvé avec l’ID « {1} ».</value>
+  </data>
+  <data name="NodeId" xml:space="preserve">
+    <value>NodeId</value>
+  </data>
+  <data name="Not translated" xml:space="preserve">
+    <value>Non traduit</value>
+  </data>
+  <data name="Number Input" xml:space="preserve">
+    <value>Champ numérique</value>
+  </data>
+  <data name="Numeric" xml:space="preserve">
+    <value>Numérique</value>
+  </data>
+  <data name="Numeric input with min/max validation." xml:space="preserve">
+    <value>Champ numérique avec validation min./max.</value>
+  </data>
+  <data name="Offer the Invite user form above the list." xml:space="preserve">
+    <value>Proposer le formulaire Inviter un utilisateur au-dessus de la liste.</value>
+  </data>
+  <data name="Optional EditorType shorthand this component answers to." xml:space="preserve">
+    <value>Raccourci EditorType facultatif auquel ce composant répond.</value>
+  </data>
+  <data name="Optional visible caption." xml:space="preserve">
+    <value>Légende visible facultative.</value>
+  </data>
+  <data name="Order" xml:space="preserve">
+    <value>Ordre</value>
+  </data>
+  <data name="Original File Name" xml:space="preserve">
+    <value>Nom de fichier d’origine</value>
+  </data>
+  <data name="Owning Content Type" xml:space="preserve">
+    <value>Type de contenu propriétaire</value>
+  </data>
+  <data name="Page" xml:space="preserve">
+    <value>Page</value>
+  </data>
+  <data name="Page Controller" xml:space="preserve">
+    <value>Contrôleur de page</value>
+  </data>
+  <data name="Page Controller Picker" xml:space="preserve">
+    <value>Sélecteur de contrôleur de page</value>
+  </data>
+  <data name="Page controller registration not found." xml:space="preserve">
+    <value>Type de page introuvable.</value>
+  </data>
+  <data name="Page created" xml:space="preserve">
+    <value>Page créée</value>
+  </data>
+  <data name="Page edited" xml:space="preserve">
+    <value>Page modifiée</value>
+  </data>
+  <data name="Page Layout" xml:space="preserve">
+    <value>Mise en page</value>
+  </data>
+  <data name="Page Layouts" xml:space="preserve">
+    <value>Mises en page</value>
+  </data>
+  <data name="Page Navigation" xml:space="preserve">
+    <value>Navigation des pages</value>
+  </data>
+  <data name="Page not found." xml:space="preserve">
+    <value>Page introuvable.</value>
+  </data>
+  <data name="Page Size" xml:space="preserve">
+    <value>Taille de page</value>
+  </data>
+  <data name="Page Type" xml:space="preserve">
+    <value>Type de page</value>
+  </data>
+  <data name="Page Types" xml:space="preserve">
+    <value>Types de page</value>
+  </data>
+  <data name="Pages" xml:space="preserve">
+    <value>Pages</value>
+  </data>
+  <data name="Parent Page" xml:space="preserve">
+    <value>Page parente</value>
+  </data>
+  <data name="Passkey attestation failed." xml:space="preserve">
+    <value>L’attestation de la clé d’accès a échoué.</value>
+  </data>
+  <data name="Passkey sign-in failed." xml:space="preserve">
+    <value>La connexion par clé d’accès a échoué.</value>
+  </data>
+  <data name="Passkeys removed." xml:space="preserve">
+    <value>Clés d’accès supprimées.</value>
+  </data>
+  <data name="Pattern" xml:space="preserve">
+    <value>Modèle</value>
+  </data>
+  <data name="Please confirm your email address before signing in. If you did not receive the email, use the 'Resend email confirmation' link on the login page." xml:space="preserve">
+    <value>Veuillez confirmer votre adresse e-mail avant de vous connecter. Si vous n’avez pas reçu l’e-mail, utilisez le lien « Renvoyer l’e-mail de confirmation » sur la page de connexion.</value>
+  </data>
+  <data name="Plural Display Name" xml:space="preserve">
+    <value>Nom affiché au pluriel</value>
+  </data>
+  <data name="Position changed" xml:space="preserve">
+    <value>Position modifiée</value>
+  </data>
+  <data name="Position changed (moved by another widget)" xml:space="preserve">
+    <value>Position modifiée (déplacé par un autre widget)</value>
+  </data>
+  <data name="Publication Date" xml:space="preserve">
+    <value>Date de publication</value>
+  </data>
+  <data name="Publication End Date" xml:space="preserve">
+    <value>Date de fin de publication</value>
+  </data>
+  <data name="Publishing" xml:space="preserve">
+    <value>Publication</value>
+  </data>
+  <data name="Publishing is not supported." xml:space="preserve">
+    <value>La publication n’est pas prise en charge.</value>
+  </data>
+  <data name="Quick Actions" xml:space="preserve">
+    <value>Actions rapides</value>
+  </data>
+  <data name="Recent Changes" xml:space="preserve">
+    <value>Modifications récentes</value>
+  </data>
+  <data name="Removed reference to {0}" xml:space="preserve">
+    <value>Référence à {0} retirée</value>
+  </data>
+  <data name="Removed {0}" xml:space="preserve">
+    <value>{0} retiré</value>
+  </data>
+  <data name="Renders a reusable HTML content block from the CMS." xml:space="preserve">
+    <value>Affiche un bloc de contenu HTML réutilisable du CMS.</value>
+  </data>
+  <data name="Renders a selected view template." xml:space="preserve">
+    <value>Affiche un modèle de vue choisi.</value>
+  </data>
+  <data name="Renders a single article (from the URL slug or the configured article) or a list of articles." xml:space="preserve">
+    <value>Affiche un article (d’après le slug de l’URL ou l’article configuré) ou une liste d’articles.</value>
+  </data>
+  <data name="Renders an image from the CMS media library." xml:space="preserve">
+    <value>Affiche une image de la médiathèque du CMS.</value>
+  </data>
+  <data name="Renders formatted text entered in the widget." xml:space="preserve">
+    <value>Affiche le texte mis en forme saisi dans le widget.</value>
+  </data>
+  <data name="Renders links for every active, non-parameterized CMS route." xml:space="preserve">
+    <value>Affiche des liens vers chaque route active et sans paramètre du CMS.</value>
+  </data>
+  <data name="Renders navigation links for published CMS pages." xml:space="preserve">
+    <value>Affiche des liens de navigation vers les pages publiées du CMS.</value>
+  </data>
+  <data name="Reorder is not supported for this relation." xml:space="preserve">
+    <value>Le réordonnancement n’est pas pris en charge pour cette relation.</value>
+  </data>
+  <data name="Reordered (position {0})" xml:space="preserve">
+    <value>Réordonné (position {0})</value>
+  </data>
+  <data name="Reordered {0}" xml:space="preserve">
+    <value>{0} réordonné</value>
+  </data>
+  <data name="Reordering is only available in the default language." xml:space="preserve">
+    <value>Le réordonnancement n’est disponible que dans la langue par défaut.</value>
+  </data>
+  <data name="Request body is required." xml:space="preserve">
+    <value>Le corps de la requête est obligatoire.</value>
+  </data>
+  <data name="Reserved" xml:space="preserve">
+    <value>Réservé</value>
+  </data>
+  <data name="Reserved routes block other routes from using this pattern, but do not route themselves." xml:space="preserve">
+    <value>Les routes réservées empêchent d’autres routes d’utiliser ce modèle, mais ne routent rien elles-mêmes.</value>
+  </data>
+  <data name="Restored an earlier version" xml:space="preserve">
+    <value>Version antérieure restaurée</value>
+  </data>
+  <data name="Restored from version {0}" xml:space="preserve">
+    <value>Restauré depuis la version {0}</value>
+  </data>
+  <data name="Restored {0} from version {1}" xml:space="preserve">
+    <value>{0} restauré depuis la version {1}</value>
+  </data>
+  <data name="Restoring versions is not supported." xml:space="preserve">
+    <value>La restauration de versions n’est pas prise en charge.</value>
+  </data>
+  <data name="Returned to its published zone" xml:space="preserve">
+    <value>Remis dans sa zone publiée</value>
+  </data>
+  <data name="Reverted to page history from {0} UTC" xml:space="preserve">
+    <value>Rétabli depuis l’historique de la page du {0} UTC</value>
+  </data>
+  <data name="Rich Text" xml:space="preserve">
+    <value>Texte enrichi</value>
+  </data>
+  <data name="Rich text / HTML editor." xml:space="preserve">
+    <value>Éditeur de texte enrichi / HTML.</value>
+  </data>
+  <data name="Role '{0}' created." xml:space="preserve">
+    <value>Rôle « {0} » créé.</value>
+  </data>
+  <data name="Role '{0}' deleted." xml:space="preserve">
+    <value>Rôle « {0} » supprimé.</value>
+  </data>
+  <data name="Role '{0}' does not exist." xml:space="preserve">
+    <value>Le rôle « {0} » n’existe pas.</value>
+  </data>
+  <data name="Role not found." xml:space="preserve">
+    <value>Rôle introuvable.</value>
+  </data>
+  <data name="Role renamed to '{0}'." xml:space="preserve">
+    <value>Rôle renommé en « {0} ».</value>
+  </data>
+  <data name="Roles saved." xml:space="preserve">
+    <value>Rôles enregistrés.</value>
+  </data>
+  <data name="Route" xml:space="preserve">
+    <value>Route</value>
+  </data>
+  <data name="Route '{0}' could not be restored." xml:space="preserve">
+    <value>La route « {0} » n’a pas pu être restaurée.</value>
+  </data>
+  <data name="Route '{0}' no longer exists; edit the page's routes and publish again." xml:space="preserve">
+    <value>La route « {0} » n’existe plus ; modifiez les routes de la page et publiez à nouveau.</value>
+  </data>
+  <data name="Route Navigation" xml:space="preserve">
+    <value>Navigation des routes</value>
+  </data>
+  <data name="Route pattern '{0}' collides with the admin screen for '{1}' (/wadmin/{2}). Use another path." xml:space="preserve">
+    <value>Le modèle de route « {0} » entre en conflit avec l’écran d’administration de « {1} » (/wadmin/{2}). Utilisez un autre chemin.</value>
+  </data>
+  <data name="Route precedence. Lower numbers are matched first." xml:space="preserve">
+    <value>Priorité de la route. Les nombres les plus petits sont testés en premier.</value>
+  </data>
+  <data name="Routes" xml:space="preserve">
+    <value>Routes</value>
+  </data>
+  <data name="Routes: a selected route belongs to another page." xml:space="preserve">
+    <value>Routes : une route sélectionnée appartient à une autre page.</value>
+  </data>
+  <data name="Save failed." xml:space="preserve">
+    <value>L’enregistrement a échoué.</value>
+  </data>
+  <data name="Saved (no changes)" xml:space="preserve">
+    <value>Enregistré (aucune modification)</value>
+  </data>
+  <data name="Saved as a draft; you are not allowed to publish this content." xml:space="preserve">
+    <value>Enregistré comme brouillon ; vous n’êtes pas autorisé à publier ce contenu.</value>
+  </data>
+  <data name="Saved. A new invitation was sent to {0}." xml:space="preserve">
+    <value>Enregistré. Une nouvelle invitation a été envoyée à {0}.</value>
+  </data>
+  <data name="Saved. {0} must be confirmed before the user can sign in." xml:space="preserve">
+    <value>Enregistré. {0} doit être confirmé avant que l’utilisateur puisse se connecter.</value>
+  </data>
+  <data name="Scheduled: goes live at {0}" xml:space="preserve">
+    <value>Planifié : mise en ligne le {0}</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Recherche</value>
+  </data>
+  <data name="Selection" xml:space="preserve">
+    <value>Sélection</value>
+  </data>
+  <data name="Sent a confirmation email to {0}." xml:space="preserve">
+    <value>E-mail de confirmation envoyé à {0}.</value>
+  </data>
+  <data name="Sent a new invitation to {0}." xml:space="preserve">
+    <value>Nouvelle invitation envoyée à {0}.</value>
+  </data>
+  <data name="Sent a password reset email to {0}." xml:space="preserve">
+    <value>E-mail de réinitialisation du mot de passe envoyé à {0}.</value>
+  </data>
+  <data name="SEO Title" xml:space="preserve">
+    <value>Titre SEO</value>
+  </data>
+  <data name="Set a password on your account (Account → Password) before you delete users or grant the Admin role." xml:space="preserve">
+    <value>Définissez un mot de passe sur votre compte (Compte → Mot de passe) avant de supprimer des utilisateurs ou d’accorder le rôle Admin.</value>
+  </data>
+  <data name="Settings changed" xml:space="preserve">
+    <value>Paramètres modifiés</value>
+  </data>
+  <data name="Show Caption" xml:space="preserve">
+    <value>Afficher la légende</value>
+  </data>
+  <data name="Show each user's account status in the list." xml:space="preserve">
+    <value>Afficher le statut du compte de chaque utilisateur dans la liste.</value>
+  </data>
+  <data name="Show each user's roles in the list." xml:space="preserve">
+    <value>Afficher les rôles de chaque utilisateur dans la liste.</value>
+  </data>
+  <data name="Show every language's recent changes, each row named with its language. Leave off to cover only the selected culture." xml:space="preserve">
+    <value>Afficher les modifications récentes de toutes les langues, chaque ligne indiquant sa langue. Désactivé, seule la culture sélectionnée est couverte.</value>
+  </data>
+  <data name="Show Invite Form" xml:space="preserve">
+    <value>Afficher le formulaire d’invitation</value>
+  </data>
+  <data name="Show Last Login" xml:space="preserve">
+    <value>Afficher la dernière connexion</value>
+  </data>
+  <data name="Show Roles" xml:space="preserve">
+    <value>Afficher les rôles</value>
+  </data>
+  <data name="Show Status" xml:space="preserve">
+    <value>Afficher le statut</value>
+  </data>
+  <data name="Show when each user last signed in." xml:space="preserve">
+    <value>Afficher la dernière connexion de chaque utilisateur.</value>
+  </data>
+  <data name="Showing {0}" xml:space="preserve">
+    <value>Affiche {0}</value>
+  </data>
+  <data name="Shown in the Add Widget dialog." xml:space="preserve">
+    <value>Affiché dans la boîte de dialogue Ajouter un widget.</value>
+  </data>
+  <data name="Shown in the admin UI." xml:space="preserve">
+    <value>Affiché dans l’interface d’administration.</value>
+  </data>
+  <data name="Shown in the page type selection dropdown." xml:space="preserve">
+    <value>Affiché dans la liste de sélection du type de page.</value>
+  </data>
+  <data name="Single-line text input." xml:space="preserve">
+    <value>Champ de texte sur une ligne.</value>
+  </data>
+  <data name="Site" xml:space="preserve">
+    <value>Site</value>
+  </data>
+  <data name="Slug" xml:space="preserve">
+    <value>Slug</value>
+  </data>
+  <data name="Slug cannot be longer than 500 characters." xml:space="preserve">
+    <value>Le slug ne peut pas dépasser 500 caractères.</value>
+  </data>
+  <data name="Social" xml:space="preserve">
+    <value>Réseaux sociaux</value>
+  </data>
+  <data name="Social Description" xml:space="preserve">
+    <value>Description pour les réseaux sociaux</value>
+  </data>
+  <data name="Social Image" xml:space="preserve">
+    <value>Image pour les réseaux sociaux</value>
+  </data>
+  <data name="Social Title" xml:space="preserve">
+    <value>Titre pour les réseaux sociaux</value>
+  </data>
+  <data name="Sort order within the category." xml:space="preserve">
+    <value>Ordre de tri dans la catégorie.</value>
+  </data>
+  <data name="Special" xml:space="preserve">
+    <value>Spécial</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Statut</value>
+  </data>
+  <data name="Summary" xml:space="preserve">
+    <value>Résumé</value>
+  </data>
+  <data name="SVG images are not accepted because they can contain scripts. Use PNG, JPEG, GIF, or WebP." xml:space="preserve">
+    <value>Les images SVG ne sont pas acceptées car elles peuvent contenir des scripts. Utilisez PNG, JPEG, GIF ou WebP.</value>
+  </data>
+  <data name="System" xml:space="preserve">
+    <value>Système</value>
+  </data>
+  <data name="Target zone is required." xml:space="preserve">
+    <value>La zone cible est obligatoire.</value>
+  </data>
+  <data name="Target zone not found." xml:space="preserve">
+    <value>Zone cible introuvable.</value>
+  </data>
+  <data name="Temporal" xml:space="preserve">
+    <value>Date et heure</value>
+  </data>
+  <data name="Text" xml:space="preserve">
+    <value>Texte</value>
+  </data>
+  <data name="Text Area" xml:space="preserve">
+    <value>Zone de texte</value>
+  </data>
+  <data name="Text Input" xml:space="preserve">
+    <value>Champ de texte</value>
+  </data>
+  <data name="Thank you for confirming your email." xml:space="preserve">
+    <value>Merci d’avoir confirmé votre e-mail.</value>
+  </data>
+  <data name="That external login is not linked to this user." xml:space="preserve">
+    <value>Cette connexion externe n’est pas liée à cet utilisateur.</value>
+  </data>
+  <data name="That file is not a supported image. Use PNG, JPEG, GIF, or WebP." xml:space="preserve">
+    <value>Ce fichier n’est pas une image prise en charge. Utilisez PNG, JPEG, GIF ou WebP.</value>
+  </data>
+  <data name="That image file could not be found. Upload the image again." xml:space="preserve">
+    <value>Ce fichier image est introuvable. Téléversez l’image à nouveau.</value>
+  </data>
+  <data name="That image no longer exists." xml:space="preserve">
+    <value>Cette image n’existe plus.</value>
+  </data>
+  <data name="That seed token is already issued to another user." xml:space="preserve">
+    <value>Ce jeton initial est déjà attribué à un autre utilisateur.</value>
+  </data>
+  <data name="That seed token was revoked and stays revoked. Remove it from configuration or configure a new token." xml:space="preserve">
+    <value>Ce jeton initial a été révoqué et le reste. Retirez-le de la configuration ou configurez un nouveau jeton.</value>
+  </data>
+  <data name="The action failed." xml:space="preserve">
+    <value>L’action a échoué.</value>
+  </data>
+  <data name="The article list this article belongs to." xml:space="preserve">
+    <value>La liste d’articles à laquelle appartient cet article.</value>
+  </data>
+  <data name="The browser tab and search result title. Leave empty to use the page title." xml:space="preserve">
+    <value>Le titre de l’onglet du navigateur et des résultats de recherche. Laissez vide pour utiliser le titre de la page.</value>
+  </data>
+  <data name="the child URL '{0}' could not be moved. {1}" xml:space="preserve">
+    <value>l’URL enfant « {0} » n’a pas pu être déplacée. {1}</value>
+  </data>
+  <data name="The confirmation email could not be sent; check the mail settings and try again." xml:space="preserve">
+    <value>L’e-mail de confirmation n’a pas pu être envoyé ; vérifiez les paramètres de messagerie et réessayez.</value>
+  </data>
+  <data name="The content type that owns this route (e.g. Page, ArticleWidget)." xml:space="preserve">
+    <value>Le type de contenu propriétaire de cette route (p. ex. Page, ArticleWidget).</value>
+  </data>
+  <data name="The controller identifier (e.g. 'GenericPage')." xml:space="preserve">
+    <value>L’identifiant du contrôleur (p. ex. 'GenericPage').</value>
+  </data>
+  <data name="The current browser has been forgotten. When you login again from this browser you will be prompted for your 2fa code." xml:space="preserve">
+    <value>Ce navigateur a été oublié. Lors de votre prochaine connexion depuis ce navigateur, votre code d’authentification à deux facteurs vous sera demandé.</value>
+  </data>
+  <data name="The default variant cannot be deleted." xml:space="preserve">
+    <value>La variante par défaut ne peut pas être supprimée.</value>
+  </data>
+  <data name="The default variant is created by an ordinary save." xml:space="preserve">
+    <value>La variante par défaut est créée par un enregistrement ordinaire.</value>
+  </data>
+  <data name="The description shown when the page is shared. Leave empty to use the meta description." xml:space="preserve">
+    <value>La description affichée lors du partage de la page. Laissez vide pour utiliser la méta-description.</value>
+  </data>
+  <data name="The editor session belongs to another user." xml:space="preserve">
+    <value>La session d’édition appartient à un autre utilisateur.</value>
+  </data>
+  <data name="The email could not be sent; check the mail settings and try again." xml:space="preserve">
+    <value>L’e-mail n’a pas pu être envoyé ; vérifiez les paramètres de messagerie et réessayez.</value>
+  </data>
+  <data name="The end date must be after the publication date." xml:space="preserve">
+    <value>La date de fin doit être postérieure à la date de publication.</value>
+  </data>
+  <data name="The expiry must be in the future." xml:space="preserve">
+    <value>L’expiration doit être dans le futur.</value>
+  </data>
+  <data name="The external login was added." xml:space="preserve">
+    <value>La connexion externe a été ajoutée.</value>
+  </data>
+  <data name="The external login was not added. External logins can only be associated with one account." xml:space="preserve">
+    <value>La connexion externe n’a pas été ajoutée. Une connexion externe ne peut être associée qu’à un seul compte.</value>
+  </data>
+  <data name="The external login was not removed." xml:space="preserve">
+    <value>La connexion externe n’a pas été supprimée.</value>
+  </data>
+  <data name="The external login was removed." xml:space="preserve">
+    <value>La connexion externe a été supprimée.</value>
+  </data>
+  <data name="The file is empty." xml:space="preserve">
+    <value>Le fichier est vide.</value>
+  </data>
+  <data name="The heartbeat is incomplete." xml:space="preserve">
+    <value>Le signal de présence est incomplet.</value>
+  </data>
+  <data name="The image could not be deleted." xml:space="preserve">
+    <value>L’image n’a pas pu être supprimée.</value>
+  </data>
+  <data name="The image could not be stored." xml:space="preserve">
+    <value>L’image n’a pas pu être stockée.</value>
+  </data>
+  <data name="The image could not be uploaded." xml:space="preserve">
+    <value>L’image n’a pas pu être téléversée.</value>
+  </data>
+  <data name="The image file is truncated or corrupt." xml:space="preserve">
+    <value>Le fichier image est tronqué ou corrompu.</value>
+  </data>
+  <data name="The image is larger than the {0} MB upload limit." xml:space="preserve">
+    <value>L’image dépasse la limite de téléversement de {0} Mo.</value>
+  </data>
+  <data name="The image shown when the page is shared." xml:space="preserve">
+    <value>L’image affichée lors du partage de la page.</value>
+  </data>
+  <data name="The item could not be deleted." xml:space="preserve">
+    <value>L’élément n’a pas pu être supprimé.</value>
+  </data>
+  <data name="The item had no version in any other language or segment, so the item itself was deleted." xml:space="preserve">
+    <value>L’élément n’avait de version dans aucune autre langue ni aucun autre segment ; l’élément lui-même a donc été supprimé.</value>
+  </data>
+  <data name="The latest changed items of the Content menu's types, with their status and an Edit link. Shows every language or only the selected culture." xml:space="preserve">
+    <value>Les derniers éléments modifiés des types du menu Contenu, avec leur statut et un lien Modifier. Affiche toutes les langues ou seulement la culture sélectionnée.</value>
+  </data>
+  <data name="The layout this page renders in. Leave empty to use the site's default page layout." xml:space="preserve">
+    <value>La mise en page dans laquelle s’affiche cette page. Laissez vide pour utiliser la mise en page par défaut du site.</value>
+  </data>
+  <data name="The media library could not be listed." xml:space="preserve">
+    <value>La médiathèque n’a pas pu être listée.</value>
+  </data>
+  <data name="The MVC layout file (Views/Shared/_Layout*.cshtml) pages using this layout render in." xml:space="preserve">
+    <value>Le fichier de disposition MVC (Views/Shared/_Layout*.cshtml) dans lequel s’affichent les pages utilisant cette mise en page.</value>
+  </data>
+  <data name="The MVC ViewComponent name (e.g. 'FormRichText')." xml:space="preserve">
+    <value>Le nom du ViewComponent MVC (p. ex. 'FormRichText').</value>
+  </data>
+  <data name="The new order must list every child exactly once." xml:space="preserve">
+    <value>Le nouvel ordre doit lister chaque enfant exactement une fois.</value>
+  </data>
+  <data name="The new password and confirmation password do not match." xml:space="preserve">
+    <value>Le nouveau mot de passe et sa confirmation ne correspondent pas.</value>
+  </data>
+  <data name="The notification to {0} could not be sent; check the mail settings and try again." xml:space="preserve">
+    <value>La notification à {0} n’a pas pu être envoyée ; vérifiez les paramètres de messagerie et réessayez.</value>
+  </data>
+  <data name="The page type determines what the page renders and what configuration options are available." xml:space="preserve">
+    <value>Le type de page détermine ce que la page affiche et les options de configuration disponibles.</value>
+  </data>
+  <data name="The page was reverted as a draft. Review it, then publish to make it live." xml:space="preserve">
+    <value>La page a été rétablie comme brouillon. Vérifiez-la, puis publiez-la pour la mettre en ligne.</value>
+  </data>
+  <data name="The passkey could not be found." xml:space="preserve">
+    <value>La clé d’accès est introuvable.</value>
+  </data>
+  <data name="The passkey could not be removed." xml:space="preserve">
+    <value>La clé d’accès n’a pas pu être supprimée.</value>
+  </data>
+  <data name="The passkey could not be renamed." xml:space="preserve">
+    <value>La clé d’accès n’a pas pu être renommée.</value>
+  </data>
+  <data name="The passkey was removed." xml:space="preserve">
+    <value>La clé d’accès a été supprimée.</value>
+  </data>
+  <data name="The passkey was renamed." xml:space="preserve">
+    <value>La clé d’accès a été renommée.</value>
+  </data>
+  <data name="The password and confirmation password do not match." xml:space="preserve">
+    <value>Le mot de passe et sa confirmation ne correspondent pas.</value>
+  </data>
+  <data name="The plural name, e.g. 'Article Lists' (admin navbar, children panels)." xml:space="preserve">
+    <value>Le nom au pluriel, p. ex. 'Article Lists' (barre de navigation, panneaux des enfants).</value>
+  </data>
+  <data name="The preferred absolute URL of this content. Leave empty to use this page's own URL." xml:space="preserve">
+    <value>L’URL absolue préférée de ce contenu. Laissez vide pour utiliser l’URL de cette page.</value>
+  </data>
+  <data name="The publication end date has passed: clear it or set a later date, then publish." xml:space="preserve">
+    <value>La date de fin de publication est dépassée : effacez-la ou choisissez une date ultérieure, puis publiez.</value>
+  </data>
+  <data name="The publish was rolled back: {0}" xml:space="preserve">
+    <value>La publication a été annulée : {0}</value>
+  </data>
+  <data name="The registration could not be saved." xml:space="preserve">
+    <value>L’enregistrement n’a pas pu être sauvegardé.</value>
+  </data>
+  <data name="The registry key (e.g. 'RichText')." xml:space="preserve">
+    <value>La clé de registre (p. ex. 'RichText').</value>
+  </data>
+  <data name="The requested culture is not enabled for this site." xml:space="preserve">
+    <value>La culture demandée n’est pas activée pour ce site.</value>
+  </data>
+  <data name="The route pattern '{0}' starts with '{1}', which is an enabled culture; rename the first segment." xml:space="preserve">
+    <value>Le modèle de route « {0} » commence par « {1} », qui est une culture activée ; renommez le premier segment.</value>
+  </data>
+  <data name="The segment is too long (maximum 64 characters)." xml:space="preserve">
+    <value>Le segment est trop long (64 caractères au maximum).</value>
+  </data>
+  <data name="The selected version could not be deleted." xml:space="preserve">
+    <value>La version sélectionnée n’a pas pu être supprimée.</value>
+  </data>
+  <data name="The singular name, e.g. 'Article List' (&quot;New Article List&quot; buttons, entity pickers)." xml:space="preserve">
+    <value>Le nom au singulier, p. ex. 'Article List' (boutons « Nouveau », sélecteurs d’éléments).</value>
+  </data>
+  <data name="The summary search engines show under the title (about 150–160 characters)." xml:space="preserve">
+    <value>Le résumé que les moteurs de recherche affichent sous le titre (environ 150 à 160 caractères).</value>
+  </data>
+  <data name="The title shown when the page is shared. Leave empty to use the SEO title." xml:space="preserve">
+    <value>Le titre affiché lors du partage de la page. Laissez vide pour utiliser le titre SEO.</value>
+  </data>
+  <data name="The token was revoked." xml:space="preserve">
+    <value>Le jeton a été révoqué.</value>
+  </data>
+  <data name="The unpublish was rolled back: {0}" xml:space="preserve">
+    <value>La dépublication a été annulée : {0}</value>
+  </data>
+  <data name="The URL route pattern. Supports {parameter}, {parameter?} (optional), {parameter:regex(...)}, and {**slug} (catch-all)." xml:space="preserve">
+    <value>Le modèle de route d’URL. Prend en charge {parameter}, {parameter?} (facultatif), {parameter:regex(...)} et {**slug} (générique).</value>
+  </data>
+  <data name="The user to manage when the URL does not name one. Leave empty to show only users opened from a list." xml:space="preserve">
+    <value>L’utilisateur à gérer lorsque l’URL n’en désigne aucun. Laissez vide pour n’afficher que les utilisateurs ouverts depuis une liste.</value>
+  </data>
+  <data name="The user who scheduled it is missing, locked out or has not confirmed their email address." xml:space="preserve">
+    <value>L’utilisateur qui l’a planifié est introuvable, verrouillé ou n’a pas confirmé son adresse e-mail.</value>
+  </data>
+  <data name="The user will be signed out of every session." xml:space="preserve">
+    <value>L’utilisateur sera déconnecté de toutes ses sessions.</value>
+  </data>
+  <data name="The variant could not be deleted." xml:space="preserve">
+    <value>La variante n’a pas pu être supprimée.</value>
+  </data>
+  <data name="The variant does not exist." xml:space="preserve">
+    <value>La variante n’existe pas.</value>
+  </data>
+  <data name="The variant is live; a live variant must be unpublished first." xml:space="preserve">
+    <value>La variante est en ligne ; une variante en ligne doit d’abord être dépubliée.</value>
+  </data>
+  <data name="The version could not be deleted. The latest version is always kept, and a published version must be unpublished first." xml:space="preserve">
+    <value>La version n’a pas pu être supprimée. La dernière version est toujours conservée, et une version publiée doit d’abord être dépubliée.</value>
+  </data>
+  <data name="The view template to use. Leave empty for default behavior." xml:space="preserve">
+    <value>Le modèle de vue à utiliser. Laissez vide pour le comportement par défaut.</value>
+  </data>
+  <data name="The ViewComponent identifier (e.g. 'ContentBlock')." xml:space="preserve">
+    <value>L’identifiant du ViewComponent (p. ex. 'ContentBlock').</value>
+  </data>
+  <data name="The widget's original zone no longer exists on this page; nothing was restored." xml:space="preserve">
+    <value>La zone d’origine du widget n’existe plus sur cette page ; rien n’a été restauré.</value>
+  </data>
+  <data name="The write failed." xml:space="preserve">
+    <value>L’écriture a échoué.</value>
+  </data>
+  <data name="There is no current site: the default site has not been created yet." xml:space="preserve">
+    <value>Il n’y a pas de site actuel : le site par défaut n’a pas encore été créé.</value>
+  </data>
+  <data name="This email is already confirmed." xml:space="preserve">
+    <value>Cet e-mail est déjà confirmé.</value>
+  </data>
+  <data name="This history entry belongs to different content; nothing was reverted." xml:space="preserve">
+    <value>Cette entrée d’historique appartient à un autre contenu ; rien n’a été rétabli.</value>
+  </data>
+  <data name="This image is still used by one or more content items." xml:space="preserve">
+    <value>Cette image est encore utilisée par un ou plusieurs éléments de contenu.</value>
+  </data>
+  <data name="This invitation link is invalid or has expired. Ask an administrator to send you a new one." xml:space="preserve">
+    <value>Ce lien d’invitation n’est pas valide ou a expiré. Demandez-en un nouveau à un administrateur.</value>
+  </data>
+  <data name="This item was changed by someone else since you opened it." xml:space="preserve">
+    <value>Cet élément a été modifié par quelqu’un d’autre depuis que vous l’avez ouvert.</value>
+  </data>
+  <data name="This page isn't published, so there is no published state to return to. Use page history instead." xml:space="preserve">
+    <value>Cette page n’est pas publiée ; il n’y a donc pas d’état publié vers lequel revenir. Utilisez plutôt l’historique de la page.</value>
+  </data>
+  <data name="This page layout is the site's default page layout, so it can't be deleted." xml:space="preserve">
+    <value>Cette mise en page est la mise en page par défaut du site ; elle ne peut donc pas être supprimée.</value>
+  </data>
+  <data name="This page or one of its widgets was changed by someone else since you opened it." xml:space="preserve">
+    <value>Cette page ou l’un de ses widgets a été modifié par quelqu’un d’autre depuis que vous l’avez ouverte.</value>
+  </data>
+  <data name="This route belongs to another content item." xml:space="preserve">
+    <value>Cette route appartient à un autre élément de contenu.</value>
+  </data>
+  <data name="This route pattern is already in use by another content item." xml:space="preserve">
+    <value>Ce modèle de route est déjà utilisé par un autre élément de contenu.</value>
+  </data>
+  <data name="This route pattern is already in use." xml:space="preserve">
+    <value>Ce modèle de route est déjà utilisé.</value>
+  </data>
+  <data name="This user has no pending invitation." xml:space="preserve">
+    <value>Cet utilisateur n’a aucune invitation en attente.</value>
+  </data>
+  <data name="This user hasn't accepted their invitation yet. Resend the invitation instead." xml:space="preserve">
+    <value>Cet utilisateur n’a pas encore accepté son invitation. Renvoyez plutôt l’invitation.</value>
+  </data>
+  <data name="This user is deleted. Restore the user first." xml:space="preserve">
+    <value>Cet utilisateur est supprimé. Restaurez-le d’abord.</value>
+  </data>
+  <data name="This user is not deleted." xml:space="preserve">
+    <value>Cet utilisateur n’est pas supprimé.</value>
+  </data>
+  <data name="This version is part of the page history entry from {0} UTC. Delete that history entry first." xml:space="preserve">
+    <value>Cette version fait partie de l’entrée d’historique de la page du {0} UTC. Supprimez d’abord cette entrée.</value>
+  </data>
+  <data name="This would leave no active Admin. Make another user an Admin first." xml:space="preserve">
+    <value>Il ne resterait aucun Admin actif. Nommez d’abord un autre utilisateur Admin.</value>
+  </data>
+  <data name="This zone belongs to no page or page layout, so widgets can't be added to it." xml:space="preserve">
+    <value>Cette zone n’appartient à aucune page ni mise en page ; on ne peut donc pas y ajouter de widgets.</value>
+  </data>
+  <data name="This {0} can't be placed under itself or one of its descendants." xml:space="preserve">
+    <value>Cet élément « {0} » ne peut pas être placé sous lui-même ni sous l’un de ses descendants.</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Titre</value>
+  </data>
+  <data name="Title cannot be longer than 500 characters." xml:space="preserve">
+    <value>Le titre ne peut pas dépasser 500 caractères.</value>
+  </data>
+  <data name="Token not found." xml:space="preserve">
+    <value>Jeton introuvable.</value>
+  </data>
+  <data name="Too many failed attempts. Try again later." xml:space="preserve">
+    <value>Trop de tentatives échouées. Réessayez plus tard.</value>
+  </data>
+  <data name="Two-factor authentication was reset." xml:space="preserve">
+    <value>L’authentification à deux facteurs a été réinitialisée.</value>
+  </data>
+  <data name="Unable to create the page route." xml:space="preserve">
+    <value>Impossible de créer la route de la page.</value>
+  </data>
+  <data name="Unable to load user with ID '{0}'." xml:space="preserve">
+    <value>Impossible de charger l’utilisateur avec l’ID « {0} ».</value>
+  </data>
+  <data name="Unable to save the route." xml:space="preserve">
+    <value>Impossible d’enregistrer la route.</value>
+  </data>
+  <data name="Unable to update article list. It may have been removed." xml:space="preserve">
+    <value>Impossible de mettre à jour la liste d’articles. Elle a peut-être été supprimée.</value>
+  </data>
+  <data name="Unable to update article. It may have been removed." xml:space="preserve">
+    <value>Impossible de mettre à jour l’article. Il a peut-être été supprimé.</value>
+  </data>
+  <data name="Unexpected error when trying to set phone number." xml:space="preserve">
+    <value>Erreur inattendue lors de la définition du numéro de téléphone.</value>
+  </data>
+  <data name="Unknown component: {0}" xml:space="preserve">
+    <value>Composant inconnu : {0}</value>
+  </data>
+  <data name="Unknown controller: {0}" xml:space="preserve">
+    <value>Contrôleur inconnu : {0}</value>
+  </data>
+  <data name="Unpublishing is not supported." xml:space="preserve">
+    <value>La dépublication n’est pas prise en charge.</value>
+  </data>
+  <data name="Update failed." xml:space="preserve">
+    <value>La mise à jour a échoué.</value>
+  </data>
+  <data name="Upload a PNG, JPEG, GIF, or WebP file." xml:space="preserve">
+    <value>Téléversez un fichier PNG, JPEG, GIF ou WebP.</value>
+  </data>
+  <data name="Uploads an image and stores its content hash." xml:space="preserve">
+    <value>Téléverse une image et enregistre l’empreinte de son contenu.</value>
+  </data>
+  <data name="URL Input" xml:space="preserve">
+    <value>Champ URL</value>
+  </data>
+  <data name="URL input with validation." xml:space="preserve">
+    <value>Champ URL avec validation.</value>
+  </data>
+  <data name="URL-friendly identifier. Auto-generated from title if left blank." xml:space="preserve">
+    <value>Identifiant adapté aux URL. Généré à partir du titre s’il est laissé vide.</value>
+  </data>
+  <data name="Used when Mode is Explicit, e.g. /documentation. Ignored for Derived routes." xml:space="preserve">
+    <value>Utilisé lorsque le mode est Explicite, p. ex. /documentation. Ignoré pour les routes dérivées.</value>
+  </data>
+  <data name="User deleted. Restore it, or delete it permanently." xml:space="preserve">
+    <value>Utilisateur supprimé. Restaurez-le, ou supprimez-le définitivement.</value>
+  </data>
+  <data name="User ID" xml:space="preserve">
+    <value>ID d’utilisateur</value>
+  </data>
+  <data name="User not found." xml:space="preserve">
+    <value>Utilisateur introuvable.</value>
+  </data>
+  <data name="User permanently deleted." xml:space="preserve">
+    <value>Utilisateur supprimé définitivement.</value>
+  </data>
+  <data name="User restored." xml:space="preserve">
+    <value>Utilisateur restauré.</value>
+  </data>
+  <data name="User Roles" xml:space="preserve">
+    <value>Rôles des utilisateurs</value>
+  </data>
+  <data name="Users" xml:space="preserve">
+    <value>Utilisateurs</value>
+  </data>
+  <data name="Users per page (1-200). Leave empty for 25." xml:space="preserve">
+    <value>Utilisateurs par page (1-200). Laissez vide pour 25.</value>
+  </data>
+  <data name="Variant created" xml:space="preserve">
+    <value>Variante créée</value>
+  </data>
+  <data name="Variant created from version {0}" xml:space="preserve">
+    <value>Variante créée depuis la version {0}</value>
+  </data>
+  <data name="Verification code is invalid." xml:space="preserve">
+    <value>Le code de vérification n’est pas valide.</value>
+  </data>
+  <data name="Verification email sent. Please check your email." xml:space="preserve">
+    <value>E-mail de vérification envoyé. Veuillez consulter votre messagerie.</value>
+  </data>
+  <data name="Version not found." xml:space="preserve">
+    <value>Version introuvable.</value>
+  </data>
+  <data name="Version restored as a draft." xml:space="preserve">
+    <value>Version restaurée comme brouillon.</value>
+  </data>
+  <data name="Version {0}" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="Version {0} · Current draft" xml:space="preserve">
+    <value>Version {0} · Brouillon actuel</value>
+  </data>
+  <data name="Version {0} · Current draft · {1}" xml:space="preserve">
+    <value>Version {0} · Brouillon actuel · {1}</value>
+  </data>
+  <data name="Version {0} · Published" xml:space="preserve">
+    <value>Version {0} · Publiée</value>
+  </data>
+  <data name="Version {0} · Published · {1}" xml:space="preserve">
+    <value>Version {0} · Publiée · {1}</value>
+  </data>
+  <data name="Version {0} · {1}" xml:space="preserve">
+    <value>Version {0} · {1}</value>
+  </data>
+  <data name="View Component Name" xml:space="preserve">
+    <value>Nom du ViewComponent</value>
+  </data>
+  <data name="View Name" xml:space="preserve">
+    <value>Nom de la vue</value>
+  </data>
+  <data name="View Picker" xml:space="preserve">
+    <value>Sélecteur de vue</value>
+  </data>
+  <data name="When enabled, displays routes whose pattern starts with /wadmin." xml:space="preserve">
+    <value>Si activé, affiche les routes dont le modèle commence par /wadmin.</value>
+  </data>
+  <data name="When enabled, includes routes marked as reserved. Reserved routes never dispatch, so they are normally hidden." xml:space="preserve">
+    <value>Si activé, inclut les routes réservées. Les routes réservées ne routent jamais, elles sont donc normalement masquées.</value>
+  </data>
+  <data name="Whether this is the default component for its DataTypes." xml:space="preserve">
+    <value>Indique s’il s’agit du composant par défaut pour ses DataTypes.</value>
+  </data>
+  <data name="Whether this page type appears in the page type selection dropdown." xml:space="preserve">
+    <value>Indique si ce type de page apparaît dans la liste de sélection du type de page.</value>
+  </data>
+  <data name="Whether this widget appears in the Add Widget dialog." xml:space="preserve">
+    <value>Indique si ce widget apparaît dans la boîte de dialogue Ajouter un widget.</value>
+  </data>
+  <data name="Widget" xml:space="preserve">
+    <value>Widget</value>
+  </data>
+  <data name="Widget '{0}' does not support list mode." xml:space="preserve">
+    <value>Le widget « {0} » ne prend pas en charge le mode liste.</value>
+  </data>
+  <data name="Widget registration not found." xml:space="preserve">
+    <value>Widget introuvable.</value>
+  </data>
+  <data name="Widgets" xml:space="preserve">
+    <value>Widgets</value>
+  </data>
+  <data name="Widgets can only be moved between zones of the same page." xml:space="preserve">
+    <value>Les widgets ne peuvent être déplacés qu’entre des zones de la même page.</value>
+  </data>
+  <data name="Width" xml:space="preserve">
+    <value>Largeur</value>
+  </data>
+  <data name="You already have a token named '{0}'." xml:space="preserve">
+    <value>Vous avez déjà un jeton nommé « {0} ».</value>
+  </data>
+  <data name="You are not allowed to create a variant of this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à créer une variante de ce contenu.</value>
+  </data>
+  <data name="You are not allowed to delete a variant of this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à supprimer une variante de ce contenu.</value>
+  </data>
+  <data name="You are not allowed to delete this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à supprimer ce contenu.</value>
+  </data>
+  <data name="You are not allowed to delete versions of this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à supprimer des versions de ce contenu.</value>
+  </data>
+  <data name="You are not allowed to discard changes to this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à abandonner les modifications de ce contenu.</value>
+  </data>
+  <data name="You are not allowed to move this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à déplacer ce contenu.</value>
+  </data>
+  <data name="You are not allowed to publish this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à publier ce contenu.</value>
+  </data>
+  <data name="You are not allowed to reorder this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à réordonner ce contenu.</value>
+  </data>
+  <data name="You are not allowed to restore this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à restaurer ce contenu.</value>
+  </data>
+  <data name="You are not allowed to revert this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à rétablir ce contenu.</value>
+  </data>
+  <data name="You are not allowed to save this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à enregistrer ce contenu.</value>
+  </data>
+  <data name="You are not allowed to unpublish this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à dépublier ce contenu.</value>
+  </data>
+  <data name="You can't change your own email here. Use Account → Email, which keeps your current email until the new one is confirmed." xml:space="preserve">
+    <value>Vous ne pouvez pas modifier votre propre e-mail ici. Utilisez Compte → E-mail, qui conserve votre e-mail actuel jusqu’à la confirmation du nouveau.</value>
+  </data>
+  <data name="You can't delete your own account." xml:space="preserve">
+    <value>Vous ne pouvez pas supprimer votre propre compte.</value>
+  </data>
+  <data name="You can't lock your own account." xml:space="preserve">
+    <value>Vous ne pouvez pas verrouiller votre propre compte.</value>
+  </data>
+  <data name="You can't {0} your own account." xml:space="preserve">
+    <value>Vous ne pouvez pas effectuer cette action ({0}) sur votre propre compte.</value>
+  </data>
+  <data name="You have generated new recovery codes." xml:space="preserve">
+    <value>Vous avez généré de nouveaux codes de récupération.</value>
+  </data>
+  <data name="You need permission to publish this content to schedule it." xml:space="preserve">
+    <value>Vous devez avoir le droit de publier ce contenu pour le planifier.</value>
+  </data>
+  <data name="Your account is locked. Contact an administrator." xml:space="preserve">
+    <value>Votre compte est verrouillé. Contactez un administrateur.</value>
+  </data>
+  <data name="Your account was created, but the initial role could not be assigned. Contact an administrator before signing in." xml:space="preserve">
+    <value>Votre compte a été créé, mais le rôle initial n’a pas pu être attribué. Contactez un administrateur avant de vous connecter.</value>
+  </data>
+  <data name="Your authenticator app has been verified." xml:space="preserve">
+    <value>Votre application d’authentification a été vérifiée.</value>
+  </data>
+  <data name="Your authenticator app key has been reset, you will need to configure your authenticator app using the new key." xml:space="preserve">
+    <value>La clé de votre application d’authentification a été réinitialisée ; vous devrez configurer votre application avec la nouvelle clé.</value>
+  </data>
+  <data name="Your password has been changed." xml:space="preserve">
+    <value>Votre mot de passe a été modifié.</value>
+  </data>
+  <data name="Your password has been set." xml:space="preserve">
+    <value>Votre mot de passe a été défini.</value>
+  </data>
+  <data name="Your password is incorrect." xml:space="preserve">
+    <value>Votre mot de passe est incorrect.</value>
+  </data>
+  <data name="Your password was saved, but your email could not be marked as confirmed. Ask an administrator to send you a confirmation email." xml:space="preserve">
+    <value>Votre mot de passe a été enregistré, mais votre e-mail n’a pas pu être marqué comme confirmé. Demandez à un administrateur de vous envoyer un e-mail de confirmation.</value>
+  </data>
+  <data name="Your profile has been updated" xml:space="preserve">
+    <value>Votre profil a été mis à jour</value>
+  </data>
+  <data name="{0} (this container)" xml:space="preserve">
+    <value>{0} (ce conteneur)</value>
+  </data>
+  <data name="{0} child URL(s) updated." xml:space="preserve">
+    <value>{0} URL enfant(s) mise(s) à jour.</value>
+  </data>
+  <data name="{0} configuration" xml:space="preserve">
+    <value>Configuration de {0}</value>
+  </data>
+  <data name="{0} has an invalid format." xml:space="preserve">
+    <value>{0} n’a pas un format valide.</value>
+  </data>
+  <data name="{0} images are not accepted by this site." xml:space="preserve">
+    <value>Les images {0} ne sont pas acceptées par ce site.</value>
+  </data>
+  <data name="{0} is required." xml:space="preserve">
+    <value>{0} est obligatoire.</value>
+  </data>
+  <data name="{0} item(s) it contained were deleted with it." xml:space="preserve">
+    <value>{0} élément(s) qu’il contenait ont été supprimés avec lui.</value>
+  </data>
+  <data name="{0} login removed." xml:space="preserve">
+    <value>Connexion {0} supprimée.</value>
+  </data>
+  <data name="{0} must be at least {1}." xml:space="preserve">
+    <value>{0} doit être au moins {1}.</value>
+  </data>
+  <data name="{0} must be at most {1}." xml:space="preserve">
+    <value>{0} doit être au plus {1}.</value>
+  </data>
+  <data name="{0} must not exceed {1} characters." xml:space="preserve">
+    <value>{0} ne doit pas dépasser {1} caractères.</value>
+  </data>
+  <data name="{0}: the selected item no longer exists." xml:space="preserve">
+    <value>{0} : l’élément sélectionné n’existe plus.</value>
+  </data>
+</root>

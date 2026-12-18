@@ -10,13 +10,13 @@
     @foreach (var axis in Model.Axes)
     {
         <div class="variant-switcher-axis field is-grouped is-grouped-multiline mb-2">
-            <span class="label is-small mb-0 mr-2">@axis.Label</span>
+            <span class="label is-small mb-0 mr-2">@Localizer.GetString(axis.Label)</span>
             <div class="control">
                 <div class="buttons has-addons are-small">
                     @foreach (var option in axis.Options)
                     {
                         <a href="@option.Url" class="button is-small@(option.IsCurrent ? " is-primary is-selected" : "")"
-                           aria-current="@(option.IsCurrent ? "true" : null)">@option.Label</a>
+                           aria-current="@(option.IsCurrent ? "true" : null)">@Localizer.GetString(option.Label)</a>
                     }
                 </div>
             </div>

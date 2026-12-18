@@ -5,12 +5,12 @@
 @{
     const string contentType = ContentTypeRegistrationModel.ContentTypeKey;
     var isEdit = Model?.NodeId != null && Model.NodeId != Guid.Empty;
-    ViewData["Title"] = isEdit ? "Edit Content Type" : "Content Type";
+    ViewData["Title"] = isEdit ? Localizer.GetString("Edit Content Type").Value : Localizer.GetString("Content Type").Value;
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
         Fluid = false,
         NodeId = Model?.NodeId,
-        Crumbs = [new AdminCrumb("Content Types", Url.Action("Index", "AdminContent", new { contentType })!)],
+        Crumbs = [new AdminCrumb(Localizer.GetString("Content Types").Value, Url.Action("Index", "AdminContent", new { contentType })!)],
     };
     var form = new UpsertFormModel(contentType, Model!)
     {
@@ -29,9 +29,9 @@
     else
     {
         <dl class="box">
-            <dt class="has-text-weight-semibold">Key</dt>
+            <dt class="has-text-weight-semibold">@Localizer["Key"]</dt>
             <dd><code>@Model!.ContentTypeKey</code></dd>
-            <dt class="has-text-weight-semibold mt-2">CLR type</dt>
+            <dt class="has-text-weight-semibold mt-2">@Localizer["CLR type"]</dt>
             <dd><code>@Model.ClrTypeName</code></dd>
         </dl>
         <partial name="_UpsertForm" model="form" />

@@ -1,0 +1,41 @@
+@using WebWayCMS.Admin.Partials
+@model NotInVariantModel
+
+@*
+    The zone editor of a page or page layout with no version in the selected variant: its zones belong to that version,
+    so the editor first offers to start it (the edit form's Start-from picker), instead of answering 404.
+*@
+@{
+    ViewData["Title"] = Localizer.GetString("Edit Zones: {0}", Model.Title).Value;
+    var listLabel = Model.IsLayout ? "Page Layouts" : "Pages";
+    var editUrl = Url.Action("Edit", "AdminContent", new { contentType = Model.ContentType, id = Model.NodeId, segment = Model.Segment })!;
+    var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
+    {
+        Crumbs = [new AdminCrumb(Localizer.GetString(listLabel).Value, Url.Action("Index", "AdminContent", new { contentType = Model.ContentType })!)],
+    };
+    var (message, button) = (Model.IsLayout, Model.IsCulture) switch
+    {
+        (false, true) => ("This page has no version in this language yet. Translate it first, then edit its zones.", "Translate page"),
+        (true, true) => ("This page layout has no version in this language yet. Translate it first, then edit its zones.", "Translate page layout"),
+        (false, false) => ("This page has no version for this segment yet. Create it first, then edit its zones.", "Create segment version"),
+        (true, false) => ("This page layout has no version for this segment yet. Create it first, then edit its zones.", "Create segment version"),
+    };
+}
+
+<partial name="_AdminPageHeader" model="header" />
+
+<div class="container is-fluid admin-page-body">
+    <div class="level box py-2 mb-3 page-zones-toolbar">
+        <div class="level-left">
+            @await Component.InvokeAsync("VariantStatusStrip", new { contentType = Model.ContentType, nodeId = Model.NodeId })
+            @await Component.InvokeAsync("VariantSwitcher")
+        </div>
+    </div>
+    <div class="notification is-info is-light" data-testid="zone-editor-not-in-variant">
+        <p class="mb-3">@Localizer.GetString(message)</p>
+        <a class="button is-primary" href="@editUrl" data-testid="zone-editor-translate">
+            <span class="icon"><i class="fas fa-language" aria-hidden="true"></i></span>
+            <span>@Localizer.GetString(button)</span>
+        </a>
+    </div>
+</div>

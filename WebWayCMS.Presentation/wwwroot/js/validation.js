@@ -1,6 +1,9 @@
 (function () {
   'use strict';
 
+  // Texts in the admin's language (cms-text.js); English where the layout loads no translations.
+  var T = window.WebWayText || function (key) { return key; };
+
   // --- Validators ---
 
   var validators = {
@@ -113,22 +116,22 @@
 
     // Native HTML5 rules for admin forms (input has a data-valmsg-for span but no data-val="true")
     if (input.hasAttribute('required') || input.required) {
-      rules.push({ name: 'nativeRequired', message: 'This field is required.' });
+      rules.push({ name: 'nativeRequired', message: T('This field is required.') });
     }
     if (input.getAttribute('minlength')) {
-      rules.push({ name: 'nativeMinlength', message: 'Value is too short.' });
+      rules.push({ name: 'nativeMinlength', message: T('Value is too short.') });
     }
     if (input.getAttribute('maxlength')) {
-      rules.push({ name: 'nativeMaxlength', message: 'Value is too long.' });
+      rules.push({ name: 'nativeMaxlength', message: T('Value is too long.') });
     }
     if (input.getAttribute('pattern')) {
-      rules.push({ name: 'nativePattern', message: 'Please enter a valid value.' });
+      rules.push({ name: 'nativePattern', message: T('Please enter a valid value.') });
     }
     if (input.getAttribute('min') !== null && input.getAttribute('min') !== '') {
-      rules.push({ name: 'nativeMin', message: 'Value is below the minimum.' });
+      rules.push({ name: 'nativeMin', message: T('Value is below the minimum.') });
     }
     if (input.getAttribute('max') !== null && input.getAttribute('max') !== '') {
-      rules.push({ name: 'nativeMax', message: 'Value exceeds the maximum.' });
+      rules.push({ name: 'nativeMax', message: T('Value exceeds the maximum.') });
     }
 
     return rules;

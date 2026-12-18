@@ -305,6 +305,14 @@ page set to it fails on a rendering-only host, so give public pages a public lay
 
 ---
 
+## Languages
+
+On a site with several cultures a page has one variant per culture, each with its own title, slug, zones, versions and
+publish state. The default culture's URLs are bare (`/about`); every other public culture's are prefixed (`/fr-ca/a-propos`).
+An untranslated page serves the default content under the prefix, and the page head lists an `hreflang` alternate for
+every public culture. See [03-page-routing](architecture/03-page-routing.md) (per-culture routes) and
+[23-content-variants](architecture/23-content-variants.md).
+
 ## [PageController] Attribute Reference
 
 | Property | Type | Default | Description |

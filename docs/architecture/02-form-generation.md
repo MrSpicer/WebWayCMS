@@ -245,6 +245,14 @@ The tag helper inspects the passed object's runtime type, calls `FormPropertyBui
 
 ---
 
+### Languages
+
+`FormFieldsTagHelper` renders labels, help text, placeholders, group headings and option labels in the admin's
+language (`FormPropertyLocalizer`, see [09-cms-presentation](09-cms-presentation.md#7-localization)): the
+`[FormProperty]` texts stay English in code and are looked up in the declaring assembly's resource. In a non-default
+variant the properties listed in `LockedPropertiesViewDataKey` (the type's `[Invariant]` fields) render read-only with
+the `LockedHelpHtmlViewDataKey` help ([23-content-variants](23-content-variants.md#5-invariant-fields)).
+
 ## 10. `[PageControllerAttribute]` and `[ContentZoneComponentAttribute]`
 
 Both attributes follow the same structure. They are applied at the class level to mark a controller or ViewComponent as discoverable by the respective registry.

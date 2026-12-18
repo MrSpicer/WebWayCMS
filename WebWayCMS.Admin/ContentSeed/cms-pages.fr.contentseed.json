@@ -9,6 +9,11 @@
       "publish": true,
       "fields": {
         "title": "Tableau de bord"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Tableau de bord"
+        }
       }
     },
     {
@@ -19,6 +24,11 @@
       "publish": true,
       "fields": {
         "title": "Utilisateurs"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Utilisateurs"
+        }
       }
     },
     {
@@ -29,6 +39,11 @@
       "publish": true,
       "fields": {
         "title": "Rôles"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Rôles"
+        }
       }
     },
     {

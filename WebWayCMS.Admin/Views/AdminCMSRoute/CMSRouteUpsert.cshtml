@@ -2,12 +2,12 @@
 
 @{
     var isEdit = Model?.Id != null && Model.Id != Guid.Empty;
-    ViewData["Title"] = isEdit ? "Edit CMS Route" : "New CMS Route";
+    ViewData["Title"] = isEdit ? Localizer.GetString("Edit CMS Route").Value : Localizer.GetString("New CMS Route").Value;
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
         Fluid = false,
         NodeId = Model?.Id,
-        Crumbs = [new AdminCrumb("CMS Routes", Url.Action("Index", "AdminContent", new { contentType = "cmsroutes" })!)],
+        Crumbs = [new AdminCrumb(Localizer.GetString("CMS Routes").Value, Url.Action("Index", "AdminContent", new { contentType = "cmsroutes" })!)],
     };
     var form = new UpsertFormModel("cmsroutes", Model!)
     {

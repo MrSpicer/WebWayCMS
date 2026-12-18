@@ -4,7 +4,7 @@
 @model PageZonesEditViewModel
 
 @{
-    ViewData["Title"] = $"Edit Zones: {Model.PageTitle}";
+    ViewData["Title"] = Localizer.GetString("Edit Zones: {0}", Model.PageTitle).Value;
     var contentType = Model.ContentType;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
     var previewCulture = variant.Culture.Length > 0 ? variant.Culture : null;
@@ -16,7 +16,7 @@
     {
         Crumbs =
         [
-            new AdminCrumb(Model.ListLabel, Url.Action("Index", "AdminContent", new { contentType })!),
+            new AdminCrumb(Localizer.Name(Model.ListLabel), Url.Action("Index", "AdminContent", new { contentType })!),
             new AdminCrumb(Model.PageTitle, Url.Action("Edit", "AdminContent", new { contentType, id = Model.PageNodeId, segment })!),
         ],
     };
@@ -34,15 +34,15 @@
             <div class="level-item">
                 @if (!Model.IsPublished)
                 {
-                    <span class="tag is-warning">Not published</span>
+                    <span class="tag is-warning">@Localizer["Not published"]</span>
                 }
                 else if (Model.HasPendingChanges)
                 {
-                    <span class="tag is-warning">Pending changes</span>
+                    <span class="tag is-warning">@Localizer["Pending changes"]</span>
                 }
                 else
                 {
-                    <span class="tag is-success">Up to date</span>
+                    <span class="tag is-success">@Localizer["Up to date"]</span>
                 }
             </div>
         </div>
@@ -54,18 +54,18 @@
                         <input type="hidden" name="returnUrl" value="@editorUrl" />
                         <button type="submit" class="button is-success" @(Model.HasPendingChanges || !Model.IsPublished ? "" : "disabled")>
                             <span class="icon"><i class="fas fa-upload" aria-hidden="true"></i></span>
-                            <span>Publish</span>
+                            <span>@Localizer["Publish"]</span>
                         </button>
                     </form>
                     @if (Model.HasPendingZoneChanges)
                     {
                         <form action="@(Model.IsLayout ? Url.Action("DiscardLayoutZones", new { layoutNodeId = Model.PageNodeId }) : Url.Action("DiscardPageZones", new { pageNodeId = Model.PageNodeId }))" method="post" class="is-inline-block"
-                              data-confirm="Return this @Model.KindLabel and its widgets to what is live? This is recorded in page history and can be undone from there.">
+                              data-confirm="@(Model.IsLayout ? Localizer.GetString("Return this page layout and its widgets to what is live? This is recorded in page history and can be undone from there.") : Localizer.GetString("Return this page and its widgets to what is live? This is recorded in page history and can be undone from there."))">
                             @Html.AntiForgeryToken()
                             <partial name="_VariantHidden" />
                             <button type="submit" class="button is-danger is-light">
                                 <span class="icon"><i class="fas fa-undo" aria-hidden="true"></i></span>
-                                <span>Discard changes</span>
+                                <span>@Localizer["Discard changes"]</span>
                             </button>
                         </form>
                     }
@@ -74,22 +74,22 @@
                         <form asp-controller="AdminContent" asp-action="Unpublish" asp-route-contentType="@contentType" asp-route-nodeId="@Model.PageNodeId" method="post" class="is-inline-block">
                             <partial name="_VariantHidden" />
                             <input type="hidden" name="returnUrl" value="@editorUrl" />
-                            <button type="submit" class="button is-warning is-light">Unpublish</button>
+                            <button type="submit" class="button is-warning is-light">@Localizer["Unpublish"]</button>
                         </form>
                     }
                     <a asp-controller="AdminPageHistory" asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@(variant.Segment.Length > 0 ? variant.Segment : null)" class="button">
                         <span class="icon"><i class="fas fa-history" aria-hidden="true"></i></span>
-                        <span>History</span>
+                        <span>@Localizer["History"]</span>
                     </a>
                     @if (Model.LayoutNodeId is { } layoutNodeId)
                     {
                         <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layoutNodeId" asp-route-segment="@segment" class="button">
                             <span class="icon"><i class="fas fa-columns" aria-hidden="true"></i></span>
-                            <span>Edit layout</span>
+                            <span>@Localizer["Edit layout"]</span>
                         </a>
                     }
-                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@contentType" asp-route-id="@Model.PageNodeId" asp-route-segment="@segment" class="button">Edit @Model.KindLabel</a>
-                    <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="@contentType" class="button">Back to @Model.ListLabel</a>
+                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@contentType" asp-route-id="@Model.PageNodeId" asp-route-segment="@segment" class="button">@(Model.IsLayout ? Localizer["Edit page layout"] : Localizer["Edit page"])</a>
+                    <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="@contentType" class="button">@(Model.IsLayout ? Localizer["Back to Page Layouts"] : Localizer["Back to Pages"])</a>
                 </div>
             </div>
         </div>
@@ -100,13 +100,13 @@
             <li class="is-active" data-tab="zones">
                 <a href="#zones" role="tab" id="page-zones-tab-zones" aria-controls="page-zones-panel-zones" aria-selected="true">
                     <span class="icon is-small"><i class="fas fa-th-large" aria-hidden="true"></i></span>
-                    <span>Edit zones</span>
+                    <span>@Localizer["Edit zones"]</span>
                 </a>
             </li>
             <li data-tab="preview">
                 <a href="#preview" role="tab" id="page-zones-tab-preview" aria-controls="page-zones-panel-preview" aria-selected="false">
                     <span class="icon is-small"><i class="fas fa-eye" aria-hidden="true"></i></span>
-                    <span>Preview</span>
+                    <span>@Localizer["Preview"]</span>
                 </a>
             </li>
         </ul>
@@ -117,7 +117,9 @@
         @if (Model.Slots.Count == 0)
         {
             <div class="notification is-light mt-3" role="status">
-                This @Model.KindLabel has no zones yet. Its template creates them the first time it renders — loading the preview…
+                @(Model.IsLayout
+                    ? Localizer["This page layout has no zones yet. Its template creates them the first time it renders — loading the preview…"]
+                    : Localizer["This page has no zones yet. Its template creates them the first time it renders — loading the preview…"])
             </div>
         }
         else
@@ -141,9 +143,9 @@
                 <div class="box mt-3 page-zones-unplaced">
                     <h2 class="title is-6">
                         <span class="icon"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></span>
-                        <span>Unplaced content</span>
+                        <span>@Localizer["Unplaced content"]</span>
                     </h2>
-                    <p class="help mb-3">Not shown on the page — drag these widgets into a zone above, or remove them.</p>
+                    <p class="help mb-3">@Localizer["Not shown on the page — drag these widgets into a zone above, or remove them."]</p>
                     @while (batch.Count > 0)
                     {
                         foreach (var candidate in batch)

@@ -3,6 +3,9 @@
 (function () {
     'use strict';
 
+    // Texts in the admin's language (cms-text.js); English where the layout loads no translations.
+    var T = window.WebWayText || function (key) { return key; };
+
     document.addEventListener('click', async function (event) {
         const button = event.target.closest('[data-copy-target]');
         if (!button) return;
@@ -14,11 +17,11 @@
         const label = button.textContent;
         try {
             await navigator.clipboard.writeText(text);
-            button.textContent = 'Copied';
+            button.textContent = T('Copied');
         } catch {
             // Clipboard access can be refused (e.g. an insecure context); leave the value selectable.
             if (target.select) target.select();
-            button.textContent = 'Press Ctrl+C';
+            button.textContent = T('Press Ctrl+C');
         }
         setTimeout(function () { button.textContent = label; }, 2000);
     });

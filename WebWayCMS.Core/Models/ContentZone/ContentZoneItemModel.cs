@@ -290,8 +290,9 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         if (existing == null)
             return new AdminSaveResult(false, "Content zone item not found.");
 
-        // The caller's view of the item: an edit made since it was loaded is never silently overwritten.
-        if (vm.ExpectedVersionNumber.HasValue && existing.Version.VersionNumber != vm.ExpectedVersionNumber.Value)
+        // The caller's view of the item: an edit made since it was loaded is never silently overwritten. An item
+        // shown through its fallback starts this variant, so only its own draft counts.
+        if (VariantVersionCheck.IsStale(existing.Version, vm.ExpectedVersionNumber, Variant))
             return new AdminSaveResult(false, ContentStore<ContentZoneItemDTO>.StaleVersionMessage);
 
         var (updateConfigJson, updateBindingError, updateBound) = await NormalizeInheritBindingsAsync(vm.ComponentName, vm.ComponentPropertiesJson, ct);

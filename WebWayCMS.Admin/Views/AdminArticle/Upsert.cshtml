@@ -2,7 +2,7 @@
 
 @{
     var isEdit = Model?.NodeId != null && Model.NodeId != Guid.Empty;
-    ViewData["Title"] = isEdit ? "Edit Article" : "New Article";
+    ViewData["Title"] = isEdit ? Localizer.GetString("Edit Article").Value : Localizer.GetString("New Article").Value;
     var listId = Model?.ArticleListId is { } id && id != Guid.Empty ? id : (Guid?)null;
     // The list's article index (filtered to this article's list) is both the last crumb and where Cancel goes.
     var articlesUrl = Url.Action("Index", "AdminContent", new { contentType = "articles", list = listId })!;
@@ -12,8 +12,8 @@
         NodeId = Model?.NodeId,
         Crumbs =
         [
-            new AdminCrumb("Article Lists", Url.Action("Index", "AdminContent", new { contentType = "articlelists" })!),
-            new AdminCrumb("Articles", articlesUrl),
+            new AdminCrumb(Localizer.GetString("Article Lists").Value, Url.Action("Index", "AdminContent", new { contentType = "articlelists" })!),
+            new AdminCrumb(Localizer.GetString("Articles").Value, articlesUrl),
         ],
     };
     var form = new UpsertFormModel("articles", Model!)

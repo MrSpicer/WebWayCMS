@@ -14,7 +14,7 @@
     @foreach (var panel in Model)
     {
         var headingId = $"relation-children-{panel.ChildContentType}-{panel.RelationName}";
-        var plural = panel.ChildPluralDisplayName;
+        var plural = Localizer.Name(panel.ChildPluralDisplayName);
         var canReorder = panel.Ordered && panel.CanWrite && panel.Culture.Length == 0 && panel.Segment.Length == 0;
         var translations = await Context.RequestServices.GetRequiredService<IContentVariantLookup>()
             .GetAsync(panel.Children.Select(c => c.Id).ToList());
@@ -41,7 +41,7 @@
                         <a class="button is-small is-primary"
                            href="@Url.Action("Create", "AdminContent", createRoute)">
                             <span class="icon"><i class="fas fa-plus" aria-hidden="true"></i></span>
-                            <span>New @panel.ChildDisplayName</span>
+                            <span>@Localizer["New {0}", Localizer.Name(panel.ChildDisplayName)]</span>
                         </a>
                     </div>
                 }
@@ -49,7 +49,7 @@
             <div class="card-content">
                 @if (panel.Children.Count == 0)
                 {
-                    <p class="has-text-grey">Nothing here yet.</p>
+                    <p class="has-text-grey">@Localizer["Nothing here yet."]</p>
                 }
                 else
                 {
@@ -57,11 +57,11 @@
                         <caption class="is-sr-only">@plural</caption>
                         <thead>
                             <tr>
-                                <th scope="col">Title</th>
-                                <th scope="col">State</th>
+                                <th scope="col">@Localizer["Title"]</th>
+                                <th scope="col">@Localizer["State"]</th>
                                 @if (canReorder)
                                 {
-                                    <th scope="col"><span class="is-sr-only">Order</span></th>
+                                    <th scope="col"><span class="is-sr-only">@Localizer["Order"]</span></th>
                                 }
                             </tr>
                         </thead>
@@ -75,7 +75,7 @@
                                 <tr data-child-id="@child.Id" class="@(fallback != null ? "admin-row-fallback" : null)">
                                     <td>
                                         <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@panel.ChildContentType" asp-route-id="@child.Id" asp-route-segment="@(panel.Segment.Length > 0 ? panel.Segment : null)">
-                                            @(string.IsNullOrWhiteSpace(child.Title) ? "(untitled)" : child.Title)
+                                            @(string.IsNullOrWhiteSpace(child.Title) ? Localizer.GetString("(untitled)").Value : child.Title)
                                         </a>
                                         @if (fallback != null)
                                         {
@@ -86,15 +86,15 @@
                                             <partial name="_VariantTags" model="childVariants" />
                                         }
                                     </td>
-                                    <td><span class="tag">@child.State</span></td>
+                                    <td><span class="tag">@Localizer.GetString(child.State.ToString())</span></td>
                                     @if (canReorder)
                                     {
                                         <td class="has-text-right">
                                             <div class="buttons are-small is-right">
-                                                <button type="button" class="button" data-move="up" aria-label="Move @child.Title up">
+                                                <button type="button" class="button" data-move="up" aria-label="@Localizer.GetString("Move {0} up", child.Title)">
                                                     <span class="icon"><i class="fas fa-arrow-up" aria-hidden="true"></i></span>
                                                 </button>
-                                                <button type="button" class="button" data-move="down" aria-label="Move @child.Title down">
+                                                <button type="button" class="button" data-move="down" aria-label="@Localizer.GetString("Move {0} down", child.Title)">
                                                     <span class="icon"><i class="fas fa-arrow-down" aria-hidden="true"></i></span>
                                                 </button>
                                             </div>

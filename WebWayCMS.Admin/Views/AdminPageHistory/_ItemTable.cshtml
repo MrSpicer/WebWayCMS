@@ -7,7 +7,7 @@
 
 @if (Model.Rows.Count == 0)
 {
-    <p class="has-text-grey">No widgets.</p>
+    <p class="has-text-grey">@Localizer["No widgets."]</p>
 }
 else
 {
@@ -15,12 +15,12 @@ else
         <table class="table is-fullwidth is-striped">
             <thead>
                 <tr>
-                    <th scope="col">Zone</th>
-                    <th scope="col">Widget</th>
-                    <th scope="col">Position</th>
-                    <th scope="col">Version</th>
-                    <th scope="col">Change</th>
-                    <th scope="col"><span class="is-sr-only">Actions</span></th>
+                    <th scope="col">@Localizer["Zone"]</th>
+                    <th scope="col">@Localizer["Widget"]</th>
+                    <th scope="col">@Localizer["Position"]</th>
+                    <th scope="col">@Localizer["Version"]</th>
+                    <th scope="col">@Localizer["Change"]</th>
+                    <th scope="col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                 </tr>
             </thead>
             <tbody>
@@ -42,7 +42,7 @@ else
                             <a class="button is-small"
                                href="@Url.Action("VersionHistory", "AdminContent", new { contentType = "contentzoneitems", nodeId = row.ItemNodeId, returnUrl })">
                                 <span class="icon"><i class="fas fa-history" aria-hidden="true"></i></span>
-                                <span>Widget history</span>
+                                <span>@Localizer["Widget history"]</span>
                             </a>
                         </td>
                     </tr>

@@ -5,19 +5,19 @@
 <div class="tags">
     @if (Model.Kind == WebWayCMS.Data.Models.PageSetSnapshotKind.Published)
     {
-        <span class="tag is-success">Published</span>
+        <span class="tag is-success">@Localizer["Published"]</span>
     }
     else
     {
-        <span class="tag is-light">Draft</span>
+        <span class="tag is-light">@Localizer["Draft"]</span>
     }
     @if (Model.IsLatest)
     {
-        <span class="tag is-primary">Latest</span>
+        <span class="tag is-primary">@Localizer["Latest"]</span>
     }
     @if (Model.PageUpdated)
     {
-        <span class="tag is-warning">Page updated</span>
+        <span class="tag is-warning">@Localizer["Page updated"]</span>
     }
     @if (Model.Added > 0)
     {

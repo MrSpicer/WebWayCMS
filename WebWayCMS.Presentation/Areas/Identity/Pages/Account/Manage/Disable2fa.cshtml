@@ -1,7 +1,7 @@
 @page
 @model Disable2faModel
 @{
-    ViewData["Title"] = "Disable two-factor authentication (2FA)";
+    ViewData["Title"] = Localizer.GetString("Disable two-factor authentication (2FA)").Value;
     ViewData["ActivePage"] = ManageNavPages.TwoFactorAuthentication;
 }
 
@@ -9,16 +9,15 @@
 
 <div class="notification is-warning">
     <p>
-        <strong>This action only disables 2FA.</strong>
+        <strong>@Localizer["This action only disables 2FA."]</strong>
     </p>
     <p>
-        Disabling 2FA does not change the keys used in authenticator apps. If you wish to change the key
-        used in an authenticator app you should <a asp-page="./ResetAuthenticator">reset your authenticator keys.</a>
+        @Localizer["Disabling 2FA does not change the keys used in authenticator apps. If you wish to change the key used in an authenticator app you should <a href=\"{0}\">reset your authenticator keys.</a>", Url.Page("./ResetAuthenticator")!]
     </p>
 </div>
 
 <div>
     <form method="post">
-        <button class="button is-danger" type="submit">Disable 2FA</button>
+        <button class="button is-danger" type="submit">@Localizer["Disable 2FA"]</button>
     </form>
 </div>

@@ -21,10 +21,16 @@
     var htmlLang = System.Globalization.CultureInfo.CurrentUICulture.Name;
     if (string.IsNullOrEmpty(htmlLang))
         htmlLang = "en";
+    // The rich-text editor's interface language (its pinned translation file; none in English).
+    var ckEditorLanguage = WebWayCMS.Presentation.Localization.CkEditorLanguage.For(System.Globalization.CultureInfo.CurrentUICulture.Name);
+    // The scripts' texts in the admin's language (cms-text.js reads them; none in English).
+    var scriptText = WebWayCMS.Forms.Localization.CmsScriptText.Build(
+        WebWayCMS.Admin.Localization.AdminScriptTexts.Keys.Concat(WebWayCMS.Presentation.Localization.PresentationScriptTexts.Keys),
+        key => Localizer.GetString(key).Value);
 }
 
 <!DOCTYPE html>
-<html lang="@htmlLang" class="admin-html">
+<html lang="@htmlLang" class="admin-html" data-cms-text="@scriptText">
 
 <head>
 	<meta charset="utf-8">
@@ -37,7 +43,8 @@
 	<link rel="stylesheet" href="~/_content/WebWayCMS.Presentation/css/admin.css" asp-append-version="true" />
 
 	@* CKEditor loads on every admin page, so any rich-text field (forms, modals, zone editor) gets the editor.
-	   Subresource Integrity: a CDN-side change to the pinned release fails closed. Upgrading CKEditor means new hashes here and CspPolicyBuilder.CkEditorScriptSource. *@
+	   Subresource Integrity: a CDN-side change to the pinned release fails closed. Upgrading CKEditor means new hashes here,
+	   in CkEditorLanguage (its translation files) and a new CspPolicyBuilder.CkEditorScriptSource. *@
 	<link rel="stylesheet" href="https://cdn.ckeditor.com/ckeditor5/46.1.1/ckeditor5.css" integrity="sha384-zOIjplPt4xZSzE/zYwuxyHVCdujCBkow625DQPxKbKJGeTF/rsxF2cmkNFpsaVFL" crossorigin="anonymous" />
 
 	@await RenderSectionAsync("Styles", required: false)
@@ -46,6 +53,11 @@
 	@* CKEditor license key is read from this meta tag by admin.js — kept out of an inline <script>
 	   so the Content-Security-Policy script-src needs no 'unsafe-inline'. *@
 	<meta name="ckeditor-license-key" content="@Configuration["CKEditor:LicenseKey"]" />
+	@if (ckEditorLanguage != null)
+	{
+		@* admin.js gives the editor this interface language (the translation script below registers it). *@
+		<meta name="ckeditor-language" content="@ckEditorLanguage.Code" />
+	}
 	@if (editingOn)
 	{
 		@* Turns on editing-awareness.js: the heartbeat interval in seconds. *@
@@ -61,7 +73,7 @@
 <body class="admin-shell" data-admin-modal="@(isModal ? "true" : null)">
 	@if (!isModal)
 	{
-		<a href="#main-content" class="skip-to-content">Skip to main content</a>
+		<a href="#main-content" class="skip-to-content">@Localizer["Skip to main content"]</a>
 
 		<header class="admin-header" role="banner">
 			<partial name="_AdminNavbar" />
@@ -85,11 +97,11 @@
 			<div class="container is-fluid admin-flash">
 				@if (TempData[WebWayCMS.Controllers.Admin.FlashKeys.Error] is { } error)
 				{
-					<div class="notification is-danger" role="alert">@error</div>
+					<div class="notification is-danger" role="alert">@Localizer.GetString(error.ToString() ?? string.Empty)</div>
 				}
 				@if (TempData[WebWayCMS.Controllers.Admin.FlashKeys.Success] is { } success)
 				{
-					<div class="notification is-success" role="status">@success</div>
+					<div class="notification is-success" role="status">@Localizer.GetString(success.ToString() ?? string.Empty)</div>
 				}
 			</div>
 		}
@@ -113,6 +125,11 @@
 	}
 
 	<script src="https://cdn.ckeditor.com/ckeditor5/46.1.1/ckeditor5.umd.js" integrity="sha384-SBi/ZXWmXy5W6pZRjWVRs4DxodGIezh37tuAyha/B7Kxmn956vHPbBB/LCDStfO5" crossorigin="anonymous"></script>
+	@if (ckEditorLanguage != null)
+	{
+		<script src="@ckEditorLanguage.Url" integrity="@ckEditorLanguage.Integrity" crossorigin="anonymous"></script>
+	}
+	<script src="~/_content/WebWayCMS.Presentation/js/cms-text.js" asp-append-version="true"></script>
 	<script src="~/_content/WebWayCMS.Admin/js/admin.js" asp-append-version="true"></script>
 	<script src="~/_content/WebWayCMS.Admin/js/form-components.js" asp-append-version="true"></script>
 	<script src="~/_content/WebWayCMS.Admin/js/media-picker.js" asp-append-version="true"></script>

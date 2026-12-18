@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using WebWayCMS.Admin.Partials;
 using WebWayCMS.Admin.Variants;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
@@ -78,7 +79,7 @@ public class AdminContentZoneController : Controller
     {
         await AdminEditingScreens.DescribeAsync(this, _editing, "pages", pageNodeId, EditorScreen.PageZones, ct: ct);
         var page = await _pageStore.GetCurrentDraftAsync(pageNodeId, ct);
-        if (page == null) return NotFound();
+        if (page == null) return await NotInVariantAsync(_pageStore, "pages", pageNodeId, isLayout: false, ct);
 
         var versions = await _pageStore.GetAllVersionsAsync(pageNodeId, ct);
         var layoutNodeId = page.Version.TargetOf(ContentRelationRegistry.ConfigPrefix + nameof(PageConfiguration.PageLayoutNodeId))
@@ -96,7 +97,8 @@ public class AdminContentZoneController : Controller
     {
         await AdminEditingScreens.DescribeAsync(this, _editing, PageLayoutModel.ContentTypeKey, layoutNodeId, EditorScreen.LayoutZones, ct: ct);
         var layout = await _layoutStore.GetCurrentDraftAsync(layoutNodeId, ct);
-        if (layout == null) return NotFound();
+        if (layout == null)
+            return await NotInVariantAsync(_layoutStore, PageLayoutModel.ContentTypeKey, layoutNodeId, isLayout: true, ct);
 
         var versions = await _layoutStore.GetAllVersionsAsync(layoutNodeId, ct);
         return await RootEditorAsync(layoutNodeId, layout.Version.Title, PageLayoutModel.ContentTypeKey,
@@ -133,6 +135,29 @@ public class AdminContentZoneController : Controller
         };
 
         return View("~/Views/AdminContentZone/PageZonesEdit.cshtml", vm);
+    }
+
+    /// <summary>
+    /// The answer for a page or layout with no current draft in the selected variant: a notice with a button to its
+    /// edit form (which starts the variant) when it exists in the default variant, else 404.
+    /// </summary>
+    private async Task<IActionResult> NotInVariantAsync<TDto>(
+        IContentStore<TDto> store, string contentType, Guid nodeId, bool isLayout, CancellationToken ct)
+        where TDto : class, IVersionedContent
+    {
+        var variant = _variantScope?.Current ?? ContentVariant.Default;
+        if (variant == ContentVariant.Default)
+            return NotFound();
+
+        TDto? fallback;
+        using (_variantScope!.Use(ContentVariant.Default))
+            fallback = await store.GetCurrentDraftAsync(nodeId, ct);
+        if (fallback == null)
+            return NotFound();
+
+        return View("~/Views/AdminContentZone/NotInVariant.cshtml", new NotInVariantModel(
+            contentType, nodeId, fallback.Version.Title, isLayout, variant.Culture.Length > 0,
+            variant.Segment.Length > 0 ? variant.Segment : null));
     }
 
     private async Task<Guid?> SiteDefaultLayoutAsync(CancellationToken ct)

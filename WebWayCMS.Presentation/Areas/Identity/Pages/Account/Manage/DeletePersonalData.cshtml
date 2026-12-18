@@ -1,14 +1,14 @@
 @page
 @model DeletePersonalDataModel
 @{
-    ViewData["Title"] = "Delete Personal Data";
+    ViewData["Title"] = Localizer.GetString("Delete Personal Data").Value;
     ViewData["ActivePage"] = ManageNavPages.PersonalData;
 }
 
 
 <div class="notification is-warning">
     <p>
-        <strong>Deleting this data will permanently remove your account, and this cannot be recovered.</strong>
+        <strong>@Localizer["Deleting this data will permanently remove your account, and this cannot be recovered."]</strong>
     </p>
 </div>
 
@@ -20,14 +20,14 @@
             <div class="field">
                 <label class="label" asp-for="Input.Password"></label>
                 <div class="control">
-                    <input asp-for="Input.Password" class="input" autocomplete="current-password" aria-required="true" placeholder="Please enter your password." />
+                    <input asp-for="Input.Password" class="input" autocomplete="current-password" aria-required="true" placeholder="@Localizer["Please enter your password."]" />
                 </div>
                 <p class="help is-danger"><span asp-validation-for="Input.Password"></span></p>
             </div>
         }
         <div class="field">
             <div class="control">
-                <button class="button is-danger is-fullwidth" type="submit">Delete data and close my account</button>
+                <button class="button is-danger is-fullwidth" type="submit">@Localizer["Delete data and close my account"]</button>
             </div>
         </div>
     </form>

@@ -52,11 +52,15 @@ takes a baseline: the current draft of the variant the saved entity was read in 
 the write variant falls back to (`ContentVariantFallback`: culture without segment → enabled parent cultures → default;
 the zone editor edits the `fr` widget it shows in `fr-ca`), else the current draft of the **first fallback that has
 one** (a form maps a fresh entity that names no variant; the edit form and its Start-from picker showed that same draft,
-so an `fr-ca` form started from `fr` is version-checked against `fr`, and an item that exists only in `fr` can be saved
-in `fr-ca`). Relations are carried,
-`expectedVersionNumber` is checked against it, the baseline's draft is untouched, and the store mints the variant's
+and an item that exists only in `fr` can be saved in `fr-ca`). Relations are carried, the baseline's draft is untouched,
+and the store mints the variant's
 first version ("Variant created", numbered after any older versions of that variant, else 0, reported as `Created`),
-so a refused save never leaves a half-started translation. The lifecycle gate fills `ContentOperation.Variant` from
+so a refused save never leaves a half-started translation. **A translation is checked against its own versions only:**
+the first save is never checked against the baseline, so an edit of the default language (in another tab, by someone
+else) cannot refuse a new translation. A form that starts one posts `ContentVariant.NotStartedVersionNumber` (-1), which
+a draft of the translation created meanwhile never matches, so two tabs starting the same translation still conflict.
+Zone item pre-checks use the same rule (`VariantVersionCheck.IsStale`: a version read through the fallback never makes
+the write stale). The lifecycle gate fills `ContentOperation.Variant` from
 the write scope when a caller names none, so every guard and event sees the variant.
 
 ## 5. Invariant Fields
@@ -138,9 +142,9 @@ and discard). The framework query/cookie/Accept-Language providers are removed, 
 through `Configure<RequestLocalizationOptions>` after `AddWebWayCms*`. `/wadmin` and `/Identity/Account/Manage` and
 `/Identity` use the admin's selected culture as the **UI culture only** (`AdminCultureSelection`; formatting stays
 invariant); with no selection `/wadmin` and `/Identity/Account/Manage` stay neutral (English). The shipped public
-strings (widget `view.*`/`list.*`, the Presentation `_Layout`/Error/preview fallbacks, the login/registration/reset
-Identity pages) use `IViewLocalizer` / `IStringLocalizer<T>`; English is the neutral resource and no translations
-ship.
+strings (widget `view.*`/`list.*`, the Presentation `_Layout`/Error/preview fallbacks) use `IViewLocalizer`; English is
+the neutral resource and no public translations ship. The admin and Identity pages ship in French, Spanish and
+Simplified Chinese: see [09-cms-presentation](09-cms-presentation.md#7-localization).
 
 ## 9. Variants API
 
@@ -224,12 +228,16 @@ refusal leaves everything intact), so no node is left behind with no version the
 says the item itself was deleted (`IAdminCrudHandler.LastVariantDeletedMessage`). Version history of an untranslated
 widget falls back to its parent/default culture's versions instead of 404ing.
 
+**A page or page layout with no version in the selected variant** (an untranslated row's **Edit zones**, or a segment
+picked in the editor's switcher) opens a notice instead of the editor: its zones belong to that version, so the notice
+offers **Translate page** (or **Create segment version**), the edit form with its Start-from picker. An item missing
+in the default variant too is a 404.
+
 **The zone editor in a translation shows what its visitors see**: each item from the first variant of the visitor
 chain that has a draft (`fr-ca` → `fr` → default, `ContentVariantFallback`; `PageZoneTree.CurrentDraftItems` via
 `CurrentDraftsIn`, the zone service's and `ContentZoneModel`'s item reads; `OwnCurrentDraftItems` is the variant
 alone, for pending changes and page-set history). Editing, removing, moving or reordering a fallback widget copies
-**the draft shown** into the translation through the store's first save (version-checked against it; the fallback's
-widget is untouched), so a widget that exists only in `fr` is editable in `fr-ca`, and a new item's ordinal counts
+**the draft shown** into the translation through the store's first save (the fallback's widget is untouched), so a widget that exists only in `fr` is editable in `fr-ca`, and a new item's ordinal counts
 every chain variant's items. Admin redirects and the zone editor/history links keep the variant
 (`AdminVariantUrls`/`_VariantHidden`), so an action does not silently return the editor to the default language. AJAX
 calls (`window.WebWayAdmin.request`) forward the screen's variant from the layout's `content-variant-*` meta tags. The

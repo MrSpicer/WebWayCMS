@@ -67,7 +67,7 @@
             });
         } catch (error) {
             console.error('Error moving widget:', error);
-            alert('Failed to move widget: ' + error.message);
+            alert(WebWayText('Failed to move widget: {0}', error.message));
         } finally {
             saving = false;
         }

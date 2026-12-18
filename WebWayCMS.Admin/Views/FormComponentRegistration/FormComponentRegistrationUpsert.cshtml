@@ -2,12 +2,12 @@
 
 @{
     var isEdit = Model?.Id != null && Model.Id != Guid.Empty;
-    ViewData["Title"] = isEdit ? "Edit Form Component" : "New Form Component";
+    ViewData["Title"] = isEdit ? Localizer.GetString("Edit Form Component").Value : Localizer.GetString("New Form Component").Value;
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
         Fluid = false,
         NodeId = Model?.Id,
-        Crumbs = [new AdminCrumb("Form Components", Url.Action("Index", "AdminContent", new { contentType = "formcomponents" })!)],
+        Crumbs = [new AdminCrumb(Localizer.GetString("Form Components").Value, Url.Action("Index", "AdminContent", new { contentType = "formcomponents" })!)],
     };
     var form = new UpsertFormModel("formcomponents", Model!)
     {

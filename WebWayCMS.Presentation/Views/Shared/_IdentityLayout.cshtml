@@ -6,10 +6,13 @@
     var lang = System.Globalization.CultureInfo.CurrentUICulture.Name;
     if (string.IsNullOrEmpty(lang))
         lang = "en";
+    // The account scripts' texts in the admin's language (cms-text.js reads them; none in English).
+    var scriptText = WebWayCMS.Forms.Localization.CmsScriptText.Build(
+        WebWayCMS.Presentation.Localization.PresentationScriptTexts.Keys, key => Localizer.GetString(key).Value);
 }
 
 <!DOCTYPE html>
-<html lang="@lang" class="admin-html">
+<html lang="@lang" class="admin-html" data-cms-text="@scriptText">
 
 <head>
 	<meta charset="utf-8">
@@ -32,7 +35,7 @@
 					<div class="admin-page-heading">
 						@if (crumbText != null)
 						{
-							<nav class="breadcrumb" aria-label="breadcrumbs">
+							<nav class="breadcrumb" aria-label="@Localizer["breadcrumbs"]">
 								<ul>
 									<li><a href="@crumbUrl">@crumbText</a></li>
 								</ul>
@@ -46,6 +49,7 @@
 		@RenderBody()
 	</main>
 
+	<script src="~/_content/WebWayCMS.Presentation/js/cms-text.js" asp-append-version="true"></script>
 	@await RenderSectionAsync("Scripts", required: false)
 </body>
 

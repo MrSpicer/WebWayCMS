@@ -14,14 +14,14 @@
 }
 
 <section class="mb-5" data-testid="users-widget">
-    <h2 class="title is-5">Users</h2>
+    <h2 class="title is-5">@Localizer["Users"]</h2>
 
     @if (Model.ShowInvite)
     {
         <details class="box" data-testid="invite-user">
             <summary class="has-text-weight-semibold">
                 <span class="icon"><i class="fas fa-user-plus" aria-hidden="true"></i></span>
-                Invite user
+                @Localizer["Invite user"]
             </summary>
             <form method="post" action="@UserManagementRoutes.Action("invite")" class="mt-3">
                 @Html.AntiForgeryToken()
@@ -29,31 +29,31 @@
                 <div class="columns is-multiline">
                     <div class="column is-half">
                         <div class="field">
-                            <label class="label" for="invite-email">Email</label>
+                            <label class="label" for="invite-email">@Localizer["Email"]</label>
                             <div class="control"><input class="input" type="email" id="invite-email" name="email" required autocomplete="off" /></div>
                         </div>
                     </div>
                     <div class="column is-half">
                         <div class="field">
-                            <label class="label" for="invite-display-name">Display name</label>
+                            <label class="label" for="invite-display-name">@Localizer["Display name"]</label>
                             <div class="control"><input class="input" id="invite-display-name" name="displayName" maxlength="@UserProfileRules.MaxNameLength" /></div>
                         </div>
                     </div>
                     <div class="column is-half">
                         <div class="field">
-                            <label class="label" for="invite-first-name">First name</label>
+                            <label class="label" for="invite-first-name">@Localizer["First name"]</label>
                             <div class="control"><input class="input" id="invite-first-name" name="firstName" maxlength="@UserProfileRules.MaxNameLength" /></div>
                         </div>
                     </div>
                     <div class="column is-half">
                         <div class="field">
-                            <label class="label" for="invite-last-name">Last name</label>
+                            <label class="label" for="invite-last-name">@Localizer["Last name"]</label>
                             <div class="control"><input class="input" id="invite-last-name" name="lastName" maxlength="@UserProfileRules.MaxNameLength" /></div>
                         </div>
                     </div>
                 </div>
                 <fieldset class="field">
-                    <legend class="label">Roles</legend>
+                    <legend class="label">@Localizer["Roles"]</legend>
                     <div class="buttons">
                         @foreach (var role in Model.Roles)
                         {
@@ -65,11 +65,11 @@
                     </div>
                 </fieldset>
                 <div class="field">
-                    <label class="label" for="invite-password">Your password</label>
+                    <label class="label" for="invite-password">@Localizer["Your password"]</label>
                     <div class="control"><input class="input" type="password" id="invite-password" name="currentPassword" autocomplete="current-password" /></div>
-                    <p class="help">Needed only when the invite grants the Admin role.</p>
+                    <p class="help">@Localizer["Needed only when the invite grants the Admin role."]</p>
                 </div>
-                <button type="submit" class="button is-primary is-small" id="invite-submit">Send invitation</button>
+                <button type="submit" class="button is-primary is-small" id="invite-submit">@Localizer["Send invitation"]</button>
             </form>
         </details>
     }
@@ -78,8 +78,8 @@
         <div class="field is-grouped is-grouped-multiline">
             <div class="control">
                 <div class="select is-small">
-                    <select name="role" aria-label="Filter by role">
-                        <option value="">All roles</option>
+                    <select name="role" aria-label="@Localizer["Filter by role"]">
+                        <option value="">@Localizer["All roles"]</option>
                         @foreach (var role in Model.Roles)
                         {
                             <option value="@role.Name" selected="@(string.Equals(role.Name, Model.RoleFilter, StringComparison.OrdinalIgnoreCase))">@role.Name</option>
@@ -89,19 +89,19 @@
             </div>
             <div class="control">
                 <div class="select is-small">
-                    <select name="status" aria-label="Filter by status">
-                        <option value="">All (not deleted)</option>
+                    <select name="status" aria-label="@Localizer["Filter by status"]">
+                        <option value="">@Localizer["All (not deleted)"]</option>
                         @foreach (var status in Enum.GetValues<UserStatus>())
                         {
-                            <option value="@status.ToString().ToLowerInvariant()" selected="@(Model.StatusFilter == status)">@status</option>
+                            <option value="@status.ToString().ToLowerInvariant()" selected="@(Model.StatusFilter == status)">@Localizer.GetString(status.ToString())</option>
                         }
                     </select>
                 </div>
             </div>
-            <div class="control"><button type="submit" class="button is-small">Filter</button></div>
+            <div class="control"><button type="submit" class="button is-small">@Localizer["Filter"]</button></div>
             @if (Model.RoleFilter != null || Model.StatusFilter != null)
             {
-                <div class="control"><a class="button is-small is-text" href="@Model.ListUrl">Clear filter</a></div>
+                <div class="control"><a class="button is-small is-text" href="@Model.ListUrl">@Localizer["Clear filter"]</a></div>
             }
         </div>
     </form>
@@ -111,7 +111,7 @@
         <div class="card admin-empty-state">
             <div class="card-content has-text-centered py-5">
                 <span class="icon is-large has-text-grey-light mb-3"><i class="fas fa-users fa-2x" aria-hidden="true"></i></span>
-                <p class="title is-6">No users match</p>
+                <p class="title is-6">@Localizer["No users match"]</p>
             </div>
         </div>
     }
@@ -119,14 +119,14 @@
     {
         <div class="table-container admin-list-container">
             <table class="table is-fullwidth is-hoverable admin-list-table" data-testid="users-table">
-                <caption class="is-sr-only">Users</caption>
+                <caption class="is-sr-only">@Localizer["Users"]</caption>
                 <thead>
                     <tr>
-                        <th scope="col">User</th>
-                        @if (Model.ShowRoles) { <th scope="col" class="is-hidden-mobile">Roles</th> }
-                        @if (Model.ShowStatus) { <th scope="col">Status</th> }
-                        @if (Model.ShowLastLogin) { <th scope="col" class="is-hidden-mobile">Last login</th> }
-                        <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
+                        <th scope="col">@Localizer["User"]</th>
+                        @if (Model.ShowRoles) { <th scope="col" class="is-hidden-mobile">@Localizer["Roles"]</th> }
+                        @if (Model.ShowStatus) { <th scope="col">@Localizer["Status"]</th> }
+                        @if (Model.ShowLastLogin) { <th scope="col" class="is-hidden-mobile">@Localizer["Last login"]</th> }
+                        <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -156,10 +156,10 @@
                             }
                             @if (Model.ShowLastLogin)
                             {
-                                <td class="is-hidden-mobile">@(user.LastLoginUtc?.ToString("yyyy-MM-dd HH:mm") ?? "Never")</td>
+                                <td class="is-hidden-mobile">@(user.LastLoginUtc?.ToString("yyyy-MM-dd HH:mm") ?? Localizer.GetString("Never").Value)</td>
                             }
                             <td class="admin-actions-col">
-                                <a href="@Model.DetailUrl(user.UserId)" class="button is-small" aria-label="Manage @user.Email">Manage</a>
+                                <a href="@Model.DetailUrl(user.UserId)" class="button is-small" aria-label="@Localizer.GetString("Manage {0}", user.Email)">@Localizer["Manage"]</a>
                             </td>
                         </tr>
                     }
@@ -168,18 +168,18 @@
         </div>
     }
 
-    <nav class="level mt-3" aria-label="User list pages" data-testid="users-pager">
+    <nav class="level mt-3" aria-label="@Localizer["User list pages"]" data-testid="users-pager">
         <div class="level-left">
-            <p class="level-item is-size-7 has-text-grey">Showing @first–@last of @listPage.Total</p>
+            <p class="level-item is-size-7 has-text-grey">@Localizer["Showing {0}–{1} of {2}", first, last, listPage.Total]</p>
         </div>
         <div class="level-right">
             @if (Model.PreviousPageUrl != null)
             {
-                <a class="level-item button is-small" href="@Model.PreviousPageUrl" rel="prev">Previous</a>
+                <a class="level-item button is-small" href="@Model.PreviousPageUrl" rel="prev">@Localizer["Previous"]</a>
             }
             @if (Model.NextPageUrl != null)
             {
-                <a class="level-item button is-small" href="@Model.NextPageUrl" rel="next">Next</a>
+                <a class="level-item button is-small" href="@Model.NextPageUrl" rel="next">@Localizer["Next"]</a>
             }
         </div>
     </nav>

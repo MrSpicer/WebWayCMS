@@ -5,7 +5,9 @@
 
 @{
     var when = Model.Entry.CreatedUtc.ToString("yyyy-MM-dd HH:mm");
-    ViewData["Title"] = $"{(Model.IsLayout ? "Layout" : "Page")} history: {Model.PageTitle} — {when} UTC";
+    ViewData["Title"] = (Model.IsLayout
+        ? Localizer.GetString("Layout history: {0} — {1} UTC", Model.PageTitle, when)
+        : Localizer.GetString("Page history: {0} — {1} UTC", Model.PageTitle, when)).Value;
     var crumb = (Model.PageNodeId, Model.PageTitle, when, (Guid?)Model.Entry.Id, Model.IsLayout);
     var table = (Rows: Model.Items, Since: false);
 }
@@ -21,46 +23,46 @@
             <div class="level-left">
                 <div class="level-item">
                     <div>
-                        <p><span class="has-text-grey">@(Model.Entry.Kind == WebWayCMS.Data.Models.PageSetSnapshotKind.Published ? "Published" : "Saved")</span> @when UTC
+                        <p><span class="has-text-grey">@(Model.Entry.Kind == WebWayCMS.Data.Models.PageSetSnapshotKind.Published ? Localizer.GetString("Published").Value : Localizer.GetString("Saved").Value)</span> @when UTC
                             @if (Model.Entry.CreatedBy.HasValue)
                             {
                                 <span class="has-text-grey"> by @Model.Entry.CreatedBy</span>
                             }
                         </p>
-                        <p><span class="has-text-grey">Page title</span> @Model.CapturedPageTitle
+                        <p><span class="has-text-grey">@Localizer["Page title"]</span> @Model.CapturedPageTitle
                             @if (Model.PageChanged)
                             {
-                                <span class="tag is-warning ml-2">Page settings changed</span>
+                                <span class="tag is-warning ml-2">@Localizer["Page settings changed"]</span>
                             }
                         </p>
-                        <p><span class="has-text-grey">Change</span> @Model.Entry.Note</p>
-                        <p><span class="has-text-grey">Widgets</span> @Model.Entry.ItemCount</p>
+                        <p><span class="has-text-grey">@Localizer["Change"]</span> @Model.Entry.Note</p>
+                        <p><span class="has-text-grey">@Localizer["Widgets"]</span> @Model.Entry.ItemCount</p>
                         <partial name="_EntrySummary" model="Model.Entry" />
                     </div>
                 </div>
             </div>
             <div class="level-right">
                 <div class="level-item buttons">
-                    <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button is-primary">Compare &amp; revert</a>
-                    <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">Preview</a>
+                    <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button is-primary">@Localizer["Compare &amp; revert"]</a>
+                    <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">@Localizer["Preview"]</a>
                     @if (Model.PreviousEntryId.HasValue)
                     {
-                        <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.PreviousEntryId" asp-route-segment="@segment" class="button">Previous entry</a>
+                        <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.PreviousEntryId" asp-route-segment="@segment" class="button">@Localizer["Previous entry"]</a>
                     }
                     <button type="button" class="button is-danger is-light"
                             data-delete-trigger
-                            data-delete-name="the history entry from @when UTC"
+                            data-delete-name="@Localizer.GetString("the history entry from {0} UTC", when)"
                             data-delete-url="@Url.Action("Delete", "AdminPageHistory", new { pageNodeId = Model.PageNodeId, entryId = Model.Entry.Id, segment })">
-                        Delete entry
+                        @Localizer["Delete entry"]
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <h2 class="title is-5">Widgets in this entry</h2>
+    <h2 class="title is-5">@Localizer["Widgets in this entry"]</h2>
     <p class="has-text-grey mb-3">
-        @(Model.PreviousEntryId.HasValue ? "Changes are relative to the entry before this one." : "This is the page's first history entry.")
+        @(Model.PreviousEntryId.HasValue ? Localizer.GetString("Changes are relative to the entry before this one.").Value : Localizer.GetString("This is the page's first history entry.").Value)
     </p>
     <partial name="_ItemTable" model="table" />
 

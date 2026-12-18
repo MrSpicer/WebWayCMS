@@ -365,6 +365,23 @@ Adding or removing an item also calls `IRouteRegistrationService.TryRegisterWidg
 
 ---
 
+## Variants
+
+Handlers are variant-aware through `AdminCrudModel`; a type needs no code for translations.
+
+- **Culture-neutral screens.** `IAdminCrudHandler.IsCultureNeutral` (default `false`) is `true` for registry screens
+  (`widgets`, `pagetypes`, `contenttypes`, `formcomponents`, `cmsroutes`, `contentzones`): they ignore the selected
+  culture and show no language UI.
+- **Variant operations.** `CreateVariantAsync`, `DeleteVariantAsync` and `GetVariantsAsync` back the variant switcher,
+  the status strip and MCP `create_variant`/`delete_variant`/`get_content_state`.
+- **Lists fall back.** In a non-default language a list shows each item's best draft in the culture's fallback chain.
+  A row with no version there is dimmed, tagged "Not translated" and offers **Translate** (the edit form with its
+  Start-from picker), with no publish toggle or delete. Reordering children is offered only in the default language.
+- **Shared fields.** In a translation, the edit form shows `[Invariant]` fields read-only, with a link to edit them
+  in the default language (`FormFieldsTagHelper.LockedPropertiesViewDataKey`).
+
+See [23-content-variants](23-content-variants.md#11-admin-variant-switcher).
+
 ## 11. Registering a New Content Type
 
 1. Create the domain model extending `AdminCrudModel<TDto>` (see [Area 5](05-content-domain-models.md)).

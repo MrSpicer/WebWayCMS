@@ -247,4 +247,21 @@ public class FormFieldsTagHelperTests
 
         Assert.That(html, Does.Contain("<mock/>"));
     }
+
+    [Test]
+    public async Task Process_TextLocalizerRegistered_TranslatesGroupHeadings()
+    {
+        var text = Substitute.For<WebWayCMS.Forms.Localization.ICmsTextLocalizer>();
+        text.Find(default!, default!).ReturnsForAnyArgs((string?)null);
+        text.FindName(default).ReturnsForAnyArgs((string?)null);
+        text.Find(typeof(GroupedModel).Assembly, "First").Returns("Premier");
+        var services = new ServiceCollection();
+        services.AddSingleton(_vch);
+        services.AddSingleton(text);
+        _viewContext.HttpContext.RequestServices = services.BuildServiceProvider();
+
+        var html = await RenderAsync(new GroupedModel());
+
+        Assert.That(html, Does.Contain(">Premier<"));
+    }
 }

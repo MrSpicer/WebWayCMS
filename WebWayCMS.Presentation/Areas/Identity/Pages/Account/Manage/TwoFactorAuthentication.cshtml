@@ -2,7 +2,7 @@
 @using Microsoft.AspNetCore.Http.Features
 @model TwoFactorAuthenticationModel
 @{
-    ViewData["Title"] = "Two-factor authentication (2FA)";
+    ViewData["Title"] = Localizer.GetString("Two-factor authentication (2FA)").Value;
     ViewData["ActivePage"] = ManageNavPages.TwoFactorAuthentication;
 }
 
@@ -16,22 +16,22 @@
             if (Model.RecoveryCodesLeft == 0)
             {
                 <div class="notification is-danger">
-                    <strong>You have no recovery codes left.</strong>
-                    <p>You must <a asp-page="./GenerateRecoveryCodes">generate a new set of recovery codes</a> before you can log in with a recovery code.</p>
+                    <strong>@Localizer["You have no recovery codes left."]</strong>
+                    <p>@Localizer["You must <a href=\"{0}\">generate a new set of recovery codes</a> before you can log in with a recovery code.", Url.Page("./GenerateRecoveryCodes")!]</p>
                 </div>
             }
             else if (Model.RecoveryCodesLeft == 1)
             {
                 <div class="notification is-danger">
-                    <strong>You have 1 recovery code left.</strong>
-                    <p>You can <a asp-page="./GenerateRecoveryCodes">generate a new set of recovery codes</a>.</p>
+                    <strong>@Localizer["You have 1 recovery code left."]</strong>
+                    <p>@Localizer["You can <a href=\"{0}\">generate a new set of recovery codes</a>.", Url.Page("./GenerateRecoveryCodes")!]</p>
                 </div>
             }
             else if (Model.RecoveryCodesLeft <= 3)
             {
                 <div class="notification is-warning">
-                    <strong>You have @Model.RecoveryCodesLeft recovery codes left.</strong>
-                    <p>You should <a asp-page="./GenerateRecoveryCodes">generate a new set of recovery codes</a>.</p>
+                    <strong>@Localizer["You have {0} recovery codes left.", Model.RecoveryCodesLeft]</strong>
+                    <p>@Localizer["You should <a href=\"{0}\">generate a new set of recovery codes</a>.", Url.Page("./GenerateRecoveryCodes")!]</p>
                 </div>
             }
 
@@ -39,32 +39,32 @@
                 @if (Model.IsMachineRemembered)
                 {
                     <form method="post">
-                        <button type="submit" class="button is-small is-primary">Forget this browser</button>
+                        <button type="submit" class="button is-small is-primary">@Localizer["Forget this browser"]</button>
                     </form>
                 }
-                <a asp-page="./Disable2fa" class="button is-primary">Disable 2FA</a>
-                <a asp-page="./GenerateRecoveryCodes" class="button is-primary">Reset recovery codes</a>
+                <a asp-page="./Disable2fa" class="button is-primary">@Localizer["Disable 2FA"]</a>
+                <a asp-page="./GenerateRecoveryCodes" class="button is-primary">@Localizer["Reset recovery codes"]</a>
             </div>
         }
 
-        <h4 class="title is-6">Authenticator app</h4>
+        <h4 class="title is-6">@Localizer["Authenticator app"]</h4>
         <div class="buttons">
             @if (!Model.HasAuthenticator)
             {
-                <a id="enable-authenticator" asp-page="./EnableAuthenticator" class="button is-primary">Add authenticator app</a>
+                <a id="enable-authenticator" asp-page="./EnableAuthenticator" class="button is-primary">@Localizer["Add authenticator app"]</a>
             }
             else
             {
-                <a id="enable-authenticator" asp-page="./EnableAuthenticator" class="button is-primary">Set up authenticator app</a>
-                <a id="reset-authenticator" asp-page="./ResetAuthenticator" class="button is-primary">Reset authenticator app</a>
+                <a id="enable-authenticator" asp-page="./EnableAuthenticator" class="button is-primary">@Localizer["Set up authenticator app"]</a>
+                <a id="reset-authenticator" asp-page="./ResetAuthenticator" class="button is-primary">@Localizer["Reset authenticator app"]</a>
             }
         </div>
     }
     else
     {
         <div class="notification is-danger">
-            <strong>Privacy and cookie policy have not been accepted.</strong>
-            <p>You must accept the policy before you can enable two factor authentication.</p>
+            <strong>@Localizer["Privacy and cookie policy have not been accepted."]</strong>
+            <p>@Localizer["You must accept the policy before you can enable two factor authentication."]</p>
         </div>
     }
 }

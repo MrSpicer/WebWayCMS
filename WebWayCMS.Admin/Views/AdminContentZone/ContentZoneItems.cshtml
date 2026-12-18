@@ -9,11 +9,11 @@
     var segment = variant.Segment.Length > 0 ? variant.Segment : null;
     var variantQuery = segment == null ? string.Empty : "?segment=" + Uri.EscapeDataString(segment);
     var allItemsUrl = Url.Action("Index", "AdminContent", new { contentType = "contentzoneitems" })!;
-    ViewData["Title"] = isFiltered ? $"Items in: {Model.ZoneName}" : "Content Zone Items";
+    ViewData["Title"] = isFiltered ? Localizer.GetString("Items in: {0}", Model.ZoneName ?? string.Empty).Value : Localizer.GetString("Content Zone Items").Value;
     var listUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
-        Crumbs = isFiltered ? [new AdminCrumb("Content Zone Items", allItemsUrl)] : [],
+        Crumbs = isFiltered ? [new AdminCrumb(Localizer.GetString("Content Zone Items").Value, allItemsUrl)] : [],
         Subtitle = isFiltered ? Model.ZoneDescription : null,
     };
 }
@@ -27,17 +27,17 @@
         {
             <div class="message is-info">
                 <div class="message-body">
-                    Filtered by zone: @Model.ZoneName
-                    <a href="@allItemsUrl" class="ml-3 button is-small">Clear filter</a>
+                    @Localizer["Filtered by zone: {0}", Model.ZoneName ?? string.Empty]
+                    <a href="@allItemsUrl" class="ml-3 button is-small">@Localizer["Clear filter"]</a>
                 </div>
             </div>
         }
 
         @if (Model.Paging.Total == 0)
         {
-            var empty = new EmptyStateModel("fa-puzzle-piece", isFiltered ? "No items in this zone yet" : "No zone items yet")
+            var empty = new EmptyStateModel("fa-puzzle-piece", isFiltered ? Localizer.GetString("No items in this zone yet").Value : Localizer.GetString("No zone items yet").Value)
             {
-                Subtitle = "Add widgets in a page's or page layout's zone editor.",
+                Subtitle = Localizer.GetString("Add widgets in a page's or page layout's zone editor.").Value,
             };
             <partial name="_EmptyState" model="empty" />
         }
@@ -45,17 +45,17 @@
         {
             <div class="table-container admin-list-container">
                 <table class="table is-fullwidth is-hoverable admin-list-table" id="items-table">
-                    <caption class="is-sr-only">List of content zone items</caption>
+                    <caption class="is-sr-only">@Localizer["List of content zone items"]</caption>
                     <thead>
                         <tr>
-                            <th scope="col">Widget</th>
-                            <th scope="col">Zone</th>
-                            <th scope="col" class="is-hidden-mobile">Owner</th>
-                            <th scope="col">Status</th>
-                            <th scope="col" class="is-hidden-mobile">Modified</th>
-                            <th scope="col" class="is-hidden-mobile">Version</th>
-                            <th scope="col">Active</th>
-                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">Actions</span></th>
+                            <th scope="col">@Localizer["Widget"]</th>
+                            <th scope="col">@Localizer["Zone"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Owner"]</th>
+                            <th scope="col">@Localizer["Status"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Modified"]</th>
+                            <th scope="col" class="is-hidden-mobile">@Localizer["Version"]</th>
+                            <th scope="col">@Localizer["Active"]</th>
+                            <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -70,30 +70,30 @@
                                     }
                                 </td>
                                 <td>
-                                    <a href="@allItemsUrl?@ContentZoneItemModel.ZoneQueryKey=@item.ZoneId">@(string.IsNullOrEmpty(item.ZoneName) ? "(unnamed)" : item.ZoneName)</a>
+                                    <a href="@allItemsUrl?@ContentZoneItemModel.ZoneQueryKey=@item.ZoneId">@(string.IsNullOrEmpty(item.ZoneName) ? Localizer.GetString("(unnamed)").Value : item.ZoneName)</a>
                                     @if (!string.IsNullOrEmpty(item.SlotName) && !string.Equals(item.SlotName, item.ZoneName, StringComparison.Ordinal))
                                     {
                                         <span class="admin-list-sub">@item.SlotName</span>
                                     }
-                                    <span class="tag is-light ml-1" title="Position in the zone">#@item.Ordinal</span>
+                                    <span class="tag is-light ml-1" title="@Localizer["Position in the zone"]">#@item.Ordinal</span>
                                 </td>
                                 <td class="is-hidden-mobile">
                                     @switch (item.OwnerKind)
                                     {
                                         case ZoneItemOwnerKind.Page:
-                                            <a href="/wadmin/contentzones/page/@item.OwnerNodeId@variantQuery" title="Edit the page's zones">@item.OwnerTitle</a>
-                                            <span class="admin-list-sub">Page</span>
+                                            <a href="/wadmin/contentzones/page/@item.OwnerNodeId@variantQuery" title="@Localizer["Edit the page's zones"]">@item.OwnerTitle</a>
+                                            <span class="admin-list-sub">@Localizer["Page"]</span>
                                             break;
                                         case ZoneItemOwnerKind.PageLayout:
-                                            <a href="/wadmin/contentzones/layout/@item.OwnerNodeId@variantQuery" title="Edit the layout's zones">@item.OwnerTitle</a>
-                                            <span class="admin-list-sub">Page layout</span>
+                                            <a href="/wadmin/contentzones/layout/@item.OwnerNodeId@variantQuery" title="@Localizer["Edit the layout's zones"]">@item.OwnerTitle</a>
+                                            <span class="admin-list-sub">@Localizer["Page layout"]</span>
                                             break;
                                         case ZoneItemOwnerKind.Item:
                                             <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzoneitems" asp-route-id="@item.OwnerNodeId" asp-route-returnUrl="@listUrl" asp-route-segment="@segment">@item.OwnerTitle</a>
-                                            <span class="admin-list-sub">Widget</span>
+                                            <span class="admin-list-sub">@Localizer["Widget"]</span>
                                             break;
                                         default:
-                                            <span class="tag is-warning" title="Nothing renders this item's zone.">None</span>
+                                            <span class="tag is-warning" title="@Localizer["Nothing renders this item's zone."]">@Localizer["None"]</span>
                                             break;
                                     }
                                 </td>
@@ -103,18 +103,18 @@
                                 <td>
                                     @if (item.IsActive)
                                     {
-                                        <span class="tag is-success is-light">Yes</span>
+                                        <span class="tag is-success is-light">@Localizer["Yes"]</span>
                                     }
                                     else
                                     {
-                                        <span class="tag is-warning" title="Removed from its zone; restore it from its version history.">Removed</span>
+                                        <span class="tag is-warning" title="Removed from its zone; restore it from its version history.">@Localizer["Removed"]</span>
                                     }
                                 </td>
                                 <td>
                                     <div class="admin-row-actions">
                                         <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="contentzoneitems" asp-route-id="@item.Id" asp-route-returnUrl="@listUrl" asp-route-segment="@segment" class="button is-small">
                                             <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
-                                            <span>Edit</span>
+                                            <span>@Localizer["Edit"]</span>
                                         </a>
                                         <partial name="_RowMenu" model='new RowMenuModel("contentzoneitems", item.Id.ToString(), item.Label) { DeleteReturnUrl = listUrl, Segment = segment, DeleteRemovesItem = true }' />
                                     </div>

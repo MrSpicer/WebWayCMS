@@ -4,7 +4,9 @@ using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
+using WebWayCMS.Forms.Localization;
 using WebWayCMS.Localization;
 
 namespace WebWayCMS.Startup;
@@ -23,7 +25,16 @@ internal static class CmsLocalizationRegistration
     {
         services.AddLocalization(options => options.ResourcesPath = "Resources");
         // IViewLocalizer comes from MVC's view localization, not AddLocalization; the CMS's public views use it.
-        services.AddMvcCore().AddViewLocalization();
+        // The packages' shared string resources, behind each package's CmsViewLocalizer<TPackage> and the
+        // models' [Display] names and validation messages.
+        var text = CmsTextLocalizer.Shared;
+        services.AddMvcCore().AddViewLocalization().AddDataAnnotationsLocalization(options =>
+            options.DataAnnotationLocalizerProvider = (type, _) => new CmsStringLocalizer(type.Assembly, text));
+        services.TryAddSingleton<ICmsTextLocalizer>(text);
+        // Validation attributes without a message get their English text explicitly, so it is translated too.
+        services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(options =>
+            options.ModelMetadataDetailsProviders.Add(new CmsValidationMessageProvider()));
+        services.TryAddTransient(typeof(CmsViewLocalizer<>));
 
         services.Configure<RequestLocalizationOptions>(options =>
         {

@@ -4,8 +4,10 @@
 @model PageHistoryIndexViewModel
 
 @{
-    ViewData["Title"] = $"{(Model.IsLayout ? "Layout" : "Page")} history: {Model.PageTitle}";
-    var crumb = (Model.PageNodeId, Model.PageTitle, "History", (Guid?)null, Model.IsLayout);
+    ViewData["Title"] = (Model.IsLayout
+        ? Localizer.GetString("Layout history: {0}", Model.PageTitle)
+        : Localizer.GetString("Page history: {0}", Model.PageTitle)).Value;
+    var crumb = (Model.PageNodeId, Model.PageTitle, Localizer.GetString("History").Value, (Guid?)null, Model.IsLayout);
 }
 
 @{ var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default; var culture = variant.Culture.Length > 0 ? variant.Culture : null; var segment = variant.Segment.Length > 0 ? variant.Segment : null; }
@@ -15,32 +17,34 @@
 <div class="container is-fluid admin-page-body">
 
     <p class="has-text-grey mb-3">
-        Every change to this @(Model.IsLayout ? "page layout" : "page") or its widgets records an entry; <strong class="has-text-success">Published</strong>
-        entries are what went live. Reverting to any entry restores it as drafts (the revert is recorded too, so it
-        can be undone); the live site changes only when you publish.
+        @(Model.IsLayout
+            ? Localizer["Every change to this page layout or its widgets records an entry; {0} entries are what went live. Reverting to any entry restores it as drafts (the revert is recorded too, so it can be undone); the live site changes only when you publish.", new Microsoft.AspNetCore.Html.HtmlString("<strong class=\"has-text-success\">" + Localizer.GetString("Published").Value + "</strong>")]
+            : Localizer["Every change to this page or its widgets records an entry; {0} entries are what went live. Reverting to any entry restores it as drafts (the revert is recorded too, so it can be undone); the live site changes only when you publish.", new Microsoft.AspNetCore.Html.HtmlString("<strong class=\"has-text-success\">" + Localizer.GetString("Published").Value + "</strong>")])
     </p>
     <div class="buttons mb-4">
         @if (Model.IsLayout)
         {
-            <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@Model.PageNodeId" asp-route-segment="@segment" class="button">Back to editor</a>
+            <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@Model.PageNodeId" asp-route-segment="@segment" class="button">@Localizer["Back to editor"]</a>
         }
         else
         {
-            <a asp-controller="AdminContentZone" asp-action="PageZones" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@segment" class="button">Back to editor</a>
+            <a asp-controller="AdminContentZone" asp-action="PageZones" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@segment" class="button">@Localizer["Back to editor"]</a>
         }
     </div>
 
     @if (Model.TotalCount == 0)
     {
         <div class="notification is-light" role="status">
-            No history yet. An entry is recorded every time this @(Model.IsLayout ? "page layout" : "page") or one of its widgets changes.
+            @(Model.IsLayout
+                ? Localizer["No history yet. An entry is recorded every time this page layout or one of its widgets changes."]
+                : Localizer["No history yet. An entry is recorded every time this page or one of its widgets changes."])
         </div>
     }
     else if (Model.Entries.Count == 0)
     {
         <div class="notification is-light" role="status">
-            There are no entries this far back.
-            <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@segment">Go to the newest entries</a>.
+            @Localizer["There are no entries this far back."]
+            <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@segment">@Localizer["Go to the newest entries"]</a>.
         </div>
     }
     else
@@ -48,15 +52,15 @@
         <partial name="_Pager" model="Model" />
         <div class="table-container">
             <table class="table is-fullwidth is-striped">
-                <caption class="is-sr-only">Page history for @Model.PageTitle</caption>
+                <caption class="is-sr-only">@Localizer["Page history for {0}", Model.PageTitle]</caption>
                 <thead>
                     <tr>
-                        <th scope="col">When (UTC)</th>
-                        <th scope="col">Change</th>
-                        <th scope="col">By</th>
-                        <th scope="col">Widgets</th>
-                        <th scope="col">Changes</th>
-                        <th scope="col"><span class="is-sr-only">Actions</span></th>
+                        <th scope="col">@Localizer["When (UTC)"]</th>
+                        <th scope="col">@Localizer["Change"]</th>
+                        <th scope="col">@Localizer["By"]</th>
+                        <th scope="col">@Localizer["Widgets"]</th>
+                        <th scope="col">@Localizer["Changes"]</th>
+                        <th scope="col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -64,7 +68,7 @@
                     {
                         <tr>
                             <td>@entry.CreatedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                            <td>@entry.Note</td>
+                            <td>@Localizer.GetString(entry.Note ?? string.Empty)</td>
                             <td>
                                 @if (entry.CreatedBy.HasValue)
                                 {
@@ -79,15 +83,15 @@
                             <td><partial name="_EntrySummary" model="entry" /></td>
                             <td>
                                 <div class="buttons are-small">
-                                    <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@entry.Id" asp-route-segment="@segment" class="button is-small">View</a>
-                                    <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@entry.Id" asp-route-segment="@segment" class="button is-small">Compare &amp; revert</a>
-                                    <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@entry.Id" asp-route-segment="@segment" class="button is-small">Preview</a>
+                                    <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@entry.Id" asp-route-segment="@segment" class="button is-small">@Localizer["View"]</a>
+                                    <a asp-action="Compare" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@entry.Id" asp-route-segment="@segment" class="button is-small">@Localizer["Compare &amp; revert"]</a>
+                                    <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@entry.Id" asp-route-segment="@segment" class="button is-small">@Localizer["Preview"]</a>
                                     <button type="button" class="button is-small is-danger is-light"
                                             data-delete-trigger
-                                            data-delete-name="the history entry from @entry.CreatedUtc.ToString("yyyy-MM-dd HH:mm") UTC"
+                                            data-delete-name="@Localizer.GetString("the history entry from {0} UTC", entry.CreatedUtc.ToString("yyyy-MM-dd HH:mm"))"
                                             data-delete-url="@Url.Action("Delete", "AdminPageHistory", new { pageNodeId = Model.PageNodeId, entryId = entry.Id, segment })">
                                         <span class="icon"><i class="fas fa-trash" aria-hidden="true"></i></span>
-                                        <span>Delete</span>
+                                        <span>@Localizer["Delete"]</span>
                                     </button>
                                 </div>
                             </td>

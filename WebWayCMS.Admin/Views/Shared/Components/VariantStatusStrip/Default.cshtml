@@ -10,9 +10,9 @@
             <input type="hidden" name="culture" value="@item.Culture" />
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
             <button type="submit" class="button is-small is-light@(item.IsCurrent ? " is-primary" : "")"
-                    title="Switch to @item.Label" aria-current="@(item.IsCurrent ? "true" : null)">
-                <span>@item.Label:</span>
-                <span class="@(item.State == "Not translated" ? "has-text-grey" : "")">@item.State</span>
+                    title="@Localizer.GetString("Switch to {0}", item.Label)" aria-current="@(item.IsCurrent ? "true" : null)">
+                <span>@Localizer.GetString("{0}:", item.Label)</span>
+                <span class="@(item.State == "Not translated" ? "has-text-grey" : "")">@Localizer.GetString(item.State)</span>
             </button>
         </form>
     }

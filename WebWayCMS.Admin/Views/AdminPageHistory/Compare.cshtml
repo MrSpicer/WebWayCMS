@@ -5,7 +5,7 @@
 
 @{
     var when = Model.Entry.CreatedUtc.ToString("yyyy-MM-dd HH:mm");
-    ViewData["Title"] = $"Compare with {when} UTC: {Model.PageTitle}";
+    ViewData["Title"] = Localizer.GetString("Compare with {0} UTC: {1}", when, Model.PageTitle).Value;
     var crumb = (Model.PageNodeId, Model.PageTitle, "Compare " + when, (Guid?)Model.Entry.Id, Model.IsLayout);
     var table = (Rows: Model.Items, Since: true);
 }
@@ -18,15 +18,15 @@
 
     <div class="box">
         <p class="mb-3">
-            The current draft of this @(Model.IsLayout ? "page layout" : "page") compared with the entry from @when UTC (@Model.Entry.Note). Each row says how a widget
-            changed <em>since</em> that entry. Reverting undoes all of it as drafts — widgets added since are removed
-            (kept as inactive drafts, never deleted) — and nothing changes on the live site until you publish.
+            @(Model.IsLayout
+                ? Localizer["The current draft of this page layout compared with the entry from {0} UTC ({1}). Each row says how a widget changed <em>since</em> that entry. Reverting undoes all of it as drafts — widgets added since are removed (kept as inactive drafts, never deleted) — and nothing changes on the live site until you publish.", when, Localizer.GetString(Model.Entry.Note ?? string.Empty).Value]
+                : Localizer["The current draft of this page compared with the entry from {0} UTC ({1}). Each row says how a widget changed <em>since</em> that entry. Reverting undoes all of it as drafts — widgets added since are removed (kept as inactive drafts, never deleted) — and nothing changes on the live site until you publish.", when, Localizer.GetString(Model.Entry.Note ?? string.Empty).Value])
         </p>
         @if (Model.PageChanged)
         {
             <p class="mb-3">
-                <span class="tag is-warning">Page settings changed</span>
-                Now “@Model.PageTitle”, was “@Model.CapturedPageTitle” (title, URL, page type or configuration differ).
+                <span class="tag is-warning">@Localizer["Page settings changed"]</span>
+                @Localizer["Now “{0}”, was “{1}” (title, URL, page type or configuration differ).", Model.PageTitle, Model.CapturedPageTitle ?? string.Empty]
             </p>
         }
 
@@ -34,26 +34,26 @@
             @if (Model.HasChanges)
             {
                 <form asp-action="Revert" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" method="post" class="is-inline-block"
-                      data-confirm="Revert this @(Model.IsLayout ? "page layout" : "page") and all of its widgets to the entry from @when UTC? The result is a draft: review it in the editor, then publish.">
+                      data-confirm="@(Model.IsLayout ? Localizer.GetString("Revert this page layout and all of its widgets to the entry from {0} UTC? The result is a draft: review it in the editor, then publish.", when) : Localizer.GetString("Revert this page and all of its widgets to the entry from {0} UTC? The result is a draft: review it in the editor, then publish.", when))">
                     <input type="hidden" name="stateToken" value="@Model.StateToken" />
                     <partial name="_VariantHidden" />
                     <button type="submit" class="button is-warning">
                         <span class="icon"><i class="fas fa-undo" aria-hidden="true"></i></span>
-                        <span>Revert page to this entry</span>
+                        <span>@Localizer["Revert page to this entry"]</span>
                     </button>
                 </form>
             }
             else
             {
-                <span class="tag is-success">The current draft already matches this entry</span>
+                <span class="tag is-success">@Localizer["The current draft already matches this entry"]</span>
             }
-            <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">Preview entry</a>
-            <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">Entry details</a>
-            <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@segment" class="button">Back to history</a>
+            <a asp-action="Preview" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">@Localizer["Preview entry"]</a>
+            <a asp-action="Entry" asp-route-pageNodeId="@Model.PageNodeId" asp-route-entryId="@Model.Entry.Id" asp-route-segment="@segment" class="button">@Localizer["Entry details"]</a>
+            <a asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@segment" class="button">@Localizer["Back to history"]</a>
         </div>
     </div>
 
-    <h2 class="title is-5">Widgets</h2>
+    <h2 class="title is-5">@Localizer["Widgets"]</h2>
     <partial name="_ItemTable" model="table" />
 
 </div>

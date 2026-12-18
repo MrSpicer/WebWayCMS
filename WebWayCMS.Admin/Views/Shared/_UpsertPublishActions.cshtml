@@ -3,11 +3,11 @@
    Unpublish when the item is live (the same form posted to the Unpublish action). Cancel stays in the view. *@
 @model (string ContentType, Guid? NodeId, bool IsPublished)
 
-<button type="submit" class="button is-primary mr-3">Save as Draft</button>
-<button type="submit" class="button is-success mr-3" name="submitAction" value="publish">Save and Publish</button>
+<button type="submit" class="button is-primary mr-3">@Localizer["Save as Draft"]</button>
+<button type="submit" class="button is-success mr-3" name="submitAction" value="publish">@Localizer["Save and Publish"]</button>
 @if (Model.IsPublished && Model.NodeId.HasValue)
 {
     <button type="submit" class="button is-warning mr-3"
             asp-controller="AdminContent" asp-action="Unpublish"
-            asp-route-contentType="@Model.ContentType" asp-route-nodeId="@Model.NodeId">Unpublish</button>
+            asp-route-contentType="@Model.ContentType" asp-route-nodeId="@Model.NodeId">@Localizer["Unpublish"]</button>
 }

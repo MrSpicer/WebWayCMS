@@ -42,4 +42,14 @@ public sealed class ContentSeedItem
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? VariantOf { get; set; }
+
+    /// <summary>
+    /// Fields for the items this item's relations target, by relation name: <c>{"RouteIds": {"navigationName": "…"}}</c>
+    /// applies to every target, <c>{"RouteIds": [{"navigationName": "…"}, null]}</c> to the targets in order (null skips
+    /// one). The targets (as the item stands before this apply) are saved in this item's variant with the fields
+    /// overlaid, before the item itself, so a page translation's publish projects its translated routes.
+    /// Omitted when null, so existing items keep their content hash.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, JsonElement>? Related { get; set; }
 }

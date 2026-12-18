@@ -1,5 +1,5 @@
 @model WebWayCMS.Forms.FormFieldContext
 <dl>
     <dt class="has-text-grey is-size-7">@Model.Label</dt>
-    <dd>@(Model.Value is true ? "Yes" : "No")</dd>
+    <dd>@(Model.Value is true ? Localizer.GetString("Yes").Value : Localizer.GetString("No").Value)</dd>
 </dl>

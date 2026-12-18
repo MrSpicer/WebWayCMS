@@ -1,7 +1,7 @@
 @page
 @model PasskeysModel
 @{
-    ViewData["Title"] = "Passkeys";
+    ViewData["Title"] = Localizer.GetString("Passkeys").Value;
     ViewData["ActivePage"] = ManageNavPages.Passkeys;
 }
 
@@ -10,10 +10,10 @@
 {
     <div class="notification is-danger">@Model.ErrorMessage</div>
 }
-<p>Passkeys let you sign in without a password using your device (Windows Hello, Touch ID, or a security key).</p>
+<p>@Localizer["Passkeys let you sign in without a password using your device (Windows Hello, Touch ID, or a security key)."]</p>
 
 <div class="field">
-    <button id="passkey-add-button" class="button is-primary">Add a passkey</button>
+    <button id="passkey-add-button" class="button is-primary">@Localizer["Add a passkey"]</button>
     <p id="passkey-status" class="help is-danger"></p>
 </div>
 
@@ -22,8 +22,8 @@
     <table class="table is-fullwidth">
         <thead>
             <tr>
-                <th>Name</th>
-                <th>Created</th>
+                <th>@Localizer["Name"]</th>
+                <th>@Localizer["Created"]</th>
                 <th></th>
             </tr>
         </thead>
@@ -37,10 +37,10 @@
                             <input type="hidden" name="credentialId" value="@credentialId" />
                             <div class="field has-addons">
                                 <div class="control">
-                                    <input class="input" name="name" value="@passkey.Name" aria-label="Passkey name" />
+                                    <input class="input" name="name" value="@passkey.Name" aria-label="@Localizer["Passkey name"]" />
                                 </div>
                                 <div class="control">
-                                    <button type="submit" class="button is-primary">Rename</button>
+                                    <button type="submit" class="button is-primary">@Localizer["Rename"]</button>
                                 </div>
                             </div>
                         </form>
@@ -49,7 +49,7 @@
                     <td>
                         <form asp-page-handler="Remove" method="post">
                             <input type="hidden" name="credentialId" value="@credentialId" />
-                            <button type="submit" class="button is-danger is-light">Remove</button>
+                            <button type="submit" class="button is-danger is-light">@Localizer["Remove"]</button>
                         </form>
                     </td>
                 </tr>
@@ -59,7 +59,7 @@
 }
 else
 {
-    <p>You have no passkeys yet.</p>
+    <p>@Localizer["You have no passkeys yet."]</p>
 }
 
 @section Scripts {

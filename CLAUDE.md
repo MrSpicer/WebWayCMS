@@ -44,7 +44,7 @@ put new detail there, not here** (add here only a rule that is easy to break wit
 | Content types, admin CRUD, content type registry, children panel | [content-system](docs/content-system.md), [05](docs/architecture/05-content-domain-models.md), [06](docs/architecture/06-admin-crud-framework.md) |
 | Startup, pipeline order, env overrides, database logging | [07-cms-bootstrap](docs/architecture/07-cms-bootstrap.md) |
 | Identity, email, user management, API tokens | [08-identity-auth](docs/architecture/08-identity-auth.md) |
-| Built-in view components, Dashboard, view overrides, assets | [09-cms-presentation](docs/architecture/09-cms-presentation.md), [10](docs/architecture/10-web-application.md) |
+| Built-in view components, Dashboard, view overrides, assets, admin UI translations | [09-cms-presentation](docs/architecture/09-cms-presentation.md), [10](docs/architecture/10-web-application.md) |
 | Admin vs. rendering-only hosts | [11-deployment-modes](docs/architecture/11-deployment-modes.md) |
 | MCP tools and tokens | [12-mcp-server](docs/architecture/12-mcp-server.md) |
 | CSP, sanitization, rate limiting, forwarded headers, CKEditor key | [13-security](docs/architecture/13-security.md) |
@@ -102,6 +102,10 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - Never ship navbar markup as `admin.default` for `RouteNavigation` (it would take over every admin-page instance).
 - Layouts emit the page head through `<cms-page-head>`, not page views.
 - `WebWayCMS.Widgets` references the umbrella package, never the reverse.
+- Admin text ships in fr/es/zh-Hans: a new view text, `[FormProperty]` text, shown message or script text needs its
+  package's `Resources/*.{fr,es,zh-Hans}.resx` entries (`TranslationCompletenessTests` fails otherwise). Dynamic text
+  goes through `Localizer.GetString(...)`, never `Localizer[...]` (the indexer writes its value raw); messages stay
+  English where built (MCP, logs) and are translated where shown.
 
 **Admin, MCP and seeding**
 - MCP and the seeder dispatch through the same `IAdminCrudHandler`s as the admin UI: no per-type tool code.
@@ -111,7 +115,7 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 
 **Security**
 - The CSP `script-src` has no `'unsafe-inline'`: scripts go in files. A CKEditor upgrade needs new SRI hashes in
-  `_LayoutAdmin` and a new `CspPolicyBuilder.CkEditorScriptSource`.
+  `_LayoutAdmin` and `CkEditorLanguage` (its translation files) and a new `CspPolicyBuilder.CkEditorScriptSource`.
 - Rich text is sanitized on save by `[FormProperty(EditorType = EditorType.RichText)]`; never render other
   stored content with `@Html.Raw`. Build input attributes with `FormAttributeBuilder` (it encodes once).
 - Links that leave the request (emails, MCP metadata) use `IPublicUrlBuilder`, never the `Host` header.

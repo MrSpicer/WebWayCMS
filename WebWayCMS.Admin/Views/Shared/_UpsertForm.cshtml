@@ -24,10 +24,12 @@
     var createCulture = ViewData["Variant:CreatingNewCulture"] as string ?? string.Empty;
     var defaultCulture = ViewData["Variant:CreatingNewDefaultCulture"] as string ?? string.Empty;
     <div class="notification is-info is-light py-2">
-        <p>A new item is created in @(createCulture.Length > 0 ? WebWayCMS.Data.Services.Variants.AdminCultureSelection.DisplayName(createCulture) : "the selected segment") only.</p>
+        <p>@(createCulture.Length > 0
+                ? Localizer.GetString("A new item is created in {0} only.", WebWayCMS.Data.Services.Variants.AdminCultureSelection.DisplayName(createCulture))
+                : Localizer.GetString("A new item is created in the selected segment only."))</p>
         @if (ViewData["Variant:CreatingNewDefaultUrl"] is string defaultUrl && defaultCulture.Length > 0)
         {
-            <p class="mb-0">Switch to the default language to create it there: <a href="@defaultUrl">create in @WebWayCMS.Data.Services.Variants.AdminCultureSelection.DisplayName(defaultCulture)</a></p>
+            <p class="mb-0">@Localizer["Switch to the default language to create it there:"] <a href="@defaultUrl">@Localizer.GetString("create in {0}", WebWayCMS.Data.Services.Variants.AdminCultureSelection.DisplayName(defaultCulture))</a></p>
         }
     </div>
 }
@@ -36,11 +38,11 @@
 {
     var starting = ViewData[VariantStartingContentModel.ViewDataKey] as VariantStartingContentModel;
     <div class="notification is-info is-light py-2">
-        <p>This language has no version yet. Saving creates it from the content below; fields shared by every language stay the default language's.</p>
+        <p>@Localizer["This language has no version yet. Saving creates it from the content below; fields shared by every language stay the default language's."]</p>
         @if (starting != null)
         {
             @* A GET: choosing the starting content reloads the form, nothing is saved until Save. *@
-            <form method="get" class="field has-addons mt-2 mb-0" aria-label="Starting content">
+            <form method="get" class="field has-addons mt-2 mb-0" aria-label="@Localizer["Starting content"]">
                 <partial name="_VariantHidden" />
                 @if (!string.IsNullOrEmpty(returnUrl))
                 {
@@ -50,18 +52,18 @@
                 {
                     <input type="hidden" name="@AdminModal.QueryKey" value="1" />
                 }
-                <div class="control"><span class="button is-small is-static">Start from</span></div>
+                <div class="control"><span class="button is-small is-static">@Localizer["Start from"]</span></div>
                 <div class="control">
                     <div class="select is-small">
                         <select name="@VariantStartingContentModel.QueryKey">
                             @foreach (var option in starting.Options)
                             {
-                                <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                                <option value="@option.Value" selected="@option.Selected">@Localizer.GetString(option.Label)</option>
                             }
                         </select>
                     </div>
                 </div>
-                <div class="control"><button type="submit" class="button is-small">Load</button></div>
+                <div class="control"><button type="submit" class="button is-small">@Localizer["Load"]</button></div>
             </form>
         }
     </div>
@@ -90,9 +92,9 @@
                 }
                 else
                 {
-                    <button type="submit" class="button is-primary mr-3">Save</button>
+                    <button type="submit" class="button is-primary mr-3">@Localizer["Save"]</button>
                 }
-                <a href="@cancelUrl" class="button">Cancel</a>
+                <a href="@cancelUrl" class="button">@Localizer["Cancel"]</a>
             </div>
         </footer>
     </div>

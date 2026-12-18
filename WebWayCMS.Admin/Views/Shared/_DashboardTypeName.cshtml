@@ -2,9 +2,9 @@
 @* A Dashboard type card's name: a link to its admin list, plain text for a store-only type (no /wadmin page). *@
 @if (Model.Href != null)
 {
-    <a href="@Model.Href">@Model.Name</a>
+    <a href="@Model.Href">@Localizer.Name(Model.Name)</a>
 }
 else
 {
-    @Model.Name
+    @Localizer.Name(Model.Name)
 }

@@ -56,7 +56,7 @@ window.WebWayAdmin = (function () {
         const response = await fetch(withVariant(url), { method: opts.method || 'GET', headers: headers, body: body });
         if (!response.ok) {
             const data = await response.json().catch(function () { return {}; });
-            throw new Error((data && data.error) || opts.fallbackError || 'Request failed');
+            throw new Error((data && data.error) || (opts.fallbackError ? WebWayText(opts.fallbackError) : WebWayText('Request failed')));
         }
         return response;
     }
@@ -108,7 +108,9 @@ window.WebWayAdmin = (function () {
 
     return {
         token: token, request: request, fetchJson: fetchJson, fetchText: fetchText, ready: ready, isEmptyGuid: isEmptyGuid,
-        editorSessionId: editorSessionId, setHiddenField: setHiddenField, postsLocally: postsLocally
+        editorSessionId: editorSessionId, setHiddenField: setHiddenField, postsLocally: postsLocally,
+        // Script texts in the admin's language (cms-text.js, loaded first).
+        text: window.WebWayText
     };
 })();
 
@@ -288,23 +290,23 @@ document.addEventListener('DOMContentLoaded', function () {
             ));
         }
 
-        // A trigger may carry data-delete-descendants (a count, all depths) and
-        // data-delete-descendant-label (singular noun, e.g. "child page"): the
-        // confirm then says what goes with the item.
-        function deleteMessage(name, count, label) {
+        // A trigger may carry data-delete-descendants (a count, all depths) and data-delete-descendant-label /
+        // -label-plural (the nouns, already translated, e.g. "child page" / "child pages"): the confirm then says
+        // what goes with the item.
+        function deleteMessage(name, count, label, pluralLabel) {
             const n = parseInt(count, 10);
-            if (!(n > 0)) return 'Delete "' + name + '"? This cannot be undone.';
-            const noun = (label || 'child item') + (n === 1 ? '' : 's');
-            return 'Delete "' + name + '" and its ' + n + ' ' + noun + '? This cannot be undone.';
+            if (!(n > 0)) return WebWayText('Delete "{0}"? This cannot be undone.', name);
+            const noun = n === 1 ? (label || WebWayText('child item')) : (pluralLabel || WebWayText('child items'));
+            return WebWayText('Delete "{0}" and its {1} {2}? This cannot be undone.', name, n, noun);
         }
 
         // data-delete-message replaces the generated message; data-delete-password asks for the
         // acting user's password (posted as CurrentPassword) before a destructive action.
-        function openModal(name, actionUrl, count, label, message, askPassword) {
+        function openModal(name, actionUrl, count, label, pluralLabel, message, askPassword) {
             triggerEl = document.activeElement;
             form.action = actionUrl;
-            msgEl.textContent = message || deleteMessage(name, count, label);
-            titleEl.textContent = 'Confirm Delete';
+            msgEl.textContent = message || deleteMessage(name, count, label, pluralLabel);
+            titleEl.textContent = WebWayText('Confirm Delete');
             if (passwordField) {
                 passwordField.hidden = !askPassword;
                 passwordInput.required = askPassword;
@@ -349,8 +351,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const btn = e.target.closest('[data-delete-trigger]');
             if (!btn) return;
             e.preventDefault();
-            openModal(btn.dataset.deleteName || 'this item', btn.dataset.deleteUrl,
-                btn.dataset.deleteDescendants, btn.dataset.deleteDescendantLabel,
+            openModal(btn.dataset.deleteName || WebWayText('this item'), btn.dataset.deleteUrl,
+                btn.dataset.deleteDescendants, btn.dataset.deleteDescendantLabel, btn.dataset.deleteDescendantLabelPlural,
                 btn.dataset.deleteMessage, btn.dataset.deletePassword === 'true');
         });
     })();
@@ -448,9 +450,19 @@ function createRichTextEditor(editorElement, licenseKey) {
 		GeneralHtmlSupport
 	} = CKEDITOR;
 
+	// The interface in the admin's language (the layout loads that translation file); the content language is
+	// the culture being edited.
+	const uiLanguage = document.querySelector('meta[name="ckeditor-language"]')?.content || '';
+	const contentLanguage = document.querySelector('meta[name="content-variant-culture"]')?.content || '';
+	const language = {};
+	if (uiLanguage) language.ui = uiLanguage;
+	if (contentLanguage) language.content = contentLanguage;
+
 	return ClassicEditor
 		.create(editorElement, {
 			licenseKey: licenseKey,
+			language: language,
+			translations: uiLanguage && window.CKEDITOR_TRANSLATIONS ? [window.CKEDITOR_TRANSLATIONS] : undefined,
 			plugins: [
 				Essentials, Bold, Italic, Underline, Strikethrough, Code, BlockQuote,
 				Heading, Link, List, Indent, IndentBlock, Paragraph,
@@ -525,7 +537,7 @@ function initUtcFields(root) {
 		const utc = parseUtc(hidden?.value);
 		input.value = utc ? localInputValue(utc) : '';
 		const hint = input.closest('.control')?.querySelector('[data-utc-zone-hint]');
-		if (hint) hint.textContent = 'Time zone: ' + (Intl.DateTimeFormat().resolvedOptions().timeZone || 'local');
+		if (hint) hint.textContent = WebWayText('Time zone: {0}', Intl.DateTimeFormat().resolvedOptions().timeZone || WebWayText('local'));
 	});
 	root.querySelectorAll('[data-utc-time]').forEach(el => {
 		const utc = parseUtc(el.dataset.utcTime);

@@ -8,10 +8,10 @@
     // The old dashboard's stat icon colours, cycled over the cards.
     string[] iconColors = ["has-text-info", "has-text-success", "has-text-warning", "has-text-danger", "has-text-primary", "has-text-link"];
 }
-<h2 class="title is-6 mb-2">Content</h2>
+<h2 class="title is-6 mb-2">@Localizer["Content"]</h2>
 @if (!Model.Any())
 {
-    <div class="notification is-info">No content types are registered.</div>
+    <div class="notification is-info">@Localizer["No content types are registered."]</div>
 }
 else
 {
@@ -50,20 +50,20 @@ else
         <div class="tags mt-2">
             @if (card.Counts.Live > 0)
             {
-                <span class="tag is-success">@card.Counts.Live live</span>
+                <span class="tag is-success">@Localizer["{0} live", card.Counts.Live]</span>
             }
             @if (card.Counts.DraftOnly > 0)
             {
-                <span class="tag is-warning">@card.Counts.DraftOnly draft</span>
+                <span class="tag is-warning">@Localizer["{0} draft", card.Counts.DraftOnly]</span>
             }
             @if (card.Counts.Pending > 0)
             {
-                <span class="tag is-info">@card.Counts.Pending pending</span>
+                <span class="tag is-info">@Localizer["{0} pending", card.Counts.Pending]</span>
             }
             @* Set only by a per-culture count: items with no version in the selected language. *@
             @if (card.Counts.NotTranslated > 0)
             {
-                <span class="tag is-light" title="Items with no version in the selected language">@card.Counts.NotTranslated not translated</span>
+                <span class="tag is-light" title="@Localizer["Items with no version in the selected language"]">@Localizer["{0} not translated", card.Counts.NotTranslated]</span>
             }
         </div>
     }

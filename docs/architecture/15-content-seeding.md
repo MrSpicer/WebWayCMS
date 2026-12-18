@@ -224,6 +224,12 @@ id:
   current draft and only its fields change. The variant starts inside the ordinary save, so a save refused by
   validation creates no variant (and a successful translation apply mints one version, not a separate "Variant
   created" version first).
+  An item may also set `related`: fields for the targets of one of its relations, by relation name. An object applies
+  to every target (`"related": {"RouteIds": {"navigationName": "Tableau de bord"}}`), an array to the targets in
+  order (`null` skips one). The targets (as the item stands before the apply) are saved in the item's variant just
+  before the item itself, so a page translation's publish projects its translated route names. A failed target save
+  skips the item for the next boot; `related` on an item that does not exist yet is skipped with a warning. The
+  shipped admin page translations use it for their navbar names.
 - **Deferred pass** — resolution depends only on what has already been applied, so file/source
   ordering never decides whether a reference resolves. `SeedAsync` re-applies any item left with an
   unresolved reference after every other item has had a chance to run, and stops only when a pass
