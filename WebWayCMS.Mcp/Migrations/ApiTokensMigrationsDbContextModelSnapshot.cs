@@ -315,6 +315,52 @@ namespace WebWayCMS.Data.Migrations.Mcp
                     b.ToTable("ApiTokens", (string)null);
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.ApiTokenSiteDTO", b =>
+                {
+                    b.Property<Guid>("TokenId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TokenId", "SiteId");
+
+                    b.ToTable("ApiTokenSites", (string)null);
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.SiteGrantDTO", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RoleName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int>("Scope")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "RoleName", "Scope", "ScopeId")
+                        .IsUnique();
+
+                    b.ToTable("SiteGrants", null, t =>
+                        {
+                            t.ExcludeFromMigrations();
+                        });
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.UserProfileDTO", b =>
                 {
                     b.Property<string>("UserId")
@@ -467,6 +513,24 @@ namespace WebWayCMS.Data.Migrations.Mcp
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.ApiTokenDTO", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.ApiTokenSiteDTO", b =>
+                {
+                    b.HasOne("WebWayCMS.Data.Models.ApiTokenDTO", null)
+                        .WithMany()
+                        .HasForeignKey("TokenId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.SiteGrantDTO", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                         .WithMany()

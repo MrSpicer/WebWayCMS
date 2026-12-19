@@ -10,4 +10,5 @@ public sealed record SiteInfo(
     bool IsDefault,
     IReadOnlyList<string> Hostnames,
     Guid? DefaultPageLayoutNodeId = null,
-    IReadOnlyList<SiteCultureInfo>? Cultures = null);
+    IReadOnlyList<SiteCultureInfo>? Cultures = null,
+    Guid TenantId = default);

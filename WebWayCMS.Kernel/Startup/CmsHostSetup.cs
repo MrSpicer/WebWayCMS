@@ -62,6 +62,9 @@ internal static class CmsHostSetup
         app.RunProvisioning(throwOnError, () =>
         {
             app.ApplyCmsPendingMigrations(throwOnError);
+            if (!CmsStartupHelpers.IsSkipped("WEBWAYCMS_SKIP_MIGRATIONS"))
+                app.Services.GetRequiredService<Data.Services.Tenancy.ITenantProvisioner>()
+                    .ProvisionActiveAsync(app.Lifetime.ApplicationStopping).GetAwaiter().GetResult();
             app.EnsureSites(throwOnError);
             app.RepairTenantScopedContent(throwOnError);
             app.RunBootSteps(CmsBootPosition.BeforeRegistrations, throwOnError);

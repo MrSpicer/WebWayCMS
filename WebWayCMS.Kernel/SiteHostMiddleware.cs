@@ -18,14 +18,17 @@ public sealed class SiteHostMiddleware
     private readonly ISiteResolver _resolver;
     private readonly AdminPathOptions _adminPaths;
     private readonly CmsHealthCheckOptions _health;
+    private readonly ISiteRegistry? _sites;
 
     public SiteHostMiddleware(
-        RequestDelegate next, ISiteResolver resolver, IOptions<AdminPathOptions> adminPaths, IOptions<CmsHealthCheckOptions> health)
+        RequestDelegate next, ISiteResolver resolver, IOptions<AdminPathOptions> adminPaths, IOptions<CmsHealthCheckOptions> health,
+        ISiteRegistry? sites = null)
     {
         _next = next ?? throw new ArgumentNullException(nameof(next));
         _resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
         _adminPaths = (adminPaths ?? throw new ArgumentNullException(nameof(adminPaths))).Value;
         _health = (health ?? throw new ArgumentNullException(nameof(health))).Value;
+        _sites = sites;
     }
 
     public Task InvokeAsync(HttpContext context)
@@ -37,6 +40,13 @@ public sealed class SiteHostMiddleware
             return _next(context);
 
         var site = _resolver.Resolve(context);
+        if (!site.IsRefused && site.SiteId is { } siteId
+            && _sites?.TenantOfSite(siteId) is { } tenant
+            && !_sites.TenantIds.Contains(tenant))
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            return Task.CompletedTask;
+        }
         if (site.IsRefused || (!site.ServesAdmin && _adminPaths.Covers(path)))
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;

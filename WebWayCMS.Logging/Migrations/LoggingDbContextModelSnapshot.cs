@@ -63,6 +63,12 @@ namespace WebWayCMS.Data.Migrations.Logging
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("TimestampUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -75,6 +81,8 @@ namespace WebWayCMS.Data.Migrations.Logging
                     b.HasIndex("TimestampUtc");
 
                     b.HasIndex("LevelValue", "TimestampUtc");
+
+                    b.HasIndex("TenantId", "SiteId", "TimestampUtc");
 
                     b.ToTable("LogEntries", (string)null);
                 });

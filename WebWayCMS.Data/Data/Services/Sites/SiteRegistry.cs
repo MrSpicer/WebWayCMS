@@ -29,6 +29,9 @@ public sealed class SiteRegistry : ISiteRegistry
         IReadOnlyDictionary<Guid, IReadOnlyList<SiteCultureInfo>> Cultures,
         IReadOnlyDictionary<string, SiteHostnameInfo> Hostnames,
         bool UsesHostnameKinds,
+        Guid? DefaultTenantId,
+        IReadOnlyList<Guid> TenantIds,
+        IReadOnlyDictionary<Guid, Guid> TenantOfSite,
         DateTimeOffset LoadedAt,
         long Generation);
 
@@ -43,6 +46,19 @@ public sealed class SiteRegistry : ISiteRegistry
     public IReadOnlyList<Guid> SiteIds => Current().SiteIds;
 
     public bool UsesHostnameKinds => Current().UsesHostnameKinds;
+
+    public Guid? DefaultTenantId => Current().DefaultTenantId;
+
+    public IReadOnlyList<Guid> TenantIds => Current().TenantIds;
+
+    public Guid? TenantOfSite(Guid? siteId)
+        => siteId is { } id && Current().TenantOfSite.TryGetValue(id, out var tenant) ? tenant : null;
+
+    public IReadOnlyList<Guid> SiteIdsOfTenant(Guid tenantId)
+    {
+        var snapshot = Current();
+        return snapshot.SiteIds.Where(id => snapshot.TenantOfSite.TryGetValue(id, out var t) && t == tenantId).ToList();
+    }
 
     public IReadOnlyList<SiteCultureInfo> CulturesOf(Guid? siteId)
         => siteId is { } id && Current().Cultures.TryGetValue(id, out var cultures) ? cultures : [];
@@ -90,11 +106,17 @@ public sealed class SiteRegistry : ISiteRegistry
         var generation = Interlocked.Read(ref _generation);
 
         using var scope = _scopeFactory.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<CmsDbContext>();
+        var catalog = scope.ServiceProvider.GetService<CatalogDbContext>();
+        var context = (DbContext?)catalog ?? scope.ServiceProvider.GetRequiredService<CmsDbContext>();
         var sites = context.Set<SiteDTO>().AsNoTracking()
             .OrderByDescending(s => s.IsDefault).ThenBy(s => s.Name).ThenBy(s => s.Id)
-            .Select(s => new { s.Id, s.IsDefault })
+            .Select(s => new { s.Id, s.IsDefault, s.TenantId })
             .ToList();
+        var tenants = catalog == null
+            ? []
+            : catalog.Tenants.AsNoTracking().Where(t => t.State == TenantState.Active)
+                .OrderBy(t => t.CreatedUtc).ThenBy(t => t.Id)
+                .Select(t => new { t.Id, t.IsDefault }).ToList();
         var cultures = context.Set<SiteCultureDTO>().AsNoTracking()
             .OrderByDescending(c => c.IsDefault).ThenBy(c => c.Order).ThenBy(c => c.Culture)
             .ToList();
@@ -108,6 +130,9 @@ public sealed class SiteRegistry : ISiteRegistry
                 g => (IReadOnlyList<SiteCultureInfo>)g.Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order, c.IsPublic)).ToList()),
             hostnames.ToDictionary(h => h.Hostname, h => new SiteHostnameInfo(h.SiteId, h.Kind), StringComparer.Ordinal),
             hostnames.Any(h => h.Kind != SiteHostnameKind.Both),
+            tenants.Where(t => t.IsDefault).Select(t => (Guid?)t.Id).FirstOrDefault(),
+            tenants.Select(t => t.Id).ToList(),
+            sites.Where(s => s.TenantId != Guid.Empty).ToDictionary(s => s.Id, s => s.TenantId),
             _time.GetUtcNow(),
             generation);
     }

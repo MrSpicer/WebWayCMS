@@ -6,7 +6,7 @@ using WebWayCMS.Data.Models;
 namespace WebWayCMS.Data.DbContexts;
 
 /// <summary>Migrates the API token table, which has a foreign key to a user. Migrations only: code uses <see cref="AccountsDbContext"/>.</summary>
-public sealed class ApiTokensMigrationsDbContext : AccountsExtensionDbContext<ApiTokensMigrationsDbContext>
+public sealed class ApiTokensMigrationsDbContext : AccountsExtensionDbContext<ApiTokensMigrationsDbContext>, ICatalogDbContext
 {
     public const string HistoryTable = "__EFMigrationsHistory_Mcp";
 

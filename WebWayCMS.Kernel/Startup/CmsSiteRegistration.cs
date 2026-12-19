@@ -23,11 +23,19 @@ internal static class CmsSiteRegistration
     {
         services.TryAddSingleton<ISiteRegistry, SiteRegistry>();
         services.Configure<SiteOptions>(configuration.GetSection(SiteOptions.SectionName));
+        services.Configure<WebWayCMS.TenancyOptions>(configuration.GetSection(WebWayCMS.TenancyOptions.SectionName));
         services.AddHttpContextAccessor();
         services.TryAddSingleton<ISiteScope, SiteScope>();
         services.TryAddSingleton<ISiteResolver, SiteResolver>();
         services.TryAddSingleton<ISiteContext, HostSiteContext>();
-        services.AddScoped<ISiteService, SiteService>();
+        services.AddScoped<ISiteService>(sp =>
+        {
+            var catalog = sp.GetService<WebWayCMS.Data.DbContexts.CatalogDbContext>();
+            var cms = sp.GetService<WebWayCMS.Data.DbContexts.CmsDbContext>();
+            Microsoft.EntityFrameworkCore.DbContext context = (Microsoft.EntityFrameworkCore.DbContext?)catalog
+                ?? cms ?? throw new InvalidOperationException("No database context is registered for sites.");
+            return new SiteService(context, sp.GetRequiredService<ISiteRegistry>(), cms);
+        });
 
         services.Configure<ContentSeedOptions>(configuration.GetSection(ContentSeedOptions.SectionName));
         // The kernel ships Home as embedded seed content; modules and the host add their own assemblies.

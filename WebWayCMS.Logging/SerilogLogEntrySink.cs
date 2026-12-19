@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -8,6 +9,7 @@ using Serilog.Events;
 using Serilog.Parsing;
 
 using WebWayCMS.Data.Services.Logging;
+using WebWayCMS.Data.Services.Sites;
 
 namespace WebWayCMS.Logging;
 
@@ -26,25 +28,44 @@ public sealed class SerilogLogEntrySink : ILogEventSink
 
     private readonly ILogEntryQueue? _queue;
     private readonly string _machineName;
+    private readonly Func<(Guid? TenantId, Guid? SiteId)>? _ambient;
 
-    public SerilogLogEntrySink(ILogEntryQueue? queue, string machineName)
+    public SerilogLogEntrySink(ILogEntryQueue? queue, string machineName, Func<(Guid? TenantId, Guid? SiteId)>? ambient = null)
     {
         _queue = queue;
         _machineName = machineName ?? string.Empty;
+        _ambient = ambient;
     }
 
     /// <summary>A sink over the queue registered in <paramref name="services"/>, if any, for this machine.</summary>
     public static SerilogLogEntrySink FromServices(IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return new SerilogLogEntrySink(services.GetService<ILogEntryQueue>(), Environment.MachineName);
+        var scope = services.GetService<ISiteScope>();
+        var registry = services.GetService<ISiteRegistry>();
+        var http = services.GetService<IHttpContextAccessor>();
+        (Guid? TenantId, Guid? SiteId) Ambient()
+        {
+            if (scope == null || registry == null)
+                return (null, null);
+            var site = scope.IsOpen
+                ? scope.SiteId
+                : http?.HttpContext is { } context ? SiteResolution.Of(context)?.SiteId : null;
+            if (site is not { } siteId)
+                return (null, null);
+            return (registry.TenantOfSite(siteId), siteId);
+        }
+        return new SerilogLogEntrySink(services.GetService<ILogEntryQueue>(), Environment.MachineName, Ambient);
     }
 
     public void Emit(LogEvent logEvent)
     {
         if (_queue is null || logEvent is null || LogWriteScope.IsActive)
             return;
-        _queue.TryEnqueue(Map(logEvent, _machineName));
+        var entry = Map(logEvent, _machineName);
+        if (_ambient?.Invoke() is { } tags)
+            entry = entry with { TenantId = tags.TenantId, SiteId = tags.SiteId };
+        _queue.TryEnqueue(entry);
     }
 
     internal static CmsLogEntry Map(LogEvent logEvent, string machineName)

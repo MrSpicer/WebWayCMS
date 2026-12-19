@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Tenancy;
 
 namespace WebWayCMS.Startup;
 
@@ -24,12 +25,23 @@ internal static class CmsDatabaseRegistration
         // stamp at commit (CmsCachingRegistration registers it). The lifecycle interceptor
         // makes the content writes recorded inside a transaction count (or drops them) when it ends.
         services.AddSingleton<ContentLifecycleTransactionInterceptor>();
+        services.AddSingleton<ITenantConnectionResolver, TenantConnectionResolver>();
+        services.AddScoped<IScopedTenantConnectionResolver, ScopedTenantConnectionResolver>();
+        services.AddSingleton<ITenantContext, TenantContext>();
+        services.AddSingleton<ITenantProvisioner, TenantProvisioner>();
+        services.AddScoped<ITenantService, TenantService>();
         var connectionString = ConnectionString(configuration);
+        services.AddDbContext<CatalogDbContext>(options =>
+            Configure(options, connectionString, CatalogDbContext.HistoryTable));
         services.AddDbContext<CmsDbContext>((sp, options) =>
-            Configure(options, connectionString, KernelMigrationsDbContext.HistoryTable)
+        {
+            var tenant = sp.GetRequiredService<ITenantContext>().TenantId;
+            var tenantConnection = sp.GetRequiredService<IScopedTenantConnectionResolver>().Resolve(tenant);
+            Configure(options, tenantConnection, KernelMigrationsDbContext.HistoryTable)
                 .AddInterceptors(
                     sp.GetRequiredService<PublicContentChangeInterceptor>(),
-                    sp.GetRequiredService<ContentLifecycleTransactionInterceptor>()));
+                    sp.GetRequiredService<ContentLifecycleTransactionInterceptor>());
+        });
         AddContext<KernelMigrationsDbContext>(services, configuration, KernelMigrationsDbContext.HistoryTable);
 
         services.AddScoped<IProvisioningLock, PostgresProvisioningLock>();
@@ -44,7 +56,17 @@ internal static class CmsDatabaseRegistration
         where TContext : DbContext
     {
         var connectionString = ConnectionString(configuration);
-        services.AddDbContext<TContext>(options => Configure(options, connectionString, historyTable));
+        if (typeof(ICatalogDbContext).IsAssignableFrom(typeof(TContext)))
+        {
+            services.AddDbContext<TContext>(options => Configure(options, connectionString, historyTable));
+            return;
+        }
+        services.AddDbContext<TContext>((sp, options) =>
+        {
+            var tenant = sp.GetRequiredService<ITenantContext>().TenantId;
+            var tenantConnection = sp.GetRequiredService<IScopedTenantConnectionResolver>().Resolve(tenant);
+            Configure(options, tenantConnection, historyTable);
+        });
     }
 
     private static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, string connectionString, string historyTable)

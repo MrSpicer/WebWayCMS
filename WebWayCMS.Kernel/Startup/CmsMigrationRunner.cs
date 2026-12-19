@@ -35,7 +35,7 @@ internal static class CmsMigrationRunner
             // The kernel first, then modules in dependency order, then the host, so
             // every table a foreign key points at exists by then.
             var contributed = services.GetService<CmsMigrationsContextCatalog>()?.Contexts ?? [];
-            foreach (var contextType in contributed.Prepend(typeof(KernelMigrationsDbContext)))
+            foreach (var contextType in contributed.Prepend(typeof(KernelMigrationsDbContext)).Prepend(typeof(CatalogDbContext)))
                 Migrate(contextType, services, logger);
         }
         catch (Exception ex)

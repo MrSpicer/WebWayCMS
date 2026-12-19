@@ -12,13 +12,15 @@ public sealed class SiteService : ISiteService
     internal const string UnnamedSiteName = "Site";
 
     private readonly Serilog.ILogger _logger = Serilog.Log.ForContext<SiteService>();
-    private readonly CmsDbContext _context;
+    private readonly DbContext _context;
+    private readonly CmsDbContext? _routes;
     private readonly ISiteRegistry _registry;
 
-    public SiteService(CmsDbContext context, ISiteRegistry registry)
+    public SiteService(DbContext context, ISiteRegistry registry, CmsDbContext? routes = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _routes = routes ?? context as CmsDbContext;
     }
 
     public async Task<IReadOnlyList<SiteInfo>> ListAsync(CancellationToken ct = default)
@@ -96,7 +98,7 @@ public sealed class SiteService : ISiteService
 
     private async Task<SiteDTO> CreateSiteAsync(SiteDefinition declaration, CancellationToken ct)
     {
-        var site = new SiteDTO { Id = declaration.Id, Name = NameOf(declaration) ?? UnnamedSiteName, CreatedUtc = DateTime.UtcNow };
+        var site = new SiteDTO { Id = declaration.Id, TenantId = Tenancy.TenantDefaults.DefaultTenantId, Name = NameOf(declaration) ?? UnnamedSiteName, CreatedUtc = DateTime.UtcNow };
         _context.Set<SiteDTO>().Add(site);
         var saved = await SaveOrReadWinnerAsync(site, s => s.Id == declaration.Id, ct);
         if (ReferenceEquals(saved, site))
@@ -244,7 +246,7 @@ public sealed class SiteService : ISiteService
     private async Task<HashSet<string>> RouteFirstSegmentsAsync(Guid siteId, CancellationToken ct)
     {
         // This runs outside any site's scope, so filter by id past the site filter.
-        var patterns = await _context.Set<CMSRouteDTO>()
+        var patterns = await (_routes ?? throw new InvalidOperationException("Reading route patterns needs a content context.")).Set<CMSRouteDTO>()
             .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
             .AsNoTracking()
             .Where(r => r.SiteId == siteId)
@@ -288,12 +290,15 @@ public sealed class SiteService : ISiteService
         if (declaration != null && await TrackedSiteAsync(s => s.Id == declaration.Id, ct) is { } declaredSite)
         {
             declaredSite.IsDefault = true;
+            if (declaredSite.TenantId == Guid.Empty)
+                declaredSite.TenantId = Tenancy.TenantDefaults.DefaultTenantId;
             return await SaveOrReadWinnerAsync(declaredSite, s => s.IsDefault, ct);
         }
 
         var site = new SiteDTO
         {
             Id = declaration?.Id ?? Guid.NewGuid(),
+            TenantId = Tenancy.TenantDefaults.DefaultTenantId,
             Name = NameOf(declaration) ?? GeneratedSiteName,
             IsDefault = true,
             CreatedUtc = DateTime.UtcNow
@@ -397,5 +402,6 @@ public sealed class SiteService : ISiteService
                site.DefaultPageLayoutNodeId,
                site.Cultures.OrderByDescending(c => c.IsDefault).ThenBy(c => c.Order).ThenBy(c => c.Culture, StringComparer.Ordinal)
                     .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order, c.IsPublic))
-                    .ToList());
+                    .ToList(),
+               site.TenantId);
 }

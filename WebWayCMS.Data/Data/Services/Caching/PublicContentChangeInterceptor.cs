@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Serilog;
 
 using WebWayCMS.Data.DbContexts;
+using WebWayCMS.Data.Services.Tenancy;
 
 namespace WebWayCMS.Data.Services.Caching;
 
@@ -34,12 +35,14 @@ public class PublicContentChangeInterceptor : SaveChangesInterceptor, IDbTransac
 
     private readonly ICacheGenerationStore _store;
     private readonly ICmsCacheGeneration _generation;
+    private readonly ITenantContext? _tenantContext;
     private readonly ILogger _logger = Log.ForContext<PublicContentChangeInterceptor>();
 
-    public PublicContentChangeInterceptor(ICacheGenerationStore store, ICmsCacheGeneration generation)
+    public PublicContentChangeInterceptor(ICacheGenerationStore store, ICmsCacheGeneration generation, ITenantContext? tenantContext = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _generation = generation ?? throw new ArgumentNullException(nameof(generation));
+        _tenantContext = tenantContext;
     }
 
     // ─── save hooks (async and sync share one implementation) ─────────────────
@@ -158,15 +161,16 @@ public class PublicContentChangeInterceptor : SaveChangesInterceptor, IDbTransac
         Pending.Remove(context);
         try
         {
+            var tenant = _tenantContext?.TenantId;
             var (success, value, _) = await _store.BumpAsync(ct);
             if (success)
-                _generation.Advance(value!.Value);
+                _generation.Advance(tenant, value!.Value);
             else
                 // The stamp did not move in the database: still evict this host (its local epoch) so
                 // its visitors see the change, without claiming a stamp value the database never
                 // issued (that would hide the next real bump from another host). The other hosts
                 // catch up at their TTL.
-                _generation.AdvanceLocal();
+                _generation.AdvanceLocal(tenant);
         }
         catch (Exception ex)
         {

@@ -8,6 +8,11 @@ public record LogEntryDTO
 {
     public long Id { get; set; }
 
+    /// <summary>The tenant and site of the request or scope that logged the entry; null for host-level entries.</summary>
+    public Guid? TenantId { get; set; }
+
+    public Guid? SiteId { get; set; }
+
     public DateTime TimestampUtc { get; set; }
 
     /// <summary>The level's name (<c>Warning</c>, <c>Error</c>, …), for display.</summary>

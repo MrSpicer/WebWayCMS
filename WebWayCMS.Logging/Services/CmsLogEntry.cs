@@ -27,4 +27,11 @@ public sealed record CmsLogEntry(
     string? RequestPath,
     string? TraceId,
     string? MachineName,
-    IReadOnlyDictionary<string, string?> Properties);
+    IReadOnlyDictionary<string, string?> Properties)
+{
+    /// <summary>The tenant of the request or scope that logged the entry; null for host-level entries.</summary>
+    public Guid? TenantId { get; init; }
+
+    /// <summary>The site of the request or scope that logged the entry; null for host-level entries.</summary>
+    public Guid? SiteId { get; init; }
+}

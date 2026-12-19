@@ -26,6 +26,7 @@ public sealed class LogEntryDTOEntityConfiguration : IEntityTypeConfiguration<Lo
         entity.Property(e => e.TraceId).HasMaxLength(TraceIdMaxLength);
         entity.Property(e => e.MachineName).HasMaxLength(MachineNameMaxLength);
         entity.HasIndex(e => e.TimestampUtc);
+        entity.HasIndex(e => new { e.TenantId, e.SiteId, e.TimestampUtc });
         entity.HasIndex(e => new { e.LevelValue, e.TimestampUtc });
         entity.ToTable("LogEntries");
     }

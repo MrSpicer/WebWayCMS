@@ -98,7 +98,9 @@ public sealed class EfLogEntryStore : ILogEntryStore
         RequestPath = Truncate(entry.RequestPath, LogEntryDTOEntityConfiguration.RequestPathMaxLength),
         TraceId = Truncate(entry.TraceId, LogEntryDTOEntityConfiguration.TraceIdMaxLength),
         MachineName = Truncate(entry.MachineName, LogEntryDTOEntityConfiguration.MachineNameMaxLength),
-        PropertiesJson = entry.Properties is { Count: > 0 } properties ? JsonSerializer.Serialize(properties) : null
+        PropertiesJson = entry.Properties is { Count: > 0 } properties ? JsonSerializer.Serialize(properties) : null,
+        TenantId = entry.TenantId,
+        SiteId = entry.SiteId
     };
 
     internal static StoredLogEntry ToStored(LogEntryDTO row) => new(
@@ -113,7 +115,11 @@ public sealed class EfLogEntryStore : ILogEntryStore
             row.RequestPath,
             row.TraceId,
             row.MachineName,
-            ReadProperties(row.PropertiesJson)));
+            ReadProperties(row.PropertiesJson))
+        {
+            TenantId = row.TenantId,
+            SiteId = row.SiteId
+        });
 
     private static IReadOnlyDictionary<string, string?> ReadProperties(string? json)
     {

@@ -1,30 +1,36 @@
 namespace WebWayCMS.Data.Services.Caching;
 
 /// <summary>
-/// This process's current view of the cross-host cache generation. <see cref="Current"/> mirrors the
-/// shared database stamp and moves forward only: <see cref="CmsCacheGeneration.Advance"/> raises
-/// <see cref="Changed"/> once per new value, whether the value arrived through the poller (another
-/// host bumped it) or through the local bump (this host published something). When the database bump
-/// fails, <see cref="AdvanceLocal"/> evicts this host without claiming a stamp value the database
-/// never issued, so the next real bump from any host is still seen.
+/// This process's current view of the cross-host cache generation, per tenant. Each tenant's database
+/// has its own stamp row. The default tenant (and no tenant) uses the original process-wide bucket, so
+/// existing single-tenant behaviour is unchanged.
 /// </summary>
 public interface ICmsCacheGeneration
 {
-    /// <summary>The highest database stamp this process has observed (0 before the first observation).</summary>
+    /// <summary>The default bucket's highest observed database stamp (0 before the first observation).</summary>
     long Current { get; }
 
-    /// <summary>
-    /// The cache-key form of the generation: the database stamp plus this host's local epoch (moved by
-    /// <see cref="AdvanceLocal"/>). Cache keys and output-cache vary values use this, never <see cref="Current"/>.
-    /// </summary>
+    /// <summary>The default bucket's cache-key form (database stamp plus this host's local epoch).</summary>
     string Key { get; }
 
-    /// <summary>Raised after <see cref="Key"/> has moved, with <see cref="Current"/>. Subscribers must not throw.</summary>
+    /// <summary>Raised after a bucket's key moved, with that bucket's current value. Subscribers must not throw.</summary>
     event Action<long>? Changed;
 
-    /// <summary>Moves <see cref="Current"/> forward to <paramref name="observed"/> if it is newer; raises <see cref="Changed"/>.</summary>
+    /// <summary>Moves the default bucket forward to <paramref name="observed"/> if newer.</summary>
     void Advance(long observed);
 
-    /// <summary>Moves only this host's local epoch (the shared stamp could not be bumped); raises <see cref="Changed"/>.</summary>
+    /// <summary>Moves only the default bucket's local epoch (shared stamp bump failed).</summary>
     void AdvanceLocal();
+
+    /// <summary>The highest observed database stamp for <paramref name="tenantId"/> (null/empty: the default bucket).</summary>
+    long CurrentFor(Guid? tenantId);
+
+    /// <summary>The cache-key form for <paramref name="tenantId"/> (null/empty: the default bucket).</summary>
+    string KeyFor(Guid? tenantId);
+
+    /// <summary>Moves <paramref name="tenantId"/>'s bucket forward to <paramref name="observed"/> if newer.</summary>
+    void Advance(Guid? tenantId, long observed);
+
+    /// <summary>Moves only <paramref name="tenantId"/>'s local epoch.</summary>
+    void AdvanceLocal(Guid? tenantId);
 }

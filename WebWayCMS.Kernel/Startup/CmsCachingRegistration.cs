@@ -52,7 +52,9 @@ internal static class CmsCachingRegistration
             services.AddSingleton<IContentReadCache>(sp => new HybridContentReadCache(
                 sp.GetRequiredService<HybridCache>(),
                 sp.GetRequiredService<ICmsCacheGeneration>(),
-                sp.GetRequiredService<IOptions<CacheOptions>>().Value.DataCacheExpiration));
+                sp.GetRequiredService<IOptions<CacheOptions>>().Value.DataCacheExpiration,
+                sp.GetRequiredService<WebWayCMS.Data.Services.Sites.ISiteContext>(),
+                sp.GetRequiredService<WebWayCMS.Data.Services.Sites.ISiteRegistry>()));
             services.AddHostedService<CacheGenerationMonitor>();
         }
         else

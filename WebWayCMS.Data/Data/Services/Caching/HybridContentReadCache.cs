@@ -4,6 +4,8 @@ using Microsoft.Extensions.Caching.Hybrid;
 
 using Serilog;
 
+using WebWayCMS.Data.Services.Sites;
+
 namespace WebWayCMS.Data.Services.Caching;
 
 /// <summary>
@@ -20,13 +22,18 @@ public sealed class HybridContentReadCache : IContentReadCache
     private readonly HybridCache _cache;
     private readonly ICmsCacheGeneration _generation;
     private readonly HybridCacheEntryOptions _entryOptions;
+    private readonly ISiteContext? _siteContext;
+    private readonly ISiteRegistry? _sites;
     private readonly ConcurrentDictionary<Type, byte> _bypassed = new();
     private readonly ILogger _logger = Log.ForContext<HybridContentReadCache>();
 
-    public HybridContentReadCache(HybridCache cache, ICmsCacheGeneration generation, TimeSpan expiration)
+    public HybridContentReadCache(HybridCache cache, ICmsCacheGeneration generation, TimeSpan expiration,
+        ISiteContext? siteContext = null, ISiteRegistry? sites = null)
     {
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
         _generation = generation ?? throw new ArgumentNullException(nameof(generation));
+        _siteContext = siteContext;
+        _sites = sites;
         _entryOptions = new HybridCacheEntryOptions
         {
             Expiration = expiration,
@@ -45,11 +52,14 @@ public sealed class HybridContentReadCache : IContentReadCache
         {
             // The key carries the generation: entries outlive their generation only until the tag
             // eviction, and a render racing a publish can never be served under the new generation.
+            var tenant = Tenant();
+            var prefix = tenant is null ? string.Empty : $"t:{tenant}:";
+            var tag = tenant is null ? Tag : $"{Tag}:{tenant}";
             return await _cache.GetOrCreateAsync(
-                $"cms:{_generation.Key}:{key}",
+                $"cms:{prefix}{_generation.KeyFor(tenant)}:{key}",
                 ct2 => GuardedFactory(inCallerContext, ct2),
                 _entryOptions,
-                new[] { Tag },
+                new[] { tag },
                 ct);
         }
         catch (FactoryFaultedException faulted)
@@ -70,6 +80,24 @@ public sealed class HybridContentReadCache : IContentReadCache
                 _logger.Warning(ex, "Content read cache bypassed for {Type}: {Message}", type.FullName, ex.Message);
             return await factory(ct);
         }
+    }
+
+    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    private Guid? Tenant()
+    {
+        if (_sites == null || _siteContext == null)
+            return null;
+        Guid? site;
+        try
+        {
+            site = _siteContext.SiteId;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+        var tenant = site is { } id ? _sites.TenantOfSite(id) : null;
+        return tenant == _sites.DefaultTenantId ? null : tenant;
     }
 
     /// <summary>

@@ -13,6 +13,9 @@ public record SiteDTO
 
     public Guid Id { get; set; }
 
+    /// <summary>The tenant that owns the site. Validated by the site service (no foreign key: tenant databases have no Tenants table).</summary>
+    public Guid TenantId { get; set; }
+
     public string Name { get; set; } = string.Empty;
 
     /// <summary>True for the site a request resolves to when nothing else picks one.</summary>

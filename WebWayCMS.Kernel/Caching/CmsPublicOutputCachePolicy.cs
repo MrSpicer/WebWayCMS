@@ -38,17 +38,23 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
     private readonly CacheOptions _options;
     private readonly ISet<string> _uncachedPaths;
     private readonly CmsHealthCheckOptions _healthOptions;
+    private readonly ISiteContext? _siteContext;
+    private readonly ISiteRegistry? _sites;
 
     public CmsPublicOutputCachePolicy(
         ICmsCacheGeneration generation,
         IOptions<CacheOptions> options,
         IOptions<UncachedPathOptions> uncachedPaths,
-        IOptions<CmsHealthCheckOptions>? healthOptions = null)
+        IOptions<CmsHealthCheckOptions>? healthOptions = null,
+        ISiteContext? siteContext = null,
+        ISiteRegistry? sites = null)
     {
         _generation = generation ?? throw new ArgumentNullException(nameof(generation));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _uncachedPaths = uncachedPaths?.Value.Paths ?? throw new ArgumentNullException(nameof(uncachedPaths));
         _healthOptions = healthOptions?.Value ?? new CmsHealthCheckOptions();
+        _siteContext = siteContext;
+        _sites = sites;
     }
 
     public ValueTask CacheRequestAsync(OutputCacheContext context, CancellationToken cancellationToken = default)
@@ -70,7 +76,8 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
         context.AllowCacheStorage = cacheable;
         if (cacheable)
         {
-            var generation = _generation.Key;
+            var tenant = Tenant();
+            var generation = _generation.KeyFor(tenant);
             context.HttpContext.Items[GenerationItemKey] = generation;
             context.CacheVaryByRules.VaryByValues["gen"] = generation;
             context.CacheVaryByRules.VaryByValues["variant"] =
@@ -83,7 +90,7 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
             // The catch-all route puts the page path in the query-less slug, but admin pages pass
             // ?role= and friends: vary on the whole query string.
             context.CacheVaryByRules.QueryKeys = "*";
-            context.Tags.Add(Tag);
+            context.Tags.Add(tenant is null ? Tag : $"{Tag}:{tenant}");
             context.ResponseExpirationTimeSpan = _options.OutputCacheExpiration;
         }
         return default;
@@ -106,11 +113,29 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
             && !HasNoStoreOrPrivate(httpContext.Response.Headers["Cache-Control"].ToString())
             && items.TryGetValue(GenerationItemKey, out var stored)
             && stored is string generation
-            && _generation.Key == generation
+            && _generation.KeyFor(Tenant()) == generation
             && items[PreviewConstants.DraftRequestItemKey] is not true
             && items[PreviewConstants.SnapshotRequestItemKey] is not ContentReadSnapshot;
         context.AllowCacheStorage = cacheable;
         return default;
+    }
+
+    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    private Guid? Tenant()
+    {
+        if (_siteContext == null || _sites == null)
+            return null;
+        Guid? site;
+        try
+        {
+            site = _siteContext.SiteId;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+        var tenant = site is { } id ? _sites.TenantOfSite(id) : null;
+        return tenant == _sites.DefaultTenantId ? null : tenant;
     }
 
     private static bool HasNoStoreOrPrivate(string cacheControl)

@@ -5,7 +5,12 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Serilog;
 
+using Microsoft.EntityFrameworkCore;
+
+using WebWayCMS.Data.DbContexts;
+using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Tenancy;
 using WebWayCMS.Services.ContentSeeding;
 
 namespace WebWayCMS.Startup;
@@ -32,6 +37,29 @@ internal static class CmsSiteSeeder
 
         try
         {
+            if (services.GetService<CatalogDbContext>() is { } catalog)
+            {
+                if (!catalog.Tenants.Any(t => t.IsDefault))
+                {
+                    catalog.Tenants.Add(new TenantDTO
+                    {
+                        Id = TenantDefaults.DefaultTenantId,
+                        Name = "Default tenant",
+                        IsDefault = true,
+                        State = TenantState.Active,
+                        CreatedUtc = DateTime.UtcNow
+                    });
+                    catalog.SaveChanges();
+                }
+                var orphaned = catalog.Sites.Where(s => s.TenantId == Guid.Empty).ToList();
+                if (orphaned.Count > 0)
+                {
+                    foreach (var orphan in orphaned)
+                        orphan.TenantId = catalog.Tenants.Where(t => t.IsDefault).Select(t => t.Id).First();
+                    catalog.SaveChanges();
+                }
+            }
+
             var declared = CmsStartupHelpers.IsSkipped("WEBWAYCMS_SKIP_CONTENTSEED")
                 ? []
                 : services.GetRequiredService<ContentSeedSiteReader>().ReadDeclaredSites();

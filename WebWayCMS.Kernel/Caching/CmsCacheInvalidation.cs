@@ -10,6 +10,7 @@ using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Forms;
 using WebWayCMS.Pages;
+using WebWayCMS.Data.Services.Sites;
 
 namespace WebWayCMS.Caching;
 
@@ -31,6 +32,7 @@ public sealed class CmsCacheInvalidation
     private readonly IPageControllerRegistry _pageControllerRegistry;
     private readonly IFormComponentRegistry _formComponentRegistry;
     private readonly ISiteRegistry? _siteRegistry;
+    private readonly ISiteContext? _siteContext;
     private readonly ILogger _logger = Log.ForContext<CmsCacheInvalidation>();
 
     public CmsCacheInvalidation(
@@ -41,7 +43,8 @@ public sealed class CmsCacheInvalidation
         IWidgetRegistry widgetRegistry,
         IPageControllerRegistry pageControllerRegistry,
         IFormComponentRegistry formComponentRegistry,
-        ISiteRegistry? siteRegistry = null)
+        ISiteRegistry? siteRegistry = null,
+        ISiteContext? siteContext = null)
     {
         _outputCacheStore = outputCacheStore ?? throw new ArgumentNullException(nameof(outputCacheStore));
         _dataCache = dataCache ?? throw new ArgumentNullException(nameof(dataCache));
@@ -50,17 +53,45 @@ public sealed class CmsCacheInvalidation
         _pageControllerRegistry = pageControllerRegistry ?? throw new ArgumentNullException(nameof(pageControllerRegistry));
         _formComponentRegistry = formComponentRegistry ?? throw new ArgumentNullException(nameof(formComponentRegistry));
         _siteRegistry = siteRegistry;
+        _siteContext = siteContext;
         (generation ?? throw new ArgumentNullException(nameof(generation))).Changed += OnGenerationChanged;
     }
 
-    private void OnGenerationChanged(long value) => _ = InvalidateAsync(value);
-
-    /// <summary>Evicts every cache layer for a generation bump; never throws.</summary>
-    public async Task InvalidateAsync(long generation)
+    private void OnGenerationChanged(long value)
     {
+        var tenant = CurrentTenant();
+        _ = InvalidateAsync(value, tenant);
+    }
+
+    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    private Guid? CurrentTenant()
+    {
+        if (_siteRegistry == null || _siteContext == null)
+            return null;
+        Guid? site;
         try
         {
-            await _outputCacheStore.EvictByTagAsync(CmsPublicOutputCachePolicy.Tag, default);
+            site = _siteContext.SiteId;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+        var tenant = site is { } id ? _siteRegistry.TenantOfSite(id) : null;
+        return tenant == _siteRegistry.DefaultTenantId ? null : tenant;
+    }
+
+    /// <summary>Evicts every cache layer for a generation bump; never throws.</summary>
+    public Task InvalidateAsync(long generation) => InvalidateAsync(generation, null);
+
+    /// <summary>Evicts every cache layer for a generation bump of <paramref name="tenant"/>; never throws.</summary>
+    public async Task InvalidateAsync(long generation, Guid? tenant)
+    {
+        var outputTag = tenant is null ? CmsPublicOutputCachePolicy.Tag : $"{CmsPublicOutputCachePolicy.Tag}:{tenant}";
+        var dataTag = tenant is null ? HybridContentReadCache.Tag : $"{HybridContentReadCache.Tag}:{tenant}";
+        try
+        {
+            await _outputCacheStore.EvictByTagAsync(outputTag, default);
         }
         catch (Exception ex)
         {
@@ -69,7 +100,7 @@ public sealed class CmsCacheInvalidation
 
         try
         {
-            await _dataCache.RemoveByTagAsync(HybridContentReadCache.Tag, default);
+            await _dataCache.RemoveByTagAsync(dataTag, default);
         }
         catch (Exception ex)
         {

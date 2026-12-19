@@ -10,7 +10,7 @@ namespace WebWayCMS.Data.DbContexts;
 /// <see cref="ICmsModelExtension.ContextType"/> is this context). Separate from the content context, so a host
 /// without accounts has none of them. Content refers to users by id only, with no foreign key.
 /// </summary>
-public class AccountsDbContext : IdentityDbContext, IExtensibleDbContext
+public class AccountsDbContext : IdentityDbContext, IExtensibleDbContext, ICatalogDbContext
 {
     public const string HistoryTable = "__EFMigrationsHistory_Accounts";
 
@@ -33,6 +33,7 @@ public class AccountsDbContext : IdentityDbContext, IExtensibleDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfiguration(new UserProfileDTOEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new SiteGrantDTOEntityConfiguration());
         foreach (var extension in _modelExtensions)
             extension.Configure(modelBuilder);
     }

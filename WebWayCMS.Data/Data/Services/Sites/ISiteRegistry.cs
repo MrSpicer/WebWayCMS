@@ -16,6 +16,18 @@ public interface ISiteRegistry
     /// <summary>Whether any host name is set apart for the public site or the admin.</summary>
     bool UsesHostnameKinds { get; }
 
+    /// <summary>The default tenant's id; null while there is none.</summary>
+    Guid? DefaultTenantId { get; }
+
+    /// <summary>Every active tenant's id.</summary>
+    IReadOnlyList<Guid> TenantIds { get; }
+
+    /// <summary>The tenant owning <paramref name="siteId"/>, or null.</summary>
+    Guid? TenantOfSite(Guid? siteId);
+
+    /// <summary>The sites of <paramref name="tenantId"/>, default first.</summary>
+    IReadOnlyList<Guid> SiteIdsOfTenant(Guid tenantId);
+
     /// <summary>
     /// The enabled cultures of <paramref name="siteId"/>, ordered (the default first); empty for a site with none, an
     /// unknown site and null.

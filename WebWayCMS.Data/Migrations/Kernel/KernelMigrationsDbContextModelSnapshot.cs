@@ -173,7 +173,7 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.Property<bool>("IsHidden")
                         .HasColumnType("boolean");
 
-                    b.Property<Guid>("SiteId")
+                    b.Property<Guid?>("SiteId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -700,6 +700,9 @@ namespace WebWayCMS.Data.Migrations.Kernel
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DefaultPageLayoutNodeId");
@@ -740,6 +743,38 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.HasIndex("SiteId");
 
                     b.ToTable("SiteHostnames", (string)null);
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.SiteSettingDTO", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsSecret")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int>("Scope")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Scope", "ScopeId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("SiteSettings", (string)null);
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.WidgetRegistrationDTO", b =>
@@ -812,8 +847,7 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.HasOne("WebWayCMS.Data.Models.SiteDTO", null)
                         .WithMany()
                         .HasForeignKey("SiteId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.ContentRelation", b =>
