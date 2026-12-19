@@ -4,6 +4,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 
@@ -37,7 +38,7 @@ public class ContentZoneServiceLifecycleTests
             scope,
             Substitute.For<ICMSRouteService>(),
             new PageZoneTree(_ctx),
-            Substitute.For<IPageHistoryRecorder>(),
+            Substitute.For<IPageSetRecorder>(),
             lifecycle: _lifecycle);
 
         _page = Guid.NewGuid();

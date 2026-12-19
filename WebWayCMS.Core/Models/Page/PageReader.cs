@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Controllers;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
@@ -14,7 +15,6 @@ using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.ContentZone;
-using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Pages;
 using WebWayCMS.Services;
@@ -28,20 +28,20 @@ public sealed class PageReader : IPageReader
 {
     private readonly IContentStore<PageDTO> _store;
     private readonly ICMSRouteService _routeService;
-    private readonly IPageHistoryService _pageHistory;
+    private readonly IPageSetService _pageSets;
     private readonly IContentVariantScope _variantScope;
     private readonly IContentReadContext? _readContext;
 
     public PageReader(
         IContentStore<PageDTO> store,
         ICMSRouteService routeService,
-        IPageHistoryService pageHistory,
+        IPageSetService pageSets,
         IContentVariantScope? variantScope = null,
         IContentReadContext? readContext = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
-        _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
+        _pageSets = pageSets ?? throw new ArgumentNullException(nameof(pageSets));
         _variantScope = variantScope ?? new ContentVariantScope();
         _readContext = readContext;
     }
@@ -54,7 +54,7 @@ public sealed class PageReader : IPageReader
 
         // A published page whose drafts (its own fields or its zones) differ from what is live has pending
         // changes; drafts equal to it (left by a discard or a revert) do not.
-        var pendingPages = await _pageHistory.GetPagesWithUnpublishedChangesAsync(
+        var pendingPages = await _pageSets.GetPagesWithUnpublishedChangesAsync(
             pages.Select(p => p.Version.Node.Id), ct) ?? [];
         return new PageIndexViewModel
         {

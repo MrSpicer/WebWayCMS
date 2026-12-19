@@ -104,8 +104,8 @@ effect on the next call. Admins see and revoke every user's tokens at `/wadmin/a
 - **Public URLs.** The `WWW-Authenticate` `resource_metadata` URL, the protected-resource document's `resource`
   and the Manage page's `.mcp.json` snippet are built on `PublicUrl:BaseUrl` (`IPublicUrlBuilder`), never the
   request's `Host` header.
-- **Admin mode only.** `MapWebWayCmsMcp()` is called from `ConfigureAdminPipeline`, never from the rendering
-  pipeline, and the token service is registered in admin mode only (the Manage page 404s and its nav link hides
+- **Admin mode only.** `MapWebWayCmsMcp()` is a pipeline step registered in admin mode, so a rendering-only host never
+  maps it, and the token service is registered in admin mode only (the Manage page 404s and its nav link hides
   on a rendering-only host). See [Area 11](11-deployment-modes.md).
 
 A token is still an admin credential: give it an expiry, revoke what you no longer use, and prefer not to

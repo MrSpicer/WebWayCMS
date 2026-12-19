@@ -1,0 +1,8 @@
+@* Renders what the installed modules add to a named place on a shared admin screen, in registration order. *@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Slots
+@model AdminSlotModel
+@foreach (var contribution in Context.RequestServices.GetServices<AdminSlotContribution>().Where(c => c.Slot == Model.Slot))
+{
+    @await Component.InvokeAsync(contribution.Component, new { slot = Model.Slot, context = Model.Context })
+}

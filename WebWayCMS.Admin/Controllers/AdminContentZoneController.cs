@@ -1,15 +1,16 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using WebWayCMS.Admin.Slots;
 using WebWayCMS.Admin.Partials;
 using WebWayCMS.Admin.Variants;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
-using WebWayCMS.Models.Editing;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Services.Relations;
 
@@ -22,34 +23,41 @@ public class AdminContentZoneController : Controller
     private readonly IContentZoneReader _model;
     private readonly IWidgetRegistry _registry;
     private readonly IContentStore<PageDTO> _pageStore;
-    private readonly IPageHistoryService _pageHistory;
+    private readonly IPageSetService _pageSets;
     private readonly IContentStore<PageLayoutDTO> _layoutStore;
     private readonly ISiteService _sites;
     private readonly ISiteContext _siteContext;
     private readonly IContentVariantScope? _variantScope;
-    private readonly IEditingAwarenessModel? _editing;
+    private readonly IReadOnlyList<IAdminScreenObserver> _observers;
 
-    /// <param name="editing">Concurrent editing awareness of the zone editors; none (unit tests) shows no presence.</param>
+    /// <param name="observers">What modules learn from an editing screen opening; none (unit tests) shows no presence.</param>
     public AdminContentZoneController(
         IContentZoneReader model,
         IWidgetRegistry registry,
         IContentStore<PageDTO> pageStore,
-        IPageHistoryService pageHistory,
+        IPageSetService pageSets,
         IContentStore<PageLayoutDTO> layoutStore,
         ISiteService sites,
         ISiteContext siteContext,
-        IEditingAwarenessModel? editing = null,
+        IEnumerable<IAdminScreenObserver>? observers = null,
         IContentVariantScope? variantScope = null)
     {
-        _editing = editing;
+        _observers = observers?.ToList() ?? [];
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
-        _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
+        _pageSets = pageSets ?? throw new ArgumentNullException(nameof(pageSets));
         _layoutStore = layoutStore ?? throw new ArgumentNullException(nameof(layoutStore));
         _sites = sites ?? throw new ArgumentNullException(nameof(sites));
         _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
         _variantScope = variantScope;
+    }
+
+    /// <summary>Tells the modules that the editing screen opens; before it loads, so they miss no change made meanwhile.</summary>
+    private async Task OpeningAsync(string contentType, Guid nodeId, EditorScreen screen, CancellationToken ct)
+    {
+        foreach (var observer in _observers)
+            await observer.OpeningAsync(new AdminScreen(contentType, nodeId, screen), this, ct);
     }
 
     /// <summary>
@@ -62,7 +70,7 @@ public class AdminContentZoneController : Controller
     {
         PreviewConstants.MarkDraftRequest(HttpContext);
 
-        await AdminEditingScreens.DescribeAsync(this, _editing, "contentzones", id, EditorScreen.Zone, ct: ct);
+        await OpeningAsync("contentzones", id, EditorScreen.Zone, ct);
         var zone = await _model.GetViewModelByIdAsync(id, ct);
         if (zone == null) return NotFound();
 
@@ -77,7 +85,7 @@ public class AdminContentZoneController : Controller
     [HttpGet("page/{pageNodeId:guid}")]
     public async Task<IActionResult> PageZones(Guid pageNodeId, CancellationToken ct)
     {
-        await AdminEditingScreens.DescribeAsync(this, _editing, "pages", pageNodeId, EditorScreen.PageZones, ct: ct);
+        await OpeningAsync("pages", pageNodeId, EditorScreen.PageZones, ct);
         var page = await _pageStore.GetCurrentDraftAsync(pageNodeId, ct);
         if (page == null) return await NotInVariantAsync(_pageStore, "pages", pageNodeId, isLayout: false, ct);
 
@@ -95,7 +103,7 @@ public class AdminContentZoneController : Controller
     [HttpGet("layout/{layoutNodeId:guid}")]
     public async Task<IActionResult> LayoutZones(Guid layoutNodeId, CancellationToken ct)
     {
-        await AdminEditingScreens.DescribeAsync(this, _editing, PageLayoutModel.ContentTypeKey, layoutNodeId, EditorScreen.LayoutZones, ct: ct);
+        await OpeningAsync(PageLayoutModel.ContentTypeKey, layoutNodeId, EditorScreen.LayoutZones, ct);
         var layout = await _layoutStore.GetCurrentDraftAsync(layoutNodeId, ct);
         if (layout == null)
             return await NotInVariantAsync(_layoutStore, PageLayoutModel.ContentTypeKey, layoutNodeId, isLayout: true, ct);
@@ -119,7 +127,7 @@ public class AdminContentZoneController : Controller
     {
         PreviewConstants.MarkDraftRequest(HttpContext);
 
-        var pending = (await _pageHistory.GetPagesWithUnpublishedChangesAsync([rootNodeId], ct)).Contains(rootNodeId);
+        var pending = (await _pageSets.GetPagesWithUnpublishedChangesAsync([rootNodeId], ct)).Contains(rootNodeId);
         var vm = new PageZonesEditViewModel
         {
             PageNodeId = rootNodeId,
@@ -171,7 +179,7 @@ public class AdminContentZoneController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DiscardPageZones(Guid pageNodeId, CancellationToken ct)
     {
-        var (success, errorMessage) = await _pageHistory.DiscardUnpublishedChangesAsync(pageNodeId, ct);
+        var (success, errorMessage) = await _pageSets.DiscardUnpublishedChangesAsync(pageNodeId, ct);
         if (!success)
             TempData.FlashError(errorMessage);
 
@@ -183,7 +191,7 @@ public class AdminContentZoneController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DiscardLayoutZones(Guid layoutNodeId, CancellationToken ct)
     {
-        var (success, errorMessage) = await _pageHistory.DiscardUnpublishedChangesAsync(layoutNodeId, ct);
+        var (success, errorMessage) = await _pageSets.DiscardUnpublishedChangesAsync(layoutNodeId, ct);
         if (!success)
             TempData.FlashError(errorMessage);
 

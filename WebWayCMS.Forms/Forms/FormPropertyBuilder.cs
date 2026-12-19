@@ -102,6 +102,7 @@ public static class FormPropertyBuilder
         propInfo.IsRequired |= relation.Required;
         propInfo.IsMultiple = propertyType != typeof(Guid) && propertyType != typeof(Guid?);
         propInfo.RelationKind = relation.Kind;
+        propInfo.OptionalRelationTarget = relation.TargetOptional ? relation.TargetContentType : null;
     }
 
     public static EditorType InferEditorType(Type propertyType)

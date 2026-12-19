@@ -1,5 +1,7 @@
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
@@ -18,7 +20,9 @@ internal static class TestStore
         IContentChangeRecorder? recorder = null,
         IContentLifecycle? lifecycle = null,
         InvariantFieldMap? invariants = null,
-        IContentReadContext? readContext = null) where T : class, IVersionedContent
+        IContentReadContext? readContext = null,
+        ContentStoreHooks? hooks = null,
+        IContentTypeRegistry? contentTypes = null) where T : class, IVersionedContent
         => new(
             ctx,
             readContext ?? new TestReadContext(mode),
@@ -29,5 +33,7 @@ internal static class TestStore
             variantScope: variantScope,
             recorder: recorder,
             lifecycle: lifecycle,
-            invariants: invariants);
+            invariants: invariants,
+            hooks: hooks,
+            contentTypes: contentTypes);
 }

@@ -253,7 +253,7 @@ builder.Services.AddWebWayCms(builder.Configuration, cms =>
 
 `IJsonContentSeeder` is registered in `MapAdminTypes` (admin mode only), and
 `UseWebWayCmsAdmin` runs `EnsureJsonContentSeeded` **after** `EnsureCodeBasedRoutesSeeded` and
-**before** `ConfigureAdminPipeline()` — the only point where registrations seeded content may
+**before** the pipeline is configured — the only point where registrations seeded content may
 reference (page types, widgets) already exist. A rendering-only host never registers or runs it.
 
 ## 9. `ContentSeedRecords` Ledger

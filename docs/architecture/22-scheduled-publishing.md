@@ -2,7 +2,8 @@
 
 **Namespaces:**
 - `WebWayCMS.Data.Services.Scheduling` — `ContentScheduleQueries` (the rule), `IContentScheduleStore` /
-  `ContentScheduleStore`, `ScheduledAction`, `ScheduledActionKind`, `ContentSchedule`
+  `ContentScheduleStore`, `ScheduledAction`, `ScheduledActionKind`, `ContentSchedule`,
+  `ScheduledPublishRule`
 - `WebWayCMS.Data.Services.Lifecycle` — `UserActorScope`
 - `WebWayCMS.Scheduling` (Core) — `IScheduledPublishingRunner` / `ScheduledPublishingRunner`, `IContentScheduleLookup` /
   `ContentScheduleLookup`
@@ -35,8 +36,9 @@ MCP and seed files use UTC (ISO 8601).
 **Publishing an item that is waiting on its publication date schedules it** instead of putting it live: the
 **Publish** button, **Save and Publish** and MCP `publish_content` answer success with
 `ContentScheduleQueries.ScheduledPublishMessage` ("Scheduled: goes live at …") and publish nothing
-(`ContentWriteHandler.PublishAsync`, before the type's `PublishCoreAsync`; `ContentStore.PublishAsync` refuses the same
-version as a backstop for direct callers). To publish at once, clear the date. The test is
+(`ScheduledPublishRule`, an [`IContentPublishRule`](20-content-lifecycle.md#store-hooks) that answers a *deferred*
+refusal: `ContentWriteHandler.PublishAsync` reports it as a success before the type's `PublishCoreAsync`, and
+`ContentStore.PublishAsync` refuses the same version as a backstop for direct callers). To publish at once, clear the date. The test is
 `ContentScheduleQueries.IsPendingStart`, the in-memory form of the start rule below.
 
 ## 2. What Counts as a Schedule
@@ -60,7 +62,7 @@ Consequences:
 - **The current draft at due time goes live**, edits made after scheduling included (for a page, with every pending
   zone item, like a click on Publish).
 - An end on a draft applies once that draft is published: only the live version's end is read.
-- **A publish whose end has already passed is refused** (`ContentStore.ExpiredEndDateMessage`), on every path
+- **A publish whose end has already passed is refused** (`ScheduledPublishRule.ExpiredEndDateMessage`), on every path
   (admin, MCP, page cascade, scheduler). Clear the end date or set a later one.
 
 The pending schedules (the same conditions with `> now`) feed the admin list badges: **Scheduled · {date}** for an
@@ -80,7 +82,7 @@ Setting a schedule lets the CMS publish later, so it is checked twice:
 2. **At fire time.** The scheduler acts as **the user who set the date**: the `CreatedBy` of the oldest version in the
    unbroken run of versions, back from the scheduled one, that carry the same date
    (`IContentScheduleStore.FindSchedulerUserIdAsync`). A later edit that keeps the date does not change who it fires
-   as. The user's principal is built with `IUserClaimsPrincipalFactory`, so their **current** roles apply, and it runs
+   as. The user's principal comes from `IUserPrincipalSource`, so their **current** roles apply, and it runs
    inside `UserActorScope.Begin(principal)`. `HttpContentActorContext` and `HttpContentUserContext` read that scope
    before the request, so the gate sees that user, and `PublishedBy` and the change set record them. A missing,
    locked-out (soft-deleted included) or email-unconfirmed user means the schedule is skipped. A date written by the

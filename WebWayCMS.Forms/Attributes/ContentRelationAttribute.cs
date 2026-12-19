@@ -25,6 +25,13 @@ public sealed class ContentRelationAttribute : Attribute
     /// <summary>The save is rejected (on this field) until a target is chosen.</summary>
     public bool Required { get; set; }
 
+    /// <summary>
+    /// Reference only, and never with <see cref="Required"/>: the target's type may belong to a module this host does not
+    /// install. Then the field is not shown and stored values are kept, so installing the module brings them back.
+    /// Without it, a target that is not a registered content type stops the startup.
+    /// </summary>
+    public bool TargetOptional { get; set; }
+
     /// <summary>Containment only: the children are kept in an explicit order.</summary>
     public bool Ordered { get; set; }
 

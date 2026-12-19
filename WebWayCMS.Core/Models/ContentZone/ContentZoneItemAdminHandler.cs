@@ -6,7 +6,6 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Variants;
-using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Security;

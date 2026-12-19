@@ -5,6 +5,7 @@ using NUnit.Framework;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Core.Tests.Lifecycle;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Scheduling;
 using WebWayCMS.Models.ContentBlock;
@@ -28,7 +29,8 @@ public class AdminCrudModelScheduledPublishTests
         _store = Substitute.For<IContentStore<ContentBlockDTO>>();
         _store.PublishAsync(_node, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true, NodeId: _node));
         _model = new MinimalCrudModel(_store, new ContentWriteServices(
-            Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), new CapturingContentLifecycle()));
+            Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), new CapturingContentLifecycle(),
+            hooks: new ContentStoreHooks([new ScheduledPublishRule()], [])));
     }
 
     private void CurrentDraft(DateTime? start)

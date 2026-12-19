@@ -72,7 +72,7 @@ public class PageConfiguration
     /// <remarks>Nullable deliberately: the editor writes null for an empty picker (as on every nullable picker field).</remarks>
     [FormProperty(Label = "Social Image", Group = SocialGroup, Order = 1012,
         HelpText = "The image shown when the page is shared.")]
-    [ContentRelation("images")]
+    [ContentRelation("images", TargetOptional = true)]
     public Guid? SocialImageNodeId { get; set; }
 
     [FormProperty("Custom CSS", EditorType.TextArea,

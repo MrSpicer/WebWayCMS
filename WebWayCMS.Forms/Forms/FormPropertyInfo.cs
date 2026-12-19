@@ -149,6 +149,13 @@ public class FormPropertyInfo
     public ContentRelationKind? RelationKind { get; set; }
 
     /// <summary>
+    /// The target type of a relation that may point at a type this host does not install
+    /// (<see cref="ContentRelationAttribute.TargetOptional"/>), else null. The form leaves the field out when it is missing.
+    /// </summary>
+    [JsonIgnore]
+    public string? OptionalRelationTarget { get; set; }
+
+    /// <summary>
     /// Gets or sets the default value for this property (as a string for JSON serialization).
     /// </summary>
     public object? DefaultValue { get; set; }

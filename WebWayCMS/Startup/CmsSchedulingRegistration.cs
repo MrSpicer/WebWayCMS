@@ -2,6 +2,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Scheduling;
 using WebWayCMS.Scheduling;
 
@@ -23,6 +25,8 @@ internal static class CmsSchedulingRegistration
         services.AddSingleton<IValidateOptions<ScheduledPublishingOptions>, ScheduledPublishingOptionsValidator>();
         services.AddOptions<ScheduledPublishingOptions>().ValidateOnStart();
 
+        // A version waiting on its start date is not published early, and one whose end passed is not published.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentPublishRule, ScheduledPublishRule>());
         services.AddScoped<IContentScheduleStore, ContentScheduleStore>();
         services.AddScoped<IContentScheduleLookup, ContentScheduleLookup>();
         services.AddSingleton<IScheduledPublishingRunner, ScheduledPublishingRunner>();

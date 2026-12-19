@@ -42,6 +42,9 @@ the rest of the registration; their effects are recorded in plain catalogs that 
 | `AddContentSeedAssembly(Assembly)` | registers an assembly whose embedded `*.contentseed.json` resources are applied at startup (admin mode only) |
 | `AddModule<TModule>()` / `AddModule(IWebWayCmsModule)` | configures a [module](#modules) once per module type |
 | `AddLifecycleGuard<TGuard>()` / `AddLifecycleHandler<THandler>()` | registers a content lifecycle guard (may refuse a content action) or handler (told after commit), scoped, once per type; see [Area 20](20-content-lifecycle.md) |
+| `AddBootStep(CmsBootPosition, string name, Func<IServiceProvider, CancellationToken, Task>)` | runs work at [startup](#startup-and-pipeline-steps) |
+| `AddPipelineStep(CmsPipelinePosition, Action<WebApplication>)` | adds middleware or endpoints to the [request pipeline](#startup-and-pipeline-steps) |
+| `HostKind` | which kind of host is being built (`CmsHostKinds.Admin` or `Rendering`) |
 | `Services` | escape hatch |
 
 `AddApplicationAssembly` and the three `AddModelConfiguration*` forms all register an
@@ -63,13 +66,41 @@ package. `AddWebWayCmsRendering` (and so every `AddWebWayCms*` overload with a c
   SDK generates one per referenced MVC/Razor assembly, transitive references included) and every already loaded
   assembly. A part that fails to load is logged and skipped; an assembly whose attributes cannot be read declares
   nothing.
-- **Order:** by assembly name, then module type name. Each module type is configured once, whether discovered or
+- **Order:** dependencies first (`DependsOn`), otherwise by assembly name, then module type name. Each module type is configured once, whether discovered or
   added explicitly with `AddModule` (a host whose entry assembly is not the app, e.g. a test host, adds it that way).
+- **`HostKinds`** (default `All`) limits a module to admin or rendering-only hosts; on another kind it is skipped.
+- **`DependsOn`** (default none) names the module types this one builds on. A dependency that is not installed, or a
+  cycle, stops the startup with a message naming the modules.
 - A module typically calls `AddApplicationAssembly` for its own assembly, so its widgets, page types, form components
   and routes are seeded and its views are MVC parts.
 
 The built-in widgets ship this way: `WebWayCMS.Widgets` (`WidgetsModule`; see
 [Built-in Widgets Package](../widget-system.md#built-in-widgets-package)).
+
+### Startup and pipeline steps
+
+A step names a position, which says what has and has not run yet. Steps at one position run in registration order.
+
+| `CmsBootPosition` | Runs |
+|---|---|
+| `BeforeRegistrations` | after the migrations and the default site, before the code-declared registrations are synced |
+| `BeforeContent` | after the registrations, before the content seed |
+| `AfterContent` | after the content seed, before the first request |
+
+A boot step gets a service scope of its own. One that throws stops the startup when `throwOnError` is set (the
+default), and is logged otherwise. Make it idempotent: it runs at every start.
+
+| `CmsPipelinePosition` | Added |
+|---|---|
+| `Authentication` | after static files, before the output cache and routing |
+| `BeforeRouting` | the user is known; the output cache and routing have not run |
+| `AfterRouting` | the endpoint is known; rate limiting and authorization have not run |
+| `Endpoints` | after the CMS's own endpoints are mapped (a literal route wins over the catch-all whatever the order) |
+
+A module can also add to what the store does with a version ([store hooks](20-content-lifecycle.md#store-hooks)), hear
+about page changes (`IPageSetChangeHandler`, [Area 1](01-data-tier.md)), add markup to the shared admin screens
+([admin slots](09-cms-presentation.md#admin-slots)), and point a relation at a type that may be missing
+([`TargetOptional`](17-content-relations.md#2-declaring-a-relation)).
 
 ## 4. Target Host Experience
 

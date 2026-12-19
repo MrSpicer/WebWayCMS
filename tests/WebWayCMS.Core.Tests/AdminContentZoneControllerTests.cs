@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Models.ContentZone;
@@ -22,7 +23,7 @@ public class AdminContentZoneControllerTests
         var model = Substitute.For<IContentZoneReader>();
         var registry = RegistrySubstitutes.Widgets();
         var pageStore = Substitute.For<IContentStore<PageDTO>>();
-        var pageHistory = Substitute.For<IPageHistoryService>();
+        var pageHistory = Substitute.For<IPageSetService>();
         var layoutStore = Substitute.For<IContentStore<PageLayoutDTO>>();
         var sites = Substitute.For<ISiteService>();
         var siteContext = Substitute.For<ISiteContext>();
@@ -44,7 +45,7 @@ public class AdminContentZoneControllerTests
     {
         var model = Substitute.For<IContentZoneReader>();
         var controller = new AdminContentZoneController(model, RegistrySubstitutes.Widgets(),
-            Substitute.For<IContentStore<PageDTO>>(), Substitute.For<IPageHistoryService>(),
+            Substitute.For<IContentStore<PageDTO>>(), Substitute.For<IPageSetService>(),
             Substitute.For<IContentStore<PageLayoutDTO>>(), Substitute.For<ISiteService>(), Substitute.For<ISiteContext>());
         new MvcHarness().Configure(controller, new[] { "Admin" });
 
@@ -63,7 +64,7 @@ public class AdminContentZoneControllerTests
     {
         var model = Substitute.For<IContentZoneReader>();
         var controller = new AdminContentZoneController(model, RegistrySubstitutes.Widgets(),
-            Substitute.For<IContentStore<PageDTO>>(), Substitute.For<IPageHistoryService>(),
+            Substitute.For<IContentStore<PageDTO>>(), Substitute.For<IPageSetService>(),
             Substitute.For<IContentStore<PageLayoutDTO>>(), Substitute.For<ISiteService>(), Substitute.For<ISiteContext>());
         new MvcHarness().Configure(controller, new[] { "Admin" });
         model.GetViewModelByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new ContentZoneViewModel());

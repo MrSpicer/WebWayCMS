@@ -79,7 +79,7 @@ Every entry point is gated:
 - `PageModel.PublishPageAsync` / `UnpublishPageAsync` / `PublishZoneItemsAsync`, and
   `PageLayoutModel.PublishLayoutAsync` / `PublishZoneItemsAsync`;
 - every write of `ContentZoneService`;
-- `PageHistoryService.RevertAsync` / `DiscardUnpublishedChangesAsync`;
+- `PageHistoryService.RevertAsync` / `PageSetService.DiscardUnpublishedChangesAsync`;
 - the registration syncs' inserts.
 
 The `ContentWriteHandler` entry points are non-virtual. A model customizes the protected `…CoreAsync` hook behind
@@ -87,6 +87,19 @@ each one (`PublishCoreAsync`, `UnpublishCoreAsync`, `RestoreVersionCoreAsync`, `
 `TryDeleteVersionCoreAsync`, `ReorderRelatedCoreAsync`, `MoveRelatedCoreAsync`, `SaveUpsertCoreAsync`), so
 an override can never skip the gate. A model with write entry points of its own wraps them in
 `Lifecycle.RunAsync` or `RunGatedAsync`.
+
+### Store hooks
+
+Guards decide who may write. Two narrower contracts (`WebWayCMS.Data.Services.Hooks`) let a feature take part in what
+the store does to a version, without the store knowing the feature:
+
+- **`IContentPublishRule.CheckAsync(draft)`** may refuse a publish because of the version itself. A *deferred* refusal
+  means it goes live later by itself; the content type's publish reports that as a success with the message.
+- **`IContentVersionDeletionHook`**: `RefuseAsync` may refuse a user's delete of one version; `DeletingAsync` stages the
+  removal of whatever refers to the versions, committed with the store's own save.
+
+Register an implementation with DI (scoped). They are asked in registration order and the first refusal wins
+(`ContentStoreHooks`). The CMS's own are `ScheduledPublishRule` and `PageHistoryVersionHook`.
 
 ## 4. Guards
 

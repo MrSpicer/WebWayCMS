@@ -220,6 +220,27 @@ Located in `WebWayCMS.Admin`:
 | `Views/AdminShared/VersionHistory.cshtml` | Full version list view with restore and delete-version actions |
 | `Views/Shared/Components/ContentZone/edit.cshtml` | The inline zone editor, with its own `edit.js` (styles: Presentation `Styles/content-zone-edit.scss`) |
 
+### Admin slots
+
+A module adds markup to the shared admin screens without those screens naming it (`WebWayCMS.Admin.Slots`):
+
+```csharp
+services.AddAdminSlot<MyNoticeViewComponent>(AdminSlot.ScreenNotice);
+services.AddScoped<IAdminScreenObserver, MyScreenObserver>();
+```
+
+| `AdminSlot` | Where | `context` |
+|---|---|---|
+| `Head` | end of every admin page's `<head>` | none |
+| `ScreenNotice` | top of every admin page's content, above the flash messages | none |
+| `Scripts` | after the admin's own scripts | none |
+| `PageEditorActions` | the buttons of the page and page layout zone editor | `PageZonesEditViewModel` |
+
+`_AdminSlot` invokes each registered view component, in registration order, with `slot` and `context`; a component with
+nothing to show returns empty content. The layout's slots do not render in a modal frame. An `IAdminScreenObserver` is
+told when an editing screen opens, before the screen loads its data, and leaves what it found in ViewData for its slot
+component. Editing awareness uses the first three slots, and page history's **History** link the last.
+
 The public components directory (`WebWayCMS.Presentation/Views/Shared/Components/`) contains the default views for the core ViewComponents (e.g. `ContentZone/Default.cshtml`, `RouteNavigation/view.default.cshtml`). Their edit-mode views (`edit.*.cshtml`, rendered only by the admin zone editor) and the generic edit card (`Views/Shared/_WidgetEditCard.cshtml`) ship in `WebWayCMS.Admin`. The `WebWayCMS.Widgets` package carries both kinds for its widgets in its own `Views/Shared/Components/{Name}/` (e.g. `ContentBlock/view.default.cshtml`, `ContentBlock/edit.default.cshtml`). Widget view files are named `{mode}.{variant}.cshtml`; see [widget-system.md → Render Modes](../widget-system.md).
 
 ---

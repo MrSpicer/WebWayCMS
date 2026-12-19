@@ -7,6 +7,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Admin.Partials;
+using WebWayCMS.Admin.Slots;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
@@ -50,7 +51,7 @@ public class AdminContentControllerEditingTests
             .Returns(c => new EditingScreen("ct", c.ArgAt<Guid>(1), null, EditorScreen.Form, 20));
 
         _controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(_registry)),
-            editing: _editing);
+            observers: [new EditingScreenObserver(_editing)]);
         _harness.Configure(_controller, ["Admin"]);
     }
 

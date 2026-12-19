@@ -1,5 +1,6 @@
 using System.Reflection;
 
+using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,9 @@ public interface IWebWayCmsBuilder
 {
     /// <summary>The service collection being configured. Escape hatch for advanced registration.</summary>
     IServiceCollection Services { get; }
+
+    /// <summary>The kind of host being built, for a module that registers more on one kind than on the other.</summary>
+    CmsHostKinds HostKind { get; }
 
     /// <summary>
     /// Registers the assembly's entity configurations into the EF model (when it has any), enrolls it in the
@@ -94,8 +98,19 @@ public interface IWebWayCmsBuilder
     IWebWayCmsBuilder AddLifecycleHandler<THandler>() where THandler : class, IContentLifecycleHandler;
 
     /// <summary>
+    /// Adds work to run at startup, at a named position in the boot sequence. It gets its own DI scope. A failure is
+    /// logged under <paramref name="name"/> and stops the startup unless the host turned <c>throwOnError</c> off.
+    /// Several hosts may boot at once and every boot runs it again, so it must be idempotent.
+    /// </summary>
+    IWebWayCmsBuilder AddBootStep(CmsBootPosition position, string name, Func<IServiceProvider, CancellationToken, Task> run);
+
+    /// <summary>Adds middleware or endpoints at a named position of the request pipeline.</summary>
+    IWebWayCmsBuilder AddPipelineStep(CmsPipelinePosition position, Action<WebApplication> configure);
+
+    /// <summary>
     /// Configures a self-registering module (<see cref="IWebWayCmsModule"/>) once: a module type already added,
-    /// explicitly or by startup discovery of <see cref="WebWayCmsModuleAttribute"/>, is skipped.
+    /// explicitly or by startup discovery of <see cref="WebWayCmsModuleAttribute"/>, is skipped, and so is one that
+    /// does not apply to this <see cref="HostKind"/>. The modules it depends on must have been added before it.
     /// </summary>
     IWebWayCmsBuilder AddModule<TModule>() where TModule : IWebWayCmsModule, new();
 

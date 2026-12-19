@@ -6,7 +6,8 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
-using WebWayCMS.Data.Services.Scheduling;
+using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
@@ -26,9 +27,6 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     /// <summary>The change note of a variant's first version when no ambient note names the change.</summary>
     public const string VariantCreatedNote = "Variant created";
 
-    /// <summary>A publish refused because the version's scheduled end (<see cref="ContentVersion.PublishEndUtc"/>) has passed.</summary>
-    public const string ExpiredEndDateMessage = "The publication end date has passed: clear it or set a later date, then publish.";
-
     private readonly CmsDbContext _context;
     private readonly DbSet<T> _set;
     private readonly DbSet<ContentVersion> _versions;
@@ -43,6 +41,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private readonly IContentVariantScope _variantScope;
     private readonly IContentLifecycle _lifecycle;
     private readonly InvariantFieldMap _invariants;
+    private readonly ContentStoreHooks _hooks;
+    private readonly IContentTypeRegistry? _contentTypes;
 
     /// <param name="visibility">
     /// The request's shared containment filter; when omitted the store uses its own (same rule, its own memo).
@@ -53,6 +53,10 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     /// </param>
     /// <param name="recorder">
     /// Told about every successful write (the content lifecycle gate); null records nothing.
+    /// </param>
+    /// <param name="contentTypes">
+    /// The installed content types, so a save keeps a relation to a type that is not installed
+    /// (<see cref="KeepUninstalledTargetsAsync"/>); null clears it like any other.
     /// </param>
     public ContentStore(
         CmsDbContext context,
@@ -65,7 +69,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         IContentChangeRecorder? recorder = null,
         IContentVariantScope? variantScope = null,
         IContentLifecycle? lifecycle = null,
-        InvariantFieldMap? invariants = null)
+        InvariantFieldMap? invariants = null,
+        ContentStoreHooks? hooks = null,
+        IContentTypeRegistry? contentTypes = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _readContext = readContext ?? throw new ArgumentNullException(nameof(readContext));
@@ -78,6 +84,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         _variantScope = variantScope ?? new ContentVariantScope();
         _lifecycle = lifecycle ?? PassThroughContentLifecycle.Instance;
         _invariants = invariants ?? InvariantFieldMap.Empty;
+        _hooks = hooks ?? ContentStoreHooks.None;
+        _contentTypes = contentTypes;
 
         _set = _context.Set<T>();
         _versions = _context.Set<ContentVersion>();
@@ -622,15 +630,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (currentDraft.State == ContentVersionState.Published)
             return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
 
-        // A version waiting on its scheduled start goes live at that time, not now (a direct caller, e.g. a page's
-        // publish, gets this; an admin handler's publish answers "scheduled" before reaching here).
-        if (ContentScheduleQueries.IsPendingStart(currentDraft, now))
-            return new ContentWriteResult(false, ContentScheduleQueries.ScheduledPublishMessage(currentDraft.PublishStartUtc!.Value));
-
-        // A version whose end already passed would go live with nothing left to take it down (an end counts only
-        // when it is later than the publish, see ContentScheduleQueries).
-        if (currentDraft.PublishEndUtc <= now)
-            return new ContentWriteResult(false, ExpiredEndDateMessage);
+        // A direct caller (e.g. a page's publish) gets the refusal; a write handler answers a deferred one itself.
+        if (await _hooks.CheckPublishAsync(currentDraft, ct) is { } refusal)
+            return new ContentWriteResult(false, refusal.Message);
 
         var otherPublished = await _versions
             .InVariant(Variant)
@@ -967,13 +969,13 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (versions.Any(v => v.State == ContentVersionState.Published))
             return new ContentWriteResult(false, LiveVariantDeleteMessage);
 
-        // The history sweep and the version delete commit together: a failed delete must leave the page-set
-        // entries (and everything else) intact. Joins an ambient transaction instead of nesting one.
+        // What the deletion hooks stage and the version delete commit together: a failed delete must leave
+        // everything intact. Joins an ambient transaction instead of nesting one.
         var ambient = _context.Database.CurrentTransaction != null;
         await using var transaction = ambient ? null : await _context.Database.BeginTransactionAsync(ct);
         try
         {
-            await RemoveSnapshotsReferencingAsync(versions.Select(v => v.Id).ToList(), ct);
+            await _hooks.VersionsDeletingAsync(versions.Select(v => v.Id).ToList(), ct);
 
             var rows = await _set.InVariant(variant).Where(e => e.Version.NodeId == nodeId).ToListAsync(ct);
             _set.RemoveRange(rows);
@@ -1014,9 +1016,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         var typeRows = await _set.Where(e => e.Version.NodeId == nodeId).ToListAsync(ct);
         var versionRows = await _versions.Where(v => v.NodeId == nodeId).ToListAsync(ct);
 
-        // A node that is gone takes every page-set history entry that captured it with it: an entry
-        // missing one of its versions could no longer be previewed or reverted faithfully.
-        await RemoveSnapshotsReferencingAsync(versionRows.Select(v => v.Id).ToList(), ct);
+        // What refers to these versions goes with them (e.g. the page history entries that captured them).
+        await _hooks.VersionsDeletingAsync(versionRows.Select(v => v.Id).ToList(), ct);
 
         _set.RemoveRange(typeRows);
         _versions.RemoveRange(versionRows);
@@ -1028,7 +1029,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         }
         catch (DbUpdateException)
         {
-            // A recorder may have inserted a snapshot referencing one of these versions between the
+            // A change handler may have inserted a row referencing one of these versions between the
             // removal sweep and this save; refuse instead of letting the FK violation escape.
             _context.ChangeTracker.Clear();
             return false;
@@ -1066,10 +1067,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (entity.Version.VersionNumber >= maxVersion)
             return false;
 
-        // A user-initiated delete of a captured version is refused upstream (the handlers check
-        // GetSnapshotsReferencingVersionAsync first); reaching here means an internal cleanup such as a
-        // zone delete, which takes the referencing entries with it.
-        await RemoveSnapshotsReferencingAsync([versionId], ct);
+        // A user's delete of a version something still refers to is refused upstream (the write handlers ask
+        // the hooks first); reaching here means an internal cleanup such as a zone delete.
+        await _hooks.VersionsDeletingAsync([versionId], ct);
 
         _set.Remove(entity);
         _versions.Remove(entity.Version);
@@ -1079,7 +1079,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         }
         catch (DbUpdateException)
         {
-            // A recorder may have inserted a snapshot referencing this version between the removal sweep
+            // A change handler may have inserted a row referencing this version between the removal sweep
             // and this save; refuse instead of letting the FK violation escape.
             _context.ChangeTracker.Clear();
             return false;
@@ -1183,6 +1183,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             ? await NextVariantVersionNumberAsync(nodeId, Variant, ct)
             : await MaxVersionNumberAsync(nodeId, Variant, ct) + 1;
 
+        await KeepUninstalledTargetsAsync(entity.Version, currentDraft.Version.Relations, ct);
+
         // The current draft's relations carry forward; only the names the caller wrote change.
         var newVersion = BuildVersion(entity.Version, currentDraft.Version.Relations, nodeId, number,
             ContentVersionState.Draft, isCurrentDraft: true, now,
@@ -1246,6 +1248,33 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         }
 
         return (new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId), startsVariant);
+    }
+
+    /// <summary>
+    /// Drops the pending writes that would clear a relation whose target is of a content type this host does not
+    /// install. The form shows no field for it, so the empty value is not somebody's choice; the rows carry forward.
+    /// </summary>
+    private async Task KeepUninstalledTargetsAsync(
+        ContentVersion version, IReadOnlyCollection<ContentRelation> stored, CancellationToken ct)
+    {
+        if (_contentTypes == null)
+            return;
+
+        var cleared = stored.Where(r => version.RelationWrites.TryGetValue(r.Name, out var values) && values.Count == 0).ToList();
+        if (cleared.Count == 0)
+            return;
+
+        var targetIds = cleared.Select(r => r.TargetNodeId).Distinct().ToList();
+        var types = await _nodes.IgnoreQueryFilters([CmsQueryFilters.Site]).AsNoTracking()
+            .Where(n => targetIds.Contains(n.Id))
+            .Select(n => new { n.Id, n.ContentTypeKey })
+            .ToDictionaryAsync(n => n.Id, n => n.ContentTypeKey, ct);
+        var kept = cleared
+            .Where(r => types.TryGetValue(r.TargetNodeId, out var type) && _contentTypes.Get(type) == null)
+            .Select(r => r.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        if (kept.Count > 0)
+            version.RelationWrites = version.RelationWrites.Where(w => !kept.Contains(w.Key)).ToDictionary(w => w.Key, w => w.Value);
     }
 
     /// <summary>
@@ -1349,26 +1378,6 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         => _changeSetScope.Current == Guid.Empty
             ? _changeSetScope.Begin(kind, rootNodeId, null)
             : null;
-
-    /// <summary>
-    /// Stages the removal of every page-set history entry that references one of
-    /// <paramref name="versionIds"/> (as its page version or as an item), so the caller's
-    /// SaveChanges deletes the entries before the versions their FKs point at.
-    /// </summary>
-    private async Task RemoveSnapshotsReferencingAsync(List<Guid> versionIds, CancellationToken ct)
-    {
-        var viaItems = await _context.Set<PageSetSnapshotItem>()
-            .Where(i => versionIds.Contains(i.ItemVersionId))
-            .Select(i => i.SnapshotId)
-            .ToListAsync(ct);
-
-        var snapshots = await _context.Set<PageSetSnapshot>()
-            .Include(s => s.Items)
-            .Where(s => versionIds.Contains(s.PageVersionId) || viaItems.Contains(s.Id))
-            .ToListAsync(ct);
-
-        _context.Set<PageSetSnapshot>().RemoveRange(snapshots);
-    }
 
     /// <summary>
     /// Carries a save's node-level edits onto the node. Only <see cref="ContentNode.IsHidden"/> is editable:

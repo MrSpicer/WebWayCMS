@@ -78,6 +78,7 @@ public Guid ArticleListId { get; init; }
 | `Ordered` | containment | The children are kept in an explicit order (the row's `Ordinal`) |
 | `ShowInParentAdmin` | containment | Default `true`: the parent's edit screen lists these children. Off for structure with its own editor, such as zone items |
 | `OnTargetDelete` | reference | `Restrict` (default) or `Detach` (§5) |
+| `TargetOptional` | reference | The target's content type may be missing from the host (it belongs to a module that is not installed). See below |
 
 The attribute's kind is `ContentRelationKind` (Forms) and the stored row's is `RelationKind` (Data), with the
 same values; `RelationKindMap` (Core) converts.
@@ -103,9 +104,14 @@ help text.
 **Startup validation** (`ContentRelationRegistry`, built from the scanned assemblies) fails fast when:
 
 - a containment property is not a single `Guid`/`Guid?` (a child has exactly one parent);
-- the target content type key is not registered;
+- the target content type key is not registered, unless `TargetOptional` is set;
 - two relations on one type share a `Name`;
-- `Ordered` is set on a reference, or `OnTargetDelete` on a containment.
+- `Ordered` is set on a reference, or `OnTargetDelete` on a containment;
+- `TargetOptional` is set on a containment, or together with `Required`.
+
+**Optional targets.** A page's social image (`PageConfiguration.SocialImageNodeId`) points at `images`, which a host may
+not install. While the target type is missing, the form shows no field for the relation (`IRelationTargets`), and a save
+keeps the stored target instead of clearing it (`ContentStore`), so installing the module again brings it back.
 
 ### Host example: `Faq → FaqTopic`
 

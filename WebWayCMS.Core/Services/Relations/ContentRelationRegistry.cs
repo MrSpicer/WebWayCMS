@@ -141,9 +141,13 @@ public sealed class ContentRelationRegistry
             throw Invalid(declaration, "turns off ShowInParentAdmin, which only a containment has");
         if (attr.IsOnTargetDeleteSet && isContainment)
             throw Invalid(declaration, "sets OnTargetDelete, which a containment may not set (its children are deleted with it)");
-        if (_handlers.GetHandler(attr.TargetContentType) == null && _handlers.GetHandler(attr.TargetContentType + "s") == null)
+        if (attr.TargetOptional && isContainment)
+            throw Invalid(declaration, "sets TargetOptional, which a containment may not set (its parent's type must be installed)");
+        if (attr.TargetOptional && attr.Required)
+            throw Invalid(declaration, "is Required, so it may not set TargetOptional");
+        if (!attr.TargetOptional && _handlers.GetHandler(attr.TargetContentType) == null && _handlers.GetHandler(attr.TargetContentType + "s") == null)
             throw Invalid(declaration, $"targets '{attr.TargetContentType}', which is not a registered content type");
-        if (_contentTypes != null && _contentTypes.Get(attr.TargetContentType) == null && _contentTypes.Get(attr.TargetContentType + "s") == null)
+        if (!attr.TargetOptional && _contentTypes != null && _contentTypes.Get(attr.TargetContentType) == null && _contentTypes.Get(attr.TargetContentType + "s") == null)
             throw Invalid(declaration, $"targets '{attr.TargetContentType}', which is not registered with a content store");
         if (siblings.Count(d => d.Name == declaration.Name) > 1)
             throw Invalid(declaration, "shares its name with another relation on the same type");

@@ -3,6 +3,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
@@ -42,9 +43,9 @@ public class PageLifecycleGateTests
     private ContentWriteServices Services()
         => new(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), _lifecycle);
 
-    private PageModel Page() => new PageModel(_pages, TestSupport.CreateMapper(), Substitute.For<IPageControllerRegistry>(), Substitute.For<IRouteRegistrationService>(), Substitute.For<ICMSRouteService>(), _zones, Substitute.For<IPageHistoryService>(), Substitute.For<IContentStore<RouteDTO>>(), Substitute.For<ICmsTransaction>(), Substitute.For<ICMSRouteRegistry>(), Services());
+    private PageModel Page() => new PageModel(_pages, TestSupport.CreateMapper(), Substitute.For<IPageControllerRegistry>(), Substitute.For<IRouteRegistrationService>(), Substitute.For<ICMSRouteService>(), _zones, Substitute.For<IPageSetRecorder>(), Substitute.For<IContentStore<RouteDTO>>(), Substitute.For<ICmsTransaction>(), Substitute.For<ICMSRouteRegistry>(), Services());
 
-    private PageLayoutModel Layout() => new PageLayoutModel(_layouts, TestSupport.CreateMapper(), _zones, Substitute.For<IPageHistoryService>(), Substitute.For<ISiteService>(), Services());
+    private PageLayoutModel Layout() => new PageLayoutModel(_layouts, TestSupport.CreateMapper(), _zones, Substitute.For<IPageSetRecorder>(), Substitute.For<ISiteService>(), Services());
 
     [Test]
     public async Task PageEntryPoints_AreGatedAsThePagesPublishOrUnpublish()

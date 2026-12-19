@@ -376,7 +376,7 @@ file middleware answers before routing). There is no sitemap yet.
 raw. A draft or page-history preview (`/_preview/...`) gets `noindex, nofollow` and no canonical/`og:url`. Off a CMS
 page (a code route, a non-CMS view) the tag helper emits only the title from `ViewData["Title"]`.
 
-`SocialImageNodeId` is a `[ContentRelation("images")]` config relation (stored as a `config.SocialImageNodeId` row on the
+`SocialImageNodeId` is a `[ContentRelation("images", TargetOptional = true)]` config relation (stored as a `config.SocialImageNodeId` row on the
 page's version, Restrict on delete: an image used as a page's social image can't be deleted). Every page configuration
 type that inherits it shares that one relation: `ContentRelationRegistry` declares an inherited relation once, on its
 declaring type, so several page types can derive from `PageConfiguration` without a name collision.

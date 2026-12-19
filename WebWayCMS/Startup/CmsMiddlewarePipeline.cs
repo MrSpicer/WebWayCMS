@@ -6,29 +6,26 @@ using Serilog;
 using Serilog.Extensions.Hosting;
 
 using WebWayCMS.Caching;
-using WebWayCMS.Mcp;
 using WebWayCMS.Routing;
 
 namespace WebWayCMS.Startup;
 
 internal static class CmsMiddlewarePipeline
 {
-    internal static WebApplication ConfigureRenderingPipeline(this WebApplication app)
+    internal static WebApplication ConfigureCmsPipeline(this WebApplication app)
     {
-        ConfigureSharedMiddleware(app);
+        ConfigureMiddleware(app);
         app.MapCmsEndpoints();
         return app;
     }
 
-    internal static WebApplication ConfigureAdminPipeline(this WebApplication app)
+    private static void ApplySteps(WebApplication app, CmsPipelinePosition position)
     {
-        ConfigureSharedMiddleware(app);
-        app.MapWebWayCmsMcp();
-        app.MapCmsEndpoints();
-        return app;
+        foreach (var step in app.Services.GetServices<CmsPipelineStep>().Where(s => s.Position == position))
+            step.Configure(app);
     }
 
-    private static void ConfigureSharedMiddleware(WebApplication app)
+    private static void ConfigureMiddleware(WebApplication app)
     {
         app.UseForwardedHeaders();
         app.UseHsts();
@@ -75,13 +72,9 @@ internal static class CmsMiddlewarePipeline
         // DynamicRouteValueTransformer (CMSRouteTransformer) runs. The admin preview-aware read
         // context resolves drafts for requests marked as draft reads (the /_preview route resolution
         // marks them), and the transformer calls into it during endpoint matching — which happens
-        // inside UseRouting.
-        app.UseAuthentication();
-
-        // Admin mode only: the selected-culture cookie sets the request culture and write variant before routing, so
-        // the Dashboard and the admin editors load the selected culture (an unknown/disabled tag falls back to default).
-        if (app.Services.GetRequiredService<CmsDeploymentOptions>().IsAdminMode)
-            app.UseMiddleware<AdminCultureMiddleware>();
+        // inside UseRouting. A host with no accounts adds no step here: every request is anonymous.
+        ApplySteps(app, CmsPipelinePosition.Authentication);
+        ApplySteps(app, CmsPipelinePosition.BeforeRouting);
 
         // After authentication (the policy inspects User) and before routing (a hit skips the route
         // transformer, rate limiting, and authorization — safe because only anonymous 200s are ever
@@ -94,6 +87,8 @@ internal static class CmsMiddlewarePipeline
         // After routing, so the CMS route transformer has recorded the request culture it found in a URL prefix
         // (or a preview's ?culture=); the provider reads it to make the view language match the content language.
         app.UseRequestLocalization();
+
+        ApplySteps(app, CmsPipelinePosition.AfterRouting);
 
         app.UseRateLimiter();
 
@@ -127,7 +122,7 @@ internal static class CmsMiddlewarePipeline
         // transformer's published/visibility/preview checks.
         app.MapDynamicControllerRoute<CMSRouteTransformer>("{**slug}");
 
-        app.MapPasskeyEndpoints();
+        ApplySteps(app, CmsPipelinePosition.Endpoints);
     }
 
     /// <summary>The manifest <c>MapStaticAssets()</c> loads by default: <c>{ApplicationName}.staticwebassets.endpoints.json</c> beside the app.</summary>

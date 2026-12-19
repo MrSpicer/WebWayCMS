@@ -6,6 +6,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
@@ -25,7 +26,7 @@ public class PageRouteProjectionTests
     private ICMSRouteService _routeService = null!;
     private IRouteRegistrationService _routeRegistration = null!;
     private IContentZoneService _zones = null!;
-    private IPageHistoryService _history = null!;
+    private IPageSetRecorder _history = null!;
     private ICmsTransaction _transaction = null!;
     private ICMSRouteRegistry _routeRegistry = null!;
     private PageModel _model = null!;
@@ -38,7 +39,7 @@ public class PageRouteProjectionTests
         _routeService = Substitute.For<ICMSRouteService>();
         _routeRegistration = Substitute.For<IRouteRegistrationService>();
         _zones = Substitute.For<IContentZoneService>();
-        _history = Substitute.For<IPageHistoryService>();
+        _history = Substitute.For<IPageSetRecorder>();
         _transaction = TestSupport.PassThroughTransaction();
         _routeRegistry = RegistrySubstitutes.Routes();
 
@@ -853,7 +854,7 @@ public class PageRouteProjectionTests
         });
         await _routeService.Received(1).UpsertAsync(Arg.Is<CMSRouteDTO>(r => r.Pattern == "/free"), Arg.Any<CancellationToken>());
         await _zones.DidNotReceiveWithAnyArgs().PublishPageZonesAsync(default, default);
-        await _history.DidNotReceiveWithAnyArgs().CaptureAsync(default, default);
+        await _history.DidNotReceiveWithAnyArgs().RecordPublishedAsync(default, default);
     }
 
     /// <summary>A parent renamed from /old to /docs, with <paramref name="children"/> under it.</summary>

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Controllers;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
@@ -14,7 +15,6 @@ using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.ContentZone;
-using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Pages;
 using WebWayCMS.Services;
@@ -37,7 +37,7 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
 
     private readonly IContentZoneService _contentZoneService;
 
-    private readonly IPageHistoryService _pageHistory;
+    private readonly IPageSetRecorder _pageSets;
 
     private readonly IContentStore<RouteDTO> _routeStore;
 
@@ -89,7 +89,7 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
         IRouteRegistrationService routeRegistration,
         ICMSRouteService routeService,
         IContentZoneService contentZoneService,
-        IPageHistoryService pageHistory,
+        IPageSetRecorder pageSets,
         IContentStore<RouteDTO> routeStore,
         ICmsTransaction transaction,
         ICMSRouteRegistry routeRegistry,
@@ -101,7 +101,7 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
         _variantScope = variantScope ?? new ContentVariantScope();
         _siteRegistry = siteRegistry;
         _store = store ?? throw new ArgumentNullException(nameof(store));
-        _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
+        _pageSets = pageSets ?? throw new ArgumentNullException(nameof(pageSets));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         _routeRegistration = routeRegistration ?? throw new ArgumentNullException(nameof(routeRegistration));
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
@@ -147,11 +147,11 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
             result = await _store.SaveDraftAsync(dto, model.ExpectedVersionNumber, ct);
         if (!result.Success) return (false, result.ErrorMessage ?? "Failed to update page.");
         model.NodeId = result.NodeId;
-        await _pageHistory.RecordDraftAsync(result.NodeId, note, ct);
+        await _pageSets.RecordDraftAsync(result.NodeId, note, ct);
         return (true, null);
     }
 
-    /// <summary>A restored page version is a change to the page set, so it is recorded in page history.</summary>
+    /// <summary>A restored page version is a change to the page set, so the page-set change handlers hear of it.</summary>
     protected override async Task<AdminSaveResult> RestoreVersionCoreAsync(Guid versionId, CancellationToken ct = default)
     {
         // Opened here (the store would open its own and close it before the history entry is written), so
@@ -163,7 +163,7 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
 
         // The new version's note says which version came back ("Restored from version n").
         var restored = await _store.GetVersionAsync(result.VersionId, ct);
-        await _pageHistory.RecordDraftAsync(result.NodeId, $"Page: {restored?.Version.ChangeNote ?? "Restored an earlier version"}", ct);
+        await _pageSets.RecordDraftAsync(result.NodeId, $"Page: {restored?.Version.ChangeNote ?? "Restored an earlier version"}", ct);
         return new AdminSaveResult(true);
     }
 
@@ -188,18 +188,6 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
     public async Task<bool> DeletePageVersionAsync(Guid id, CancellationToken ct = default)
         => (await TryDeleteVersionAsync(id, ct)).Success;
 
-    /// <summary>A page version a page-history entry captured cannot be deleted while that entry exists.</summary>
-    protected override async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionCoreAsync(Guid id, CancellationToken ct = default)
-    {
-        var entries = await _pageHistory.GetSnapshotsReferencingVersionAsync(id, ct);
-        if (entries.Count > 0)
-            return (false, PageHistoryMessages.VersionInHistory(entries[0]));
-
-        return await DeleteVersionCoreAsync(id, ct)
-            ? (true, null)
-            : (false, IContentWriteHandler.VersionNotDeletedMessage);
-    }
-
     public Task<(bool Success, string? ErrorMessage, int DescendantsUpdated)> PublishPageAsync(Guid nodeId, CancellationToken ct = default)
         => Lifecycle.RunAsync(
             new ContentOperation(ContentLifecycleAction.Publish, ContentType, nodeId),
@@ -220,7 +208,7 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
             var published = await _store.PublishAsync(nodeId, ct);
             if (!published.Success) return (false, published.ErrorMessage, 0);
             var variantZones = await PublishZoneDraftsAsync(nodeId, [], new Dictionary<string, HashSet<Guid>>(), ct);
-            await _pageHistory.CaptureAsync(nodeId, ct);
+            await _pageSets.RecordPublishedAsync(nodeId, ct);
             return variantZones.Success ? (true, null, 0) : (false, variantZones.ErrorMessage, 0);
         }
 
@@ -292,7 +280,7 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
             return (false, error, 0);
 
         var zones = await PublishZoneDraftsAsync(nodeId, previousRoutes, fallbackChanges, ct);
-        await _pageHistory.CaptureAsync(nodeId, ct);
+        await _pageSets.RecordPublishedAsync(nodeId, ct);
         return zones.Success
             ? (true, descendants > 0 ? $"{descendants} child URL(s) updated." : null, descendants)
             : (false, zones.ErrorMessage, descendants);
@@ -336,7 +324,7 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
         }
 
         var legacyZones = await PublishZoneDraftsAsync(nodeId, previousRoutes, new Dictionary<string, HashSet<Guid>>(), ct);
-        await _pageHistory.CaptureAsync(nodeId, ct);
+        await _pageSets.RecordPublishedAsync(nodeId, ct);
         return legacyZones.Success
             ? (true, null, 0)
             : (false, legacyZones.ErrorMessage, 0);
@@ -764,7 +752,7 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
         var errors = ProjectsRoutes
             ? await RegisterPublishedZoneRoutesAsync(pageNodeId, zones, ct)
             : zones.Errors.ToList();
-        await _pageHistory.CaptureAsync(pageNodeId, ct);
+        await _pageSets.RecordPublishedAsync(pageNodeId, ct);
         return zones with { Errors = errors };
     }
 

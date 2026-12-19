@@ -1,3 +1,4 @@
+@using WebWayCMS.Admin.Slots
 @using WebWayCMS.Controllers.Admin
 @using WebWayCMS.Data.Services.Sites
 @using WebWayCMS.Data.Services.Variants
@@ -7,10 +8,6 @@
     // A reference-picker modal renders the same form without the admin chrome (and is framed by the
     // source form's iframe, which relation-modal.js drives).
     var isModal = AdminModal.IsModal(ViewData);
-    // Concurrent editing awareness (heartbeats, "also editing", list markers); never inside a modal frame.
-    var editing = isModal ? null : Context.RequestServices.GetService(typeof(WebWayCMS.Models.Editing.IEditingAwarenessModel)) as WebWayCMS.Models.Editing.IEditingAwarenessModel;
-    var editingOn = editing is { Enabled: true };
-    var editingScreen = editingOn ? ViewData[WebWayCMS.Admin.Partials.EditingAwarenessViewModel.ViewDataKey] as WebWayCMS.Admin.Partials.EditingAwarenessViewModel : null;
     // The variant this screen edits: admin.js sends it on every AJAX call (the zone editor's widget API), so a
     // translated page's widgets are read and written in their own variant.
     var variant = Context.RequestServices.GetService(typeof(IContentVariantScope)) is IContentVariantScope variantScope
@@ -58,15 +55,14 @@
 		@* admin.js gives the editor this interface language (the translation script below registers it). *@
 		<meta name="ckeditor-language" content="@ckEditorLanguage.Code" />
 	}
-	@if (editingOn)
-	{
-		@* Turns on editing-awareness.js: the heartbeat interval in seconds. *@
-		<meta name="editing-awareness" content="@editing!.HeartbeatSeconds" />
-	}
 	<meta name="content-variant-culture" content="@variantCulture" />
 	@if (variant.Segment.Length > 0)
 	{
 		<meta name="content-variant-segment" content="@variant.Segment" />
+	}
+	@if (!isModal)
+	{
+		<partial name="_AdminSlot" model="new AdminSlotModel(AdminSlot.Head)" />
 	}
 </head>
 
@@ -81,14 +77,9 @@
 	}
 
 	<main id="main-content" class="admin-main" tabindex="-1">
-		@if (editingScreen is { } es)
+		@if (!isModal)
 		{
-			@* Filled by editing-awareness.js from this screen's heartbeats: who else is editing, what changed. *@
-			<div id="editingAwareness" class="container is-fluid admin-editing-awareness" hidden aria-live="polite"
-				 data-content-type="@es.Screen.ContentType" data-node-id="@es.Screen.NodeId"
-				 data-root-node-id="@es.Screen.RootNodeId" data-screen="@es.Screen.Screen"
-				 data-culture="@variant.Culture" data-segment="@variant.Segment"
-				 data-cursor="@es.Screen.Cursor" data-heartbeat="@es.HeartbeatSeconds"></div>
+			<partial name="_AdminSlot" model="new AdminSlotModel(AdminSlot.ScreenNotice)" />
 		}
 		@* A redirect's flash shows once on whichever admin page it lands on (every view, not only the
 		   ones that used to render it, so it never lingers to a later page). Not in a modal frame. *@
@@ -134,9 +125,9 @@
 	<script src="~/_content/WebWayCMS.Admin/js/form-components.js" asp-append-version="true"></script>
 	<script src="~/_content/WebWayCMS.Admin/js/media-picker.js" asp-append-version="true"></script>
 	<script src="~/_content/WebWayCMS.Admin/js/relation-modal.js" asp-append-version="true"></script>
-	@if (editingOn)
+	@if (!isModal)
 	{
-		<script src="~/_content/WebWayCMS.Admin/js/editing-awareness.js" asp-append-version="true"></script>
+		<partial name="_AdminSlot" model="new AdminSlotModel(AdminSlot.Scripts)" />
 	}
 
 	@await RenderSectionAsync("CKEditor", required: false)

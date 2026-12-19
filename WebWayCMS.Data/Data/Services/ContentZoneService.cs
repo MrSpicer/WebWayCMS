@@ -4,6 +4,7 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
@@ -31,7 +32,7 @@ public sealed class ContentZoneService : IContentZoneService
     private readonly IChangeSetScope _changeSetScope;
     private readonly ICMSRouteService _routeService;
     private readonly PageZoneTree _tree;
-    private readonly IPageHistoryRecorder _recorder;
+    private readonly IPageSetRecorder _recorder;
     private readonly IContentReadCache? _readCache;
     // Built over the same scoped context (not injected): every zone write path shares its transaction semantics.
     private readonly ICmsTransaction _transaction;
@@ -62,7 +63,7 @@ public sealed class ContentZoneService : IContentZoneService
         IChangeSetScope changeSetScope,
         ICMSRouteService routeService,
         PageZoneTree tree,
-        IPageHistoryRecorder recorder,
+        IPageSetRecorder recorder,
         IContentReadCache? readCache = null,
         IContentLifecycle? lifecycle = null,
         IContentVariantScope? variantScope = null)
@@ -394,10 +395,10 @@ public sealed class ContentZoneService : IContentZoneService
         return new ContentOperation(action, typeKey ?? string.Empty, rootNodeId);
     }
 
-    // ─── page history ─────────────────────────────────────────────────────────
+    // ─── page set changes ─────────────────────────────────────────────────────
 
     /// <summary>
-    /// Records the change as a Draft entry in the history of the root (page or page layout) whose tree holds the
+    /// Reports the change to the page set of the root (page or page layout) whose tree holds the
     /// zone. Called once per write, after it committed.
     /// </summary>
     private async Task RecordAsync(Guid zoneNodeId, string note, CancellationToken ct)

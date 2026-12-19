@@ -1,3 +1,4 @@
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
@@ -17,6 +18,7 @@ public sealed class ContentWriteServices
     /// <param name="relations">The relation queries the invariant-write guard compares against; null skips that check.</param>
     /// <param name="invariants">Which DTO members the default variant owns; null means none.</param>
     /// <param name="sites">The current site (its enabled cultures, for the per-culture slug check); null means none.</param>
+    /// <param name="hooks">The publish rules and version-deletion hooks of the installed features; null means none.</param>
     public ContentWriteServices(
         IChangeSetScope changeSetScope,
         IRelationBinder relationBinder,
@@ -25,7 +27,8 @@ public sealed class ContentWriteServices
         IContentVariantScope? variantScope = null,
         IContentRelations? relations = null,
         InvariantFieldMap? invariants = null,
-        ISiteContext? sites = null)
+        ISiteContext? sites = null,
+        ContentStoreHooks? hooks = null)
     {
         ChangeSetScope = changeSetScope ?? throw new ArgumentNullException(nameof(changeSetScope));
         RelationBinder = relationBinder ?? throw new ArgumentNullException(nameof(relationBinder));
@@ -35,6 +38,7 @@ public sealed class ContentWriteServices
         Relations = relations;
         Invariants = invariants ?? InvariantFieldMap.Empty;
         Sites = sites;
+        Hooks = hooks ?? ContentStoreHooks.None;
     }
 
     /// <summary>Ambient change-set scoping.</summary>
@@ -60,4 +64,7 @@ public sealed class ContentWriteServices
 
     /// <summary>The current site; null in a unit test (then only the default culture's slugs are checked).</summary>
     public ISiteContext? Sites { get; }
+
+    /// <summary>The installed features' publish rules and version-deletion hooks.</summary>
+    public ContentStoreHooks Hooks { get; }
 }

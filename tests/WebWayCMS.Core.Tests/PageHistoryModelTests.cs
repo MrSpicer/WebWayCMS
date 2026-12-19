@@ -5,6 +5,7 @@ using NUnit.Framework;
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
@@ -16,6 +17,7 @@ namespace WebWayCMS.Core.Tests;
 public class PageHistoryModelTests
 {
     private IPageHistoryService _history = null!;
+    private IPageSetService _pageSets = null!;
     private IContentStore<PageDTO> _pageStore = null!;
     private IContentStore<ContentZoneDTO> _zoneStore = null!;
     private IWidgetRegistry _registry = null!;
@@ -28,10 +30,11 @@ public class PageHistoryModelTests
     public void SetUp()
     {
         _history = Substitute.For<IPageHistoryService>();
+        _pageSets = Substitute.For<IPageSetService>();
         _pageStore = Substitute.For<IContentStore<PageDTO>>();
         _zoneStore = Substitute.For<IContentStore<ContentZoneDTO>>();
         _registry = RegistrySubstitutes.Widgets();
-        _model = new PageHistoryModel(_history, _pageStore, _zoneStore, _registry);
+        _model = new PageHistoryModel(_history, _pageStore, _zoneStore, _registry, _pageSets);
 
         _pageStore.GetCurrentDraftAsync(_pageNodeId, Arg.Any<CancellationToken>()).Returns(Page("Current"));
         _zoneStore.GetCurrentDraftAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((ContentZoneDTO?)null);
@@ -73,10 +76,11 @@ public class PageHistoryModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new PageHistoryModel(null!, _pageStore, _zoneStore, _registry), Throws.ArgumentNullException);
-            Assert.That(() => new PageHistoryModel(_history, null!, _zoneStore, _registry), Throws.ArgumentNullException);
-            Assert.That(() => new PageHistoryModel(_history, _pageStore, null!, _registry), Throws.ArgumentNullException);
-            Assert.That(() => new PageHistoryModel(_history, _pageStore, _zoneStore, null!), Throws.ArgumentNullException);
+            Assert.That(() => new PageHistoryModel(null!, _pageStore, _zoneStore, _registry, _pageSets), Throws.ArgumentNullException);
+            Assert.That(() => new PageHistoryModel(_history, null!, _zoneStore, _registry, _pageSets), Throws.ArgumentNullException);
+            Assert.That(() => new PageHistoryModel(_history, _pageStore, null!, _registry, _pageSets), Throws.ArgumentNullException);
+            Assert.That(() => new PageHistoryModel(_history, _pageStore, _zoneStore, null!, _pageSets), Throws.ArgumentNullException);
+            Assert.That(() => new PageHistoryModel(_history, _pageStore, _zoneStore, _registry, null!), Throws.ArgumentNullException);
         });
     }
 
@@ -250,7 +254,7 @@ public class PageHistoryModelTests
     public async Task GetEntryAsync_InATranslation_ReadsZoneNamesInTheDefaultVariant()
     {
         var scope = new ContentVariantScope();
-        var model = new PageHistoryModel(_history, _pageStore, _zoneStore, _registry, variantScope: scope);
+        var model = new PageHistoryModel(_history, _pageStore, _zoneStore, _registry, _pageSets, variantScope: scope);
         var kept = Guid.NewGuid();
         var entryState = new PageSetState(Page("New"), [Item(kept, _mainZone)]);
         var entry = Entry(DateTime.UtcNow, entryState.Page.VersionId);
@@ -325,7 +329,7 @@ public class PageHistoryModelTests
         var entry = Entry(DateTime.UtcNow, state.Page.VersionId);
         _history.GetAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entry);
         _history.GetSnapshotStateAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(state);
-        _history.GetCurrentStateAsync(_pageNodeId, Arg.Any<CancellationToken>()).Returns((PageSetState?)null);
+        _pageSets.GetCurrentStateAsync(_pageNodeId, Arg.Any<CancellationToken>()).Returns((PageSetState?)null);
 
         Assert.That(await _model.GetCompareAsync(_pageNodeId, entry.Id), Is.Null);
     }
@@ -341,7 +345,7 @@ public class PageHistoryModelTests
         var entry = Entry(DateTime.UtcNow, entryState.Page.VersionId);
         _history.GetAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entry);
         _history.GetSnapshotStateAsync(entry.Id, Arg.Any<CancellationToken>()).Returns(entryState);
-        _history.GetCurrentStateAsync(_pageNodeId, Arg.Any<CancellationToken>()).Returns(current);
+        _pageSets.GetCurrentStateAsync(_pageNodeId, Arg.Any<CancellationToken>()).Returns(current);
         _history.ListAsync(_pageNodeId, Arg.Any<CancellationToken>()).Returns([entry]);
 
         var vm = (await _model.GetCompareAsync(_pageNodeId, entry.Id))!;
@@ -435,7 +439,7 @@ public class PageHistoryModelTests
             .Returns(new PageLayoutDTO { ViewName = "_Layout", Version = new ContentVersion { NodeId = layoutNodeId, Title = "Default" } });
         _history.ListPageAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns((new List<PageSetSnapshot>(), 0));
-        var model = new PageHistoryModel(_history, _pageStore, _zoneStore, _registry, layouts);
+        var model = new PageHistoryModel(_history, _pageStore, _zoneStore, _registry, _pageSets, layouts);
 
         var index = await model.GetIndexAsync(layoutNodeId);
 

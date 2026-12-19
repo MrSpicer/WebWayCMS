@@ -8,6 +8,15 @@ namespace WebWayCMS;
 /// </summary>
 public interface IWebWayCmsModule
 {
+    /// <summary>The kinds of host the module applies to; on any other it is skipped. Every host by default.</summary>
+    CmsHostKinds HostKinds => CmsHostKinds.All;
+
+    /// <summary>
+    /// The module types this one builds on. They are configured first, so their migrations, boot steps and pipeline
+    /// steps run first. A dependency that is not installed, or a cycle, stops the startup. None by default.
+    /// </summary>
+    IReadOnlyCollection<Type> DependsOn => [];
+
     /// <summary>Registers the module's assemblies, content types, mapping profiles and services.</summary>
     void Configure(IWebWayCmsBuilder cms);
 }

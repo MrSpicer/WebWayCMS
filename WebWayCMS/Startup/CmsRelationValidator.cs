@@ -1,9 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
-
-using Serilog;
 
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services.ContentTypes;
@@ -23,29 +20,16 @@ internal static class CmsRelationValidator
     /// many containment, a target with no handler or no content store, …) stops the app instead of surfacing on
     /// the first delete.
     /// </summary>
-    internal static WebApplication EnsureContentRelationsValid(this WebApplication app, bool throwOnError = false)
+    internal static Task ValidateAsync(IServiceProvider services, CancellationToken ct)
     {
-        using var scope = app.Services.CreateScope();
-        try
-        {
-            AdminHandlerContentTypeValidator.Validate(
-                scope.ServiceProvider.GetRequiredService<IAdminHandlerRegistry>(),
-                scope.ServiceProvider.GetRequiredService<IContentTypeRegistry>(),
-                scope.ServiceProvider.GetRequiredService<IContentWriteHandlerRegistry>());
-            scope.ServiceProvider.GetRequiredService<ContentRelationRegistry>().Validate();
-            InvariantDeclarationValidator.Validate(
-                scope.ServiceProvider.GetRequiredService<IContentWriteHandlerRegistry>(),
-                scope.ServiceProvider.GetRequiredService<InvariantFieldMap>());
-        }
-        catch (Exception ex)
-        {
-            Log.ForContext(typeof(CmsRelationValidator)).Error(ex, "Invalid content type key or content relation declaration.");
-            if (throwOnError)
-            {
-                throw;
-            }
-        }
-
-        return app;
+        AdminHandlerContentTypeValidator.Validate(
+            services.GetRequiredService<IAdminHandlerRegistry>(),
+            services.GetRequiredService<IContentTypeRegistry>(),
+            services.GetRequiredService<IContentWriteHandlerRegistry>());
+        services.GetRequiredService<ContentRelationRegistry>().Validate();
+        InvariantDeclarationValidator.Validate(
+            services.GetRequiredService<IContentWriteHandlerRegistry>(),
+            services.GetRequiredService<InvariantFieldMap>());
+        return Task.CompletedTask;
     }
 }

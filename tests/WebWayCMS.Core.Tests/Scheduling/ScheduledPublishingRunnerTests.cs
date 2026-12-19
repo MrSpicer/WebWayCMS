@@ -15,6 +15,7 @@ using WebWayCMS.Data.Services.Scheduling;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Scheduling;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Users;
 
 namespace WebWayCMS.Core.Tests.Scheduling;
 
@@ -51,6 +52,7 @@ public class ScheduledPublishingRunnerTests
             .AddSingleton(_registry)
             .AddSingleton(_users)
             .AddSingleton(_principals)
+            .AddSingleton<IUserPrincipalSource, IdentityUserPrincipalSource>()
             .AddSingleton<IContentVariantScope>(_variantScope)
             .BuildServiceProvider();
         _runner = new ScheduledPublishingRunner(_services.GetRequiredService<IServiceScopeFactory>());
@@ -256,5 +258,29 @@ public class ScheduledPublishingRunnerTests
         });
 
         Assert.That(() => _runner.RunOnceAsync(cts.Token), Throws.InstanceOf<OperationCanceledException>());
+    }
+
+    [Test]
+    public async Task RunOnceAsync_HostWithoutAccounts_CannotActForAUser_AndSavesNothing()
+    {
+        var due = Due();
+        Schedule(due);
+        _store.FindSchedulerUserIdAsync(due, Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+        using var services = new ServiceCollection().AddSingleton(_store).AddSingleton(_registry).BuildServiceProvider();
+
+        var done = await new ScheduledPublishingRunner(services.GetRequiredService<IServiceScopeFactory>()).RunOnceAsync();
+
+        Assert.That(done, Is.Zero);
+        await _handler.DidNotReceiveWithAnyArgs().PublishAsync(default, default);
+    }
+
+    [Test]
+    public void IdentityUserPrincipalSource_NullArgs_Throw()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => new IdentityUserPrincipalSource(null!, _principals), Throws.ArgumentNullException);
+            Assert.That(() => new IdentityUserPrincipalSource(_users, null!), Throws.ArgumentNullException);
+        });
     }
 }

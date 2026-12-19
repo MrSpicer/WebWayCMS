@@ -137,7 +137,7 @@ reading the mail through the smtp4dev API.
 
 ## 4. Admin User Seeding
 
-`EnsureCmsRolesAndAdminSeeded` (called by `UseWebWayCms`) is idempotent:
+`CmsIdentitySeeder` (the "Roles and first admin" boot step, admin mode) is idempotent:
 
 1. Creates roles `Admin`, `Editor`, `User` if they do not exist
 2. Reads `AdminUser:Email` and `AdminUser:Password` from configuration (user-secrets in development)
@@ -533,6 +533,8 @@ anyone else and on public pages, and their forms post to an Admin-only controlle
 | Piece | Project | Role |
 |---|---|---|
 | `IUserAdminService` / `UserAdminService` | Data (`Services/Users`) | Identity `UserManager`/`RoleManager` + the profile rows: list (role / status filters, paging), detail, invite, update, roles, confirm, lock/unlock, sign-out-everywhere, reset 2FA, revoke tokens, remove passkeys / external logins, soft delete / restore / purge, role CRUD, `RecordLoginAsync`. One Serilog audit line per write (`User management: {Actor} {Action} {Target}`), with user ids only, never an email: after a purge nothing in it ties an id back to a person. |
+| `IUserCredentialSource` | Data (`Services/Users`) | A feature's own way for a user to sign in (`ApiTokenCredentialSource`: API tokens). `UserAdminService` shows and revokes them through it, so it names no such feature. |
+| `IUserPrincipalSource` | Core (`Users`) | Builds a user's principal for work that runs without a request (the scheduler), or null when the user may not act now. `IdentityUserPrincipalSource` answers from Identity. |
 | `UserManagementGuards` | Data | Never leave no **active** Admin (in the Admin role, not locked, not deleted); no self-destructive action (delete, lock, removing your own Admin role). |
 | `IUserManagementModel` / `UserManagementModel` | Core (`Users`) | The service plus the account emails and password re-entry; returns one user-facing message. Used by the widget controller and the MCP tools. |
 | `IUserAccountEmails` / `IUserAccountLinks` | Core | Invitation, confirmation, reset and "email changed" emails, sent through `TrySendEmailAsync` with the account id (a failed send is reported in the message and logged with the id, never thrown); links from the current request's origin. |

@@ -16,8 +16,12 @@ public static class ServiceCollectionExtensions
         this IServiceCollection services,
         IConfiguration configuration,
         Action<IWebWayCmsBuilder>? configure)
+        => AddCms(services, configuration, configure, CmsHostKinds.Rendering);
+
+    private static IServiceCollection AddCms(
+        IServiceCollection services, IConfiguration configuration, Action<IWebWayCmsBuilder>? configure, CmsHostKinds hostKind)
     {
-        var builder = new WebWayCmsBuilder(services, configuration);
+        var builder = new WebWayCmsBuilder(services, configuration, hostKind);
 
         CmsDatabaseRegistration.ConfigureDatabaseServices(services, configuration);
         // Referenced self-registering modules (e.g. WebWayCMS.Widgets) first, so the host's callback runs last
@@ -27,6 +31,7 @@ public static class ServiceCollectionExtensions
         builder.RegisterCatalogs();
 
         CmsHttpInfrastructureRegistration.ConfigureForwardedHeaders(services, configuration);
+        CmsHttpInfrastructureRegistration.ConfigurePublicUrl(services, configuration);
         CmsRenderingRegistration.AddRenderingCoreTypes(services, builder.Profiles, builder.Assemblies);
         CmsSiteRegistration.ConfigureSites(services, configuration);
         CmsCachingRegistration.ConfigureCaching(services, configuration);
@@ -50,10 +55,12 @@ public static class ServiceCollectionExtensions
         IConfiguration configuration,
         Action<IWebWayCmsBuilder>? configure)
     {
-        AddWebWayCmsRendering(services, configuration, configure);
+        AddCms(services, configuration, configure, CmsHostKinds.Admin);
         CmsAdminRegistration.MapAdminTypes(services, configuration);
         CmsSchedulingRegistration.ConfigureScheduling(services, configuration);
         services.AddWebWayCmsMcp(configuration);
+        services.AddCmsBootStep(CmsBootPosition.BeforeRegistrations, "MCP seed tokens", McpTokenSeeder.SeedAsync);
+        services.AddCmsPipelineStep(CmsPipelinePosition.Endpoints, app => app.MapWebWayCmsMcp());
         // Last registration wins: the admin surface enables the draft preview (/_preview).
         services.AddSingleton(new CmsDeploymentOptions { IsAdminMode = true });
         return services;
@@ -71,6 +78,7 @@ public static class ServiceCollectionExtensions
     {
         var emptyConfig = new ConfigurationBuilder().Build();
         CmsHttpInfrastructureRegistration.ConfigureForwardedHeaders(services);
+        CmsHttpInfrastructureRegistration.ConfigurePublicUrl(services, emptyConfig);
         CmsRenderingRegistration.AddRenderingCoreTypes(services);
         // Sites: the page layout handler (and the zone editor) read the current site's default page layout.
         CmsSiteRegistration.ConfigureSites(services, emptyConfig);

@@ -19,12 +19,12 @@ internal static class CmsModuleDiscovery
         => Apply(builder, CandidateAssemblies(
             Assembly.GetEntryAssembly(), Assembly.Load, AppDomain.CurrentDomain.GetAssemblies()));
 
-    /// <summary>Configures every module the given assemblies declare, in a stable order (assembly, then type name).</summary>
+    /// <summary>Configures every module the given assemblies declare, dependencies first, else by assembly, then type name.</summary>
     internal static void Apply(IWebWayCmsBuilder builder, IEnumerable<Assembly> assemblies)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        foreach (var moduleType in ModuleTypes(assemblies))
-            builder.AddModule(Create(moduleType));
+        foreach (var module in CmsModuleOrder.Sort(ModuleTypes(assemblies).Select(Create).ToList()))
+            builder.AddModule(module);
     }
 
     /// <summary>

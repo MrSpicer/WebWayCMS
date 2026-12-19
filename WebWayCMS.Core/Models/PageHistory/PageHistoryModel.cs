@@ -1,6 +1,7 @@
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
 
@@ -16,6 +17,7 @@ public sealed class PageHistoryModel : IPageHistoryModel
     private readonly IContentStore<PageDTO> _pageStore;
     private readonly IContentStore<ContentZoneDTO> _zoneStore;
     private readonly IWidgetRegistry _registry;
+    private readonly IPageSetService _pageSets;
     private readonly IContentStore<PageLayoutDTO>? _layoutStore;
     private readonly IContentVariantScope? _variantScope;
 
@@ -24,6 +26,7 @@ public sealed class PageHistoryModel : IPageHistoryModel
         IContentStore<PageDTO> pageStore,
         IContentStore<ContentZoneDTO> zoneStore,
         IWidgetRegistry registry,
+        IPageSetService pageSets,
         IContentStore<PageLayoutDTO>? layoutStore = null,
         IContentVariantScope? variantScope = null)
     {
@@ -31,6 +34,7 @@ public sealed class PageHistoryModel : IPageHistoryModel
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
         _zoneStore = zoneStore ?? throw new ArgumentNullException(nameof(zoneStore));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _pageSets = pageSets ?? throw new ArgumentNullException(nameof(pageSets));
         // Optional: without it only pages have a history here.
         _layoutStore = layoutStore;
         _variantScope = variantScope;
@@ -96,7 +100,7 @@ public sealed class PageHistoryModel : IPageHistoryModel
             return null;
 
         var (page, entry, state) = loaded.Value;
-        var current = await _history.GetCurrentStateAsync(pageNodeId, ct);
+        var current = await _pageSets.GetCurrentStateAsync(pageNodeId, ct);
         if (current == null)
             return null;
 

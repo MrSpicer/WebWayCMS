@@ -8,6 +8,8 @@ using NUnit.Framework;
 using WebWayCMS.Controllers;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Hooks;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
@@ -35,7 +37,9 @@ public class PageModelTests
     private ICMSRouteService _cmsRouteService = null!;
     private IContentZoneService _contentZoneService = null!;
     private IChangeSetScope _changeSetScope = null!;
-    private IPageHistoryService _pageHistory = null!;
+    private IPageSetRecorder _pageHistory = null!;
+    private IPageSetService _pageSets = null!;
+    private IContentVersionDeletionHook _deletionHook = null!;
     private IContentStore<RouteDTO> _routeStore = null!;
     private ICmsTransaction _transaction = null!;
     private ICMSRouteRegistry _routeRegistry = null!;
@@ -58,16 +62,18 @@ public class PageModelTests
         _contentZoneService.GetLiveTreeItemsForPageAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new PageTreeLiveItems([], []));
         _contentZoneService.GetDescendantItemNodeIdsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<Guid>());
         _changeSetScope = Substitute.For<IChangeSetScope>();
-        _pageHistory = Substitute.For<IPageHistoryService>();
+        _pageHistory = Substitute.For<IPageSetRecorder>();
+        _pageSets = Substitute.For<IPageSetService>();
         _routeStore = Substitute.For<IContentStore<RouteDTO>>();
         _transaction = TestSupport.PassThroughTransaction();
         _routeRegistry = RegistrySubstitutes.Routes();
         _routeStore.SaveDraftAsync(Arg.Any<RouteDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new ContentWriteResult(true, VersionId: Guid.NewGuid(), NodeId: Guid.NewGuid()));
-        _pageHistory.GetSnapshotsReferencingVersionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<PageSetSnapshot>());
-        _model = new PageModel(_store, _mapper, _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
-        _reader = new PageReader(_store, _cmsRouteService, _pageHistory);
-        _admin = new PageAdminHandler(_model, _store, new PageReader(_store, _cmsRouteService, _pageHistory), _registry, _viewDiscovery, _cmsRouteService, _pageHistory);
+        _deletionHook = Substitute.For<IContentVersionDeletionHook>();
+        _deletionHook.RefuseAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((string?)null);
+        _model = new PageModel(_store, _mapper, _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), hooks: new ContentStoreHooks([], [_deletionHook])));
+        _reader = new PageReader(_store, _cmsRouteService, _pageSets);
+        _admin = new PageAdminHandler(_model, _store, new PageReader(_store, _cmsRouteService, _pageSets), _registry, _viewDiscovery, _cmsRouteService, _pageSets);
     }
 
     private static PageDTO Page(string title = "T", ContentVersionState state = ContentVersionState.Published,
@@ -112,7 +118,7 @@ public class PageModelTests
             Assert.That(() => new PageModel(null!, _mapper, _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
             Assert.That(() => new PageModel(_store, null!, _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
             Assert.That(() => new PageModel(_store, _mapper, null!, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new PageAdminHandler(_model, _store, new PageReader(_store, _cmsRouteService, _pageHistory), _registry, null!, _cmsRouteService, _pageHistory), Throws.ArgumentNullException);
+            Assert.That(() => new PageAdminHandler(_model, _store, new PageReader(_store, _cmsRouteService, _pageSets), _registry, null!, _cmsRouteService, _pageSets), Throws.ArgumentNullException);
             Assert.That(() => new PageModel(_store, _mapper, _registry, null!, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
             Assert.That(() => new PageModel(_store, _mapper, _registry, _routeRegistration, null!, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
             Assert.That(() => new PageModel(_store, _mapper, _registry, _routeRegistration, _cmsRouteService, null!, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
@@ -252,7 +258,7 @@ public class PageModelTests
         });
         var model = new PageModel(_store, _mapper, _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
                 variantScope: scope), scope, sites);
-        var admin = new PageAdminHandler(model, _store, new PageReader(_store, _cmsRouteService, _pageHistory, variantScope: scope), _registry, _viewDiscovery, _cmsRouteService, _pageHistory, variantScope: scope, siteRegistry: sites);
+        var admin = new PageAdminHandler(model, _store, new PageReader(_store, _cmsRouteService, _pageSets, variantScope: scope), _registry, _viewDiscovery, _cmsRouteService, _pageSets, variantScope: scope, siteRegistry: sites);
 
         PageIndexViewModel vm;
         using (scope.Use(new ContentVariant("es", string.Empty)))
@@ -1362,7 +1368,7 @@ public class PageModelTests
         _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { page });
         _store.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns(new HashSet<Guid> { nodeId });
         // The page history service decides pending by content; here the newer draft differs from the live page.
-        _pageHistory.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        _pageSets.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<Guid> { nodeId });
         _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO>
         {
@@ -1538,7 +1544,7 @@ public class PageModelTests
             PickerItem(guide, "/docs/guide"),
             PickerItem(step, "/docs/guide/step"),
         }));
-        await _pageHistory.DidNotReceiveWithAnyArgs().GetPagesWithUnpublishedChangesAsync(default!, default);
+        await _pageSets.DidNotReceiveWithAnyArgs().GetPagesWithUnpublishedChangesAsync(default!, default);
     }
 
     [Test]
@@ -1681,7 +1687,7 @@ public class PageModelTests
 
         _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { page });
         _store.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns(new HashSet<Guid> { nodeId });
-        _pageHistory.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        _pageSets.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<Guid> { nodeId });
         _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns(new List<CMSRouteDTO> { RouteFor(nodeId, "/t") });
 
@@ -1986,7 +1992,7 @@ public class PageModelTests
         var result = await _model.PublishPageAsync(nodeId);
 
         Assert.That(result.Success, Is.True);
-        await _pageHistory.Received(1).CaptureAsync(nodeId, Arg.Any<CancellationToken>());
+        await _pageHistory.Received(1).RecordPublishedAsync(nodeId, Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -1999,7 +2005,7 @@ public class PageModelTests
         var result = await _model.PublishPageAsync(nodeId);
 
         Assert.That(result.Success, Is.False);
-        await _pageHistory.Received(1).CaptureAsync(nodeId, Arg.Any<CancellationToken>());
+        await _pageHistory.Received(1).RecordPublishedAsync(nodeId, Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -2010,7 +2016,7 @@ public class PageModelTests
 
         await _model.PublishPageAsync(nodeId);
 
-        await _pageHistory.DidNotReceive().CaptureAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _pageHistory.DidNotReceive().RecordPublishedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -2023,7 +2029,7 @@ public class PageModelTests
 
         await _model.PublishZoneItemsAsync(pageNodeId, ids);
 
-        await _pageHistory.Received(1).CaptureAsync(pageNodeId, Arg.Any<CancellationToken>());
+        await _pageHistory.Received(1).RecordPublishedAsync(pageNodeId, Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -2031,7 +2037,7 @@ public class PageModelTests
     {
         var versionId = Guid.NewGuid();
         var entry = new PageSetSnapshot { Id = Guid.NewGuid(), CreatedUtc = new DateTime(2026, 10, 1, 9, 30, 0, DateTimeKind.Utc) };
-        _pageHistory.GetSnapshotsReferencingVersionAsync(versionId, Arg.Any<CancellationToken>()).Returns([entry]);
+        _deletionHook.RefuseAsync(versionId, Arg.Any<CancellationToken>()).Returns(PageHistoryVersionHook.VersionInHistory(entry));
 
         var (success, error) = await _model.TryDeleteVersionAsync(versionId);
         var deleted = await _model.DeleteVersionAsync(versionId);
@@ -2127,7 +2133,7 @@ public class PageModelTests
     private const string PageLayoutRelation = "config.PageLayoutNodeId";
 
     private PageAdminHandler AdminInVariant(ContentVariantScope scope)
-        => new(ModelInVariant(scope), _store, new PageReader(_store, _cmsRouteService, _pageHistory, scope), _registry, _viewDiscovery, _cmsRouteService, _pageHistory, scope);
+        => new(ModelInVariant(scope), _store, new PageReader(_store, _cmsRouteService, _pageSets, scope), _registry, _viewDiscovery, _cmsRouteService, _pageSets, scope);
 
     private PageModel ModelInVariant(ContentVariantScope scope, IPageControllerRegistry? registry = null)
         => new PageModel(_store, _mapper, registry ?? _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
@@ -2247,7 +2253,7 @@ public class PageModelTests
             RouteFor(nodeId, "/a-propos") with { Culture = "fr" }
         });
         var model = new PageModel(_store, _mapper, _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), scope);
-        var reader = new PageReader(_store, _cmsRouteService, _pageHistory, variantScope: scope, readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), ContentVariant.Default));
+        var reader = new PageReader(_store, _cmsRouteService, _pageSets, variantScope: scope, readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), ContentVariant.Default));
 
         var index = await reader.GetPageIndexAsync();
 
@@ -2273,7 +2279,7 @@ public class PageModelTests
             RouteFor(child.Version.Node.Id, "/parent/enfant") with { Culture = "fr" }
         });
         var model = new PageModel(_store, _mapper, _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), scope);
-        var admin = new PageAdminHandler(model, _store, new PageReader(_store, _cmsRouteService, _pageHistory, variantScope: scope, readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), ContentVariant.Default)), _registry, _viewDiscovery, _cmsRouteService, _pageHistory, variantScope: scope, readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), ContentVariant.Default));
+        var admin = new PageAdminHandler(model, _store, new PageReader(_store, _cmsRouteService, _pageSets, variantScope: scope, readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), ContentVariant.Default)), _registry, _viewDiscovery, _cmsRouteService, _pageSets, variantScope: scope, readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), ContentVariant.Default));
 
         PageIndexViewModel vm;
         using (scope.Use(new ContentVariant("fr", string.Empty)))
@@ -2301,7 +2307,7 @@ public class PageModelTests
             RouteFor(translated.Version.Node.Id, "/bonjour") with { Culture = "fr" }
         });
         var model = new PageModel(_store, _mapper, _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), scope);
-        var admin = new PageAdminHandler(model, _store, new PageReader(_store, _cmsRouteService, _pageHistory, variantScope: scope), _registry, _viewDiscovery, _cmsRouteService, _pageHistory, variantScope: scope);
+        var admin = new PageAdminHandler(model, _store, new PageReader(_store, _cmsRouteService, _pageSets, variantScope: scope), _registry, _viewDiscovery, _cmsRouteService, _pageSets, variantScope: scope);
 
         List<object> list;
         ContentPage<object> page;
@@ -2340,7 +2346,7 @@ public class PageModelTests
             RouteFor(nodeId, "/a-propos") with { Culture = "fr" }
         });
         var model = new PageModel(_store, _mapper, _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
-        var reader = new PageReader(_store, _cmsRouteService, _pageHistory, readContext: new FixedReadContext(new ContentVariant("fr", string.Empty)));
+        var reader = new PageReader(_store, _cmsRouteService, _pageSets, readContext: new FixedReadContext(new ContentVariant("fr", string.Empty)));
 
         var index = await reader.GetPageIndexAsync();
 
@@ -2358,7 +2364,7 @@ public class PageModelTests
             RouteFor(nodeId, "/ueber-uns") with { Culture = "de" }
         });
         var model = new PageModel(_store, _mapper, _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
-        var reader = new PageReader(_store, _cmsRouteService, _pageHistory, readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), new ContentVariant(string.Empty, string.Empty)));
+        var reader = new PageReader(_store, _cmsRouteService, _pageSets, readContext: new FixedReadContext(new ContentVariant("fr", string.Empty), new ContentVariant(string.Empty, string.Empty)));
 
         var index = await reader.GetPageIndexAsync();
 

@@ -77,10 +77,7 @@
                             <button type="submit" class="button is-warning is-light">@Localizer["Unpublish"]</button>
                         </form>
                     }
-                    <a asp-controller="AdminPageHistory" asp-action="Index" asp-route-pageNodeId="@Model.PageNodeId" asp-route-segment="@(variant.Segment.Length > 0 ? variant.Segment : null)" class="button">
-                        <span class="icon"><i class="fas fa-history" aria-hidden="true"></i></span>
-                        <span>@Localizer["History"]</span>
-                    </a>
+                    <partial name="_AdminSlot" model="new WebWayCMS.Admin.Slots.AdminSlotModel(WebWayCMS.Admin.Slots.AdminSlot.PageEditorActions, Model)" />
                     @if (Model.LayoutNodeId is { } layoutNodeId)
                     {
                         <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layoutNodeId" asp-route-segment="@segment" class="button">

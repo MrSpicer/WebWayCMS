@@ -8,6 +8,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Lifecycle;
@@ -52,14 +53,13 @@ public class ContentZoneModel : ContentWriteHandler<ContentZoneDTO>, IContentZon
         IContentStore<ContentZoneItemDTO> itemStore,
         IWidgetRegistry registry,
         IRouteRegistrationService routeRegistration,
-        IPageHistoryService pageHistory,
         IWidgetSlotDiscovery slotDiscovery,
         ContentWriteServices services)
         : base(services)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _slotDiscovery = slotDiscovery ?? throw new ArgumentNullException(nameof(slotDiscovery));
-        PageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
+        Hooks = services.Hooks;
         _zoneStore = zoneStore ?? throw new ArgumentNullException(nameof(zoneStore));
         _itemStore = itemStore ?? throw new ArgumentNullException(nameof(itemStore));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -71,8 +71,8 @@ public class ContentZoneModel : ContentWriteHandler<ContentZoneDTO>, IContentZon
     internal Task<WidgetRegistrationInfo?> GetWidgetAsync(string componentName, CancellationToken ct)
         => _registry.GetByNameAsync(componentName, ct);
 
-    /// <summary>Page-set history, consulted before an item version may be deleted.</summary>
-    internal IPageHistoryService PageHistory { get; }
+    /// <summary>Asked before an item version may be deleted.</summary>
+    internal ContentStoreHooks Hooks { get; }
 
     /// <summary>The current variant followed by its fallbacks, for item reads that learn a missing translation from the fallback.</summary>
     internal IReadOnlyList<ContentVariant> HistoryVariantChain

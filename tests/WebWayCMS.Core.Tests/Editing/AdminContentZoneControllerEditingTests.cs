@@ -3,8 +3,10 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Admin.Partials;
+using WebWayCMS.Admin.Slots;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Models.ContentZone;
@@ -34,7 +36,7 @@ public class AdminContentZoneControllerEditingTests
         var model = Substitute.For<IContentZoneReader>();
         model.GetViewModelByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((ContentZoneViewModel?)null);
         _controller = new AdminContentZoneController(model, RegistrySubstitutes.Widgets(), pageStore,
-            Substitute.For<IPageHistoryService>(), layoutStore, Substitute.For<ISiteService>(), Substitute.For<ISiteContext>(), _editing);
+            Substitute.For<IPageSetService>(), layoutStore, Substitute.For<ISiteService>(), Substitute.For<ISiteContext>(), [new EditingScreenObserver(_editing)]);
         new MvcHarness().Configure(_controller, ["Admin"]);
     }
 

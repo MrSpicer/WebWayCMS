@@ -15,18 +15,7 @@ public static class WebWayCmsApplicationBuilderExtensions
     /// </summary>
     public static WebApplication UseWebWayCmsRendering(this WebApplication app, bool throwOnError = true)
     {
-        // Singletons are lazy: resolving the invalidation subscriber at startup is what runs its
-        // constructor and subscribes it to the generation's Changed event (nothing else resolves it).
-        app.Services.GetRequiredService<CmsCacheInvalidation>();
-        app.ApplyCmsPendingMigrations(throwOnError);
-        app.EnsureDefaultSite(throwOnError);
-        app.EnsureContentTypeRegistrationsSeeded(throwOnError);
-        app.EnsureWidgetRegistrationsSeeded(throwOnError);
-        app.EnsureFormComponentRegistrationsSeeded(throwOnError);
-        app.EnsurePageControllerRegistrationsSeeded(throwOnError);
-        app.EnsureCodeBasedRoutesSeeded(throwOnError);
-        app.ConfigureRenderingPipeline();
-        return app;
+        return app.UseCms(seedContent: false, throwOnError);
     }
 
     /// <summary>
@@ -35,22 +24,7 @@ public static class WebWayCmsApplicationBuilderExtensions
     /// </summary>
     public static WebApplication UseWebWayCmsAdmin(this WebApplication app, bool throwOnError = true)
     {
-        // The invalidation subscriber is resolved in both modes (a split deployment writes from the
-        // admin host; see UseWebWayCmsRendering).
-        app.Services.GetRequiredService<CmsCacheInvalidation>();
-        app.ApplyCmsPendingMigrations(throwOnError);
-        app.EnsureDefaultSite(throwOnError);
-        app.EnsureContentRelationsValid(throwOnError);
-        app.EnsureCmsRolesAndAdminSeeded(throwOnError);
-        app.EnsureMcpSeedTokens(throwOnError);
-        app.EnsureContentTypeRegistrationsSeeded(throwOnError);
-        app.EnsureWidgetRegistrationsSeeded(throwOnError);
-        app.EnsureFormComponentRegistrationsSeeded(throwOnError);
-        app.EnsurePageControllerRegistrationsSeeded(throwOnError);
-        app.EnsureCodeBasedRoutesSeeded(throwOnError);
-        app.EnsureJsonContentSeeded(throwOnError);
-        app.ConfigureAdminPipeline();
-        return app;
+        return app.UseCms(seedContent: true, throwOnError);
     }
 
     /// <summary>
@@ -59,5 +33,25 @@ public static class WebWayCmsApplicationBuilderExtensions
     public static WebApplication UseWebWayCms(this WebApplication app, bool throwOnError = true)
     {
         return UseWebWayCmsAdmin(app, throwOnError);
+    }
+
+    private static WebApplication UseCms(this WebApplication app, bool seedContent, bool throwOnError)
+    {
+        // Singletons are lazy: resolving the invalidation subscriber at startup is what runs its
+        // constructor and subscribes it to the generation's Changed event (nothing else resolves it).
+        app.Services.GetRequiredService<CmsCacheInvalidation>();
+        app.ApplyCmsPendingMigrations(throwOnError);
+        app.EnsureDefaultSite(throwOnError);
+        app.RunBootSteps(CmsBootPosition.BeforeRegistrations, throwOnError);
+        app.EnsureContentTypeRegistrationsSeeded(throwOnError);
+        app.EnsureWidgetRegistrationsSeeded(throwOnError);
+        app.EnsureFormComponentRegistrationsSeeded(throwOnError);
+        app.EnsurePageControllerRegistrationsSeeded(throwOnError);
+        app.EnsureCodeBasedRoutesSeeded(throwOnError);
+        app.RunBootSteps(CmsBootPosition.BeforeContent, throwOnError);
+        if (seedContent)
+            app.EnsureJsonContentSeeded(throwOnError);
+        app.RunBootSteps(CmsBootPosition.AfterContent, throwOnError);
+        return app.ConfigureCmsPipeline();
     }
 }

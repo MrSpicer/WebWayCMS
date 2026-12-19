@@ -33,8 +33,16 @@ public sealed class UserAdminService : IUserAdminService
     private readonly RoleManager<IdentityRole> _roles;
     private readonly ILogger _logger = Log.ForContext<UserAdminService>();
 
-    public UserAdminService(CmsDbContext context, UserManager<IdentityUser> users, RoleManager<IdentityRole> roles)
+    private readonly IReadOnlyList<IUserCredentialSource> _credentials;
+
+    public UserAdminService(
+        CmsDbContext context,
+        UserManager<IdentityUser> users,
+        RoleManager<IdentityRole> roles,
+        IEnumerable<IUserCredentialSource> credentials)
     {
+        ArgumentNullException.ThrowIfNull(credentials);
+        _credentials = credentials.ToList();
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _users = users ?? throw new ArgumentNullException(nameof(users));
         _roles = roles ?? throw new ArgumentNullException(nameof(roles));
@@ -108,9 +116,9 @@ public sealed class UserAdminService : IUserAdminService
             .Select(l => new UserExternalLogin(l.LoginProvider, l.ProviderKey, l.ProviderDisplayName))
             .ToList();
         var passkeys = await _users.GetPasskeysAsync(user);
-        var now = DateTime.UtcNow;
-        var tokens = await _context.Set<ApiTokenDTO>().CountAsync(
-            t => t.UserId == user.Id && t.RevokedUtc == null && (t.ExpiresUtc == null || t.ExpiresUtc > now), ct);
+        var tokens = 0;
+        foreach (var source in _credentials)
+            tokens += await source.CountActiveAsync(user.Id, ct);
 
         return new UserDetail(
             user.Id,
@@ -772,12 +780,10 @@ public sealed class UserAdminService : IUserAdminService
 
     private async Task<int> RevokeTokensAsync(string userId, CancellationToken ct)
     {
-        var live = await _context.Set<ApiTokenDTO>().Where(t => t.UserId == userId && t.RevokedUtc == null).ToListAsync(ct);
-        var now = DateTime.UtcNow;
-        foreach (var token in live)
-            token.RevokedUtc = now;
-        await _context.SaveChangesAsync(ct);
-        return live.Count;
+        var count = 0;
+        foreach (var source in _credentials)
+            count += await source.RevokeAllAsync(userId, ct);
+        return count;
     }
 
     private static void ApplyProfile(UserProfileDTO profile, UserProfileInput? input)

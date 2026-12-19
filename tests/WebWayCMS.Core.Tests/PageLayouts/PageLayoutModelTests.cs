@@ -5,6 +5,8 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Hooks;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
@@ -25,7 +27,9 @@ public class PageLayoutModelTests
     private IContentStore<PageLayoutDTO> _store = null!;
     private IMapper _mapper = null!;
     private IContentZoneService _zones = null!;
-    private IPageHistoryService _history = null!;
+    private IPageSetRecorder _history = null!;
+    private IPageSetService _pageSets = null!;
+    private IContentVersionDeletionHook _deletionHook = null!;
     private ISiteService _sites = null!;
     private ISiteContext _siteContext = null!;
     private IChangeSetScope _scope = null!;
@@ -37,20 +41,22 @@ public class PageLayoutModelTests
         _store = Substitute.For<IContentStore<PageLayoutDTO>>();
         _mapper = TestSupport.CreateMapper();
         _zones = Substitute.For<IContentZoneService>();
-        _history = Substitute.For<IPageHistoryService>();
+        _history = Substitute.For<IPageSetRecorder>();
+        _pageSets = Substitute.For<IPageSetService>();
         _sites = Substitute.For<ISiteService>();
         _siteContext = Substitute.For<ISiteContext>();
         _siteContext.SiteId.Returns(SiteId);
         _scope = Substitute.For<IChangeSetScope>();
         _sites.GetSitesUsingDefaultPageLayoutAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<Guid>());
-        _history.GetSnapshotsReferencingVersionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<PageSetSnapshot>());
+        _deletionHook = Substitute.For<IContentVersionDeletionHook>();
+        _deletionHook.RefuseAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((string?)null);
         _model = NewModel();
     }
 
-    private PageLayoutAdminHandler Admin => new(_model, _store, _history, _sites, _siteContext);
+    private PageLayoutAdminHandler Admin => new(_model, _store, _pageSets, _sites, _siteContext);
 
     private PageLayoutModel NewModel()
-        => new PageLayoutModel(_store, _mapper, _zones, _history, _sites, new ContentWriteServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        => new PageLayoutModel(_store, _mapper, _zones, _history, _sites, new ContentWriteServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), hooks: new ContentStoreHooks([], [_deletionHook])));
 
     private static PageLayoutDTO Layout(string title, string viewName = "_Layout", Guid? nodeId = null)
     {
@@ -75,7 +81,7 @@ public class PageLayoutModelTests
             Assert.That(() => new PageLayoutModel(_store, _mapper, null!, _history, _sites, new ContentWriteServices(_scope, binder, deletes)), Throws.ArgumentNullException);
             Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, null!, _sites, new ContentWriteServices(_scope, binder, deletes)), Throws.ArgumentNullException);
             Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, _history, null!, new ContentWriteServices(_scope, binder, deletes)), Throws.ArgumentNullException);
-            Assert.That(() => new PageLayoutAdminHandler(_model, _store, _history, _sites, null!), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutAdminHandler(_model, _store, _pageSets, _sites, null!), Throws.ArgumentNullException);
         });
     }
 
@@ -101,7 +107,7 @@ public class PageLayoutModelTests
         var draft = Layout("Wide", "_LayoutWide");
         _store.StubCurrentDrafts(main, draft, admin);
         _store.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns([main.Version.NodeId, admin.Version.NodeId]);
-        _history.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        _pageSets.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<Guid> { admin.Version.NodeId, draft.Version.NodeId });
         _sites.GetAsync(SiteId, Arg.Any<CancellationToken>()).Returns(new SiteInfo(SiteId, "Site", true, [], main.Version.NodeId));
 
@@ -125,7 +131,7 @@ public class PageLayoutModelTests
         var untitled = Layout(null!);
         _store.StubCurrentDrafts(untitled);
         _store.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns((HashSet<Guid>)null!);
-        _history.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns((HashSet<Guid>)null!);
+        _pageSets.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns((HashSet<Guid>)null!);
 
         var vm = (PageLayoutIndexViewModel)await Admin.GetIndexViewModelAsync();
 
@@ -219,7 +225,7 @@ public class PageLayoutModelTests
         var result = await _model.PublishAsync(nodeId);
 
         Assert.That(result.Success, Is.True);
-        await _history.Received(1).CaptureAsync(nodeId, Arg.Any<CancellationToken>());
+        await _history.Received(1).RecordPublishedAsync(nodeId, Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -249,7 +255,7 @@ public class PageLayoutModelTests
         _zones.PublishPageZoneItemsAsync(nodeId, items, Arg.Any<CancellationToken>()).Returns(published);
 
         Assert.That(await _model.PublishZoneItemsAsync(nodeId, items), Is.SameAs(published));
-        await _history.Received(1).CaptureAsync(nodeId, Arg.Any<CancellationToken>());
+        await _history.Received(1).RecordPublishedAsync(nodeId, Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -258,7 +264,7 @@ public class PageLayoutModelTests
         var captured = Guid.NewGuid();
         var free = Guid.NewGuid();
         var entry = new PageSetSnapshot { Id = Guid.NewGuid(), CreatedUtc = DateTime.UtcNow };
-        _history.GetSnapshotsReferencingVersionAsync(captured, Arg.Any<CancellationToken>()).Returns([entry]);
+        _deletionHook.RefuseAsync(captured, Arg.Any<CancellationToken>()).Returns(PageHistoryVersionHook.VersionInHistory(entry));
         _store.DeleteVersionAsync(free, Arg.Any<CancellationToken>()).Returns(true);
 
         Assert.Multiple(async () =>

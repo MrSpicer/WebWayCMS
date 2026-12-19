@@ -123,7 +123,7 @@ vectors.
 
 ## 4. Content-Security-Policy
 
-The CSP header is emitted by the shared middleware in `CmsMiddlewarePipeline.ConfigureSharedMiddleware` and
+The CSP header is emitted by the shared middleware in `CmsMiddlewarePipeline` and
 is host-configurable through the `"Csp"` section.
 
 ### `CspOptions`

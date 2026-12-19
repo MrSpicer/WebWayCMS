@@ -155,33 +155,33 @@ It calls `AddWebWayCmsRendering` first, then:
 ## 4. `UseWebWayCms*` — Startup Task Sequence
 
 ```
-UseWebWayCmsRendering                 UseWebWayCmsAdmin
-─────────────────────                 ─────────────────────
-1. ApplyCmsPendingMigrations          1. ApplyCmsPendingMigrations
-2. EnsureDefaultSite                  2. EnsureDefaultSite
-                                      3. EnsureContentRelationsValid
-                                      4. EnsureCmsRolesAndAdminSeeded
-                                      5. EnsureMcpSeedTokens
-3. EnsureContentTypeRegistrations     6. EnsureContentTypeRegistrations
-     Seeded                                Seeded
-4. EnsureWidgetRegistrationsSeeded    7. EnsureWidgetRegistrationsSeeded
-5. EnsureFormComponentRegistrations   8. EnsureFormComponentRegistrations
-     Seeded                                Seeded
-6. EnsurePageControllerRegistrations   9. EnsurePageControllerRegistrations
-     Seeded                                Seeded
-7. EnsureCodeBasedRoutesSeeded       10. EnsureCodeBasedRoutesSeeded
-                                     11. EnsureJsonContentSeeded
-8. ConfigureRenderingPipeline        12. ConfigureAdminPipeline
+1. ApplyCmsPendingMigrations
+2. EnsureDefaultSite
+3. boot steps: BeforeRegistrations
+4. EnsureContentTypeRegistrationsSeeded
+5. EnsureWidgetRegistrationsSeeded
+6. EnsureFormComponentRegistrationsSeeded
+7. EnsurePageControllerRegistrationsSeeded
+8. EnsureCodeBasedRoutesSeeded
+9. boot steps: BeforeContent
+10. EnsureJsonContentSeeded           (admin mode only)
+11. boot steps: AfterContent
+12. ConfigureCmsPipeline
 ```
 
 `UseWebWayCms(app)` simply calls `UseWebWayCmsAdmin(app)`.
+
+**Boot steps** are what features and modules add to this sequence (`IWebWayCmsBuilder.AddBootStep(position, name, run)`,
+see [Area 14](14-host-extensibility.md#startup-and-pipeline-steps)). The CMS's own, all in admin mode and all at
+`BeforeRegistrations`: "Content type and relation checks" (`CmsRelationValidator`), "Roles and first admin"
+(`CmsIdentitySeeder`) and "MCP seed tokens" (`McpTokenSeeder`).
 
 Every step is idempotent — calling `UseWebWayCms*` on a fully-initialized database is safe and fast.
 
 `EnsureDefaultSite` (both modes) makes sure the default site exists before anything writes a node or a
 route: from the content seed's `site` block, else generated (see [Area 19](19-sites.md)).
 
-`EnsureContentRelationsValid` (admin mode) checks the content type keys the code declares: every admin
+The "Content type and relation checks" step checks the content type keys the code declares: every admin
 handler with `IsContentType` (all but `cmsroutes` and `formcomponents`) must name a key registered with a
 content store (`AdminHandlerContentTypeValidator` over `IContentTypeRegistry`), and every `[ContentRelation]`
 target must have both a handler and a content store. A violation throws (subject to `throwOnError`).
@@ -342,7 +342,7 @@ Config section `DatabaseLogging` (`DatabaseLoggingOptions`, `ValidateOnStart`):
 | `DatabaseLogging:FlushInterval` | `00:00:02` | Time between writes (100 ms – 1 min). |
 | `DatabaseLogging:QueueLimit` | `10000` | Most entries waiting to be written; more are dropped and counted (1 – 1 000 000). |
 
-Request logging is separate from the logger configuration: `ConfigureSharedMiddleware` calls
+Request logging is separate from the logger configuration: `CmsMiddlewarePipeline` calls
 `UseSerilogRequestLogging()` only when a `DiagnosticContext` is present in DI — which is registered
 by `UseCmsSerilog()` (or any `AddSerilog` setup). A host that stays on the default MS logging
 providers therefore gets no summary line, and no startup crash. The `Microsoft.AspNetCore` →
@@ -353,7 +353,7 @@ that a Serilog-configured host emits exactly one summary line per request (see �
 
 ## 8. Middleware Pipeline Order
 
-Both pipelines share `ConfigureSharedMiddleware`:
+The middleware, in both modes:
 
 ```
 UseForwardedHeaders()          — must be first; rewrites Request.Scheme/IP from proxy headers
@@ -370,10 +370,10 @@ UseSerilogRequestLogging()     — (conditional) one summary line per request, o
 UseStaticFiles()               — serve wwwroot and _content files by their plain names (the fallback for
                                  files not in the build-time manifest; fingerprinted URLs are not on disk
                                  and fall through to MapStaticAssets)
-UseAuthentication()            — populate HttpContext.User BEFORE UseRouting: the route transformer
+pipeline steps: Authentication — UseAuthentication(), added by the accounts registration: populate HttpContext.User BEFORE UseRouting: the route transformer
                                  resolves the draft-vs-published read context from the user's role
                                  + the /_preview draft-read mark during endpoint matching (inside UseRouting)
-UseMiddleware<AdminCultureMiddleware>() — (admin mode only) reads the selected-culture cookie for
+pipeline steps: BeforeRouting  — AdminCultureMiddleware (admin mode only) reads the selected-culture cookie for
                                  /wadmin, /api and /Identity; validates it against the site's cultures and,
                                  on /wadmin and /api, sets CmsRequestCulture and the write variant before routing
 UseOutputCache()               — (conditional on Caching:Enabled) anonymous public output cache
@@ -382,6 +382,7 @@ UseRequestLocalization()       — after routing, so CmsRouteCultureProvider can
                                  transformer recorded (public views) or the admin selected culture (UI culture only,
                                  formatting invariant); it also registers those cultures with the framework's
                                  SupportedCultures/SupportedUICultures so the middleware applies them
+pipeline steps: AfterRouting   — none of the CMS's own
 UseRateLimiter()               — per-IP throttling on the Identity auth endpoints
 UseAuthorization()
 ```
@@ -395,8 +396,8 @@ The CSP header name and value are computed **once at startup** from `IOptions<Cs
 `CspPolicyBuilder.HeaderName` / `CspPolicyBuilder.Build`, then written on every response. An empty
 built value (i.e. `Csp:Enabled = false`) means no header is emitted. See [Area 13](13-security.md).
 
-Then `ConfigureAdminPipeline` calls `app.MapWebWayCmsMcp()` — the rendering pipeline does not —
-and both call `MapCmsEndpoints`:
+Both modes run this one pipeline (`CmsMiddlewarePipeline`). What differs between hosts is which pipeline steps were
+registered (`IWebWayCmsBuilder.AddPipelineStep`). `MapCmsEndpoints` then maps:
 
 ```
 MapCmsHealthChecks()           — /healthz/live + /healthz/ready (unless HealthChecks:Enabled = false)
@@ -404,7 +405,7 @@ MapStaticAssets()              — build-time static assets, fingerprinted (only
 MapRazorPages().WithStaticAssets()   — Identity UI pages
 MapControllers().WithStaticAssets()  — attribute-routed controllers (incl. all /wadmin routes)
 MapDynamicControllerRoute<CMSRouteTransformer>("{**slug}")  — database-backed CMS routing
-MapPasskeyEndpoints()          — passkey minimal-API endpoints
+pipeline steps: Endpoints      — MapPasskeyEndpoints() (passkey minimal-API endpoints), MapWebWayCmsMcp() (admin mode only)
 ```
 
 **Static assets are fingerprinted at build time.** `MapStaticAssets()` reads the host's

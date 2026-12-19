@@ -2,12 +2,12 @@ using Microsoft.AspNetCore.Http;
 
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
-using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
@@ -17,14 +17,14 @@ namespace WebWayCMS.Models.PageLayout;
 /// <summary>The page layout admin screens. Writes go through <see cref="PageLayoutModel"/>.</summary>
 public sealed class PageLayoutAdminHandler : AdminCrudModel<PageLayoutDTO>
 {
-    private readonly IPageHistoryService _pageHistory;
+    private readonly IPageSetService _pageSets;
     private readonly ISiteService _sites;
     private readonly ISiteContext _siteContext;
 
-    public PageLayoutAdminHandler(PageLayoutModel writes, IContentStore<PageLayoutDTO> store, IPageHistoryService pageHistory, ISiteService sites, ISiteContext siteContext, IContentVariantScope? variantScope = null)
+    public PageLayoutAdminHandler(PageLayoutModel writes, IContentStore<PageLayoutDTO> store, IPageSetService pageSets, ISiteService sites, ISiteContext siteContext, IContentVariantScope? variantScope = null)
         : base(writes, store, variantScope)
     {
-        _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
+        _pageSets = pageSets ?? throw new ArgumentNullException(nameof(pageSets));
         _sites = sites ?? throw new ArgumentNullException(nameof(sites));
         _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
     }
@@ -47,7 +47,7 @@ public sealed class PageLayoutAdminHandler : AdminCrudModel<PageLayoutDTO>
         var page = await Store.GetCurrentDraftsInChainPageAsync(skip, take, ct);
         var layouts = page.Items;
         var published = await Store.GetPublishedNodeIdsAsync(ct) ?? [];
-        var pending = await _pageHistory.GetPagesWithUnpublishedChangesAsync(layouts.Select(l => l.Version.Node.Id), ct) ?? [];
+        var pending = await _pageSets.GetPagesWithUnpublishedChangesAsync(layouts.Select(l => l.Version.Node.Id), ct) ?? [];
         var siteDefault = await SiteDefaultAsync(ct);
 
         return new PageLayoutIndexViewModel

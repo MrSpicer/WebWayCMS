@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Attributes;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
-using WebWayCMS.Data.Services.Scheduling;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Data.Slugs;
@@ -43,6 +43,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     private readonly IRelationBinder _relationBinder;
     private readonly IContentDeleteService _deletes;
     private readonly IContentLifecycle _lifecycle;
+    private readonly ContentStoreHooks _hooks;
     private readonly IContentVariantScope _variantScope;
     private readonly IContentRelations? _relations;
     private readonly InvariantFieldMap _invariants;
@@ -59,6 +60,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
         _relations = services.Relations;
         _invariants = services.Invariants;
         _sites = services.Sites;
+        _hooks = services.Hooks;
     }
 
     /// <summary>The ambient write variant (the admin's language/segment), for derived models that read per variant.</summary>
@@ -636,15 +638,15 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
 
     /// <summary>Publishes the item through the lifecycle gate (see <see cref="PublishCoreAsync"/>).</summary>
     /// <remarks>
-    /// A current draft waiting on its scheduled publication date is not published now: the answer is a success
-    /// whose message says when it goes live (the scheduler publishes it then). Clear the date to publish at once.
+    /// A draft a publish rule defers (e.g. one waiting on its scheduled publication date) is not published now: the
+    /// answer is a success whose message says when it goes live.
     /// </remarks>
     public Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default)
         => RunGatedAsync(ContentLifecycleAction.Publish, nodeId, async c =>
         {
             var draft = (await Store.GetCurrentDraftAsync(nodeId, c))?.Version;
-            return draft != null && ContentScheduleQueries.IsPendingStart(draft, DateTime.UtcNow)
-                ? new AdminSaveResult(true, ContentScheduleQueries.ScheduledPublishMessage(draft.PublishStartUtc!.Value), NodeId: nodeId)
+            return draft is { State: ContentVersionState.Draft } && await _hooks.CheckPublishAsync(draft, c) is { IsDeferred: true } deferred
+                ? new AdminSaveResult(true, deferred.Message, NodeId: nodeId)
                 : await PublishCoreAsync(nodeId, c);
         }, ct);
 
@@ -703,7 +705,9 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
         var version = await Store.GetVersionAsync(id, ct);
         return await _lifecycle.RunAsync(
             new ContentOperation(ContentLifecycleAction.DeleteVersion, ContentType, version?.Version.NodeId),
-            c => TryDeleteVersionCoreAsync(id, c),
+            async c => await _hooks.RefuseVersionDeleteAsync(id, c) is { } refusal
+                ? (false, refusal)
+                : await TryDeleteVersionCoreAsync(id, c),
             reason => (false, (string?)reason), ct);
     }
 

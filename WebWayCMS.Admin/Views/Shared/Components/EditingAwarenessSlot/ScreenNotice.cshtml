@@ -1,0 +1,11 @@
+@* Filled by editing-awareness.js from this screen's heartbeats: who else is editing, what changed. *@
+@using WebWayCMS.Data.Services.Variants
+@model WebWayCMS.Admin.Partials.EditingAwarenessViewModel
+@{
+    var variant = (Context.RequestServices.GetService(typeof(IContentVariantScope)) as IContentVariantScope)?.Current ?? ContentVariant.Default;
+}
+<div id="editingAwareness" class="container is-fluid admin-editing-awareness" hidden aria-live="polite"
+     data-content-type="@Model.Screen.ContentType" data-node-id="@Model.Screen.NodeId"
+     data-root-node-id="@Model.Screen.RootNodeId" data-screen="@Model.Screen.Screen"
+     data-culture="@variant.Culture" data-segment="@variant.Segment"
+     data-cursor="@Model.Screen.Cursor" data-heartbeat="@Model.HeartbeatSeconds"></div>

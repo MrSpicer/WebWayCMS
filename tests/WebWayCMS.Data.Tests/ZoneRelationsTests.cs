@@ -6,6 +6,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 
 namespace WebWayCMS.Data.Tests;
@@ -27,7 +28,7 @@ public class ZoneRelationsTests
         return new ContentZoneService(ctx,
             new ContentStore<ContentZoneDTO>(ctx, rc, scope, new DefaultContentUserContext(), "contentzones"),
             new ContentStore<ContentZoneItemDTO>(ctx, rc, scope, new DefaultContentUserContext(), "contentzoneitems"),
-            rc, scope, Substitute.For<ICMSRouteService>(), new PageZoneTree(ctx), Substitute.For<IPageHistoryRecorder>());
+            rc, scope, Substitute.For<ICMSRouteService>(), new PageZoneTree(ctx), Substitute.For<IPageSetRecorder>());
     }
 
     [Test]
@@ -171,7 +172,7 @@ public class ZoneRelationsTests
         var service = new ContentZoneService(ctx,
             new ContentStore<ContentZoneDTO>(ctx, rc, scope, new DefaultContentUserContext(), "contentzones"),
             new ContentStore<ContentZoneItemDTO>(ctx, rc, scope, new DefaultContentUserContext(), "contentzoneitems"),
-            rc, scope, routes, new PageZoneTree(ctx), Substitute.For<IPageHistoryRecorder>());
+            rc, scope, routes, new PageZoneTree(ctx), Substitute.For<IPageSetRecorder>());
         var (zone, _) = await service.GetOrCreateByPageSlotAsync(Guid.NewGuid(), "Main");
         var container = await service.AddItemAsync(zone.Version.NodeId, new ContentZoneItemDTO { ComponentName = "Layout" });
         var (column, _) = await service.GetOrCreateByItemSlotAsync(container.Version.NodeId, "Left");

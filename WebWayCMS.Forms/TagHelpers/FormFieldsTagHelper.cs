@@ -106,8 +106,11 @@ public class FormFieldsTagHelper : TagHelper
         var displayMode = DisplayMode ?? ViewContext.ViewData["DynamicForm:DisplayMode"] as WidgetDisplayMode?;
         var excluded = ViewContext.ViewData["DynamicForm:ExcludedProperties"] as IReadOnlyCollection<string>
             ?? Array.Empty<string>();
+        // Nor is a relation to a type no installed module provides: there is nothing to pick, and the store keeps its value.
+        var targets = ViewContext.HttpContext.RequestServices.GetService<IRelationTargets>();
         var properties = FormPropertyBuilder.BuildPropertyInfos(modelType)
             .Where(p => p.AppliesTo(displayMode) && !excluded.Contains(p.Name, StringComparer.OrdinalIgnoreCase))
+            .Where(p => p.OptionalRelationTarget == null || targets == null || targets.IsInstalled(p.OptionalRelationTarget))
             .ToList();
 
         // The component name travels in ViewData (the dynamic form partial is rendered by

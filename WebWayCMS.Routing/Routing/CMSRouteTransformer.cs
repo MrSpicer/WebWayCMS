@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Routing;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
@@ -23,7 +24,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     private readonly ICMSRouteService _routeService;
     private readonly IPageControllerRegistry _registry;
     private readonly IContentStore<PageDTO> _pageStore;
-    private readonly IPageHistoryService _pageHistory;
+    private readonly IPageSetSnapshotSource? _snapshots;
     private readonly IContentStore<PageLayoutDTO>? _layoutStore;
     private readonly ISiteContext? _siteContext;
 
@@ -33,15 +34,14 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         ICMSRouteService routeService,
         IPageControllerRegistry registry,
         IContentStore<PageDTO> pageStore,
-        IPageHistoryService pageHistory,
         CmsDeploymentOptions deploymentOptions,
         IContentStore<PageLayoutDTO>? layoutStore = null,
-        ISiteContext? siteContext = null)
+        ISiteContext? siteContext = null,
+        IPageSetSnapshotSource? snapshots = null)
     {
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
-        _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
         // Required, so a host that never registered the deployment mode fails at resolution
         // instead of silently serving drafts.
         _deploymentOptions = deploymentOptions ?? throw new ArgumentNullException(nameof(deploymentOptions));
@@ -49,6 +49,8 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         _layoutStore = layoutStore;
         // Optional: without it a request reads the default variant only (tests, a bare host).
         _siteContext = siteContext;
+        // Optional: without it (no page history installed) a history preview URL is not found.
+        _snapshots = snapshots;
     }
 
     public override async ValueTask<RouteValueDictionary> TransformAsync(
@@ -302,16 +304,15 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     /// and a non-default variant is pinned, so the read context starts with the entry's segment and the captured
     /// items match it.
     /// </summary>
-    private static void ApplyEntryVariant(HttpContext httpContext, PageSetSnapshot entry)
+    private static void ApplyEntryVariant(HttpContext httpContext, PageSetSnapshotReference entry)
     {
-        if (entry.Culture.Length > 0)
-            httpContext.Items[CmsRequestCulture.ItemKey] = entry.Culture;
+        if (entry.Variant.Culture.Length > 0)
+            httpContext.Items[CmsRequestCulture.ItemKey] = entry.Variant.Culture;
         else
             httpContext.Items.Remove(CmsRequestCulture.ItemKey);
 
-        var variant = new ContentVariant(entry.Culture, entry.Segment);
-        if (variant != ContentVariant.Default)
-            ContentVariantScope.PinRequest(httpContext, variant);
+        if (entry.Variant != ContentVariant.Default)
+            ContentVariantScope.PinRequest(httpContext, entry.Variant);
     }
 
     /// <summary>Parses <c>/_preview/{pageNodeId}/history/{entryId}</c>.</summary>
@@ -336,28 +337,28 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     private async Task<RouteValueDictionary?> ResolveHistoryPreviewAsync(HttpContext httpContext, Guid pageNodeId, Guid entryId)
     {
         var ct = httpContext.RequestAborted;
-        if (!_deploymentOptions.IsAdminMode)
+        if (_snapshots == null || !_deploymentOptions.IsAdminMode)
             return null;
 
         var user = httpContext.User;
         if (user?.Identity?.IsAuthenticated != true || !user.IsInRole(PreviewConstants.AdminRole))
             return null;
 
-        var entry = await _pageHistory.GetAsync(entryId, ct);
-        if (entry == null || entry.PageNodeId != pageNodeId)
+        var entry = await _snapshots.FindAsync(entryId, ct);
+        if (entry == null || entry.RootNodeId != pageNodeId)
             return null;
         ApplyEntryVariant(httpContext, entry);
 
         // The entry's FKs keep its page (or layout) version alive for as long as the entry exists; a null would be
         // a broken invariant — fall back to the not-found path rather than crash the request.
-        var page = await _pageStore.GetVersionAsync(entry.PageVersionId, ct);
+        var page = await _pageStore.GetVersionAsync(entry.RootVersionId, ct);
         if (page == null)
         {
-            var layout = _layoutStore == null ? null : await _layoutStore.GetVersionAsync(entry.PageVersionId, ct);
+            var layout = _layoutStore == null ? null : await _layoutStore.GetVersionAsync(entry.RootVersionId, ct);
             if (layout == null)
                 return null;
 
-            var layoutSnapshot = await _pageHistory.GetReadSnapshotAsync(entryId, ct);
+            var layoutSnapshot = await _snapshots.GetReadSnapshotAsync(entryId, ct);
             if (layoutSnapshot == null)
                 return null;
             PreviewConstants.MarkSnapshotRequest(httpContext, layoutSnapshot);
@@ -367,7 +368,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         if (await StashPageControllerContextAsync(httpContext, page, httpContext.RequestAborted) == null)
             return null;
 
-        var readSnapshot = await _pageHistory.GetReadSnapshotAsync(entryId, ct);
+        var readSnapshot = await _snapshots.GetReadSnapshotAsync(entryId, ct);
         if (readSnapshot == null)
             return null;
         PreviewConstants.MarkSnapshotRequest(httpContext, readSnapshot);

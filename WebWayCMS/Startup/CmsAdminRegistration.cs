@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
@@ -10,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
+using WebWayCMS.Admin.Slots;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Routing;
@@ -31,6 +33,11 @@ internal static class CmsAdminRegistration
             o.ConstraintMap[AdminContentTypeConstraint.Name] = typeof(AdminContentTypeConstraint);
         });
         services.AddScoped<IAdminHandlerRegistry, AdminHandlerRegistry>();
+        services.AddCmsBootStep(CmsBootPosition.BeforeRegistrations, "Content type and relation checks", CmsRelationValidator.ValidateAsync);
+        services.AddCmsBootStep(CmsBootPosition.BeforeRegistrations, "Roles and first admin", CmsIdentitySeeder.SeedAsync);
+        // The selected-culture cookie sets the request culture and write variant before routing, so the Dashboard and
+        // the admin editors load the selected culture (an unknown/disabled tag falls back to default).
+        services.AddCmsPipelineStep(CmsPipelinePosition.BeforeRouting, app => app.UseMiddleware<AdminCultureMiddleware>());
         // The handlers' role rule, asked by the content lifecycle gate before every content action.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<WebWayCMS.Data.Services.Lifecycle.IContentAuthorizationGuard, RoleLifecycleGuard>());
         // The constraint's key set, read once instead of building every handler per /wadmin/* request.
@@ -42,11 +49,16 @@ internal static class CmsAdminRegistration
         services.AddScoped<Services.WidgetInheritance.IWidgetAncestry, Services.WidgetInheritance.WidgetAncestry>();
         services.AddScoped<Services.WidgetInheritance.IWidgetInheritOptionsProvider, Services.WidgetInheritance.WidgetInheritOptionsProvider>();
         services.AddScoped<Models.PageHistory.IPageHistoryModel, Models.PageHistory.PageHistoryModel>();
+        services.AddAdminSlot<PageHistorySlotViewComponent>(AdminSlot.PageEditorActions);
         // The /wadmin Dashboard: per-type counts and recent changes over every registered content type.
         services.AddScoped<WebWayCMS.Data.Services.ContentTypes.IContentOverviewService, WebWayCMS.Data.Services.ContentTypes.ContentOverviewService>();
         services.AddScoped<Models.Dashboard.IDashboardModel, Models.Dashboard.DashboardModel>();
         // Concurrent editing awareness: presence, the change feed and its lifecycle handler.
         CmsEditingRegistration.AddEditingAwareness(services, configuration);
+        services.AddScoped<IAdminScreenObserver, EditingScreenObserver>();
+        services.AddAdminSlot<EditingAwarenessSlotViewComponent>(AdminSlot.Head);
+        services.AddAdminSlot<EditingAwarenessSlotViewComponent>(AdminSlot.ScreenNotice);
+        services.AddAdminSlot<EditingAwarenessSlotViewComponent>(AdminSlot.Scripts);
 
         // Replace the rendering-only published read context with the preview-aware one.
         services.AddScoped<WebWayCMS.Data.Services.IContentReadContext, PreviewAwareReadContext>();

@@ -9,6 +9,7 @@
   `EditingBeatRequest`, `EditingStatus`, `EditingPresenceEntry`, `EditingChangeEntry`, `EditingSession`
 - `WebWayCMS.Controllers.Admin` (Admin): `AdminEditingController`, `AdminEditingScreens`, `EditingActiveRequest`;
   `WebWayCMS.Admin.Partials.EditingAwarenessViewModel`
+- `WebWayCMS.Admin.Slots` (Admin): `EditingScreenObserver`, `EditingAwarenessSlotViewComponent`
 - `WebWayCMS.Startup`: `HttpEditorSessionContext`, `CmsEditingRegistration`; `WebWayCMS.Editing`: `EditingAwarenessPruneService`
 - `WebWayCMS.Mcp`: `EditingToolset` (`list_active_editors`)
 
@@ -109,8 +110,9 @@ MCP writes therefore need no extra code. They are recorded with `Via = Mcp` and 
 
 - **`DescribeScreenAsync(type, node, screen)`** is called by the action that renders the screen, *before* it loads its
   data. It reads the cursor first and resolves the root second. A change that races the load can then only show up
-  as a change; it is never missed. `AdminEditingScreens.DescribeAsync` stores the result for the layout as an
-  `EditingAwarenessViewModel`. It is used by `AdminContentController.Edit`, the failed-save re-render of `EditPost`
+  as a change; it is never missed. `AdminEditingScreens.DescribeAsync` stores the result in ViewData as an
+  `EditingAwarenessViewModel`. `EditingScreenObserver`, an [`IAdminScreenObserver`](09-cms-presentation.md#admin-slots),
+  calls it for `AdminContentController.Edit`, the failed-save re-render of `EditPost`
   (which keeps the cursor the form posted back in `__wwEditingCursor`), and `ZoneEdit` / `PageZones` / `LayoutZones`.
 - **`BeatAsync(user, request)`**:
   1. Records presence.
@@ -143,7 +145,7 @@ registers no editing model):
 | POST | `leave` | form: `__RequestVerificationToken`, `sessionId` (a `sendBeacon`) | 204 |
 | POST | `active` | JSON `{ nodeIds: [...] }` | `{ "<nodeId>": [ { name, screen, isSelf, sinceUtc } ] }` |
 
-**Client.** `_LayoutAdmin` renders `<meta name="editing-awareness" content="{heartbeat}">` when the feature is on
+**Client.** `EditingAwarenessSlotViewComponent` fills three [admin slots](09-cms-presentation.md#admin-slots). It renders `<meta name="editing-awareness" content="{heartbeat}">` when the feature is on
 (never in a modal) and loads `editing-awareness.js` (Admin `wwwroot/js`). On an editor screen it also renders the
 hidden banner region `#editingAwareness`, whose `data-*` attributes carry the described screen.
 

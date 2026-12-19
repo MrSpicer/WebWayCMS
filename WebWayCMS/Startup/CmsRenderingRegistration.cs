@@ -13,6 +13,8 @@ using Microsoft.Extensions.Options;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Data.Services.Hooks;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
@@ -126,6 +128,7 @@ internal static class CmsRenderingRegistration
         services.AddScoped<ICmsLinkBuilder, CmsLinkBuilder>();
         services.AddScoped<IContentRelations, ContentRelations>();
         services.AddScoped<IRelationBinder, RelationBinder>();
+        services.AddSingleton<WebWayCMS.Forms.IRelationTargets, InstalledRelationTargets>();
         services.AddScoped<IContentDeleteService, ContentDeleteService>();
         // Zones and their items are containment children of pages and container items; items' write handler only
         // removes, so the cascade gets their deleter explicitly (zones' is ContentZoneModel).
@@ -171,8 +174,17 @@ internal static class CmsRenderingRegistration
         services.AddScoped<ICmsTransaction, CmsTransaction>();
         services.AddScoped<IContentZoneService, ContentZoneService>();
         services.AddScoped<PageZoneTree>();
-        services.AddScoped<IPageHistoryRecorder, PageHistoryRecorder>();
+        // Work on a page set as a whole (pending changes, discard), and where its changes are reported.
+        services.AddScoped<IPageSetService, PageSetService>();
+        services.AddScoped<IPageSetRecorder, PageSetRecorder>();
+        services.AddScoped<ContentStoreHooks>();
+        // Page history: hears every page-set change, guards the versions it captured, serves the history preview.
+        services.AddScoped<PageHistoryRecorder>();
+        services.AddScoped<IPageHistoryRecorder>(sp => sp.GetRequiredService<PageHistoryRecorder>());
+        services.AddScoped<IPageSetChangeHandler>(sp => sp.GetRequiredService<PageHistoryRecorder>());
         services.AddScoped<IPageHistoryService, PageHistoryService>();
+        services.AddScoped<IPageSetSnapshotSource>(sp => sp.GetRequiredService<IPageHistoryService>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentVersionDeletionHook, PageHistoryVersionHook>());
         services.AddScoped<IWidgetRegistrationService, WidgetRegistrationService>();
         services.AddScoped<IPageControllerRegistrationService, PageControllerRegistrationService>();
         services.AddScoped<IFormComponentRegistrationService, FormComponentRegistrationService>();
@@ -194,7 +206,9 @@ internal static class CmsRenderingRegistration
             sp.GetRequiredService<IContentChangeRecorder>(),
             sp.GetRequiredService<IContentVariantScope>(),
             sp.GetRequiredService<IContentLifecycle>(),
-            sp.GetRequiredService<InvariantFieldMap>()));
+            sp.GetRequiredService<InvariantFieldMap>(),
+            sp.GetRequiredService<ContentStoreHooks>(),
+            sp.GetRequiredService<IContentTypeRegistry>()));
     }
 
     private static void AddRoutingServices(IServiceCollection services)

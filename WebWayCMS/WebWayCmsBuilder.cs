@@ -1,5 +1,6 @@
 using System.Reflection;
 
+using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,14 +24,18 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
     private readonly List<string> _contentSeedFiles = new();
     private readonly List<Assembly> _contentSeedAssemblies = new();
     private readonly HashSet<Type> _moduleTypes = new();
+    private readonly HashSet<Type> _otherHostModuleTypes = new();
 
-    public WebWayCmsBuilder(IServiceCollection services, IConfiguration configuration)
+    public WebWayCmsBuilder(IServiceCollection services, IConfiguration configuration, CmsHostKinds hostKind = CmsHostKinds.Admin)
     {
+        HostKind = hostKind;
         Services = services ?? throw new ArgumentNullException(nameof(services));
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
     }
 
     public IServiceCollection Services { get; }
+
+    public CmsHostKinds HostKind { get; }
 
     internal IReadOnlyList<Assembly> Assemblies => _assemblies;
 
@@ -168,8 +173,43 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
     public IWebWayCmsBuilder AddModule(IWebWayCmsModule module)
     {
         ArgumentNullException.ThrowIfNull(module);
-        if (_moduleTypes.Add(module.GetType()))
-            module.Configure(this);
+        var type = module.GetType();
+        if (_moduleTypes.Contains(type))
+            return this;
+        if (!module.HostKinds.HasFlag(HostKind))
+        {
+            _otherHostModuleTypes.Add(type);
+            return this;
+        }
+
+        foreach (var dependency in module.DependsOn)
+        {
+            if (_moduleTypes.Contains(dependency))
+                continue;
+            throw new InvalidOperationException(
+                $"WebWayCMS module '{type.FullName}' needs module '{dependency.FullName}', which "
+                + (_otherHostModuleTypes.Contains(dependency)
+                    ? $"does not apply to this kind of host ({HostKind})."
+                    : "is not installed. Reference its package, or add it before this module."));
+        }
+
+        _moduleTypes.Add(type);
+        module.Configure(this);
+        return this;
+    }
+
+    public IWebWayCmsBuilder AddBootStep(CmsBootPosition position, string name, Func<IServiceProvider, CancellationToken, Task> run)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(run);
+        Services.AddCmsBootStep(position, name, run);
+        return this;
+    }
+
+    public IWebWayCmsBuilder AddPipelineStep(CmsPipelinePosition position, Action<WebApplication> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        Services.AddCmsPipelineStep(position, configure);
         return this;
     }
 

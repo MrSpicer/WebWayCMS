@@ -1,4 +1,5 @@
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services;
 
 namespace WebWayCMS.Models.PageHistory;
 
@@ -7,5 +8,5 @@ public static class PageHistoryMessages
 {
     /// <summary>Why a version delete was refused: a page-history entry still captures that version.</summary>
     public static string VersionInHistory(PageSetSnapshot snapshot)
-        => $"This version is part of the page history entry from {snapshot.CreatedUtc:yyyy-MM-dd HH:mm} UTC. Delete that history entry first.";
+        => PageHistoryVersionHook.VersionInHistory(snapshot);
 }

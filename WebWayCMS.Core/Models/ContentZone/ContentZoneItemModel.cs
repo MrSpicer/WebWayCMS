@@ -6,7 +6,6 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Variants;
-using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Security;
@@ -479,12 +478,11 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
     public async Task<bool> DeleteVersionAsync(Guid id, CancellationToken ct = default)
         => (await TryDeleteVersionAsync(id, ct)).Success;
 
-    /// <summary>A version a page-history entry captured cannot be deleted while that entry exists.</summary>
+    /// <summary>A version something still refers to (e.g. a page history entry) cannot be deleted.</summary>
     public async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionAsync(Guid id, CancellationToken ct = default)
     {
-        var entries = await _model.PageHistory.GetSnapshotsReferencingVersionAsync(id, ct);
-        if (entries.Count > 0)
-            return (false, PageHistoryMessages.VersionInHistory(entries[0]));
+        if (await _model.Hooks.RefuseVersionDeleteAsync(id, ct) is { } refusal)
+            return (false, refusal);
 
         return await _model.DeleteItemVersionAsync(id, ct)
             ? (true, null)

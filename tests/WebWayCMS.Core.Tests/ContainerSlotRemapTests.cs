@@ -34,7 +34,7 @@ public class ContainerSlotRemapTests
         _registry = RegistrySubstitutes.Widgets();
         _registry.GetByName("Layout").Returns(new WidgetRegistrationInfo { Name = "Layout", ConfigurationTypeName = typeof(SampleWidgetConfig).FullName });
         _discovery = Substitute.For<IWidgetSlotDiscovery>();
-        _model = new ContentZoneModel(_service, Substitute.For<IContentStore<ContentZoneDTO>>(), _itemStore, _registry, Substitute.For<IRouteRegistrationService>(), Substitute.For<IPageHistoryService>(), _discovery, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new ContentZoneModel(_service, Substitute.For<IContentStore<ContentZoneDTO>>(), _itemStore, _registry, Substitute.For<IRouteRegistrationService>(), _discovery, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
         _reader = new ContentZoneReader(_service, _registry);
 
         _layoutId = Guid.NewGuid();
@@ -195,7 +195,7 @@ public class ContainerSlotRemapTests
     [Test]
     public void Constructor_NullSlotDiscovery_Throws()
     {
-        Assert.That(() => new ContentZoneModel(_service, Substitute.For<IContentStore<ContentZoneDTO>>(), _itemStore, _registry, Substitute.For<IRouteRegistrationService>(), Substitute.For<IPageHistoryService>(), null!, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+        Assert.That(() => new ContentZoneModel(_service, Substitute.For<IContentStore<ContentZoneDTO>>(), _itemStore, _registry, Substitute.For<IRouteRegistrationService>(), null!, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
     }
 
     // --- combined history ---

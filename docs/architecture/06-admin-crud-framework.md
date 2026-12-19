@@ -117,8 +117,8 @@ public interface IAdminCrudHandler
 ```
 
 `TryDeleteVersionAsync` is what the admin `VersionDelete` action and MCP `delete_version` call; the reason
-is shown to the user. `PageModel` refuses (`TryDeleteVersionCoreAsync`) a page version that a page-history entry
-captured (`PageHistoryMessages.VersionInHistory`).
+is shown to the user. A page version that a page-history entry captured is refused
+(`PageHistoryVersionHook`, see [store hooks](20-content-lifecycle.md#store-hooks)).
 
 **Semantics:**
 - `GetIndexViewModelAsync(IQueryCollection)` — default implementation delegates to the parameterless overload; override to support filtering via query string
@@ -318,7 +318,7 @@ Handles the admin inline zone editing views. Delegates to `IContentZoneReader` f
 |--------|-------|--------|
 | GET | `/wadmin/contentzones/zone-edit/{id:guid}` | `ZoneEdit` — one zone (`~/Views/AdminContentZone/ZoneEdit.cshtml`); a draft read (`PreviewConstants.MarkDraftRequest`), so page-owned items render their current draft and version |
 | GET | `/wadmin/contentzones/page/{pageNodeId:guid}` | `PageZones` — the **page zone editor** (`PageZonesEdit.cshtml`); 404 for an unknown page |
-| POST | `/wadmin/contentzones/page/{pageNodeId:guid}/discard` | `DiscardPageZones` — `IPageHistoryService.DiscardUnpublishedChangesAsync` (return to what is live, recorded in page history), then back to the editor |
+| POST | `/wadmin/contentzones/page/{pageNodeId:guid}/discard` | `DiscardPageZones` — `IPageSetService.DiscardUnpublishedChangesAsync` (return to what is live, recorded in page history), then back to the editor |
 
 **Page zone editor.** Opened from a page's title (or its **Edit zones** button) on the Pages list. It lists the page's
 owned zones (`IContentZoneReader.GetPageZoneSlotsAsync`, ordered by slot name) and renders each in

@@ -4,6 +4,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
 
 namespace WebWayCMS.Data.Tests;
@@ -19,7 +20,10 @@ public class ContentStoreTests
     private CmsDbContext NewContext() => TestContexts.Cms(_db);
 
     private ContentStore<ContentBlockDTO> NewStore(CmsDbContext? ctx = null, ContentReadMode mode = ContentReadMode.Published)
-        => TestStore.Create<ContentBlockDTO>(ctx ?? NewContext(), "contentblocks", mode);
+    {
+        ctx ??= NewContext();
+        return TestStore.Create<ContentBlockDTO>(ctx, "contentblocks", mode, hooks: new ContentStoreHooks([], [new PageHistoryVersionHook(ctx)]));
+    }
 
     private static ContentBlockDTO NewBlock(string title = "T", string slug = "", bool hidden = false)
         => new()

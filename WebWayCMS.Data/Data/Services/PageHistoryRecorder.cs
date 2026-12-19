@@ -2,11 +2,12 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 
 namespace WebWayCMS.Data.Services;
 
 /// <inheritdoc cref="IPageHistoryRecorder"/>
-public sealed class PageHistoryRecorder : IPageHistoryRecorder
+public sealed class PageHistoryRecorder : IPageHistoryRecorder, IPageSetChangeHandler
 {
     private readonly Serilog.ILogger _logger = Serilog.Log.ForContext<PageHistoryRecorder>();
 
@@ -40,6 +41,10 @@ public sealed class PageHistoryRecorder : IPageHistoryRecorder
 
         return await RecordAsync(page, await _tree.GetOwnLiveTreeItemsAsync(pageNodeId, ct), PageSetSnapshotKind.Published, note, ct);
     }
+
+    Task IPageSetChangeHandler.DraftChangedAsync(Guid rootNodeId, string note, CancellationToken ct) => RecordDraftAsync(rootNodeId, note, ct);
+
+    Task IPageSetChangeHandler.PublishedAsync(Guid rootNodeId, CancellationToken ct) => RecordPublishedAsync(rootNodeId, "Published", ct);
 
     private async Task<PageSetSnapshot?> RecordAsync(
         IVersionedContent page, List<ContentZoneItemDTO> items, PageSetSnapshotKind kind, string note, CancellationToken ct)

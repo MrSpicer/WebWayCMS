@@ -6,6 +6,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Variants;
@@ -16,13 +17,13 @@ namespace WebWayCMS.Data.Tests;
 public class ContentZoneServiceTests
 {
     private string _db = null!;
-    private IPageHistoryRecorder _recorder = null!;
+    private IPageSetRecorder _recorder = null!;
 
     [SetUp]
     public void SetUp()
     {
         _db = TestContexts.NewDb();
-        _recorder = Substitute.For<IPageHistoryRecorder>();
+        _recorder = Substitute.For<IPageSetRecorder>();
     }
 
     private CmsDbContext NewContext() => TestContexts.Cms(_db);

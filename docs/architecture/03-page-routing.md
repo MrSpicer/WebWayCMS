@@ -124,10 +124,11 @@ Renders a page as one page-history entry (`PageSetSnapshot`) captured it, for th
 screens' Preview frame. Same shape as the draft preview, with three differences:
 
 1. **Admin role only** (admin mode, authenticated, `Admin` — not `Editor`, since the history screens
-   are Admin-only); the entry must exist and belong to `pageNodeId`, else 404
+   are Admin-only); the entry must exist and belong to `pageNodeId`, else 404. A host
+   with no `IPageSetSnapshotSource` answers 404 for every entry
 2. **The page is the captured version** — `IContentStore<PageDTO>.GetVersionAsync(entry.PageVersionId)`
 3. **Snapshot read, not draft read** — `PreviewConstants.MarkSnapshotRequest(httpContext,
-   IPageHistoryService.GetReadSnapshotAsync(entryId))` stores the `ContentReadSnapshot` under
+   IPageSetSnapshotSource.GetReadSnapshotAsync(entryId))` stores the `ContentReadSnapshot` under
    `PreviewConstants.SnapshotRequestItemKey` (and sends `no-store`). `PreviewAwareReadContext` then reads
    `ContentReadMode.Snapshot` for an Admin: the page and its zone items show the captured versions (an
    item added since is hidden), while everything else — articles, content blocks, images, navigation,

@@ -2,12 +2,12 @@ using Microsoft.AspNetCore.Http;
 
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
-using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
@@ -34,7 +34,7 @@ public sealed class PageLayoutModel : ContentWriteHandler<PageLayoutDTO>, IPageL
 
     private readonly IContentZoneService _zones;
 
-    private readonly IPageHistoryService _pageHistory;
+    private readonly IPageSetRecorder _pageSets;
 
     private readonly ISiteService _sites;
 
@@ -48,7 +48,7 @@ public sealed class PageLayoutModel : ContentWriteHandler<PageLayoutDTO>, IPageL
         IContentStore<PageLayoutDTO> store,
         IMapper mapper,
         IContentZoneService zones,
-        IPageHistoryService pageHistory,
+        IPageSetRecorder pageSets,
         ISiteService sites,
         ContentWriteServices services)
         : base(services)
@@ -56,7 +56,7 @@ public sealed class PageLayoutModel : ContentWriteHandler<PageLayoutDTO>, IPageL
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
         _zones = zones ?? throw new ArgumentNullException(nameof(zones));
-        _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
+        _pageSets = pageSets ?? throw new ArgumentNullException(nameof(pageSets));
         _sites = sites ?? throw new ArgumentNullException(nameof(sites));
     }
 
@@ -77,11 +77,11 @@ public sealed class PageLayoutModel : ContentWriteHandler<PageLayoutDTO>, IPageL
         using (ChangeSetScope.UseChangeNote(note))
             result = await SaveDraftAsync(_mapper.Map<PageLayoutDTO>(vm), vm, "An error occurred while saving the page layout.", ct);
         if (result.Success)
-            await _pageHistory.RecordDraftAsync(vm.NodeId!.Value, note, ct);
+            await _pageSets.RecordDraftAsync(vm.NodeId!.Value, note, ct);
         return result;
     }
 
-    /// <summary>A restored layout version is a change to the layout's set, so it is recorded in page history.</summary>
+    /// <summary>A restored layout version is a change to the layout's set, so the page-set change handlers hear of it.</summary>
     protected override async Task<AdminSaveResult> RestoreVersionCoreAsync(Guid versionId, CancellationToken ct = default)
     {
         using var _ = ChangeSetScope.Begin(ChangeSetKind.Restore, null, null);
@@ -90,7 +90,7 @@ public sealed class PageLayoutModel : ContentWriteHandler<PageLayoutDTO>, IPageL
             return new AdminSaveResult(false, result.ErrorMessage);
 
         var restored = await _store.GetVersionAsync(result.VersionId, ct);
-        await _pageHistory.RecordDraftAsync(result.NodeId, $"Layout: {restored?.Version.ChangeNote ?? "Restored an earlier version"}", ct);
+        await _pageSets.RecordDraftAsync(result.NodeId, $"Layout: {restored?.Version.ChangeNote ?? "Restored an earlier version"}", ct);
         return new AdminSaveResult(true);
     }
 
@@ -134,7 +134,7 @@ public sealed class PageLayoutModel : ContentWriteHandler<PageLayoutDTO>, IPageL
             return (false, result.ErrorMessage);
 
         var zones = await _zones.PublishPageZonesAsync(nodeId, ct);
-        await _pageHistory.CaptureAsync(nodeId, ct);
+        await _pageSets.RecordPublishedAsync(nodeId, ct);
         return zones.Errors.Count == 0
             ? (true, null)
             : (false, "Layout published; some zone changes failed: " + string.Join(" ", zones.Errors));
@@ -151,20 +151,8 @@ public sealed class PageLayoutModel : ContentWriteHandler<PageLayoutDTO>, IPageL
         using var _ = ChangeSetScope.Begin(ChangeSetKind.Publish, layoutNodeId, null);
 
         var zones = await _zones.PublishPageZoneItemsAsync(layoutNodeId, itemNodeIds, ct);
-        await _pageHistory.CaptureAsync(layoutNodeId, ct);
+        await _pageSets.RecordPublishedAsync(layoutNodeId, ct);
         return zones;
-    }
-
-    /// <summary>A layout version a page-history entry captured cannot be deleted while that entry exists.</summary>
-    protected override async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionCoreAsync(Guid id, CancellationToken ct = default)
-    {
-        var entries = await _pageHistory.GetSnapshotsReferencingVersionAsync(id, ct);
-        if (entries.Count > 0)
-            return (false, PageHistoryMessages.VersionInHistory(entries[0]));
-
-        return await DeleteVersionCoreAsync(id, ct)
-            ? (true, null)
-            : (false, IContentWriteHandler.VersionNotDeletedMessage);
     }
 
     /// <summary>

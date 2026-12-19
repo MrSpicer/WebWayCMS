@@ -165,29 +165,31 @@ One row per change to a page set: a page version plus every **active** zone item
 zone tree (nested zones included), as `PageSetSnapshotItem` rows (`ItemNodeId`, `ItemVersionId`,
 denormalized `ZoneNodeId`/`Ordinal`), with `Kind`, `Note` and `StateHash` (a content hash, no version ids).
 Tables `PageSetSnapshots` / `PageSetSnapshotItems` (items cascade with their snapshot; the FKs to
-`ContentNodes`/`ContentVersions` are **restrict**). Written by `IPageHistoryRecorder`:
+`ContentNodes`/`ContentVersions` are **restrict**). Written by `PageHistoryRecorder`, one of the
+`IPageSetChangeHandler`s: page, page layout and zone writes report to `IPageSetRecorder`, which tells every handler and
+knows none of them. With no handler registered, nothing is recorded and the writes are unchanged.
 
-- **Draft** entries (`RecordDraftAsync`: the page's current draft + the active current drafts, descending
+- **Draft** entries (`DraftChangedAsync`: the page's current draft + the active current drafts, descending
   only through active containers) after every page save/restore (`PageModel`), every zone item
   add/edit/settings/remove/move/reorder/restore (`ContentZoneService`, once per write after it committed,
   for every page or page layout whose tree holds the zone — `PageZoneTree.GetPagesForZoneAsync`),
   and every revert/discard.
-- **Published** entries (`RecordPublishedAsync`, via `IPageHistoryService.CaptureAsync`: the published page
+- **Published** entries (`PublishedAsync`: the published page
   + the active published items) after `PageModel.PublishPageAsync` and `PublishZoneItemsAsync`.
 - An entry whose `StateHash` equals the latest one (Draft: latest of either kind; Published: latest
   Published) is skipped. A failed write is logged and never fails the change.
 
 The zone-tree queries (walk up, walk down, live/draft tree items, content-aware pending) live in
-`PageZoneTree`, shared by `ContentZoneService`, `PageHistoryService` and the recorder so none depends on
+`PageZoneTree`, shared by `ContentZoneService`, `PageSetService` and the recorder so none depends on
 another.
 
 - **Versions are immutable** (every save mints one), so an entry always shows exactly what it captured.
 - **Deletes.** A user deleting a single captured page or item version is refused by the handlers
-  (`TryDeleteVersionAsync` on the page, page layout and zone item handlers, message from `PageHistoryMessages`) — with an entry
+  (`TryDeleteVersionAsync`, asking `PageHistoryVersionHook`, an [`IContentVersionDeletionHook`](20-content-lifecycle.md#store-hooks)) — with an entry
   per change that covers most versions. Any hard delete inside the store (`DeleteAsync`,
   `DeleteVersionAsync` — page delete, zone delete) removes **whole** snapshots that reference the deleted
   versions first.
-- **Revert** (`IPageHistoryService.RevertAsync`): one transaction, one `Restore` change set rooted at the
+- **Revert** (`IPageHistoryService.RevertAsync`, over `IPageSetService.RestoreAsync`): one transaction, one `Restore` change set rooted at the
   page. The page and each captured item get the captured content and placement as **new drafts** (items
   already content-equal are skipped); every other item in the tree becomes an inactive draft (never
   deleted), moved past the zone's last ordinal if it would share a captured one. Guarded by a draft
@@ -195,7 +197,7 @@ another.
   refused with `StaleStateMessage` when the page changed since. Metadata is normalized through a
   Core-supplied `RestorableMetadata` delegate (List→Single grandfathering). The revert is recorded as a
   Draft entry.
-- **Discard** (`IPageHistoryService.DiscardUnpublishedChangesAsync`, the page editor's "Discard changes"):
+- **Discard** (`IPageSetService.DiscardUnpublishedChangesAsync`, which needs no history, the page editor's "Discard changes"):
   the revert mechanics with what is live as the target — edited items get their live content and placement
   back, never-live items (or live as removed) become inactive drafts, the page returns to its published
   fields. In a translation, a widget whose own draft has no counterpart in the target (it was live there only
@@ -446,7 +448,7 @@ q.Where(e => e.Version.Culture == ctx.Culture
 Both branches are single-row index seeks against the filtered unique indexes. Reads never filter on
 `PublishStartUtc`/`PublishEndUtc`: scheduled publishing changes the version states at those times instead (see
 [22-scheduled-publishing](22-scheduled-publishing.md)), and a publish whose end has already passed is refused
-(`ContentStore.ExpiredEndDateMessage`).
+(`ScheduledPublishRule.ExpiredEndDateMessage`).
 
 A third mode, `ContentReadMode.Snapshot`, renders a page-history entry: when the context carries a
 `ContentReadSnapshot(GovernedNodeIds, VersionIds)` (the `IContentReadContext.Snapshot` default member;
@@ -454,7 +456,7 @@ null everywhere but an admin page-history preview), a governed node reads only a
 `VersionIds` — or nothing, which is how an item added after the entry is hidden — and every other node
 reads `Published` **along the request's variant chain** (an entry captured in a translation renders its
 untranslated layout, widgets and related content through their fallback's published version, exactly as the
-live culture-prefixed URL does). `IPageHistoryService.GetReadSnapshotAsync` governs the page plus every
+live culture-prefixed URL does). `IPageSetSnapshotSource.GetReadSnapshotAsync` governs the page plus every
 item that has sat in its zone tree. Snapshot mode without a snapshot falls back to `Published`.
 
 **Reads (version-explicit / admin):**

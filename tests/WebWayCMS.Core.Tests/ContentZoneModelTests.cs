@@ -13,6 +13,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
@@ -35,7 +36,7 @@ public class ContentZoneModelTests
     private ICMSRouteService _routeService = null!;
     private IRouteRegistrationService _routeRegistration = null!;
     private IChangeSetScope _changeSetScope = null!;
-    private IPageHistoryService _pageHistory = null!;
+    private IContentVersionDeletionHook _deletionHook = null!;
     private IWidgetSlotDiscovery _slotDiscovery = null!;
     private ContentZoneModel _model = null!;
     private ContentZoneReader _reader = null!;
@@ -69,10 +70,10 @@ public class ContentZoneModelTests
         _registry = RegistrySubstitutes.Widgets();
         _viewDiscovery = Substitute.For<IViewDiscoveryService>();
         _changeSetScope = Substitute.For<IChangeSetScope>();
-        _pageHistory = Substitute.For<IPageHistoryService>();
         _slotDiscovery = Substitute.For<IWidgetSlotDiscovery>();
-        _pageHistory.GetSnapshotsReferencingVersionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<PageSetSnapshot>());
-        _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _deletionHook = Substitute.For<IContentVersionDeletionHook>();
+        _deletionHook.RefuseAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((string?)null);
+        _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), hooks: new ContentStoreHooks([], [_deletionHook])));
         _reader = new ContentZoneReader(_service, _registry);
         _admin = new ContentZoneAdminHandler(_model, _zoneStore, _service, _registry, _viewDiscovery, _routeService);
 
@@ -125,14 +126,14 @@ public class ContentZoneModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ContentZoneModel(null!, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, null!, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, _zoneStore, null!, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, null!, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(null!, _zoneStore, _itemStore, _registry, _routeRegistration, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(_service, null!, _itemStore, _registry, _routeRegistration, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(_service, _zoneStore, null!, _registry, _routeRegistration, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, null!, _routeRegistration, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
             Assert.That(() => new ContentZoneAdminHandler(_model, _zoneStore, _service, _registry, null!, _routeService), Throws.ArgumentNullException);
             Assert.That(() => new ContentZoneAdminHandler(_model, _zoneStore, _service, _registry, _viewDiscovery, null!), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, null!, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, null!, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _slotDiscovery, new ContentWriteServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
         });
     }
 
@@ -369,7 +370,7 @@ public class ContentZoneModelTests
     public async Task GetByIdAndGetZones_InANonDefaultVariant_ReadTheDefaultVariantZones()
     {
         var scope = new ContentVariantScope();
-        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
         var zone = Zone();
         var seen = new List<ContentVariant>();
         _zoneStore.GetCurrentDraftAsync(zone.Version.Node.Id, Arg.Any<CancellationToken>())
@@ -1131,13 +1132,6 @@ public class ContentZoneModelTests
     // --- Page history: one-step restore, history guard ---
 
     [Test]
-    public void Constructor_NullPageHistory_Throws()
-    {
-        Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, null!, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
-            Throws.ArgumentNullException);
-    }
-
-    [Test]
     public async Task ChildHandler_VersionHistory_UntranslatedWidgetFallsBackToItsParentCulture()
     {
         var scope = new ContentVariantScope();
@@ -1148,7 +1142,7 @@ public class ContentZoneModelTests
             new SiteCultureInfo("fr", false, 1),
             new SiteCultureInfo("fr-ca", false, 2)
         ]);
-        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
                 variantScope: scope, sites: site));
         var item = Item("C", "{}");
         item.Version.Culture = "fr";
@@ -1358,7 +1352,7 @@ public class ContentZoneModelTests
         var child = Items;
         var versionId = Guid.NewGuid();
         var entry = new PageSetSnapshot { Id = Guid.NewGuid(), CreatedUtc = DateTime.UtcNow };
-        _pageHistory.GetSnapshotsReferencingVersionAsync(versionId, Arg.Any<CancellationToken>()).Returns([entry]);
+        _deletionHook.RefuseAsync(versionId, Arg.Any<CancellationToken>()).Returns(PageHistoryVersionHook.VersionInHistory(entry));
 
         var (success, error) = await child.TryDeleteVersionAsync(versionId);
         var deleted = await child.DeleteVersionAsync(versionId);
@@ -1736,7 +1730,7 @@ public class ContentZoneModelTests
     public async Task GetItemByNodeIdAsync_UntranslatedItemInATranslation_FallsBackToTheDefaultsDraft()
     {
         var scope = new WebWayCMS.Data.Services.Variants.ContentVariantScope();
-        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
         var nodeId = Guid.NewGuid();
         var english = new ContentZoneItemDTO { ComponentName = "En" };
         WebWayCMS.Data.Services.Variants.ContentVariant? readIn = null;
@@ -1770,7 +1764,7 @@ public class ContentZoneModelTests
             new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr", false, 1),
             new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr-ca", false, 2)
         ]);
-        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
                 variantScope: scope, sites: sites));
         var nodeId = Guid.NewGuid();
         var french = new ContentZoneItemDTO { ComponentName = "Fr" };

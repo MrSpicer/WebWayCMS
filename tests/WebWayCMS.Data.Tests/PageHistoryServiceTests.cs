@@ -6,6 +6,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Variants;
 
@@ -33,7 +34,8 @@ public class PageHistoryServiceTests
         PageHistoryService History,
         PageZoneTree Tree,
         PageHistoryRecorder Recorder,
-        ContentStore<PageLayoutDTO> Layouts);
+        ContentStore<PageLayoutDTO> Layouts,
+        PageSetService PageSets);
 
     /// <summary>A context whose save fails whenever it would write a page-history snapshot.</summary>
     private sealed class SnapshotRejectingContext : CmsDbContext
@@ -72,10 +74,12 @@ public class PageHistoryServiceTests
         // Zone writes record their own entries only when a test asks for it, so the other tests see just
         // the entries they record explicitly.
         var zones = new ContentZoneService(ctx, zoneStore, items, rc, scope, Substitute.For<ICMSRouteService>(), tree,
-            recordZoneWrites ? recorder : Substitute.For<IPageHistoryRecorder>(), variantScope: variantScope);
+            recordZoneWrites ? new PageSetRecorder([recorder]) : Substitute.For<IPageSetRecorder>(), variantScope: variantScope);
         var layouts = new ContentStore<PageLayoutDTO>(ctx, rc, scope, user, "pagelayouts", variantScope: variantScope);
-        var history = new PageHistoryService(ctx, pageStore ?? pages, historyItemStore ?? items, tree, recorder, scope, new CmsTransaction(ctx), layouts, variantScope: variantScope);
-        return new Graph(ctx, scope, pages, items, zones, history, tree, recorder, layouts);
+        var pageSets = new PageSetService(ctx, pageStore ?? pages, historyItemStore ?? items, tree, new PageSetRecorder([recorder]), scope,
+            new CmsTransaction(ctx), layouts, variantScope: variantScope);
+        var history = new PageHistoryService(ctx, pageStore ?? pages, tree, recorder, pageSets, layouts, variantScope: variantScope);
+        return new Graph(ctx, scope, pages, items, zones, history, tree, recorder, layouts, pageSets);
     }
 
     private async Task<Guid> CreatePageAsync(string title = "Home", bool publish = true)
@@ -173,7 +177,7 @@ public class PageHistoryServiceTests
     private async Task<ContentZoneItemDTO> DraftAsync(Guid itemNodeId)
         => (await NewGraph().Items.GetCurrentDraftAsync(itemNodeId))!;
 
-    private async Task<string> TokenAsync(Guid pageNodeId) => (await NewGraph().History.GetDraftStateTokenAsync(pageNodeId))!;
+    private async Task<string> TokenAsync(Guid pageNodeId) => (await NewGraph().PageSets.GetDraftStateTokenAsync(pageNodeId))!;
 
     [Test]
     public void Constructor_NullArgs_Throws()
@@ -181,19 +185,25 @@ public class PageHistoryServiceTests
         var g = NewGraph();
         var user = new DefaultContentUserContext();
         var tx = new CmsTransaction(g.Context);
+        var rec = new PageSetRecorder([g.Recorder]);
         Assert.Multiple(() =>
         {
-            Assert.That(() => new PageHistoryService(null!, g.Pages, g.Items, g.Tree, g.Recorder, g.Scope, tx), Throws.ArgumentNullException);
-            Assert.That(() => new PageHistoryService(g.Context, null!, g.Items, g.Tree, g.Recorder, g.Scope, tx), Throws.ArgumentNullException);
-            Assert.That(() => new PageHistoryService(g.Context, g.Pages, null!, g.Tree, g.Recorder, g.Scope, tx), Throws.ArgumentNullException);
-            Assert.That(() => new PageHistoryService(g.Context, g.Pages, g.Items, null!, g.Recorder, g.Scope, tx), Throws.ArgumentNullException);
-            Assert.That(() => new PageHistoryService(g.Context, g.Pages, g.Items, g.Tree, null!, g.Scope, tx), Throws.ArgumentNullException);
-            Assert.That(() => new PageHistoryService(g.Context, g.Pages, g.Items, g.Tree, g.Recorder, null!, tx), Throws.ArgumentNullException);
-            Assert.That(() => new PageHistoryService(g.Context, g.Pages, g.Items, g.Tree, g.Recorder, g.Scope, null!), Throws.ArgumentNullException);
+            Assert.That(() => new PageSetService(null!, g.Pages, g.Items, g.Tree, rec, g.Scope, tx), Throws.ArgumentNullException);
+            Assert.That(() => new PageSetService(g.Context, null!, g.Items, g.Tree, rec, g.Scope, tx), Throws.ArgumentNullException);
+            Assert.That(() => new PageSetService(g.Context, g.Pages, null!, g.Tree, rec, g.Scope, tx), Throws.ArgumentNullException);
+            Assert.That(() => new PageSetService(g.Context, g.Pages, g.Items, null!, rec, g.Scope, tx), Throws.ArgumentNullException);
+            Assert.That(() => new PageSetService(g.Context, g.Pages, g.Items, g.Tree, null!, g.Scope, tx), Throws.ArgumentNullException);
+            Assert.That(() => new PageSetService(g.Context, g.Pages, g.Items, g.Tree, rec, null!, tx), Throws.ArgumentNullException);
+            Assert.That(() => new PageSetService(g.Context, g.Pages, g.Items, g.Tree, rec, g.Scope, null!), Throws.ArgumentNullException);
             Assert.That(() => new PageHistoryRecorder(null!, g.Tree, g.Scope, user), Throws.ArgumentNullException);
             Assert.That(() => new PageHistoryRecorder(g.Context, null!, g.Scope, user), Throws.ArgumentNullException);
             Assert.That(() => new PageHistoryRecorder(g.Context, g.Tree, null!, user), Throws.ArgumentNullException);
             Assert.That(() => new PageHistoryRecorder(g.Context, g.Tree, g.Scope, null!), Throws.ArgumentNullException);
+            Assert.That(() => new PageHistoryService(null!, g.Pages, g.Tree, g.Recorder, g.PageSets), Throws.ArgumentNullException);
+            Assert.That(() => new PageHistoryService(g.Context, null!, g.Tree, g.Recorder, g.PageSets), Throws.ArgumentNullException);
+            Assert.That(() => new PageHistoryService(g.Context, g.Pages, null!, g.Recorder, g.PageSets), Throws.ArgumentNullException);
+            Assert.That(() => new PageHistoryService(g.Context, g.Pages, g.Tree, null!, g.PageSets), Throws.ArgumentNullException);
+            Assert.That(() => new PageHistoryService(g.Context, g.Pages, g.Tree, g.Recorder, null!), Throws.ArgumentNullException);
         });
     }
 
@@ -483,8 +493,8 @@ public class PageHistoryServiceTests
         await PublishZonesAsync(page);
         await NewGraph().Zones.RemoveItemAsync(removed);
 
-        var state = await NewGraph().History.GetCurrentStateAsync(page);
-        var unknown = await NewGraph().History.GetCurrentStateAsync(Guid.NewGuid());
+        var state = await NewGraph().PageSets.GetCurrentStateAsync(page);
+        var unknown = await NewGraph().PageSets.GetCurrentStateAsync(Guid.NewGuid());
 
         Assert.Multiple(() =>
         {
@@ -508,7 +518,7 @@ public class PageHistoryServiceTests
         {
             Assert.That(after, Is.Not.EqualTo(before));
             Assert.That(await TokenAsync(page), Is.EqualTo(after), "stable while nothing changes");
-            Assert.That(await NewGraph().History.GetDraftStateTokenAsync(Guid.NewGuid()), Is.Null);
+            Assert.That(await NewGraph().PageSets.GetDraftStateTokenAsync(Guid.NewGuid()), Is.Null);
         });
     }
 
@@ -533,6 +543,52 @@ public class PageHistoryServiceTests
             Assert.That(none, Is.Empty);
         });
     }
+
+    [Test]
+    public async Task VersionHook_RefusesACapturedVersion_NamingTheNewestEntry()
+    {
+        var page = await CreatePageAsync();
+        var snapshot = await CaptureAsync(page);
+        var hook = new PageHistoryVersionHook(NewContext());
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await hook.RefuseAsync(snapshot.PageVersionId), Is.EqualTo(PageHistoryVersionHook.VersionInHistory(snapshot)));
+            Assert.That(await hook.RefuseAsync(Guid.NewGuid()), Is.Null);
+            Assert.That(() => new PageHistoryVersionHook(null!), Throws.ArgumentNullException);
+        });
+    }
+
+    [Test]
+    public async Task Recorder_AsAChangeHandler_RecordsDraftsAndPublishes()
+    {
+        var page = await CreatePageAsync();
+        IPageSetChangeHandler handler = NewGraph().Recorder;
+
+        await handler.DraftChangedAsync(page, "Page edited");
+        await handler.PublishedAsync(page);
+
+        var kinds = (await NewGraph().History.ListAsync(page)).Select(e => (e.Kind, e.Note));
+        Assert.That(kinds, Is.EquivalentTo(new[] { (PageSetSnapshotKind.Draft, "Page edited"), (PageSetSnapshotKind.Published, "Published") }));
+    }
+
+    [Test]
+    public async Task FindAsync_ReturnsWhatAPreviewNeeds_OrNull()
+    {
+        var page = await CreatePageAsync();
+        var snapshot = await CaptureAsync(page);
+        var history = NewGraph().History;
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await history.FindAsync(snapshot.Id), Is.EqualTo(new PageSetSnapshotReference(page, snapshot.PageVersionId, ContentVariant.Default)));
+            Assert.That(await history.FindAsync(Guid.NewGuid()), Is.Null);
+        });
+    }
+
+    [Test]
+    public void RestoreAsync_Null_Throws()
+        => Assert.That(() => NewGraph().PageSets.RestoreAsync(null!), Throws.ArgumentNullException);
 
     [Test]
     public async Task GetReadSnapshotAsync_GovernsTheWholeTree_SoALaterItemIsHidden()
@@ -946,9 +1002,9 @@ public class PageHistoryServiceTests
         var g = NewGraph();
         var draft = (await g.Layouts.GetCurrentDraftAsync(layout))!;
         await g.Layouts.SaveDraftAsync(draft with { ViewName = "_LayoutAdmin" }, draft.Version.VersionNumber);
-        var pending = await NewGraph().History.GetPagesWithUnpublishedChangesAsync([layout]);
+        var pending = await NewGraph().PageSets.GetPagesWithUnpublishedChangesAsync([layout]);
 
-        var discard = await NewGraph().History.DiscardUnpublishedChangesAsync(layout);
+        var discard = await NewGraph().PageSets.DiscardUnpublishedChangesAsync(layout);
 
         Assert.Multiple(async () =>
         {
@@ -957,7 +1013,7 @@ public class PageHistoryServiceTests
             Assert.That(discard, Is.EqualTo((true, (string?)null)));
             Assert.That((await NewGraph().Layouts.GetCurrentDraftAsync(layout))!.ViewName, Is.EqualTo("_Layout"));
             Assert.That((await DraftAsync(widget)).ComponentPropertiesJson, Is.EqualTo("{\"v\":1}"));
-            Assert.That(await NewGraph().History.GetPagesWithUnpublishedChangesAsync([layout]), Is.Empty);
+            Assert.That(await NewGraph().PageSets.GetPagesWithUnpublishedChangesAsync([layout]), Is.Empty);
         });
 
         await EditItemAsync(widget, "{\"v\":3}");
@@ -974,9 +1030,9 @@ public class PageHistoryServiceTests
     {
         var page = await CreatePageAsync(publish: false);
 
-        var result = await NewGraph().History.DiscardUnpublishedChangesAsync(page);
+        var result = await NewGraph().PageSets.DiscardUnpublishedChangesAsync(page);
 
-        Assert.That(result, Is.EqualTo((false, IPageHistoryService.NotPublishedMessage)));
+        Assert.That(result, Is.EqualTo((false, IPageSetService.NotPublishedMessage)));
     }
 
     [Test]
@@ -994,12 +1050,12 @@ public class PageHistoryServiceTests
         int versionsBefore;
         await using (var ctx = NewContext())
             versionsBefore = ctx.Set<ContentVersion>().Count();
-        var pendingBefore = await NewGraph().History.GetPagesWithUnpublishedChangesAsync([page]);
+        var pendingBefore = await NewGraph().PageSets.GetPagesWithUnpublishedChangesAsync([page]);
 
-        var result = await NewGraph().History.DiscardUnpublishedChangesAsync(page);
+        var result = await NewGraph().PageSets.DiscardUnpublishedChangesAsync(page);
 
         await using var verify = NewContext();
-        var pendingAfter = await NewGraph().History.GetPagesWithUnpublishedChangesAsync([page]);
+        var pendingAfter = await NewGraph().PageSets.GetPagesWithUnpublishedChangesAsync([page]);
         Assert.Multiple(async () =>
         {
             Assert.That(result, Is.EqualTo((true, (string?)null)));
@@ -1026,7 +1082,7 @@ public class PageHistoryServiceTests
         var column = await NestedZoneAsync(layout);
         await NewGraph().Zones.MoveItemAsync(live, column, 0);
 
-        var result = await NewGraph().History.DiscardUnpublishedChangesAsync(page);
+        var result = await NewGraph().PageSets.DiscardUnpublishedChangesAsync(page);
 
         Assert.Multiple(async () =>
         {
@@ -1071,7 +1127,7 @@ public class PageHistoryServiceTests
                 await g.Zones.AddItemAsync(nested, item);
                 widgetId = item.Version.Node.Id;
                 await g.Zones.PublishPageZonesAsync(page);
-                result = await g.History.DiscardUnpublishedChangesAsync(page);
+                result = await g.PageSets.DiscardUnpublishedChangesAsync(page);
                 stillActive = (await g.Items.GetCurrentDraftAsync(widgetId))!.IsActive;
             }
         }
@@ -1107,7 +1163,7 @@ public class PageHistoryServiceTests
                 var shown = (await g.Zones.GetItemByNodeIdAsync(widget))!;
                 Assert.That(await g.Zones.UpdateItemAsync(shown with { ComponentPropertiesJson = "{\"v\":2}" }), Is.True);
 
-                result = await g.History.DiscardUnpublishedChangesAsync(page);
+                result = await g.PageSets.DiscardUnpublishedChangesAsync(page);
                 frWidget = await g.Items.GetCurrentDraftAsync(widget);
             }
         }
@@ -1148,7 +1204,7 @@ public class PageHistoryServiceTests
                 frPage.Version.Title = "Brouillon";
                 await g.Pages.SaveDraftAsync(frPage, null);
 
-                result = await g.History.DiscardUnpublishedChangesAsync(page);
+                result = await g.PageSets.DiscardUnpublishedChangesAsync(page);
                 frWidget = await g.Items.GetCurrentDraftAsync(widget);
             }
         }
@@ -1186,7 +1242,7 @@ public class PageHistoryServiceTests
                 var removed = (await g.Items.GetCurrentDraftAsync(widget))!;
                 Assert.That(await g.Zones.UpdateItemAsync(removed with { IsActive = true, ComponentPropertiesJson = "{\"v\":3}" }), Is.True);
 
-                var token = (await g.History.GetDraftStateTokenAsync(page))!;
+                var token = (await g.PageSets.GetDraftStateTokenAsync(page))!;
                 result = await g.History.RevertAsync(removedEntry, token, KeepMetadata);
                 frWidget = await g.Items.GetCurrentDraftAsync(widget);
             }
@@ -1211,7 +1267,7 @@ public class PageHistoryServiceTests
         await RenamePageAsync(renamedBack, "Away");
         await RenamePageAsync(renamedBack, "Back");
 
-        var history = NewGraph().History;
+        var history = NewGraph().PageSets;
         var pending = await history.GetPagesWithUnpublishedChangesAsync([neverLive, upToDate, renamed, renamedBack, Guid.NewGuid()]);
 
         Assert.Multiple(async () =>

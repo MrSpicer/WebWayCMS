@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
-using System.Security.Claims;
 
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
 using Serilog;
@@ -11,6 +9,7 @@ using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Scheduling;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Users;
 
 namespace WebWayCMS.Scheduling;
 
@@ -96,7 +95,8 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
         }
         else
         {
-            var principal = await PrincipalForAsync(services, userId.Value);
+            var source = services.GetService<IUserPrincipalSource>();
+            var principal = source == null ? null : await source.FindAsync(userId.Value, ct);
             if (principal == null)
                 return UnusableUserMessage;
             actor = UserActorScope.Begin(principal);
@@ -119,19 +119,6 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
             action.Kind, action.ContentTypeKey, action.NodeId, action.DueUtc, (object?)userId ?? "the system",
             string.IsNullOrEmpty(result.ErrorMessage) ? string.Empty : ": " + result.ErrorMessage);
         return null;
-    }
-
-    /// <summary>
-    /// The user's principal as a sign-in would build it (current roles), or null when the account can't act: the
-    /// same rule as an MCP token (missing, locked out — which a soft delete is — or email not confirmed).
-    /// </summary>
-    private static async Task<ClaimsPrincipal?> PrincipalForAsync(IServiceProvider services, Guid userId)
-    {
-        var users = services.GetRequiredService<UserManager<IdentityUser>>();
-        var user = await users.FindByIdAsync(userId.ToString());
-        if (user == null || await users.IsLockedOutAsync(user) || !await users.IsEmailConfirmedAsync(user))
-            return null;
-        return await services.GetRequiredService<IUserClaimsPrincipalFactory<IdentityUser>>().CreateAsync(user);
     }
 
     private void ReportOnce(ScheduledAction action, string reason, Exception? ex)

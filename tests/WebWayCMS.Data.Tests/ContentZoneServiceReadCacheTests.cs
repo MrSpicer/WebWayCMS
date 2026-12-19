@@ -6,6 +6,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
 
@@ -37,7 +38,7 @@ public class ContentZoneServiceReadCacheTests
         var zoneStore = new ContentStore<ContentZoneDTO>(context, rc, scope, new DefaultContentUserContext(), "contentzones");
         var itemStore = new ContentStore<ContentZoneItemDTO>(context, rc, scope, new DefaultContentUserContext(), "contentzoneitems");
         return new ContentZoneService(context, zoneStore, itemStore, rc, scope, Substitute.For<ICMSRouteService>(),
-            new PageZoneTree(context), Substitute.For<IPageHistoryRecorder>(), readCache);
+            new PageZoneTree(context), Substitute.For<IPageSetRecorder>(), readCache);
     }
 
     private static ContentZoneDTO PublishedZone(string name)

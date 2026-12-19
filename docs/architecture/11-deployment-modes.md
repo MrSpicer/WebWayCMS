@@ -96,26 +96,24 @@ no authorization guard is registered (see [20-content-lifecycle](20-content-life
 ## 3. What Each Mode Does at Startup
 
 ```
-UseWebWayCmsRendering                  UseWebWayCmsAdmin
-─────────────────────                  ─────────────────────
-ApplyCmsPendingMigrations              ApplyCmsPendingMigrations
-EnsureDefaultSite                      EnsureDefaultSite
-                                       EnsureContentRelationsValid
-                                       EnsureCmsRolesAndAdminSeeded
-                                       EnsureMcpSeedTokens
-EnsureContentTypeRegistrationsSeeded   EnsureContentTypeRegistrationsSeeded
-EnsureWidgetRegistrationsSeeded        EnsureWidgetRegistrationsSeeded
-EnsureFormComponentRegistrationsSeeded EnsureFormComponentRegistrationsSeeded
-EnsurePageControllerRegistrationsSeeded EnsurePageControllerRegistrationsSeeded
-EnsureCodeBasedRoutesSeeded            EnsureCodeBasedRoutesSeeded
-                                       EnsureJsonContentSeeded
-ConfigureRenderingPipeline             ConfigureAdminPipeline
+ApplyCmsPendingMigrations
+EnsureDefaultSite
+boot steps: BeforeRegistrations        admin: relation checks, roles and first admin, MCP seed tokens
+EnsureContentTypeRegistrationsSeeded
+EnsureWidgetRegistrationsSeeded
+EnsureFormComponentRegistrationsSeeded
+EnsurePageControllerRegistrationsSeeded
+EnsureCodeBasedRoutesSeeded
+boot steps: BeforeContent
+EnsureJsonContentSeeded                admin only
+boot steps: AfterContent
+ConfigureCmsPipeline
 ```
 
-The only differences: admin mode seeds roles and the admin user, runs the JSON content seeder (which
-creates every page the CMS ships, Home and the `/wadmin` pages included), and
-its pipeline calls `MapWebWayCmsMcp()` before mapping endpoints. Both pipelines run the identical
-`ConfigureSharedMiddleware` and `MapCmsEndpoints`.
+Both modes run the same sequence and the same middleware pipeline. The differences: admin mode runs the JSON content
+seeder (which creates every page the CMS ships, Home and the `/wadmin` pages included), and only admin mode registers
+the boot steps and pipeline steps of the admin features (roles, the admin culture, MCP). A module says which kinds of
+host it applies to with `IWebWayCmsModule.HostKinds`.
 
 Note that **both modes run the registration seeders and the default-site step** (which reads the content
 seed's `site` block in both modes, so whichever host boots first creates the same site; see

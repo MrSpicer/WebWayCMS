@@ -8,6 +8,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
@@ -40,7 +41,7 @@ public class ContentZoneConfigRelationTests
     private ICMSRouteService _routeService = null!;
     private IRouteRegistrationService _routeRegistration = null!;
     private IChangeSetScope _changeSetScope = null!;
-    private IPageHistoryService _pageHistory = null!;
+    private IContentVersionDeletionHook _deletionHook = null!;
     private IWidgetSlotDiscovery _slotDiscovery = null!;
     private IRelationBinder _binder = null!;
     private ContentZoneModel _model = null!;
@@ -70,14 +71,13 @@ public class ContentZoneConfigRelationTests
         _registry = RegistrySubstitutes.Widgets();
         _viewDiscovery = Substitute.For<IViewDiscoveryService>();
         _changeSetScope = Substitute.For<IChangeSetScope>();
-        _pageHistory = Substitute.For<IPageHistoryService>();
         _slotDiscovery = Substitute.For<IWidgetSlotDiscovery>();
         _binder = Substitute.For<IRelationBinder>();
         _binder.ValidateAsync(Arg.Any<object>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((AdminSaveResult?)null);
 
-        _pageHistory.GetSnapshotsReferencingVersionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(new List<PageSetSnapshot>());
+        _deletionHook = Substitute.For<IContentVersionDeletionHook>();
+        _deletionHook.RefuseAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((string?)null);
         _service.GetOwnedSlotsWithItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<string>());
         _service.GetDescendantItemNodeIdsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -89,7 +89,7 @@ public class ContentZoneConfigRelationTests
             ConfigurationTypeName = ConfigTypeName
         });
 
-        _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, _binder, TestSupport.PassThroughDeletes()));
+        _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _slotDiscovery, new ContentWriteServices(_changeSetScope, _binder, TestSupport.PassThroughDeletes(), hooks: new ContentStoreHooks([], [_deletionHook])));
     }
 
     private static ContentZoneItemDTO Item(Guid nodeId, string json, Guid? imageId = null)

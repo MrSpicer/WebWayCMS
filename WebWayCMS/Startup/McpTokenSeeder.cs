@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -22,57 +21,44 @@ namespace WebWayCMS.Startup;
 [ExcludeFromCodeCoverage]
 internal static class McpTokenSeeder
 {
-    internal static WebApplication EnsureMcpSeedTokens(this WebApplication app, bool throwOnError = false)
+    internal static async Task SeedAsync(IServiceProvider services, CancellationToken ct)
     {
         var logger = Log.ForContext(typeof(McpTokenSeeder));
-        var options = app.Services.GetRequiredService<IOptions<McpOptions>>().Value;
+        var options = services.GetRequiredService<IOptions<McpOptions>>().Value;
         if (!options.Enabled || options.SeedTokens.Count == 0)
-            return app;
+            return;
 
-        if (!app.Environment.IsDevelopment())
+        var environment = services.GetRequiredService<IHostEnvironment>();
+        if (!environment.IsDevelopment())
         {
             if (!options.AllowSeedTokensOutsideDevelopment)
             {
                 logger.Warning("Ignoring {Count} Mcp:SeedTokens entries: seed tokens apply only in the Development environment.",
                     options.SeedTokens.Count);
-                return app;
+                return;
             }
 
             logger.Warning("Applying {Count} Mcp:SeedTokens entries in the {Environment} environment because Mcp:AllowSeedTokensOutsideDevelopment is set. Never set it on a real deployment.",
-                options.SeedTokens.Count, app.Environment.EnvironmentName);
+                options.SeedTokens.Count, environment.EnvironmentName);
         }
 
-        using var scope = app.Services.CreateScope();
-        var services = scope.ServiceProvider;
+        var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
+        var tokens = services.GetRequiredService<IApiTokenService>();
 
-        try
+        foreach (var seed in options.SeedTokens)
         {
-            var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
-            var tokens = services.GetRequiredService<IApiTokenService>();
-
-            foreach (var seed in options.SeedTokens)
+            var user = await userManager.FindByEmailAsync(seed.UserEmail);
+            if (user == null)
             {
-                var user = userManager.FindByEmailAsync(seed.UserEmail).GetAwaiter().GetResult();
-                if (user == null)
-                {
-                    logger.Warning("MCP seed token {Name} skipped: no user has its configured UserEmail.", seed.Name);
-                    continue;
-                }
-
-                var (success, error) = tokens.UpsertSeedTokenAsync(user.Id, seed.Name, seed.Token).GetAwaiter().GetResult();
-                if (success)
-                    logger.Information("MCP seed token {Name} is live.", seed.Name);
-                else
-                    logger.Warning("MCP seed token {Name} not created: {Error}", seed.Name, error);
+                logger.Warning("MCP seed token {Name} skipped: no user has its configured UserEmail.", seed.Name);
+                continue;
             }
-        }
-        catch (Exception ex)
-        {
-            logger.Error(ex, "An error occurred seeding MCP tokens.");
-            if (throwOnError)
-                throw;
-        }
 
-        return app;
+            var (success, error) = await tokens.UpsertSeedTokenAsync(user.Id, seed.Name, seed.Token, ct);
+            if (success)
+                logger.Information("MCP seed token {Name} is live.", seed.Name);
+            else
+                logger.Warning("MCP seed token {Name} not created: {Error}", seed.Name, error);
+        }
     }
 }

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Controllers;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
@@ -14,7 +15,6 @@ using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.ContentZone;
-using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Pages;
 using WebWayCMS.Services;
@@ -29,7 +29,7 @@ public sealed class PageAdminHandler : AdminCrudModel<PageDTO>
     private readonly IPageReader _reader;
     private readonly PageRegistryHandler _registryHandler;
     private readonly ICMSRouteService _routeService;
-    private readonly IPageHistoryService _pageHistory;
+    private readonly IPageSetService _pageSets;
     private readonly IContentReadContext? _readContext;
     private readonly ISiteRegistry? _siteRegistry;
 
@@ -40,7 +40,7 @@ public sealed class PageAdminHandler : AdminCrudModel<PageDTO>
         IPageControllerRegistry registry,
         IViewDiscoveryService viewDiscovery,
         ICMSRouteService routeService,
-        IPageHistoryService pageHistory,
+        IPageSetService pageSets,
         IContentVariantScope? variantScope = null,
         IContentReadContext? readContext = null,
         ISiteRegistry? siteRegistry = null)
@@ -48,7 +48,7 @@ public sealed class PageAdminHandler : AdminCrudModel<PageDTO>
     {
         _reader = reader ?? throw new ArgumentNullException(nameof(reader));
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
-        _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
+        _pageSets = pageSets ?? throw new ArgumentNullException(nameof(pageSets));
         _readContext = readContext;
         _siteRegistry = siteRegistry;
         _registryHandler = new PageRegistryHandler(
@@ -77,7 +77,7 @@ public sealed class PageAdminHandler : AdminCrudModel<PageDTO>
         var allRoutes = await _routeService.GetAllRoutesAsync(ct);
         var activeRoutes = PageTreeBuilder.OrderRoutesForRead(_readContext, allRoutes);
         var publishedNodeIds = await Store.GetPublishedNodeIdsAsync(ct) ?? [];
-        var pendingPages = await _pageHistory.GetPagesWithUnpublishedChangesAsync(
+        var pendingPages = await _pageSets.GetPagesWithUnpublishedChangesAsync(
             pages.Select(p => p.Version.Node.Id), ct) ?? [];
         // The selected culture's own route rows, so a published row's View link opens that language's URL
         // (its translated slug) instead of the default language's page.

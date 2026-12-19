@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
@@ -19,7 +20,7 @@ public class AdminContentZoneControllerPageZonesTests
 {
     private IContentZoneReader _model = null!;
     private IContentStore<PageDTO> _pageStore = null!;
-    private IPageHistoryService _pageHistory = null!;
+    private IPageSetService _pageHistory = null!;
     private IContentStore<PageLayoutDTO> _layoutStore = null!;
     private ISiteService _sites = null!;
     private ISiteContext _siteContext = null!;
@@ -30,7 +31,7 @@ public class AdminContentZoneControllerPageZonesTests
     {
         _model = Substitute.For<IContentZoneReader>();
         _pageStore = Substitute.For<IContentStore<PageDTO>>();
-        _pageHistory = Substitute.For<IPageHistoryService>();
+        _pageHistory = Substitute.For<IPageSetService>();
         _layoutStore = Substitute.For<IContentStore<PageLayoutDTO>>();
         _sites = Substitute.For<ISiteService>();
         _siteContext = Substitute.For<ISiteContext>();

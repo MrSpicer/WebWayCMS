@@ -2,6 +2,8 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Hooks;
+using WebWayCMS.Data.Services.Scheduling;
 using WebWayCMS.Data.Services;
 
 namespace WebWayCMS.Data.Tests.Scheduling;
@@ -15,7 +17,8 @@ public class ContentStoreScheduleTests
     public void SetUp() => _db = TestContexts.NewDb();
 
     private ContentStore<ContentBlockDTO> NewStore(CmsDbContext? ctx = null)
-        => TestStore.Create<ContentBlockDTO>(ctx ?? TestContexts.Cms(_db), "contentblocks");
+        => TestStore.Create<ContentBlockDTO>(ctx ?? TestContexts.Cms(_db), "contentblocks",
+            hooks: new ContentStoreHooks([new ScheduledPublishRule()], []));
 
     private async Task<Guid> CreateDraftAsync(DateTime? end = null, DateTime? start = null)
     {
@@ -39,7 +42,7 @@ public class ContentStoreScheduleTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Success, Is.False);
-            Assert.That(result.ErrorMessage, Is.EqualTo(ContentStore<ContentBlockDTO>.ExpiredEndDateMessage));
+            Assert.That(result.ErrorMessage, Is.EqualTo(ScheduledPublishRule.ExpiredEndDateMessage));
             Assert.That(draft!.Version.State, Is.EqualTo(ContentVersionState.Draft));
         });
     }

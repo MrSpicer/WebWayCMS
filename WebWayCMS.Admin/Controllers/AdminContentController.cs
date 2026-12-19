@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
+using WebWayCMS.Admin.Slots;
 using WebWayCMS.Admin.Partials;
 using WebWayCMS.Admin.Variants;
 using WebWayCMS.Attributes;
@@ -13,7 +14,6 @@ using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Variants;
-using WebWayCMS.Models.Editing;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Services.WidgetInheritance;
@@ -39,11 +39,11 @@ public class AdminContentController : Controller
     private readonly IContentTypeRegistrationService? _contentTypeRegistrations;
     private readonly IWidgetInheritOptionsProvider? _inheritOptions;
     private readonly IContentLifecycle? _lifecycle;
-    private readonly IEditingAwarenessModel? _editing;
+    private readonly IReadOnlyList<IAdminScreenObserver> _observers;
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
 
-    /// <param name="editing">Concurrent editing awareness of the edit form; none (unit tests) shows no presence.</param>
+    /// <param name="observers">What modules learn from an editing screen opening; none (unit tests) shows no presence.</param>
     /// <param name="lifecycle">
     /// The content lifecycle gate whose guards decide every write action's 403; without one (unit tests) the
     /// handler's role rule (<see cref="RoleLifecycleGuard.RolesFor"/>) is applied to the request's user directly.
@@ -55,7 +55,7 @@ public class AdminContentController : Controller
         IContentTypeRegistrationService? contentTypeRegistrations = null,
         IWidgetInheritOptionsProvider? inheritOptions = null,
         IContentLifecycle? lifecycle = null,
-        IEditingAwarenessModel? editing = null,
+        IEnumerable<IAdminScreenObserver>? observers = null,
         IContentVariantScope? variantScope = null,
         ISiteContext? siteContext = null)
     {
@@ -63,7 +63,7 @@ public class AdminContentController : Controller
         _siteContext = siteContext;
         _inheritOptions = inheritOptions;
         _lifecycle = lifecycle;
-        _editing = editing;
+        _observers = observers?.ToList() ?? [];
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _widgetRegistry = widgetRegistry ?? throw new ArgumentNullException(nameof(widgetRegistry));
         _relations = relations ?? throw new ArgumentNullException(nameof(relations));
@@ -71,6 +71,13 @@ public class AdminContentController : Controller
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>Tells the modules that the editing screen opens; before it loads, so they miss no change made meanwhile.</summary>
+    private async Task OpeningAsync(string contentType, Guid nodeId, EditorScreen screen, CancellationToken ct)
+    {
+        foreach (var observer in _observers)
+            await observer.OpeningAsync(new AdminScreen(contentType, nodeId, screen), this, ct);
+    }
 
     private IActionResult HandlerNotFound(string contentType) =>
         NotFound($"No admin handler registered for content type '{contentType}'.");
@@ -141,7 +148,7 @@ public class AdminContentController : Controller
         var isModal = AdminModal.IsModalRequest(Request);
         // Before the form loads, so a change racing the load is reported rather than missed.
         if (!isModal)
-            await AdminEditingScreens.DescribeAsync(this, _editing, handler.ContentType, id, EditorScreen.Form, ct: ct);
+            await OpeningAsync(handler.ContentType, id, EditorScreen.Form, ct);
 
         var variant = _variantScope?.Current ?? ContentVariant.Default;
         var vm = await handler.GetUpsertViewModelAsync(id, Request.Query, ct);
@@ -417,8 +424,7 @@ public class AdminContentController : Controller
         if (!isModal)
         {
             if (id is { } nodeId && nodeId != Guid.Empty)
-                await AdminEditingScreens.DescribeAsync(this, _editing, handler.ContentType, nodeId, EditorScreen.Form,
-                    AdminEditingScreens.PostedCursor(Request), ct);
+                await OpeningAsync(handler.ContentType, nodeId, EditorScreen.Form, ct);
             return View(handler.UpsertViewPath, model);
         }
 

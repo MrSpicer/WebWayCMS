@@ -33,6 +33,8 @@ public class UserAdminServiceTests
     private CmsDbContext _context = null!;
     private string _actorId = null!;
 
+    private IUserCredentialSource[] Credentials => [new ApiTokenCredentialSource(_context)];
+
     [SetUp]
     public async Task SetUp()
     {
@@ -61,7 +63,7 @@ public class UserAdminServiceTests
         _users = _scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         var roles = _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         _context = _scope.ServiceProvider.GetRequiredService<CmsDbContext>();
-        _service = new UserAdminService(_context, _users, roles);
+        _service = new UserAdminService(_context, _users, roles, Credentials);
 
         foreach (var role in UserProfileRules.BuiltInRoles)
             await roles.CreateAsync(new IdentityRole(role));
@@ -105,9 +107,11 @@ public class UserAdminServiceTests
         var roles = _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         Assert.Multiple(() =>
         {
-            Assert.That(() => new UserAdminService(null!, _users, roles), Throws.ArgumentNullException);
-            Assert.That(() => new UserAdminService(_context, null!, roles), Throws.ArgumentNullException);
-            Assert.That(() => new UserAdminService(_context, _users, null!), Throws.ArgumentNullException);
+            Assert.That(() => new UserAdminService(null!, _users, roles, []), Throws.ArgumentNullException);
+            Assert.That(() => new UserAdminService(_context, null!, roles, []), Throws.ArgumentNullException);
+            Assert.That(() => new UserAdminService(_context, _users, null!, []), Throws.ArgumentNullException);
+            Assert.That(() => new UserAdminService(_context, _users, roles, null!), Throws.ArgumentNullException);
+            Assert.That(() => new ApiTokenCredentialSource(null!), Throws.ArgumentNullException);
         });
     }
 
@@ -696,7 +700,7 @@ public class UserAdminServiceTests
             sp.GetRequiredService<IdentityErrorDescriber>(),
             sp,
             sp.GetRequiredService<ILogger<UserManager<IdentityUser>>>());
-        var service = new UserAdminService(_context, users, sp.GetRequiredService<RoleManager<IdentityRole>>());
+        var service = new UserAdminService(_context, users, sp.GetRequiredService<RoleManager<IdentityRole>>(), Credentials);
         var user = await CreateUserAsync("p@example.com");
         byte[] first = [1, 2, 3], second = [8, 9];
         users.Configure().GetPasskeysAsync(Arg.Any<IdentityUser>()).Returns(new List<UserPasskeyInfo>
@@ -865,7 +869,7 @@ public class UserAdminServiceTests
         {
             // The service takes its logger when constructed.
             var service = new UserAdminService(_context, _users,
-                _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>());
+                _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), Credentials);
             await service.UpdateAsync(user.Id, new UserUpdate("after@example.com", null, new UserProfileInput(null, null, null)), _actorId);
             await service.SoftDeleteAsync(user.Id, _actorId);
             await service.PurgeAsync(user.Id, _actorId);

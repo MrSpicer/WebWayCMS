@@ -6,18 +6,17 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authentication.MicrosoftAccount;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Services.Users;
-using WebWayCMS.Hosting;
 using WebWayCMS.Identity;
 using WebWayCMS.Users;
 
@@ -56,6 +55,9 @@ internal static class CmsIdentityRegistration
             // Invitation links: their own provider, so they outlive a 1-day password-reset link.
             .AddTokenProvider<InvitationTokenProvider>(InvitationTokenProvider.ProviderName);
 
+        services.AddCmsPipelineStep(CmsPipelinePosition.Authentication, app => app.UseAuthentication());
+        services.AddCmsPipelineStep(CmsPipelinePosition.Endpoints, app => app.MapPasskeyEndpoints());
+
         ConfigureUserManagement(services, configuration);
         ConfigureExternalLogins(services, configuration);
         ConfigureEmailSender(services, configuration);
@@ -89,16 +91,10 @@ internal static class CmsIdentityRegistration
     /// </summary>
     private static void ConfigureUserManagement(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddHttpContextAccessor();
-
-        // The public base URL every out-of-band link (account emails, MCP metadata) is built on, never the
-        // client-chosen Host header. Required outside Development.
-        services.AddOptions<PublicUrlOptions>()
-            .Bind(configuration.GetSection(PublicUrlOptions.SectionName))
-            .Validate<IHostEnvironment>((o, env) => o.IsValid(env.IsDevelopment()), PublicUrlOptions.ValidationMessage)
-            .ValidateOnStart();
-        services.AddScoped<IPublicUrlBuilder, PublicUrlBuilder>();
-
+        // What scheduled work done in a user's name runs as.
+        services.AddScoped<IUserPrincipalSource, IdentityUserPrincipalSource>();
+        // Deleting a user revokes their API tokens.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IUserCredentialSource, ApiTokenCredentialSource>());
         services.AddScoped<IUserAdminService, UserAdminService>();
         // The invitation-acceptance logic behind the AcceptInvitation page (both modes; a rendering-only
         // host still serves the page, it just has no one inviting).

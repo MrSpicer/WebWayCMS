@@ -2,6 +2,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 
@@ -16,6 +17,7 @@ public class PageHistoryServiceLifecycleTests
     private CmsDbContext _ctx = null!;
     private CapturingContentLifecycle _lifecycle = null!;
     private PageHistoryService _history = null!;
+    private PageSetService _pageSets = null!;
     private ContentStore<PageDTO> _pages = null!;
 
     [SetUp]
@@ -28,15 +30,17 @@ public class PageHistoryServiceLifecycleTests
         var rc = new TestReadContext(ContentReadMode.Published);
         var tree = new PageZoneTree(_ctx);
         _pages = new ContentStore<PageDTO>(_ctx, rc, scope, user, "pages");
-        _history = new PageHistoryService(
+        var recorder = new PageHistoryRecorder(_ctx, tree, scope, user);
+        _pageSets = new PageSetService(
             _ctx,
             _pages,
             new ContentStore<ContentZoneItemDTO>(_ctx, rc, scope, user, "contentzoneitems"),
             tree,
-            new PageHistoryRecorder(_ctx, tree, scope, user),
+            new PageSetRecorder([recorder]),
             scope,
             new CmsTransaction(_ctx),
             lifecycle: _lifecycle);
+        _history = new PageHistoryService(_ctx, _pages, tree, recorder, _pageSets, lifecycle: _lifecycle);
     }
 
     [TearDown]
@@ -79,8 +83,8 @@ public class PageHistoryServiceLifecycleTests
         var page = await CreatePageAsync();
         var unknown = Guid.NewGuid();
 
-        var result = await _history.DiscardUnpublishedChangesAsync(page);
-        await _history.DiscardUnpublishedChangesAsync(unknown);
+        var result = await _pageSets.DiscardUnpublishedChangesAsync(page);
+        await _pageSets.DiscardUnpublishedChangesAsync(unknown);
 
         Assert.Multiple(() =>
         {

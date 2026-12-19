@@ -1,22 +1,20 @@
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.PageSets;
 
 namespace WebWayCMS.Data.Services;
 
 /// <summary>
 /// Page-set history: an entry (a page plus every active item in its zone tree) after every change to
 /// the page set and after every publish, and the operations on those entries (read, compare, preview,
-/// revert, delete), plus discarding a page's unpublished changes.
+/// revert, delete).
 /// </summary>
-public interface IPageHistoryService
+public interface IPageHistoryService : IPageSetSnapshotSource
 {
     /// <summary>Returned by <see cref="RevertAsync"/> when the page set changed since the caller read it.</summary>
     const string StaleStateMessage = "This page or one of its widgets was changed by someone else since you opened it.";
 
     /// <summary>Returned when a snapshot does not exist (or does not belong to the page).</summary>
     const string NotFoundMessage = "History entry not found.";
-
-    /// <summary>Returned by <see cref="DiscardUnpublishedChangesAsync"/> for a page that is not live.</summary>
-    const string NotPublishedMessage = "This page isn't published, so there is no published state to return to. Use page history instead.";
 
     /// <summary>The page size <see cref="ListPageAsync"/> callers default to.</summary>
     const int DefaultPageSize = 50;
@@ -60,24 +58,8 @@ public interface IPageHistoryService
     /// <summary>The page and item versions a snapshot captured, or null when it does not exist.</summary>
     Task<PageSetState?> GetSnapshotStateAsync(Guid snapshotId, CancellationToken ct = default);
 
-    /// <summary>
-    /// The page's current draft and the current drafts of every item in its zone tree (removed, i.e.
-    /// inactive, items included), or null when the page does not exist.
-    /// </summary>
-    Task<PageSetState?> GetCurrentStateAsync(Guid pageNodeId, CancellationToken ct = default);
-
-    /// <summary><see cref="PageSetEquality.StateToken"/> over the current drafts, or null when the page does not exist.</summary>
-    Task<string?> GetDraftStateTokenAsync(Guid pageNodeId, CancellationToken ct = default);
-
     /// <summary>The snapshots that captured <paramref name="versionId"/> (as the page or an item), newest first.</summary>
     Task<List<PageSetSnapshot>> GetSnapshotsReferencingVersionAsync(Guid versionId, CancellationToken ct = default);
-
-    /// <summary>
-    /// The read filter that renders <paramref name="snapshotId"/>: the page and every node now or then in
-    /// its zone tree are pinned to the captured versions (so a later item is hidden); all else reads
-    /// published. Null when the snapshot does not exist.
-    /// </summary>
-    Task<ContentReadSnapshot?> GetReadSnapshotAsync(Guid snapshotId, CancellationToken ct = default);
 
     /// <summary>Deletes the snapshot record only; the versions it referenced are kept.</summary>
     Task<bool> DeleteAsync(Guid snapshotId, CancellationToken ct = default);
@@ -91,20 +73,4 @@ public interface IPageHistoryService
     /// </summary>
     Task<(bool Success, string? ErrorMessage)> RevertAsync(
         Guid snapshotId, string expectedStateToken, RestorableMetadata restorableMetadata, CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns the page set to what is live, as new drafts (the same mechanics as <see cref="RevertAsync"/>
-    /// with the live state as the target): edited items get their live content and placement back, items
-    /// never live (or live as removed) become inactive drafts, and the page's fields return to the
-    /// published ones. Nothing is deleted, and the discard is recorded as an entry, so it can be undone.
-    /// Refused with <see cref="NotPublishedMessage"/> when the page is not published.
-    /// </summary>
-    Task<(bool Success, string? ErrorMessage)> DiscardUnpublishedChangesAsync(Guid pageNodeId, CancellationToken ct = default);
-
-    /// <summary>
-    /// The pages (among <paramref name="pageNodeIds"/>) whose drafts differ from what is live — the page's
-    /// own fields or anything in its zone tree, compared by content. A page that is not published counts
-    /// as having unpublished changes.
-    /// </summary>
-    Task<HashSet<Guid>> GetPagesWithUnpublishedChangesAsync(IEnumerable<Guid> pageNodeIds, CancellationToken ct = default);
 }
