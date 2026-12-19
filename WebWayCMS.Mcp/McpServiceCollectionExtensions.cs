@@ -8,6 +8,7 @@ using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.AspNetCore.Authentication;
 using ModelContextProtocol.Authentication;
 
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Hosting;
 
 namespace WebWayCMS.Mcp;
@@ -26,6 +27,7 @@ public static class McpServiceCollectionExtensions
     public static IServiceCollection AddWebWayCmsMcp(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<McpOptions>(configuration.GetSection(McpOptions.SectionName));
+        services.AddSiteOptions<McpOptions>(McpOptions.SectionName);
         var path = configuration.GetSection(McpOptions.SectionName).Get<McpOptions>()?.Path ?? new McpOptions().Path;
 
         // Per-user personal access tokens. The scheme is named, never a default, so only the /mcp

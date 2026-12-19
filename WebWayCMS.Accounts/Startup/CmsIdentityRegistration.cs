@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.DbContexts;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Identity;
 using WebWayCMS.Users;
@@ -107,6 +108,8 @@ internal static class CmsIdentityRegistration
                 tokens.TokenLifespan = TimeSpan.FromDays(userManagement.Value.InvitationLifetimeDays));
 
         services.Configure<IdentityRegistrationOptions>(configuration.GetSection(IdentityRegistrationOptions.SectionName));
+        services.AddSiteOptions<IdentityRegistrationOptions>(IdentityRegistrationOptions.SectionName);
+        services.AddSiteOptions<SmtpOptions>(SmtpOptions.SectionName);
     }
 
     private static void ConfigureEmailSender(IServiceCollection services, IConfiguration configuration)
@@ -121,7 +124,8 @@ internal static class CmsIdentityRegistration
         var existing = services.FirstOrDefault(d => d.ServiceType == typeof(IEmailSender));
         if (existing is null || existing.ImplementationType == typeof(NoOpEmailSender))
         {
-            services.Replace(ServiceDescriptor.Singleton(typeof(IEmailSender), typeof(SmtpEmailSender)));
+            services.Replace(ServiceDescriptor.Scoped(typeof(IEmailSender), sp => new SmtpEmailSender(
+                sp.GetRequiredService<IOptions<SmtpOptions>>(), null, sp.GetService<ISiteSettings>())));
         }
     }
 

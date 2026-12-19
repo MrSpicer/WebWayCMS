@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Media;
 using WebWayCMS.Security;
 
@@ -26,11 +27,27 @@ public class MediaApiController : ControllerBase
 
     private readonly IMediaLibrary _mediaLibrary;
     private readonly MediaOptions _options;
+    private readonly ISiteSettings? _siteSettings;
 
-    public MediaApiController(IMediaLibrary mediaLibrary, IOptions<MediaOptions> options)
+    public MediaApiController(IMediaLibrary mediaLibrary, IOptions<MediaOptions> options, ISiteSettings? siteSettings = null)
     {
         _mediaLibrary = mediaLibrary ?? throw new ArgumentNullException(nameof(mediaLibrary));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
+        _siteSettings = siteSettings;
+    }
+
+    private MediaOptions EffectiveOptions()
+    {
+        if (_siteSettings == null)
+            return _options;
+        var max = long.TryParse(_siteSettings.Get("Media:MaxUploadBytes"), out var parsed) && parsed > 0
+            ? parsed
+            : _options.MaxUploadBytes;
+        var allowedText = _siteSettings.Get("Media:AllowedContentTypes");
+        var allowed = allowedText == null
+            ? _options.AllowedContentTypes
+            : allowedText.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        return new MediaOptions { MaxUploadBytes = max, AllowedContentTypes = allowed };
     }
 
     /// <summary>Uploads one image and returns its content hash.</summary>
@@ -42,8 +59,9 @@ public class MediaApiController : ControllerBase
         if (file == null || file.Length == 0)
             return BadRequest(new { error = "Choose a file to upload." });
 
-        if (file.Length > _options.MaxUploadBytes)
-            return BadRequest(new { error = $"The image is larger than the {_options.MaxUploadBytes / (1024 * 1024)} MB upload limit." });
+        var options = EffectiveOptions();
+        if (file.Length > options.MaxUploadBytes)
+            return BadRequest(new { error = $"The image is larger than the {options.MaxUploadBytes / (1024 * 1024)} MB upload limit." });
 
         try
         {
@@ -56,7 +74,7 @@ public class MediaApiController : ControllerBase
 
             // The declared content type and the file extension are both client-supplied; the
             // validator decides what this actually is by reading the bytes.
-            var validation = ImageValidator.Validate(bytes, _options.MaxUploadBytes, _options.AllowedContentTypes);
+            var validation = ImageValidator.Validate(bytes, options.MaxUploadBytes, options.AllowedContentTypes);
             if (!validation.Success)
                 return BadRequest(new { error = validation.ErrorMessage });
 

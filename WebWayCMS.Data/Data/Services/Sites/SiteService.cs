@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Settings;
 
 namespace WebWayCMS.Data.Services.Sites;
 
@@ -15,12 +16,31 @@ public sealed class SiteService : ISiteService
     private readonly DbContext _context;
     private readonly CmsDbContext? _routes;
     private readonly ISiteRegistry _registry;
+    private readonly ISiteSettings? _siteSettings;
 
-    public SiteService(DbContext context, ISiteRegistry registry, CmsDbContext? routes = null)
+    public SiteService(DbContext context, ISiteRegistry registry, CmsDbContext? routes = null, ISiteSettings? siteSettings = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _routes = routes ?? context as CmsDbContext;
+        _siteSettings = siteSettings;
+    }
+
+    private async Task ApplySettingsAsync(Guid siteId, IReadOnlyDictionary<string, string> settings, string source, CancellationToken ct)
+    {
+        if (_siteSettings == null || settings.Count == 0)
+            return;
+        foreach (var (key, value) in settings)
+        {
+            if (!SiteSettingKeys.IsAllowed(key) || SiteSettingKeys.IsSecretKey(key))
+            {
+                _logger.Warning("Content seed '{Source}' declares setting '{Key}' for site {SiteId}, which is refused (unknown or secret); it is skipped.", source, key, siteId);
+                continue;
+            }
+            var (success, error) = await _siteSettings.SetAsync(SiteSettingScope.Site, siteId, key, value ?? string.Empty, isSecret: false, ct);
+            if (!success)
+                _logger.Warning("Content seed '{Source}' setting '{Key}' for site {SiteId} was not saved: {Error}", source, key, siteId, error);
+        }
     }
 
     public async Task<IReadOnlyList<SiteInfo>> ListAsync(CancellationToken ct = default)
@@ -58,6 +78,7 @@ public sealed class SiteService : ISiteService
         {
             await SyncAsync(defaultSite, declaration, ct);
             await SyncCulturesAsync(defaultSite, declaration.Cultures, ct);
+            await ApplySettingsAsync(defaultSite.Id, declaration.Settings, declaration.Source, ct);
             if (!declaration.IsDefault)
                 _logger.Warning("Content seed '{Source}' declares site {DeclaredSiteId} as the default, but the database's default site is {SiteId}, which is kept.",
                     declaredDefault!.Source, declaredDefault.Id, defaultSite.Id);
@@ -94,6 +115,7 @@ public sealed class SiteService : ISiteService
         var site = await TrackedSiteAsync(s => s.Id == declaration.Id, ct) ?? await CreateSiteAsync(declaration, ct);
         await SyncAsync(site, declaration, ct);
         await SyncCulturesAsync(site, declaration.Cultures, ct);
+        await ApplySettingsAsync(site.Id, declaration.Settings, declaration.Source, ct);
     }
 
     private async Task<SiteDTO> CreateSiteAsync(SiteDefinition declaration, CancellationToken ct)

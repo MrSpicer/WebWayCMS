@@ -4,6 +4,8 @@ using System.Net.Mail;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.Extensions.Options;
 
+using WebWayCMS.Data.Services.Settings;
+
 namespace WebWayCMS.Identity;
 
 /// <summary>
@@ -14,27 +16,53 @@ public sealed class SmtpEmailSender : IEmailSender
 {
     private readonly SmtpOptions _options;
     private readonly Func<SmtpClient> _clientFactory;
+    private readonly ISiteSettings? _siteSettings;
 
     public SmtpEmailSender(IOptions<SmtpOptions> options)
-        : this(options, static () => new SmtpClient())
+        : this(options, static () => new SmtpClient(), null)
     {
     }
 
-    internal SmtpEmailSender(IOptions<SmtpOptions> options, Func<SmtpClient> clientFactory)
+    public SmtpEmailSender(IOptions<SmtpOptions> options, Func<SmtpClient>? clientFactory)
+        : this(options, clientFactory ?? throw new ArgumentNullException(nameof(clientFactory)), null)
     {
+    }
+
+    internal SmtpEmailSender(IOptions<SmtpOptions> options, Func<SmtpClient>? clientFactory, ISiteSettings? siteSettings)
+    {
+        ArgumentNullException.ThrowIfNull(options);
         _options = options.Value;
-        _clientFactory = clientFactory ?? throw new ArgumentNullException(nameof(clientFactory));
+        _clientFactory = clientFactory ?? (static () => new SmtpClient());
+        _siteSettings = siteSettings;
+    }
+
+    private SmtpOptions Effective()
+    {
+        if (_siteSettings == null)
+            return _options;
+        var options = new SmtpOptions
+        {
+            Host = _siteSettings.Get("Smtp:Host") ?? _options.Host,
+            EnableSsl = bool.TryParse(_siteSettings.Get("Smtp:EnableSsl"), out var ssl) ? ssl : _options.EnableSsl,
+            UserName = _siteSettings.Get("Smtp:UserName") ?? _options.UserName,
+            Password = _siteSettings.Get("Smtp:Password") ?? _options.Password,
+            FromAddress = _siteSettings.Get("Smtp:FromAddress") ?? _options.FromAddress,
+            FromName = _siteSettings.Get("Smtp:FromName") ?? _options.FromName,
+            Port = int.TryParse(_siteSettings.Get("Smtp:Port"), out var port) ? port : _options.Port
+        };
+        return options;
     }
 
     public async Task SendEmailAsync(string email, string subject, string htmlMessage)
     {
-        if (string.IsNullOrWhiteSpace(_options.Host))
+        var options = Effective();
+        if (string.IsNullOrWhiteSpace(options.Host))
         {
             throw new InvalidOperationException(
                 "SMTP is not configured. Set the 'Smtp:Host' configuration key to enable email delivery.");
         }
 
-        if (string.IsNullOrWhiteSpace(_options.FromAddress))
+        if (string.IsNullOrWhiteSpace(options.FromAddress))
         {
             throw new InvalidOperationException(
                 "SMTP 'FromAddress' is not configured. Set the 'Smtp:FromAddress' configuration key to enable email delivery.");
@@ -42,7 +70,7 @@ public sealed class SmtpEmailSender : IEmailSender
 
         using var message = new MailMessage
         {
-            From = new MailAddress(_options.FromAddress!, _options.FromName),
+            From = new MailAddress(options.FromAddress!, options.FromName),
             Subject = subject,
             Body = htmlMessage,
             IsBodyHtml = true,
@@ -50,13 +78,13 @@ public sealed class SmtpEmailSender : IEmailSender
         message.To.Add(email);
 
         using var client = _clientFactory();
-        client.Host = _options.Host;
-        client.Port = _options.Port;
-        client.EnableSsl = _options.EnableSsl;
+        client.Host = options.Host;
+        client.Port = options.Port;
+        client.EnableSsl = options.EnableSsl;
 
-        if (!string.IsNullOrEmpty(_options.UserName))
+        if (!string.IsNullOrEmpty(options.UserName))
         {
-            client.Credentials = new NetworkCredential(_options.UserName, _options.Password);
+            client.Credentials = new NetworkCredential(options.UserName, options.Password);
         }
 
         await client.SendMailAsync(message);

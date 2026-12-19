@@ -229,8 +229,11 @@ public class TenancyServicesTests
         {
             var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
             catalog.Tenants.Add(new TenantDTO { Id = tenant, Name = "T", IsDefault = true });
-            catalog.Sites.Add(new SiteDTO { Id = Guid.NewGuid(), Name = "S", IsDefault = true, TenantId = tenant });
+            var site = Guid.NewGuid();
+            catalog.Sites.Add(new SiteDTO { Id = site, Name = "S", IsDefault = true, TenantId = tenant });
             catalog.Sites.Add(new SiteDTO { Id = Guid.NewGuid(), Name = "O", TenantId = Guid.NewGuid() });
+            catalog.SiteHostnames.Add(new SiteHostnameDTO { Id = Guid.NewGuid(), SiteId = site, Hostname = "b.example", IsPrimary = false });
+            catalog.SiteHostnames.Add(new SiteHostnameDTO { Id = Guid.NewGuid(), SiteId = site, Hostname = "a.example", IsPrimary = true });
             await catalog.SaveChangesAsync();
         }
         var registry = new SiteRegistry(provider.GetRequiredService<IServiceScopeFactory>());
@@ -243,6 +246,8 @@ public class TenancyServicesTests
             Assert.That(registry.SiteIdsOfTenant(tenant), Is.EqualTo(new[] { registry.SiteIds[0] }));
             Assert.That(registry.TenantOfSite(null), Is.Null);
             Assert.That(registry.TenantOfSite(registry.SiteIds[1]), Is.Not.EqualTo(tenant));
+            Assert.That(registry.PrimaryHostname(registry.SiteIds[0]), Is.EqualTo("a.example"));
+            Assert.That(registry.PrimaryHostname(null), Is.Null);
         });
         provider.Dispose();
     }

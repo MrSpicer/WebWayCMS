@@ -36,4 +36,7 @@ public sealed class ContentSeedSite
     /// seed owns it; none declared leaves the site without a default.
     /// </summary>
     public string? DefaultPageLayout { get; set; }
+
+    /// <summary>Per-site settings stored in the layered settings table. Secret keys are refused.</summary>
+    public Dictionary<string, string>? Settings { get; set; }
 }

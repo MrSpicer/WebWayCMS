@@ -37,6 +37,9 @@ public interface ISiteRegistry
     /// <summary>The site of a normalized host name (<see cref="SiteHostnames.Normalize"/>), or null.</summary>
     SiteHostnameInfo? FindHostname(string hostname);
 
+    /// <summary>The site's primary host name (the primary one, else the first), or null for a site with none.</summary>
+    string? PrimaryHostname(Guid? siteId);
+
     /// <summary>Makes the next read load the sites again; called after every change of a site.</summary>
     void Invalidate();
 }

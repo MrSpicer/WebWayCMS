@@ -1122,4 +1122,10 @@
   <data name="This user has grants outside this site; only a system Admin can delete them permanently." xml:space="preserve">
     <value>该用户在本站点之外有授权；只有系统管理员才能将其永久删除。</value>
   </data>
+  <data name="That setting is not allowed for a site." xml:space="preserve">
+    <value>该设置不允许用于站点。</value>
+  </data>
+  <data name="Data Protection is not configured for secret settings." xml:space="preserve">
+    <value>未为机密设置配置数据保护。</value>
+  </data>
 </root>

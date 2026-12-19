@@ -34,7 +34,7 @@ internal static class CmsSiteRegistration
             var cms = sp.GetService<WebWayCMS.Data.DbContexts.CmsDbContext>();
             Microsoft.EntityFrameworkCore.DbContext context = (Microsoft.EntityFrameworkCore.DbContext?)catalog
                 ?? cms ?? throw new InvalidOperationException("No database context is registered for sites.");
-            return new SiteService(context, sp.GetRequiredService<ISiteRegistry>(), cms);
+            return new SiteService(context, sp.GetRequiredService<ISiteRegistry>(), cms, sp.GetService<WebWayCMS.Data.Services.Settings.ISiteSettings>());
         });
 
         services.Configure<ContentSeedOptions>(configuration.GetSection(ContentSeedOptions.SectionName));

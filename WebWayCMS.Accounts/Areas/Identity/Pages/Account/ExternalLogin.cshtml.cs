@@ -22,6 +22,7 @@ using Microsoft.Extensions.Options;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Hosting;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Identity;
 using WebWayCMS.Users;
@@ -52,7 +53,8 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             IOptions<IdentityRegistrationOptions> registration,
             IPublicUrlBuilder publicUrls,
             AccountsDbContext accounts,
-            ISiteContext siteContext)
+            ISiteContext siteContext,
+            ISiteSettings? siteSettings = null)
         {
             _registration = registration.Value;
             _signInManager = signInManager;
@@ -64,7 +66,15 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             _publicUrls = publicUrls ?? throw new ArgumentNullException(nameof(publicUrls));
             _accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
             _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
+            _siteSettings = siteSettings;
         }
+
+        private readonly ISiteSettings? _siteSettings;
+
+        private bool AllowRegistration
+            => bool.TryParse(_siteSettings?.Get("Identity:AllowRegistration"), out var allowed)
+                ? allowed
+                : _registration.AllowRegistration;
 
         private async Task GrantDefaultRoleAsync(IdentityUser user)
         {
@@ -169,7 +179,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             else
             {
                 // An external sign-in never creates an account while public registration is off.
-                if (!_registration.AllowRegistration)
+                if (!AllowRegistration)
                 {
                     ErrorMessage = RegistrationClosedMessage;
                     return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
@@ -200,7 +210,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
                 return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
             }
 
-            if (!_registration.AllowRegistration)
+            if (!AllowRegistration)
             {
                 ErrorMessage = RegistrationClosedMessage;
                 return RedirectToPage("./Login", new { ReturnUrl = returnUrl });

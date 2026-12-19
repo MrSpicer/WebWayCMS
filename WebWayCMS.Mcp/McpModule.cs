@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -11,6 +12,7 @@ using WebWayCMS.Caching;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Users;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Forms.Localization;
 using WebWayCMS.Mcp.Localization;
 using WebWayCMS.Startup;
@@ -49,6 +51,17 @@ public sealed class McpModule : IWebWayCmsModule
         services.Configure<UncachedPathOptions>(o => o.Paths.Add(path));
         services.Configure<AdminPathOptions>(o => o.Paths.UnionWith([path, McpTokenAuthenticationHandler.ResourceMetadataPath]));
         cms.AddBootStep(CmsBootPosition.BeforeRegistrations, "MCP seed tokens", McpTokenSeeder.SeedAsync, CmsBootStepScope.NoSite);
+        cms.AddPipelineStep(CmsPipelinePosition.BeforeRouting, web => web.Use(next => async context =>
+        {
+            if (context.Request.Path.StartsWithSegments(path, StringComparison.OrdinalIgnoreCase)
+                && context.RequestServices.GetService<ISiteSettings>()?.Get("Mcp:Enabled") is { } enabled
+                && bool.TryParse(enabled, out var on) && !on)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+            await next(context);
+        }));
         cms.AddPipelineStep(CmsPipelinePosition.Endpoints, web => web.MapWebWayCmsMcp());
     }
 }

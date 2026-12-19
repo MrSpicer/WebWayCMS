@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Security;
 
 namespace WebWayCMS.Services.ContentSeeding;
@@ -31,12 +32,19 @@ public sealed class SeedMediaResolver : ISeedMediaResolver
 
     private readonly IMediaLibrary _mediaLibrary;
     private readonly long _maxBytes;
+    private readonly ISiteSettings? _siteSettings;
 
-    public SeedMediaResolver(IMediaLibrary mediaLibrary, long maxBytes)
+    public SeedMediaResolver(IMediaLibrary mediaLibrary, long maxBytes, ISiteSettings? siteSettings = null)
     {
         _mediaLibrary = mediaLibrary ?? throw new ArgumentNullException(nameof(mediaLibrary));
         _maxBytes = maxBytes;
+        _siteSettings = siteSettings;
     }
+
+    private long MaxBytes()
+        => long.TryParse(_siteSettings?.Get("Media:MaxUploadBytes"), out var configured) && configured > 0
+            ? configured
+            : _maxBytes;
 
     /// <summary>Every distinct media path referenced by a string value anywhere in the tree.</summary>
     public static IReadOnlyCollection<string> CollectReferences(JsonNode? node)
@@ -73,7 +81,7 @@ public sealed class SeedMediaResolver : ISeedMediaResolver
             }
 
             // Seeded files go through exactly the same validation as an admin upload.
-            var validation = ImageValidator.Validate(bytes, _maxBytes);
+            var validation = ImageValidator.Validate(bytes, MaxBytes());
             if (!validation.Success)
             {
                 unresolved.Add(path);

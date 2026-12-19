@@ -32,6 +32,7 @@ public sealed class SiteRegistry : ISiteRegistry
         Guid? DefaultTenantId,
         IReadOnlyList<Guid> TenantIds,
         IReadOnlyDictionary<Guid, Guid> TenantOfSite,
+        IReadOnlyDictionary<Guid, string> PrimaryHostnames,
         DateTimeOffset LoadedAt,
         long Generation);
 
@@ -62,6 +63,9 @@ public sealed class SiteRegistry : ISiteRegistry
 
     public IReadOnlyList<SiteCultureInfo> CulturesOf(Guid? siteId)
         => siteId is { } id && Current().Cultures.TryGetValue(id, out var cultures) ? cultures : [];
+
+    public string? PrimaryHostname(Guid? siteId)
+        => siteId is { } id && Current().PrimaryHostnames.TryGetValue(id, out var host) ? host : null;
 
     public SiteHostnameInfo? FindHostname(string hostname)
     {
@@ -120,7 +124,8 @@ public sealed class SiteRegistry : ISiteRegistry
         var cultures = context.Set<SiteCultureDTO>().AsNoTracking()
             .OrderByDescending(c => c.IsDefault).ThenBy(c => c.Order).ThenBy(c => c.Culture)
             .ToList();
-        var hostnames = context.Set<SiteHostnameDTO>().AsNoTracking().ToList();
+        var hostnameRows = context.Set<SiteHostnameDTO>().AsNoTracking().ToList();
+        var hostnames = hostnameRows;
 
         return new Snapshot(
             sites.Where(s => s.IsDefault).Select(s => (Guid?)s.Id).FirstOrDefault(),
@@ -133,6 +138,9 @@ public sealed class SiteRegistry : ISiteRegistry
             tenants.Where(t => t.IsDefault).Select(t => (Guid?)t.Id).FirstOrDefault(),
             tenants.Select(t => t.Id).ToList(),
             sites.Where(s => s.TenantId != Guid.Empty).ToDictionary(s => s.Id, s => s.TenantId),
+            hostnameRows.GroupBy(h => h.SiteId).ToDictionary(
+                g => g.Key,
+                g => g.OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal).First().Hostname),
             _time.GetUtcNow(),
             generation);
     }

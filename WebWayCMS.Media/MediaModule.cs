@@ -9,6 +9,7 @@ using WebWayCMS.Caching;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Forms.Localization;
 using WebWayCMS.Mcp;
 using WebWayCMS.Media.Localization;
@@ -37,6 +38,7 @@ public sealed class MediaModule : IWebWayCmsModule
         services.AddScoped<IImageReader, ImageReader>();
 
         services.Configure<MediaOptions>(cms.Configuration.GetSection(MediaOptions.SectionName));
+        services.AddSiteOptions<MediaOptions>(MediaOptions.SectionName);
         services.TryAddScoped<IMediaBlobStore, MediaBlobStore>();
         services.AddScoped<IMediaLibrary, MediaLibrary>();
         services.AddScoped<IMediaSummarySource>(sp => sp.GetRequiredService<IMediaLibrary>());
@@ -44,7 +46,8 @@ public sealed class MediaModule : IWebWayCmsModule
         // Lets a seed file ship an image beside it via an @media:{path} token.
         services.AddScoped<ISeedMediaResolver>(sp => new SeedMediaResolver(
             sp.GetRequiredService<IMediaLibrary>(),
-            sp.GetRequiredService<IOptions<MediaOptions>>().Value.MaxUploadBytes));
+            sp.GetRequiredService<IOptions<MediaOptions>>().Value.MaxUploadBytes,
+            sp.GetService<ISiteSettings>()));
         // Immutable bytes with their own ETag.
         services.Configure<UncachedPathOptions>(o => o.Paths.Add(MediaUrl.BasePath));
 

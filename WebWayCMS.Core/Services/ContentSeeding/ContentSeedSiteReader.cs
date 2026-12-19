@@ -59,7 +59,8 @@ public sealed class ContentSeedSiteReader
             HostnameKinds = hostnames.GroupBy(h => h.Name).ToDictionary(g => g.Key, g => g.First().Kind),
             Cultures = (site.Cultures ?? [])
                 .Select(c => new SiteCultureDefinition(c.Culture ?? string.Empty, c.Default, c.Public ?? true))
-                .ToList()
+                .ToList(),
+            Settings = site.Settings ?? new Dictionary<string, string>()
         };
     }
 

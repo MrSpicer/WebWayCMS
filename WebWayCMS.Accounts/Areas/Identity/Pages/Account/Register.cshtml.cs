@@ -24,6 +24,7 @@ using Microsoft.Extensions.Options;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Hosting;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Identity;
 using WebWayCMS.Users;
@@ -52,7 +53,8 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             IOptions<IdentityRegistrationOptions> registration,
             IPublicUrlBuilder publicUrls,
             AccountsDbContext accounts,
-            ISiteContext siteContext)
+            ISiteContext siteContext,
+            ISiteSettings? siteSettings = null)
         {
             _registration = registration.Value;
             _userManager = userManager;
@@ -64,7 +66,15 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             _publicUrls = publicUrls ?? throw new ArgumentNullException(nameof(publicUrls));
             _accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
             _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
+            _siteSettings = siteSettings;
         }
+
+        private readonly ISiteSettings? _siteSettings;
+
+        private bool AllowRegistration
+            => bool.TryParse(_siteSettings?.Get("Identity:AllowRegistration"), out var allowed)
+                ? allowed
+                : _registration.AllowRegistration;
 
         private async Task GrantDefaultRoleAsync(IdentityUser user)
         {
@@ -138,7 +148,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
         public async Task<IActionResult> OnGetAsync(string returnUrl = null)
         {
             // Public registration can be switched off (Identity:AllowRegistration); the page then doesn't exist.
-            if (!_registration.AllowRegistration)
+            if (!AllowRegistration)
             {
                 return NotFound();
             }
@@ -150,7 +160,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
 
         public async Task<IActionResult> OnPostAsync(string returnUrl = null)
         {
-            if (!_registration.AllowRegistration)
+            if (!AllowRegistration)
             {
                 return NotFound();
             }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Caching;
+using WebWayCMS.Data.Services.Settings;
 
 namespace WebWayCMS.Startup;
 
@@ -48,6 +49,9 @@ internal static class CmsHostSetup
 
         CmsLocalizationRegistration.ConfigureLocalization(services);
         services.Configure<CspOptions>(configuration.GetSection(CspOptions.SectionName));
+        services.AddSiteSettings();
+        services.AddSiteOptions<CspOptions>(CspOptions.SectionName);
+        services.AddSiteOptions<WebWayCMS.Hosting.PublicUrlOptions>(WebWayCMS.Hosting.PublicUrlOptions.SectionName);
         // The admin surface enables the draft preview (/_preview).
         services.AddSingleton(new CmsDeploymentOptions { IsAdminMode = hostKind == CmsHostKinds.Admin });
         return services;

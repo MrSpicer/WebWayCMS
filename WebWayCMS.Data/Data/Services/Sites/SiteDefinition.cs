@@ -20,4 +20,7 @@ public sealed record SiteDefinition(Guid Id, string? Name, IReadOnlyList<string>
 
     /// <summary>What each of <see cref="Hostnames"/> serves, by the name as declared; a name not listed is <see cref="SiteHostnameKind.Both"/>.</summary>
     public IReadOnlyDictionary<string, SiteHostnameKind> HostnameKinds { get; init; } = new Dictionary<string, SiteHostnameKind>();
+
+    /// <summary>Per-site settings declared in the seed block (non-secret keys only).</summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
 }

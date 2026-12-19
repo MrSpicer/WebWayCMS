@@ -3,7 +3,7 @@
 @using WebWayCMS.Controllers.Admin
 @using WebWayCMS.Data.Services.Sites
 @using WebWayCMS.Data.Services.Variants
-@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@inject WebWayCMS.Data.Services.Settings.ISiteSettings SiteSettings
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
     // A reference-picker modal renders the same form without the admin chrome (and is framed by the
@@ -50,7 +50,7 @@
 	<meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
 	@* CKEditor license key is read from this meta tag by admin.js — kept out of an inline <script>
 	   so the Content-Security-Policy script-src needs no 'unsafe-inline'. *@
-	<meta name="ckeditor-license-key" content="@Configuration["CKEditor:LicenseKey"]" />
+	<meta name="ckeditor-license-key" content="@SiteSettings.Get("CKEditor:LicenseKey")" />
 	@if (ckEditorLanguage != null)
 	{
 		@* admin.js gives the editor this interface language (the translation script below registers it). *@

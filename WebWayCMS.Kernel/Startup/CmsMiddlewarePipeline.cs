@@ -6,6 +6,7 @@ using Serilog;
 using Serilog.Extensions.Hosting;
 
 using WebWayCMS.Caching;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Routing;
 
 namespace WebWayCMS.Startup;
@@ -42,11 +43,7 @@ internal static class CmsMiddlewarePipeline
         // content, and what the host name does not serve is refused before any endpoint can match.
         app.UseMiddleware<SiteHostMiddleware>();
 
-        var cspOptions = app.Services.GetRequiredService<IOptions<CspOptions>>().Value;
-        var cspHeaderName = CspPolicyBuilder.HeaderName(cspOptions);
-        var cspHeaderValue = CspPolicyBuilder.Build(cspOptions);
-        var previewCspHeaderValue = CspPolicyBuilder.BuildForPreview(cspOptions);
-        var modalCspHeaderValue = CspPolicyBuilder.BuildForModal(cspOptions);
+        var hostCspOptions = app.Services.GetRequiredService<IOptions<CspOptions>>().Value;
 
         app.Use(async (context, next) =>
         {
@@ -56,7 +53,12 @@ internal static class CmsMiddlewarePipeline
             var isModal = context.Request.Query["modal"] == "1"
                           && context.Request.Path.StartsWithSegments("/wadmin");
             var frameable = isPreview || isModal;
-            var csp = isPreview ? previewCspHeaderValue : isModal ? modalCspHeaderValue : cspHeaderValue;
+            var siteSettings = context.RequestServices.GetService<ISiteSettings>();
+            var cspOptions = siteSettings?.Bind<CspOptions>(CspOptions.SectionName) ?? hostCspOptions;
+            var cspHeaderName = CspPolicyBuilder.HeaderName(cspOptions);
+            var csp = isPreview ? CspPolicyBuilder.BuildForPreview(cspOptions)
+                : isModal ? CspPolicyBuilder.BuildForModal(cspOptions)
+                : CspPolicyBuilder.Build(cspOptions);
 
             context.Response.Headers["X-Content-Type-Options"] = "nosniff";
             context.Response.Headers["X-Frame-Options"] = frameable ? "SAMEORIGIN" : "DENY";

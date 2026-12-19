@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 
+using WebWayCMS.Data.Services.Settings;
+using WebWayCMS.Data.Services.Sites;
+
 namespace WebWayCMS.Hosting;
 
 /// <inheritdoc cref="IPublicUrlBuilder"/>
@@ -10,11 +13,22 @@ public sealed class PublicUrlBuilder : IPublicUrlBuilder
     // reported once at startup (ValidateOnStart) and, outside a started host, only when a link is built.
     private readonly IOptions<PublicUrlOptions> _options;
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly ISiteSettings? _siteSettings;
+    private readonly ISiteContext? _siteContext;
+    private readonly ISiteRegistry? _siteRegistry;
 
-    public PublicUrlBuilder(IOptions<PublicUrlOptions> options, IHttpContextAccessor httpContextAccessor)
+    public PublicUrlBuilder(
+        IOptions<PublicUrlOptions> options,
+        IHttpContextAccessor httpContextAccessor,
+        ISiteSettings? siteSettings = null,
+        ISiteContext? siteContext = null,
+        ISiteRegistry? siteRegistry = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
+        _siteSettings = siteSettings;
+        _siteContext = siteContext;
+        _siteRegistry = siteRegistry;
     }
 
     /// <inheritdoc/>
@@ -41,9 +55,22 @@ public sealed class PublicUrlBuilder : IPublicUrlBuilder
     // The configured base URL; without one (Development only, enforced at startup) the request's own origin.
     private string Origin()
     {
-        var configured = _options.Value.NormalizedBaseUrl();
+        var configured = _siteSettings?.Get("PublicUrl:BaseUrl") is { Length: > 0 } siteValue
+            ? new PublicUrlOptions { BaseUrl = siteValue }.NormalizedBaseUrl()
+            : _options.Value.NormalizedBaseUrl();
         if (configured != null)
             return configured;
+
+        Guid? site = null;
+        try
+        {
+            site = _siteContext?.SiteId;
+        }
+        catch (InvalidOperationException)
+        {
+        }
+        if (_siteRegistry?.PrimaryHostname(site) is { Length: > 0 } primary)
+            return $"https://{primary}";
 
         var request = _httpContextAccessor.HttpContext?.Request
             ?? throw new InvalidOperationException(

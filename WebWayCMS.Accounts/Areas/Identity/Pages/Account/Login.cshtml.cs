@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Identity;
 
 namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
@@ -25,16 +26,22 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
     {
         private readonly SignInManager<IdentityUser> _signInManager;
         private readonly ILogger<LoginModel> _logger;
+        private readonly IdentityRegistrationOptions _registration;
+        private readonly ISiteSettings? _siteSettings;
 
-        public LoginModel(SignInManager<IdentityUser> signInManager, ILogger<LoginModel> logger, IOptions<IdentityRegistrationOptions> registration)
+        public LoginModel(SignInManager<IdentityUser> signInManager, ILogger<LoginModel> logger, IOptions<IdentityRegistrationOptions> registration, ISiteSettings? siteSettings = null)
         {
             _signInManager = signInManager;
             _logger = logger;
-            AllowRegistration = registration.Value.AllowRegistration;
+            _registration = registration.Value;
+            _siteSettings = siteSettings;
         }
 
-        /// <summary>Whether to offer the Register link (Identity:AllowRegistration).</summary>
-        public bool AllowRegistration { get; }
+        /// <summary>Whether to offer the Register link (Identity:AllowRegistration, per site when set).</summary>
+        public bool AllowRegistration
+            => bool.TryParse(_siteSettings?.Get("Identity:AllowRegistration"), out var allowed)
+                ? allowed
+                : _registration.AllowRegistration;
 
         /// <summary>
         ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
