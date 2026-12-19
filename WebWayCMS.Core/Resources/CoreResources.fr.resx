@@ -1104,4 +1104,7 @@
   <data name="{0}: the selected item no longer exists." xml:space="preserve">
     <value>{0} : l’élément sélectionné n’existe plus.</value>
   </data>
+  <data name="{0}: the selected item belongs to another site." xml:space="preserve">
+    <value>{0} : l’élément sélectionné appartient à un autre site.</value>
+  </data>
 </root>

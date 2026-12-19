@@ -91,6 +91,8 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 **Reads and caching**
 - Version selection lives only in `ContentQueryExtensions.AtReadContext`. Mark draft requests only through
   `PreviewConstants.MarkDraftRequest`/`MarkSnapshotRequest` (they also send `no-store`).
+- **Work outside a request opens an `ISiteScope`** (`Use(siteId)`, one per site, or `UseNoSite()`) before it creates its DI scope;
+  without one `ISiteContext` throws. A singleton never holds a site. CMS seed files are marked `"everySite": true`.
 - The `Site` query filter scopes every read; opt out (`IgnoreQueryFilters([CmsQueryFilters.Site])`) only for checks that
   are truly global. A save never changes `SiteId`.
 - Public caches are evicted by an EF interceptor at commit: writes that bypass `SaveChanges` (raw SQL,

@@ -8,7 +8,8 @@ namespace WebWayCMS.Data.Services;
 /// <summary>
 /// Reads and writes the JSON content seed ledger. Rows are plain records (no version history) —
 /// they are written by <c>JsonContentSeeder</c> and read back on every boot. One row exists per
-/// (seed id, culture, segment), so a translation's ledger entry is independent of the default item's.
+/// (site, seed id, culture, segment), so a translation's ledger entry is independent of the default item's. Every
+/// call reads and writes the current site's rows only.
 /// </summary>
 public sealed class ContentSeedRecordService : IContentSeedRecordService
 {
@@ -19,13 +20,19 @@ public sealed class ContentSeedRecordService : IContentSeedRecordService
         _context = context ?? throw new ArgumentNullException(nameof(context));
     }
 
+    private IQueryable<ContentSeedRecordDTO> Rows()
+    {
+        var siteId = _context.SiteIdForNewRow();
+        return _context.Set<ContentSeedRecordDTO>().Where(r => r.SiteId == siteId);
+    }
+
     public async Task<ContentSeedRecordDTO?> GetAsync(Guid seedId, CancellationToken ct = default)
         => await GetAsync(seedId, string.Empty, string.Empty, ct);
 
     public async Task<ContentSeedRecordDTO?> GetAsync(
         Guid seedId, string culture, string segment, CancellationToken ct = default)
     {
-        return await _context.Set<ContentSeedRecordDTO>()
+        return await Rows()
             .FirstOrDefaultAsync(
                 r => r.SeedId == seedId && r.Culture == culture && r.Segment == segment, ct);
     }
@@ -35,7 +42,7 @@ public sealed class ContentSeedRecordService : IContentSeedRecordService
         // The default row wins; otherwise the first variant row in a stable order. An item that exists only as a
         // translation still maps its seed id to the node it produced.
         return await GetAsync(seedId, ct)
-            ?? await _context.Set<ContentSeedRecordDTO>()
+            ?? await Rows()
                 .Where(r => r.SeedId == seedId)
                 .OrderBy(r => r.Culture)
                 .ThenBy(r => r.Segment)
@@ -46,7 +53,8 @@ public sealed class ContentSeedRecordService : IContentSeedRecordService
     {
         if (record == null) throw new ArgumentNullException(nameof(record));
 
-        var existing = await _context.Set<ContentSeedRecordDTO>()
+        record.SiteId = _context.SiteIdForNewRow();
+        var existing = await Rows()
             .FirstOrDefaultAsync(
                 r => r.SeedId == record.SeedId && r.Culture == record.Culture && r.Segment == record.Segment, ct);
 

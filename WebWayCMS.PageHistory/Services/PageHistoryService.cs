@@ -83,6 +83,8 @@ public sealed class PageHistoryService : IPageHistoryService
         => _context.Set<PageSetSnapshot>()
             .AsNoTracking()
             .Include(s => s.Items)
+            // An entry has no site of its own: it is its page's (the node set is site-filtered).
+            .Where(s => !_context.SiteFilterEnabled || _context.Set<ContentNode>().Any(n => n.Id == s.PageNodeId))
             .FirstOrDefaultAsync(s => s.Id == snapshotId, ct);
 
     public async Task<Guid?> GetLatestIdAsync(Guid pageNodeId, CancellationToken ct = default)

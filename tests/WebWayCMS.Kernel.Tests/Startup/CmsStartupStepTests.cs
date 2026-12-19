@@ -14,6 +14,8 @@ using Serilog.Core;
 using Serilog.Events;
 
 using WebWayCMS.Data.DbContexts;
+using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Hosting;
 using WebWayCMS.Startup;
 
@@ -175,5 +177,30 @@ public class CmsStartupStepTests
             Assert.That(body, Is.EqualTo("reached"));
             Assert.That(seen, Is.EqualTo(new[] { ("authentication", false), ("before routing", false), ("after routing", true) }));
         });
+    }
+
+    [Test]
+    public async Task BootSteps_RunOncePerSiteInThatSite_OrOnceWithNone()
+    {
+        var ran = new List<(string Step, Guid? Site)>();
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        Func<IServiceProvider, CancellationToken, Task> Step(string name) => (services, _) =>
+        {
+            ran.Add((name, services.GetRequiredService<ISiteContext>().SiteId));
+            return Task.CompletedTask;
+        };
+        await using var app = BuildApp(cms => cms
+            .AddBootStep(CmsBootPosition.AfterContent, "roles", Step("roles"), CmsBootStepScope.NoSite)
+            .AddBootStep(CmsBootPosition.AfterContent, "content", Step("content")));
+        using (var scope = app.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<CmsDbContext>();
+            context.AddRange(new SiteDTO { Id = first, Name = "A", IsDefault = true }, new SiteDTO { Id = second, Name = "B" });
+            await context.SaveChangesAsync();
+        }
+
+        app.UseWebWayCmsRendering();
+
+        Assert.That(ran, Is.EqualTo(new[] { ("roles", (Guid?)null), ("content", first), ("content", second) }));
     }
 }

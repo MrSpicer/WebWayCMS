@@ -7,6 +7,7 @@ using Serilog;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Scheduling;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Users;
@@ -20,25 +21,55 @@ namespace WebWayCMS.Scheduling;
 /// bump and the lifecycle event all apply as for a click in the admin. It acts as the user who set the date (the
 /// gate checks that user's current roles), or as the system when the system set it. A schedule that cannot run
 /// stays due: it is retried every tick and logged once per process (and again after it succeeds and fails anew).
+/// Every site is run in turn, in its own <see cref="ISiteScope"/>; one that fails as a whole does not stop the others.
 /// </summary>
 public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
 {
-    /// <summary>How many schedules one run handles at most (plus the ones already known to fail, so they never starve the rest).</summary>
+    /// <summary>How many schedules one run handles at most per site (plus the ones already known to fail, so they never starve the rest).</summary>
     public const int BatchSize = 100;
 
     internal const string NoHandlerMessage = "No admin handler publishes this content type.";
     internal const string UnusableUserMessage = "The user who scheduled it is missing, locked out or has not confirmed their email address.";
 
     private readonly IServiceScopeFactory _scopes;
+    private readonly ISiteRegistry? _sites;
     private readonly ConcurrentDictionary<(Guid VersionId, ScheduledActionKind Kind), byte> _failing = new();
     private readonly ILogger _logger = Log.ForContext<ScheduledPublishingRunner>();
 
-    public ScheduledPublishingRunner(IServiceScopeFactory scopes)
+    /// <param name="sites">The sites to run; null: the current one only.</param>
+    public ScheduledPublishingRunner(IServiceScopeFactory scopes, ISiteRegistry? sites = null)
     {
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
+        _sites = sites;
     }
 
     public async Task<int> RunOnceAsync(CancellationToken ct = default)
+    {
+        if (_sites == null)
+            return await RunSiteAsync(ct);
+
+        var succeeded = 0;
+        var failures = new List<Exception>();
+        foreach (var siteId in _sites.SiteIds)
+        {
+            using var site = new SiteScope().Use(siteId);
+            try
+            {
+                succeeded += await RunSiteAsync(ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                failures.Add(ex);
+            }
+        }
+
+        return failures.Count == 0
+            ? succeeded
+            : throw new AggregateException("Scheduled publishing failed for a site.", failures);
+    }
+
+    /// <summary>Runs what is due in the current site.</summary>
+    private async Task<int> RunSiteAsync(CancellationToken ct)
     {
         IReadOnlyList<ScheduledAction> due;
         using (var scope = _scopes.CreateScope())

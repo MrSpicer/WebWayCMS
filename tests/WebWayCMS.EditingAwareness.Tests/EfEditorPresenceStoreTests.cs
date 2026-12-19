@@ -235,4 +235,22 @@ public class EfEditorPresenceStoreTests
             Assert.That(oldRow, Is.Null);
         });
     }
+
+    [Test]
+    public async Task ListActiveAsync_InASite_ListsOnlyThatSitesItems()
+    {
+        var (siteA, siteB) = (Guid.NewGuid(), Guid.NewGuid());
+        var (mine, theirs) = (Guid.NewGuid(), Guid.NewGuid());
+        _ctx.AddRange(
+            new ContentNode { Id = mine, ContentTypeKey = "pages", SiteId = siteA },
+            new ContentNode { Id = theirs, ContentTypeKey = "pages", SiteId = siteB });
+        await _ctx.SaveChangesAsync();
+        await _store.BeatAsync(Beat(Guid.NewGuid(), node: mine));
+        await _store.BeatAsync(Beat(Guid.NewGuid(), node: theirs));
+
+        await using var scoped = SiteContexts.Cms(_db, siteA);
+        var active = await new EfEditorPresenceStore(scoped).ListActiveAsync(null, T0.AddMinutes(-1));
+
+        Assert.That(active.Select(p => p.NodeId), Is.EqualTo(new[] { mine }));
+    }
 }

@@ -9,6 +9,8 @@
   </ItemGroup>
   <!-- Shared fixtures. -->
   <ItemGroup>
+    <Compile Include="..\WebWayCMS.Data.Tests\TestSiteContext.cs" Link="Shared\TestSiteContext.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\SiteContexts.cs" Link="Shared\SiteContexts.cs" />
     <Compile Include="..\Shared\ModuleScriptTextsTests.cs" Link="Shared\ModuleScriptTextsTests.cs" />
     <Compile Include="..\Shared\ModuleMigrationsTests.cs" Link="Shared\ModuleMigrationsTests.cs" />
     <Compile Include="..\WebWayCMS.Core.Tests\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />

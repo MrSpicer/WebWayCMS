@@ -127,4 +127,16 @@ public class CmsCacheInvalidationTests
         _widgetRegistry.Received(1).Invalidate();
         _pageControllerRegistry.Received(1).Invalidate();
     }
+
+    [Test]
+    public async Task InvalidateAsync_ReloadsTheSitesToo()
+    {
+        var sites = Substitute.For<WebWayCMS.Data.Services.Sites.ISiteRegistry>();
+        var invalidation = new CmsCacheInvalidation(_generation, _outputStore, _dataCache, _routeRegistry, _widgetRegistry,
+            _pageControllerRegistry, _formComponentRegistry, sites);
+
+        await invalidation.InvalidateAsync(1);
+
+        sites.Received(1).Invalidate();
+    }
 }

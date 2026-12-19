@@ -201,11 +201,12 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
         return this;
     }
 
-    public IWebWayCmsBuilder AddBootStep(CmsBootPosition position, string name, Func<IServiceProvider, CancellationToken, Task> run)
+    public IWebWayCmsBuilder AddBootStep(CmsBootPosition position, string name, Func<IServiceProvider, CancellationToken, Task> run,
+        CmsBootStepScope scope = CmsBootStepScope.EachSite)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(run);
-        Services.AddCmsBootStep(position, name, run);
+        Services.AddCmsBootStep(position, name, run, scope);
         return this;
     }
 

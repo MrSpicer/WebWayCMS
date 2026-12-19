@@ -249,7 +249,7 @@ public class PageModelTests
         esRow.Culture = "es";
         _cmsRouteService.GetAllRoutesAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CMSRouteDTO> { RouteFor(page.Version.Node.Id, "/a"), esRow });
-        var sites = Substitute.For<ISiteRegistry>();
+        var sites = Substitute.For<ISiteContext>();
         sites.Cultures.Returns(new List<SiteCultureInfo>
         {
             new("en", true, 0),
@@ -257,7 +257,7 @@ public class PageModelTests
         });
         var model = new PageModel(_store, _mapper, _registry, _routeRegistration, _cmsRouteService, _contentZoneService, _pageHistory, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
                 variantScope: scope), scope, sites);
-        var admin = new PageAdminHandler(model, _store, new PageReader(_store, _cmsRouteService, _pageSets, variantScope: scope), _registry, _viewDiscovery, _cmsRouteService, _pageSets, variantScope: scope, siteRegistry: sites);
+        var admin = new PageAdminHandler(model, _store, new PageReader(_store, _cmsRouteService, _pageSets, variantScope: scope), _registry, _viewDiscovery, _cmsRouteService, _pageSets, variantScope: scope, siteContext: sites);
 
         PageIndexViewModel vm;
         using (scope.Use(new ContentVariant("es", string.Empty)))

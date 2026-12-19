@@ -138,4 +138,15 @@ public class RelationBinderTests
             Assert.That(required, Is.EqualTo(new AdminSaveResult(false, "Related Faq is required.", "RelatedFaq")));
         });
     }
+
+    [Test]
+    public async Task ValidateAsync_TargetInAnotherSite_SaysSo()
+    {
+        var elsewhere = Guid.NewGuid();
+        _relations.AnyInAnotherSiteAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(elsewhere)), Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await _binder.ValidateAsync(new Unlabelled { RelatedFaq = elsewhere }, "FAQ");
+
+        Assert.That(result!.ErrorMessage, Is.EqualTo("Related Faq: the selected item belongs to another site."));
+    }
 }

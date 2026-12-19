@@ -120,10 +120,13 @@ public sealed class ContentRelations : IContentRelations
         // Published reads go through the read cache like every store read; never while a transaction is
         // open (it may see uncommitted writes, and must see its own).
         if (ctx.Mode == ContentReadMode.Published && _readCache != null && !_context.HasOpenTransaction)
+        {
+            var site = _context.CurrentSiteId is { } siteId ? $":{siteId}" : string.Empty;
             return await _readCache.GetOrCreateAsync(
-                $"relations:{sourceNodeId}:{relationName}:{ctx.Variants.Key}",
+                $"relations:{sourceNodeId}:{relationName}:{ctx.Variants.Key}{site}",
                 async token => await LoadTargetsAsync(ctx, sourceNodeId, relationName, token),
                 ct);
+        }
 
         return await LoadTargetsAsync(ctx, sourceNodeId, relationName, ct);
     }
@@ -232,6 +235,18 @@ public sealed class ContentRelations : IContentRelations
                                ?? g.First();
                     return new RelationNode(best.NodeId, best.ContentTypeKey, best.Title);
                 });
+    }
+
+    public async Task<bool> AnyInAnotherSiteAsync(IReadOnlyCollection<Guid> nodeIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(nodeIds);
+        if (nodeIds.Count == 0 || !_context.SiteFilterEnabled)
+            return false;
+
+        var current = _context.CurrentSiteId;
+        return await _context.Set<ContentNode>()
+            .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+            .AnyAsync(n => nodeIds.Contains(n.Id) && n.SiteId != current && !n.IsDeleted, ct);
     }
 
     /// <summary>Every variant's current draft and published version of a node that is not deleted.</summary>

@@ -9,6 +9,7 @@ namespace WebWayCMS.Data.Services.Sites;
 public sealed class SiteService : ISiteService
 {
     internal const string GeneratedSiteName = "Default site";
+    internal const string UnnamedSiteName = "Site";
 
     private readonly Serilog.ILogger _logger = Serilog.Log.ForContext<SiteService>();
     private readonly CmsDbContext _context;
@@ -42,42 +43,84 @@ public sealed class SiteService : ISiteService
         return site == null ? null : ToInfo(site);
     }
 
-    public async Task<Guid> EnsureDefaultSiteAsync(IReadOnlyList<SiteDefinition> declared, CancellationToken ct = default)
+    public async Task<Guid> EnsureSitesAsync(IReadOnlyList<SiteDefinition> declared, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(declared);
+        var sites = SiteDeclarations.Merge(declared);
+        var declaredDefault = sites.FirstOrDefault(s => s.IsDefault);
 
-        var declaration = declared.FirstOrDefault(d => d.Id != Guid.Empty);
-        foreach (var other in declared.Where(d => d.Id != Guid.Empty && d.Id != declaration!.Id).DistinctBy(d => d.Id))
-            _logger.Warning("Content seed '{Source}' declares site {SiteId}, but '{FirstSource}' already declared site {DefaultSiteId}; only one site is supported yet, so it is ignored.",
-                other.Source, other.Id, declaration!.Source, declaration.Id);
+        var defaultSite = await TrackedSiteAsync(s => s.IsDefault, ct)
+                          ?? await CreateDefaultSiteAsync(declaredDefault, ct);
 
-        var site = await TrackedSiteAsync(s => s.IsDefault, ct)
-                   ?? await CreateDefaultSiteAsync(declaration, ct);
-
-        if (declaration != null && site.Id == declaration.Id)
+        // The default site first: its default language is the one every other site must share.
+        if (sites.FirstOrDefault(s => s.Id == defaultSite.Id) is { } declaration)
         {
-            await SyncAsync(site, declaration, ct);
-            await SyncCulturesAsync(site, declaration.Cultures, ct);
+            await SyncAsync(defaultSite, declaration, ct);
+            await SyncCulturesAsync(defaultSite, declaration.Cultures, ct);
+            if (!declaration.IsDefault)
+                _logger.Warning("Content seed '{Source}' declares site {DeclaredSiteId} as the default, but the database's default site is {SiteId}, which is kept.",
+                    declaredDefault!.Source, declaredDefault.Id, defaultSite.Id);
         }
-        else if (declaration != null)
-            _logger.Warning("Content seed '{Source}' declares site {DeclaredSiteId}, but the database's default site is {SiteId}; a site's id never changes, so the declaration is ignored.",
-                declaration.Source, declaration.Id, site.Id);
 
-        _registry.SetDefaultSite(site.Id);
-        _registry.SetCultures(await LoadCulturesAsync(site.Id, ct));
-        return site.Id;
+        foreach (var site in sites.Where(s => s.Id != defaultSite.Id))
+        {
+            if (site.IsDefault && sites.All(s => s.Id != defaultSite.Id) && await TrackedSiteAsync(s => s.Id == site.Id, ct) == null)
+            {
+                // The installation's one site, under an id the database does not use: its content stays in the existing one.
+                _logger.Warning("Content seed '{Source}' declares site {DeclaredSiteId}, but the database's default site is {SiteId}; a site's id never changes, so the declaration is ignored.",
+                    site.Source, site.Id, defaultSite.Id);
+                continue;
+            }
+
+            await EnsureSiteAsync(site, defaultSite.Id, ct);
+        }
+
+        _registry.Invalidate();
+        return defaultSite.Id;
     }
 
-    private async Task<IReadOnlyList<SiteCultureInfo>> LoadCulturesAsync(Guid siteId, CancellationToken ct)
-        => (await _context.Set<SiteCultureDTO>()
-                .AsNoTracking()
-                .Where(c => c.SiteId == siteId)
-                .OrderByDescending(c => c.IsDefault)
-                .ThenBy(c => c.Order)
-                .ThenBy(c => c.Culture)
-                .ToListAsync(ct))
-            .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order, c.IsPublic))
-            .ToList();
+    /// <summary>Creates or syncs a declared site that is not the default one, unless its default language differs.</summary>
+    private async Task EnsureSiteAsync(SiteDefinition declaration, Guid defaultSiteId, CancellationToken ct)
+    {
+        var shared = await DefaultCultureAsync(defaultSiteId, ct);
+        if (DeclaredDefaultCulture(declaration) is { } culture && shared != null && culture != shared)
+        {
+            _logger.Warning("Content seed '{Source}' declares site {SiteId} with the default language '{Culture}', but the sites share the default language '{DefaultCulture}'; the site block and its content are skipped.",
+                declaration.Source, declaration.Id, culture, shared);
+            return;
+        }
+
+        var site = await TrackedSiteAsync(s => s.Id == declaration.Id, ct) ?? await CreateSiteAsync(declaration, ct);
+        await SyncAsync(site, declaration, ct);
+        await SyncCulturesAsync(site, declaration.Cultures, ct);
+    }
+
+    private async Task<SiteDTO> CreateSiteAsync(SiteDefinition declaration, CancellationToken ct)
+    {
+        var site = new SiteDTO { Id = declaration.Id, Name = NameOf(declaration) ?? UnnamedSiteName, CreatedUtc = DateTime.UtcNow };
+        _context.Set<SiteDTO>().Add(site);
+        var saved = await SaveOrReadWinnerAsync(site, s => s.Id == declaration.Id, ct);
+        if (ReferenceEquals(saved, site))
+            _logger.Information("Created site {SiteId} ({SiteName}) declared by the content seed.", site.Id, site.Name);
+        return saved;
+    }
+
+    private async Task<string?> DefaultCultureAsync(Guid siteId, CancellationToken ct)
+        => await _context.Set<SiteCultureDTO>().AsNoTracking()
+            .Where(c => c.SiteId == siteId && c.IsDefault)
+            .Select(c => c.Culture)
+            .FirstOrDefaultAsync(ct);
+
+    /// <summary>The default language a declaration asks for (the marked one, else the first valid one), or null when it names none.</summary>
+    private static string? DeclaredDefaultCulture(SiteDefinition declaration)
+        => declaration.Cultures
+            .Select(c => (Culture: SiteCultures.Normalize(c.Culture), c.IsDefault))
+            .Where(c => c.Culture != null)
+            .OrderByDescending(c => c.IsDefault)
+            .Select(c => c.Culture)
+            .FirstOrDefault();
+
+    private static string? NameOf(SiteDefinition? declaration)
+        => string.IsNullOrWhiteSpace(declaration?.Name) ? null : declaration.Name.Trim();
 
     /// <summary>
     /// Applies a declaration's cultures. Empty means "not declared" (the existing cultures are left alone). The
@@ -200,7 +243,7 @@ public sealed class SiteService : ISiteService
     /// <summary>The distinct first segments of the site's route patterns (lowercase), for the culture collision check.</summary>
     private async Task<HashSet<string>> RouteFirstSegmentsAsync(Guid siteId, CancellationToken ct)
     {
-        // The site filter may not resolve yet (the registry is primed after this), so filter by id past it.
+        // This runs outside any site's scope, so filter by id past the site filter.
         var patterns = await _context.Set<CMSRouteDTO>()
             .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
             .AsNoTracking()
@@ -245,18 +288,18 @@ public sealed class SiteService : ISiteService
         if (declaration != null && await TrackedSiteAsync(s => s.Id == declaration.Id, ct) is { } declaredSite)
         {
             declaredSite.IsDefault = true;
-            return await SaveOrReadWinnerAsync(declaredSite, ct);
+            return await SaveOrReadWinnerAsync(declaredSite, s => s.IsDefault, ct);
         }
 
         var site = new SiteDTO
         {
             Id = declaration?.Id ?? Guid.NewGuid(),
-            Name = string.IsNullOrWhiteSpace(declaration?.Name) ? GeneratedSiteName : declaration.Name.Trim(),
+            Name = NameOf(declaration) ?? GeneratedSiteName,
             IsDefault = true,
             CreatedUtc = DateTime.UtcNow
         };
         _context.Set<SiteDTO>().Add(site);
-        var saved = await SaveOrReadWinnerAsync(site, ct);
+        var saved = await SaveOrReadWinnerAsync(site, s => s.IsDefault, ct);
         if (ReferenceEquals(saved, site))
             _logger.Information(declaration == null
                 ? "Created the default site {SiteId} ({SiteName})."
@@ -265,11 +308,13 @@ public sealed class SiteService : ISiteService
     }
 
     /// <summary>
-    /// Saves <paramref name="site"/> as the default site. When another host saved one first (the default-site
-    /// index or the key refuses this one: <see cref="DbUpdateException"/> on the database, an exception from the
-    /// InMemory store or change tracker), the change is abandoned and the winner is returned.
+    /// Saves <paramref name="site"/>. When another host saved it first (the default-site index or the key refuses this
+    /// one: <see cref="DbUpdateException"/> on the database, an exception from the
+    /// InMemory store or change tracker), the change is abandoned and the winner is returned: what
+    /// <paramref name="winner"/> finds.
     /// </summary>
-    private async Task<SiteDTO> SaveOrReadWinnerAsync(SiteDTO site, CancellationToken ct)
+    private async Task<SiteDTO> SaveOrReadWinnerAsync(
+        SiteDTO site, System.Linq.Expressions.Expression<Func<SiteDTO, bool>> winner, CancellationToken ct)
     {
         try
         {
@@ -279,30 +324,30 @@ public sealed class SiteService : ISiteService
         catch (Exception ex) when (ex is DbUpdateException or ArgumentException or InvalidOperationException)
         {
             _context.ChangeTracker.Clear();
-            return await TrackedSiteAsync(s => s.IsDefault, ct)
-                   ?? throw new InvalidOperationException("The default site could not be created.", ex);
+            return await TrackedSiteAsync(winner, ct)
+                   ?? throw new InvalidOperationException($"Site {site.Id} could not be created.", ex);
         }
     }
 
-    /// <summary>Gives the default site the declaration's name and host names, when they differ.</summary>
+    /// <summary>Gives a site the declaration's name and host names, when they differ.</summary>
     private async Task SyncAsync(SiteDTO site, SiteDefinition declaration, CancellationToken ct)
     {
         var changed = false;
-        if (!string.IsNullOrWhiteSpace(declaration.Name) && site.Name != declaration.Name.Trim())
+        if (NameOf(declaration) is { } name && site.Name != name)
         {
-            site.Name = declaration.Name.Trim();
+            site.Name = name;
             changed = true;
         }
 
         var hostnames = await AvailableHostnamesAsync(site.Id, declaration, ct);
-        var current = site.Hostnames.OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal).Select(h => h.Hostname);
+        var current = site.Hostnames.OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal).Select(h => (h.Hostname, h.Kind));
         if (!current.SequenceEqual(hostnames))
         {
             // Added explicitly: a row with its key already set, reached only through the navigation, would be taken
             // for an existing one.
             _context.Set<SiteHostnameDTO>().RemoveRange(site.Hostnames);
             _context.Set<SiteHostnameDTO>().AddRange(hostnames
-                .Select((h, i) => new SiteHostnameDTO { Id = Guid.NewGuid(), SiteId = site.Id, Hostname = h, IsPrimary = i == 0 }));
+                .Select((h, i) => new SiteHostnameDTO { Id = Guid.NewGuid(), SiteId = site.Id, Hostname = h.Hostname, Kind = h.Kind, IsPrimary = i == 0 }));
             changed = true;
         }
 
@@ -314,14 +359,15 @@ public sealed class SiteService : ISiteService
     /// The declaration's host names, normalized (trimmed, lowercase, distinct), primary first then by name, without
     /// invalid ones and ones another site holds (each logged).
     /// </summary>
-    private async Task<List<string>> AvailableHostnamesAsync(Guid siteId, SiteDefinition declaration, CancellationToken ct)
+    private async Task<List<(string Hostname, SiteHostnameKind Kind)>> AvailableHostnamesAsync(Guid siteId, SiteDefinition declaration, CancellationToken ct)
     {
         var normalized = new List<string>();
+        var kinds = new Dictionary<string, SiteHostnameKind>(StringComparer.Ordinal);
         foreach (var raw in declaration.Hostnames)
         {
             if (SiteHostnames.Normalize(raw) is { } hostname)
             {
-                if (!normalized.Contains(hostname))
+                if (kinds.TryAdd(hostname, declaration.HostnameKinds.GetValueOrDefault(raw)))
                     normalized.Add(hostname);
             }
             else
@@ -339,7 +385,7 @@ public sealed class SiteService : ISiteService
             _logger.Warning("Host name '{Hostname}' declared for site {SiteId} belongs to another site; it is ignored.", hostname, siteId);
 
         var available = normalized.Except(taken).ToList();
-        return available.Take(1).Concat(available.Skip(1).Order(StringComparer.Ordinal)).ToList();
+        return available.Take(1).Concat(available.Skip(1).Order(StringComparer.Ordinal)).Select(h => (h, kinds[h])).ToList();
     }
 
     private Task<SiteDTO?> TrackedSiteAsync(System.Linq.Expressions.Expression<Func<SiteDTO, bool>> predicate, CancellationToken ct)

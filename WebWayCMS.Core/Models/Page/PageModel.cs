@@ -47,7 +47,7 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
 
     private readonly IContentVariantScope _variantScope;
 
-    private readonly ISiteRegistry? _siteRegistry;
+    private readonly ISiteContext? _siteContext;
 
     protected override IContentStore<PageDTO> Store => _store;
 
@@ -95,11 +95,11 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
         ICMSRouteRegistry routeRegistry,
         ContentWriteServices services,
         IContentVariantScope? variantScope = null,
-        ISiteRegistry? siteRegistry = null)
+        ISiteContext? siteContext = null)
         : base(services)
     {
         _variantScope = variantScope ?? new ContentVariantScope();
-        _siteRegistry = siteRegistry;
+        _siteContext = siteContext;
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _pageSets = pageSets ?? throw new ArgumentNullException(nameof(pageSets));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
@@ -507,9 +507,9 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
         }
 
         var fallbackChanges = new Dictionary<string, HashSet<Guid>>(StringComparer.Ordinal);
-        if (OwnsRoutes && _siteRegistry != null)
+        if (OwnsRoutes && _siteContext != null)
         {
-            foreach (var other in _siteRegistry.Cultures
+            foreach (var other in _siteContext.Cultures
                          .Where(c => !c.IsDefault && c.Culture.Length > 0)
                          .Select(c => c.Culture)
                          .Distinct(StringComparer.Ordinal))

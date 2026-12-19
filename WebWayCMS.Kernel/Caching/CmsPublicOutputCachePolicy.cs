@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Caching;
@@ -74,6 +75,11 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
             context.CacheVaryByRules.VaryByValues["gen"] = generation;
             context.CacheVaryByRules.VaryByValues["variant"] =
                 (resolver?.Resolve() ?? ContentVariantChain.Default).Key;
+            // The key varies by host name (VaryByHost, on by default), which already separates the sites; their ids
+            // are the backstop, e.g. for a host name that moves to another site.
+            context.CacheVaryByRules.VaryByHost = true;
+            context.CacheVaryByRules.VaryByValues["site"] =
+                SiteResolution.Of(context.HttpContext)?.SiteId?.ToString() ?? string.Empty;
             // The catch-all route puts the page path in the query-less slug, but admin pages pass
             // ?role= and friends: vary on the whole query string.
             context.CacheVaryByRules.QueryKeys = "*";

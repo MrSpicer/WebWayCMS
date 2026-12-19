@@ -62,7 +62,7 @@ internal static class CmsHostSetup
         app.RunProvisioning(throwOnError, () =>
         {
             app.ApplyCmsPendingMigrations(throwOnError);
-            app.EnsureDefaultSite(throwOnError);
+            app.EnsureSites(throwOnError);
             app.RunBootSteps(CmsBootPosition.BeforeRegistrations, throwOnError);
             app.EnsureContentTypeRegistrationsSeeded(throwOnError);
             app.EnsureWidgetRegistrationsSeeded(throwOnError);

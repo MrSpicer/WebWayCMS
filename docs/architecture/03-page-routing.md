@@ -169,7 +169,7 @@ that would shadow a real controller route. Requests to a reserved pattern fall t
 ASP.NET routing.
 
 **Cultures.** Every row also carries a `Culture` (default `""`, the site's default culture). The unique
-index is `(Culture, Pattern)`, so one page can have a different URL per language. A site's enabled cultures
+index is `(SiteId, Culture, Pattern)`, so one page can have a different URL per language and every site its own `/`. A site's enabled cultures
 are its `SiteCultures` rows (see [19-sites](19-sites.md)). The transformer strips an enabled **non-default public**
 culture's first segment (`/fr-ca/about` → `/about`), records it in `HttpContext.Items` (`CmsRequestCulture.ItemKey`)
 and matches the request's chain (fr-ca → fr → default): an untranslated page falls back to the default

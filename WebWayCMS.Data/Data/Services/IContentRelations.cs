@@ -43,4 +43,10 @@ public interface IContentRelations
 
     /// <summary>The nodes among <paramref name="nodeIds"/> that have a current draft (not deleted), with their type and title.</summary>
     Task<IReadOnlyDictionary<Guid, RelationNode>> GetNodesAsync(IEnumerable<Guid> nodeIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether any of <paramref name="nodeIds"/> is content of another site, which every other read here hides. It only
+    /// explains a refused relation; it never makes such a node usable.
+    /// </summary>
+    Task<bool> AnyInAnotherSiteAsync(IReadOnlyCollection<Guid> nodeIds, CancellationToken ct = default);
 }

@@ -47,7 +47,8 @@ public sealed class McpModule : IWebWayCmsModule
         services.AddWebWayCmsMcp(cms.Configuration);
         var path = cms.Configuration.GetSection(McpOptions.SectionName).Get<McpOptions>()?.Path ?? new McpOptions().Path;
         services.Configure<UncachedPathOptions>(o => o.Paths.Add(path));
-        cms.AddBootStep(CmsBootPosition.BeforeRegistrations, "MCP seed tokens", McpTokenSeeder.SeedAsync);
+        services.Configure<AdminPathOptions>(o => o.Paths.UnionWith([path, McpTokenAuthenticationHandler.ResourceMetadataPath]));
+        cms.AddBootStep(CmsBootPosition.BeforeRegistrations, "MCP seed tokens", McpTokenSeeder.SeedAsync, CmsBootStepScope.NoSite);
         cms.AddPipelineStep(CmsPipelinePosition.Endpoints, web => web.MapWebWayCmsMcp());
     }
 }

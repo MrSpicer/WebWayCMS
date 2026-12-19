@@ -38,6 +38,10 @@ internal static class CmsMiddlewarePipeline
         if (app.Services.GetService<DiagnosticContext>() is not null)
             app.UseSerilogRequestLogging();
 
+        // The site comes from the host name, so it is resolved after the forwarded headers and before anything reads
+        // content, and what the host name does not serve is refused before any endpoint can match.
+        app.UseMiddleware<SiteHostMiddleware>();
+
         var cspOptions = app.Services.GetRequiredService<IOptions<CspOptions>>().Value;
         var cspHeaderName = CspPolicyBuilder.HeaderName(cspOptions);
         var cspHeaderValue = CspPolicyBuilder.Build(cspOptions);

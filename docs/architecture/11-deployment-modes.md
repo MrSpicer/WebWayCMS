@@ -98,7 +98,7 @@ no authorization guard is registered (see [20-content-lifecycle](20-content-life
 
 ```
 ApplyCmsPendingMigrations
-EnsureDefaultSite
+EnsureSites
 boot steps: BeforeRegistrations        admin: relation checks, roles and first admin, MCP seed tokens
 EnsureContentTypeRegistrationsSeeded
 EnsureWidgetRegistrationsSeeded
@@ -115,8 +115,8 @@ Both modes run the same sequence and the same middleware pipeline. The differenc
 the admin pages' seeds and the boot steps and pipeline steps of the admin features (the admin culture, MCP). A module says which kinds of
 host it applies to with `IWebWayCmsModule.HostKinds`.
 
-Note that **both modes run the registration seeders and the default-site step** (which reads the content
-seed's `site` block in both modes, so whichever host boots first creates the same site; see
+Note that **both modes run the registration seeders and the site step** (which reads the content
+seed's `site` blocks in both modes, so whichever host boots first creates the same sites; see
 [Area 19](19-sites.md)), and both apply migrations. A
 rendering-only instance is therefore not read-only against the database — it will migrate the
 schema, insert registration rows and seed content on startup. If that is not what you want (for example, several

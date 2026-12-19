@@ -1111,13 +1111,13 @@ public class PageRouteProjectionTests
         Assert.That(vm.ConfigurationJson, Does.Contain(faq.ToString()).And.Contain("\"heading\":\"Hi\""));
     }
 
-    private static ISiteRegistry SiteWithCultures(params string[] cultures)
+    private static ISiteContext SiteWithCultures(params string[] cultures)
     {
-        var registry = Substitute.For<ISiteRegistry>();
-        registry.Cultures.Returns(cultures
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns(cultures
             .Select((c, i) => new SiteCultureInfo(c, i == 0, i))
             .ToList());
-        return registry;
+        return site;
     }
 
     private static ContentZoneItemDTO ZoneItem()

@@ -20,23 +20,9 @@ internal static class CmsContentSeedRunner
             return app;
         }
 
-        using var scope = app.Services.CreateScope();
-        var services = scope.ServiceProvider;
-        var logger = Log.ForContext(typeof(CmsContentSeedRunner));
-
-        try
-        {
-            var seeder = services.GetRequiredService<IJsonContentSeeder>();
-            seeder.SeedAsync().GetAwaiter().GetResult();
-        }
-        catch (Exception ex)
-        {
-            logger.Error(ex, "An error occurred seeding JSON content.");
-            if (throwOnError)
-            {
-                throw;
-            }
-        }
+        app.ForEachSite(throwOnError,
+            ex => Log.ForContext(typeof(CmsContentSeedRunner)).Error(ex, "An error occurred seeding JSON content."),
+            services => services.GetRequiredService<IJsonContentSeeder>().SeedAsync().GetAwaiter().GetResult());
 
         return app;
     }

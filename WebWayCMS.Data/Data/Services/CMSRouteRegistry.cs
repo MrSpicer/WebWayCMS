@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Registrations;
+using WebWayCMS.Data.Services.Sites;
 
 namespace WebWayCMS.Data.Services;
 
@@ -11,7 +12,7 @@ public class CMSRouteRegistry : ICMSRouteRegistry
 
     private readonly RegistryCache<IReadOnlyList<CMSRouteDTO>> _cache;
 
-    public CMSRouteRegistry(IServiceScopeFactory scopeFactory, TimeProvider? time = null)
+    public CMSRouteRegistry(IServiceScopeFactory scopeFactory, TimeProvider? time = null, ISiteContext? siteContext = null)
     {
         ArgumentNullException.ThrowIfNull(scopeFactory);
         _cache = new RegistryCache<IReadOnlyList<CMSRouteDTO>>(
@@ -20,7 +21,8 @@ public class CMSRouteRegistry : ICMSRouteRegistry
             async (services, ct) => await services.GetRequiredService<ICMSRouteService>().GetActiveRoutesAsync(ct),
             Array.Empty<CMSRouteDTO>(),
             TimeToLive,
-            time: time);
+            time: time,
+            siteContext: siteContext);
     }
 
     public IReadOnlyList<CMSRouteDTO> GetActiveRoutes() => _cache.Get();

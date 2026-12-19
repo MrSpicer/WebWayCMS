@@ -72,6 +72,21 @@ A URL under `_content/` contains the package name. A host view or CSP rule that 
 - A field that picks an item of a type that is not installed is hidden, and its stored value is kept.
 - A host without its own `_ViewStart` gets the `_Layout` layout.
 
+### Several sites
+
+- One installation can serve several sites from one database, told apart by host name. Declare each in a content seed file's
+  `site` block; see [Sites](architecture/19-sites.md). An installation with one site behaves as before.
+- A host name can be set to serve only the public site, or the admin as well (`"kind"`), and `Sites:UnknownHost=NotFound` answers
+  404 to a name no site declares. Behind a reverse proxy, the proxy must pass the original `Host` header.
+- **Host code that runs outside a request** (a `BackgroundService`, a timer) and touches content must open an `ISiteScope`
+  first. Without one, reading or writing content throws.
+- A host's boot step runs once per site. Pass `CmsBootStepScope.NoSite` to run it once.
+- Content seed files of a host belong to the default site, or to the site their `site` block names. A module that ships
+  pages marks its file `"everySite": true`.
+- Route patterns are unique per site.
+- `ISiteRegistry` changed (`CulturesOf(siteId)`, `SiteIds`, `Invalidate()`; `Cultures`, `SetCultures` and `SetDefaultSite` are gone),
+  `ISiteService.EnsureDefaultSiteAsync` is `EnsureSitesAsync`, and `DefaultSiteContext` is replaced by `HostSiteContext`.
+
 ### Every moved namespace
 
 When only part of a namespace moved, its types are listed.

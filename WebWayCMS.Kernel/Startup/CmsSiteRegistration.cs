@@ -12,9 +12,9 @@ using WebWayCMS.Services.ContentSeeding;
 namespace WebWayCMS.Startup;
 
 /// <summary>
-/// Sites (both modes): the registry, the current site (every scope resolves the default site; <c>TryAdd</c>, so a host
-/// can resolve sites its own way), the site service, and the content seed sources, which the boot site step reads for
-/// the seed's <c>site</c> block.
+/// Sites (both modes): the registry, the host name resolver, the scope for work outside a request, the current site
+/// (<c>TryAdd</c>, so a host can resolve sites its own way; a replacement is a singleton too), the site service, and the content seed sources, which the boot site step reads for
+/// the seed's <c>site</c> blocks.
 /// </summary>
 [ExcludeFromCodeCoverage]
 internal static class CmsSiteRegistration
@@ -22,7 +22,11 @@ internal static class CmsSiteRegistration
     internal static void ConfigureSites(IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton<ISiteRegistry, SiteRegistry>();
-        services.TryAddScoped<ISiteContext, DefaultSiteContext>();
+        services.Configure<SiteOptions>(configuration.GetSection(SiteOptions.SectionName));
+        services.AddHttpContextAccessor();
+        services.TryAddSingleton<ISiteScope, SiteScope>();
+        services.TryAddSingleton<ISiteResolver, SiteResolver>();
+        services.TryAddSingleton<ISiteContext, HostSiteContext>();
         services.AddScoped<ISiteService, SiteService>();
 
         services.Configure<ContentSeedOptions>(configuration.GetSection(ContentSeedOptions.SectionName));

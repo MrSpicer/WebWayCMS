@@ -1,23 +1,30 @@
 namespace WebWayCMS.Data.Services.Sites;
 
 /// <summary>
-/// Process-wide knowledge of the sites (a singleton). Sites change only at boot today (<see cref="ISiteService.EnsureDefaultSiteAsync"/>),
-/// so the default site's id and its enabled cultures are memoized once they exist.
+/// Process-wide knowledge of the sites, their host names and their cultures (a singleton), read from the database on
+/// first use and again after <see cref="Invalidate"/>. It knows every site but never which one is current: callers
+/// name the site (<see cref="ISiteContext"/>).
 /// </summary>
 public interface ISiteRegistry
 {
-    /// <summary>The default site's id, read from the database on first use; null while there is none.</summary>
+    /// <summary>The default site's id; null while there is none.</summary>
     Guid? DefaultSiteId { get; }
 
+    /// <summary>Every site's id, the default site first.</summary>
+    IReadOnlyList<Guid> SiteIds { get; }
+
+    /// <summary>Whether any host name is set apart for the public site or the admin.</summary>
+    bool UsesHostnameKinds { get; }
+
     /// <summary>
-    /// The current site's enabled cultures, ordered (the default first), read from the database on first use; empty
-    /// while there are none (a default-only site behaves as before variants).
+    /// The enabled cultures of <paramref name="siteId"/>, ordered (the default first); empty for a site with none, an
+    /// unknown site and null.
     /// </summary>
-    IReadOnlyList<SiteCultureInfo> Cultures { get; }
+    IReadOnlyList<SiteCultureInfo> CulturesOf(Guid? siteId);
 
-    /// <summary>Records the default site's id (the boot step calls it once it has ensured the site).</summary>
-    void SetDefaultSite(Guid siteId);
+    /// <summary>The site of a normalized host name (<see cref="SiteHostnames.Normalize"/>), or null.</summary>
+    SiteHostnameInfo? FindHostname(string hostname);
 
-    /// <summary>Records the default site's enabled cultures (the boot step calls it after syncing them).</summary>
-    void SetCultures(IReadOnlyList<SiteCultureInfo> cultures);
+    /// <summary>Makes the next read load the sites again; called after every change of a site.</summary>
+    void Invalidate();
 }

@@ -1,6 +1,6 @@
 namespace WebWayCMS.Data.Services.Sites;
 
-/// <summary>Reads the sites and ensures the default one exists.</summary>
+/// <summary>Reads the sites and creates or syncs the declared ones.</summary>
 public interface ISiteService
 {
     /// <summary>Every site, the default first, then by name.</summary>
@@ -10,13 +10,20 @@ public interface ISiteService
     Task<SiteInfo?> GetAsync(Guid siteId, CancellationToken ct = default);
 
     /// <summary>
-    /// Makes sure a default site exists and returns its id. With none, the first of <paramref name="declared"/>
-    /// becomes it (a warning names any other declared id), else one is generated ("Default site"). An existing
-    /// default site that a declaration names gets the declaration's name and host names; one with a different id is
-    /// kept, with a warning (a site's id never changes). Two hosts booting one database at once race on the
-    /// default-site index; the loser reads the winner's site.
+    /// Makes sure a default site and every site of <paramref name="declared"/> exist, and returns the default site's id.
+    /// <para>
+    /// With no default site yet, the declared default (<see cref="SiteDeclarations.Merge"/>) becomes it, else one is
+    /// generated ("Default site"). A default site the database already has is kept: a site's id never changes, so a
+    /// declared default with another id is ignored with a warning when no declaration names the existing one.
+    /// </para>
+    /// <para>
+    /// Every other declared site is created, or gets the declaration's name, host names and languages. All sites share
+    /// one default language, so a declaration with another one is skipped with a warning.
+    /// </para>
+    /// Two hosts booting one database at once race on the site's key or the default-site index; the loser reads the
+    /// winner's site.
     /// </summary>
-    Task<Guid> EnsureDefaultSiteAsync(IReadOnlyList<SiteDefinition> declared, CancellationToken ct = default);
+    Task<Guid> EnsureSitesAsync(IReadOnlyList<SiteDefinition> declared, CancellationToken ct = default);
 
     /// <summary>
     /// Sets (or, with null, clears) site <paramref name="siteId"/>'s default page layout. Returns false when the site does

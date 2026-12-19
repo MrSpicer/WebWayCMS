@@ -40,13 +40,14 @@ public sealed class HybridContentReadCache : IContentReadCache
         if (_bypassed.ContainsKey(type))
             return await factory(ct);
 
+        var inCallerContext = InCallerContext(factory);
         try
         {
             // The key carries the generation: entries outlive their generation only until the tag
             // eviction, and a render racing a publish can never be served under the new generation.
             return await _cache.GetOrCreateAsync(
                 $"cms:{_generation.Key}:{key}",
-                ct2 => GuardedFactory(factory, ct2),
+                ct2 => GuardedFactory(inCallerContext, ct2),
                 _entryOptions,
                 new[] { Tag },
                 ct);
@@ -69,6 +70,23 @@ public sealed class HybridContentReadCache : IContentReadCache
                 _logger.Warning(ex, "Content read cache bypassed for {Type}: {Message}", type.FullName, ex.Message);
             return await factory(ct);
         }
+    }
+
+    /// <summary>
+    /// The factory, run in the execution context of this call. <see cref="HybridCache"/> runs it on a pool thread without
+    /// that context, where the request and every ambient scope (the site above all) would be gone.
+    /// </summary>
+    private static Func<CancellationToken, ValueTask<T>> InCallerContext<T>(Func<CancellationToken, ValueTask<T>> factory)
+    {
+        if (ExecutionContext.Capture() is not { } caller)
+            return factory;
+
+        return ct =>
+        {
+            var running = default(ValueTask<T>);
+            ExecutionContext.Run(caller, _ => running = factory(ct), null);
+            return running;
+        };
     }
 
     private static async ValueTask<T> GuardedFactory<T>(Func<CancellationToken, ValueTask<T>> factory, CancellationToken ct)

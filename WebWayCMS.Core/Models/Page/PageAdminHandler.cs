@@ -31,7 +31,7 @@ public sealed class PageAdminHandler : AdminCrudModel<PageDTO>
     private readonly ICMSRouteService _routeService;
     private readonly IPageSetService _pageSets;
     private readonly IContentReadContext? _readContext;
-    private readonly ISiteRegistry? _siteRegistry;
+    private readonly ISiteContext? _siteContext;
 
     public PageAdminHandler(
         PageModel writes,
@@ -43,14 +43,14 @@ public sealed class PageAdminHandler : AdminCrudModel<PageDTO>
         IPageSetService pageSets,
         IContentVariantScope? variantScope = null,
         IContentReadContext? readContext = null,
-        ISiteRegistry? siteRegistry = null)
+        ISiteContext? siteContext = null)
         : base(writes, store, variantScope)
     {
         _reader = reader ?? throw new ArgumentNullException(nameof(reader));
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
         _pageSets = pageSets ?? throw new ArgumentNullException(nameof(pageSets));
         _readContext = readContext;
-        _siteRegistry = siteRegistry;
+        _siteContext = siteContext;
         _registryHandler = new PageRegistryHandler(
             registry ?? throw new ArgumentNullException(nameof(registry)),
             viewDiscovery ?? throw new ArgumentNullException(nameof(viewDiscovery)));
@@ -84,7 +84,7 @@ public sealed class PageAdminHandler : AdminCrudModel<PageDTO>
         // An admin-only culture has no public URLs (its prefix is a 404), so its View link is the default URL.
         var viewCulture = VariantScope.Current.Culture;
         if (viewCulture.Length > 0
-            && _siteRegistry?.Cultures.FirstOrDefault(c => string.Equals(c.Culture, viewCulture, StringComparison.OrdinalIgnoreCase)) is { IsPublic: false })
+            && _siteContext?.Cultures.FirstOrDefault(c => string.Equals(c.Culture, viewCulture, StringComparison.OrdinalIgnoreCase)) is { IsPublic: false })
             viewCulture = string.Empty;
         var cultureRoutes = viewCulture.Length == 0
             ? []

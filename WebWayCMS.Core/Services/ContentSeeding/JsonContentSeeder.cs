@@ -39,8 +39,12 @@ namespace WebWayCMS.Services.ContentSeeding;
 /// so unrelated drafts stay pending); on an unpublished one they stay drafts until it is published.
 /// </para>
 /// <para>
-/// Last, the first declared site block's <see cref="ContentSeedSite.DefaultPageLayout"/> becomes the current site's
-/// default page layout.
+/// Last, the current site's declared <see cref="ContentSeedSite.DefaultPageLayout"/> becomes its default page layout.
+/// </para>
+/// <para>
+/// One run seeds one site, the current one, so a boot runs it once per site: it applies the documents marked
+/// <see cref="ContentSeedDocument.EverySite"/>, those that name this site and, on the default site, those that name none.
+/// References resolve through this site's own ledger rows.
 /// </para>
 /// </summary>
 public sealed class JsonContentSeeder : IJsonContentSeeder
@@ -104,6 +108,9 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     private readonly IPageLayoutModel? _layoutModel;
     private readonly ISiteService? _sites;
     private readonly ISiteContext? _siteContext;
+
+    // Optional: without it (a bare host) every document applies to the current site.
+    private readonly ISiteRegistry? _siteRegistry;
     private readonly ILogger _logger = Log.ForContext<JsonContentSeeder>();
 
     public JsonContentSeeder(
@@ -118,7 +125,8 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         ISiteService? sites = null,
         ISiteContext? siteContext = null,
         IContentVariantScope? variantScope = null,
-        IEnumerable<IContentVariantAxis>? variantAxes = null)
+        IEnumerable<IContentVariantAxis>? variantAxes = null,
+        ISiteRegistry? siteRegistry = null)
     {
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -132,6 +140,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         _layoutModel = layoutModel;
         _sites = sites;
         _siteContext = siteContext;
+        _siteRegistry = siteRegistry;
     }
 
     public async Task SeedAsync(CancellationToken ct = default)
@@ -144,22 +153,28 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             return;
         }
 
-        var sources = _providers
+        var documents = _providers
             .SelectMany(p => p.GetSources())
-            .OrderBy(s => s.Name, StringComparer.Ordinal);
+            .OrderBy(s => s.Name, StringComparer.Ordinal)
+            .Select(source => (Source: source, Document: Deserialize(source)))
+            .Where(d => d.Document != null)
+            .Select(d => (d.Source, Document: d.Document!))
+            .ToList();
+        var targets = new SeedTargets(documents, _siteRegistry, _siteContext);
 
         var seenIds = new Dictionary<Guid, string>();
         var pending = new List<(ContentSeedItem Item, ContentSeedSource Source)>();
         ContentSeedSite? site = null;
 
-        foreach (var source in sources)
+        foreach (var (source, document) in documents)
         {
-            if (Deserialize(source) is not { } document)
-                continue;
-
-            // The first declared site counts, as for the site step (ContentSeedSiteReader).
-            if (site == null && document.Site is { } declared && declared.Id != Guid.Empty)
+            // The first block of the current site that names a layout counts.
+            if (document.Site is { } declared && declared.Id != Guid.Empty && targets.IsCurrentSite(declared)
+                && (site == null || (Blank(site.DefaultPageLayout) && site.Id == declared.Id)))
                 site = declared;
+
+            if (!targets.AppliesHere(document))
+                continue;
 
             foreach (var item in document.Items ?? [])
             {

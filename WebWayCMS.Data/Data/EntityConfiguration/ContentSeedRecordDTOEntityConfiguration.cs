@@ -9,8 +9,10 @@ public sealed class ContentSeedRecordDTOEntityConfiguration : IEntityTypeConfigu
 {
     public void Configure(EntityTypeBuilder<ContentSeedRecordDTO> entity)
     {
-        // One ledger row per (seed id, variant): a translation is tracked separately from the default item.
-        entity.HasKey(e => new { e.SeedId, e.Culture, e.Segment });
+        // One ledger row per (site, seed id, variant): a seed item applied to several sites makes a node in each, and a
+        // translation is tracked separately from the default item.
+        entity.HasKey(e => new { e.SiteId, e.SeedId, e.Culture, e.Segment });
+        entity.Property(e => e.SiteId).ValueGeneratedNever();
         entity.Property(e => e.SeedId).ValueGeneratedNever();
         entity.Property(e => e.Culture).IsRequired().HasMaxLength(32).HasDefaultValue(string.Empty);
         entity.Property(e => e.Segment).IsRequired().HasMaxLength(64).HasDefaultValue(string.Empty);

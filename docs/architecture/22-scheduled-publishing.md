@@ -89,10 +89,11 @@ Setting a schedule lets the CMS publish later, so it is checked twice:
 
 ## 4. The Runner and the Service
 
-`ScheduledPublishingRunner.RunOnceAsync` (a singleton):
+`ScheduledPublishingRunner.RunOnceAsync` (a singleton) makes one pass per site, in that site's `ISiteScope`. A site whose pass
+fails does not stop the others; the failures are thrown together at the end. Each pass:
 
 - reads up to `BatchSize` (100) due schedules, plus one per schedule already known to fail, so failures never starve
-  the rest. Unpublishes come first, then publishes, each earliest first. Reads are site-filtered (the current site);
+  the rest. Unpublishes come first, then publishes, each earliest first. Reads are that site's;
 - runs each one on a **fresh DI scope**, so a failed write's change-tracker state never reaches the next one;
 - skips a type with no admin handler or with `SupportsPublishing == false`;
 - logs every success (Information). A refusal or failure is logged as a Warning **once per version and kind per

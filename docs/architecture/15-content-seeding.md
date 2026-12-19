@@ -81,14 +81,18 @@ One shape (a variant item adds optional `culture`/`segment` and `variantOf`):
 `nodeId` and `expectedVersionNumber` are stripped from `fields` before overlay (case-insensitively) —
 the seeder owns identity and must never let a file trigger a stale-version failure or hijack a node.
 
-A document may also carry a top-level **`site`** block (`id`, optional `name` and `hostnames`): the site
-the installation's content belongs to. The seeder ignores it. The boot site step reads it, in **both**
-modes and before any content: with no default site yet, the first declared site (in source-name order)
-becomes the default site under that id; an existing default site with that id takes its name and host
-names. Its optional `defaultPageLayout` (a page layout node id or `@seed:` reference) is applied by the seeder
-itself, after all items (admin mode, every boot): it becomes the current site's default page layout; an unresolved
-reference or a node that is not a page layout is a warning and retries next boot. See [Area 19: Sites](19-sites.md).
-Seeded items get the current (default) site like any other write.
+Two more top-level properties say which site the document's items belong to:
+
+- **`site`** (`id`, optional `name`, `default`, `hostnames`, `cultures`, `defaultPageLayout`) declares a site, and the document's
+  items belong to it. The boot site step creates and syncs the declared sites in **both** modes, before any content; see
+  [Area 19: Sites](19-sites.md#9-declaring-sites-in-seed-files). `defaultPageLayout` (a page layout node id or `@seed:`
+  reference) is applied by the seeder itself, after all items (every boot): it becomes that site's default page layout; an
+  unresolved reference or a node that is not a page layout is a warning and retries next boot.
+- **`everySite: true`** applies the items to each site, once per site, so each has its own copy. The CMS's own files are
+  marked so. Use it in a module that ships pages every site needs.
+
+A document with neither belongs to the default site. The seeder runs once per site, and `@seed:`, `variantOf` and zone
+references resolve within the site being seeded: an item cannot point into another site.
 
 ## 4. Discovery Order
 
@@ -114,7 +118,7 @@ blocks the rest. Per-assembly and per-file IO failures are likewise caught and l
 ## 5. The Hash / Ledger Update Rule
 
 For each item, the seeder computes `SHA256` over the canonical JSON of the item (whitespace-
-insensitive), then consults the `ContentSeedRecords` ledger (keyed by the seed `id`):
+insensitive), then consults the current site's `ContentSeedRecords` ledger (keyed by the seed `id`):
 
 ```
 if item.id == Guid.Empty                            -> warning, skip
@@ -259,12 +263,13 @@ another module ships. A failed seed is logged and retried on the next boot; it n
 
 ## 9. `ContentSeedRecords` Ledger
 
-An unversioned entity (modelled on `CMSRouteDTO`), keyed by the seed id and its variant:
+An unversioned entity (modelled on `CMSRouteDTO`), keyed by the site, the seed id and its variant:
 
+- `SiteId` — the site the item was applied to; an every-site item has a row in each
 - `SeedId` (Guid) + `Culture` + `Segment` — the stable seed key and the variant it records (all empty for the default)
 - `ContentTypeKey`, `NodeId` (indexed), `ContentHash`, `Source`, `AppliedUtc`
 
-`IContentSeedRecordService` exposes `GetAsync(seedId)` (default row), `GetAsync(seedId, culture, segment)`,
+`IContentSeedRecordService` reads and writes the current site's rows only. It exposes `GetAsync(seedId)` (default row), `GetAsync(seedId, culture, segment)`,
 `GetAnyAsync(seedId)` (default row, else any variant's, for an `@seed:` reference to a translation-only item) and
 `UpsertAsync(record)`. It lives in
 `WebWayCMS.Data` alongside the other plain-row services.
@@ -381,7 +386,7 @@ as `{file}.{fr,es,zh-hans}.contentseed.json` beside its default file. These matc
 French-default site gets them in its bare variant) and are skipped quietly on sites with none. The Home page is
 deliberately not translated (hosts rewrite it).
 
-A module of your own ships its pages the same way: embed the seed file and call `AddContentSeedAssembly` (or
+A module of your own ships its pages the same way: embed the seed file, mark it `"everySite": true`, and call `AddContentSeedAssembly` (or
 `AddApplicationAssembly`) in the module. The Logs page shows the cross-file reference: its parent is `@seed:…003`, which
 the admin ships. When the admin is not installed, such an item stays unresolved, logs a warning and is tried again
 on the next boot.

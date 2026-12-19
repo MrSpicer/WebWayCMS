@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 
 using WebWayCMS.Data.DbContexts;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services.Lifecycle;
@@ -208,11 +209,12 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
 
     /// <summary>
     /// Hands <paramref name="lifecycleEvent"/> to every handler on a fresh scope (never the writer's context), outside
-    /// any action, so a handler's own writes are actions of their own. A handler's failure is logged and skipped.
+    /// any action, so a handler's own writes are actions of their own, and in the site of the write. A handler's failure is logged and skipped.
     /// </summary>
     private async Task DispatchAsync(ContentLifecycleEvent lifecycleEvent)
     {
         CurrentRun.Value = null;
+        using var site = _context.CurrentSiteId is { } siteId ? new SiteScope().Use(siteId) : null;
         using var scope = _scopes.CreateScope();
         foreach (var handler in scope.ServiceProvider.GetServices<IContentLifecycleHandler>())
         {

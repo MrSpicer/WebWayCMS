@@ -7,6 +7,9 @@ namespace WebWayCMS.Data.Models;
 /// </summary>
 public record ContentSeedRecordDTO
 {
+    /// <summary>The site the item was applied to; set by the ledger service.</summary>
+    public Guid SiteId { get; set; }
+
     /// <summary>The stable seed key carried in the JSON file's <c>id</c> field.</summary>
     public Guid SeedId { get; set; }
 

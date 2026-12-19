@@ -341,7 +341,7 @@ Registration records (seeded at startup). **Not versioned** — a plain row keye
 via `/wadmin/formcomponents`.
 
 ### `ContentSeedRecordDTO` — **not versioned**
-The JSON content-seed ledger. **Not versioned** — a plain row keyed by `SeedId` (the stable Guid a
+The JSON content-seed ledger. **Not versioned** — a plain row keyed by `SiteId` and `SeedId` (the stable Guid a
 JSON item carries) mapping it to the CMS-generated `NodeId` it produced, plus the `ContentHash`
 applied last time. Written by `JsonContentSeeder` and read back on every boot to decide whether an
 item is unchanged (skip) or must be re-applied. See [Area 15](15-content-seeding.md).

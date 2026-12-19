@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Sites;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -248,5 +249,33 @@ public class HybridContentReadCacheTests
     private sealed class Circular
     {
         public Circular? Next { get; set; }
+    }
+
+    [Test]
+    public async Task GetOrCreateAsync_FactoryRunsInTheCallersAmbientScopes()
+    {
+        var site = Guid.NewGuid();
+        Guid? before = null, after = null;
+        using var _ = new SiteScope().Use(site);
+
+        await _sut.GetOrCreateAsync("k", async ct =>
+        {
+            before = new SiteScope().SiteId;
+            await Task.Yield();
+            after = new SiteScope().SiteId;
+            return "v";
+        });
+
+        Assert.That((before, after), Is.EqualTo(((Guid?)site, (Guid?)site)));
+    }
+
+    [Test]
+    public async Task GetOrCreateAsync_NoContextToCarry_StillRunsTheFactory()
+    {
+        Task<string> load;
+        using (ExecutionContext.SuppressFlow())
+            load = _sut.GetOrCreateAsync("k", _ => new ValueTask<string>("v"));
+
+        Assert.That(await load, Is.EqualTo("v"));
     }
 }

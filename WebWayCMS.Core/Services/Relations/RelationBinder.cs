@@ -43,6 +43,8 @@ public sealed class RelationBinder : IRelationBinder
             foreach (var target in targets)
             {
                 // A draft target may be chosen: it only has to exist as the declared content type.
+                if (!nodes.ContainsKey(target) && await _relations.AnyInAnotherSiteAsync([target], ct))
+                    return new AdminSaveResult(false, $"{LabelOf(relation)}: the selected item belongs to another site.", relation.Name);
                 if (!nodes.TryGetValue(target, out var node) || !IsTargetType(node.ContentTypeKey, relation.Attribute.TargetContentType))
                     return Error(relation, displayName, missing: false);
 
@@ -82,12 +84,14 @@ public sealed class RelationBinder : IRelationBinder
         => string.Equals(nodeTypeKey, declared, StringComparison.OrdinalIgnoreCase)
         || string.Equals(nodeTypeKey, declared + "s", StringComparison.OrdinalIgnoreCase);
 
-    private static AdminSaveResult Error(RelationPropertyInfo relation, string displayName, bool missing)
-    {
-        var label = relation.Property.GetCustomAttribute<FormPropertyAttribute>()?.Label is { Length: > 0 } l
-            ? l
+    private static string LabelOf(RelationPropertyInfo relation)
+        => relation.Property.GetCustomAttribute<FormPropertyAttribute>()?.Label is { Length: > 0 } label
+            ? label
             : FormPropertyBuilder.InsertSpaces(relation.Name);
 
+    private static AdminSaveResult Error(RelationPropertyInfo relation, string displayName, bool missing)
+    {
+        var label = LabelOf(relation);
         var message = relation.Attribute.Kind == ContentRelationKind.Containment
             ? $"Choose the {label.ToLowerInvariant()} this {displayName.ToLowerInvariant()} belongs to."
             : missing

@@ -24,7 +24,7 @@ internal static class CmsFormComponentSeeder
 {
     /// <summary>
     /// One registration per <c>[CMSFormComponent]</c> view component. The data types, editor type alias,
-    /// default-for-type flag and view component name are code-owned, kept in line on every boot.
+    /// default-for-type flag and view component name are code-owned, kept in line on every boot. The table belongs to no site.
     /// </summary>
     internal static WebApplication EnsureFormComponentRegistrationsSeeded(this WebApplication app, bool throwOnError = false)
         => app.EnsureRegistrationsSynced(
@@ -39,7 +39,8 @@ internal static class CmsFormComponentSeeder
                     services,
                     typeof(ContentZoneViewComponent).Assembly,
                     typeof(FormComponentRegistrationModel).Assembly),
-                logger));
+                logger),
+            perSite: false);
 
     private static IEnumerable<RegistrationSyncItem<FormComponentRegistrationDTO>> Declared(IEnumerable<Assembly> assemblies, ILogger logger)
     {

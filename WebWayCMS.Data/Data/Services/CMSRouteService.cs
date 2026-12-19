@@ -130,7 +130,7 @@ public sealed class CMSRouteService : ICMSRouteService
         pattern = RoutePatternRules.Normalize(pattern);
 
         var culture = WriteCulture();
-        return !await HasPatternConflictAsync(pattern, culture, row =>
+        return !await HasPatternConflictAsync(pattern, culture, _context.CurrentSiteId, row =>
             (excludeRouteId.HasValue && row.Id == excludeRouteId.Value)
             || (excludeNodeId.HasValue && row.OwningContentNodeId == excludeNodeId.Value)
             || (excludeRouteNodeId.HasValue && row.RouteNodeId == excludeRouteNodeId.Value), ct);
@@ -142,27 +142,29 @@ public sealed class CMSRouteService : ICMSRouteService
     /// Whether another route holds <paramref name="pattern"/> in a culture whose URL space overlaps
     /// <paramref name="culture"/>: the same culture, or a culture that is or falls back to (or has as a fallback) the
     /// other. A row in a more specific culture shadows a fallback row at the same pattern, and a fallback row cannot
-    /// be added behind a more specific one either.
+    /// be added behind a more specific one either. Only <paramref name="siteId"/>'s routes count: each site has its
+    /// own paths (null, a context with no site, compares with every route).
     /// </summary>
     private async Task<bool> HasPatternConflictAsync(
-        string pattern, string culture, Func<PatternRow, bool> isSame, CancellationToken ct)
+        string pattern, string culture, Guid? siteId, Func<PatternRow, bool> isSame, CancellationToken ct)
     {
         var rows = await _context.Set<CMSRouteDTO>()
             .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
             .AsNoTracking()
-            .Where(r => r.Pattern == pattern)
+            .Where(r => r.Pattern == pattern && (siteId == null || r.SiteId == siteId))
             .Select(r => new PatternRow(r.Id, r.Culture, r.OwningContentNodeId, r.RouteNodeId))
             .ToListAsync(ct);
 
-        return rows.Any(row => !isSame(row) && CulturesOverlap(culture, row.Culture));
+        var siteCultures = _siteRegistry?.CulturesOf(siteId) ?? [];
+        return rows.Any(row => !isSame(row) && CulturesOverlap(culture, row.Culture, siteCultures));
     }
 
-    private bool CulturesOverlap(string first, string second)
+    private static bool CulturesOverlap(string first, string second, IReadOnlyList<SiteCultureInfo> siteCultures)
         => string.Equals(first, second, StringComparison.Ordinal)
-           || FallbackChain(first).Contains(second, StringComparer.Ordinal)
-           || FallbackChain(second).Contains(first, StringComparer.Ordinal);
+           || FallbackChain(first, siteCultures).Contains(second, StringComparer.Ordinal)
+           || FallbackChain(second, siteCultures).Contains(first, StringComparer.Ordinal);
 
-    private List<string> FallbackChain(string culture)
+    private static List<string> FallbackChain(string culture, IReadOnlyList<SiteCultureInfo> siteCultures)
     {
         var chain = new List<string>();
         void Add(string value)
@@ -178,7 +180,7 @@ public sealed class CMSRouteService : ICMSRouteService
         }
 
         Add(culture);
-        foreach (var entry in CultureVariantResolver.CultureEntries(culture, _siteRegistry?.Cultures ?? []))
+        foreach (var entry in CultureVariantResolver.CultureEntries(culture, siteCultures))
             Add(entry.Culture);
         Add(string.Empty);
         return chain;
@@ -197,20 +199,28 @@ public sealed class CMSRouteService : ICMSRouteService
         if (_adminReservations.GetConflict(route.Pattern) is { } reservedError)
             return (false, reservedError, null);
 
+        // The row belongs to its owner's site (looked up past the site filter), else the current site.
+        var owner = route.OwningContentNodeId;
+        var ownerSite = owner.HasValue
+            ? await _context.Set<ContentNode>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+                  .Where(n => n.Id == owner.Value).Select(n => (Guid?)n.SiteId).FirstOrDefaultAsync(ct)
+            : null;
+        route.SiteId = _context.SiteIdForNewRow(ownerSite);
+        Guid? siteId = _context.SiteFilterEnabled ? route.SiteId : null;
+
         // A pattern whose first segment is an enabled culture would be read as that culture's URL prefix
         // (the transformer strips it), so it can never be served as a page path.
-        if (EnabledCulturePrefix(route.Pattern) is { } culturePrefix)
+        if (EnabledCulturePrefix(route.Pattern, siteId) is { } culturePrefix)
             return (false, $"The route pattern '{route.Pattern}' starts with '{culturePrefix}', which is an enabled culture; rename the first segment.", null);
 
         var pattern = route.Pattern;
-        var owner = route.OwningContentNodeId;
         var routeId = route.Id;
         var culture = route.Culture;
 
         // A row that holds this pattern under a *different* owner in this culture or an overlapping fallback culture
         // is a collision: never steal it (nor let one culture's literal row shadow another page's fallback URL).
         var conflictRouteNodeId = route.RouteNodeId;
-        var conflict = await HasPatternConflictAsync(pattern, culture, row =>
+        var conflict = await HasPatternConflictAsync(pattern, culture, siteId, row =>
             row.Id == routeId
             || (conflictRouteNodeId.HasValue && row.RouteNodeId == conflictRouteNodeId.Value)
             || (owner.HasValue
@@ -266,13 +276,6 @@ public sealed class CMSRouteService : ICMSRouteService
         // one is open (a page publish projects all its routes in one; Npgsql has no nested transactions).
         if (route.Id == Guid.Empty)
             route.Id = Guid.NewGuid();
-
-        // The row belongs to its owner's site (looked up past the site filter), else the current site.
-        var ownerSite = owner.HasValue
-            ? await _context.Set<ContentNode>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
-                  .Where(n => n.Id == owner.Value).Select(n => (Guid?)n.SiteId).FirstOrDefaultAsync(ct)
-            : null;
-        route.SiteId = _context.SiteIdForNewRow(ownerSite);
 
         var ambient = _context.Database.CurrentTransaction != null;
         await using var transaction = ambient ? null : await _context.Database.BeginTransactionAsync(ct);
@@ -338,7 +341,7 @@ public sealed class CMSRouteService : ICMSRouteService
     }
 
     /// <summary>The first pattern segment when it is an enabled non-default culture, else null.</summary>
-    private string? EnabledCulturePrefix(string pattern)
+    private string? EnabledCulturePrefix(string pattern, Guid? siteId)
     {
         if (_siteRegistry == null)
             return null;
@@ -347,7 +350,7 @@ public sealed class CMSRouteService : ICMSRouteService
         if (string.IsNullOrEmpty(segment))
             return null;
 
-        return _siteRegistry.Cultures.Any(c => !c.IsDefault && string.Equals(c.Culture, segment, StringComparison.OrdinalIgnoreCase))
+        return _siteRegistry.CulturesOf(siteId).Any(c => !c.IsDefault && string.Equals(c.Culture, segment, StringComparison.OrdinalIgnoreCase))
             ? segment
             : null;
     }

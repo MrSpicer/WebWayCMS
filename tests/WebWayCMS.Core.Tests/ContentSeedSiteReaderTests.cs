@@ -98,4 +98,19 @@ public class ContentSeedSiteReaderTests
 
         Assert.That(sites, Is.Empty);
     }
+
+    [Test]
+    public void ReadDeclaredSites_DefaultFlagAndHostnameKinds_AreRead()
+    {
+        var json = $$"""{ "site": { "id": "{{SiteId}}", "default": true, "hostnames": ["www.example.com", { "name": "admin.example.com", "kind": "Admin" }, "www.example.com"] } }""";
+
+        var site = Reader(sources: new ContentSeedSource("a.json", json)).ReadDeclaredSites().Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(site.IsDefault, Is.True);
+            Assert.That(site.HostnameKinds["www.example.com"], Is.EqualTo(WebWayCMS.Data.Models.SiteHostnameKind.Both));
+            Assert.That(site.HostnameKinds["admin.example.com"], Is.EqualTo(WebWayCMS.Data.Models.SiteHostnameKind.Admin));
+        });
+    }
 }

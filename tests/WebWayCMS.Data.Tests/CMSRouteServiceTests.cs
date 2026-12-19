@@ -212,7 +212,7 @@ public class CMSRouteServiceTests
     public async Task IsPatternAvailableAsync_ParentCultureFallback_Overlaps()
     {
         var sites = Substitute.For<ISiteRegistry>();
-        sites.Cultures.Returns(new List<SiteCultureInfo>
+        sites.CulturesOf(Arg.Any<Guid?>()).Returns(new List<SiteCultureInfo>
         {
             new("en-us", true, 0), new("fr", false, 1), new("fr-ca", false, 2),
         });
@@ -228,7 +228,7 @@ public class CMSRouteServiceTests
     public async Task IsPatternAvailableAsync_UnrelatedCultures_DoNotOverlap()
     {
         var sites = Substitute.For<ISiteRegistry>();
-        sites.Cultures.Returns(new List<SiteCultureInfo>
+        sites.CulturesOf(Arg.Any<Guid?>()).Returns(new List<SiteCultureInfo>
         {
             new("en-us", true, 0), new("fr", false, 1), new("de", false, 2),
         });
@@ -305,7 +305,7 @@ public class CMSRouteServiceTests
     public async Task UpsertAsync_PatternStartingWithAnEnabledCulture_IsRefused()
     {
         var sites = Substitute.For<ISiteRegistry>();
-        sites.Cultures.Returns(new List<SiteCultureInfo> { new("fr", false, 0) });
+        sites.CulturesOf(Arg.Any<Guid?>()).Returns(new List<SiteCultureInfo> { new("fr", false, 0) });
         var service = new CMSRouteService(NewContext(), _registry, siteRegistry: sites);
 
         var result = await service.UpsertAsync(RouteRow("/fr/about"));
@@ -321,7 +321,7 @@ public class CMSRouteServiceTests
     public async Task UpsertAsync_RootPattern_WithSiteCultures_IsAllowed()
     {
         var sites = Substitute.For<ISiteRegistry>();
-        sites.Cultures.Returns(new List<SiteCultureInfo> { new("fr", false, 0) });
+        sites.CulturesOf(Arg.Any<Guid?>()).Returns(new List<SiteCultureInfo> { new("fr", false, 0) });
         var service = new CMSRouteService(NewContext(), _registry, siteRegistry: sites);
 
         var result = await service.UpsertAsync(RouteRow("/"));
@@ -333,7 +333,7 @@ public class CMSRouteServiceTests
     public async Task UpsertAsync_PatternNotAnEnabledCulture_WithSiteCultures_IsAllowed()
     {
         var sites = Substitute.For<ISiteRegistry>();
-        sites.Cultures.Returns(new List<SiteCultureInfo> { new("fr", false, 0) });
+        sites.CulturesOf(Arg.Any<Guid?>()).Returns(new List<SiteCultureInfo> { new("fr", false, 0) });
         var service = new CMSRouteService(NewContext(), _registry, siteRegistry: sites);
 
         var result = await service.UpsertAsync(RouteRow("/about"));

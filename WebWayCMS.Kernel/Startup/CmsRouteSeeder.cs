@@ -27,11 +27,8 @@ internal static class CmsRouteSeeder
             return app;
         }
 
-        using var scope = app.Services.CreateScope();
-        var services = scope.ServiceProvider;
         var logger = Log.ForContext(typeof(CmsRouteSeeder));
-
-        try
+        app.ForEachSite(throwOnError, ex => logger.Error(ex, "An error occurred seeding code-based routes."), services =>
         {
             var routeService = services.GetRequiredService<ICMSRouteService>();
             var existingRoutes = routeService.GetActiveRoutesAsync().GetAwaiter().GetResult();
@@ -61,13 +58,7 @@ internal static class CmsRouteSeeder
 
             var routeRegistry = services.GetRequiredService<ICMSRouteRegistry>();
             routeRegistry.Invalidate();
-        }
-        catch (Exception ex)
-        {
-            logger.Error(ex, "An error occurred seeding code-based routes.");
-            if (throwOnError)
-                throw;
-        }
+        });
 
         return app;
     }

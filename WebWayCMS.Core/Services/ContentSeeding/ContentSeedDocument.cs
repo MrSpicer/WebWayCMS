@@ -2,11 +2,14 @@ namespace WebWayCMS.Services.ContentSeeding;
 
 /// <summary>
 /// A content seed document: a list of content items (top-level items and zone items) to create or update, and
-/// optionally the site they belong to.
+/// optionally the site or sites they belong to.
 /// </summary>
 public sealed class ContentSeedDocument
 {
-    /// <summary>The installation's site (see <see cref="ContentSeedSite"/>); null when the document declares none.</summary>
+    /// <summary>
+    /// The site the document's items belong to, declared or (with an id alone) named (see <see cref="ContentSeedSite"/>);
+    /// null: the default site.
+    /// </summary>
     public ContentSeedSite? Site { get; set; }
 
     /// <summary>
@@ -16,6 +19,12 @@ public sealed class ContentSeedDocument
     /// culture match and its warning.
     /// </summary>
     public string? CultureMatch { get; set; }
+
+    /// <summary>
+    /// Applies the document's items to every site, each getting its own copy (its own nodes and ledger rows): the pages a
+    /// module ships. A <see cref="Site"/> block beside it still declares that site.
+    /// </summary>
+    public bool EverySite { get; set; }
 
     public List<ContentSeedItem>? Items { get; set; } = new();
 }

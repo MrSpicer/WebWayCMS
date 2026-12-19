@@ -158,7 +158,7 @@ their admin screens.
 
 ```
 1. ApplyCmsPendingMigrations
-2. EnsureDefaultSite
+2. EnsureSites
 3. boot steps: BeforeRegistrations
 4. EnsureContentTypeRegistrationsSeeded
 5. EnsureWidgetRegistrationsSeeded
@@ -180,8 +180,9 @@ see [Area 14](14-host-extensibility.md#startup-and-pipeline-steps)). The modules
 
 Every step is idempotent — calling `UseWebWayCms*` on a fully-initialized database is safe and fast.
 
-`EnsureDefaultSite` (both modes) makes sure the default site exists before anything writes a node or a
-route: from the content seed's `site` block, else generated (see [Area 19](19-sites.md)).
+`EnsureSites` (both modes) creates and syncs the sites before anything writes a node or a route: from the content
+seed's `site` blocks, else one generated default site (see [Area 19](19-sites.md)). Every later step runs **once per site**,
+in that site's `ISiteScope`, except the form component sync and the boot steps added with `CmsBootStepScope.NoSite`.
 
 The "Content type and relation checks" step checks the content type keys the code declares: every admin
 handler with `IsContentType` (all but `cmsroutes` and `formcomponents`) must name a key registered with a
@@ -246,7 +247,7 @@ query. A failed migration stops the boot.
 | `WEBWAYCMS_SKIP_DEFAULTPAGECONTROLLERS=true` | Skip seeding page-type registrations from `[PageController]` |
 | `WEBWAYCMS_SKIP_DEFAULTFORMCOMPONENTS=true` | Skip seeding form component registrations from `[CMSFormComponent]` |
 | `WEBWAYCMS_SKIP_CODEBASEDROUTES=true` | Skip seeding routes from `[CmsRoute]` |
-| `WEBWAYCMS_SKIP_DEFAULTSITE=true` | Skip ensuring the default site (hosts with no database, e.g. tests; content writes then fail) |
+| `WEBWAYCMS_SKIP_DEFAULTSITE=true` | Skip creating and syncing the sites (hosts with no database, e.g. tests, or that only render a database another host maintains) |
 | `WEBWAYCMS_SKIP_CONTENTSEED=true` | Skip JSON content seeding, including the CMS's own pages |
 
 All comparisons are case-insensitive. These variables are read at startup, not cached.
@@ -364,6 +365,8 @@ UseHsts()                      — adds Strict-Transport-Security header
 UseHttpsRedirection()          — redirect HTTP → HTTPS
 UseSerilogRequestLogging()     — (conditional) one summary line per request, only when the host has
                                   configured Serilog (UseCmsSerilog()/AddSerilog); otherwise skipped
+SiteHostMiddleware             — 404 for a host name no site declares (Sites:UnknownHost=NotFound) and for the admin paths on a
+                                 Public host name; health checks always answer (see Area 19)
                                — custom security headers middleware:
                                    X-Content-Type-Options: nosniff
                                    X-Frame-Options: DENY (SAMEORIGIN under /_preview)

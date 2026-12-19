@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+
 using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
@@ -84,19 +87,118 @@ public class SiteRegistryTests
     }
 
     [Test]
-    public void SetDefaultSite_IsWhatDefaultSiteIdReturns()
+    public async Task Invalidate_MakesTheNextReadLoadAgain()
+    {
+        var first = Guid.NewGuid();
+        await AddSiteAsync(first, isDefault: true);
+        var registry = NewRegistry();
+        _ = registry.SiteIds;
+        var second = Guid.NewGuid();
+        await AddSiteAsync(second, isDefault: false);
+
+        var before = registry.SiteIds;
+        registry.Invalidate();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(before, Is.EqualTo(new[] { first }));
+            Assert.That(registry.SiteIds, Is.EqualTo(new[] { first, second }));
+        });
+    }
+
+    [Test]
+    public async Task Snapshot_IsReloadedAfterItsTimeToLive()
+    {
+        await AddSiteAsync(Guid.NewGuid(), isDefault: true);
+        var time = new ManualTimeProvider();
+        var registry = new SiteRegistry(_services.GetRequiredService<IServiceScopeFactory>(), time);
+        _ = registry.SiteIds;
+        await AddSiteAsync(Guid.NewGuid(), isDefault: false);
+
+        var before = registry.SiteIds.Count;
+        time.Advance(SiteRegistry.TimeToLive);
+
+        Assert.That((before, registry.SiteIds.Count), Is.EqualTo((1, 2)));
+    }
+
+    [Test]
+    public async Task FailedReload_KeepsTheLastGoodSnapshot()
     {
         var site = Guid.NewGuid();
-        var registry = NewRegistry();
+        await AddSiteAsync(site, isDefault: true);
+        var real = _services.GetRequiredService<IServiceScopeFactory>();
+        var factory = Substitute.For<IServiceScopeFactory>();
+        factory.CreateScope().Returns(_ => real.CreateScope(), _ => throw new InvalidOperationException("down"), _ => real.CreateScope());
+        var registry = new SiteRegistry(factory);
+        _ = registry.DefaultSiteId;
 
-        registry.SetDefaultSite(site);
+        registry.Invalidate();
 
         Assert.That(registry.DefaultSiteId, Is.EqualTo(site));
     }
 
     [Test]
-    public void SetDefaultSite_EmptyId_Throws()
-        => Assert.That(() => NewRegistry().SetDefaultSite(Guid.Empty), Throws.ArgumentException);
+    public void FailedFirstLoad_Throws()
+    {
+        var factory = Substitute.For<IServiceScopeFactory>();
+        factory.CreateScope().Throws(new InvalidOperationException("down"));
+
+        Assert.That(() => new SiteRegistry(factory).DefaultSiteId, Throws.InvalidOperationException);
+    }
+
+    [Test]
+    public async Task ConcurrentFirstReads_ShareOneLoad()
+    {
+        await AddSiteAsync(Guid.NewGuid(), isDefault: true);
+        var real = _services.GetRequiredService<IServiceScopeFactory>();
+        var loads = 0;
+        var started = new ManualResetEventSlim();
+        var release = new ManualResetEventSlim();
+        var factory = Substitute.For<IServiceScopeFactory>();
+        factory.CreateScope().Returns(_ =>
+        {
+            Interlocked.Increment(ref loads);
+            started.Set();
+            release.Wait();
+            return real.CreateScope();
+        });
+        var registry = new SiteRegistry(factory);
+
+        var first = Task.Run(() => registry.DefaultSiteId);
+        started.Wait();
+        var waiting = new Thread(() => _ = registry.DefaultSiteId);
+        waiting.Start();
+        SpinWait.SpinUntil(() => waiting.ThreadState.HasFlag(ThreadState.WaitSleepJoin), TimeSpan.FromSeconds(10));
+        release.Set();
+        await first;
+        waiting.Join();
+
+        Assert.That(loads, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Hostnames_NameTheirSiteAndKind()
+    {
+        var site = Guid.NewGuid();
+        await AddSiteAsync(site, isDefault: true);
+        var registry = NewRegistry();
+        var usedBefore = registry.UsesHostnameKinds;
+        await using (var ctx = TestContexts.Cms(_db))
+        {
+            ctx.Set<SiteHostnameDTO>().Add(new SiteHostnameDTO { Id = Guid.NewGuid(), SiteId = site, Hostname = "www.example.com", Kind = SiteHostnameKind.Public });
+            await ctx.SaveChangesAsync();
+        }
+        registry.Invalidate();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(usedBefore, Is.False);
+            Assert.That(registry.UsesHostnameKinds, Is.True);
+            Assert.That(registry.FindHostname("www.example.com"), Is.EqualTo(new SiteHostnameInfo(site, SiteHostnameKind.Public)));
+            Assert.That(registry.FindHostname("other.example.com"), Is.Null);
+            Assert.That(() => registry.FindHostname(null!), Throws.ArgumentNullException);
+        });
+    }
 
     private async Task AddCultureAsync(Guid siteId, string culture, bool isDefault, int order, bool isPublic = true)
     {
@@ -121,7 +223,7 @@ public class SiteRegistryTests
         await AddCultureAsync(site, "en-us", isDefault: true, order: 0);
         await AddCultureAsync(site, "es", isDefault: false, order: 1, isPublic: false);
 
-        var cultures = NewRegistry().Cultures;
+        var cultures = NewRegistry().CulturesOf(site);
 
         Assert.That(cultures.Select(c => (c.Culture, c.IsPublic)), Is.EqualTo(new[]
         {
@@ -139,7 +241,7 @@ public class SiteRegistryTests
         await AddCultureAsync(site, "en-us", isDefault: true, order: 1);
         await AddCultureAsync(site, "de", isDefault: false, order: 0);
 
-        var cultures = NewRegistry().Cultures;
+        var cultures = NewRegistry().CulturesOf(site);
 
         Assert.That(cultures.Select(c => (c.Culture, c.IsDefault, c.Order)), Is.EqualTo(new[]
         {
@@ -152,17 +254,17 @@ public class SiteRegistryTests
     [Test]
     public async Task Cultures_NoRows_IsEmptyAndMemoized()
     {
-        var registry = NewRegistry();
-        var before = registry.Cultures;
         var site = Guid.NewGuid();
         await AddSiteAsync(site, isDefault: true);
+        var registry = NewRegistry();
+        var before = registry.CulturesOf(site);
         await AddCultureAsync(site, "fr", isDefault: true, order: 0);
 
         // A default-only site keeps its empty answer (otherwise every public request would query the database).
         Assert.Multiple(() =>
         {
             Assert.That(before, Is.Empty);
-            Assert.That(registry.Cultures, Is.Empty);
+            Assert.That(registry.CulturesOf(site), Is.Empty);
         });
     }
 
@@ -173,7 +275,7 @@ public class SiteRegistryTests
         await AddSiteAsync(site, isDefault: true);
         await AddCultureAsync(site, "fr", isDefault: true, order: 0);
         var registry = NewRegistry();
-        _ = registry.Cultures;
+        _ = registry.CulturesOf(site);
 
         await using (var ctx = TestContexts.Cms(_db))
         {
@@ -181,21 +283,26 @@ public class SiteRegistryTests
             await ctx.SaveChangesAsync();
         }
 
-        Assert.That(registry.Cultures.Single().Culture, Is.EqualTo("fr"));
+        Assert.That(registry.CulturesOf(site).Single().Culture, Is.EqualTo("fr"));
     }
 
     [Test]
-    public async Task SetCultures_IsWhatCulturesReturnsWithoutReadingTheDatabase()
+    public async Task CulturesOf_IsPerSite_EmptyForAnUnknownOrNoSite()
     {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        await AddSiteAsync(first, isDefault: true);
+        await AddSiteAsync(second, isDefault: false);
+        await AddCultureAsync(first, "fr", isDefault: false, order: 1);
+        await AddCultureAsync(second, "es", isDefault: false, order: 1);
         var registry = NewRegistry();
-        var cultures = new[] { new SiteCultureInfo("fr", true, 0) };
 
-        registry.SetCultures(cultures);
-
-        Assert.That(registry.Cultures, Is.SameAs(cultures));
+        Assert.Multiple(() =>
+        {
+            Assert.That(registry.CulturesOf(first).Single().Culture, Is.EqualTo("fr"));
+            Assert.That(registry.CulturesOf(second).Single().Culture, Is.EqualTo("es"));
+            Assert.That(registry.CulturesOf(Guid.NewGuid()), Is.Empty);
+            Assert.That(registry.CulturesOf(null), Is.Empty);
+        });
     }
-
-    [Test]
-    public void SetCultures_Null_Throws()
-        => Assert.That(() => NewRegistry().SetCultures(null!), Throws.ArgumentNullException);
 }

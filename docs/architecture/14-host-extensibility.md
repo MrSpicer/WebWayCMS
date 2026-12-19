@@ -43,7 +43,7 @@ the rest of the registration; their effects are recorded in plain catalogs that 
 | `AddContentSeedAssembly(Assembly)` | registers an assembly whose embedded `*.contentseed.json` resources are applied at startup (admin mode only) |
 | `AddModule<TModule>()` / `AddModule(IWebWayCmsModule)` | configures a [module](#modules) once per module type |
 | `AddLifecycleGuard<TGuard>()` / `AddLifecycleHandler<THandler>()` | registers a content lifecycle guard (may refuse a content action) or handler (told after commit), scoped, once per type; see [Area 20](20-content-lifecycle.md) |
-| `AddBootStep(CmsBootPosition, string name, Func<IServiceProvider, CancellationToken, Task>)` | runs work at [startup](#startup-and-pipeline-steps) |
+| `AddBootStep(CmsBootPosition, string name, Func<IServiceProvider, CancellationToken, Task>, CmsBootStepScope)` | runs work at [startup](#startup-and-pipeline-steps) |
 | `AddPipelineStep(CmsPipelinePosition, Action<WebApplication>)` | adds middleware or endpoints to the [request pipeline](#startup-and-pipeline-steps) |
 | `HostKind` | which kind of host is being built (`CmsHostKinds.Admin` or `Rendering`) |
 | `Services` | escape hatch |
@@ -85,11 +85,15 @@ A step names a position, which says what has and has not run yet. Steps at one p
 
 | `CmsBootPosition` | Runs |
 |---|---|
-| `BeforeRegistrations` | after the migrations and the default site, before the code-declared registrations are synced |
+| `BeforeRegistrations` | after the migrations and the sites, before the code-declared registrations are synced |
 | `BeforeContent` | after the registrations, before the content seed |
 | `AfterContent` | after the content seed, before the first request |
 
-A boot step gets a service scope of its own. One that throws stops the startup when `throwOnError` is set (the
+A boot step runs **once per site**, each time in that site (`ISiteContext`) and on a service scope of its own. Add it with
+`CmsBootStepScope.NoSite` when its work belongs to no site (users, a table without content): it then runs once. Work of your
+own outside a request, such as a `BackgroundService`, must open an `ISiteScope` before it touches content
+([Area 19](19-sites.md#4-the-site-of-other-work)). A module whose endpoints are for administrators adds their path to
+`AdminPathOptions.Paths`, so they are 404 on a site's `Public` host names. A step that throws stops the startup when `throwOnError` is set (the
 default), and is logged otherwise. Make it idempotent: it runs at every start.
 
 | `CmsPipelinePosition` | Added |

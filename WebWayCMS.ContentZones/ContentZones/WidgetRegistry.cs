@@ -7,6 +7,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Registrations;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Forms;
 
 namespace WebWayCMS.ContentZones;
@@ -35,7 +36,7 @@ public class WidgetRegistry : IWidgetRegistry
             Array.Empty<string>());
     }
 
-    public WidgetRegistry(IServiceScopeFactory scopeFactory, TimeProvider? time = null)
+    public WidgetRegistry(IServiceScopeFactory scopeFactory, TimeProvider? time = null, ISiteContext? siteContext = null)
     {
         ArgumentNullException.ThrowIfNull(scopeFactory);
         _cache = new RegistryCache<Snapshot>(
@@ -45,7 +46,8 @@ public class WidgetRegistry : IWidgetRegistry
             Snapshot.Empty,
             RefreshInterval,
             snapshot => snapshot.All.Count > 0,
-            time);
+            time,
+            siteContext);
     }
 
     public IReadOnlyList<WidgetRegistrationInfo> GetAllComponents() => _cache.Get().All;

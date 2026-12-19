@@ -12,6 +12,7 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Hosting;
 using WebWayCMS.Models.Page;
 using WebWayCMS.Services.ContentWriting;
@@ -62,6 +63,8 @@ public class HomePageSeedTests
         app.UseWebWayCmsRendering();
 
         using var system = SystemActorScope.Begin();
+        using var site = app.Services.GetRequiredService<ISiteScope>()
+            .Use(app.Services.GetRequiredService<ISiteRegistry>().DefaultSiteId!.Value);
         using var scope = app.Services.CreateScope();
         await work(scope.ServiceProvider);
     }

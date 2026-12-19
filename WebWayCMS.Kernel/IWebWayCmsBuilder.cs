@@ -97,9 +97,11 @@ public interface IWebWayCmsBuilder
     /// <summary>
     /// Adds work to run at startup, at a named position in the boot sequence. It gets its own DI scope. A failure is
     /// logged under <paramref name="name"/> and stops the startup unless the host turned <c>throwOnError</c> off.
-    /// Several hosts may boot at once and every boot runs it again, so it must be idempotent.
+    /// Several hosts may boot at once and every boot runs it again, so it must be idempotent. It runs once per site, in
+    /// that site, unless <paramref name="scope"/> declares that it belongs to none.
     /// </summary>
-    IWebWayCmsBuilder AddBootStep(CmsBootPosition position, string name, Func<IServiceProvider, CancellationToken, Task> run);
+    IWebWayCmsBuilder AddBootStep(CmsBootPosition position, string name, Func<IServiceProvider, CancellationToken, Task> run,
+        CmsBootStepScope scope = CmsBootStepScope.EachSite);
 
     /// <summary>Adds middleware or endpoints at a named position of the request pipeline.</summary>
     IWebWayCmsBuilder AddPipelineStep(CmsPipelinePosition position, Action<WebApplication> configure);

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Serilog;
 
 using WebWayCMS.Data.Services.Editing;
+using WebWayCMS.Data.Services.Sites;
 
 namespace WebWayCMS.Editing;
 
@@ -68,10 +69,14 @@ public class EditingAwarenessPruneService : BackgroundService
         }
     }
 
-    /// <summary>One pass: removes presence past its grace and change rows past the retention.</summary>
+    /// <summary>
+    /// One pass: removes presence past its grace and change rows past the retention. Both tables hold every site's
+    /// rows and expire by age alone, so one site-less pass covers all sites.
+    /// </summary>
     public async Task PruneOnceAsync(CancellationToken ct = default)
     {
         var now = _time.GetUtcNow().UtcDateTime;
+        using var site = new SiteScope().UseNoSite();
         using var scope = _scopes.CreateScope();
         var presence = scope.ServiceProvider.GetRequiredService<IEditorPresenceStore>();
         var activity = scope.ServiceProvider.GetRequiredService<IContentActivityStore>();

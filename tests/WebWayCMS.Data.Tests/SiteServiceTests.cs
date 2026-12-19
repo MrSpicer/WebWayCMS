@@ -63,13 +63,13 @@ public class SiteServiceTests
     }
 
     [Test]
-    public void EnsureDefaultSite_NullDeclarations_Throws()
-        => Assert.That(async () => await NewService().EnsureDefaultSiteAsync(null!), Throws.ArgumentNullException);
+    public void EnsureSites_NullDeclarations_Throws()
+        => Assert.That(async () => await NewService().EnsureSitesAsync(null!), Throws.ArgumentNullException);
 
     [Test]
-    public async Task EnsureDefaultSite_NothingDeclared_GeneratesOne()
+    public async Task EnsureSites_NothingDeclared_GeneratesOne()
     {
-        var id = await NewService().EnsureDefaultSiteAsync([]);
+        var id = await NewService().EnsureSitesAsync([]);
 
         var site = await StoredAsync(id);
         Assert.Multiple(() =>
@@ -79,13 +79,13 @@ public class SiteServiceTests
             Assert.That(site.IsDefault, Is.True);
             Assert.That(site.Hostnames, Is.Empty);
         });
-        _registry.Received(1).SetDefaultSite(id);
+        _registry.Received(1).Invalidate();
     }
 
     [Test]
-    public async Task EnsureDefaultSite_Declared_CreatesItUnderTheDeclaredId()
+    public async Task EnsureSites_Declared_CreatesItUnderTheDeclaredId()
     {
-        var id = await NewService().EnsureDefaultSiteAsync([Declaration(Declared, "  My Site  ", "WWW.Example.com", "localhost")]);
+        var id = await NewService().EnsureSitesAsync([Declaration(Declared, "  My Site  ", "WWW.Example.com", "localhost")]);
 
         var site = await StoredAsync(Declared);
         Assert.Multiple(() =>
@@ -98,42 +98,139 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_DeclaredWithoutAName_IsNamedDefaultSite()
+    public async Task EnsureSites_DeclaredWithoutAName_IsNamedDefaultSite()
     {
-        await NewService().EnsureDefaultSiteAsync([Declaration(Declared, " ")]);
+        await NewService().EnsureSitesAsync([Declaration(Declared, " ")]);
 
         Assert.That((await StoredAsync(Declared)).Name, Is.EqualTo(SiteService.GeneratedSiteName));
     }
 
     [Test]
-    public async Task EnsureDefaultSite_EmptyDeclaredId_IsIgnored()
+    public async Task EnsureSites_EmptyDeclaredId_IsIgnored()
     {
-        var id = await NewService().EnsureDefaultSiteAsync([Declaration(Guid.Empty)]);
+        var id = await NewService().EnsureSitesAsync([Declaration(Guid.Empty)]);
 
         Assert.That((await StoredAsync(id)).Name, Is.EqualTo(SiteService.GeneratedSiteName));
     }
 
     [Test]
-    public async Task EnsureDefaultSite_SeveralDeclared_TheFirstWins()
+    public async Task EnsureSites_SeveralDeclared_TheFirstIsTheDefaultAndTheRestAreCreated()
     {
         var other = Guid.NewGuid();
 
-        var id = await NewService().EnsureDefaultSiteAsync([Declaration(Declared), Declaration(other), Declaration(Declared)]);
+        var id = await NewService().EnsureSitesAsync([Declaration(Declared), Declaration(other, "Other", "other.example.com"), Declaration(Declared)]);
 
         await using var ctx = TestContexts.Cms(_db);
+        var stored = await StoredAsync(other);
         Assert.Multiple(async () =>
         {
             Assert.That(id, Is.EqualTo(Declared));
-            Assert.That(await ctx.Set<SiteDTO>().CountAsync(), Is.EqualTo(1));
+            Assert.That(await ctx.Set<SiteDTO>().CountAsync(), Is.EqualTo(2));
+            Assert.That((await StoredAsync(Declared)).IsDefault, Is.True);
+            Assert.That(stored.IsDefault, Is.False);
+            Assert.That(stored.Name, Is.EqualTo("Other"));
+            Assert.That(stored.Hostnames.Single().Hostname, Is.EqualTo("other.example.com"));
         });
     }
 
     [Test]
-    public async Task EnsureDefaultSite_ExistingDefaultWithTheDeclaredId_SyncsNameAndHostnames()
+    public async Task EnsureSites_OneMarkedDefault_IsTheDefaultSite()
+    {
+        var marked = Guid.NewGuid();
+
+        var id = await NewService().EnsureSitesAsync([Declaration(Declared), Declaration(marked) with { IsDefault = true }]);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(id, Is.EqualTo(marked));
+            Assert.That((await StoredAsync(Declared)).IsDefault, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task EnsureSites_AnotherSiteMarkedDefaultLater_TheExistingDefaultIsKept()
+    {
+        var other = Guid.NewGuid();
+        await NewService().EnsureSitesAsync([Declaration(Declared)]);
+
+        var id = await NewService().EnsureSitesAsync([Declaration(Declared, "Renamed"), Declaration(other, " ") with { IsDefault = true }]);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(id, Is.EqualTo(Declared));
+            Assert.That((await StoredAsync(Declared)).Name, Is.EqualTo("Renamed"));
+            Assert.That((await StoredAsync(other)).IsDefault, Is.False);
+            Assert.That((await StoredAsync(other)).Name, Is.EqualTo(SiteService.UnnamedSiteName));
+        });
+    }
+
+    [Test]
+    public async Task EnsureSites_ExistingDefaultUnnamedByTheSeed_OtherDeclaredSitesAreStillCreated()
+    {
+        var existing = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        await AddSiteAsync(existing, "Existing", isDefault: true);
+
+        await NewService().EnsureSitesAsync([Declaration(Declared), Declaration(other)]);
+
+        await using var ctx = TestContexts.Cms(_db);
+        Assert.That(await ctx.Set<SiteDTO>().Select(s => s.Id).ToListAsync(), Is.EquivalentTo(new[] { existing, other }));
+    }
+
+    [Test]
+    public async Task EnsureSites_SiteWithAnotherDefaultLanguage_IsSkipped()
+    {
+        var other = Guid.NewGuid();
+
+        await NewService().EnsureSitesAsync([
+            WithCultures(Declaration(Declared), new SiteCultureDefinition("en-us", true)),
+            WithCultures(Declaration(other), new SiteCultureDefinition("en-us", false), new SiteCultureDefinition("fr", true))]);
+
+        await using var ctx = TestContexts.Cms(_db);
+        Assert.That(await ctx.Set<SiteDTO>().Select(s => s.Id).ToListAsync(), Is.EqualTo(new[] { Declared }));
+    }
+
+    [Test]
+    public async Task EnsureSites_EverySiteKeepsItsOwnLanguages()
+    {
+        var other = Guid.NewGuid();
+
+        await NewService().EnsureSitesAsync([
+            WithCultures(Declaration(Declared), new SiteCultureDefinition("en-us", true), new SiteCultureDefinition("fr", false)),
+            WithCultures(Declaration(other), new SiteCultureDefinition("en-us", true), new SiteCultureDefinition("es", false))]);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That((await StoredCulturesAsync(Declared)).Select(c => c.Culture), Is.EqualTo(new[] { "en-us", "fr" }));
+            Assert.That((await StoredCulturesAsync(other)).Select(c => c.Culture), Is.EqualTo(new[] { "en-us", "es" }));
+        });
+    }
+
+    [Test]
+    public async Task EnsureSites_HostnameKinds_AreStoredAndSynced()
+    {
+        var site = Declaration(Declared, "Main", "www.example.com", "Admin.example.com");
+        await NewService().EnsureSitesAsync([site with { HostnameKinds = new Dictionary<string, SiteHostnameKind> { ["Admin.example.com"] = SiteHostnameKind.Admin } }]);
+        var first = (await StoredAsync(Declared)).Hostnames.ToDictionary(h => h.Hostname, h => h.Kind);
+
+        await NewService().EnsureSitesAsync([site with { HostnameKinds = new Dictionary<string, SiteHostnameKind> { ["www.example.com"] = SiteHostnameKind.Public } }]);
+        var second = (await StoredAsync(Declared)).Hostnames.ToDictionary(h => h.Hostname, h => h.Kind);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first["www.example.com"], Is.EqualTo(SiteHostnameKind.Both));
+            Assert.That(first["admin.example.com"], Is.EqualTo(SiteHostnameKind.Admin));
+            Assert.That(second["www.example.com"], Is.EqualTo(SiteHostnameKind.Public));
+            Assert.That(second["admin.example.com"], Is.EqualTo(SiteHostnameKind.Both));
+        });
+    }
+
+    [Test]
+    public async Task EnsureSites_ExistingDefaultWithTheDeclaredId_SyncsNameAndHostnames()
     {
         await AddSiteAsync(Declared, "Old", isDefault: true, "old.example.com");
 
-        var id = await NewService().EnsureDefaultSiteAsync([Declaration(Declared, "New", "b.example.com", "a.example.com", "c.example.com")]);
+        var id = await NewService().EnsureSitesAsync([Declaration(Declared, "New", "b.example.com", "a.example.com", "c.example.com")]);
 
         var site = await StoredAsync(Declared);
         Assert.Multiple(() =>
@@ -146,12 +243,12 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_ExistingDefaultAlreadyInSync_ChangesNothing()
+    public async Task EnsureSites_ExistingDefaultAlreadyInSync_ChangesNothing()
     {
         await AddSiteAsync(Declared, "Same", isDefault: true, "a.example.com");
         var before = await StoredAsync(Declared);
 
-        await NewService().EnsureDefaultSiteAsync([Declaration(Declared, "Same", "A.example.com", "a.example.com")]);
+        await NewService().EnsureSitesAsync([Declaration(Declared, "Same", "A.example.com", "a.example.com")]);
 
         var after = await StoredAsync(Declared);
         Assert.Multiple(() =>
@@ -162,22 +259,22 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_DeclarationWithoutAName_KeepsTheExistingName()
+    public async Task EnsureSites_DeclarationWithoutAName_KeepsTheExistingName()
     {
         await AddSiteAsync(Declared, "Kept", isDefault: true);
 
-        await NewService().EnsureDefaultSiteAsync([Declaration(Declared, null)]);
+        await NewService().EnsureSitesAsync([Declaration(Declared, null)]);
 
         Assert.That((await StoredAsync(Declared)).Name, Is.EqualTo("Kept"));
     }
 
     [Test]
-    public async Task EnsureDefaultSite_ExistingDefaultWithAnotherId_IsKeptUnchanged()
+    public async Task EnsureSites_ExistingDefaultWithAnotherId_IsKeptUnchanged()
     {
         var existing = Guid.NewGuid();
         await AddSiteAsync(existing, "Existing", isDefault: true);
 
-        var id = await NewService().EnsureDefaultSiteAsync([Declaration(Declared, "Seeded", "x.example.com")]);
+        var id = await NewService().EnsureSitesAsync([Declaration(Declared, "Seeded", "x.example.com")]);
 
         await using var ctx = TestContexts.Cms(_db);
         Assert.Multiple(async () =>
@@ -186,24 +283,24 @@ public class SiteServiceTests
             Assert.That((await StoredAsync(existing)).Name, Is.EqualTo("Existing"));
             Assert.That(await ctx.Set<SiteDTO>().CountAsync(), Is.EqualTo(1));
         });
-        _registry.Received(1).SetDefaultSite(existing);
+        _registry.Received(1).Invalidate();
     }
 
     [Test]
-    public async Task EnsureDefaultSite_ExistingDefaultAndNothingDeclared_IsReturned()
+    public async Task EnsureSites_ExistingDefaultAndNothingDeclared_IsReturned()
     {
         var existing = Guid.NewGuid();
         await AddSiteAsync(existing, "Existing", isDefault: true);
 
-        Assert.That(await NewService().EnsureDefaultSiteAsync([]), Is.EqualTo(existing));
+        Assert.That(await NewService().EnsureSitesAsync([]), Is.EqualTo(existing));
     }
 
     [Test]
-    public async Task EnsureDefaultSite_DeclaredSiteExistsButIsNotDefault_BecomesTheDefault()
+    public async Task EnsureSites_DeclaredSiteExistsButIsNotDefault_BecomesTheDefault()
     {
         await AddSiteAsync(Declared, "Demoted", isDefault: false);
 
-        var id = await NewService().EnsureDefaultSiteAsync([Declaration(Declared, "Demoted")]);
+        var id = await NewService().EnsureSitesAsync([Declaration(Declared, "Demoted")]);
 
         Assert.Multiple(async () =>
         {
@@ -213,34 +310,34 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_InvalidAndTakenHostnames_AreSkipped()
+    public async Task EnsureSites_InvalidAndTakenHostnames_AreSkipped()
     {
         await AddSiteAsync(Guid.NewGuid(), "Other", isDefault: false, "taken.example.com");
 
-        await NewService().EnsureDefaultSiteAsync([Declaration(Declared, "Mine", "https://bad", "taken.example.com", "mine.example.com")]);
+        await NewService().EnsureSitesAsync([Declaration(Declared, "Mine", "https://bad", "taken.example.com", "mine.example.com")]);
 
         Assert.That((await StoredAsync(Declared)).Hostnames.Select(h => (h.Hostname, h.IsPrimary)),
             Is.EqualTo(new[] { ("mine.example.com", true) }));
     }
 
     [Test]
-    public async Task EnsureDefaultSite_AnotherHostCreatesItFirst_ReturnsTheWinner()
+    public async Task EnsureSites_AnotherHostCreatesItFirst_ReturnsTheWinner()
     {
         var winner = Guid.NewGuid();
         await using var ctx = TestContexts.Cms(_db, new RacingSaveInterceptor(() => AddSiteAsync(winner, "Winner", isDefault: true)));
 
-        var id = await NewService(ctx).EnsureDefaultSiteAsync([]);
+        var id = await NewService(ctx).EnsureSitesAsync([]);
 
         Assert.That(id, Is.EqualTo(winner));
-        _registry.Received(1).SetDefaultSite(winner);
+        _registry.Received(1).Invalidate();
     }
 
     [Test]
-    public async Task EnsureDefaultSite_SaveFailsWithNoWinner_Throws()
+    public async Task EnsureSites_SaveFailsWithNoWinner_Throws()
     {
         await using var ctx = TestContexts.Cms(_db, new RacingSaveInterceptor());
 
-        Assert.That(async () => await NewService(ctx).EnsureDefaultSiteAsync([]),
+        Assert.That(async () => await NewService(ctx).EnsureSitesAsync([]),
             Throws.InvalidOperationException.With.InnerException.TypeOf<DbUpdateException>());
     }
 
@@ -313,9 +410,9 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_DeclaredCultures_AreNormalizedAndTheDefaultIsMarked()
+    public async Task EnsureSites_DeclaredCultures_AreNormalizedAndTheDefaultIsMarked()
     {
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition(" EN-US ", true),
             new SiteCultureDefinition("fr-ca", false))]);
 
@@ -331,9 +428,9 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_CultureWithoutADefault_MakesTheFirstTheDefault()
+    public async Task EnsureSites_CultureWithoutADefault_MakesTheFirstTheDefault()
     {
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("de", false),
             new SiteCultureDefinition("fr", false))]);
 
@@ -341,9 +438,9 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_InvalidCultures_AreSkipped()
+    public async Task EnsureSites_InvalidCultures_AreSkipped()
     {
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("not a tag", false),
             new SiteCultureDefinition("en-us", true))]);
 
@@ -351,7 +448,7 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_NewCultureCollidingWithARouteFirstSegment_IsSkipped()
+    public async Task EnsureSites_NewCultureCollidingWithARouteFirstSegment_IsSkipped()
     {
         await using (var ctx = TestContexts.Cms(_db))
         {
@@ -365,7 +462,7 @@ public class SiteServiceTests
             await ctx.SaveChangesAsync();
         }
 
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("en-us", true),
             new SiteCultureDefinition("fr", false))]);
 
@@ -373,13 +470,13 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_ChangingTheDefaultCulture_IsRefusedAndTheExistingDefaultIsKept()
+    public async Task EnsureSites_ChangingTheDefaultCulture_IsRefusedAndTheExistingDefaultIsKept()
     {
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("en-us", true),
             new SiteCultureDefinition("fr", false))]);
 
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("fr", true),
             new SiteCultureDefinition("en-us", false))]);
 
@@ -393,12 +490,12 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_ChangingTheDefaultCultureToANewCulture_KeepsTheDefaultAndEnablesItAsAPrefix()
+    public async Task EnsureSites_ChangingTheDefaultCultureToANewCulture_KeepsTheDefaultAndEnablesItAsAPrefix()
     {
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("en-us", true))]);
 
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("de", true))]);
 
         var cultures = await StoredCulturesAsync(Declared);
@@ -410,21 +507,21 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_CulturesNotDeclared_KeepsTheExistingOnes()
+    public async Task EnsureSites_CulturesNotDeclared_KeepsTheExistingOnes()
     {
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared, "Seeded"),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared, "Seeded"),
             new SiteCultureDefinition("en-us", true),
             new SiteCultureDefinition("fr", false))]);
 
-        await NewService().EnsureDefaultSiteAsync([Declaration(Declared, "Renamed")]);
+        await NewService().EnsureSitesAsync([Declaration(Declared, "Renamed")]);
 
         Assert.That((await StoredCulturesAsync(Declared)).Select(c => c.Culture), Is.EqualTo(new[] { "en-us", "fr" }));
     }
 
     [Test]
-    public async Task EnsureDefaultSite_DeclaredPublicFlags_AreStored()
+    public async Task EnsureSites_DeclaredPublicFlags_AreStored()
     {
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("en-us", true),
             new SiteCultureDefinition("fr", false, IsPublic: false))]);
 
@@ -436,34 +533,34 @@ public class SiteServiceTests
     }
 
     [Test]
-    public async Task EnsureDefaultSite_DefaultCultureDeclaredAdminOnly_IsStillPublic()
+    public async Task EnsureSites_DefaultCultureDeclaredAdminOnly_IsStillPublic()
     {
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("en-us", true, IsPublic: false))]);
 
         Assert.That((await StoredCulturesAsync(Declared)).Single(c => c.IsDefault).IsPublic, Is.True);
     }
 
     [Test]
-    public async Task EnsureDefaultSite_CultureNoLongerDeclared_KeepsItsPublicFlag()
+    public async Task EnsureSites_CultureNoLongerDeclared_KeepsItsPublicFlag()
     {
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("en-us", true),
             new SiteCultureDefinition("fr", false, IsPublic: false))]);
 
-        await NewService().EnsureDefaultSiteAsync([Declaration(Declared)]);
+        await NewService().EnsureSitesAsync([Declaration(Declared)]);
 
         Assert.That((await StoredCulturesAsync(Declared)).Single(c => c.Culture == "fr").IsPublic, Is.False);
     }
 
     [Test]
-    public async Task EnsureDefaultSite_ReDeclaredWithoutTheFlag_IsPublicAgain()
+    public async Task EnsureSites_ReDeclaredWithoutTheFlag_IsPublicAgain()
     {
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("en-us", true),
             new SiteCultureDefinition("fr", false, IsPublic: false))]);
 
-        await NewService().EnsureDefaultSiteAsync([WithCultures(Declaration(Declared),
+        await NewService().EnsureSitesAsync([WithCultures(Declaration(Declared),
             new SiteCultureDefinition("en-us", true),
             new SiteCultureDefinition("fr", false))]);
 

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Registrations;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Forms;
 
 namespace WebWayCMS.Pages;
@@ -30,7 +31,7 @@ public class PageControllerRegistry : IPageControllerRegistry
             Array.Empty<string>());
     }
 
-    public PageControllerRegistry(IServiceScopeFactory scopeFactory, TimeProvider? time = null)
+    public PageControllerRegistry(IServiceScopeFactory scopeFactory, TimeProvider? time = null, ISiteContext? siteContext = null)
     {
         ArgumentNullException.ThrowIfNull(scopeFactory);
         _cache = new RegistryCache<Snapshot>(
@@ -40,7 +41,8 @@ public class PageControllerRegistry : IPageControllerRegistry
             Snapshot.Empty,
             RefreshInterval,
             snapshot => snapshot.All.Count > 0,
-            time);
+            time,
+            siteContext);
     }
 
     public IReadOnlyList<PageControllerInfo> GetAllControllers() => _cache.Get().All;

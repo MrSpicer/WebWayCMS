@@ -1347,4 +1347,23 @@ public class PageHistoryServiceTests
             Assert.That((await DraftAsync(a)).Version.TargetOf("Ref"), Is.EqualTo(itemTarget));
         });
     }
+
+    [Test]
+    public async Task GetAsync_EntryOfAnotherSitesPage_IsNotFound()
+    {
+        var (siteA, siteB) = (Guid.NewGuid(), Guid.NewGuid());
+        var page = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = "pages", SiteId = siteA };
+        var entry = new PageSetSnapshot { Id = Guid.NewGuid(), PageNodeId = page.Id };
+        await using (var ctx = NewContext())
+        {
+            ctx.AddRange(page, entry);
+            await ctx.SaveChangesAsync();
+        }
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await NewGraph(context: SiteContexts.Cms(_db, siteA)).History.GetAsync(entry.Id), Is.Not.Null);
+            Assert.That(await NewGraph(context: SiteContexts.Cms(_db, siteB)).History.GetAsync(entry.Id), Is.Null);
+        });
+    }
 }

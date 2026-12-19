@@ -75,7 +75,7 @@ public class SiteScopedWriteTests
     }
 
     [Test]
-    public async Task Upsert_PatternHeldInAnotherSite_IsACollision()
+    public async Task Upsert_PatternHeldInAnotherSite_IsAllowed()
     {
         var otherOwner = await NodeInAsync(SiteB);
         await using (var b = SiteContexts.Cms(_db, SiteB))
@@ -85,7 +85,7 @@ public class SiteScopedWriteTests
         await using var a = SiteContexts.Cms(_db, SiteA);
         var result = await Routes(a).UpsertAsync(new CMSRouteDTO { Pattern = "/shared", OwningContentNodeId = owner });
 
-        Assert.That(result.Success, Is.False);
+        Assert.That(result.Success, Is.True);
     }
 
     [Test]

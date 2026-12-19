@@ -285,6 +285,7 @@ An agent's own writes need nothing: the change feed records them (`via: Mcp`), a
 | `list_active_editors(nodeId?)` | The admin editor screens open right now: user, name, content type, item, its page or layout, screen (`Form`, `PageZones`, `LayoutZones`, `Zone`), started and last seen. With `nodeId`, only those on that item or in its page's zone tree. Empty when `EditingAwareness:Enabled` is false (`ReadOnly`) |
 
 **`SiteToolset`** — the sites ([Area 19](19-sites.md)). Read-only; sites are created at boot, never over MCP.
+Every tool works on the site of the host name the endpoint is called on, and the endpoint is 404 on a `Public` host name.
 
 | Tool | Purpose |
 |---|---|

@@ -319,6 +319,9 @@ regardless, so — unlike an MCP personal access token — it is not a server-si
 - [ ] If terminating TLS at a proxy, configure which proxies are trusted (see
       [Forwarded headers](#forwarded-headers) below) and confirm `X-Forwarded-For` / `X-Forwarded-Proto`
       reach the app, or rate limiting will partition every request onto the proxy's IP
+- [ ] Declare the site's host names in its seed file and set `Sites:UnknownHost=NotFound`, so a name someone else points at the
+      server shows nothing. Behind a proxy, pass the original `Host` through (`X-Forwarded-Host` is not read). A `Public`
+      host name hides the admin paths but is not access control: see [Area 19](19-sites.md#3-the-site-of-a-request)
 - [ ] Consider running the public host in rendering-only mode — see [Area 11](11-deployment-modes.md)
 
 ### Forwarded headers

@@ -21,8 +21,8 @@ history.
 admin and `/_preview?culture=`, but no URL prefix (a prefixed request is a 404), no `hreflang`, and never a fallback
 for another public culture. The default culture is always public. Changing an existing default culture is refused with a warning (the old default keeps
 the `""` variant; the requested tag is enabled as a prefix). The default culture maps to the `""` variant and its URLs
-are bare; each other culture is a URL **prefix** (`/fr-ca/about`). `ISiteRegistry`/`ISiteContext.Cultures` memoize
-them (an empty list too, so a default-only site has no per-request query); MCP `list_sites` reports them. Enabling a
+are bare; each other culture is a URL **prefix** (`/fr-ca/about`). `ISiteContext.Cultures` answers the
+current site's from `ISiteRegistry`'s memory (no per-request query); MCP `list_sites` reports them. Enabling a
 culture whose tag is already a route's first segment is refused with a warning. A write variant's culture is validated
 against them (`SiteCultures.ResolveVariantCulture`): the default culture's own tag maps to the bare `""` variant, an
 enabled non-default tag is kept, and an unenabled tag is ignored (admin filter), a protocol error (MCP) or a skipped

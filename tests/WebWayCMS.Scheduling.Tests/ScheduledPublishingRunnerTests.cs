@@ -12,6 +12,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Core.Tests.Users;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Scheduling;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Scheduling;
 using WebWayCMS.Services.ContentWriting;
@@ -282,5 +283,35 @@ public class ScheduledPublishingRunnerTests
             Assert.That(() => new IdentityUserPrincipalSource(null!, _principals), Throws.ArgumentNullException);
             Assert.That(() => new IdentityUserPrincipalSource(_users, null!), Throws.ArgumentNullException);
         });
+    }
+
+    [Test]
+    public async Task RunOnceAsync_RunsEverySiteInItsOwnScope_AFailingOneDoesNotStopTheRest()
+    {
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.SiteIds.Returns([first, second]);
+        var asked = new List<Guid?>();
+        _store.FindDueAsync(Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns<IReadOnlyList<ScheduledAction>>(_ =>
+        {
+            asked.Add(new SiteScope().SiteId);
+            return new SiteScope().SiteId == first ? throw new InvalidOperationException("down") : [Due()];
+        });
+        var runner = new ScheduledPublishingRunner(_services.GetRequiredService<IServiceScopeFactory>(), sites);
+
+        Assert.That(async () => await runner.RunOnceAsync(), Throws.TypeOf<AggregateException>());
+
+        Assert.That(asked, Is.EqualTo(new Guid?[] { first, second }));
+        await _handler.Received(1).PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task RunOnceAsync_CountsEverySitesSuccesses()
+    {
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.SiteIds.Returns([Guid.NewGuid(), Guid.NewGuid()]);
+        Schedule(Due());
+
+        Assert.That(await new ScheduledPublishingRunner(_services.GetRequiredService<IServiceScopeFactory>(), sites).RunOnceAsync(), Is.EqualTo(2));
     }
 }

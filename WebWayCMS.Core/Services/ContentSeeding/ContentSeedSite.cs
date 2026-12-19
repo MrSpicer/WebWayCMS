@@ -1,10 +1,11 @@
 namespace WebWayCMS.Services.ContentSeeding;
 
 /// <summary>
-/// A seed document's <c>site</c> block: the site the installation's content belongs to. It is applied at boot, in
-/// both deployment modes and before any content, by the site step (not by the content seeder): with no default site
-/// yet it becomes the default site, under this id; an existing default site with this id takes its name and host
-/// names. One site is supported, so only the first declared id (in source-name order) counts. Its
+/// A seed document's <c>site</c> block: the site the document's content belongs to. It is applied at boot, in
+/// both deployment modes and before any content, by the site step (not by the content seeder), which creates the site
+/// under this id or gives an existing one its name, host names and languages. Several documents may declare sites: the one
+/// marked <see cref="Default"/>, else the first (in source-name order), is the default site. A document that only adds
+/// content to a site declared elsewhere names it by <see cref="Id"/> alone. The site's
 /// <see cref="DefaultPageLayout"/> is applied by the content seeder, which can resolve <c>@seed:</c> references.
 /// </summary>
 public sealed class ContentSeedSite
@@ -13,8 +14,14 @@ public sealed class ContentSeedSite
 
     public string? Name { get; set; }
 
-    /// <summary>Host names (e.g. <c>www.example.com</c>), the first one primary. Stored for per-host resolution.</summary>
-    public List<string>? Hostnames { get; set; }
+    /// <summary>Marks the default site: what an unknown host name shows. Without one marked, the first declared site is it.</summary>
+    public bool Default { get; set; }
+
+    /// <summary>
+    /// Host names (e.g. <c>www.example.com</c>), the first one primary: a request for one shows this site. Each is a
+    /// string, or an object that also says what it serves (<see cref="ContentSeedHostname"/>).
+    /// </summary>
+    public List<ContentSeedHostname>? Hostnames { get; set; }
 
     /// <summary>
     /// The languages the site enables, the default one marked. The default culture's variant is <c>""</c>; every other

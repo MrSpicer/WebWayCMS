@@ -4,4 +4,5 @@ namespace WebWayCMS.Startup;
 internal sealed record CmsBootStep(
     CmsBootPosition Position,
     string Name,
-    Func<IServiceProvider, CancellationToken, Task> RunAsync);
+    Func<IServiceProvider, CancellationToken, Task> RunAsync,
+    CmsBootStepScope Scope = CmsBootStepScope.EachSite);

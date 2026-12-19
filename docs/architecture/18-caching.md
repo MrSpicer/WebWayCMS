@@ -84,6 +84,7 @@ Visitors only ever see published content, so the detector bumps for:
 | `ContentVersion` | Added as `Published`; Modified with a **real column change** (a change of the `IsCurrentDraft` bookkeeping flag alone — minting a draft on a live item — changes nothing visitors see); Deleted while `Published`. An `Unchanged` version never counts on its own: a save that merely tracks published content does not bump. |
 | `ContentNode` | Modified or Deleted (`IsHidden`/`IsDeleted`/`IsArchived` are live at once). |
 | `CMSRouteDTO` | Added, Modified or Deleted (the live projection table). |
+| `SiteDTO`, `SiteHostnameDTO`, `SiteCultureDTO` | A site's default page layout or default flag changed; a host name or language added, changed or removed (a new or renamed site alone is not public). |
 | `ContentRelation` | Added to or removed from a version that was/is `Published` (the live variant's relations) — including when the version row itself is untouched by the save. |
 | `IVersionedContent` rows (DTOs) | Modified or Deleted, when the version they belong to is published as far as the tracked values show. |
 
@@ -101,7 +102,8 @@ deliberately conservative in that direction.
 1. the output cache by tag `cms-public` (`IOutputCacheStore.EvictByTagAsync`),
 2. the data cache by tag `cms-content` (`HybridCache.RemoveByTagAsync`),
 3. the four in-memory registries (`ICMSRouteRegistry`, `IWidgetRegistry`, `IPageControllerRegistry`,
-   `IFormComponentRegistry`) — the seeder may have rewritten them in another host.
+   `IFormComponentRegistry`) — the seeder may have rewritten them in another host,
+4. the site registry (`ISiteRegistry`): sites, host names and cultures.
 
 Each step is independent: one failing target never blocks the others, and a failure never surfaces to
 the writer — the cache TTL is the backstop.
@@ -131,7 +133,7 @@ resolver says `IsCacheable` (a per-visitor experiment assignment turns caching o
 carries `VaryByValues["gen"] = <generation Key>`, so a bump on *any* host moves the key and old
 responses stop matching even before the tag eviction arrives; it also varies on the **variant chain key**
 (`VaryByValues["variant"]`, the same key the data cache uses — the culture is in the path, a module's
-segment is not), on the whole query string (`QueryKeys = "*"`, admin-adjacent pages pass `?role=` and
+segment is not), on the host name and the site's id (`VaryByHost`, `VaryByValues["site"]`), on the whole query string (`QueryKeys = "*"`, admin-adjacent pages pass `?role=` and
 friends) and is tagged `cms-public`.
 
 **Excluded paths** (segment-boundary match, so `/wadmin` excludes `/wadmin/users` but not
@@ -166,13 +168,17 @@ two read engines:
   writer, e.g. the global-zone create's in-transaction re-read).
 
 Key format: `{contentTypeKey}:{suffix}:{variantChainKey}:{site}` for store reads,
-`zonesvc:{suffix}:{variantChainKey}:{site}` for zone reads (the site is the current site, see
+`zonesvc:{suffix}:{variantChainKey}:{site}` for zone reads, `relations:{node}:{relation}:{variantChainKey}:{site}` for relation
+targets (the site is the current site, see
 [Area 19](19-sites.md)). `variantChainKey` is the read chain's `Key` (`fr-ca:;:` for the fr-ca → default
 chain, `:` for the default-only fast path, keeping the old `{culture}:{segment}` shape). A publish in any
 variant bumps the generation (the detector treats a `Published` version as public wherever its culture is,
 and any `CMSRoutes` row change too). `HybridContentReadCache` prefixes every key with the **current generation**
 (`cms:{generation Key}:{key}`): a factory that races a publish lands under a dead key and is evicted by
 the tag anyway, so a render racing a publish can never be served under the new generation.
+
+`HybridCache` runs a factory on a pool thread without the caller's execution context. `HybridContentReadCache` restores it, so
+a load sees the request and the ambient scopes (site, variant, actor) of the read that started it.
 
 Failure policy: a factory exception propagates untouched with its original stack (the read really
 failed); a caller cancellation (an aborted request) propagates and leaves the type eligible; a cache-side
@@ -184,7 +190,7 @@ reads. `NullContentReadCache` (registered when `Caching:Enabled = false`) runs e
 
 The four singleton registries (`CMSRouteRegistry` 60 s, `WidgetRegistry`, `PageControllerRegistry` and
 `FormComponentRegistry` 5 min) hold an immutable snapshot in a shared `RegistryCache<T>` (Data,
-`Services/Registrations`):
+`Services/Registrations`), one snapshot per site, all invalidated together (form components have one for all sites):
 
 - **Loads are async and shared.** `GetAsync` awaits a `SemaphoreSlim`, re-checks freshness, and loads in
   a fresh async scope, so concurrent callers share one load and no request thread blocks on the database.

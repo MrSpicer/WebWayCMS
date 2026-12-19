@@ -73,7 +73,7 @@ public class ContentSeedRecordServiceTests
         await NewService().UpsertAsync(record);
 
         await using var ctx = TestContexts.Cms(_db);
-        var stored = await ctx.Set<ContentSeedRecordDTO>().FindAsync(record.SeedId, record.Culture, record.Segment);
+        var stored = await ctx.Set<ContentSeedRecordDTO>().FindAsync(record.SiteId, record.SeedId, record.Culture, record.Segment);
         Assert.Multiple(() =>
         {
             Assert.That(stored, Is.Not.Null);
@@ -91,7 +91,7 @@ public class ContentSeedRecordServiceTests
         await NewService().UpsertAsync(changed);
 
         await using var ctx = TestContexts.Cms(_db);
-        var stored = await ctx.Set<ContentSeedRecordDTO>().FindAsync(record.SeedId, record.Culture, record.Segment);
+        var stored = await ctx.Set<ContentSeedRecordDTO>().FindAsync(record.SiteId, record.SeedId, record.Culture, record.Segment);
         var count = await ctx.Set<ContentSeedRecordDTO>().CountAsync();
         Assert.Multiple(() =>
         {

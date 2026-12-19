@@ -3,7 +3,8 @@ using WebWayCMS.Data.Models;
 namespace WebWayCMS.Data.Services;
 
 /// <summary>
-/// Reads and writes the JSON content seed ledger, mapping a stable seed key (and variant) to the node it produced.
+/// Reads and writes the current site's rows of the JSON content seed ledger, mapping a stable seed key (and variant)
+/// to the node it produced in that site.
 /// </summary>
 public interface IContentSeedRecordService
 {

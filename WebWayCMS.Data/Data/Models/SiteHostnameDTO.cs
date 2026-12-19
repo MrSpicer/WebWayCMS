@@ -1,8 +1,7 @@
 namespace WebWayCMS.Data.Models;
 
 /// <summary>
-/// A host name bound to a site (lowercase, unique across all sites). Stored for per-host site resolution; nothing
-/// resolves a site by host yet.
+/// A host name bound to a site (lowercase, unique across all sites): a request for it shows that site.
 /// </summary>
 public record SiteHostnameDTO
 {
@@ -17,4 +16,7 @@ public record SiteHostnameDTO
 
     /// <summary>The host name the site's absolute links will use.</summary>
     public bool IsPrimary { get; set; }
+
+    /// <summary>Whether the name serves the public site, the admin, or both.</summary>
+    public SiteHostnameKind Kind { get; set; }
 }

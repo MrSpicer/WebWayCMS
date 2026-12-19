@@ -41,44 +41,6 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.ToTable("DataProtectionKeys");
                 });
 
-            modelBuilder.Entity("WebWayCMS.Data.Models.ArticleDTO", b =>
-                {
-                    b.Property<Guid>("VersionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("AuthorName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Summary")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("VersionId");
-
-                    b.ToTable("Articles", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.ArticleListDTO", b =>
-                {
-                    b.Property<Guid>("VersionId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("VersionId");
-
-                    b.ToTable("ArticleLists", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
-                });
-
             modelBuilder.Entity("WebWayCMS.Data.Models.CMSRouteDTO", b =>
                 {
                     b.Property<Guid>("Id")
@@ -138,9 +100,7 @@ namespace WebWayCMS.Data.Migrations.Kernel
 
                     b.HasIndex("RouteNodeId");
 
-                    b.HasIndex("SiteId");
-
-                    b.HasIndex("Culture", "Pattern")
+                    b.HasIndex("SiteId", "Culture", "Pattern")
                         .IsUnique();
 
                     b.ToTable("CMSRoutes", (string)null);
@@ -185,87 +145,6 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.HasIndex("RootNodeId");
 
                     b.ToTable("ChangeSets", (string)null);
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.ContentActivityDTO", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<int>("Action")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("ContentTypeKey")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<string>("Culture")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<Guid?>("EditorSessionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Kind")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("NodeId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("OccurredUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("RootNodeId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Segment")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasMaxLength(450)
-                        .HasColumnType("character varying(450)");
-
-                    b.Property<int>("Via")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OccurredUtc");
-
-                    b.HasIndex("NodeId", "Id");
-
-                    b.HasIndex("RootNodeId", "Id");
-
-                    b.ToTable("ContentActivity", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.ContentBlockDTO", b =>
-                {
-                    b.Property<Guid>("VersionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Content")
-                        .IsRequired()
-                        .HasMaxLength(10000)
-                        .HasColumnType("character varying(10000)");
-
-                    b.HasKey("VersionId");
-
-                    b.ToTable("ContentBlocks", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.ContentNode", b =>
@@ -343,6 +222,9 @@ namespace WebWayCMS.Data.Migrations.Kernel
 
             modelBuilder.Entity("WebWayCMS.Data.Models.ContentSeedRecordDTO", b =>
                 {
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("SeedId")
                         .HasColumnType("uuid");
 
@@ -379,7 +261,7 @@ namespace WebWayCMS.Data.Migrations.Kernel
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");
 
-                    b.HasKey("SeedId", "Culture", "Segment");
+                    b.HasKey("SiteId", "SeedId", "Culture", "Segment");
 
                     b.HasIndex("NodeId");
 
@@ -578,60 +460,6 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.ToTable("ContentZoneItems", (string)null);
                 });
 
-            modelBuilder.Entity("WebWayCMS.Data.Models.EditorPresenceDTO", b =>
-                {
-                    b.Property<Guid>("SessionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("ContentTypeKey")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<string>("Culture")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<DateTime>("LastSeenUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("NodeId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("RootNodeId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Screen")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Segment")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<DateTime>("StartedUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasMaxLength(450)
-                        .HasColumnType("character varying(450)");
-
-                    b.HasKey("SessionId");
-
-                    b.HasIndex("LastSeenUtc");
-
-                    b.HasIndex("NodeId");
-
-                    b.HasIndex("RootNodeId");
-
-                    b.ToTable("EditorPresence", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
-                });
-
             modelBuilder.Entity("WebWayCMS.Data.Models.FormComponentRegistrationDTO", b =>
                 {
                     b.Property<Guid>("Id")
@@ -693,94 +521,6 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.HasIndex("IsActive");
 
                     b.ToTable("FormComponentRegistrations", (string)null);
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.ImageDTO", b =>
-                {
-                    b.Property<Guid>("VersionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("AltText")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<string>("BlobHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character(64)")
-                        .IsFixedLength();
-
-                    b.Property<string>("Caption")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-
-                    b.HasKey("VersionId");
-
-                    b.HasIndex("BlobHash");
-
-                    b.ToTable("Images", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.MediaBlobBytesDTO", b =>
-                {
-                    b.Property<string>("Hash")
-                        .HasMaxLength(64)
-                        .HasColumnType("character(64)")
-                        .IsFixedLength();
-
-                    b.Property<byte[]>("Bytes")
-                        .IsRequired()
-                        .HasColumnType("bytea");
-
-                    b.HasKey("Hash");
-
-                    b.ToTable("MediaBlobBytes", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.MediaBlobDTO", b =>
-                {
-                    b.Property<string>("Hash")
-                        .HasMaxLength(64)
-                        .HasColumnType("character(64)")
-                        .IsFixedLength();
-
-                    b.Property<long>("ByteLength")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("ContentType")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.Property<DateTime>("CreatedUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Height")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("OriginalFileName")
-                        .IsRequired()
-                        .HasMaxLength(260)
-                        .HasColumnType("character varying(260)");
-
-                    b.Property<int>("Width")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Hash");
-
-                    b.HasIndex("CreatedUtc");
-
-                    b.ToTable("MediaBlobs", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.PageControllerRegistrationDTO", b =>
@@ -876,97 +616,6 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.HasKey("VersionId");
 
                     b.ToTable("PageLayouts", (string)null);
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.PageSetSnapshot", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("ChangeSetId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("CreatedBy")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Culture")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<int>("ItemCount")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("Kind")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<Guid>("PageNodeId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("PageVersionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Segment")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<string>("StateHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PageVersionId");
-
-                    b.HasIndex("PageNodeId", "Culture", "Segment", "CreatedUtc");
-
-                    b.HasIndex("PageNodeId", "Culture", "Segment", "Kind", "CreatedUtc");
-
-                    b.ToTable("PageSetSnapshots", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.PageSetSnapshotItem", b =>
-                {
-                    b.Property<Guid>("SnapshotId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("ItemVersionId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("ItemNodeId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Ordinal")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("ZoneNodeId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("SnapshotId", "ItemVersionId");
-
-                    b.HasIndex("ItemNodeId");
-
-                    b.HasIndex("ItemVersionId");
-
-                    b.HasIndex("ZoneNodeId");
-
-                    b.ToTable("PageSetSnapshotItems", null, t =>
-                        {
-                            t.ExcludeFromMigrations();
-                        });
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.RouteDTO", b =>
@@ -1077,6 +726,9 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.Property<bool>("IsPrimary")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("SiteId")
                         .HasColumnType("uuid");
 
@@ -1146,28 +798,6 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.ToTable("WidgetRegistrations", (string)null);
                 });
 
-            modelBuilder.Entity("WebWayCMS.Data.Models.ArticleDTO", b =>
-                {
-                    b.HasOne("WebWayCMS.Data.Models.ContentVersion", "Version")
-                        .WithOne()
-                        .HasForeignKey("WebWayCMS.Data.Models.ArticleDTO", "VersionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Version");
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.ArticleListDTO", b =>
-                {
-                    b.HasOne("WebWayCMS.Data.Models.ContentVersion", "Version")
-                        .WithOne()
-                        .HasForeignKey("WebWayCMS.Data.Models.ArticleListDTO", "VersionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Version");
-                });
-
             modelBuilder.Entity("WebWayCMS.Data.Models.CMSRouteDTO", b =>
                 {
                     b.HasOne("WebWayCMS.Data.Models.SiteDTO", null)
@@ -1175,17 +805,6 @@ namespace WebWayCMS.Data.Migrations.Kernel
                         .HasForeignKey("SiteId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.ContentBlockDTO", b =>
-                {
-                    b.HasOne("WebWayCMS.Data.Models.ContentVersion", "Version")
-                        .WithOne()
-                        .HasForeignKey("WebWayCMS.Data.Models.ContentBlockDTO", "VersionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Version");
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.ContentNode", b =>
@@ -1280,23 +899,6 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.Navigation("Version");
                 });
 
-            modelBuilder.Entity("WebWayCMS.Data.Models.ImageDTO", b =>
-                {
-                    b.HasOne("WebWayCMS.Data.Models.MediaBlobDTO", null)
-                        .WithMany()
-                        .HasForeignKey("BlobHash")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("WebWayCMS.Data.Models.ContentVersion", "Version")
-                        .WithOne()
-                        .HasForeignKey("WebWayCMS.Data.Models.ImageDTO", "VersionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Version");
-                });
-
             modelBuilder.Entity("WebWayCMS.Data.Models.PageControllerRegistrationDTO", b =>
                 {
                     b.HasOne("WebWayCMS.Data.Models.ContentVersion", "Version")
@@ -1328,15 +930,6 @@ namespace WebWayCMS.Data.Migrations.Kernel
                         .IsRequired();
 
                     b.Navigation("Version");
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.PageSetSnapshotItem", b =>
-                {
-                    b.HasOne("WebWayCMS.Data.Models.PageSetSnapshot", null)
-                        .WithMany("Items")
-                        .HasForeignKey("SnapshotId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.RouteDTO", b =>
@@ -1395,11 +988,6 @@ namespace WebWayCMS.Data.Migrations.Kernel
             modelBuilder.Entity("WebWayCMS.Data.Models.ContentVersion", b =>
                 {
                     b.Navigation("Relations");
-                });
-
-            modelBuilder.Entity("WebWayCMS.Data.Models.PageSetSnapshot", b =>
-                {
-                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.SiteDTO", b =>

@@ -30,6 +30,6 @@ public sealed class AccountsModule : IWebWayCmsModule
         services.Configure<UncachedPathOptions>(o => o.Paths.Add("/Identity"));
         services.AddSingleton(new CmsScriptTexts(AccountsScriptTexts.Keys));
         if (cms.HostKind == CmsHostKinds.Admin)
-            cms.AddBootStep(CmsBootPosition.BeforeRegistrations, "Roles and first admin", CmsIdentitySeeder.SeedAsync);
+            cms.AddBootStep(CmsBootPosition.BeforeRegistrations, "Roles and first admin", CmsIdentitySeeder.SeedAsync, CmsBootStepScope.NoSite);
     }
 }

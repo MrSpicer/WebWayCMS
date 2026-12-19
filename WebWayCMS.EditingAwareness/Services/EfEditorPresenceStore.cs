@@ -84,6 +84,9 @@ public sealed class EfEditorPresenceStore : IEditorPresenceStore
         IReadOnlyCollection<Guid>? nodeIds, DateTime seenSinceUtc, CancellationToken ct = default)
     {
         var rows = _context.Set<EditorPresenceDTO>().AsNoTracking().Where(p => p.LastSeenUtc >= seenSinceUtc);
+        // The rows carry no site: only those on an item the current site can see count (the node set is site-filtered).
+        if (_context.SiteFilterEnabled)
+            rows = rows.Where(p => _context.Set<ContentNode>().Any(n => n.Id == p.NodeId));
         if (nodeIds is not null)
         {
             if (nodeIds.Count == 0)

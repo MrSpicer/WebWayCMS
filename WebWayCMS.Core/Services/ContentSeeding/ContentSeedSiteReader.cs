@@ -43,15 +43,24 @@ public sealed class ContentSeedSiteReader
                 continue;
             }
 
-            declared.Add(new SiteDefinition(site.Id, site.Name, site.Hostnames ?? [], source.Name)
-            {
-                Cultures = (site.Cultures ?? [])
-                    .Select(c => new SiteCultureDefinition(c.Culture ?? string.Empty, c.Default, c.Public ?? true))
-                    .ToList()
-            });
+            declared.Add(ToDefinition(site, source.Name));
         }
 
         return declared;
+    }
+
+    /// <summary>What a <c>site</c> block of <paramref name="source"/> declares.</summary>
+    internal static SiteDefinition ToDefinition(ContentSeedSite site, string source)
+    {
+        var hostnames = site.Hostnames ?? [];
+        return new SiteDefinition(site.Id, site.Name, hostnames.Select(h => h.Name).ToList(), source)
+        {
+            IsDefault = site.Default,
+            HostnameKinds = hostnames.GroupBy(h => h.Name).ToDictionary(g => g.Key, g => g.First().Kind),
+            Cultures = (site.Cultures ?? [])
+                .Select(c => new SiteCultureDefinition(c.Culture ?? string.Empty, c.Default, c.Public ?? true))
+                .ToList()
+        };
     }
 
     // A malformed document is the seeder's to report (it skips it with a warning); here it declares nothing.

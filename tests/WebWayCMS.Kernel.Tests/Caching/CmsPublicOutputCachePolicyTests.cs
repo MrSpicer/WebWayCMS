@@ -6,11 +6,14 @@ using Microsoft.AspNetCore.StaticAssets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
+using NSubstitute;
+
 using NUnit.Framework;
 
 using WebWayCMS.Caching;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Host.Tests.Caching;
@@ -515,6 +518,32 @@ public class CmsPublicOutputCachePolicyTests
         {
             Assert.That(health.EnableOutputCaching, Is.False);
             Assert.That(oldDefault.EnableOutputCaching, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task CacheRequestAsync_VariesByHostAndByTheResolvedSite()
+    {
+        var site = Guid.NewGuid();
+        var registry = Substitute.For<ISiteRegistry>();
+        registry.FindHostname("shop.example.com").Returns(new SiteHostnameInfo(site, WebWayCMS.Data.Models.SiteHostnameKind.Both));
+        var resolved = NewContext("/");
+        resolved.HttpContext.Request.Host = new HostString("shop.example.com");
+        new SiteResolver(registry, Options.Create(new SiteOptions())).Resolve(resolved.HttpContext);
+        var siteless = NewContext("/");
+        new SiteResolver(registry, Options.Create(new SiteOptions { UnknownHost = UnknownHostMode.NotFound })).Resolve(siteless.HttpContext);
+        var unresolved = NewContext("/");
+
+        await _policy.CacheRequestAsync(resolved);
+        await _policy.CacheRequestAsync(siteless);
+        await _policy.CacheRequestAsync(unresolved);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(resolved.CacheVaryByRules.VaryByHost, Is.True);
+            Assert.That(resolved.CacheVaryByRules.VaryByValues["site"], Is.EqualTo(site.ToString()));
+            Assert.That(siteless.CacheVaryByRules.VaryByValues["site"], Is.Empty);
+            Assert.That(unresolved.CacheVaryByRules.VaryByValues["site"], Is.Empty);
         });
     }
 }

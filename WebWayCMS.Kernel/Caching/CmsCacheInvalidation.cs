@@ -7,6 +7,7 @@ using Serilog;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Forms;
 using WebWayCMS.Pages;
 
@@ -16,8 +17,8 @@ namespace WebWayCMS.Caching;
 /// The local half of cross-host invalidation: when the generation moves (this host's own write
 /// through <see cref="PublicContentChangeInterceptor"/>, or another host's write picked up by
 /// <see cref="CacheGenerationMonitor"/>), evict the output cache by <see cref="CmsPublicOutputCachePolicy.Tag"/>,
-/// evict the data cache by <see cref="HybridContentReadCache.Tag"/>, and drop the four in-memory
-/// registries (routes, widgets, page types, form components) that the seeder may have rewritten.
+/// evict the data cache by <see cref="HybridContentReadCache.Tag"/>, and drop the in-memory
+/// registries: the sites, and the four (routes, widgets, page types, form components) that the seeder may have rewritten.
 /// Each step is independent: one failing target never blocks the others, and a failure never
 /// surfaces to the writer — the cache TTL is the backstop.
 /// </summary>
@@ -29,6 +30,7 @@ public sealed class CmsCacheInvalidation
     private readonly IWidgetRegistry _widgetRegistry;
     private readonly IPageControllerRegistry _pageControllerRegistry;
     private readonly IFormComponentRegistry _formComponentRegistry;
+    private readonly ISiteRegistry? _siteRegistry;
     private readonly ILogger _logger = Log.ForContext<CmsCacheInvalidation>();
 
     public CmsCacheInvalidation(
@@ -38,7 +40,8 @@ public sealed class CmsCacheInvalidation
         ICMSRouteRegistry routeRegistry,
         IWidgetRegistry widgetRegistry,
         IPageControllerRegistry pageControllerRegistry,
-        IFormComponentRegistry formComponentRegistry)
+        IFormComponentRegistry formComponentRegistry,
+        ISiteRegistry? siteRegistry = null)
     {
         _outputCacheStore = outputCacheStore ?? throw new ArgumentNullException(nameof(outputCacheStore));
         _dataCache = dataCache ?? throw new ArgumentNullException(nameof(dataCache));
@@ -46,6 +49,7 @@ public sealed class CmsCacheInvalidation
         _widgetRegistry = widgetRegistry ?? throw new ArgumentNullException(nameof(widgetRegistry));
         _pageControllerRegistry = pageControllerRegistry ?? throw new ArgumentNullException(nameof(pageControllerRegistry));
         _formComponentRegistry = formComponentRegistry ?? throw new ArgumentNullException(nameof(formComponentRegistry));
+        _siteRegistry = siteRegistry;
         (generation ?? throw new ArgumentNullException(nameof(generation))).Changed += OnGenerationChanged;
     }
 
@@ -74,6 +78,7 @@ public sealed class CmsCacheInvalidation
 
         try
         {
+            _siteRegistry?.Invalidate();
             _routeRegistry.Invalidate();
             _widgetRegistry.Invalidate();
             _pageControllerRegistry.Invalidate();

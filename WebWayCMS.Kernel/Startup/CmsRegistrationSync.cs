@@ -13,7 +13,8 @@ namespace WebWayCMS.Startup;
 /// <summary>
 /// The one boot step every registry seeder (widgets, page types, form components, content types) runs: build
 /// the registrations the code declares, hand them to <see cref="RegistrationSynchronizer"/>, and log what it did.
-/// A seeder only says what the code declares and which columns are code-owned.
+/// A seeder only says what the code declares and which columns are code-owned. Registrations are site content, so each
+/// site gets its own; a table that belongs to no site (<c>perSite: false</c>) is synced once.
 /// </summary>
 [ExcludeFromCodeCoverage]
 internal static class CmsRegistrationSync
@@ -25,7 +26,8 @@ internal static class CmsRegistrationSync
         bool throwOnError,
         Func<IServiceProvider, IRegistrationSyncTarget<T>> target,
         Func<IServiceProvider, ILogger, IEnumerable<RegistrationSyncItem<T>>> declared,
-        Action<IServiceProvider, RegistrationSyncResult, ILogger>? afterSync = null)
+        Action<IServiceProvider, RegistrationSyncResult, ILogger>? afterSync = null,
+        bool perSite = true)
     {
         var logger = Log.ForContext(typeof(CmsRegistrationSync));
         if (CmsStartupHelpers.IsSkipped(skipEnvVar))
@@ -34,10 +36,14 @@ internal static class CmsRegistrationSync
             return app;
         }
 
-        using var scope = app.Services.CreateScope();
-        var services = scope.ServiceProvider;
+        void Failed(Exception ex) => logger.Error(ex, "An error occurred seeding {Label} registrations.", label);
+        if (perSite)
+            app.ForEachSite(throwOnError, Failed, Sync);
+        else
+            app.RunWithNoSite(throwOnError, Failed, Sync);
+        return app;
 
-        try
+        void Sync(IServiceProvider services)
         {
             var items = declared(services, logger).ToList();
             var result = RegistrationSynchronizer.SyncAsync(target(services), items).GetAwaiter().GetResult();
@@ -53,14 +59,6 @@ internal static class CmsRegistrationSync
 
             afterSync?.Invoke(services, result, logger);
         }
-        catch (Exception ex)
-        {
-            logger.Error(ex, "An error occurred seeding {Label} registrations.", label);
-            if (throwOnError)
-                throw;
-        }
-
-        return app;
     }
 
     /// <summary>
