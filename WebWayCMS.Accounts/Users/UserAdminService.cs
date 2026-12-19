@@ -8,6 +8,8 @@ using Serilog;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Tenancy;
 
 namespace WebWayCMS.Data.Services.Users;
 
@@ -27,6 +29,7 @@ public sealed class UserAdminService : IUserAdminService
 
     public const string NotFoundMessage = "User not found.";
     public const string DeletedMessage = "This user is deleted. Restore the user first.";
+    public const string PurgeOutsideSiteMessage = "This user has grants outside this site; only a system Admin can delete them permanently.";
 
     private readonly AccountsDbContext _context;
     private readonly UserManager<IdentityUser> _users;
@@ -34,18 +37,89 @@ public sealed class UserAdminService : IUserAdminService
     private readonly ILogger _logger = Log.ForContext<UserAdminService>();
 
     private readonly IReadOnlyList<IUserCredentialSource> _credentials;
+    private readonly ITenantContext? _tenantContext;
+    private readonly ISiteContext? _siteContext;
 
     public UserAdminService(
         AccountsDbContext context,
         UserManager<IdentityUser> users,
         RoleManager<IdentityRole> roles,
-        IEnumerable<IUserCredentialSource> credentials)
+        IEnumerable<IUserCredentialSource> credentials,
+        ITenantContext? tenantContext = null,
+        ISiteContext? siteContext = null)
     {
         ArgumentNullException.ThrowIfNull(credentials);
         _credentials = credentials.ToList();
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _users = users ?? throw new ArgumentNullException(nameof(users));
         _roles = roles ?? throw new ArgumentNullException(nameof(roles));
+        _tenantContext = tenantContext;
+        _siteContext = siteContext;
+    }
+
+    private Guid CurrentTenantId => _tenantContext?.TenantId ?? TenantDefaults.DefaultTenantId;
+
+    private Guid? CurrentSiteId()
+    {
+        try
+        {
+            return _siteContext?.SiteId;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private static IQueryable<SiteGrantDTO> ApplyingToSite(IQueryable<SiteGrantDTO> grants, Guid tenantId, Guid? siteId)
+        => grants.Where(g => g.Scope == SiteGrantScope.System
+            || (g.Scope == SiteGrantScope.Tenant && g.ScopeId == tenantId)
+            || (siteId != null && g.Scope == SiteGrantScope.Site && g.ScopeId == siteId));
+
+    private async Task<List<string>> EffectiveRolesAsync(string userId, CancellationToken ct)
+    {
+        var tenant = CurrentTenantId;
+        var site = CurrentSiteId();
+        var grants = await ApplyingToSite(_context.Set<SiteGrantDTO>().AsNoTracking().Where(g => g.UserId == userId), tenant, site)
+            .Select(g => g.RoleName).Distinct().ToListAsync(ct);
+        if (grants.Count > 0)
+            return grants.OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList();
+        var user = await FindUserAsync(userId);
+        return user == null ? [] : (await _users.GetRolesAsync(user)).OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private async Task<string?> GrantRolesAsync(string userId, IReadOnlyCollection<string> roles, CancellationToken ct)
+    {
+        if (roles.Count == 0)
+            return null;
+        var site = CurrentSiteId();
+        var scope = site == null ? SiteGrantScope.Tenant : SiteGrantScope.Site;
+        var scopeId = site ?? CurrentTenantId;
+        var existing = await _context.Set<SiteGrantDTO>()
+            .Where(g => g.UserId == userId && g.Scope == scope && g.ScopeId == scopeId)
+            .ToListAsync(ct);
+        _context.Set<SiteGrantDTO>().RemoveRange(existing);
+        foreach (var role in roles)
+        {
+            _context.Set<SiteGrantDTO>().Add(new SiteGrantDTO
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                RoleName = role,
+                Scope = scope,
+                ScopeId = scopeId
+            });
+        }
+        return null;
+    }
+
+    private async Task<bool> IsSystemAdminAsync(string userId, CancellationToken ct)
+    {
+        if (await _context.Set<SiteGrantDTO>().AsNoTracking().AnyAsync(
+                g => g.UserId == userId && g.Scope == SiteGrantScope.System && g.RoleName == UserProfileRules.AdminRole, ct))
+            return true;
+        var user = await FindUserAsync(userId);
+        return user != null && await _users.IsInRoleAsync(user, UserProfileRules.AdminRole);
     }
 
     // ----- reads -------------------------------------------------------------------------------------------
@@ -63,14 +137,23 @@ public sealed class UserAdminService : IUserAdminService
             from p in profiles.DefaultIfEmpty()
             select new { User = u, Profile = p };
 
+        var tenant = CurrentTenantId;
+        var site = CurrentSiteId();
+        var applicable = ApplyingToSite(_context.Set<SiteGrantDTO>(), tenant, site).Select(g => g.UserId);
+        var anyGrant = _context.Set<SiteGrantDTO>().Select(g => g.UserId);
+        rows = rows.Where(r => applicable.Contains(r.User.Id) || !anyGrant.Contains(r.User.Id));
+
         if (!string.IsNullOrWhiteSpace(query.Role))
         {
             var roleId = await RoleIdAsync(query.Role, ct);
             if (roleId == null)
                 return new UserListPage([], 0, skip, take);
 
+            var role = await _context.Set<IdentityRole>().AsNoTracking().FirstOrDefaultAsync(r => r.Id == roleId, ct);
+            var roleName = role?.Name ?? query.Role;
             var members = _context.Set<IdentityUserRole<string>>().Where(ur => ur.RoleId == roleId).Select(ur => ur.UserId);
-            rows = rows.Where(r => members.Contains(r.User.Id));
+            var granted = ApplyingToSite(_context.Set<SiteGrantDTO>().Where(g => g.RoleName == roleName), tenant, site).Select(g => g.UserId);
+            rows = rows.Where(r => members.Contains(r.User.Id) || granted.Contains(r.User.Id));
         }
 
         rows = query.Status switch
@@ -111,7 +194,7 @@ public sealed class UserAdminService : IUserAdminService
             return null;
 
         var profile = await ProfileAsync(user.Id, ct);
-        var roles = (await _users.GetRolesAsync(user)).OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList();
+        var roles = await EffectiveRolesAsync(user.Id, ct);
         var logins = (await _users.GetLoginsAsync(user))
             .Select(l => new UserExternalLogin(l.LoginProvider, l.ProviderKey, l.ProviderDisplayName))
             .ToList();
@@ -196,6 +279,7 @@ public sealed class UserAdminService : IUserAdminService
                 return await RolledBackAsync(added, tx, ct);
         }
 
+        await GrantRolesAsync(user.Id, roles, ct);
         var profile = new UserProfileDTO { UserId = user.Id, InvitedUtc = DateTime.UtcNow, InvitedBy = actorId };
         ApplyProfile(profile, invite.Profile);
         _context.Set<UserProfileDTO>().Add(profile);
@@ -282,9 +366,10 @@ public sealed class UserAdminService : IUserAdminService
         if (roleError != null)
             return UserAdminResult.Fail(roleError);
 
-        var current = await _users.GetRolesAsync(user!);
-        var toRemove = current.Where(r => !wanted.Contains(r, StringComparer.OrdinalIgnoreCase)).ToList();
-        var toAdd = wanted.Where(r => !current.Contains(r, StringComparer.OrdinalIgnoreCase)).ToList();
+        var current = await EffectiveRolesAsync(user!.Id, ct);
+        var legacy = await _users.GetRolesAsync(user);
+        var toRemove = legacy.Where(r => !wanted.Contains(r, StringComparer.OrdinalIgnoreCase)).ToList();
+        var toAdd = wanted.Where(r => !legacy.Contains(r, StringComparer.OrdinalIgnoreCase)).ToList();
 
         if (toRemove.Contains(UserProfileRules.AdminRole, StringComparer.OrdinalIgnoreCase)
             && (UserManagementGuards.SelfAction(actorId, user!.Id, "remove the Admin role from")
@@ -305,6 +390,8 @@ public sealed class UserAdminService : IUserAdminService
                 return Fail(added);
         }
 
+        await GrantRolesAsync(user!.Id, wanted, ct);
+        await _context.SaveChangesAsync(ct);
         Audit(actorId, $"set roles [{string.Join(", ", wanted)}] on", user!);
         return UserAdminResult.Ok(user!.Id);
     }
@@ -507,6 +594,15 @@ public sealed class UserAdminService : IUserAdminService
         if (profile?.IsDeleted != true)
             return UserAdminResult.Fail("Delete the user first; only a deleted user can be deleted permanently.");
 
+        var tenant = CurrentTenantId;
+        var site = CurrentSiteId();
+        var outside = await _context.Set<SiteGrantDTO>().AsNoTracking().AnyAsync(g => g.UserId == user.Id
+            && !(g.Scope == SiteGrantScope.System
+                 || (g.Scope == SiteGrantScope.Tenant && g.ScopeId == tenant)
+                 || (site != null && g.Scope == SiteGrantScope.Site && g.ScopeId == site)), ct);
+        if (outside && !await IsSystemAdminAsync(actorId, ct))
+            return UserAdminResult.Fail(PurgeOutsideSiteMessage);
+
         var deleted = await _users.DeleteAsync(user);
         if (!deleted.Succeeded)
             return Fail(deleted);
@@ -696,7 +792,7 @@ public sealed class UserAdminService : IUserAdminService
     private async Task<string?> LastActiveAdminAsync(IdentityUser user, UserProfileDTO? profile, CancellationToken ct)
     {
         var isActiveAdmin = StatusOf(user, profile, DateTimeOffset.UtcNow) == UserStatus.Active
-            && await _users.IsInRoleAsync(user, UserProfileRules.AdminRole);
+            && (await IsSystemAdminAsync(user.Id, ct) || await _users.IsInRoleAsync(user, UserProfileRules.AdminRole));
         if (!isActiveAdmin)
             return null;
 
@@ -707,10 +803,17 @@ public sealed class UserAdminService : IUserAdminService
     {
         var adminRoleId = await RoleIdAsync(UserProfileRules.AdminRole, ct);
         var now = DateTimeOffset.UtcNow;
-        return await (
+        var legacy = await (
                 from ur in _context.Set<IdentityUserRole<string>>()
                 where ur.RoleId == adminRoleId
-                join u in _context.Set<IdentityUser>() on ur.UserId equals u.Id
+                select ur.UserId).ToListAsync(ct);
+        var system = await _context.Set<SiteGrantDTO>().AsNoTracking()
+            .Where(g => g.Scope == SiteGrantScope.System && g.RoleName == UserProfileRules.AdminRole)
+            .Select(g => g.UserId).ToListAsync(ct);
+        var ids = legacy.Concat(system).Distinct().ToList();
+        return await (
+                from u in _context.Set<IdentityUser>()
+                where ids.Contains(u.Id)
                 join p in _context.Set<UserProfileDTO>() on u.Id equals p.UserId into profiles
                 from p in profiles.DefaultIfEmpty()
                 where (p == null || !p.IsDeleted) && (u.LockoutEnd == null || u.LockoutEnd <= now) && u.EmailConfirmed
@@ -735,12 +838,19 @@ public sealed class UserAdminService : IUserAdminService
                 join r in _context.Set<IdentityRole>().AsNoTracking() on ur.RoleId equals r.Id
                 select new { ur.UserId, r.Name })
             .ToListAsync(ct);
+        var tenant = CurrentTenantId;
+        var site = CurrentSiteId();
+        var granted = await ApplyingToSite(_context.Set<SiteGrantDTO>().AsNoTracking()
+                .Where(g => userIds.Contains(g.UserId)), tenant, site)
+            .Select(g => new { g.UserId, Name = g.RoleName }).ToListAsync(ct);
 
-        return pairs
+        return pairs.Select(p => (p.UserId, Name: p.Name!)).Concat(granted.Select(g => (g.UserId, g.Name)))
             .GroupBy(p => p.UserId)
             .ToDictionary(
                 g => g.Key,
-                g => (IReadOnlyList<string>)g.Select(p => p.Name!).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList());
+                g => (IReadOnlyList<string>)g.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList(),
+                StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>The stored names of <paramref name="requested"/> (case-insensitive), or an error naming an unknown role.</summary>

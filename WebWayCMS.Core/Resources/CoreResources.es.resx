@@ -1119,4 +1119,7 @@
   <data name="The default tenant cannot be disabled." xml:space="preserve">
     <value>El inquilino predeterminado no se puede desactivar.</value>
   </data>
+  <data name="This user has grants outside this site; only a system Admin can delete them permanently." xml:space="preserve">
+    <value>Este usuario tiene permisos fuera de este sitio; solo un Admin del sistema puede eliminarlo definitivamente.</value>
+  </data>
 </root>

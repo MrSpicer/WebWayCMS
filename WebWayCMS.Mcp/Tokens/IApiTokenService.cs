@@ -15,6 +15,10 @@ public interface IApiTokenService
     Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateAsync(
         string userId, string name, DateTime? expiresUtc, CancellationToken ct = default);
 
+    /// <summary>Issues a token optionally restricted to listed sites (empty/null means every site its user can use).</summary>
+    Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateAsync(
+        string userId, string name, DateTime? expiresUtc, IReadOnlyCollection<Guid>? siteIds, CancellationToken ct = default);
+
     /// <summary>
     /// The token row for <paramref name="plainToken"/> when it is known, not revoked and not expired;
     /// otherwise null. Records the use (at most once per minute).
@@ -31,6 +35,16 @@ public interface IApiTokenService
     /// Revokes a token. The owner may revoke their own; <paramref name="actingIsAdmin"/> may revoke any.
     /// Revoking an already-revoked token succeeds without changing it.
     /// </summary>
+    /// <summary>The site ids a token is restricted to; empty means unrestricted.</summary>
+    Task<IReadOnlyList<Guid>> GetSiteIdsAsync(Guid tokenId, CancellationToken ct = default);
+
+    /// <summary>Replaces a token's site restriction (empty clears it).</summary>
+    Task<(bool Success, string? ErrorMessage)> SetSitesAsync(
+        Guid tokenId, string actingUserId, bool actingIsAdmin, IReadOnlyCollection<Guid>? siteIds, CancellationToken ct = default);
+
+    /// <summary>Whether a token may be used on <paramref name="siteId"/>: true when unrestricted or the site is listed.</summary>
+    Task<bool> IsAllowedOnSiteAsync(Guid tokenId, Guid? siteId, CancellationToken ct = default);
+
     Task<(bool Success, string? ErrorMessage)> RevokeAsync(
         Guid tokenId, string actingUserId, bool actingIsAdmin, CancellationToken ct = default);
 

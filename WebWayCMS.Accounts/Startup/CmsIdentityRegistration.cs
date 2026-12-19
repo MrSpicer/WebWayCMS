@@ -89,6 +89,8 @@ internal static class CmsIdentityRegistration
     /// </summary>
     private static void ConfigureUserManagement(IServiceCollection services, IConfiguration configuration)
     {
+        // Replaces cookie/token role claims with the effective grants for the request's site.
+        services.AddScoped<IClaimsTransformation, SiteRoleClaimsTransformation>();
         // What scheduled work done in a user's name runs as.
         services.AddScoped<IUserPrincipalSource, IdentityUserPrincipalSource>();
         services.AddScoped<IUserAdminService, UserAdminService>();

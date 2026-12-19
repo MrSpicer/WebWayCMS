@@ -35,6 +35,7 @@ public static class McpServiceCollectionExtensions
         services.AddMemoryCache();
         services.AddSingleton<McpAuthFailureThrottle>();
         services.AddScoped<IMcpCaller, HttpMcpCaller>();
+        services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, McpTokenSiteAuthorizationHandler>();
         services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, McpTokenAuthenticationHandler>(McpTokenAuthenticationHandler.SchemeName, null)
             // No display name: Identity lists every scheme that has one as an external login provider, which

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Serilog;
 
+using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 
 namespace WebWayCMS.Startup;
@@ -83,6 +84,21 @@ internal static class CmsIdentitySeeder
                 : $"Removing the account also failed: {Describe(dr)} Delete it before restarting.";
             throw new InvalidOperationException(
                 $"Could not add the admin user {adminEmail} to the {UserProfileRules.AdminRole} role: {Describe(ar)} {cleanup}");
+        }
+
+        // Authorization reads grants; the first admin is a system Admin.
+        var accounts = services.GetRequiredService<AccountsDbContext>();
+        if (!accounts.Set<SiteGrantDTO>().Any(g => g.UserId == admin.Id
+            && g.Scope == SiteGrantScope.System && g.RoleName == UserProfileRules.AdminRole))
+        {
+            accounts.Set<SiteGrantDTO>().Add(new SiteGrantDTO
+            {
+                Id = Guid.NewGuid(),
+                UserId = admin.Id,
+                RoleName = UserProfileRules.AdminRole,
+                Scope = SiteGrantScope.System
+            });
+            await accounts.SaveChangesAsync(ct);
         }
     }
 

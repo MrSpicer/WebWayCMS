@@ -1119,4 +1119,7 @@
   <data name="The default tenant cannot be disabled." xml:space="preserve">
     <value>Le locataire par défaut ne peut pas être désactivé.</value>
   </data>
+  <data name="This user has grants outside this site; only a system Admin can delete them permanently." xml:space="preserve">
+    <value>Cet utilisateur possède des autorisations hors de ce site ; seul un Admin système peut le supprimer définitivement.</value>
+  </data>
 </root>

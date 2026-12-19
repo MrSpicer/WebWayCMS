@@ -37,6 +37,17 @@ namespace WebWayCMS.Accounts.Migrations
                 table: "SiteGrants",
                 columns: new[] { "UserId", "RoleName", "Scope", "ScopeId" },
                 unique: true);
+            // Existing role memberships become grants: system Admins, and tenant-wide roles on the default tenant.
+            migrationBuilder.Sql(
+                """
+                INSERT INTO "SiteGrants" ("Id", "UserId", "RoleName", "Scope", "ScopeId")
+                SELECT gen_random_uuid(), ur."UserId", r."Name",
+                       CASE WHEN r."Name" = 'Admin' THEN 0 ELSE 1 END,
+                       CASE WHEN r."Name" = 'Admin' THEN NULL::uuid ELSE '10000000-0000-4000-8000-000000000001'::uuid END
+                FROM "AspNetUserRoles" ur
+                JOIN "AspNetRoles" r ON r."Id" = ur."RoleId"
+                WHERE NOT EXISTS (SELECT 1 FROM "SiteGrants");
+                """);
         }
 
         /// <inheritdoc />

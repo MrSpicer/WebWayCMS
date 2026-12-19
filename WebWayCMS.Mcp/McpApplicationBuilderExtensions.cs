@@ -29,6 +29,7 @@ public static class McpApplicationBuilderExtensions
         var policy = new AuthorizationPolicyBuilder(McpTokenAuthenticationHandler.SchemeName)
             .RequireAuthenticatedUser()
             .RequireRole(PreviewConstants.AdminRole)
+            .AddRequirements(new McpTokenSiteRequirement())
             .Build();
 
         app.MapMcp(options.Path).RequireAuthorization(policy);

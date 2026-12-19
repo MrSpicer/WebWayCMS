@@ -21,8 +21,10 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Hosting;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Identity;
 using WebWayCMS.Users;
 
@@ -38,6 +40,8 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
         private readonly ILogger<RegisterModel> _logger;
         private readonly IEmailSender _emailSender;
         private readonly IdentityRegistrationOptions _registration;
+        private readonly AccountsDbContext _accounts;
+        private readonly ISiteContext _siteContext;
 
         public RegisterModel(
             UserManager<IdentityUser> userManager,
@@ -46,7 +50,9 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             ILogger<RegisterModel> logger,
             IEmailSender emailSender,
             IOptions<IdentityRegistrationOptions> registration,
-            IPublicUrlBuilder publicUrls)
+            IPublicUrlBuilder publicUrls,
+            AccountsDbContext accounts,
+            ISiteContext siteContext)
         {
             _registration = registration.Value;
             _userManager = userManager;
@@ -56,6 +62,22 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
             _logger = logger;
             _emailSender = emailSender;
             _publicUrls = publicUrls ?? throw new ArgumentNullException(nameof(publicUrls));
+            _accounts = accounts ?? throw new ArgumentNullException(nameof(accounts));
+            _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
+        }
+
+        private async Task GrantDefaultRoleAsync(IdentityUser user)
+        {
+            var siteId = _siteContext.SiteId;
+            _accounts.Set<SiteGrantDTO>().Add(new SiteGrantDTO
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                RoleName = UserProfileRules.DefaultRole,
+                Scope = siteId == null ? SiteGrantScope.Tenant : SiteGrantScope.Site,
+                ScopeId = siteId ?? WebWayCMS.Data.Services.Tenancy.TenantDefaults.DefaultTenantId
+            });
+            await _accounts.SaveChangesAsync();
         }
 
         /// <summary>
@@ -151,6 +173,10 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
                     if (!roleResult.Succeeded)
                     {
                         _logger.LogWarning("Could not add the new user to the {Role} role.", UserProfileRules.DefaultRole);
+                    }
+                    else
+                    {
+                        await GrantDefaultRoleAsync(user);
                     }
 
                     var userId = await _userManager.GetUserIdAsync(user);

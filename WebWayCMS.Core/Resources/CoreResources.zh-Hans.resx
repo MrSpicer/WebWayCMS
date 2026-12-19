@@ -1119,4 +1119,7 @@
   <data name="The default tenant cannot be disabled." xml:space="preserve">
     <value>不能禁用默认租户。</value>
   </data>
+  <data name="This user has grants outside this site; only a system Admin can delete them permanently." xml:space="preserve">
+    <value>该用户在本站点之外有授权；只有系统管理员才能将其永久删除。</value>
+  </data>
 </root>

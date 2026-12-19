@@ -31,8 +31,16 @@ public sealed class ApiTokenService : IApiTokenService
         _context = context ?? throw new ArgumentNullException(nameof(context));
     }
 
-    public async Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateAsync(
+    public Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateAsync(
         string userId, string name, DateTime? expiresUtc, CancellationToken ct = default)
+        => CreateCoreAsync(userId, name, expiresUtc, null, ct);
+
+    public Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateAsync(
+        string userId, string name, DateTime? expiresUtc, IReadOnlyCollection<Guid>? siteIds, CancellationToken ct = default)
+        => CreateCoreAsync(userId, name, expiresUtc, siteIds, ct);
+
+    private async Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateCoreAsync(
+        string userId, string name, DateTime? expiresUtc, IReadOnlyCollection<Guid>? siteIds, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(userId)) return (false, "A user is required.", null, null);
 
@@ -69,6 +77,11 @@ public sealed class ApiTokenService : IApiTokenService
         };
 
         _context.Set<ApiTokenDTO>().Add(token);
+        if (siteIds is { Count: > 0 })
+        {
+            foreach (var siteId in siteIds.Distinct())
+                _context.Set<ApiTokenSiteDTO>().Add(new ApiTokenSiteDTO { TokenId = token.Id, SiteId = siteId });
+        }
         try
         {
             await _context.SaveChangesAsync(ct);
@@ -99,6 +112,31 @@ public sealed class ApiTokenService : IApiTokenService
         }
 
         return token;
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetSiteIdsAsync(Guid tokenId, CancellationToken ct = default)
+        => await _context.Set<ApiTokenSiteDTO>().AsNoTracking()
+            .Where(s => s.TokenId == tokenId).Select(s => s.SiteId).ToListAsync(ct);
+
+    public async Task<(bool Success, string? ErrorMessage)> SetSitesAsync(
+        Guid tokenId, string actingUserId, bool actingIsAdmin, IReadOnlyCollection<Guid>? siteIds, CancellationToken ct = default)
+    {
+        var token = await _context.Set<ApiTokenDTO>().FirstOrDefaultAsync(t => t.Id == tokenId, ct);
+        if (token == null || (!actingIsAdmin && token.UserId != actingUserId))
+            return (false, "Token not found.");
+        var existing = await _context.Set<ApiTokenSiteDTO>().Where(s => s.TokenId == tokenId).ToListAsync(ct);
+        _context.Set<ApiTokenSiteDTO>().RemoveRange(existing);
+        foreach (var siteId in (siteIds ?? []).Distinct())
+            _context.Set<ApiTokenSiteDTO>().Add(new ApiTokenSiteDTO { TokenId = tokenId, SiteId = siteId });
+        await _context.SaveChangesAsync(ct);
+        return (true, null);
+    }
+
+    public async Task<bool> IsAllowedOnSiteAsync(Guid tokenId, Guid? siteId, CancellationToken ct = default)
+    {
+        var sites = await _context.Set<ApiTokenSiteDTO>().AsNoTracking()
+            .Where(s => s.TokenId == tokenId).Select(s => s.SiteId).ToListAsync(ct);
+        return sites.Count == 0 || (siteId is { } id && sites.Contains(id));
     }
 
     public async Task<IReadOnlyList<ApiTokenDTO>> ListForUserAsync(string userId, CancellationToken ct = default)
