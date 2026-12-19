@@ -108,11 +108,12 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
         return this;
     }
 
-    public IWebWayCmsBuilder AddContentType<T>(string contentTypeKey, string? displayName = null, string? pluralDisplayName = null)
+    public IWebWayCmsBuilder AddContentType<T>(string contentTypeKey, string? displayName = null, string? pluralDisplayName = null,
+        Data.Services.ContentTypes.ContentTypeScope scope = Data.Services.ContentTypes.ContentTypeScope.Site)
         where T : class, IVersionedContent
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(contentTypeKey);
-        CmsRenderingRegistration.AddContentStore<T>(Services, contentTypeKey, displayName, pluralDisplayName);
+        CmsRenderingRegistration.AddContentStore<T>(Services, contentTypeKey, displayName, pluralDisplayName, scope);
         return this;
     }
 

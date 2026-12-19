@@ -45,6 +45,9 @@
   <data name="A simple page with configurable heading and content" xml:space="preserve">
     <value>带有可配置标题和内容的简单页面</value>
   </data>
+  <data name="A tenant-wide item cannot be contained under a site item." xml:space="preserve">
+    <value>租户范围的项不能置于站点项之下。</value>
+  </data>
   <data name="A widget cannot be moved into itself." xml:space="preserve">
     <value>小组件不能移动到其自身内部。</value>
   </data>
@@ -1106,5 +1109,14 @@
   </data>
   <data name="{0}: the selected item belongs to another site." xml:space="preserve">
     <value>{0}：所选项目属于另一个站点。</value>
+  </data>
+  <data name="A tenant name is required." xml:space="preserve">
+    <value>需要租户名称。</value>
+  </data>
+  <data name="Tenant not found." xml:space="preserve">
+    <value>未找到租户。</value>
+  </data>
+  <data name="The default tenant cannot be disabled." xml:space="preserve">
+    <value>不能禁用默认租户。</value>
   </data>
 </root>

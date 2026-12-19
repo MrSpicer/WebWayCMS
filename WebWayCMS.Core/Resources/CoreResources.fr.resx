@@ -45,6 +45,9 @@
   <data name="A simple page with configurable heading and content" xml:space="preserve">
     <value>Une page simple avec un titre et un contenu configurables</value>
   </data>
+  <data name="A tenant-wide item cannot be contained under a site item." xml:space="preserve">
+    <value>Un élément partagé par le locataire ne peut pas être contenu sous un élément de site.</value>
+  </data>
   <data name="A widget cannot be moved into itself." xml:space="preserve">
     <value>Un widget ne peut pas être déplacé dans lui-même.</value>
   </data>
@@ -1106,5 +1109,14 @@
   </data>
   <data name="{0}: the selected item belongs to another site." xml:space="preserve">
     <value>{0} : l’élément sélectionné appartient à un autre site.</value>
+  </data>
+  <data name="A tenant name is required." xml:space="preserve">
+    <value>Un nom de locataire est requis.</value>
+  </data>
+  <data name="Tenant not found." xml:space="preserve">
+    <value>Locataire introuvable.</value>
+  </data>
+  <data name="The default tenant cannot be disabled." xml:space="preserve">
+    <value>Le locataire par défaut ne peut pas être désactivé.</value>
   </data>
 </root>

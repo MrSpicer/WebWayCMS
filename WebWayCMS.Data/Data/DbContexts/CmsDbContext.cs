@@ -62,6 +62,13 @@ public class CmsDbContext : DbContext, IDataProtectionKeyContext, IExtensibleDbC
     }
 
     /// <summary>
+    /// The site a new node belongs to for <paramref name="scope"/>: null for a tenant-scoped type, else
+    /// <see cref="SiteIdForNewRow(Guid?)"/>.
+    /// </summary>
+    public Guid? SiteIdForNewRow(Guid? preferred, Services.ContentTypes.ContentTypeScope scope)
+        => scope == Services.ContentTypes.ContentTypeScope.Tenant ? null : SiteIdForNewRow(preferred);
+
+    /// <summary>
     /// True while a database transaction is open on this context. Published-mode reads skip the content
     /// read cache then: they may see the transaction's uncommitted writes (which a rollback would leave
     /// cached) and must see them (a cached pre-transaction value would hide them from the writer).

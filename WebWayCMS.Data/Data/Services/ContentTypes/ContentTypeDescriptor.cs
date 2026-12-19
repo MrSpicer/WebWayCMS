@@ -15,7 +15,8 @@ public sealed record ContentTypeDescriptor
     /// <summary>The length of <see cref="ContentNode.ContentTypeKey"/>.</summary>
     public const int MaxKeyLength = 64;
 
-    public ContentTypeDescriptor(string key, Type clrType, string? displayName = null, string? pluralDisplayName = null)
+    public ContentTypeDescriptor(string key, Type clrType, string? displayName = null, string? pluralDisplayName = null,
+        ContentTypeScope scope = ContentTypeScope.Site)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentNullException.ThrowIfNull(clrType);
@@ -28,6 +29,7 @@ public sealed record ContentTypeDescriptor
         ClrType = clrType;
         DisplayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName;
         PluralDisplayName = string.IsNullOrWhiteSpace(pluralDisplayName) ? null : pluralDisplayName;
+        Scope = scope;
     }
 
     public string Key { get; }
@@ -39,6 +41,9 @@ public sealed record ContentTypeDescriptor
 
     /// <summary>The plural name a new registration starts with, when the code gives one.</summary>
     public string? PluralDisplayName { get; }
+
+    /// <summary>Whether its nodes belong to one site or to the whole tenant.</summary>
+    public ContentTypeScope Scope { get; }
 
     /// <summary>
     /// A name from the CLR type when nothing better is known: the type name without a "DTO" suffix, split into

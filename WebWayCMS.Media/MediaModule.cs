@@ -32,7 +32,7 @@ public sealed class MediaModule : IWebWayCmsModule
         cms.AddApplicationAssembly(typeof(MediaModule).Assembly);
         cms.AddMappingProfile(new ImageMappingProfile());
         cms.AddMigrationsContext<MediaMigrationsDbContext>(MediaMigrationsDbContext.HistoryTable);
-        cms.AddContentType<ImageDTO>("images", "Image", "Images");
+        cms.AddContentType<ImageDTO>("images", "Image", "Images", WebWayCMS.Data.Services.ContentTypes.ContentTypeScope.Tenant);
         services.AddContentWriteHandler<ImageModel>();
         services.AddScoped<IImageReader, ImageReader>();
 

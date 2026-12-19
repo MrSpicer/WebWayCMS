@@ -7,7 +7,7 @@ using WebWayCMS.Data.Services.Variants;
 namespace WebWayCMS.Data.Services.Scheduling;
 
 /// <summary>The EF <see cref="IContentScheduleStore"/> (portable LINQ; reads are site-filtered like every other).</summary>
-public sealed class ContentScheduleStore : IContentScheduleStore
+public sealed class ContentScheduleStore : IContentScheduleStore, ITenantScheduleStore
 {
     private readonly CmsDbContext _context;
 
@@ -19,11 +19,18 @@ public sealed class ContentScheduleStore : IContentScheduleStore
     private IQueryable<ContentVersion> Versions => _context.Set<ContentVersion>().AsNoTracking();
 
     public async Task<IReadOnlyList<ScheduledAction>> FindDueAsync(DateTime nowUtc, int take, CancellationToken ct = default)
+        => await FindDueAsync(Versions, nowUtc, take, ct);
+
+    public async Task<IReadOnlyList<ScheduledAction>> FindDueTenantAsync(DateTime nowUtc, int take, CancellationToken ct = default)
+        => await FindDueAsync(Versions.IgnoreQueryFilters([Data.DbContexts.CmsQueryFilters.Site]).Where(v => v.Node.SiteId == null), nowUtc, take, ct);
+
+    private static async Task<IReadOnlyList<ScheduledAction>> FindDueAsync(
+        IQueryable<ContentVersion> versions, DateTime nowUtc, int take, CancellationToken ct)
     {
         if (take <= 0)
             return [];
 
-        var ends = await Versions.DueEnds(nowUtc)
+        var ends = await versions.DueEnds(nowUtc)
             .OrderBy(v => v.PublishEndUtc)
             .Take(take)
             .Select(v => new ScheduledAction(ScheduledActionKind.Unpublish, v.NodeId, v.Node.ContentTypeKey, v.Id, v.PublishEndUtc!.Value, v.Culture, v.Segment))
@@ -31,7 +38,7 @@ public sealed class ContentScheduleStore : IContentScheduleStore
         if (ends.Count >= take)
             return ends;
 
-        var starts = await Versions.DueStarts(nowUtc)
+        var starts = await versions.DueStarts(nowUtc)
             .OrderBy(v => v.PublishStartUtc)
             .Take(take - ends.Count)
             .Select(v => new ScheduledAction(ScheduledActionKind.Publish, v.NodeId, v.Node.ContentTypeKey, v.Id, v.PublishStartUtc!.Value, v.Culture, v.Segment))

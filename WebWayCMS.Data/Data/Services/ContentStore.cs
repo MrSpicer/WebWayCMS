@@ -22,6 +22,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
 {
     public const string StaleVersionMessage = "This item was changed by someone else since you opened it.";
     public const string AlreadyExistsMessage = "An item with this id already exists.";
+    public const string TenantContainmentMessage = "A tenant-wide item cannot be contained under a site item.";
     internal const string NotFoundMessage = "Content item not found.";
 
     /// <summary>The change note of a variant's first version when no ambient note names the change.</summary>
@@ -43,6 +44,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private readonly InvariantFieldMap _invariants;
     private readonly ContentStoreHooks _hooks;
     private readonly IContentTypeRegistry? _contentTypes;
+    private readonly ContentTypeScope _contentTypeScope;
 
     /// <param name="visibility">
     /// The request's shared containment filter; when omitted the store uses its own (same rule, its own memo).
@@ -71,7 +73,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         IContentLifecycle? lifecycle = null,
         InvariantFieldMap? invariants = null,
         ContentStoreHooks? hooks = null,
-        IContentTypeRegistry? contentTypes = null)
+        IContentTypeRegistry? contentTypes = null,
+        ContentTypeScope scope = ContentTypeScope.Site)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _readContext = readContext ?? throw new ArgumentNullException(nameof(readContext));
@@ -86,6 +89,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         _invariants = invariants ?? InvariantFieldMap.Empty;
         _hooks = hooks ?? ContentStoreHooks.None;
         _contentTypes = contentTypes;
+        _contentTypeScope = scope;
 
         _set = _context.Set<T>();
         _versions = _context.Set<ContentVersion>();
@@ -1123,11 +1127,12 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private async Task<ContentWriteResult> CreateDraftAsync(T entity, CancellationToken ct, Guid? nodeId = null)
     {
         var now = DateTime.UtcNow;
+        var siteId = _context.SiteIdForNewRow(entity.Version.Node?.SiteId, _contentTypeScope);
         var node = new ContentNode
         {
             Id = nodeId ?? Guid.NewGuid(),
             ContentTypeKey = _contentTypeKey,
-            SiteId = _context.SiteIdForNewRow(entity.Version.Node?.SiteId),
+            SiteId = siteId,
             IsHidden = entity.Version.Node?.IsHidden ?? false,
             IsArchived = entity.Version.Node?.IsArchived ?? false,
             IsDeleted = entity.Version.Node?.IsDeleted ?? false,
@@ -1136,6 +1141,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         };
 
         var version = BuildVersion(entity.Version, [], node.Id, 0, ContentVersionState.Draft, isCurrentDraft: true, now, defaultNote: "Created", Variant);
+        if (await ValidateContainmentAsync(version, siteId, ct) is { } containmentError)
+            return new ContentWriteResult(false, containmentError);
         version.Node = node;
 
         entity.Version = version;
@@ -1189,6 +1196,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         var newVersion = BuildVersion(entity.Version, currentDraft.Version.Relations, nodeId, number,
             ContentVersionState.Draft, isCurrentDraft: true, now,
             defaultNote: startsVariant ? VariantCreatedNote : "Edited", Variant);
+        if (await ValidateContainmentAsync(newVersion, currentDraft.Version.Node.SiteId, ct) is { } containmentError)
+            return (new ContentWriteResult(false, containmentError), false);
 
         // A caller may hand back an instance the context already tracks (identity resolution can even
         // make it the same instance as currentDraft). It is re-keyed as a new row, so it must be
@@ -1248,6 +1257,28 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         }
 
         return (new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId), startsVariant);
+    }
+
+    /// <summary>
+    /// Refuses a containment from a tenant-scoped source (null site) to a site-owned target. A site item may link
+    /// to a tenant item, but a tenant item belongs to every site and cannot sit under one site's parent.
+    /// </summary>
+    private async Task<string?> ValidateContainmentAsync(ContentVersion version, Guid? sourceSite, CancellationToken ct)
+    {
+        if (sourceSite != null || !_context.SiteFilterEnabled)
+            return null;
+
+        var targets = version.Relations
+            .Where(r => r.Kind == RelationKind.Containment)
+            .Select(r => r.TargetNodeId)
+            .Distinct()
+            .ToList();
+        if (targets.Count == 0)
+            return null;
+
+        var underSite = await _nodes.IgnoreQueryFilters([CmsQueryFilters.Site]).AsNoTracking()
+            .AnyAsync(n => targets.Contains(n.Id) && n.SiteId != null, ct);
+        return underSite ? TenantContainmentMessage : null;
     }
 
     /// <summary>

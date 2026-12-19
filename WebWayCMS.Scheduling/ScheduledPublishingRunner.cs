@@ -46,7 +46,7 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
     public async Task<int> RunOnceAsync(CancellationToken ct = default)
     {
         if (_sites == null)
-            return await RunSiteAsync(ct);
+            return await RunPassAsync(tenantOnly: false, ct);
 
         var succeeded = 0;
         var failures = new List<Exception>();
@@ -55,7 +55,19 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
             using var site = new SiteScope().Use(siteId);
             try
             {
-                succeeded += await RunSiteAsync(ct);
+                succeeded += await RunPassAsync(tenantOnly: false, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                failures.Add(ex);
+            }
+        }
+
+        using (new SiteScope().UseNoSite())
+        {
+            try
+            {
+                succeeded += await RunPassAsync(tenantOnly: true, ct);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -68,14 +80,17 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
             : throw new AggregateException("Scheduled publishing failed for a site.", failures);
     }
 
-    /// <summary>Runs what is due in the current site.</summary>
-    private async Task<int> RunSiteAsync(CancellationToken ct)
+    /// <summary>Runs what is due in the current site, or (tenant-only) for tenant-scoped content in the current tenant.</summary>
+    private async Task<int> RunPassAsync(bool tenantOnly, CancellationToken ct)
     {
         IReadOnlyList<ScheduledAction> due;
         using (var scope = _scopes.CreateScope())
         {
-            due = await scope.ServiceProvider.GetRequiredService<IContentScheduleStore>()
-                .FindDueAsync(DateTime.UtcNow, BatchSize + _failing.Count, ct);
+            var store = scope.ServiceProvider.GetRequiredService<IContentScheduleStore>();
+            var take = BatchSize + _failing.Count;
+            due = tenantOnly
+                ? store is ITenantScheduleStore tenantStore ? await tenantStore.FindDueTenantAsync(DateTime.UtcNow, take, ct) : []
+                : await store.FindDueAsync(DateTime.UtcNow, take, ct);
         }
 
         var succeeded = 0;

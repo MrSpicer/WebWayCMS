@@ -15,10 +15,10 @@ public record ContentNode
     public string ContentTypeKey { get; set; } = string.Empty;
 
     /// <summary>
-    /// The <see cref="SiteDTO"/> the node belongs to. Set once, when the node is created (the current site); a save
-    /// never changes it.
+    /// The <see cref="SiteDTO"/> the node belongs to, or null for a tenant-scoped content type (visible from every
+    /// site of the tenant). Set once, when the node is created; a save never changes it.
     /// </summary>
-    public Guid SiteId { get; set; }
+    public Guid? SiteId { get; set; }
 
     public DateTime CreatedUtc { get; set; }
 

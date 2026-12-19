@@ -246,7 +246,7 @@ public sealed class ContentRelations : IContentRelations
         var current = _context.CurrentSiteId;
         return await _context.Set<ContentNode>()
             .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
-            .AnyAsync(n => nodeIds.Contains(n.Id) && n.SiteId != current && !n.IsDeleted, ct);
+            .AnyAsync(n => nodeIds.Contains(n.Id) && n.SiteId != null && n.SiteId != current && !n.IsDeleted, ct);
     }
 
     /// <summary>Every variant's current draft and published version of a node that is not deleted.</summary>

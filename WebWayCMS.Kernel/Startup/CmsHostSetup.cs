@@ -63,6 +63,7 @@ internal static class CmsHostSetup
         {
             app.ApplyCmsPendingMigrations(throwOnError);
             app.EnsureSites(throwOnError);
+            app.RepairTenantScopedContent(throwOnError);
             app.RunBootSteps(CmsBootPosition.BeforeRegistrations, throwOnError);
             app.EnsureContentTypeRegistrationsSeeded(throwOnError);
             app.EnsureWidgetRegistrationsSeeded(throwOnError);

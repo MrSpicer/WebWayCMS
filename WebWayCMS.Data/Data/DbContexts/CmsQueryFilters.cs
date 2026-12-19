@@ -33,19 +33,22 @@ public static class CmsQueryFilters
         var enabled = Expression.Property(ctx, nameof(CmsDbContext.SiteFilterEnabled));
         var current = Expression.Property(ctx, nameof(CmsDbContext.CurrentSiteId));
 
-        LambdaExpression Filter(Type entityType, Func<Expression, Expression> siteIdOf)
+        LambdaExpression Filter(Type entityType, Func<Expression, Expression> siteIdOf, bool tenantWide)
         {
             var e = Expression.Parameter(entityType, "e");
             var siteId = Expression.Convert(siteIdOf(e), typeof(Guid?));
-            return Expression.Lambda(Expression.OrElse(Expression.Not(enabled), Expression.Equal(siteId, current)), e);
+            var matches = Expression.Equal(siteId, current);
+            if (tenantWide)
+                matches = Expression.OrElse(matches, Expression.Equal(siteId, Expression.Constant(null, typeof(Guid?))));
+            return Expression.Lambda(Expression.OrElse(Expression.Not(enabled), matches), e);
         }
 
         static Expression NodeSite(Expression node) => Expression.Property(node, nameof(ContentNode.SiteId));
         static Expression VersionSite(Expression version) => NodeSite(Expression.Property(version, nameof(ContentVersion.Node)));
 
-        modelBuilder.Entity<ContentNode>().HasQueryFilter(Site, Filter(typeof(ContentNode), NodeSite));
-        modelBuilder.Entity<ContentVersion>().HasQueryFilter(Site, Filter(typeof(ContentVersion), VersionSite));
-        modelBuilder.Entity<CMSRouteDTO>().HasQueryFilter(Site, Filter(typeof(CMSRouteDTO), e => Expression.Property(e, nameof(CMSRouteDTO.SiteId))));
+        modelBuilder.Entity<ContentNode>().HasQueryFilter(Site, Filter(typeof(ContentNode), NodeSite, tenantWide: true));
+        modelBuilder.Entity<ContentVersion>().HasQueryFilter(Site, Filter(typeof(ContentVersion), VersionSite, tenantWide: true));
+        modelBuilder.Entity<CMSRouteDTO>().HasQueryFilter(Site, Filter(typeof(CMSRouteDTO), e => Expression.Property(e, nameof(CMSRouteDTO.SiteId)), tenantWide: false));
 
         // A filter goes on a hierarchy's root only.
         var versioned = modelBuilder.Model.GetEntityTypes()
@@ -54,7 +57,7 @@ public static class CmsQueryFilters
         foreach (var entityType in versioned)
         {
             modelBuilder.Entity(entityType.ClrType).HasQueryFilter(Site, Filter(entityType.ClrType,
-                e => VersionSite(Expression.Property(e, nameof(IVersionedContent.Version)))));
+                e => VersionSite(Expression.Property(e, nameof(IVersionedContent.Version))), tenantWide: true));
         }
     }
 }

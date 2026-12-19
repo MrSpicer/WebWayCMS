@@ -22,7 +22,8 @@ internal static class TestStore
         InvariantFieldMap? invariants = null,
         IContentReadContext? readContext = null,
         ContentStoreHooks? hooks = null,
-        IContentTypeRegistry? contentTypes = null) where T : class, IVersionedContent
+        IContentTypeRegistry? contentTypes = null,
+        ContentTypeScope scope = ContentTypeScope.Site) where T : class, IVersionedContent
         => new(
             ctx,
             readContext ?? new TestReadContext(mode),
@@ -35,5 +36,6 @@ internal static class TestStore
             lifecycle: lifecycle,
             invariants: invariants,
             hooks: hooks,
-            contentTypes: contentTypes);
+            contentTypes: contentTypes,
+            scope: scope);
 }

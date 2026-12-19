@@ -144,10 +144,10 @@ internal static class CmsRenderingRegistration
         AddContentStore<PageLayoutDTO>(services, "pagelayouts", "Page Layout", "Page Layouts");
         AddContentStore<ContentZoneDTO>(services, "contentzones", "Content Zone", "Content Zones");
         AddContentStore<ContentZoneItemDTO>(services, "contentzoneitems", "Content Zone Item", "Content Zone Items");
-        AddContentStore<WidgetRegistrationDTO>(services, "widgets", "Widget", "Widgets");
-        AddContentStore<PageControllerRegistrationDTO>(services, "pagetypes", "Page Type", "Page Types");
+        AddContentStore<WidgetRegistrationDTO>(services, "widgets", "Widget", "Widgets", ContentTypeScope.Tenant);
+        AddContentStore<PageControllerRegistrationDTO>(services, "pagetypes", "Page Type", "Page Types", ContentTypeScope.Tenant);
         AddContentStore<RouteDTO>(services, "routes", "Route", "Routes");
-        AddContentStore<ContentTypeRegistrationDTO>(services, ContentTypeRegistrationModel.ContentTypeKey, "Content Type", "Content Types");
+        AddContentStore<ContentTypeRegistrationDTO>(services, ContentTypeRegistrationModel.ContentTypeKey, "Content Type", "Content Types", ContentTypeScope.Tenant);
 
         // JSON content seeding writes through the write handlers. Every host runs it, so a standalone kernel host has a
         // Home page; hosts that share a database take turns.
@@ -167,10 +167,11 @@ internal static class CmsRenderingRegistration
     }
 
     internal static void AddContentStore<T>(
-        IServiceCollection services, string contentTypeKey, string? displayName = null, string? pluralDisplayName = null)
+        IServiceCollection services, string contentTypeKey, string? displayName = null, string? pluralDisplayName = null,
+        ContentTypeScope scope = ContentTypeScope.Site)
         where T : class, IVersionedContent
     {
-        services.AddSingleton(new ContentTypeDescriptor(contentTypeKey, typeof(T), displayName, pluralDisplayName));
+        services.AddSingleton(new ContentTypeDescriptor(contentTypeKey, typeof(T), displayName, pluralDisplayName, scope));
         services.AddScoped<IContentStore<T>>(sp => new ContentStore<T>(
             sp.GetRequiredService<CmsDbContext>(),
             sp.GetRequiredService<IContentReadContext>(),
@@ -184,7 +185,8 @@ internal static class CmsRenderingRegistration
             sp.GetRequiredService<IContentLifecycle>(),
             sp.GetRequiredService<InvariantFieldMap>(),
             sp.GetRequiredService<ContentStoreHooks>(),
-            sp.GetRequiredService<IContentTypeRegistry>()));
+            sp.GetRequiredService<IContentTypeRegistry>(),
+            scope));
     }
 
     private static void AddRoutingServices(IServiceCollection services)

@@ -51,7 +51,8 @@ public interface IWebWayCmsBuilder
     /// <paramref name="displayName"/> / <paramref name="pluralDisplayName"/> are the registration's starting
     /// names; when omitted they come from the type's admin handler, else from <typeparamref name="T"/>'s name.
     /// </summary>
-    IWebWayCmsBuilder AddContentType<T>(string contentTypeKey, string? displayName = null, string? pluralDisplayName = null)
+    IWebWayCmsBuilder AddContentType<T>(string contentTypeKey, string? displayName = null, string? pluralDisplayName = null,
+        Data.Services.ContentTypes.ContentTypeScope scope = Data.Services.ContentTypes.ContentTypeScope.Site)
         where T : class, IVersionedContent;
 
     /// <summary>Contributes a mapping profile to the shared <see cref="IMapper"/> singleton.</summary>
