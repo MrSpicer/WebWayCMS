@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Tears down the Integration-Host docker compose stack started by
-# scripts/StartIntegrationHost.sh (stops and removes the web + rendering + postgres
+# scripts/StartIntegrationHost.sh (stops and removes the app, postgres and smtp4dev
 # containers, the compose network and, by default, the postgres data volume).
 #
 # Usage:

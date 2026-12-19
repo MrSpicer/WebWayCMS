@@ -206,4 +206,4 @@ app.UseWebWayCmsRendering();
 *See also:* [07-cms-bootstrap](07-cms-bootstrap.md) for the full registration catalog and pipeline
 order, [06-admin-crud-framework](06-admin-crud-framework.md) for what the admin surface does,
 [12-mcp-server](12-mcp-server.md) for the MCP endpoint that only admin mode maps, and the TestHost repo's `KernelHost/` for a
-host on the kernel alone.
+host on the kernel alone and `MinimalHost/` for a public site on the kernel and only the modules its pages use.

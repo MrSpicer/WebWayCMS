@@ -2,16 +2,18 @@
 
 # Runs the Integration-Host example end-to-end as a scriptable smoke test:
 #   1. builds and starts the self-contained docker compose stack (web + rendering +
-#      kernel + postgres). All config is hardcoded (see docker-compose.yml); the only value
+#      minimal + kernel + postgres). All config is hardcoded (see docker-compose.yml); the only value
 #      taken from the environment is the optional CKEDITOR_LICENSE_KEY, which falls
 #      back to the TestHost's dotnet user-secret CKEditor:LicenseKey. The image
 #      builds the WebWayCMS libraries from source (project references) — no packing
 #      step is required. The rendering service is a rendering-only host on
 #      http://localhost:45854 sharing the same database (WEBWAYCMS_DEPLOYMENT_MODE=
 #      rendering, see WebWayCMS.TestHost/Program.cs); it starts after the admin host
-#      is healthy, so the two never run migrations concurrently. The kernel service is a
+#      is healthy, so the two never run migrations concurrently. The minimal service
+#      renders the same site from the same database on http://localhost:45856, built on only
+#      the packages its pages need (WebWayCMS.TestHost/MinimalHost). The kernel service is a
 #      host on WebWayCMS.Kernel alone, with its own database, on http://localhost:45855.
-#   2. polls http://localhost:45847, :45854 and :45855 until all three answer 200,
+#   2. polls http://localhost:45847, :45854, :45856 and :45855 until all four answer 200,
 #      then exits 0
 #
 # By default every run starts from a clean database: any existing stack is torn down
@@ -20,8 +22,8 @@
 #
 # Pass -u/--update for a faster restart of an already running stack: it keeps the
 # database (implies -p), leaves postgres and smtp4dev untouched, rebuilds the image and
-# redeploys only the web (admin) and rendering containers, in that order (the rendering
-# host is recreated after the admin host is healthy, so migrations still never run
+# redeploys only the web (admin), rendering and minimal containers, in that order (the
+# last two are recreated after the admin host is healthy, so migrations still never run
 # concurrently). It fails if postgres is not running; start the stack normally first.
 #
 # On failure (startup error or timeout) the script dumps the compose logs, tears
@@ -32,14 +34,14 @@
 # Usage:
 #   ./scripts/StartIntegrationHost.sh        # tear down any existing stack + DB volume, start fresh
 #   ./scripts/StartIntegrationHost.sh -p     # (--persist) keep the existing DB volume
-#   ./scripts/StartIntegrationHost.sh -u     # (--update) rebuild + redeploy only web/rendering
+#   ./scripts/StartIntegrationHost.sh -u     # (--update) rebuild + redeploy only web/rendering/minimal
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 usage() {
     echo "Usage: $0 [-p|--persist] [-u|--update]"
     echo "  -p, --persist   keep the existing postgres data volume (default: start from a clean database)"
-    echo "  -u, --update    rebuild and redeploy only the web + rendering containers of a running stack"
+    echo "  -u, --update    rebuild and redeploy only the web, rendering + minimal containers of a running stack"
     echo "                  (keeps the database, postgres and smtp4dev; implies --persist)"
 }
 
@@ -58,6 +60,7 @@ REPO_ROOT="$(pwd)"
 HOST_DIR="$REPO_ROOT/WebWayCMS.TestHost"
 TEST_URL="http://localhost:45847"
 RENDERING_URL="http://localhost:45854"
+MINIMAL_URL="http://localhost:45856"
 KERNEL_URL="http://localhost:45855"
 TIMEOUT_SECONDS=300
 POLL_INTERVAL=5
@@ -111,8 +114,8 @@ if [[ "$UPDATE" == true ]]; then
         echo "       Start it with ./scripts/StartIntegrationHost.sh (add -p to keep the existing DB volume)." >&2
         exit 1
     fi
-    echo "==> Rebuilding the web + rendering images ..."
-    if ! docker compose build web rendering; then
+    echo "==> Rebuilding the web, rendering + minimal images ..."
+    if ! docker compose build web rendering minimal; then
         # Nothing was redeployed yet: the running stack is untouched.
         echo "ERROR: image build failed; the running stack was left as it was." >&2
         exit 1
@@ -121,7 +124,7 @@ fi
 
 # --- Step 2: poll the test URLs -----------------------------------------------
 # Wait for a URL to answer 200. An error status is a startup failure; no response means
-# the host is not up yet (or, for the rendering host, not started - it waits for the
+# the host is not up yet (or, for the rendering and minimal hosts, not started - it waits for the
 # admin host's healthcheck).
 wait_for() {
     local url="$1"
@@ -152,7 +155,7 @@ wait_for() {
 
 if [[ "$UPDATE" == true ]]; then
     # Admin host first (it runs migrations + seeding); --no-deps leaves db/smtp4dev alone and
-    # keeps compose from touching the rendering container yet.
+    # keeps compose from touching the other containers yet.
     echo "==> Redeploying the web (admin) container ..."
     if ! docker compose up -d --no-deps web; then
         teardown_on_failure
@@ -165,6 +168,12 @@ if [[ "$UPDATE" == true ]]; then
         exit 1
     fi
     wait_for "$RENDERING_URL"
+    echo "==> Redeploying the minimal container ..."
+    if ! docker compose up -d --no-deps minimal; then
+        teardown_on_failure
+        exit 1
+    fi
+    wait_for "$MINIMAL_URL"
 else
     echo "==> Building and starting the compose stack ..."
     if ! docker compose up --build -d; then
@@ -173,11 +182,12 @@ else
     fi
     wait_for "$TEST_URL"
     wait_for "$RENDERING_URL"
+    wait_for "$MINIMAL_URL"
     wait_for "$KERNEL_URL"
 fi
 
 echo ""
-echo "Integration host is up at $TEST_URL (admin), $RENDERING_URL (rendering-only) and $KERNEL_URL (kernel only)"
+echo "Integration host is up at $TEST_URL (admin), $RENDERING_URL (rendering-only), $MINIMAL_URL (minimal packages) and $KERNEL_URL (kernel only)"
 echo ""
 echo "Stack left running. Stop it with:"
 echo "  ./scripts/TearDownIntegrationhost.sh      (add -p to keep the DB volume)"
