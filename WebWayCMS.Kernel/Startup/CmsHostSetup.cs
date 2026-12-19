@@ -1,3 +1,5 @@
+using System.Reflection;
+
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,12 +12,14 @@ namespace WebWayCMS.Startup;
 internal static class CmsHostSetup
 {
     /// <param name="withDatabase">False when the caller registers the database contexts itself.</param>
+    /// <param name="moduleAssemblies">Where to look for modules; null for everything the running app references.</param>
     internal static IServiceCollection AddCms(
         IServiceCollection services,
         IConfiguration configuration,
         Action<IWebWayCmsBuilder>? configure,
         CmsHostKinds hostKind,
-        bool withDatabase = true)
+        bool withDatabase = true,
+        IEnumerable<Assembly>? moduleAssemblies = null)
     {
         var builder = new WebWayCmsBuilder(services, configuration, hostKind, withDatabase);
 
@@ -23,7 +27,10 @@ internal static class CmsHostSetup
             CmsDatabaseRegistration.ConfigureDatabaseServices(services, configuration);
         // Referenced self-registering modules first, so the host's callback runs last and its registrations win; both
         // before the catalogs, which every seeder and MVC part list read, and before the kernel's TryAdd defaults.
-        CmsModuleDiscovery.Apply(builder);
+        if (moduleAssemblies == null)
+            CmsModuleDiscovery.Apply(builder);
+        else
+            CmsModuleDiscovery.Apply(builder, moduleAssemblies);
         configure?.Invoke(builder);
         builder.RegisterCatalogs();
 

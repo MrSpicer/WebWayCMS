@@ -1,10 +1,9 @@
 # Getting Started — Build a site on WebWayCMS
 
 WebWayCMS ships as a set of NuGet packages. A new site is a thin
-`Microsoft.NET.Sdk.Web` host that references the single **`WebWayCMS`** umbrella
-package (which transitively pulls `WebWayCMS.Core`, `.Data`, `.Identity`,
-`.Forms`, `.Routing`, `.ContentZones`, `.Presentation`, `.Admin`, and `.Mcp`)
-and supplies only its own branding.
+`Microsoft.NET.Sdk.Web` host that references the single **`WebWayCMS`** metapackage, which brings the kernel
+and every module, and supplies only its own branding. A host that wants less references the kernel and the
+modules it needs instead; see [Choose your packages](#choose-your-packages).
 
 The `MySite` host shown below is a minimal reference shape — copy it when
 standing up a new site. A working example lives in a separate repo at
@@ -52,16 +51,26 @@ For real distribution, point at GitHub Packages instead (requires a
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WebWayCMS" Version="0.0.4" />
-    <!-- Optional: the built-in content widgets (Content Block, Page Navigation, Image, Article)
-         and the Log Viewer with its /wadmin/logs page.
-         Self-registering: the reference is all it takes; leave it out to go without them. -->
-    <PackageReference Include="WebWayCMS.Widgets" Version="0.0.4" />
+    <PackageReference Include="WebWayCMS" Version="0.0.6" />
     <!-- Optional: pick up .cshtml branding edits without a rebuild in Development -->
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" Version="10.0.0" />
   </ItemGroup>
 </Project>
 ```
+
+### Choose your packages
+
+| You want | Reference | Call |
+|---|---|---|
+| Everything, with the admin | `WebWayCMS` | `AddWebWayCms` / `UseWebWayCms` |
+| A site that only renders | `WebWayCMS.Kernel` | `AddWebWayCmsRendering` / `UseWebWayCmsRendering` |
+| The same, with the content widgets | `WebWayCMS.Widgets` (it brings the kernel) | `AddWebWayCmsRendering` / `UseWebWayCmsRendering` |
+| An admin with fewer features | `WebWayCMS.Admin` and the modules you need, e.g. `WebWayCMS.Articles`, `WebWayCMS.Media` | `AddWebWayCms` / `UseWebWayCms` |
+
+Modules register themselves, so a reference is all a feature takes. The
+[library map](architecture/README.md#library-structure) lists them. A host on the kernel alone creates its tables in
+an empty database and serves the seeded Home page; it has no accounts and no admin, and content can't be edited through
+it (see [Deployment Modes](architecture/11-deployment-modes.md)).
 
 ## 4. Program.cs
 
@@ -115,8 +124,9 @@ app.UseWebWayCmsRendering();
 That skips the admin controllers, the admin handler registry, role/admin-user
 seeding, and the MCP endpoint. See
 [architecture/11-deployment-modes.md](architecture/11-deployment-modes.md) for
-exactly what each pair registers, and for the caveat that this is a DI boundary
-rather than an assembly boundary.
+exactly what each pair registers. The admin code is still in the output when the host
+references the `WebWayCMS` metapackage; to leave it out, see
+[Choose your packages](#choose-your-packages).
 
 ## 5. Configuration keys
 
@@ -168,16 +178,15 @@ branding at all. Because the host's own views are resolved **before** the
 packaged (compiled) library views, you override any CMS view by adding a file of
 the same name. To brand the public site, supply:
 
-- `Views/_ViewStart.cshtml` → `@{ Layout = "_Layout"; }`
+- `Views/_ViewStart.cshtml` — only to use another layout: the packaged one already names `_Layout`
 - `Views/Shared/_Layout.cshtml` — your public layout (overrides the fallback)
 - Public navigation/footer partials and any `ContentZone` placeholders
 - `wwwroot/` — your CSS/JS, fonts, `favicon`, etc.
 
 The admin UI (`/wadmin`), Identity pages, content-zone editors, and their CSS/JS
 come from the packages and need no host files (the Identity pages share the admin's
-look: their layout loads the admin stylesheet). Admin assets are served under
-`_content/WebWayCMS.Admin/...`; public assets under
-`_content/WebWayCMS.Presentation/...`.
+look: their layout loads the admin stylesheet). Each package serves its
+own assets under `_content/{package}/...`.
 
 ## 7. Optional startup toggles (environment variables)
 

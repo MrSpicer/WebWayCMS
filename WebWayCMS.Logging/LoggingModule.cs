@@ -3,6 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
+using Serilog.Core;
+
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Services.Logging;
 using WebWayCMS.Interfaces;
@@ -27,6 +29,8 @@ public sealed class LoggingModule : IWebWayCmsModule
         // TryAdd, so a host's own store wins.
         services.TryAddScoped<ILogEntryStore, EfLogEntryStore>();
         CmsLoggingRegistration.ConfigureDatabaseLogging(services, cms.Configuration);
+        // UseCmsSerilog (or a host's own ReadFrom.Services) writes to every registered sink.
+        services.AddSingleton<ILogEventSink>(SerilogLogEntrySink.FromServices);
         // The Log Viewer widget owns its entry/{logId:long} route.
         services.AddScoped<LogViewerViewComponent>();
         services.AddScoped<IRoutableViewComponent>(sp => sp.GetRequiredService<LogViewerViewComponent>());

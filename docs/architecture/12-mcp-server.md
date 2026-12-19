@@ -1,7 +1,9 @@
 # Area 12: MCP Server
 
 **Namespaces:**
-- `WebWayCMS.Mcp` — `McpOptions`/`McpSeedToken`, `McpServiceCollectionExtensions`, `McpApplicationBuilderExtensions`, `McpTokenAuthenticationHandler`, `McpAuthFailureThrottle`, `IMcpCaller`/`HttpMcpCaller`, `ContentToolset`, `VersionToolset`, `ChildContentToolset`, `PageHistoryToolset`, `MediaToolset`, `McpToolHelpers`
+- `WebWayCMS.Mcp` — `McpOptions`/`McpSeedToken`, `McpServiceCollectionExtensions`, `McpApplicationBuilderExtensions`, `McpTokenAuthenticationHandler`, `McpAuthFailureThrottle`, `HttpMcpCaller`, `ContentToolset`, `VersionToolset`, `ChildContentToolset`, `SiteToolset` (package `WebWayCMS.Mcp`)
+- `WebWayCMS.Mcp` — `AddMcpToolset<T>()`, `IMcpCaller`, `McpToolHelpers` (package `WebWayCMS.Mcp.Tools`, which a module references to offer tools without the server)
+- `WebWayCMS.Mcp` — `MediaToolset`, `PageHistoryToolset`, `LogToolset`, `UserToolset`, `EditingToolset`, each in its feature's package
 - `WebWayCMS.Data.Services` — `IApiTokenService`/`ApiTokenService` (the `ApiTokens` table)
 
 **Depends on:** Admin CRUD Framework (`IAdminHandlerRegistry`, `IAdminCrudHandler`), Form Generation Metadata, the official `ModelContextProtocol.AspNetCore` SDK
@@ -27,6 +29,9 @@ A `fields` key the type's upsert view model does not have (compared case-insensi
 refused before anything is saved: the tool fails with "Unknown field 'titel' (did you mean 'title'?)",
 so a misspelled field never reports success. Every key `get_content`/`get_child` returns is accepted
 back.
+
+Beyond content, each module adds its own toolset with `services.AddMcpToolset<T>()`; the server serves every registered one,
+so a tool exists only when its module is installed. A toolset is created per call with the services it needs.
 
 ---
 

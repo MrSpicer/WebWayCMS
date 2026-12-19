@@ -1,11 +1,14 @@
 # Area 7: CMS Bootstrap & Application Startup
 
 **Namespaces:**
-- `WebWayCMS` — `ServiceCollectionExtensions`, `WebWayCmsApplicationBuilderExtensions`, `CspOptions`, `CspPolicyBuilder`, `AuthRateLimiting`
-- `WebWayCMS.Startup` — `CmsMiddlewarePipeline`, `CmsMigrationRunner`, `CmsSiteSeeder`, `CmsIdentitySeeder`, `CmsRegistrationSync`, `CmsWidgetRegistrationSeeder`, `CmsPageControllerSeeder`, `CmsFormComponentSeeder`, `CmsContentTypeRegistrationSeeder`, `CmsRouteSeeder`, `CmsContentSeedRunner`, `McpTokenSeeder`, `CmsModuleDiscovery`, `CmsRelationValidator`, `CmsStartupHelpers`, and the DI registrations `CmsDatabaseRegistration`, `CmsRenderingRegistration`, `CmsAdminRegistration`, `CmsIdentityRegistration`, `CmsHttpInfrastructureRegistration`, `CmsCachingRegistration`, `CmsLoggingRegistration`, `CmsDataProtectionRegistration`, `CmsHealthCheckRegistration`, `CmsSiteRegistration`
+- `WebWayCMS` — `ServiceCollectionExtensions`, `WebWayCmsApplicationBuilderExtensions`, `IWebWayCmsBuilder`, `IWebWayCmsModule`, `CspOptions`, `CspPolicyBuilder`
+- `WebWayCMS.Startup` — `CmsHostSetup` (how every host is put together), `CmsModuleDiscovery`, `CmsModuleOrder`, `CmsMiddlewarePipeline`, `CmsMigrationRunner`, `CmsSiteSeeder`, `CmsRegistrationSync`, `CmsWidgetRegistrationSeeder`, `CmsPageControllerSeeder`, `CmsFormComponentSeeder`, `CmsContentTypeRegistrationSeeder`, `CmsRouteSeeder`, `CmsContentSeedRunner`, `CmsStartupHelpers`, and the DI registrations `CmsDatabaseRegistration`, `CmsRenderingRegistration`, `CmsHttpInfrastructureRegistration`, `CmsCachingRegistration`, `CmsDataProtectionRegistration`, `CmsHealthCheckRegistration`, `CmsLocalizationRegistration`, `CmsSiteRegistration`
 - `WebWayCMS.Logging` — `SerilogExtensions`
 
-**Depends on:** All 9 other CMS libraries (composition root)
+All of it is in `WebWayCMS.Kernel`, except the admin entry points (`WebWayCmsAdminExtensions`), which are in
+`WebWayCMS.Admin`: a host without that package can only be rendering-only. A module's own startup code is in the module (`AccountsModule`, `AdminModule`, …).
+
+**Depends on:** the other kernel libraries
 **Consumed by:** Web project `Program.cs` exclusively
 
 ---
@@ -18,17 +21,16 @@ The CMS exposes two bootstrap pairs plus a pair of aliases. A host calls one `Ad
 | DI method | Pipeline method | Mode |
 |---|---|---|
 | `AddWebWayCmsRendering(services, config)` | `UseWebWayCmsRendering(app)` | Render published content only |
-| `AddWebWayCmsAdmin(services, config)` | `UseWebWayCmsAdmin(app)` | Full stack: rendering + admin UI + MCP |
+| `AddWebWayCmsAdmin(services, config)` | `UseWebWayCmsAdmin(app)` | Every installed module, the admin ones included |
 | `AddWebWayCms(services, config)` | `UseWebWayCms(app)` | Aliases that delegate to the admin pair |
 
 Each `Add*` also has a third overload taking `Action<IWebWayCmsBuilder>? configure`, which is the
-host-extensibility seam: the callback runs first and can contribute EF model extensions, host
+host-extensibility seam: the callback runs after the modules and can contribute EF model extensions, host
 assemblies, mapping profiles, content stores, and migrations-only contexts. See
 [14-host-extensibility](14-host-extensibility.md).
 
 There is also a parameterless `AddWebWayCms(services)` overload used by tests: it registers the core
-types, authorization, rate limiting, and the admin types, but **skips the database, `CspOptions`
-binding, and MCP** — it is not a host entry point.
+types and the modules, but **skips the database** — it is not a host entry point.
 
 See [11-deployment-modes](11-deployment-modes.md) for what the split does and does not buy you.
 
@@ -46,7 +48,7 @@ Runs in this order:
 - `AddDatabaseDeveloperPageExceptionFilter()` in `DEBUG` builds only
 
 **Modules, then the host's builder callback** (`CmsModuleDiscovery.Apply`, then `configure`): every referenced
-self-registering module (`[assembly: WebWayCmsModule]`, e.g. `WebWayCMS.Widgets`) is configured on the builder, then
+self-registering module (`[assembly: WebWayCmsModule]`, e.g. `WebWayCMS.Articles`) is configured on the builder, then
 the host's callback runs; `RegisterCatalogs()` follows, so both reach every seeder and the MVC part list. See
 [Host Extensibility → Modules](14-host-extensibility.md#modules).
 
@@ -63,7 +65,7 @@ the host's callback runs; `RegisterCatalogs()` follows, so both reach every seed
 | `IViewDiscoveryService` → `ViewDiscoveryService` | scoped |
 | `IWidgetRegistry` → `WidgetRegistry` | **singleton** |
 | `IPageControllerRegistry` → `PageControllerRegistry` | **singleton** |
-| `IContentStore<T>` for `PageDTO`, `ArticleDTO`, `ArticleListDTO`, `ContentBlockDTO`, `ContentZoneDTO`, `ContentZoneItemDTO`, `WidgetRegistrationDTO`, `PageControllerRegistrationDTO` | scoped |
+| `IContentStore<T>` for `PageDTO`, `PageLayoutDTO`, `ContentZoneDTO`, `ContentZoneItemDTO`, `RouteDTO`, `WidgetRegistrationDTO`, `PageControllerRegistrationDTO`, `ContentTypeRegistrationDTO` | scoped |
 | `IContentZoneService` → `ContentZoneService` | scoped |
 | `IWidgetRegistrationService` → `WidgetRegistrationService` | scoped |
 | `IPageControllerRegistrationService` → `PageControllerRegistrationService` | scoped |
@@ -71,26 +73,23 @@ the host's callback runs; `RegisterCatalogs()` follows, so both reach every seed
 | `ICMSRouteService` → `CMSRouteService` | scoped |
 | `IRouteRegistrationService` → `RouteRegistrationService` | scoped |
 | `CMSRouteTransformer` | scoped (it injects scoped services) |
-| One write handler per content type (`PageModel`, `ArticleModel`, …), as itself and as `IContentWriteHandler`; `IContentWriteHandlerRegistry`; `ContentWriteServices` | scoped |
-| `IPageReader`, `IArticleReader`, `IImageReader`, `IContentBlockReader`, `IContentZoneReader` | scoped (what rendering reads through) |
-| `ContentRelationRegistry`, `IJsonContentSeeder`, `IContentSeedRecordService`, `SeedMediaResolver` | scoped |
-| `UsersViewComponent` / `IRoutableViewComponent` | scoped (the `ArticleViewComponent` and `LogViewerViewComponent` ones come from the `WebWayCMS.Widgets` module) |
-| `ILogEntryStore` → `EfLogEntryStore` | scoped, `TryAdd` (a host's own store wins); read by the Log Viewer widget and MCP, written by database logging (§7) |
+| One write handler per content type (`PageModel`, `PageLayoutModel`, …), as itself and as `IContentWriteHandler`; `IContentWriteHandlerRegistry`; `ContentWriteServices` | scoped |
+| `IPageReader`, `IContentZoneReader` | scoped (what rendering reads through) |
+| `ContentRelationRegistry`, `IJsonContentSeeder`, `IContentSeedRecordService` | scoped |
 | `ICmsTransaction` → `CmsTransaction` | scoped (runs multi-store writes, e.g. an article list delete, in one transaction) |
 | `IMapper` from `new MapperConfiguration(cfg => cfg.AddProfile(new MappingProfile()))` | singleton |
 
-The write handlers are registered here, in both modes. Without the admin no authorization guard is registered, so
-only the system may write (see [Area 20](20-content-lifecycle.md#4-guards)). `MapAdminTypes` (§3) adds the admin
+A module registers the same kinds of services for what it brings: its stores, write handlers, readers and routable
+widgets. The write handlers are registered in both modes. Without the admin no authorization guard is registered, so
+only the system may write (see [Area 20](20-content-lifecycle.md#4-guards)). The Admin module (§3) adds the admin
 handlers over them.
 
 **MVC application parts** added by `AddRenderingCoreTypes`:
 - `AssemblyPart(WebWayCMS.Core)` — controllers and ViewComponents
 - `AssemblyPart(WebWayCMS.Forms)` — tag helpers (`FormFieldsTagHelper`)
 - `AssemblyPart(WebWayCMS.Presentation)` + `CompiledRazorAssemblyPart(WebWayCMS.Presentation)`
-- `AssemblyPart` + `CompiledRazorAssemblyPart` for each `AddApplicationAssembly` assembly (the host's, a module's
-  such as `WebWayCMS.Widgets`)
-
-**Identity** (`ConfigureAuthorization`) — see [Area 8](08-identity-auth.md) for the policy values.
+- `AssemblyPart` + `CompiledRazorAssemblyPart` for each `AddApplicationAssembly` assembly (the host's and every
+  module's)
 
 **Data Protection** (`CmsDataProtectionRegistration.ConfigureDataProtection`) — the key ring is persisted to the
 CMS database (`DataProtectionKeys`, `CmsDbContext : IDataProtectionKeyContext`) under one application name
@@ -112,28 +111,29 @@ cache. Migrations and seeding run before the host listens, so any answer also me
 container/orchestrator readiness probe at `ReadyPath` and a liveness probe at `LivePath` (a liveness probe on the
 database would restart every instance during a database outage).
 
-**Database logging** (`CmsLoggingRegistration.ConfigureDatabaseLogging`) — the `DatabaseLogging` options
-(`ValidateOnStart`) and, when `DatabaseLogging:Enabled`, the `LogEntryQueue` (`ILogEntryQueue`, singleton) and the
-`LogEntryFlushService` hosted service. See §7.
-
-**Rate limiting** (`ConfigureRateLimiting`):
-- `AddRateLimiter` with `RejectionStatusCode = 429` and a global partitioned limiter driven by
-  `AuthRateLimiting.GetPartition`
-
 **Options binding:**
 - `services.Configure<CspOptions>(configuration.GetSection("Csp"))`
+
+**What modules add in both modes:**
+- **Accounts:** Identity, its cookie, email and account pages (see [Area 8](08-identity-auth.md)), and the rate limiter on
+  the sign-in endpoints (`AuthRateLimiting.GetPartition`, 429). A kernel with no accounts has no authentication scheme.
+- **Logging:** the `DatabaseLogging` options (`ValidateOnStart`), `ILogEntryStore` → `EfLogEntryStore` (scoped, `TryAdd`, so
+  a host's own store wins) and, when `DatabaseLogging:Enabled`, the queue, the flush service and the Serilog sink. See §7.
+- **Media, Articles, ContentBlocks, PageNavigation, PageHistory:** their content types, widgets and services.
 
 ---
 
 ## 3. What `AddWebWayCmsAdmin` Adds
 
-It calls `AddWebWayCmsRendering` first, then:
+It puts the host together the same way; the modules that declare `CmsHostKinds.Admin` take part too, and the others add
+their admin screens.
 
-**`MapAdminTypes`:**
-- Route constraint `"notreserved"` → `NotReservedConstraint`
+**The Admin module:**
+- Route constraints `"notreserved"` → `NotReservedConstraint` and `"admincontenttype"` → `AdminContentTypeConstraint`
+- `PreviewAwareReadContext` as the read context (drafts for a signed-in editor's preview)
 - `IAdminHandlerRegistry` → `AdminHandlerRegistry` (scoped)
-- One `IAdminCrudHandler` per admin screen (`AddAdminCrudHandler<T>()`): a `…AdminHandler` over each content type's
-  write handler, plus `CMSRouteModel` and `FormComponentRegistrationModel`, which edit no content type
+- One `IAdminCrudHandler` per kernel admin screen (`AddAdminCrudHandler<T>()`): a `…AdminHandler` over each content type's
+  write handler (a content module registers its own), plus `CMSRouteModel` and `FormComponentRegistrationModel`, which edit no content type
 - `RoleLifecycleGuard` as the `IContentAuthorizationGuard`
 - `AssemblyPart(WebWayCMS.Admin)` + `CompiledRazorAssemblyPart(WebWayCMS.Admin)`
 
@@ -141,14 +141,16 @@ It calls `AddWebWayCmsRendering` first, then:
 > StringComparer.OrdinalIgnoreCase)`, so two handlers registering the same `ContentType` key throw at
 > first resolution. A host content type must pick a key that does not collide with the built-ins.
 
-**Scheduled publishing** (`CmsSchedulingRegistration.ConfigureScheduling`, section `"Scheduling"`):
+**The Scheduling module** (section `"Scheduling"`):
 - `ScheduledPublishingOptions` (`Enabled` true, `PollInterval` 1 min, 5 s – 1 h; `ValidateOnStart`)
 - `IContentScheduleStore` and `IContentScheduleLookup` (scoped), `IScheduledPublishingRunner` (singleton)
 - `ScheduledPublishingService` (hosted) when enabled. See [Area 22](22-scheduled-publishing.md).
 
-**MCP:**
-- `services.AddWebWayCmsMcp(configuration)` — binds `McpOptions` and registers the toolsets.
-  See [Area 12](12-mcp-server.md).
+**The Mcp module:**
+- `services.AddWebWayCmsMcp(configuration)` — binds `McpOptions` and registers the server and its content toolsets. Other
+  modules add theirs with `AddMcpToolset<T>()`. See [Area 12](12-mcp-server.md).
+
+**EditingAwareness, UserManagement and Dashboard** add their screens and widgets.
 
 ---
 
@@ -172,9 +174,9 @@ It calls `AddWebWayCmsRendering` first, then:
 `UseWebWayCms(app)` simply calls `UseWebWayCmsAdmin(app)`.
 
 **Boot steps** are what features and modules add to this sequence (`IWebWayCmsBuilder.AddBootStep(position, name, run)`,
-see [Area 14](14-host-extensibility.md#startup-and-pipeline-steps)). The CMS's own, all in admin mode and all at
-`BeforeRegistrations`: "Content type and relation checks" (`CmsRelationValidator`), "Roles and first admin"
-(`CmsIdentitySeeder`) and "MCP seed tokens" (`McpTokenSeeder`).
+see [Area 14](14-host-extensibility.md#startup-and-pipeline-steps)). The modules', all in admin mode and all at
+`BeforeRegistrations`: "Roles and first admin" (Accounts, `CmsIdentitySeeder`), "Content type and relation checks" (Admin,
+`CmsRelationValidator`) and "MCP seed tokens" (Mcp, `McpTokenSeeder`).
 
 Every step is idempotent — calling `UseWebWayCms*` on a fully-initialized database is safe and fast.
 
@@ -250,21 +252,21 @@ query. A failed migration stops the boot.
 All comparisons are case-insensitive. These variables are read at startup, not cached.
 
 A ninth variable applies to the EF design-time tooling rather than the running app:
-`WEBWAYCMS_DESIGNTIME_CONNECTION` overrides the connection string `CmsDbContextFactory` uses when
+`WEBWAYCMS_DESIGNTIME_CONNECTION` overrides the connection string the design-time context factories use when
 scaffolding migrations.
 
 ### Assemblies each seeder scans
 
 Each seeder scans its CMS core assemblies, then the host's entry assembly, then any assemblies
-registered via `cms.AddApplicationAssembly` (`CmsAssemblyCatalog`; by the host or a module, e.g. the
-`WebWayCMS.Widgets` built-in widgets), distinct and null-free:
+registered via `cms.AddApplicationAssembly` (`CmsAssemblyCatalog`; by the host and by every module), distinct and
+null-free:
 
 | Seeder | Assemblies |
 |---|---|
 | Content type registrations | none: `IContentTypeRegistry` (every `AddContentStore`/`AddContentType` call) |
 | Widget registrations | `WebWayCMS.Presentation`, entry assembly, `CmsAssemblyCatalog` |
-| Page-controller registrations | `WebWayCMS.Core`, `WebWayCMS.Admin`, entry assembly, `CmsAssemblyCatalog` |
-| Code-based routes | `WebWayCMS.Core`, `WebWayCMS.Admin`, `WebWayCMS.Presentation`, entry assembly, `CmsAssemblyCatalog` |
+| Page-controller registrations | `WebWayCMS.Core`, entry assembly, `CmsAssemblyCatalog` |
+| Code-based routes | `WebWayCMS.Core`, `WebWayCMS.Presentation`, entry assembly, `CmsAssemblyCatalog` |
 | Form component registrations | `WebWayCMS.Presentation`, `WebWayCMS.Core`, entry assembly, `CmsAssemblyCatalog` (skipped by `WEBWAYCMS_SKIP_DEFAULTFORMCOMPONENTS`) |
 | JSON content seeding | entry assembly + `CmsAssemblyCatalog` + `CmsContentSeedCatalog` (embedded `*.contentseed.json` resources), plus the configured disk directory and `AddContentSeedFile` paths (admin mode only; skipped by `WEBWAYCMS_SKIP_CONTENTSEED`) |
 
@@ -277,16 +279,13 @@ registered via `cms.AddApplicationAssembly` (`CmsAssemblyCatalog`; by the host o
 ```csharp
 loggerConfig
     .ReadFrom.Configuration(context.Configuration)  // Serilog overrides from appsettings.json
-    .ReadFrom.Services(services)                     // Enrichers from DI
+    .ReadFrom.Services(services)                     // Enrichers and sinks from DI (the Logging module's database sink)
     .Enrich.FromLogContext();
 
 // Defaults (overridable via config)
 loggerConfig.MinimumLevel.Override("Microsoft", LogEventLevel.Information);
 loggerConfig.MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning);
 loggerConfig.WriteTo.Console();
-
-// Database logging adapter (a no-op when the DatabaseLogging services are not registered)
-loggerConfig.WriteTo.Sink(SerilogLogEntrySink.FromServices(services));
 
 // File sink only outside containers
 if (!runningInContainer)
@@ -304,8 +303,9 @@ change the minimum level or add sinks.
 
 ### Database logging
 
-Log events are also written to the database (table `LogEntries`), in both deployment modes, so the admin host and
-rendering-only hosts log into one place (each row carries its `MachineName`). Nothing in the pipeline depends on
+With the `WebWayCMS.Logging` package, log events are also written to the database (table `LogEntries`), in both deployment
+modes, so the admin host and rendering-only hosts log into one place (each row carries its `MachineName`). Without it a
+host logs to the console and the file only. Nothing in the pipeline depends on
 Serilog or on the database provider:
 
 ```
@@ -314,10 +314,11 @@ Serilog ──► SerilogLogEntrySink ──► ILogEntryQueue ──► LogEntr
                                      bounded buffer)    FlushInterval)              portable EF)
 ```
 
-- **`CmsLogEntry`** (Data, `Services/Logging`) is the framework-neutral record: time, `LogLevel` (the
+- **`CmsLogEntry`** is the framework-neutral record: time, `LogLevel` (the
   `Microsoft.Extensions.Logging` scale), rendered message (strings unquoted, like the console's `{Message:lj}`),
   template, exception text, category, request path, trace id, machine name and the remaining properties as strings.
-- **`SerilogLogEntrySink`** is the only Serilog-aware piece. Replacing Serilog means writing another adapter that
+- **`SerilogLogEntrySink`** is the only Serilog-aware piece. The module registers it as an `ILogEventSink`, which
+  `UseCmsSerilog` picks up through `ReadFrom.Services`. Replacing Serilog means writing another adapter that
   feeds `ILogEntryQueue` (e.g. a `Microsoft.Extensions.Logging` `ILoggerProvider`).
 - **`LogEntryQueue`** applies `DatabaseLogging:MinimumLevel` and holds at most `QueueLimit` entries; more are dropped
   (never blocks the logging call). Entries logged before the host starts (startup, migrations) wait in it and are
@@ -330,8 +331,8 @@ Serilog ──► SerilogLogEntrySink ──► ILogEntryQueue ──► LogEntr
 - **`ILogEntryStore`** (`WriteAsync`, `ListAsync(LogEntryQuery)`, `GetAsync(id)`) is the storage seam;
   `EfLogEntryStore` uses only portable LINQ (no provider functions or column types). A host keeps logs elsewhere by
   registering its own `ILogEntryStore` (the default is `TryAdd`).
-- **Reading:** the MCP `list_logs` / `get_log` tools and, when the optional `WebWayCMS.Widgets` package is
-  referenced, its seeded `/wadmin/logs` page (Log Viewer widget, Admin only), both through `ILogEntryStore`.
+- **Reading:** the MCP `list_logs` / `get_log` tools and the seeded `/wadmin/logs` page (Log Viewer widget, Admin only),
+  both through `ILogEntryStore`.
 - **No pruning:** the CMS never deletes log rows; the table grows until someone deletes old rows.
 
 Config section `DatabaseLogging` (`DatabaseLoggingOptions`, `ValidateOnStart`):
@@ -372,10 +373,10 @@ UseSerilogRequestLogging()     — (conditional) one summary line per request, o
 UseStaticFiles()               — serve wwwroot and _content files by their plain names (the fallback for
                                  files not in the build-time manifest; fingerprinted URLs are not on disk
                                  and fall through to MapStaticAssets)
-pipeline steps: Authentication — UseAuthentication(), added by the accounts registration: populate HttpContext.User BEFORE UseRouting: the route transformer
+pipeline steps: Authentication — UseAuthentication(), added by Accounts: populate HttpContext.User BEFORE UseRouting: the route transformer
                                  resolves the draft-vs-published read context from the user's role
                                  + the /_preview draft-read mark during endpoint matching (inside UseRouting)
-pipeline steps: BeforeRouting  — AdminCultureMiddleware (admin mode only) reads the selected-culture cookie for
+pipeline steps: BeforeRouting  — AdminCultureMiddleware, added by Admin, reads the selected-culture cookie for
                                  /wadmin, /api and /Identity; validates it against the site's cultures and,
                                  on /wadmin and /api, sets CmsRequestCulture and the write variant before routing
 UseOutputCache()               — (conditional on Caching:Enabled) anonymous public output cache
@@ -384,8 +385,7 @@ UseRequestLocalization()       — after routing, so CmsRouteCultureProvider can
                                  transformer recorded (public views) or the admin selected culture (UI culture only,
                                  formatting invariant); it also registers those cultures with the framework's
                                  SupportedCultures/SupportedUICultures so the middleware applies them
-pipeline steps: AfterRouting   — none of the CMS's own
-UseRateLimiter()               — per-IP throttling on the Identity auth endpoints
+pipeline steps: AfterRouting   — UseRateLimiter(), added by Accounts: per-IP throttling on the Identity auth endpoints
 UseAuthorization()
 ```
 

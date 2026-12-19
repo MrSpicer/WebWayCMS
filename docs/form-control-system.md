@@ -74,8 +74,9 @@ gets a rendered form in the admin UI. This is the same mechanism behind content-
 
 ## How to Add a New Form Control
 
-All files can live in the **`WebWayCMS.Presentation`** ViewComponents/Views tree (for a control
-shipped with the CMS) or in the host project (for a site-specific control) — the seeder scans both.
+All files can live in the **`WebWayCMS.Admin`** ViewComponents/Views tree (for a control shipped with the CMS), in a
+module (as the image picker is in `WebWayCMS.Media`) or in the host project (for a site-specific control) — the seeder
+scans them all.
 `WebWayCMS.TestHost.ViewComponents.Forms.FormStarRating` / `FormIconPicker` are worked examples of the
 host-project case: `StarRating` is a model-bound multi-radio control, `IconPicker` is a single-`<select>`
 control safe on JSON-bound forms too — see the binding-mode note in Step 3.

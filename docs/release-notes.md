@@ -1,0 +1,136 @@
+# Release Notes
+
+## 0.0.6
+
+WebWayCMS is now a small kernel and a set of modules. A host on the `WebWayCMS` package keeps every feature it had; a host
+can now also reference `WebWayCMS.Kernel` and only the modules it uses. See
+[getting-started → Choose your packages](getting-started.md#choose-your-packages).
+
+### Before you upgrade
+
+- **Start with an empty database.** Each module has its own new baseline migration and history table
+  (`__EFMigrationsHistory_{Module}`). There is no upgrade from an earlier version: a database with the old
+  `__EFMigrationsHistory` stops the boot with a message and is not changed. Table and column names are the same.
+- **Writes need an authorization guard.** The kernel refuses every content write that is not the system's own unless a guard
+  allows it. The admin brings one. A host without the admin that lets users write content registers its own with
+  `AddAuthorizationGuard<T>()`.
+
+### Packages
+
+- **`WebWayCMS`** has no code of its own any more: it references the kernel and every module. `AddWebWayCms` /
+  `UseWebWayCms` work as before.
+- **`WebWayCMS.Widgets`** also has no code: it references `ContentBlocks`, `PageNavigation`, `Media`, `Articles` and
+  `Logging`. A host on `WebWayCMS` has those already and can drop the reference.
+- **`WebWayCMS.Identity`** is gone. Its types are in `Accounts`, the three sign-in packages and `Core`.
+- **New:** `WebWayCMS.Kernel`, `.Accounts`, `.Accounts.Google`, `.Accounts.Microsoft`, `.Accounts.GitHub`, `.Media`,
+  `.Articles`, `.ContentBlocks`, `.PageNavigation`, `.PageHistory`, `.Scheduling`, `.EditingAwareness`, `.UserManagement`,
+  `.Dashboard`, `.Logging`, `.Mcp.Tools`.
+- `AddWebWayCmsRendering` / `UseWebWayCmsRendering` are in `WebWayCMS.Kernel`; `AddWebWayCms[Admin]` / `UseWebWayCms[Admin]`
+  in `WebWayCMS.Admin`.
+
+### Changes in host code
+
+**No type that kept its name changed its namespace,** so no `using` changes for those. What a host has to change:
+
+| Before | Now |
+|---|---|
+| A content type's model derives from `AdminCrudModel<T>` and is registered as `IAdminCrudHandler` | Two classes: `ContentWriteHandler<T>` (load, save, delete), registered in both modes with `services.AddContentWriteHandler<T>()`, and `AdminCrudModel<T>` over it (lists, views, menus), registered with `services.AddAdminCrudHandler<T>()` on an admin host |
+| `AdminCrudServices` | `ContentWriteServices` (`WebWayCMS.Services.ContentWriting`) |
+| `IArticleModel`, `IArticleListModel`, `IImageModel`, `IContentBlockModel` in a widget or page | `IArticleReader`, `IImageReader`, `IContentBlockReader` (read only), and `IPageReader`, `IContentZoneReader` in the kernel |
+| `IAdminVariantAxis`, `AdminVariantAxisOption`, `AdminVariantAxes` | `IContentVariantAxis`, `ContentVariantAxisOption`, `ContentVariantAxes` |
+| `AddMediaStore<T>()` as a member of `IWebWayCmsBuilder` | The same call, as an extension method in `WebWayCMS.Media` |
+| `PresentationScriptTexts` | `AccountsScriptTexts`, and one `…ScriptTexts` per package with scripts |
+| `CmsDbContextFactory` | One design-time factory per migrations context |
+| `WidgetsModule`, `WidgetsResources` | One module and one resources class per package |
+
+A host's own migrations context (`CmsExtensionDbContext<TSelf>`) now includes only the entities of its own assembly.
+
+`IWebWayCmsModule` gained `HostKinds` and `DependsOn`, and the builder `AddBootStep`, `AddPipelineStep` and
+`AddAuthorizationGuard`; see [Host Extensibility](architecture/14-host-extensibility.md).
+
+### Static asset URLs
+
+A URL under `_content/` contains the package name. A host view or CSP rule that names one of these must be updated:
+
+| Asset | Was in | Now in |
+|---|---|---|
+| `css/admin.css`, `css/bulma.min.css`, `js/cms-text.js`, `js/passkeys.js`, `js/validation.js`, `lib/font-awesome/…` | `WebWayCMS.Presentation` | `WebWayCMS.Accounts` |
+| `css/content-zone-edit.css` | `WebWayCMS.Presentation` | `WebWayCMS.Admin` |
+| `js/api-tokens.js` | `WebWayCMS.Presentation` | `WebWayCMS.Mcp` |
+| `js/media-picker.js` | `WebWayCMS.Admin` | `WebWayCMS.Media` |
+| `js/editing-awareness.js` | `WebWayCMS.Admin` | `WebWayCMS.EditingAwareness` |
+
+### Behaviour
+
+- A rendering-only host seeds content from the modules it has, so it shows a Home page on an empty database. Hosts that start
+  together take turns. `WEBWAYCMS_SKIP_CONTENTSEED=true` turns it off.
+- Each module ships the pages it needs in its own seed file. Page ids are unchanged.
+- A module can be removed from a site that has its data. Its rows stay, public pages skip its widgets, the zone editor marks
+  them, and content can still be deleted.
+- A field that picks an item of a type that is not installed is hidden, and its stored value is kept.
+- A host without its own `_ViewStart` gets the `_Layout` layout.
+
+### Every moved namespace
+
+When only part of a namespace moved, its types are listed.
+
+| Now in | Was in | Namespaces |
+|---|---|---|
+| `WebWayCMS.Accounts` | `WebWayCMS` | `WebWayCMS`: `AuthCookieOptions`, `AuthRateLimitOptions`, `AuthRateLimiting` |
+| `WebWayCMS.Accounts` | `WebWayCMS.Core` | `WebWayCMS.Users`: `AcceptInvitationResult`, `AcceptInvitationService`, `CmsSignInManager`, `IAcceptInvitationService`, `IUserAccountEmails`, `IUserAccountLinks`, `InvitationPreview`, `InvitationTokenProvider`, `InvitationTokenProviderOptions`, `UserAccountEmails`, `UserAccountLinks`, `UserManagementOptions` |
+| `WebWayCMS.Accounts` | `WebWayCMS.Data` | `WebWayCMS.Data.EntityConfiguration`: `UserProfileDTOEntityConfiguration`; `WebWayCMS.Data.Models`: `UserProfileDTO`; `WebWayCMS.Data.Services.Users` |
+| `WebWayCMS.Accounts` | `WebWayCMS.Identity` | `WebWayCMS.Identity`: `EmailSenderExtensions`, `IdentityRegistrationOptions`, `SmtpEmailSender`, `SmtpOptions` |
+| `WebWayCMS.Accounts` | `WebWayCMS.Presentation` | `WebWayCMS.Presentation.Areas.Identity.Pages.Account` |
+| `WebWayCMS.Accounts.GitHub` | `WebWayCMS.Identity` | `WebWayCMS.Identity`: `GitHubAuthOptions` |
+| `WebWayCMS.Accounts.Google` | `WebWayCMS.Identity` | `WebWayCMS.Identity`: `GoogleAuthOptions` |
+| `WebWayCMS.Accounts.Microsoft` | `WebWayCMS.Identity` | `WebWayCMS.Identity`: `MicrosoftAuthOptions` |
+| `WebWayCMS.Admin` | `WebWayCMS` | `WebWayCMS`: `AdminCultureMiddleware` |
+| `WebWayCMS.Admin` | `WebWayCMS.Core` | `WebWayCMS.Controllers`: `PageLayoutPreviewController` |
+| `WebWayCMS.Admin` | `WebWayCMS.Presentation` | `WebWayCMS.Presentation.Localization`; `WebWayCMS.ViewComponents.Forms`: `DropdownViewModel`, `FormCheckbox`, `FormColor`, `FormDate`, `FormDateTime`, `FormDropdown`, `FormEmail`, `FormEntityPicker`, `FormGuid`, `FormHidden`, `FormLayoutPicker`, `FormNumber`, `FormPageControllerPicker`, `FormRichText`, `FormText`, `FormTextArea`, `FormUrl`, `FormViewPicker` |
+| `WebWayCMS.Articles` | `WebWayCMS.Core` | `WebWayCMS.Models.Article` |
+| `WebWayCMS.Articles` | `WebWayCMS.Data` | `WebWayCMS.Data.EntityConfiguration`: `ArticleDTOEntityConfiguration`, `ArticleListDTOEntityConfiguration`; `WebWayCMS.Data.Models`: `ArticleDTO`, `ArticleListDTO` |
+| `WebWayCMS.Articles` | `WebWayCMS.Widgets` | `WebWayCMS.Widgets.Configuration`: `ArticleContentZoneConfiguration`; `WebWayCMS.Widgets.ViewComponents`: `ArticleViewComponent` |
+| `WebWayCMS.ContentBlocks` | `WebWayCMS.Core` | `WebWayCMS.Models.ContentBlock` |
+| `WebWayCMS.ContentBlocks` | `WebWayCMS.Data` | `WebWayCMS.Data.EntityConfiguration`: `ContentBlockDTOEntityConfiguration`; `WebWayCMS.Data.Models`: `ContentBlockDTO` |
+| `WebWayCMS.ContentBlocks` | `WebWayCMS.Widgets` | `WebWayCMS.Widgets.Configuration`: `ContentBlockContentZoneConfiguration`; `WebWayCMS.Widgets.ViewComponents`: `ContentBlockViewComponent` |
+| `WebWayCMS.Core` | `WebWayCMS.Admin` | `WebWayCMS.Admin.Partials`: `AdminCrumb`, `AdminPageHeaderModel`, `CultureTagModel`, `EmptyStateModel`, `NotInVariantModel`, `RelationModalSavedViewModel`, `RowMenuModel`, `RowPublishToggleModel`, `RowVariantModel`, `SegmentsTagModel`, `StatusBadgeModel`, `TranslationsTagModel`, `UpsertFormModel`, `VariantAxisModel`, `VariantAxisOptionModel`, `VariantStartOption`, `VariantStartingContentModel`, `VariantStatusItemModel`, `VariantStatusStripModel`, `VariantSwitcherModel` |
+| `WebWayCMS.Core` | `WebWayCMS.Identity` | `WebWayCMS.Services` |
+| `WebWayCMS.Dashboard` | `WebWayCMS.Core` | `WebWayCMS.Models.Dashboard` |
+| `WebWayCMS.Dashboard` | `WebWayCMS.Data` | `WebWayCMS.Data.Services.ContentTypes`: `ContentOverviewService`, `ContentTypeCounts`, `IContentOverviewService`, `RecentContentItem` |
+| `WebWayCMS.Dashboard` | `WebWayCMS.Presentation` | `WebWayCMS.ViewComponents`: `DashboardContentTypesViewComponent`, `DashboardQuickActionsViewComponent`, `DashboardRecentChangesViewComponent`, `DashboardSiteSummaryViewComponent`, `DashboardSystemTypesViewComponent`, `DashboardWidgetViewComponent` |
+| `WebWayCMS.EditingAwareness` | `WebWayCMS` | `WebWayCMS.Editing` |
+| `WebWayCMS.EditingAwareness` | `WebWayCMS.Admin` | `WebWayCMS.Admin.Partials`: `EditingAwarenessViewModel`; `WebWayCMS.Controllers.Admin`: `AdminEditingController`, `AdminEditingScreens`, `EditingActiveRequest` |
+| `WebWayCMS.EditingAwareness` | `WebWayCMS.Core` | `WebWayCMS.Models.Editing` |
+| `WebWayCMS.EditingAwareness` | `WebWayCMS.Data` | `WebWayCMS.Data.EntityConfiguration`: `ContentActivityDTOEntityConfiguration`, `EditorPresenceDTOEntityConfiguration`; `WebWayCMS.Data.Models`: `ContentActivityDTO`, `ContentActivitySource`, `EditorPresenceDTO`; `WebWayCMS.Data.Services.Editing` |
+| `WebWayCMS.EditingAwareness` | `WebWayCMS.Mcp` | `WebWayCMS.Mcp`: `EditingToolset` |
+| `WebWayCMS.Kernel` | `WebWayCMS` | `WebWayCMS`: `CmsDataProtectionOptions`, `CmsHealthCheckOptions`, `CspOptions`, `CspPolicyBuilder`, `IWebWayCmsBuilder`, `IWebWayCmsModule`, `ServiceCollectionExtensions`, `WebWayCmsApplicationBuilderExtensions`, `WebWayCmsModuleAttribute`; `WebWayCMS.Caching`; `WebWayCMS.Localization`; `WebWayCMS.Logging`: `SerilogExtensions` |
+| `WebWayCMS.Logging` | `WebWayCMS` | `WebWayCMS.Logging`: `DatabaseLoggingOptions`, `LogEntryFlushService`, `LogEntryQueue`, `SerilogLogEntrySink` |
+| `WebWayCMS.Logging` | `WebWayCMS.Data` | `WebWayCMS.Data.EntityConfiguration`: `LogEntryDTOEntityConfiguration`; `WebWayCMS.Data.Models`: `LogEntryDTO`; `WebWayCMS.Data.Services.Logging` |
+| `WebWayCMS.Logging` | `WebWayCMS.Mcp` | `WebWayCMS.Mcp`: `LogToolset`, `McpLogEntry`, `McpLogPage` |
+| `WebWayCMS.Logging` | `WebWayCMS.Widgets` | `WebWayCMS.Widgets.Configuration`: `LogViewerWidgetConfiguration`; `WebWayCMS.Widgets.Models`: `LogDetailViewModel`, `LogFilter`, `LogListViewModel`, `LogViewerRoutes`; `WebWayCMS.Widgets.ViewComponents`: `LogViewerViewComponent` |
+| `WebWayCMS.Mcp` | `WebWayCMS.Admin` | `WebWayCMS.Controllers.Admin`: `AdminApiTokensController` |
+| `WebWayCMS.Mcp` | `WebWayCMS.Data` | `WebWayCMS.Data.EntityConfiguration`: `ApiTokenDTOEntityConfiguration`; `WebWayCMS.Data.Models`: `ApiTokenDTO`, `ApiTokenRules`; `WebWayCMS.Data.Services`: `ApiTokenListItem`, `ApiTokenService`, `IApiTokenService` |
+| `WebWayCMS.Mcp.Tools` | `WebWayCMS.Mcp` | `WebWayCMS.Mcp`: `IMcpCaller`, `McpDeleteResult`, `McpFieldInfo`, `McpRelationDescription` |
+| `WebWayCMS.Media` | `WebWayCMS.Admin` | `WebWayCMS.Controllers.Api`: `MediaApiController` |
+| `WebWayCMS.Media` | `WebWayCMS.Core` | `WebWayCMS.Controllers`: `MediaController`; `WebWayCMS.Media`; `WebWayCMS.Models.Image`; `WebWayCMS.Security`: `ImageValidationResult`, `ImageValidator`; `WebWayCMS.Services.ContentSeeding`: `SeedMediaResolver` |
+| `WebWayCMS.Media` | `WebWayCMS.Data` | `WebWayCMS.Data.EntityConfiguration`: `ImageDTOEntityConfiguration`, `MediaBlobBytesDTOEntityConfiguration`, `MediaBlobDTOEntityConfiguration`; `WebWayCMS.Data.Models`: `ImageDTO`, `MediaBlobBytesDTO`, `MediaBlobDTO`; `WebWayCMS.Data.Services`: `IMediaBlobStore`, `IMediaLibrary`, `MediaBlobStore`, `MediaLibrary` |
+| `WebWayCMS.Media` | `WebWayCMS.Mcp` | `WebWayCMS.Mcp`: `McpMediaInfo`, `MediaToolset` |
+| `WebWayCMS.Media` | `WebWayCMS.Presentation` | `WebWayCMS.ViewComponents.Forms`: `FormImagePicker` |
+| `WebWayCMS.Media` | `WebWayCMS.Widgets` | `WebWayCMS.Widgets.Configuration`: `ImageContentZoneConfiguration`; `WebWayCMS.Widgets.ViewComponents`: `ImageViewComponent` |
+| `WebWayCMS.PageHistory` | `WebWayCMS.Admin` | `WebWayCMS.Controllers.Admin`: `AdminPageHistoryController` |
+| `WebWayCMS.PageHistory` | `WebWayCMS.Core` | `WebWayCMS.Models.PageHistory` |
+| `WebWayCMS.PageHistory` | `WebWayCMS.Data` | `WebWayCMS.Data.EntityConfiguration`: `PageSetSnapshotEntityConfiguration`, `PageSetSnapshotItemEntityConfiguration`; `WebWayCMS.Data.Models`: `PageSetSnapshot`, `PageSetSnapshotItem`, `PageSetSnapshotKind`; `WebWayCMS.Data.Services`: `IPageHistoryRecorder`, `IPageHistoryService`, `PageHistoryRecorder`, `PageHistoryService` |
+| `WebWayCMS.PageHistory` | `WebWayCMS.Mcp` | `WebWayCMS.Mcp`: `McpRevertResult`, `PageHistoryToolset` |
+| `WebWayCMS.PageNavigation` | `WebWayCMS.Widgets` | `WebWayCMS.Widgets.Configuration`: `PageContentZoneConfiguration`; `WebWayCMS.Widgets.Models`: `PageNavigationItem`, `PageNavigationViewModel`; `WebWayCMS.Widgets.ViewComponents`: `PageViewComponent` |
+| `WebWayCMS.Scheduling` | `WebWayCMS` | `WebWayCMS.Scheduling` |
+| `WebWayCMS.Scheduling` | `WebWayCMS.Core` | `WebWayCMS.Scheduling`: `ContentScheduleLookup`, `IScheduledPublishingRunner`, `ScheduledPublishingRunner` |
+| `WebWayCMS.Scheduling` | `WebWayCMS.Data` | `WebWayCMS.Data.Services.Scheduling`: `ContentScheduleStore`, `IContentScheduleStore`, `ScheduledAction`, `ScheduledActionKind` |
+| `WebWayCMS.UserManagement` | `WebWayCMS.Admin` | `WebWayCMS.Controllers.Admin`: `AdminUserManagementController` |
+| `WebWayCMS.UserManagement` | `WebWayCMS.Core` | `WebWayCMS.Models.Users`; `WebWayCMS.Users`: `IUserManagementModel`, `UserManagementModel`, `UserManagementResult` |
+| `WebWayCMS.UserManagement` | `WebWayCMS.Mcp` | `WebWayCMS.Mcp`: `McpUserActionResult`, `UserToolset` |
+| `WebWayCMS.UserManagement` | `WebWayCMS.Presentation` | `WebWayCMS.ViewComponents`: `UserRolesViewComponent`, `UsersViewComponent` |
+
+## 0.0.5
+
+- Font Awesome is served from the site. The default Content-Security-Policy no longer allows cdnjs.cloudflare.com: a host that
+  loads something from there must add it through `Csp:Directives`.

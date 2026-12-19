@@ -60,6 +60,29 @@ public class CmsModuleDiscoveryTests
     }
 
     [Test]
+    public void CandidateAssemblies_ToolIsTheEntryAssembly_LoadsTheLoadedHostsApplicationParts()
+    {
+        // dotnet ef: the host is loaded, and only some of what it references is.
+        var module = new FakeAssembly("Module");
+        var tool = new FakeAssembly("ef");
+        var host = new FakeAssembly("Host", false, new ApplicationPartAttribute("Module"));
+
+        var result = CmsModuleDiscovery.CandidateAssemblies(tool, _ => module, [host]);
+
+        Assert.That(result, Is.EqualTo(new Assembly[] { tool, host, module }));
+    }
+
+    [Test]
+    public void CandidateAssemblies_UnreadableAssembly_IsStillACandidate()
+    {
+        var broken = new FakeAssembly("Broken", throwOnAttributes: true);
+
+        var result = CmsModuleDiscovery.CandidateAssemblies(null, _ => throw new InvalidOperationException(), [broken]);
+
+        Assert.That(result, Is.EqualTo(new Assembly[] { broken }));
+    }
+
+    [Test]
     public void ModuleTypes_OrdersByAssemblyThenTypeAndDeduplicates()
     {
         var b = new FakeAssembly("B", false, new WebWayCmsModuleAttribute(typeof(RecordingModule)));

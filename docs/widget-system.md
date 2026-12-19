@@ -19,28 +19,34 @@ Content Zones are named, database-backed regions in a view that an admin can pop
 
 - A **Content Zone** is a named slot in a Razor view. Each zone stores an ordered list of widget instances in the database.
 - The `ContentZone` view component renders all widgets assigned to a zone path. When an admin is viewing the page it also renders an inline "Add Widget" button and edit controls.
-- **Widgets** are ViewComponent classes decorated with `[ContentZoneComponent]`. At startup the CMS reflects over the `WebWayCMS.Presentation` assembly, the entry assembly (`MySite`) and every assembly added with `AddApplicationAssembly` (by the host or by a module such as the [built-in widgets package](#built-in-widgets-package)) and **seeds a row per widget** into the `WidgetRegistrations` table. From then on the runtime registry, `IWidgetRegistry`, serves widget metadata from the database — so widgets can be renamed, re-categorised, or deactivated from the admin UI at `/wadmin/widgets` with no code change.
+- **Widgets** are ViewComponent classes decorated with `[ContentZoneComponent]`. At startup the CMS reflects over the `WebWayCMS.Presentation` assembly, the entry assembly (`MySite`) and every assembly added with `AddApplicationAssembly` (by the host or by a [module](#built-in-widgets)) and **seeds a row per widget** into the `WidgetRegistrations` table. From then on the runtime registry, `IWidgetRegistry`, serves widget metadata from the database — so widgets can be renamed, re-categorised, or deactivated from the admin UI at `/wadmin/widgets` with no code change.
 - Each widget can declare a typed **configuration class** deriving from `WidgetConfiguration`. Properties on that class decorated with `[FormProperty]` are rendered as form fields in the admin "Add Widget" modal; the base class contributes the per-mode view pickers.
 - Widgets participate in **render modes**: their views are named `{mode}.{variant}.cshtml` (public `view.*`/`list.*`, admin-page `admin.*`/`adminlist.*`, zone-editor `edit.*`); the active mode is derived from where the widget renders and the item's Single/List display mode. See [Render Modes](#render-modes).
 
-## Built-in Widgets Package
+## Built-in Widgets
 
-The CMS's built-in content widgets — **Content Block**, **Page Navigation** (`Page`), **Image** and **Article** — and the
-**Log Viewer** ship in their own package, `WebWayCMS.Widgets`: the view components, their configuration classes
-(`WebWayCMS.Widgets.Configuration`), their view models (`WebWayCMS.Widgets.Models`) and every render mode's views. It is
-**self-registering**: the assembly declares `[assembly: WebWayCmsModule(typeof(WidgetsModule))]`, the CMS discovers
-the module at startup (see [Host Extensibility → Modules](architecture/14-host-extensibility.md#modules)) and the
-module adds the assembly (widget seeding, MVC parts), registers the Article and Log Viewer widgets' routes, and adds
-the assembly's embedded content seed (`ContentSeed/widgets-pages.contentseed.json`: the `/wadmin/logs` page). A host references
-the package next to `WebWayCMS` to get the widgets and leaves it out to go without them. The umbrella package does
-not reference it.
+**Layout**, **Rich Text** and **RouteNavigation** (the admin navbar) are in the kernel (`WebWayCMS.Presentation`). Every
+other built-in widget ships with the module it belongs to:
 
-The content types these widgets show (content blocks, pages, images, articles and article lists) stay in the core:
-only the widgets are in the package. The admin's own widgets — **RouteNavigation** (the admin navbar), **Users**,
-**User Roles** and the five **Dashboard** widgets — also stay in the core (Presentation, with their views in Admin), as do
-**Layout** and **Rich Text** (Presentation, with their views), which the seeded `/wadmin` Dashboard is built from. Layout
-ships an `admin.{variant}` view for every variant: the `view.*` slots without the public `section`/`container` wrappers,
-so a Layout sits flush on an admin page.
+| Widget | Package |
+|---|---|
+| **Content Block** | `WebWayCMS.ContentBlocks` |
+| **Page Navigation** (`Page`) | `WebWayCMS.PageNavigation` |
+| **Image** | `WebWayCMS.Media` |
+| **Article** | `WebWayCMS.Articles` |
+| **Log Viewer** | `WebWayCMS.Logging` |
+| **Users**, **User Roles** | `WebWayCMS.UserManagement` |
+| the five **Dashboard** widgets | `WebWayCMS.Dashboard` |
+
+A package holds the view component, its configuration class, its view models and every render mode's views, and for a
+content type also the type itself. It is **self-registering**: the assembly declares
+`[assembly: WebWayCmsModule(typeof(…Module))]`, the CMS discovers the module at startup (see
+[Host Extensibility → Modules](architecture/14-host-extensibility.md#modules)), and the module adds its assembly (widget
+seeding, MVC parts), its routable widgets and its pages' seed. Referencing the package is all it takes; `WebWayCMS` has all
+of them, and `WebWayCMS.Widgets` is the first five in one reference for a host that picks its modules.
+
+Layout ships an `admin.{variant}` view for every variant: the `view.*` slots without the public `section`/`container`
+wrappers, so a Layout sits flush on an admin page.
 
 ### Dashboard widgets
 
@@ -55,9 +61,10 @@ to any admin page in the zone editor like any widget. Recent Changes is the one 
 (`DashboardRecentChangesConfiguration`): its `IncludeEveryLanguage` checkbox (default off) widens the list from the
 selected culture's changes to every language's, each row named with its language and linking there.
 
-**Removing the package from a host that used it** leaves its `WidgetRegistrations` rows and any zone items that use
-those widgets in the database; nothing cleans them up, and rendering an item whose view component is gone fails.
-Deactivate the registrations and remove those items before dropping the reference.
+**Removing a package from a host that used it** leaves its `WidgetRegistrations` rows and zone items in the database.
+Public pages skip a widget that is not installed, and the zone editor shows the item with a notice so that it can be
+removed. Installing the package again brings the widgets back. See
+[Removing a module that has data](architecture/14-host-extensibility.md#removing-a-module-that-has-data).
 
 ---
 
@@ -224,7 +231,7 @@ JSON verbatim.
 
 ### Built-in list-capable widget: Article
 
-`ArticleViewComponent` (in the [built-in widgets package](#built-in-widgets-package)) is a list-capable, routable
+`ArticleViewComponent` (in [`WebWayCMS.Articles`](#built-in-widgets)) is a list-capable, routable
 widget (`SupportsList = true`):
 
 - **Single** renders the article named by the URL slug when the request matched the item's own
@@ -247,16 +254,16 @@ widget (`SupportsList = true`):
 
 **`LogViewerViewComponent`** (category **System**, `SupportsList = true`, routable, read-only, Admin only) shows the
 database log through `ILogEntryStore` (see [07 → Database logging](architecture/07-cms-bootstrap.md#database-logging)).
-The `WebWayCMS.Widgets` package ships it and seeds it in List mode on `/wadmin/logs`. **List** renders the entry table (newest first; `?level=` minimum
+The `WebWayCMS.Logging` package ships it and seeds it in List mode on `/wadmin/logs`. **List** renders the entry table (newest first; `?level=` minimum
 level, `?from=`/`?to=` UTC times, `?q=` text over message, exception and category; `?skip=` paging; page size from
 `PageSize`, default 50, max 200) and owns `entry/{logId:long}`, where it renders that entry (exception and
 properties) with the `admin.*` view; **Single** renders only the entry on its own route. Only `admin.*`,
-`adminlist.*` and `edit.*` views ship (Widgets `Components/LogViewer/`), so it renders nothing on a public page.
+`adminlist.*` and `edit.*` views ship (Logging `Components/LogViewer/`), so it renders nothing on a public page.
 
 ### Built-in user-management widgets: Users and User Roles
 
 Two Admin-only widgets (category **Users**) manage accounts from an admin page. The CMS seeds the Users widget
-on `/wadmin/users` and the User Roles widget on `/wadmin/roles`. Only `admin.*`, `adminlist.*` and `edit.*` views ship (in `WebWayCMS.Admin`), so on a public page
+on `/wadmin/users` and the User Roles widget on `/wadmin/roles`. Only `admin.*`, `adminlist.*` and `edit.*` views ship (in `WebWayCMS.UserManagement`), so on a public page
 they render nothing, even for an Admin, and they render nothing for a non-Admin anywhere. A host can add
 `view.*` views to opt in. Their forms post to `/wadmin/usermanagement/…` (`AdminUserManagementController`). See
 [08 → User Management](architecture/08-identity-auth.md#12-user-management-users--user-roles-widgets).
@@ -413,7 +420,7 @@ At startup the CMS scans `Assembly.GetEntryAssembly()` (i.e. `MySite`) and seeds
 `Program.cs` are needed, and the widget appears in the "Add Widget" dropdown on the next request.
 Widgets in another assembly (a shared widget library) need that assembly added with
 `cms.AddApplicationAssembly(...)`, or a [module](architecture/14-host-extensibility.md#modules) in the library that
-adds it, as `WebWayCMS.Widgets` does.
+adds it, as `WebWayCMS.Articles` does.
 
 Two consequences worth knowing:
 
@@ -683,7 +690,7 @@ The `ContentZoneDTO.Name` field now stores a human-readable slot name (e.g. `"Ma
 
 ## The Image widget
 
-`ImageViewComponent` (category "Media", in the [built-in widgets package](#built-in-widgets-package)) renders an image content item chosen with an entity picker.
+`ImageViewComponent` (category "Media", in [`WebWayCMS.Media`](#built-in-widgets)) renders an image content item chosen with an entity picker.
 Its configuration declares `[ContentRelation("images")] Guid? ImageNodeId` — the id is stored as a
 `config.ImageNodeId` relation on the zone item's version, not in the config JSON. The property is
 **nullable on purpose**: a non-nullable value type in a widget configuration silently discards the

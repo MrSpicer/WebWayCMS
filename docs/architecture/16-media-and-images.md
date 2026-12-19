@@ -9,12 +9,15 @@
 - `WebWayCMS.Controllers` — `MediaController` (public byte serving)
 - `WebWayCMS.Controllers.Api` — `MediaApiController` (admin upload/list/delete)
 - `WebWayCMS.ViewComponents` — `FormImagePicker`
-- `WebWayCMS.Widgets.ViewComponents` / `.Configuration` (optional `WebWayCMS.Widgets` package) — `ImageViewComponent`,
+- `WebWayCMS.Widgets.ViewComponents` / `.Configuration` — `ImageViewComponent`,
   `ImageContentZoneConfiguration`
 - `WebWayCMS.Services.ContentSeeding` — `SeedMediaResolver`
 - `WebWayCMS.Mcp` — `MediaToolset`
 
-**Depends on:** Data, Core, Forms
+All in the `WebWayCMS.Media` package. Without it a host has no `images` type and no `/media`, and fields that pick an image
+are hidden.
+
+**Depends on:** the kernel, `WebWayCMS.Mcp.Tools`
 **Consumed by:** the admin UI, content zones, content seeding, MCP
 
 ---

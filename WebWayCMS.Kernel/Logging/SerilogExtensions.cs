@@ -5,6 +5,7 @@ using Serilog.Events;
 
 namespace WebWayCMS.Logging;
 
+/// <summary>The CMS's Serilog setup: console, a rolling file outside a container, and every sink a module registered.</summary>
 public static class SerilogExtensions
 {
     public static IHostBuilder UseCmsSerilog(this IHostBuilder hostBuilder)
@@ -13,7 +14,8 @@ public static class SerilogExtensions
 
         hostBuilder.UseSerilog((context, services, loggerConfig) =>
         {
-            // Start from configuration (allows overriding in appsettings.json / env vars)
+            // Start from configuration (allows overriding in appsettings.json / env vars). The services bring the
+            // ILogEventSinks modules register: the Logging module's, which feeds the database log.
             loggerConfig
                 .ReadFrom.Configuration(context.Configuration)
                 .ReadFrom.Services(services)
@@ -24,10 +26,6 @@ public static class SerilogExtensions
 
             // Always log to console
             loggerConfig.WriteTo.Console();
-
-            // Database logging: the adapter feeds the CMS's framework-neutral queue (a no-op when the
-            // DatabaseLogging services are not registered).
-            loggerConfig.WriteTo.Sink(SerilogLogEntrySink.FromServices(services));
 
             // Preserve local rolling file sink for developers
             if (!runningInContainer)

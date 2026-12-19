@@ -20,8 +20,8 @@
 | Page types specific to this site | Generic page types (GenericPage, GenericAdminPage) |
 | Site-specific widgets | Widget framework infrastructure |
 | Site-specific code-based routes (`[CmsRoute]`) | The route table, transformer, and seeders |
-| Content-type models, ViewModels, admin views | Content type framework (admin CRUD, versioning) — **and the DTO + EF configuration**, which must live in `WebWayCMS.Data` |
-| Site CSS/JS/fonts/icons | Admin UI CSS/JS (served from `_content/WebWayCMS.Admin`) |
+| Content-type models, ViewModels, admin views | Content type framework (admin CRUD, versioning), and the types every site shares, each in a module |
+| Site CSS/JS/fonts/icons | Admin UI CSS/JS (served from `_content/WebWayCMS.Admin` and the other modules) |
 | `Program.cs` startup | All service registrations, middleware, seeding |
 | Branding views (`_Layout`, nav/footer) | Generic chrome: error view, validation/login partials, `ErrorController` |
 | Mapping profiles for Web-specific types | CMS built-in type mappings |
@@ -177,18 +177,19 @@ files for it:
 
 | Asset | Served from |
 |---|---|
-| `admin.js`, `content-zone-edit.js`, `page-upsert.js`, `page-zones-edit.js` | `~/_content/WebWayCMS.Admin/...` |
-| `bulma.min.css` (Bulma 1.0.4, the single copy both the admin and Identity layouts load), `admin.css` (both layouts too), `content-zone-edit.css`, `validation.js` | `~/_content/WebWayCMS.Presentation/...` |
-| Font Awesome Free 6.5.1 (`lib/font-awesome`: the unmodified `css/all.min.css`, its `webfonts/` and `LICENSE.txt`; both layouts) | `~/_content/WebWayCMS.Presentation/...` |
+| `admin.js`, `content-zone-edit.js`, `page-upsert.js`, `page-zones-edit.js`, `content-zone-edit.css` | `~/_content/WebWayCMS.Admin/...` |
+| `bulma.min.css` (Bulma 1.0.4, the single copy both the admin and Identity layouts load), `admin.css` (both layouts too), `cms-text.js`, `passkeys.js`, `validation.js` | `~/_content/WebWayCMS.Accounts/...` |
+| Font Awesome Free 6.5.1 (`lib/font-awesome`: the unmodified `css/all.min.css`, its `webfonts/` and `LICENSE.txt`; both layouts) | `~/_content/WebWayCMS.Accounts/...` |
+| `media-picker.js`, `editing-awareness.js`, `api-tokens.js` | `~/_content/WebWayCMS.Media/...`, `….EditingAwareness/...`, `….Mcp/...` |
 | CKEditor 5 | Its CDN, allow-listed by the default CSP; only the admin layout loads it |
 
 So a host's `wwwroot/` contains only its own branding — site CSS/JS, fonts, icons, favicon,
 `robots.txt`. There is no CMS-mandated structure and no CMS-provided Sass pipeline for it; compile
 site styles however the host prefers.
 
-**Sass inside the CMS.** `WebWayCMS.Presentation.csproj` has a `CompileSass` build target that runs
-`npx sass` over `Styles/admin.scss` (→ `wwwroot/css/admin.css`) and `Styles/content-zone-edit.scss`
-(→ `content-zone-edit.css`), both compressed; `WebWayCMS.Admin.csproj` has a `CopyViewScripts` target
+**Sass inside the CMS.** `WebWayCMS.Accounts.csproj` and `WebWayCMS.Admin.csproj` each have a `CompileSass` build target that runs
+`npx sass` over their own `Styles/` (`admin.scss` → Accounts' `wwwroot/css/admin.css`, `content-zone-edit.scss` → Admin's
+`content-zone-edit.css`), compressed; `WebWayCMS.Admin.csproj` also has a `CopyViewScripts` target
 that copies view-adjacent JS into `wwwroot/js/`. Both run `BeforeTargets="BeforeBuild"`, ahead of the static web
 asset targets, so the build-time manifest (hash, ETag, length, fingerprinted URL) describes the file just generated.
 The outputs stay committed: the `wwwroot` glob is evaluated before any target runs, so a generated file that is not on

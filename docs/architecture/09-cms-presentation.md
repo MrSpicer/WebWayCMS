@@ -1,7 +1,7 @@
 # Area 9: CMS View Components & Presentation
 
 **Namespaces:**
-- `WebWayCMS.ViewComponents` (excluding `ContentZoneViewComponent`, covered in [Area 4](04-content-zone-framework.md)) — in `WebWayCMS.Presentation`
+- `WebWayCMS.ViewComponents` (excluding `ContentZoneViewComponent`, covered in [Area 4](04-content-zone-framework.md)) — in `WebWayCMS.Presentation`, `WebWayCMS.Admin` (form controls), `WebWayCMS.Dashboard` and `WebWayCMS.UserManagement`
 - `WebWayCMS.Views.*`
 - `WebWayCMS.Services` — `IViewDiscoveryService`, `ViewDiscoveryService` (in `WebWayCMS.Core`)
 
@@ -12,21 +12,23 @@
 
 ## 1. Embedded Razor Views — and Which Assembly Ships Them
 
-Two CMS assemblies ship pre-compiled Razor views, registered in `ServiceCollectionExtensions` as
-two application parts each:
+Every CMS assembly with views ships them pre-compiled. The kernel adds `WebWayCMS.Presentation`, and each module adds itself
+with `AddApplicationAssembly`, as two application parts:
 
 ```csharp
 apm.ApplicationParts.Add(new AssemblyPart(asm));              // controllers, ViewComponents
 apm.ApplicationParts.Add(new CompiledRazorAssemblyPart(asm)); // pre-compiled .cshtml views
 ```
 
-| Assembly | Registered by | Contains |
-|---|---|---|
-| `WebWayCMS.Presentation` | `AddWebWayCmsRendering` | Public ViewComponents and their views, the fallback `_Layout` (its head is `<cms-page-head>`, see [page-system.md → Page Head and SEO](../page-system.md#page-head-and-seo)), the error view, and the Identity Razor Pages area |
-| `WebWayCMS.Admin` | `AddWebWayCmsAdmin` | All `/wadmin` views, the admin layout and partials, and the admin CSS/JS |
-| `WebWayCMS.Widgets` (optional package) | its module (`WidgetsModule`, discovered at startup) | The built-in content widgets (Content Block, Page Navigation, Image, Article) with all their views, `edit.*` included; see [widget-system.md → Built-in Widgets Package](../widget-system.md#built-in-widgets-package) |
+| Assembly | Contains |
+|---|---|
+| `WebWayCMS.Presentation` (kernel) | ContentZone, Layout, RichText and RouteNavigation with their public views, the fallback `_Layout` (its head is `<cms-page-head>`, see [page-system.md → Page Head and SEO](../page-system.md#page-head-and-seo)), a `_ViewStart` that names it, and the error view |
+| `WebWayCMS.Accounts` | The Identity Razor Pages area, `_IdentityLayout`, `_LoginNavPartial`, and the styles the admin shares |
+| `WebWayCMS.Admin` | The `/wadmin` views of the kernel's content types, the admin layout and partials, the form controls, the zone editor, and the admin scripts |
+| Each other module | Its widgets with every render mode's views, its admin screens and its scripts |
 
-A rendering-only host therefore has no admin views at all — see [Area 11](11-deployment-modes.md).
+A module that does not apply to a kind of host (see [Area 11](11-deployment-modes.md)) is not a part there, so its views can't
+be found. An `[AdminHostOnly]` controller in a shared module is left out of a rendering-only host the same way.
 
 `WebWayCMS.Core` and `WebWayCMS.Forms` are added as plain `AssemblyPart`s (controllers,
 ViewComponents, and the `FormFieldsTagHelper`) — they ship no views.
@@ -36,8 +38,8 @@ The Web project uses runtime Razor compilation in development (`AddRazorRuntimeC
 **View resolution precedence:** ASP.NET Core searches the Web project's `Views/` folder before falling back to the CMS libraries' compiled views. To override any CMS view, create a file at the same relative path in the Web project.
 
 **Static assets** are served from each library's `wwwroot` via the RCL convention:
-`~/_content/WebWayCMS.Presentation/css/admin.css`, `~/_content/WebWayCMS.Presentation/js/validation.js`,
-and so on. Every local `<link>`/`<script>` carries `asp-append-version="true"`, which renders the build-time
+`~/_content/WebWayCMS.Accounts/css/admin.css`, `~/_content/WebWayCMS.Admin/js/admin.js`,
+`~/_content/WebWayCMS.Media/js/media-picker.js` and so on. Every local `<link>`/`<script>` carries `asp-append-version="true"`, which renders the build-time
 fingerprinted URL (`admin.{hash}.css`, served `immutable`; see [07-cms-bootstrap](07-cms-bootstrap.md)).
 
 ---
@@ -48,16 +50,16 @@ fingerprinted URL (`admin.{hash}.css`, served `immutable`; see [07-cms-bootstrap
 
 | File | Purpose |
 |------|---------|
-| `Views/Shared/_LayoutAdmin.cshtml` | Root admin layout (also the file of the seeded **Admin** Page Layout, whose `Footer` layout zone it renders outside modal frames): navbar, local Bulma and Font Awesome (Presentation's `bulma.min.css` and `lib/font-awesome`), the CSRF and CKEditor-license meta tags, and the CKEditor 5 CDN stylesheet + bundle (every admin page) |
+| `Views/Shared/_LayoutAdmin.cshtml` | Root admin layout (also the file of the seeded **Admin** Page Layout, whose `Footer` layout zone it renders outside modal frames): navbar, local Bulma and Font Awesome (Accounts' `bulma.min.css` and `lib/font-awesome`), the CSRF and CKEditor-license meta tags, and the CKEditor 5 CDN stylesheet + bundle (every admin page) |
 | `Views/Shared/_AdminNavbar.cshtml` | Top navigation bar (partial, included by `_LayoutAdmin`). A **Content** dropdown lists every published content type registration (`IContentTypeRegistrationService`) that has an admin handler (`IAdminHandlerRegistry`), except the types the hand-written **Advanced** dropdown links to (`AdminNavigationGroups.AdvancedContentTypeKeys`, shared with the Dashboard: widgets, page types, content zones, content zone items, routes, content types, plus Form Components, CMS Routes and API Tokens), ordered by the registration's `Order` then its plural name and labelled with that plural name; each links to `/wadmin/{key}`; ahead of them it renders `RouteNavigation` with `AdminRoutes = true`, so any published `/wadmin`-prefixed route with a `NavigationName` appears automatically |
 | `Views/Shared/_DeleteConfirmModal.cshtml` | Reusable delete confirmation modal, rendered once by the layout |
 | `Views/AdminShared/VersionHistory.cshtml` | Shared version history list view used by all content types |
 
-Assets referenced by the layout: `~/_content/WebWayCMS.Presentation/css/admin.css` (shared with
-`_IdentityLayout`) and `~/_content/WebWayCMS.Admin/js/admin.js`. All admin SCSS lives in Presentation
-(`WebWayCMS.Presentation/Styles/`): its `.csproj` compiles `admin.scss` (an entry file over the per-section
-partials in `Styles/admin/`) into `wwwroot/css/admin.css` and `content-zone-edit.scss` (the zone editor,
-loaded by `ContentZone/edit.cshtml`) into `wwwroot/css/content-zone-edit.css`. The Admin `.csproj` copies
+Assets referenced by the layout: `~/_content/WebWayCMS.Accounts/css/admin.css` (shared with
+`_IdentityLayout`) and `~/_content/WebWayCMS.Admin/js/admin.js`. The Accounts `.csproj` compiles
+`WebWayCMS.Accounts/Styles/admin.scss` (an entry file over the per-section partials in `Styles/admin/`) into its
+`wwwroot/css/admin.css`; the Admin `.csproj` compiles `WebWayCMS.Admin/Styles/content-zone-edit.scss` (the zone editor,
+loaded by `ContentZone/edit.cshtml`) into its `wwwroot/css/content-zone-edit.css`, and copies
 the view-adjacent `edit.js` / `PageUpsert.js` / `PageZonesEdit.js` into `wwwroot/js/` as part of the build.
 
 Each admin view folder carries its own `_ViewStart.cshtml` pointing at `_LayoutAdmin`, so individual
@@ -67,11 +69,19 @@ views do not set `Layout` themselves.
 
 ## 3. Built-in View Components
 
-`ContentZone`, `RouteNavigation`, the user-management widgets and the five Dashboard widgets ship in Presentation
-(their admin views in Admin). `LayoutViewComponent` and `RichTextViewComponent` ship in Presentation too, with all
-their views (configurations in `WebWayCMS.ContentZones.Configuration`). `PageViewComponent`,
-`ContentBlockViewComponent`, `ArticleViewComponent` and `ImageViewComponent` ship in the optional `WebWayCMS.Widgets` package (namespace `WebWayCMS.Widgets.ViewComponents`,
-configurations in `WebWayCMS.Widgets.Configuration`), with every render mode's views.
+| Package | Components |
+|---|---|
+| `WebWayCMS.Presentation` (kernel) | `ContentZone`, `RouteNavigation`, `LayoutViewComponent`, `RichTextViewComponent` (configurations in `WebWayCMS.ContentZones.Configuration`) |
+| `WebWayCMS.PageNavigation` | `PageViewComponent` |
+| `WebWayCMS.ContentBlocks` | `ContentBlockViewComponent` |
+| `WebWayCMS.Articles` | `ArticleViewComponent` |
+| `WebWayCMS.Media` | `ImageViewComponent` |
+| `WebWayCMS.Logging` | `LogViewerViewComponent` |
+| `WebWayCMS.UserManagement` | `UsersViewComponent`, `UserRolesViewComponent` |
+| `WebWayCMS.Dashboard` | the five Dashboard widgets |
+
+The widgets of PageNavigation, ContentBlocks, Articles, Media and Logging are in the namespace
+`WebWayCMS.Widgets.ViewComponents`, their configurations in `WebWayCMS.Widgets.Configuration`.
 
 ### `PageViewComponent`
 
@@ -241,7 +251,7 @@ nothing to show returns empty content. The layout's slots do not render in a mod
 told when an editing screen opens, before the screen loads its data, and leaves what it found in ViewData for its slot
 component. Editing awareness uses the first three slots, and page history's **History** link the last.
 
-The public components directory (`WebWayCMS.Presentation/Views/Shared/Components/`) contains the default views for the core ViewComponents (e.g. `ContentZone/Default.cshtml`, `RouteNavigation/view.default.cshtml`). Their edit-mode views (`edit.*.cshtml`, rendered only by the admin zone editor) and the generic edit card (`Views/Shared/_WidgetEditCard.cshtml`) ship in `WebWayCMS.Admin`. The `WebWayCMS.Widgets` package carries both kinds for its widgets in its own `Views/Shared/Components/{Name}/` (e.g. `ContentBlock/view.default.cshtml`, `ContentBlock/edit.default.cshtml`). Widget view files are named `{mode}.{variant}.cshtml`; see [widget-system.md → Render Modes](../widget-system.md).
+The public components directory (`WebWayCMS.Presentation/Views/Shared/Components/`) contains the default views for the core ViewComponents (e.g. `ContentZone/Default.cshtml`, `RouteNavigation/view.default.cshtml`). Their edit-mode views (`edit.*.cshtml`, rendered only by the admin zone editor) and the generic edit card (`Views/Shared/_WidgetEditCard.cshtml`) ship in `WebWayCMS.Admin`. A module carries both kinds for its widgets in its own `Views/Shared/Components/{Name}/` (e.g. `ContentBlock/view.default.cshtml`, `ContentBlock/edit.default.cshtml`). Widget view files are named `{mode}.{variant}.cshtml`; see [widget-system.md → Render Modes](../widget-system.md).
 
 ---
 
@@ -416,9 +426,9 @@ translates them where it shows them:
 - DataAnnotations go through `CmsStringLocalizer`. `CmsValidationMessageProvider` gives the common attributes their
   English text as an explicit message, because MVC (and the client `data-val-*` attributes) only localizes explicit messages.
 
-**Scripts.** `cms-text.js` (Presentation, loaded first) defines `window.WebWayText(key, …args)` (`WebWayAdmin.text`
-in the admin). `_LayoutAdmin` and `_IdentityLayout` render the translations of `AdminScriptTexts.Keys` /
-`PresentationScriptTexts.Keys` as JSON in `<html data-cms-text>` (`CmsScriptText.Build`): a data attribute, not an
+**Scripts.** `cms-text.js` (Accounts, loaded first) defines `window.WebWayText(key, …args)` (`WebWayAdmin.text`
+in the admin). `_LayoutAdmin` and `_IdentityLayout` render the translations of every registered
+`CmsScriptTexts` (one per package with scripts: `AdminScriptTexts.Keys`, `MediaScriptTexts.Keys`, …) as JSON in `<html data-cms-text>` (`CmsScriptText.Build`): a data attribute, not an
 inline script. A new script text is added to the list and to the resources.
 
 **Rich text.** `_LayoutAdmin` loads the pinned CKEditor release's `translations/{fr,es,zh-cn}.umd.js` with SRI

@@ -5,9 +5,8 @@
   `ContentScheduleStore`, `ScheduledAction`, `ScheduledActionKind`, `ContentSchedule`,
   `ScheduledPublishRule`
 - `WebWayCMS.Data.Services.Lifecycle` — `UserActorScope`
-- `WebWayCMS.Scheduling` (Core) — `IScheduledPublishingRunner` / `ScheduledPublishingRunner`, `IContentScheduleLookup` /
-  `ContentScheduleLookup`
-- `WebWayCMS.Scheduling` (umbrella) — `ScheduledPublishingService`, `ScheduledPublishingOptions`,
+- `WebWayCMS.Scheduling` — `IScheduledPublishingRunner` / `ScheduledPublishingRunner`, `IContentScheduleLookup` /
+  `ContentScheduleLookup`, `ScheduledPublishingService`, `ScheduledPublishingOptions`,
   `ScheduledPublishingOptionsValidator`; `WebWayCMS.Startup.CmsSchedulingRegistration`
 
 **Depends on:** Data (`ContentVersion`, `ContentStore<T>`), Core (write handler registry, `ContentWriteHandler`),
@@ -114,5 +113,5 @@ or fails as stale.
 | `Enabled` | `true` | false registers no background service (the badges still show pending schedules) |
 | `PollInterval` | `00:01:00` | 5 s – 1 h; an item goes live or comes down within one interval of its date |
 
-`CmsSchedulingRegistration.ConfigureScheduling` is called by `AddWebWayCmsAdmin`. Two filtered indexes,
+The `WebWayCMS.Scheduling` module registers it on an admin host. Two filtered indexes,
 `IX_ContentVersions_PublishStartUtc` / `IX_ContentVersions_PublishEndUtc` (`WHERE … IS NOT NULL`), keep the poll cheap.

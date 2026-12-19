@@ -60,6 +60,7 @@ put new detail there, not here** (add here only a rule that is easy to break wit
 | Scheduled publish/unpublish | [22-scheduled-publishing](docs/architecture/22-scheduled-publishing.md) |
 | Languages, segments, per-culture routes, admin culture | [23-content-variants](docs/architecture/23-content-variants.md) |
 | Open defects | [known-issues](docs/known-issues.md) |
+| What a host must change per version | [release-notes](docs/release-notes.md) |
 
 The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.com/MrSpicer/WebWayCMS.TestHost)
 (a submodule at `WebWayCMS.TestHost/`), with a Playwright suite in `e2e/`.
@@ -102,7 +103,10 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
   parameters may not be named `action`/`area`/`controller`/`handler`/`page`.
 - Never ship navbar markup as `admin.default` for `RouteNavigation` (it would take over every admin-page instance).
 - Layouts emit the page head through `<cms-page-head>`, not page views.
-- `WebWayCMS.Widgets` references the umbrella package, never the reverse.
+- A module references the kernel and the modules it names, never a metapackage (`WebWayCMS`, `WebWayCMS.Widgets`, which
+  hold no code). The kernel references no module. A module registers itself (`IWebWayCmsModule`) and offers MCP tools
+  through `WebWayCMS.Mcp.Tools`, never through the server package. Namespaces don't follow the package.
+- Content type keys, widget component names and page controller names are stored in rows: never change one when code moves.
 - Admin text ships in fr/es/zh-Hans: a new view text, `[FormProperty]` text, shown message or script text needs its
   package's `Resources/*.{fr,es,zh-Hans}.resx` entries (`TranslationCompletenessTests` fails otherwise). Dynamic text
   goes through `Localizer.GetString(...)`, never `Localizer[...]` (the indexer writes its value raw); messages stay
@@ -142,7 +146,8 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - EF-backed data services are tested against the EF Core InMemory provider; everything else uses
   NSubstitute mocks. Coverage excludes generated EF migrations, the scaffolded ASP.NET Identity
   Razor Pages, and the database/Identity-seeding + migration orchestration in
-  `WebWayCMS/Startup/` and `WebWayCMS/WebWayCmsApplicationBuilderExtensions.cs` (`[ExcludeFromCodeCoverage]`; validated by running the app).
+  `WebWayCMS.Kernel/Startup/`, the modules' `Startup/` and their `…Module` classes (`[ExcludeFromCodeCoverage]`; validated by
+  running the app). `WebWayCMS.Host.Tests` covers the modules together (seeds, translations, every module combination).
 
 ## Code Conventions
 
@@ -152,7 +157,7 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - **Infrastructure is generic, never per feature.** Don't add a seeder, registry or startup step for one area
   (e.g. "user management pages"); extend the generic mechanism (JSON seed data, handler registry, …) instead.
 - Private fields: `_camelCase`; async methods: suffix `Async`
-- ViewModels: `{Name}ViewModel.cs`; DTOs: `{Name}DTO.cs` (in `Data/Models/`)
+- ViewModels: `{Name}ViewModel.cs`; DTOs: `{Name}DTO.cs` (in the owning package's `Data/Models/`)
 - Constructor injection with `?? throw new ArgumentNullException(nameof(...))`
 - Fallible operations return `(bool Success, string? ErrorMessage)` tuples
 - Async methods include `CancellationToken ct = default`
@@ -164,12 +169,12 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - Admin scripts exist in two places: the `Views/**/{edit,drag,PageZonesEdit,PageUpsert,form-components,relation-modal,relation-children}.js`
   sources and the `wwwroot/js/*` copies the `CopyViewScripts` MSBuild target generates on every build.
   Edit only the `Views/**` source — a hand-edit to a `wwwroot` copy is silently reverted by the next build.
-  All admin styles are SCSS in **Presentation** (`WebWayCMS.Presentation/Styles/`, so the Identity layout serves its
-  own asset): `admin.scss` (partials in `Styles/admin/`, in cascade order; `_variables.scss` feeds the `--admin-*`
-  custom properties) and `content-zone-edit.scss` are compiled (compressed) into Presentation's `wwwroot/css/admin.css` /
-  `content-zone-edit.css` (`~/_content/WebWayCMS.Presentation/css/…`) by its `CompileSass` target on every build
+  The shared admin styles are SCSS in **Accounts** (`WebWayCMS.Accounts/Styles/`, because the account pages use them and
+  Admin depends on Accounts): `admin.scss` (partials in `Styles/admin/`, in cascade order; `_variables.scss` feeds the
+  `--admin-*` custom properties) is compiled into its `wwwroot/css/admin.css` (`~/_content/WebWayCMS.Accounts/css/…`);
+  `WebWayCMS.Admin/Styles/content-zone-edit.scss` into Admin's. Each project's `CompileSass` target does it on every build
   (`npx sass`, Node needed); never hand-edit the CSS. The generated files stay committed (the `wwwroot` glob is evaluated
-  before any target runs). Both targets run `BeforeTargets="BeforeBuild"`, ahead of the static web asset targets, so the
+  before any target runs). All these targets run `BeforeTargets="BeforeBuild"`, ahead of the static web asset targets, so the
   build-time fingerprint/ETag/length matches the generated file; keep them there.
   Shared client helpers live on `window.WebWayAdmin` in `wwwroot/js/admin.js` (loaded first by `_LayoutAdmin`):
   `token()` (the layout's `csrf-token` meta), `request`/`fetchJson`/`fetchText` (antiforgery header, `{ json }`
@@ -184,13 +189,13 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
   Razor templates (`ItemsBefore = @<a …>…</a>`). Flash messages use `TempData.FlashSuccess/FlashError/Flash`
   (`FlashKeys`); local return URLs use `Url.LocalOrDefault`.
 - The admin is deliberately **dense**: `_LayoutAdmin` sets `<html class="admin-html">` (14px base) and
-  `admin.css` → "Density" (Presentation `Styles/admin/_density.scss`) tightens Bulma's variables under `.admin-shell`. An admin page header is one row:
+  `admin.css` → "Density" (Accounts `Styles/admin/_density.scss`) tightens Bulma's variables under `.admin-shell`. An admin page header is one row:
   `.admin-page-header` > `.admin-page-title-row` > `.admin-page-heading` (the ancestor crumbs in a `.breadcrumb`,
   no `is-active` crumb, then `<h1 class="title is-5">`; CSS draws the separator) plus any `is-small` actions.
   The body is `<div class="container[ is-fluid] admin-page-body">`, not a `<section class="section">`.
 - `TempData["Success"]`/`TempData["Error"]` flashes are rendered once by `_LayoutAdmin` (above the page header,
   not in a modal frame) for every admin view; views must not render them again.
-- **Identity pages wear the admin shell.** `_IdentityLayout` (Presentation) loads `admin.css` (Presentation's own asset), sets `admin-html`/`admin-shell identity-shell`, and renders the one-row page header from
+- **Identity pages wear the admin shell.** `_IdentityLayout` (Accounts) loads `admin.css` (Accounts' own asset), sets `admin-html`/`admin-shell identity-shell`, and renders the one-row page header from
   `ViewData["Title"]` (plus an optional `ViewData["IdentityCrumb"]`/`IdentityCrumbUrl` crumb), so pages render only
   their body: `<div class="container is-fluid admin-page-body">` for `Account/*`, bare content for `Account/Manage/*`
   (`Manage/_Layout` adds the "Account" crumb and the `_ManageNav` sidebar). There is **no navbar** on Identity

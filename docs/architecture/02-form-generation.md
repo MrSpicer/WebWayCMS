@@ -137,8 +137,8 @@ Pure logic over `IFormComponentRegistry`, unit-testable without a database. Reso
 
 ### 5.3 View Components
 
-Each EditorType has a corresponding ViewComponent in `WebWayCMS.Presentation/ViewComponents/Forms/`,
-all inheriting from `FormFieldViewComponentBase`. The base class renders the view for the field's
+Each EditorType has a corresponding ViewComponent in `WebWayCMS.Admin/ViewComponents/Forms/` (the image picker is in
+`WebWayCMS.Media`), all inheriting from `FormFieldViewComponentBase` (Presentation). The base class renders the view for the field's
 derived `FormFieldRenderMode` (`write`/`read`/`adminwrite`/`adminread`: read vs. write from
 `FormFieldContext.Mode`, admin vs. public from the request path), resolved through the
 `IFormFieldViewResolver` fallback chain with the field's `[FormProperty(FieldViewName)]` variant (see

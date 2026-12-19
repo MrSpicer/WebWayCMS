@@ -1,41 +1,72 @@
 # Architecture Overview
 
-This document maps the logical architecture of WebWayCMS. The system is a modular ASP.NET Core 10 CMS built as 11 focused class libraries (all prefixed `WebWayCMS`) consumed by a host web project (`MySite` is used as the example host name; [WebWayCMS.TestHost](https://github.com/MrSpicer/WebWayCMS.TestHost) is a working one in a separate repo).
+This document maps the logical architecture of WebWayCMS: an ASP.NET Core 10 CMS made of a **kernel**, which serves a public site on its own, and **modules**, which each add one feature. All libraries are prefixed `WebWayCMS` and are used by a host web project (`MySite` is used as the example host name; [WebWayCMS.TestHost](https://github.com/MrSpicer/WebWayCMS.TestHost) is a working one in a separate repo).
 
-The libraries are distributed as NuGet packages: a host references the single umbrella package **`WebWayCMS`**, which transitively pulls nine of the others (compiled Razor views and admin CSS/JS ship inside the packages); the built-in content widgets are the optional **`WebWayCMS.Widgets`** package. To stand up a new site, see [getting-started](../getting-started.md).
+The libraries are distributed as NuGet packages with their compiled Razor views, scripts and styles inside. A host references either
+
+- **`WebWayCMS`**, the metapackage: the kernel and every module; or
+- **`WebWayCMS.Kernel`** and the modules it wants. A module registers itself, so the reference is all it takes.
+
+To stand up a new site, see [getting-started](../getting-started.md).
 
 ## Library Structure
 
+**Kernel** (what `WebWayCMS.Kernel` brings):
+
 | Library | Contents |
 |---|---|
-| `WebWayCMS.Data` | DTOs, `CmsDbContext`, entity configurations, Services (content stores, media library/blob store), Migrations |
-| `WebWayCMS.Identity` | UserService, SmtpEmailSender, SmtpOptions, external-auth options |
-| `WebWayCMS.Forms` | Attributes (`[FormProperty]`, `[PageController]`, `[ContentZoneComponent]`, `[CmsRoute]`), FormPropertyBuilder, FormFieldsTagHelper |
-| `WebWayCMS.Routing` | CMSRouteTransformer, NotReservedConstraint, PageControllerRegistry |
-| `WebWayCMS.ContentZones` | WidgetRegistry |
-| `WebWayCMS.Core` | Controllers, Domain Models, ViewModels, MappingProfile, RichTextSanitizer, ImageValidator, admin handler contracts |
-| `WebWayCMS.Presentation` | Public ViewComponents, Views, Identity Areas, wwwroot |
-| `WebWayCMS.Admin` | Admin controllers, admin Razor views, AdminHandlerRegistry, admin wwwroot |
-| `WebWayCMS.Widgets` | Optional, self-registering: the built-in content widgets (Content Block, Page Navigation, Image, Article) and the Log Viewer, their configurations and views, and the `/wadmin/logs` seed page |
-| `WebWayCMS.Mcp` | MCP server: toolsets, transport wiring, personal-access-token authentication |
-| `WebWayCMS` | Bootstrap: ServiceCollectionExtensions, WebWayCmsApplicationBuilderExtensions, SerilogExtensions, CspOptions/CspPolicyBuilder, AuthRateLimiting |
-| `WebWayCMS.Startup` | Internal startup classes: CmsMiddlewarePipeline, CmsMigrationRunner, CmsSiteSeeder, CmsIdentitySeeder, CmsRegistrationSync and the registration seeders (widgets, page types, form components, content types), CmsRouteSeeder, CmsContentSeedRunner, McpTokenSeeder, CmsModuleDiscovery, CmsStartupHelpers and the `Cms*Registration` DI classes (database, rendering, admin, identity, HTTP infrastructure, caching, logging, data protection, health checks, sites, editing awareness) |
+| `WebWayCMS.Data` | DTOs, `CmsDbContext`, the content store, relations, variants, sites, the lifecycle gate, the kernel's migrations |
+| `WebWayCMS.Forms` | Attributes (`[FormProperty]`, `[ContentRelation]`, `[PageController]`, `[ContentZoneComponent]`, `[CmsRoute]`), FormPropertyBuilder, FormFieldsTagHelper |
+| `WebWayCMS.Routing` | CMSRouteTransformer, PageControllerRegistry |
+| `WebWayCMS.ContentZones` | WidgetRegistry, widget configurations |
+| `WebWayCMS.Core` | Public page controllers, write handlers, readers, view models, JSON seeder, HTML sanitizer, and the contracts an admin handler implements |
+| `WebWayCMS.Presentation` | ContentZone, Layout, RichText and RouteNavigation components, the fallback `_Layout`, the error view |
+| `WebWayCMS.Kernel` | The composition root: `AddWebWayCmsRendering`/`UseWebWayCmsRendering`, module discovery, migrations and provisioning, the pipeline, CSP, caching, health checks, Data Protection, Serilog setup, the Home page seed |
 
-Project references between them (nothing else — dependencies only flow downward):
+**Modules:**
+
+| Library | Contents | Host kinds |
+|---|---|---|
+| `WebWayCMS.Accounts` | ASP.NET Core Identity and its pages, passkeys, two-factor sign-in, email, rate limits, users and roles, and the styles the admin shares with the account pages | all |
+| `WebWayCMS.Accounts.Google` / `.Microsoft` / `.GitHub` | One external sign-in each, with its own NuGet dependency | all |
+| `WebWayCMS.Admin` | `/wadmin`: content screens, zone editor, preview, form controls, the role guard | admin |
+| `WebWayCMS.Media` | Images, the media library, `/media`, the image picker, social images, the Image widget | all |
+| `WebWayCMS.Articles` | Articles and article lists, the Article widget | all |
+| `WebWayCMS.ContentBlocks` | Content blocks and their widget | all |
+| `WebWayCMS.PageNavigation` | The Page Navigation widget | all |
+| `WebWayCMS.PageHistory` | Page and page layout history: entries, compare, revert | all |
+| `WebWayCMS.Scheduling` | Scheduled publish and unpublish | admin |
+| `WebWayCMS.EditingAwareness` | Presence and change notices | admin |
+| `WebWayCMS.UserManagement` | The Users and User Roles widgets and pages | admin |
+| `WebWayCMS.Dashboard` | The Dashboard widgets on `/wadmin` | admin |
+| `WebWayCMS.Logging` | The database log: store, Serilog sink, Log Viewer widget and page | all |
+| `WebWayCMS.Mcp` | The MCP server and the personal API tokens it accepts | all (the server itself: admin) |
+
+`WebWayCMS.Mcp.Tools` is not a module: it is the small library a module references to offer MCP tools (`AddMcpToolset<T>`) without referencing the server. `WebWayCMS.Widgets` is a second metapackage, with the modules that bring a content widget: ContentBlocks, PageNavigation, Media, Articles and Logging.
+
+Project references (nothing else; dependencies only flow downward):
 
 | Library | References |
 |---|---|
-| `WebWayCMS.Forms` | *(none)* |
-| `WebWayCMS.Identity` | *(none)* |
-| `WebWayCMS.Data` | *(none)* |
-| `WebWayCMS.Routing` | Data, Forms |
-| `WebWayCMS.ContentZones` | Data, Forms |
-| `WebWayCMS.Core` | Data, Forms, Routing, ContentZones, Identity |
-| `WebWayCMS.Mcp` | Core, Forms |
-| `WebWayCMS.Presentation` | Core, ContentZones, Identity |
-| `WebWayCMS.Admin` | Core, Presentation, Mcp |
-| `WebWayCMS` | all of the above |
-| `WebWayCMS.Widgets` | WebWayCMS (a host references it next to the umbrella; the umbrella does not reference it) |
+| `Data`, `Forms` | *(none)* |
+| `Routing`, `ContentZones` | Data, Forms |
+| `Core` | Data, Forms, Routing, ContentZones |
+| `Presentation` | Core, ContentZones |
+| `Kernel` | the six above |
+| `Mcp.Tools` | Core |
+| `Accounts`, `Articles`, `ContentBlocks`, `PageNavigation`, `Scheduling` | Kernel |
+| `Accounts.Google`, `.Microsoft`, `.GitHub` | Accounts |
+| `Media`, `Logging` | Kernel, Mcp.Tools |
+| `Admin` | Kernel, Accounts |
+| `PageHistory` | Kernel, Admin, Mcp.Tools |
+| `EditingAwareness`, `UserManagement` | Kernel, Accounts, Admin, Mcp.Tools |
+| `Dashboard` | Kernel, Accounts, Admin |
+| `Mcp` | Kernel, Accounts, Admin, Mcp.Tools |
+| `WebWayCMS`, `WebWayCMS.Widgets` | modules only; no code of their own |
+
+A module may depend on the kernel and on modules it names, never on a metapackage. A feature without its optional partners still works: articles need no admin, and a page's social image field is hidden when Media is not installed.
+
+**Namespaces follow the area, not the package:** `WebWayCMS.Models.Article` is in `WebWayCMS.Articles`, `WebWayCMS.Data.Models.ImageDTO` in `WebWayCMS.Media`. The area documents name the package where it is not obvious.
 
 ---
 
@@ -50,10 +81,10 @@ Project references between them (nothing else — dependencies only flow downwar
                                   │ calls
                                   ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│  CMS Bootstrap & Application Startup                                │
+│  CMS Bootstrap & Application Startup  (WebWayCMS.Kernel)             │
 │  ServiceCollectionExtensions · WebWayCmsApplicationBuilderExtensions│
 │  (Startup/) · SerilogExtensions                                     │
-│  Rendering pair · Admin pair · CSP · rate limiting · MCP mapping    │
+│  Rendering pair · Admin pair · module discovery · CSP               │
 └──┬──────────────┬──────────────┬──────────────┬─────────────────────┘
    │              │              │              │ registers / configures
    ▼              ▼              ▼              ▼
@@ -108,10 +139,9 @@ Project references between them (nothing else — dependencies only flow downwar
 
 ┌─────────────────────────────────────────────────────────────────────┐
 │  CMS View Components & Presentation  (cross-cutting rendering layer)│
-│  RouteNavigation · Layout · RichText · Dashboard* · Users · Admin   │
-│    Razor views                                                      │
-│  WebWayCMS.Widgets (optional): Page · ContentBlock · Article ·      │
-│    Image · LogViewer view components                                │
+│  Kernel: ContentZone · RouteNavigation · Layout · RichText          │
+│  Modules: Page · ContentBlock · Article · Image · LogViewer ·       │
+│    Dashboard* · Users · UserRoles, each with its Razor views        │
 │  IViewDiscoveryService                                              │
 └─────────────────────────────────────────────────────────────────────┘
 ```
@@ -145,16 +175,16 @@ The composition root. `AddWebWayCmsRendering` registers the EF contexts, all ser
 Three roles: `Admin` (full access), `Editor` (content write access on permitted types), `User` (authenticated, no admin access). `UserService` singleton provides `IsUserAdmin`/`IsUserAuthor` for view-layer role checks. Admin user is seeded from `AdminUser:Email`/`AdminUser:Password` secrets at startup. Password policy requires 12+ characters with digits, upper, lower, and non-alphanumeric characters, backed by account lockout, hardened auth cookies, and per-IP rate limiting on the auth endpoints.
 
 ### [Area 9: CMS View Components & Presentation](09-cms-presentation.md)
-CMS ships pre-compiled Razor views via `CompiledRazorAssemblyPart`. Built-in ViewComponents: `LayoutViewComponent` (11 column/layout variants), `RichTextViewComponent`, the Dashboard and user-management widgets, and (optional `WebWayCMS.Widgets` package) `PageViewComponent`, `ContentBlockViewComponent`, `ArticleViewComponent`, `ImageViewComponent`. Admin layout partials are in `Views/Shared/`. `IViewDiscoveryService` scans the filesystem to populate `ViewPicker` dropdowns and available controller view lists. Web project views override CMS views by path precedence.
+CMS ships pre-compiled Razor views via `CompiledRazorAssemblyPart`. The kernel has `LayoutViewComponent` (11 column/layout variants) and `RichTextViewComponent`; each module ships its own widgets with their views. Admin layout partials are in the Admin package's `Views/Shared/`. `IViewDiscoveryService` scans the filesystem to populate `ViewPicker` dropdowns and available controller view lists. Web project views override CMS views by path precedence.
 
 ### [Area 10: Web Application Layer](10-web-application.md)
 The host project is the top of the dependency graph. It provides five extension surfaces: custom page types (`PageControllerBase<TConfig>` + `[PageController]`), custom widgets (`ViewComponent` + `[ContentZoneComponent]`), custom content types (DTO + entity configuration + `AdminCrudModel<T>`), code-based routes (`[CmsRoute]`), and custom mapping profiles. `ErrorController` handles both exception handler and status code page routes.
 
 ### [Area 11: Deployment Modes](11-deployment-modes.md)
-The CMS boots either full-stack or rendering-only. `AddWebWayCmsAdmin`/`UseWebWayCmsAdmin` (aliased as `AddWebWayCms`/`UseWebWayCms`) register the `WebWayCMS.Admin` surface, seed roles and the admin user, and map MCP. `AddWebWayCmsRendering`/`UseWebWayCmsRendering` serve published content only. The split is a DI and pipeline boundary, not an assembly boundary.
+The CMS boots either full-stack or rendering-only. `AddWebWayCmsAdmin`/`UseWebWayCmsAdmin` (aliased as `AddWebWayCms`/`UseWebWayCms`) start every installed module, the admin ones included. `AddWebWayCmsRendering`/`UseWebWayCmsRendering` serve published content only. The mode decides which modules take part; the package references decide which code is deployed at all.
 
 ### [Area 12: MCP Server](12-mcp-server.md)
-`WebWayCMS.Mcp` exposes the admin feature set to AI agents over the Model Context Protocol. Opt-in via the `"Mcp"` config section; every caller sends a per-user personal access token and acts as that user, with the Admin role required and each write checked against its type's roles. Its toolsets dispatch generically through `IAdminHandlerRegistry`, so every content type is covered without per-type tool code.
+`WebWayCMS.Mcp` exposes the admin feature set to AI agents over the Model Context Protocol. Opt-in via the `"Mcp"` config section; every caller sends a per-user personal access token and acts as that user, with the Admin role required and each write checked against its type's roles. Its content toolsets dispatch generically through `IAdminHandlerRegistry`, so every content type is covered without per-type tool code.
 
 ### [Area 13: Security](13-security.md)
 Cross-cutting defences: a configurable Content-Security-Policy plus fixed security headers, server-side rich-text sanitization at the single save choke point, per-IP rate limiting on the Identity auth endpoints, Identity lockout and cookie hardening, and how the CKEditor license key reaches the browser without an inline script.

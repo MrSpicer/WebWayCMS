@@ -63,9 +63,9 @@ concrete type with a public parameterless constructor, else startup fails). A ho
 package. `AddWebWayCmsRendering` (and so every `AddWebWayCms*` overload with a configuration) runs
 `CmsModuleDiscovery` **before** the host's callback, so the host's own registrations come last and win:
 
-- **Candidates:** the entry assembly, every assembly named by its `[assembly: ApplicationPart]` attributes (the Web
-  SDK generates one per referenced MVC/Razor assembly, transitive references included) and every already loaded
-  assembly. A part that fails to load is logged and skipped; an assembly whose attributes cannot be read declares
+- **Candidates:** the entry assembly, every already loaded assembly, and every assembly named by their
+  `[assembly: ApplicationPart]` attributes (the Web SDK generates one in the host per referenced MVC/Razor assembly,
+  transitive references included). So the modules are found under `dotnet ef` too, where the entry assembly is the tool. A part that fails to load is logged and skipped; an assembly whose attributes cannot be read declares
   nothing.
 - **Order:** dependencies first (`DependsOn`), otherwise by assembly name, then module type name. Each module type is configured once, whether discovered or
   added explicitly with `AddModule` (a host whose entry assembly is not the app, e.g. a test host, adds it that way).
@@ -75,8 +75,9 @@ package. `AddWebWayCmsRendering` (and so every `AddWebWayCms*` overload with a c
 - A module typically calls `AddApplicationAssembly` for its own assembly, so its widgets, page types, form components
   and routes are seeded and its views are MVC parts.
 
-The built-in widgets ship this way: `WebWayCMS.Widgets` (`WidgetsModule`; see
-[Built-in Widgets Package](../widget-system.md#built-in-widgets-package)).
+Every CMS feature outside the kernel ships this way (`ArticlesModule`, `AdminModule`, …; see the
+[library map](README.md#library-structure)). A module offers MCP tools with `AddMcpToolset<T>()` from
+`WebWayCMS.Mcp.Tools`, which does not bring the server: without the MCP module the tools are never asked for.
 
 ### Startup and pipeline steps
 
@@ -265,7 +266,7 @@ both the host view locations and the compiled package application parts, so a ho
 views before Razor class libraries) — this is how a host overrides a built-in widget's rendering
 without touching the package. `WebWayCMS.TestHost` carries worked examples: the list-capable `Faq`
 widget (Single = one FAQ by slug or configured id, List = the FAQ list), `FaqCount` / `FaqTopic`, and `Views/Shared/Components/Layout/view.*.cshtml`
-files that override the `Layout` widget's views (from the `WebWayCMS.Widgets` package, which the TestHost references).
+files that override the `Layout` widget's views.
 
 ### Host-contributed form components
 

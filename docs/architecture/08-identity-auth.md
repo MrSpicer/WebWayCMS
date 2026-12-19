@@ -2,15 +2,18 @@
 
 **Namespaces:**
 - `WebWayCMS.Data.DbContexts` — `AccountsDbContext`
-- `WebWayCMS.Services` — `UserService`
-- `WebWayCMS.Identity` — `SmtpEmailSender`, `SmtpOptions`, `GoogleAuthOptions`, `MicrosoftAuthOptions`, `GitHubAuthOptions`
-- `WebWayCMS.Areas.Identity` — scaffolded ASP.NET Identity Razor Pages (in `WebWayCMS.Presentation`)
-- `WebWayCMS` — `AuthRateLimiting`, `CmsPasskeyEndpoints`
+- `WebWayCMS.Services` — `UserService` (in `WebWayCMS.Core`)
+- `WebWayCMS.Identity` — `SmtpEmailSender`, `SmtpOptions`, and `GoogleAuthOptions`, `MicrosoftAuthOptions`, `GitHubAuthOptions`, each in its own sign-in package
+- `WebWayCMS.Areas.Identity` — scaffolded ASP.NET Identity Razor Pages
+- `WebWayCMS` — `AuthRateLimiting`; `WebWayCMS.Startup` — `CmsIdentityRegistration`, `CmsIdentitySeeder`, `CmsPasskeyEndpoints`
+
+All in the `WebWayCMS.Accounts` package unless noted. A host without it has no sign-in, no account pages and no
+authentication scheme.
 
 **Depends on:** ASP.NET Identity, EF Core (`AccountsDbContext`), ASP.NET Core rate limiting
 **Consumed by:** All admin controllers (`[Authorize(Roles = "Admin")]`), `UserService` consumed in views and admin write checks, `CmsIdentitySeeder` for seeding
 
-> Roles and the admin user are seeded only by `UseWebWayCmsAdmin`. A rendering-only host still has
+> Roles and the admin user are seeded only by `UseWebWayCmsAdmin`. A rendering-only host with the Accounts package still has
 > Identity wired up (login, cookies, lockout, rate limiting) but seeds no roles and no admin user.
 
 ---
@@ -167,7 +170,7 @@ Seeding is skipped entirely if `WEBWAYCMS_SKIP_ROLESEED=true`.
 
 ## 5. Password Policy, Lockout, and Cookie Hardening
 
-All configured in `ServiceCollectionExtensions.ConfigureAuthorization`:
+All configured in `CmsIdentityRegistration.ConfigureAuthorization`:
 
 ```csharp
 services.AddDefaultIdentity<IdentityUser>(identityOptions =>
@@ -341,22 +344,23 @@ account" with a Resend link. The default page looked the user up from its `email
 "Unable to load user" for an unknown address — and could show the raw confirmation link; this one does
 neither.
 
-These pages live in **`WebWayCMS.Presentation`** (they did not move to `WebWayCMS.Admin`), are compiled into that assembly, and are served via `CompiledRazorAssemblyPart`. Both bootstrap modes therefore ship login and account management. To customize them in the Web project, scaffold the specific page(s) into `MySite/Areas/Identity/Pages/` — Web project views take precedence over CMS library views.
+These pages live in **`WebWayCMS.Accounts`**, are compiled into that assembly, and are served via `CompiledRazorAssemblyPart`. With the package, both bootstrap modes ship login and account management. To customize them in the Web project, scaffold the specific page(s) into `MySite/Areas/Identity/Pages/` — Web project views take precedence over CMS library views.
 
 ---
 
 ## 8. External Login (Google / Microsoft / GitHub)
 
-Three OAuth providers can be enabled, each gated on its own configuration:
+Three OAuth providers can be enabled. Each is a package of its own (`WebWayCMS.Accounts.Google`, `.Microsoft`, `.GitHub`;
+the metapackage has all three), gated on its own configuration:
 
-| Provider | Package | Config section |
+| Provider | Built on | Config section |
 |---|---|---|
 | Google | `Microsoft.AspNetCore.Authentication.Google` | `Authentication:Google` |
 | Microsoft Account | `Microsoft.AspNetCore.Authentication.MicrosoftAccount` | `Authentication:Microsoft` |
 | GitHub | `AspNet.Security.OAuth.GitHub` (aspnet-contrib) | `Authentication:GitHub` |
 
 Each section has `ClientId` and `ClientSecret` keys, supplied via user-secrets/environment and never
-committed. `CmsIdentityRegistration.ConfigureExternalLogins` binds each section to its options class
+committed. Each package's module binds its section to its options class
 and calls `.AddGoogle()`/`.AddMicrosoftAccount()`/`.AddGitHub()` **only when that provider's
 `ClientId` and `ClientSecret` are both non-empty**. A host that omits a provider's keys simply gets no
 button for it — the `Login`/`Register`/`ExternalLogins` UI already degrades gracefully to "no external
@@ -473,8 +477,8 @@ scaffolding, the endpoints and UI are hand-written against those framework-agnos
 **Storage.** The accounts registration sets `identityOptions.Stores.SchemaVersion =
 IdentitySchemaVersions.Version3`, which is what maps the `AspNetUserPasskeys` table in `AccountsDbContext`.
 
-**Endpoints** (minimal APIs in `WebWayCMS/Startup/CmsPasskeyEndpoints.cs`, mapped from
-`CmsMiddlewarePipeline.MapCmsEndpoints` so both pipelines get them):
+**Endpoints** (minimal APIs in `WebWayCMS.Accounts/Startup/CmsPasskeyEndpoints.cs`, mapped by a
+pipeline step in both modes):
 
 | Endpoint | Auth | Purpose |
 |---|---|---|
@@ -599,8 +603,8 @@ context so a later save in the same request doesn't retry it.
 
 ## 13. Personal Data Download
 
-`Manage/PersonalData.cshtml`'s "Download" button posts to `DownloadPersonalData`, now scaffolded in
-`WebWayCMS.Presentation`. `DownloadPersonalDataModel.OnPostAsync` reflects over `IdentityUser`'s
+`Manage/PersonalData.cshtml`'s "Download" button posts to `DownloadPersonalData`, scaffolded in
+`WebWayCMS.Accounts`. `DownloadPersonalDataModel.OnPostAsync` reflects over `IdentityUser`'s
 `[PersonalData]`-tagged properties, appends the user's external login provider keys and authenticator
 key, serializes the result to JSON, and returns it as a file download (`Content-Disposition:
 attachment; filename=PersonalData.json`).

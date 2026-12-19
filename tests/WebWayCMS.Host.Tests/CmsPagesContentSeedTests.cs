@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -137,27 +136,10 @@ public class CmsPagesContentSeedTests
         foreach (var source in _sources)
         {
             // A module for every kind of host may still add an admin page: its parent waits for the admin module.
-            var reachable = Reachable(source.Assembly!).Append(typeof(WebWayCMS.Admin.AdminModule).Assembly).ToHashSet();
+            var reachable = ModuleClosure.Of(source.Assembly!).Append(typeof(WebWayCMS.Admin.AdminModule).Assembly).ToHashSet();
             foreach (var reference in SeedReferenceResolver.CollectReferences(JsonNode.Parse(source.Json)))
                 Assert.That(owners[reference].Any(reachable.Contains), Is.True,
                     $"{source.Name} refers to {reference}, which must ship with the module, one it references, or the admin");
         }
-    }
-
-    /// <summary>The assembly and every CMS assembly it references, directly or not: installed whenever it is.</summary>
-    private static HashSet<Assembly> Reachable(Assembly assembly)
-    {
-        var found = new HashSet<Assembly> { assembly };
-        var open = new Queue<Assembly>(found);
-        while (open.TryDequeue(out var next))
-        {
-            foreach (var name in next.GetReferencedAssemblies().Where(n => n.Name!.StartsWith("WebWayCMS.", StringComparison.Ordinal)))
-            {
-                var referenced = Assembly.Load(name);
-                if (found.Add(referenced))
-                    open.Enqueue(referenced);
-            }
-        }
-        return found;
     }
 }

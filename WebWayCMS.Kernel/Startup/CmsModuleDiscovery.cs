@@ -6,9 +6,9 @@ namespace WebWayCMS.Startup;
 
 /// <summary>
 /// Finds the self-registering modules (<see cref="WebWayCmsModuleAttribute"/>) a host references and configures
-/// them on the builder. Candidates are the entry assembly, every assembly its SDK-generated
-/// <see cref="ApplicationPartAttribute"/>s name (one per referenced MVC/Razor assembly, transitive ones included)
-/// and every already loaded assembly. No package or dependency-model scan is needed.
+/// them on the builder. Candidates are the entry assembly, every already loaded assembly, and every assembly their
+/// SDK-generated <see cref="ApplicationPartAttribute"/>s name (a host has one per referenced MVC/Razor assembly,
+/// transitive ones included). No package or dependency-model scan is needed.
 /// </summary>
 internal static class CmsModuleDiscovery
 {
@@ -28,32 +28,46 @@ internal static class CmsModuleDiscovery
     }
 
     /// <summary>
-    /// The entry assembly, the assemblies it names as application parts (loaded with <paramref name="load"/>; one
-    /// that fails to load is logged and skipped) and the <paramref name="loaded"/> ones, distinct.
+    /// The entry assembly and the <paramref name="loaded"/> ones, each followed by the assemblies it names as
+    /// application parts (loaded with <paramref name="load"/>; one that fails to load is logged and skipped), distinct.
+    /// The entry assembly alone is not enough: under <c>dotnet ef</c> or a test runner it is the tool, and the host is
+    /// only one of the loaded assemblies.
     /// </summary>
     internal static IReadOnlyList<Assembly> CandidateAssemblies(
         Assembly? entry, Func<AssemblyName, Assembly> load, IEnumerable<Assembly> loaded)
     {
         var candidates = new List<Assembly>();
-        if (entry != null)
+        var requested = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var assembly in entry == null ? loaded : loaded.Prepend(entry))
         {
-            candidates.Add(entry);
-            foreach (var part in entry.GetCustomAttributes<ApplicationPartAttribute>())
+            candidates.Add(assembly);
+            foreach (var part in PartNames(assembly).Where(requested.Add))
             {
                 try
                 {
-                    candidates.Add(load(new AssemblyName(part.AssemblyName)));
+                    candidates.Add(load(new AssemblyName(part)));
                 }
                 catch (Exception ex)
                 {
-                    Logger.Warning(ex, "Could not load application part {Assembly} while looking for WebWayCMS modules",
-                        part.AssemblyName);
+                    Logger.Warning(ex, "Could not load application part {Assembly} while looking for WebWayCMS modules", part);
                 }
             }
         }
 
-        candidates.AddRange(loaded);
         return candidates.Distinct().ToList();
+    }
+
+    private static IReadOnlyList<string> PartNames(Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetCustomAttributes<ApplicationPartAttribute>().Select(a => a.AssemblyName).ToList();
+        }
+        catch (Exception ex)
+        {
+            Logger.Debug(ex, "Skipped the application parts of {Assembly} while looking for WebWayCMS modules", assembly.FullName);
+            return [];
+        }
     }
 
     /// <summary>The distinct module types the assemblies declare, ordered by assembly name then type name.</summary>

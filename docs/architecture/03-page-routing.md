@@ -597,7 +597,7 @@ List-mode `Faq` (TestHost) registers none: route generation receives the item's 
 ## 11. `AdminContentTypeConstraint` and `/wadmin` child pages
 
 `AdminContentController`'s routes are `wadmin/{contentType:admincontenttype}…`. `AdminContentTypeConstraint`
-(Core, registered as `admincontenttype` by `MapAdminTypes`) matches an incoming request only when
+(Core, registered as `admincontenttype` by the Admin module) matches an incoming request only when
 `IAdminHandlerRegistry` has a handler under that key. It asks the singleton `AdminContentTypeKeys` (the
 handler keys, read from the first request's registry and kept), so a `/wadmin/*` request — a CMS page such as
 `/wadmin/users` included — never builds the scoped registry and every handler just to answer that. Without it, those attribute routes outrank the
@@ -620,7 +620,7 @@ It is registered, but no shipped admin route uses it. The reserved words are:
 edit, delete, create, registry, api, reorder, versions
 ```
 
-Registered in the route constraint map by `MapAdminTypes` (admin mode only) via:
+Registered in the route constraint map by the Admin module via:
 ```csharp
 services.Configure<RouteOptions>(o => o.ConstraintMap["notreserved"] = typeof(NotReservedConstraint));
 ```

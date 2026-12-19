@@ -198,8 +198,8 @@ node delete. See [23-content-variants](23-content-variants.md#4-writes).
 | `ContentLifecycle` (scoped), forwarded as `IContentLifecycle` and `IContentChangeRecorder`; `HttpContentActorContext`; `ContentWriteServices` | `CmsRenderingRegistration` (both modes) |
 | `ContentLifecycleTransactionInterceptor` (singleton, an EF interceptor on `CmsDbContext`) | `CmsDatabaseRegistration` |
 | `AuthorizationLifecycleGuard` | `CmsRenderingRegistration` (both modes) |
-| `RoleLifecycleGuard`, as an `IContentAuthorizationGuard` | `CmsAdminRegistration` (admin mode) |
-| `ContentActivityLifecycleHandler` (the editors' change feed, [Area 21](21-editing-awareness.md)) | `CmsEditingRegistration` (admin mode) |
+| `RoleLifecycleGuard`, as an `IContentAuthorizationGuard` | `AdminModule` (admin mode) |
+| `ContentActivityLifecycleHandler` (the editors' change feed, [Area 21](21-editing-awareness.md)) | `EditingAwarenessModule` (admin mode) |
 | a host's guard / authorization guard / handler | `IWebWayCmsBuilder.AddLifecycleGuard<T>()` / `AddAuthorizationGuard<T>()` / `AddLifecycleHandler<T>()` (scoped, once per type) |
 
 A service built without the gate (unit tests, design time) falls back to

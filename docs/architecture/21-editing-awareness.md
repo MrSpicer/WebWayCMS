@@ -5,16 +5,17 @@
 - `WebWayCMS.Data.Services.Editing`: `EditingAwarenessOptions`, `IEditorPresenceStore` / `EfEditorPresenceStore`,
   `EditorPresenceBeat`, `IContentActivityStore` / `EfContentActivityStore`, `IEditorSessionContext`,
   `IContentRootResolver` / `ContentRootResolver`, `ContentActivityLifecycleHandler`
-- `WebWayCMS.Models.Editing` (Core): `IEditingAwarenessModel` / `EditingAwarenessModel`, `EditingScreen`,
+- `WebWayCMS.Models.Editing`: `IEditingAwarenessModel` / `EditingAwarenessModel`, `EditingScreen`,
   `EditingBeatRequest`, `EditingStatus`, `EditingPresenceEntry`, `EditingChangeEntry`, `EditingSession`
-- `WebWayCMS.Controllers.Admin` (Admin): `AdminEditingController`, `AdminEditingScreens`, `EditingActiveRequest`;
+- `WebWayCMS.Controllers.Admin`: `AdminEditingController`, `AdminEditingScreens`, `EditingActiveRequest`;
   `WebWayCMS.Admin.Partials.EditingAwarenessViewModel`
-- `WebWayCMS.Admin.Slots` (Admin): `EditingScreenObserver`, `EditingAwarenessSlotViewComponent`
+- `WebWayCMS.Admin.Slots`: `EditingScreenObserver`, `EditingAwarenessSlotViewComponent`
 - `WebWayCMS.Startup`: `HttpEditorSessionContext`, `CmsEditingRegistration`; `WebWayCMS.Editing`: `EditingAwarenessPruneService`
 - `WebWayCMS.Mcp`: `EditingToolset` (`list_active_editors`)
 
 **Depends on:** the [content lifecycle gate](20-content-lifecycle.md) (the change feed is one of its handlers),
 `PageZoneTree` (which page or layout an item belongs to), `IUserAdminService` (display names)
+All in the `WebWayCMS.EditingAwareness` package.
 **Admin mode only.** A rendering-only host registers none of it.
 
 ---

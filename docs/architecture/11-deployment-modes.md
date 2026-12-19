@@ -1,17 +1,21 @@
 # Area 11: Deployment Modes
 
 **Namespaces:**
-- `WebWayCMS` — `ServiceCollectionExtensions`, `WebWayCmsApplicationBuilderExtensions`
-- `WebWayCMS.Admin` — admin controllers, admin Razor views, `AdminHandlerRegistry`, admin `wwwroot`
+- `WebWayCMS` — `ServiceCollectionExtensions`, `WebWayCmsApplicationBuilderExtensions` (package `WebWayCMS.Kernel`),
+  `WebWayCmsAdminExtensions` (package `WebWayCMS.Admin`)
 
 **Depends on:** every other area (this is a bootstrap concern)
 **Consumed by:** Web project `Program.cs`
 
 ---
 
-## 1. Two Modes, One Codebase
+## 1. Two Choices: Packages and Mode
 
-A host chooses how much of the CMS to switch on by picking a pair of extension methods:
+A host decides twice how much of the CMS it has:
+
+- **Which packages it references** decides what is deployed. `WebWayCMS.Kernel` alone serves a public site, with no accounts,
+  admin or MCP code in the output; each module package adds its feature; `WebWayCMS` brings everything.
+- **Which pair of extension methods it calls** decides its mode, and so which of those modules take part:
 
 | Mode | DI | Startup | What it serves |
 |---|---|---|---|
@@ -33,12 +37,12 @@ Version selection is driven by `IContentReadContext`, registered **per mode**:
 - `AddWebWayCmsRendering` registers a sealed `PublishedContentReadContext` that hard-codes
   `ContentReadMode.Published`. A rendering-only host is therefore **physically incapable of serving a
   draft** — there is no code path to a draft read.
-- `AddWebWayCmsAdmin` replaces it with `PreviewAwareReadContext`, which serves `Draft` only when the
+- In admin mode the Admin module registers `PreviewAwareReadContext` instead, which serves `Draft` only when the
   user is authenticated as `Admin`/`Editor` **and** the request was marked as a draft read
   (`PreviewConstants.DraftRequestItemKey` in `HttpContext.Items` — set by `CMSRouteTransformer` for
   `/_preview/{nodeId}` and by the page zone editor). The mark is per request; there is no preview cookie.
 
-This is the same DI boundary described in §5: the rendering path resolves a context that can only ever
+This is the same boundary described in §5: the rendering path resolves a context that can only ever
 return published rows.
 
 ### Cache staleness on split deployments — solved
@@ -70,20 +74,19 @@ A rendering-only host's readiness therefore tracks the database it shares with t
 
 ## 2. What Each Mode Registers
 
-`AddWebWayCmsAdmin` calls `AddWebWayCmsRendering` first, so the admin mode is strictly additive.
+Both modes put the host together the same way (`CmsHostSetup`): the kernel, then every referenced module that applies to
+this kind of host (`IWebWayCmsModule.HostKinds`), then the host's own callback.
 
-**`AddWebWayCmsRendering`** — the database, forwarded headers, all content services and registries,
-all domain models under their **domain interfaces**, the mapper, Identity + cookie hardening, the
-database-backed Data Protection key ring, the health checks, rate limiting, `CspOptions`, and the `WebWayCMS.Core` / `.Forms` / `.Presentation` application parts.
-Full catalog in [07-cms-bootstrap](07-cms-bootstrap.md#2-addwebwaycmsrendering--di-registration-catalog).
+**The kernel, in both modes** — the database, forwarded headers, the content services and registries, the write handlers
+and readers of pages, page layouts and zones, the mapper, the Data Protection key ring, the health checks, caching,
+localization and `CspOptions`. Full catalog in
+[07-cms-bootstrap](07-cms-bootstrap.md#2-addwebwaycmsrendering--di-registration-catalog).
 
-**`AddWebWayCmsAdmin` adds:**
-- the `"notreserved"` route constraint
-- `IAdminHandlerRegistry` → `AdminHandlerRegistry`
-- one `IAdminCrudHandler` per admin screen, each over the already-registered write handler, and the role guard that
-  authorizes writes
-- the `WebWayCMS.Admin` assembly as an `AssemblyPart` **and** a `CompiledRazorAssemblyPart`
-- `AddWebWayCmsMcp(configuration)`
+**Modules in both modes** — Accounts and its external sign-ins, Media, Articles, ContentBlocks, PageNavigation,
+PageHistory, Logging and Mcp. On a rendering-only host they register no admin handlers, admin screens or MCP tools, and the
+Mcp module only keeps revoking the API tokens of users whose access ended.
+
+**Modules in admin mode only** — Admin, Dashboard, EditingAwareness, Scheduling and UserManagement.
 
 A rendering-only host therefore has the write handlers, but nothing reaches them: no controller exposes one, rendering
 reads through the read-only `I…Reader`s, and the lifecycle gate refuses every write that is not the system's, because
@@ -134,8 +137,8 @@ WEBWAYCMS_SKIP_CONTENTSEED=true
 
 ## 4. What Lives in `WebWayCMS.Admin`
 
-`WebWayCMS.Admin` is a `Microsoft.NET.Sdk.Razor` class library (`AddRazorSupportForMvc`). It
-contains MVC views only — no Razor Pages; the Identity pages stayed in `WebWayCMS.Presentation`.
+`WebWayCMS.Admin` is a `Microsoft.NET.Sdk.Razor` class library (`AddRazorSupportForMvc`) with MVC views only; the account
+pages are Razor Pages in `WebWayCMS.Accounts`.
 
 **Controllers**
 | Type | Route |
@@ -145,36 +148,31 @@ contains MVC views only — no Razor Pages; the Identity pages stayed in `WebWay
 | `ContentZoneApiController` | `[Route("api/contentzones")]` — JSON API for inline zone editing |
 | `GenericAdminPageController` | `[PageController]` page type behind `[Authorize(Roles = "Admin")]` |
 
-**Handlers** — `AdminHandlerRegistry` (the implementation only; the interfaces and
-`AdminCrudModel<T>` stay in `WebWayCMS.Core` so a content type's handlers don't depend on this assembly).
+**Handlers** — `AdminHandlerRegistry` (the implementation only; the interfaces and `AdminCrudModel<T>` are in
+`WebWayCMS.Core`, so a content module has its admin handlers without depending on this package).
 
-**Views** — `AdminArticle/`, `AdminCMSRoute/`, `AdminContentBlock/`, `AdminContentZone/`,
-`AdminPage/`, `AdminShared/`, `GenericAdminPage/`,
-`PageControllerRegistration/`, `WidgetRegistration/`, and `Shared/` (`_LayoutAdmin`,
-`_AdminNavbar`, `_DeleteConfirmModal`).
+**Views** — the screens of the kernel's content types and registries, the form controls, the zone editor, and `Shared/`
+(`_LayoutAdmin`, `_AdminNavbar`, `_DeleteConfirmModal` and the shared partials). A module ships its own screens: articles in
+`WebWayCMS.Articles`, images in `WebWayCMS.Media`, and so on.
 
-**Assets** — `wwwroot/css/{admin,content-zone-edit}.css` (Bulma and Font Awesome come from Presentation's `wwwroot`),
-`wwwroot/js/{admin,content-zone-edit,page-upsert,page-zones-edit}.js`, served as
-`~/_content/WebWayCMS.Admin/...`.
+**Assets** — `wwwroot/css/content-zone-edit.css` and `wwwroot/js/{admin,content-zone-edit,content-zone-drag,page-upsert,page-zones-edit,form-components,relation-modal,relation-children}.js`,
+served as `~/_content/WebWayCMS.Admin/...`. `admin.css`, Bulma, Font Awesome and `cms-text.js` are in Accounts, whose pages
+use them too.
 
 ---
 
-## 5. The Split Is a DI Boundary, Not an Assembly Boundary
+## 5. What a Rendering-Only Host Guarantees
 
-This is the important caveat. Rendering-only mode does not *remove* the admin code from the
-deployment:
+In rendering-only mode the admin modules are skipped, so **no admin route is mapped and no admin handler is resolvable**:
+the `WebWayCMS.Admin` application part is removed, and `AdminContentController`'s attribute routes are never discovered by
+`MapControllers()`. This holds even when the admin packages are in the output, as they are for a host on the `WebWayCMS`
+metapackage that picks its mode by configuration.
 
-- `WebWayCMS.csproj` has a `<ProjectReference>` to `WebWayCMS.Admin` (and to `WebWayCMS.Mcp`), so
-  the umbrella package always brings both along.
-- `EnsurePageControllerRegistrationsSeeded` and `EnsureCodeBasedRoutesSeeded` reference
-  `typeof(AdminContentController).Assembly` to decide what to scan — and both run in the rendering
-  path. The admin assembly is loaded either way.
+To keep the code off a public server as well, reference `WebWayCMS.Kernel` and the modules the site shows (for example
+`WebWayCMS.Widgets`) instead of the metapackage. Then there is no admin, Identity or MCP assembly in the output at all.
 
-What rendering-only actually guarantees is that **no admin route is mapped and no admin handler is
-resolvable**: `MapAdminTypes` never runs, so the `WebWayCMS.Admin` application part is never added
-and `AdminContentController`'s attribute routes are never discovered by `MapControllers()`.
-
-Treat it as defence in depth for a public host, not as a way to ship a smaller artifact.
+Hosts that share a database should have the same **content** modules. A host without one leaves its data alone (see
+[14-host-extensibility](14-host-extensibility.md)): public pages skip its widgets, and page types it would serve answer 404.
 
 A page renders in its Page Layout only when this host has the layout's file. The seeded **Admin** layout names
 `_LayoutAdmin`, which is in the admin package, so on a rendering-only host a page set to it keeps its `_ViewStart`
@@ -206,5 +204,6 @@ app.UseWebWayCmsRendering();
 ---
 
 *See also:* [07-cms-bootstrap](07-cms-bootstrap.md) for the full registration catalog and pipeline
-order, [06-admin-crud-framework](06-admin-crud-framework.md) for what the admin surface does, and
-[12-mcp-server](12-mcp-server.md) for the MCP endpoint that only admin mode maps.
+order, [06-admin-crud-framework](06-admin-crud-framework.md) for what the admin surface does,
+[12-mcp-server](12-mcp-server.md) for the MCP endpoint that only admin mode maps, and the TestHost repo's `KernelHost/` for a
+host on the kernel alone.

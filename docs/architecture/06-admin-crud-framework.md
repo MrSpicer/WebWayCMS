@@ -421,7 +421,7 @@ navigation. Zone Items is newest first (by position when filtered to a zone), gr
 registries (widgets, page types, content types, form components) and `cmsroutes` are not paged.
 
 Every admin list (Pages, Content Blocks, Images, Zones, Articles, Routes, the registries) uses one row layout,
-styled by `WebWayCMS.Presentation/Styles/admin/_admin-list.scss` (compiled into `admin.css`):
+styled by `WebWayCMS.Accounts/Styles/admin/_admin-list.scss` (compiled into `admin.css`):
 
 - **Title cell** (`td.admin-list-main`): the title is an `a.admin-list-title` linking to the item's main editing
   screen (a page → its zone editor, a zone → the zone editor, an article list → the Articles page filtered to it, everything else → Edit).

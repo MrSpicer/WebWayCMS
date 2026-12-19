@@ -13,12 +13,10 @@ cd "$(dirname "$0")/.."
 CONFIG="${1:-Release}"
 mkdir -p ./local-nuget
 
-# Leaf-to-root so each dependency is available as it is packed.
-for p in WebWayCMS.Forms WebWayCMS.Data WebWayCMS.Identity WebWayCMS.Routing \
-         WebWayCMS.ContentZones WebWayCMS.Core WebWayCMS.Mcp WebWayCMS.Presentation \
-         WebWayCMS.Admin WebWayCMS WebWayCMS.Widgets; do
-  echo "Packing $p ..."
-  dotnet pack "$p/$p.csproj" -c "$CONFIG" -o ./local-nuget
+# Every library: the kernel's, each module and the metapackages. The TestHost's project is not named WebWayCMS*.
+for project in WebWayCMS*/WebWayCMS*.csproj; do
+  echo "Packing $(basename "$project" .csproj) ..."
+  dotnet pack "$project" -c "$CONFIG" -o ./local-nuget
 done
 
 echo "Packed WebWayCMS packages into ./local-nuget"

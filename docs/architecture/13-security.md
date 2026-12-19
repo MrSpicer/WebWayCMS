@@ -153,7 +153,7 @@ is host-configurable through the `"Csp"` section.
 | `form-action` | `'self'` + `FormActionSources` |
 
 These are chosen so the admin UI works with zero configuration: CKEditor comes from its CDN. Bulma and
-Font Awesome are served locally (`~/_content/WebWayCMS.Presentation/css/bulma.min.css` and
+Font Awesome are served locally (`~/_content/WebWayCMS.Accounts/css/bulma.min.css` and
 `…/lib/font-awesome/css/all.min.css`), so they need no CDN allowance and send no visitor's IP address to a third
 party. A host page that loads a stylesheet or font from another CDN (cdnjs, Google Fonts, …) must allow it through
 `Csp:Directives`, repeating the default sources it still needs. Scripts from the CKEditor CDN are limited to the pinned release path, so no other
@@ -161,7 +161,8 @@ party. A host page that loads a stylesheet or font from another CDN (cdnjs, Goog
 
 **`form-action`.** Forms may only post to the site. A sign-in with an external provider posts to the site,
 which redirects the browser to the provider, and browsers check that redirect against `form-action`, so
-`CmsIdentityRegistration` adds each **configured** provider's origin to `Csp:FormActionSources`
+each sign-in package adds its provider's origin, when the provider is **configured**, to
+`Csp:FormActionSources`
 (`https://accounts.google.com`, `https://login.microsoftonline.com`, `https://github.com`). A host
 `Directives["form-action"]` replaces the whole directive, those sources included.
 

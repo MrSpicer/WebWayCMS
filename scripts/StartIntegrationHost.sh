@@ -2,15 +2,16 @@
 
 # Runs the Integration-Host example end-to-end as a scriptable smoke test:
 #   1. builds and starts the self-contained docker compose stack (web + rendering +
-#      postgres). All config is hardcoded (see docker-compose.yml); the only value
+#      kernel + postgres). All config is hardcoded (see docker-compose.yml); the only value
 #      taken from the environment is the optional CKEDITOR_LICENSE_KEY, which falls
 #      back to the TestHost's dotnet user-secret CKEditor:LicenseKey. The image
 #      builds the WebWayCMS libraries from source (project references) — no packing
 #      step is required. The rendering service is a rendering-only host on
 #      http://localhost:45854 sharing the same database (WEBWAYCMS_DEPLOYMENT_MODE=
 #      rendering, see WebWayCMS.TestHost/Program.cs); it starts after the admin host
-#      is healthy, so the two never run migrations concurrently.
-#   2. polls http://localhost:45847 and http://localhost:45854 until both answer 200,
+#      is healthy, so the two never run migrations concurrently. The kernel service is a
+#      host on WebWayCMS.Kernel alone, with its own database, on http://localhost:45855.
+#   2. polls http://localhost:45847, :45854 and :45855 until all three answer 200,
 #      then exits 0
 #
 # By default every run starts from a clean database: any existing stack is torn down
@@ -57,6 +58,7 @@ REPO_ROOT="$(pwd)"
 HOST_DIR="$REPO_ROOT/WebWayCMS.TestHost"
 TEST_URL="http://localhost:45847"
 RENDERING_URL="http://localhost:45854"
+KERNEL_URL="http://localhost:45855"
 TIMEOUT_SECONDS=300
 POLL_INTERVAL=5
 
@@ -171,10 +173,11 @@ else
     fi
     wait_for "$TEST_URL"
     wait_for "$RENDERING_URL"
+    wait_for "$KERNEL_URL"
 fi
 
 echo ""
-echo "Integration host is up at $TEST_URL (admin) and $RENDERING_URL (rendering-only)"
+echo "Integration host is up at $TEST_URL (admin), $RENDERING_URL (rendering-only) and $KERNEL_URL (kernel only)"
 echo ""
 echo "Stack left running. Stop it with:"
 echo "  ./scripts/TearDownIntegrationhost.sh      (add -p to keep the DB volume)"

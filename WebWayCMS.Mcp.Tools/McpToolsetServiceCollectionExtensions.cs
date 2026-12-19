@@ -20,16 +20,16 @@ namespace WebWayCMS.Mcp;
 public static class McpToolsetServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds <typeparamref name="TToolset"/>'s <c>[McpServerTool]</c> methods. The toolset is scoped: each call resolves
-    /// it, and the services it needs, from the request.
+    /// Adds <typeparamref name="TToolset"/>'s <c>[McpServerTool]</c> methods. Each call creates the
+    /// toolset, with the services it needs from the request. It is not a service itself: on a host without the MCP module
+    /// its <see cref="IMcpCaller"/> is missing, and the container would refuse to build.
     /// </summary>
     public static IServiceCollection AddMcpToolset<TToolset>(this IServiceCollection services) where TToolset : class
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddScoped<TToolset>();
         foreach (var method in typeof(TToolset).GetMethods(BindingFlags.Public | BindingFlags.Instance)
                      .Where(m => m.GetCustomAttribute<McpServerToolAttribute>() != null))
-            services.AddSingleton(McpServerTool.Create(method, ctx => ctx.Services!.GetRequiredService<TToolset>(), Options));
+            services.AddSingleton(McpServerTool.Create(method, ctx => ActivatorUtilities.CreateInstance<TToolset>(ctx.Services!), Options));
         return services;
     }
 
