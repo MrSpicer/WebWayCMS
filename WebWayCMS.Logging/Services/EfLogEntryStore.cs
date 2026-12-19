@@ -68,6 +68,10 @@ public sealed class EfLogEntryStore : ILogEntryStore
             var needle = category.ToLower();
             rows = rows.Where(r => r.Category != null && r.Category.ToLower().Contains(needle));
         }
+        if (query.SiteId is { } siteId)
+            rows = rows.Where(r => r.SiteId == siteId);
+        if (query.TenantId is { } tenantId)
+            rows = rows.Where(r => r.TenantId == tenantId);
 
         var total = await rows.CountAsync(ct);
         var page = await rows

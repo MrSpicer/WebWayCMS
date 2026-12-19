@@ -33,4 +33,16 @@ public interface ISiteService
 
     /// <summary>The ids of the sites whose default page layout is <paramref name="pageLayoutNodeId"/>.</summary>
     Task<IReadOnlyList<Guid>> GetSitesUsingDefaultPageLayoutAsync(Guid pageLayoutNodeId, CancellationToken ct = default);
+
+    /// <summary>Makes <paramref name="siteId"/> the default site; false when it does not exist.</summary>
+    Task<bool> SetDefaultAsync(Guid siteId, CancellationToken ct = default);
+
+    /// <summary>Deletes a non-default site that has no content nodes; refused with a reason when it still has content.</summary>
+    Task<(bool Success, string? ErrorMessage)> DeleteAsync(Guid siteId, CancellationToken ct = default);
+
+    /// <summary>Creates a concrete site (not the default) from a full definition, syncing host names, cultures and settings.</summary>
+    Task<SiteInfo?> CreateAsync(SiteDefinition declaration, CancellationToken ct = default);
+
+    /// <summary>Renames a site; false when it does not exist or the name is blank.</summary>
+    Task<bool> RenameAsync(Guid siteId, string name, CancellationToken ct = default);
 }

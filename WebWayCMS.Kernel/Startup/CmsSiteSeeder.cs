@@ -11,6 +11,9 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Tenancy;
+using Microsoft.Extensions.Configuration;
+
+using WebWayCMS.Data.Services.Tenancy;
 using WebWayCMS.Services.ContentSeeding;
 
 namespace WebWayCMS.Startup;
@@ -60,6 +63,23 @@ internal static class CmsSiteSeeder
                 }
             }
 
+            if (!CmsStartupHelpers.IsSkipped("WEBWAYCMS_SKIP_CONTENTSEED"))
+            {
+                var declaredTenants = services.GetRequiredService<ContentSeedSiteReader>().ReadDeclaredTenants();
+                if (declaredTenants.Count > 0)
+                {
+                    var configuration = services.GetRequiredService<IConfiguration>();
+                    var tenants = services.GetRequiredService<ITenantService>();
+                    foreach (var declaredTenant in declaredTenants)
+                    {
+                        var connection = declaredTenant.ConnectionStringReference is { Length: > 0 } reference
+                            ? configuration[reference]
+                            : null;
+                        tenants.EnsureAsync(declaredTenant.Id, declaredTenant.Name ?? "Tenant", connection)
+                            .GetAwaiter().GetResult();
+                    }
+                }
+            }
             var declared = CmsStartupHelpers.IsSkipped("WEBWAYCMS_SKIP_CONTENTSEED")
                 ? []
                 : services.GetRequiredService<ContentSeedSiteReader>().ReadDeclaredSites();

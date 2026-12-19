@@ -37,6 +37,9 @@ public sealed class ContentSeedSite
     /// </summary>
     public string? DefaultPageLayout { get; set; }
 
+    /// <summary>The tenant the site belongs to (null/empty: the default tenant).</summary>
+    public Guid? Tenant { get; set; }
+
     /// <summary>Per-site settings stored in the layered settings table. Secret keys are refused.</summary>
     public Dictionary<string, string>? Settings { get; set; }
 }

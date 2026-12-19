@@ -49,6 +49,29 @@ public sealed class ContentSeedSiteReader
         return declared;
     }
 
+    public IReadOnlyList<DeclaredTenant> ReadDeclaredTenants()
+    {
+        if (!_options.Enabled)
+            return [];
+        var declared = new List<DeclaredTenant>();
+        foreach (var source in _providers.SelectMany(p => p.GetSources()).OrderBy(s => s.Name, StringComparer.Ordinal))
+        {
+            ContentSeedTenant? tenant;
+            try
+            {
+                tenant = JsonSerializer.Deserialize<ContentSeedDocument>(source.Json, ContentFieldMerger.JsonOptions)?.Tenant;
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+            if (tenant == null || tenant.Id == Guid.Empty)
+                continue;
+            declared.Add(new DeclaredTenant(tenant.Id, tenant.Name, tenant.ConnectionString, source.Name));
+        }
+        return declared;
+    }
+
     /// <summary>What a <c>site</c> block of <paramref name="source"/> declares.</summary>
     internal static SiteDefinition ToDefinition(ContentSeedSite site, string source)
     {
@@ -56,6 +79,7 @@ public sealed class ContentSeedSiteReader
         return new SiteDefinition(site.Id, site.Name, hostnames.Select(h => h.Name).ToList(), source)
         {
             IsDefault = site.Default,
+            TenantId = site.Tenant is { } t && t != Guid.Empty ? t : null,
             HostnameKinds = hostnames.GroupBy(h => h.Name).ToDictionary(g => g.Key, g => g.First().Kind),
             Cultures = (site.Cultures ?? [])
                 .Select(c => new SiteCultureDefinition(c.Culture ?? string.Empty, c.Default, c.Public ?? true))

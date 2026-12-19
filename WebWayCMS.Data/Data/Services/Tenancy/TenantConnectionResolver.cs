@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using WebWayCMS.Data.DbContexts;
@@ -11,6 +12,7 @@ namespace WebWayCMS.Data.Services.Tenancy;
 public sealed class TenantConnectionResolver : ITenantConnectionResolver
 {
     private readonly IServiceScopeFactory _scopes;
+    private readonly IDataProtectionProvider? _dataProtection;
     private readonly ConcurrentDictionary<Guid, string> _cache = new();
 
     public TenantConnectionResolver(IServiceScopeFactory scopes, IServiceProvider services)
@@ -19,6 +21,7 @@ public sealed class TenantConnectionResolver : ITenantConnectionResolver
         ArgumentNullException.ThrowIfNull(services);
         MainConnectionString = services.GetService<IConfiguration>()?.GetConnectionString("DefaultConnection")
             ?? string.Empty;
+        _dataProtection = services.GetService<IDataProtectionProvider>();
     }
 
     public string MainConnectionString { get; }
@@ -36,8 +39,9 @@ public sealed class TenantConnectionResolver : ITenantConnectionResolver
         if (tenant == null || tenant.IsDefault || string.IsNullOrWhiteSpace(tenant.ConnectionString))
             return MainConnectionString;
 
-        _cache[id] = tenant.ConnectionString;
-        return tenant.ConnectionString;
+        var connection = TenantConnectionSecret.Unprotect(_dataProtection, tenant.ConnectionString);
+        _cache[id] = connection;
+        return connection;
     }
 
     /// <summary>Forgets a tenant's cached connection (after an update).</summary>

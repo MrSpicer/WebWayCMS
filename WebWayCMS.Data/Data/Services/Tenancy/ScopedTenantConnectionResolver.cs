@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using WebWayCMS.Data.DbContexts;
 
@@ -8,11 +9,13 @@ public sealed class ScopedTenantConnectionResolver : IScopedTenantConnectionReso
 {
     private readonly CatalogDbContext _catalog;
     private readonly string _main;
+    private readonly IDataProtectionProvider? _dataProtection;
 
-    public ScopedTenantConnectionResolver(CatalogDbContext catalog, ITenantConnectionResolver main)
+    public ScopedTenantConnectionResolver(CatalogDbContext catalog, ITenantConnectionResolver main, IDataProtectionProvider? dataProtection = null)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _main = main?.MainConnectionString ?? throw new ArgumentNullException(nameof(main));
+        _dataProtection = dataProtection;
     }
 
     public string Resolve(Guid? tenantId)
@@ -20,6 +23,7 @@ public sealed class ScopedTenantConnectionResolver : IScopedTenantConnectionReso
         if (tenantId is not { } id || id == TenantDefaults.DefaultTenantId)
             return _main;
         var tenant = _catalog.Tenants.AsNoTracking().FirstOrDefault(t => t.Id == id);
-        return tenant is { IsDefault: false, ConnectionString: { Length: > 0 } cs } ? cs : _main;
+        return tenant is { IsDefault: false, ConnectionString: { Length: > 0 } cs }
+            ? TenantConnectionSecret.Unprotect(_dataProtection, cs) : _main;
     }
 }

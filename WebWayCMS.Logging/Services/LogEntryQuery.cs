@@ -29,6 +29,12 @@ public sealed record LogEntryQuery
     /// <summary>Case-insensitive text matched against the category only.</summary>
     public string? Category { get; init; }
 
+    /// <summary>Only entries logged for this site (site Admin scoping); null includes every site.</summary>
+    public Guid? SiteId { get; init; }
+
+    /// <summary>Only entries logged for this tenant; null includes every tenant.</summary>
+    public Guid? TenantId { get; init; }
+
     /// <summary>How many matching entries to skip.</summary>
     public int Skip { get; init; }
 

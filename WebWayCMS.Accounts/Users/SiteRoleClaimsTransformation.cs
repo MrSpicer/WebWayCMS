@@ -49,6 +49,7 @@ public sealed class SiteRoleClaimsTransformation : IClaimsTransformation
             return hit;
 
         var roles = new List<string>();
+        var isSystemAdmin = false;
         if (!string.IsNullOrEmpty(userId))
         {
             Guid? siteId;
@@ -61,15 +62,16 @@ public sealed class SiteRoleClaimsTransformation : IClaimsTransformation
                 siteId = null;
             }
             var tenantId = _tenantContext.TenantId;
-            var grants = _context.Set<SiteGrantDTO>().AsNoTracking()
+            var grants = await _context.Set<SiteGrantDTO>().AsNoTracking()
                 .Where(g => g.UserId == userId
                     && (g.Scope == SiteGrantScope.System
                         || (g.Scope == SiteGrantScope.Tenant && g.ScopeId == tenantId)
                         || (siteId != null && g.Scope == SiteGrantScope.Site && g.ScopeId == siteId)))
-                .Select(g => g.RoleName)
+                .Select(g => new { g.RoleName, g.Scope })
                 .Distinct()
                 .ToListAsync();
-            roles = await grants;
+            roles = grants.Select(g => g.RoleName).Distinct().ToList();
+            isSystemAdmin = grants.Any(g => g.Scope == SiteGrantScope.System && g.RoleName == UserProfileRules.AdminRole);
         }
 
         var identities = principal.Identities
@@ -85,6 +87,8 @@ public sealed class SiteRoleClaimsTransformation : IClaimsTransformation
         {
             foreach (var role in roles)
                 target.AddClaim(new Claim(target.RoleClaimType, role));
+            if (isSystemAdmin)
+                target.AddClaim(new Claim("wwc:system_admin", "true"));
         }
 
         if (http != null)

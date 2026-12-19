@@ -7,6 +7,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 using WebWayCMS.Data.Services.Logging;
+using WebWayCMS.Data.Services.Sites;
 
 namespace WebWayCMS.Mcp;
 
@@ -22,12 +23,16 @@ public sealed class LogToolset
 
     private readonly ILogEntryStore _logs;
     private readonly IMcpCaller _caller;
+    private readonly ISiteContext? _siteContext;
 
-    public LogToolset(ILogEntryStore logs, IMcpCaller caller)
+    public LogToolset(ILogEntryStore logs, IMcpCaller caller, ISiteContext? siteContext = null)
     {
         _logs = logs ?? throw new ArgumentNullException(nameof(logs));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
+        _siteContext = siteContext;
     }
+
+    private bool IsSystemAdmin => _caller.User!.HasClaim("wwc:system_admin", "true");
 
     [McpServerTool(Name = "list_logs", ReadOnly = true, OpenWorld = false)]
     [Description("Lists the application's stored log entries, newest first: time, level, message, source (logger category), request path, trace id, host, and the exception (cut to 4 KB; get_log returns it whole). Only levels at or above the configured DatabaseLogging:MinimumLevel (Warning by default) are stored. Paged: total is the match count.")]
@@ -52,6 +57,11 @@ public sealed class LogToolset
             Skip = skip,
             Take = take,
         }.Normalized();
+        if (_siteContext != null && !IsSystemAdmin)
+        {
+            var site = _siteContext.SiteId ?? throw new McpException("No site is set.");
+            query = query with { SiteId = site };
+        }
 
         var page = await _logs.ListAsync(query, ct);
         return new McpLogPage(
@@ -67,6 +77,9 @@ public sealed class LogToolset
     {
         McpToolHelpers.RequireAdmin(_caller);
         var entry = await _logs.GetAsync(id, ct) ?? throw new McpException($"No log entry found with id {id}.");
+        if (_siteContext != null && !IsSystemAdmin
+            && (_siteContext.SiteId is not { } site || entry.Entry.SiteId != site))
+            throw new McpException($"No log entry found with id {id}.");
         return ToMcp(entry, int.MaxValue, includeProperties: true);
     }
 

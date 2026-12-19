@@ -12,6 +12,9 @@ public sealed class ContentSeedDocument
     /// </summary>
     public ContentSeedSite? Site { get; set; }
 
+    /// <summary>A tenant this document declares (created once; its connection string reference is resolved from configuration).</summary>
+    public ContentSeedTenant? Tenant { get; set; }
+
     /// <summary>
     /// <c>"language"</c> makes the document's translated items apply by language: an item naming <c>fr</c> applies to
     /// <c>fr</c> when the site enables it, and to each enabled regional French culture that cannot already fall back

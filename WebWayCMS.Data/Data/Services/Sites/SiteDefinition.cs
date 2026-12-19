@@ -23,4 +23,7 @@ public sealed record SiteDefinition(Guid Id, string? Name, IReadOnlyList<string>
 
     /// <summary>Per-site settings declared in the seed block (non-secret keys only).</summary>
     public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The tenant the site belongs to; null keeps the default tenant (or the existing one).</summary>
+    public Guid? TenantId { get; init; }
 }

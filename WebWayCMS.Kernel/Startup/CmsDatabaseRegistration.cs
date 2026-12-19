@@ -30,6 +30,7 @@ internal static class CmsDatabaseRegistration
         services.AddSingleton<ITenantContext, TenantContext>();
         services.AddSingleton<ITenantProvisioner, TenantProvisioner>();
         services.AddScoped<ITenantService, TenantService>();
+        services.AddScoped<ICatalogGuard, AllowAllCatalogGuard>();
         var connectionString = ConnectionString(configuration);
         services.AddDbContext<CatalogDbContext>(options =>
             Configure(options, connectionString, CatalogDbContext.HistoryTable));

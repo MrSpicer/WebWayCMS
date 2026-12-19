@@ -1128,4 +1128,16 @@
   <data name="Data Protection is not configured for secret settings." xml:space="preserve">
     <value>未为机密设置配置数据保护。</value>
   </data>
+  <data name="No content database is available to check the site." xml:space="preserve">
+    <value>没有可用于检查站点的内容数据库。</value>
+  </data>
+  <data name="Site not found." xml:space="preserve">
+    <value>未找到站点。</value>
+  </data>
+  <data name="The default site cannot be deleted; make another site the default first." xml:space="preserve">
+    <value>不能删除默认站点；请先将另一个站点设为默认。</value>
+  </data>
+  <data name="The site still has content; delete or move its items first." xml:space="preserve">
+    <value>该站点仍有内容；请先删除或移动其项目。</value>
+  </data>
 </root>

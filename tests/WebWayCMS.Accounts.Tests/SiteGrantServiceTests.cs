@@ -1,0 +1,109 @@
+using System.Security.Claims;
+
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+using NUnit.Framework;
+
+using WebWayCMS.Data.DbContexts;
+
+using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Users;
+
+namespace WebWayCMS.Data.Tests;
+
+[TestFixture]
+public class SiteGrantServiceTests
+{
+    private AccountsDbContext _context = null!;
+    private SiteGrantService _service = null!;
+    private readonly Guid _tenant = Guid.NewGuid();
+    private readonly Guid _site = Guid.NewGuid();
+    private readonly string _userId = Guid.NewGuid().ToString();
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        _context = TestContexts.Accounts(TestContexts.NewDb());
+        _context.Set<IdentityUser>().Add(new IdentityUser { Id = _userId, UserName = "u", Email = "u@x" });
+        _context.Set<IdentityRole>().Add(new IdentityRole("Admin") { NormalizedName = "ADMIN" });
+        await _context.SaveChangesAsync();
+        _service = new SiteGrantService(_context);
+    }
+
+    [TearDown]
+    public void TearDown() => _context.Dispose();
+
+    private static ClaimsPrincipal Caller(string? id) => id == null
+        ? new ClaimsPrincipal(new ClaimsIdentity())
+        : new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id)], "test"));
+
+    private async Task Grant(SiteGrantScope scope, Guid? scopeId, string role = "Admin")
+    {
+        _context.Set<SiteGrantDTO>().Add(new SiteGrantDTO { Id = Guid.NewGuid(), UserId = _userId, RoleName = role, Scope = scope, ScopeId = scopeId });
+        await _context.SaveChangesAsync();
+    }
+
+    [Test]
+    public async Task SystemAndSiteAdmin_Checks_UseGrantsAndLegacyRole()
+    {
+        Assert.Multiple(async () =>
+        {
+            Assert.That(() => new SiteGrantService(null!), Throws.ArgumentNullException);
+            Assert.That(await _service.IsSystemAdminAsync(null), Is.False);
+            Assert.That(await _service.IsSystemAdminAsync(Caller("nobody")), Is.False);
+            Assert.That(await _service.IsSystemAdminAsync(Caller(_userId)), Is.False);
+            Assert.That(await _service.IsSiteAdminAsync(Caller(_userId), _site, _tenant), Is.False);
+        });
+
+        await Grant(SiteGrantScope.Site, _site);
+        Assert.That(await _service.IsSiteAdminAsync(Caller(_userId), _site, _tenant), Is.True);
+        Assert.That(await _service.IsSystemAdminAsync(Caller(_userId)), Is.False);
+
+        // Legacy memberships count for backwards compatibility.
+        var adminRoleId = await _context.Set<IdentityRole>().Where(r => r.Name == "Admin").Select(r => r.Id).SingleAsync();
+        _context.Set<IdentityUserRole<string>>().Add(new IdentityUserRole<string> { UserId = _userId, RoleId = adminRoleId });
+        await _context.SaveChangesAsync();
+        Assert.That(await _service.IsSystemAdminAsync(Caller(_userId)), Is.True);
+        Assert.That(await _service.IsSiteAdminAsync(Caller(_userId), Guid.NewGuid(), Guid.NewGuid()), Is.True);
+
+        _context.Set<IdentityUserRole<string>>().RemoveRange(_context.Set<IdentityUserRole<string>>());
+        await Grant(SiteGrantScope.Tenant, _tenant);
+        Assert.That(await _service.IsSiteAdminAsync(Caller(_userId), _site, _tenant), Is.True);
+        await Grant(SiteGrantScope.System, null);
+        Assert.That(await _service.IsSystemAdminAsync(Caller(_userId)), Is.True);
+    }
+
+    [Test]
+    public async Task ListAndVisibleSites_FilterByApplicableGrants()
+    {
+        await Grant(SiteGrantScope.Site, _site, "Editor");
+        await Grant(SiteGrantScope.Tenant, _tenant, "User");
+        await Grant(SiteGrantScope.System, null, "Admin");
+        var other = Guid.NewGuid();
+
+        var list = await _service.ListForSiteAsync(_site, _tenant);
+        var visible = await _service.VisibleSiteIdsAsync(Caller(_userId), [_site, other], id => id == _site ? _tenant : Guid.NewGuid());
+        var anonymous = await _service.VisibleSiteIdsAsync(Caller(null), [_site], _ => null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(list.Select(g => g.RoleName).OrderBy(n => n), Is.EqualTo(new[] { "Admin", "Editor", "User" }));
+            Assert.That(visible, Is.EqualTo(new[] { _site, other }));
+            Assert.That(anonymous, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task SetGrants_ReplacesScope_AndRefusesUnknownUserOrRole()
+    {
+        Assert.Multiple(async () =>
+        {
+            Assert.That((await _service.SetGrantsAsync("missing", ["Admin"], SiteGrantScope.Site, _site)).ErrorMessage, Is.EqualTo("User not found."));
+            Assert.That((await _service.SetGrantsAsync(_userId, ["Ghost"], SiteGrantScope.Site, _site)).ErrorMessage, Is.EqualTo("Role 'Ghost' does not exist."));
+            Assert.That((await _service.SetGrantsAsync(_userId, ["Admin", " "], SiteGrantScope.Site, _site)).Success, Is.True);
+            Assert.That((await _service.SetGrantsAsync(_userId, ["Admin"], SiteGrantScope.System, null)).Success, Is.True);
+            Assert.That((await _service.SetGrantsAsync(_userId, [], SiteGrantScope.Site, _site)).Success, Is.True);
+        });
+    }
+}

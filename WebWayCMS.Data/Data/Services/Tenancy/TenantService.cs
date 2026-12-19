@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
@@ -10,11 +11,13 @@ public sealed class TenantService : ITenantService
 {
     private readonly CatalogDbContext _catalog;
     private readonly ITenantProvisioner _provisioner;
+    private readonly IDataProtectionProvider? _dataProtection;
 
-    public TenantService(CatalogDbContext catalog, ITenantProvisioner provisioner)
+    public TenantService(CatalogDbContext catalog, ITenantProvisioner provisioner, IDataProtectionProvider? dataProtection = null)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _provisioner = provisioner ?? throw new ArgumentNullException(nameof(provisioner));
+        _dataProtection = dataProtection;
     }
 
     public async Task<IReadOnlyList<TenantDTO>> ListAsync(CancellationToken ct = default)
@@ -30,7 +33,8 @@ public sealed class TenantService : ITenantService
         {
             Id = Guid.NewGuid(),
             Name = name.Trim(),
-            ConnectionString = string.IsNullOrWhiteSpace(connectionString) ? null : connectionString,
+            ConnectionString = string.IsNullOrWhiteSpace(connectionString)
+                ? null : TenantConnectionSecret.Protect(_dataProtection, connectionString),
             State = TenantState.Active,
             CreatedUtc = DateTime.UtcNow
         };
@@ -50,9 +54,29 @@ public sealed class TenantService : ITenantService
             return (false, "Tenant not found.");
         existing.Name = tenant.Name.Trim();
         if (!existing.IsDefault)
-            existing.ConnectionString = string.IsNullOrWhiteSpace(tenant.ConnectionString) ? existing.ConnectionString : tenant.ConnectionString;
+            existing.ConnectionString = string.IsNullOrWhiteSpace(tenant.ConnectionString)
+                ? existing.ConnectionString
+                : TenantConnectionSecret.Protect(_dataProtection, tenant.ConnectionString);
         await _catalog.SaveChangesAsync(ct);
         return (true, null);
+    }
+
+    public async Task EnsureAsync(Guid id, string name, string? connectionString, CancellationToken ct = default)
+    {
+        if (await _catalog.Tenants.AnyAsync(t => t.Id == id, ct))
+            return;
+        _catalog.Tenants.Add(new TenantDTO
+        {
+            Id = id,
+            Name = string.IsNullOrWhiteSpace(name) ? "Tenant" : name.Trim(),
+            IsDefault = false,
+            ConnectionString = string.IsNullOrWhiteSpace(connectionString)
+                ? null : TenantConnectionSecret.Protect(_dataProtection, connectionString),
+            State = TenantState.Active,
+            CreatedUtc = DateTime.UtcNow
+        });
+        await _catalog.SaveChangesAsync(ct);
+        await _provisioner.ProvisionAsync(id, ct);
     }
 
     public async Task<(bool Success, string? ErrorMessage)> SetStateAsync(Guid id, TenantState state, CancellationToken ct = default)

@@ -95,6 +95,7 @@ internal static class CmsIdentityRegistration
         // What scheduled work done in a user's name runs as.
         services.AddScoped<IUserPrincipalSource, IdentityUserPrincipalSource>();
         services.AddScoped<IUserAdminService, UserAdminService>();
+        services.AddScoped<ISiteGrantService, SiteGrantService>();
         // The invitation-acceptance logic behind the AcceptInvitation page (both modes; a rendering-only
         // host still serves the page, it just has no one inviting).
         services.AddScoped<Users.IAcceptInvitationService, Users.AcceptInvitationService>();

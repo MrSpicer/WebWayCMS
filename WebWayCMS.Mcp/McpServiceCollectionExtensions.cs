@@ -63,6 +63,9 @@ public static class McpServiceCollectionExtensions
         services.AddMcpToolset<VersionToolset>();
         services.AddMcpToolset<ChildContentToolset>();
         services.AddMcpToolset<SiteToolset>();
+        services.AddMcpToolset<TenantToolset>();
+        services.AddMcpToolset<SiteGrantToolset>();
+        services.AddMcpToolset<SiteSettingsToolset>();
 
         // The server offers every McpServerTool in DI: the ones above and what other modules add.
         services.AddMcpServer()

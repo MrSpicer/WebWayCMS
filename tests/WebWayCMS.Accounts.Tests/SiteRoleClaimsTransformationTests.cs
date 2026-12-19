@@ -97,6 +97,7 @@ public class SiteRoleClaimsTransformationTests
         Assert.Multiple(() =>
         {
             Assert.That(first, Is.SameAs(second));
+            Assert.That(first.HasClaim("wwc:system_admin", "true"), Is.False);
             Assert.That(first.IsInRole("Admin"), Is.False, "the cookie's Admin claim is removed");
             Assert.That(first.IsInRole("SystemRole"), Is.True);
             Assert.That(first.IsInRole("TenantRole"), Is.True);
@@ -104,6 +105,22 @@ public class SiteRoleClaimsTransformationTests
             Assert.That(first.IsInRole("OtherSiteRole"), Is.False);
             Assert.That(first.IsInRole("OtherTenantRole"), Is.False);
             Assert.That(principal.IsInRole("Admin"), Is.True, "the original principal is not mutated");
+        });
+    }
+
+    [Test]
+    public async Task Transform_SystemAdminGrant_AddsSystemAdminClaimAndRole()
+    {
+        _siteContext.SiteId.Returns(Guid.NewGuid());
+        _tenantContext.TenantId.Returns(Guid.NewGuid());
+        await AddGrant(null, SiteGrantScope.System, "Admin");
+
+        var result = await _transformation.TransformAsync(Principal());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.HasClaim("wwc:system_admin", "true"), Is.True);
+            Assert.That(result.IsInRole("Admin"), Is.True);
         });
     }
 

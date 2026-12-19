@@ -113,6 +113,8 @@ public sealed class SiteService : ISiteService
         }
 
         var site = await TrackedSiteAsync(s => s.Id == declaration.Id, ct) ?? await CreateSiteAsync(declaration, ct);
+        if (declaration.TenantId is { } tenantId && tenantId != Guid.Empty && site.TenantId != tenantId)
+            site.TenantId = tenantId;
         await SyncAsync(site, declaration, ct);
         await SyncCulturesAsync(site, declaration.Cultures, ct);
         await ApplySettingsAsync(site.Id, declaration.Settings, declaration.Source, ct);
@@ -120,7 +122,7 @@ public sealed class SiteService : ISiteService
 
     private async Task<SiteDTO> CreateSiteAsync(SiteDefinition declaration, CancellationToken ct)
     {
-        var site = new SiteDTO { Id = declaration.Id, TenantId = Tenancy.TenantDefaults.DefaultTenantId, Name = NameOf(declaration) ?? UnnamedSiteName, CreatedUtc = DateTime.UtcNow };
+        var site = new SiteDTO { Id = declaration.Id, TenantId = declaration.TenantId ?? Tenancy.TenantDefaults.DefaultTenantId, Name = NameOf(declaration) ?? UnnamedSiteName, CreatedUtc = DateTime.UtcNow };
         _context.Set<SiteDTO>().Add(site);
         var saved = await SaveOrReadWinnerAsync(site, s => s.Id == declaration.Id, ct);
         if (ReferenceEquals(saved, site))
@@ -320,7 +322,7 @@ public sealed class SiteService : ISiteService
         var site = new SiteDTO
         {
             Id = declaration?.Id ?? Guid.NewGuid(),
-            TenantId = Tenancy.TenantDefaults.DefaultTenantId,
+            TenantId = declaration?.TenantId ?? Tenancy.TenantDefaults.DefaultTenantId,
             Name = NameOf(declaration) ?? GeneratedSiteName,
             IsDefault = true,
             CreatedUtc = DateTime.UtcNow
@@ -417,6 +419,84 @@ public sealed class SiteService : ISiteService
 
     private Task<SiteDTO?> TrackedSiteAsync(System.Linq.Expressions.Expression<Func<SiteDTO, bool>> predicate, CancellationToken ct)
         => _context.Set<SiteDTO>().Include(s => s.Hostnames).FirstOrDefaultAsync(predicate, ct);
+
+
+    public async Task<bool> SetDefaultAsync(Guid siteId, CancellationToken ct = default)
+    {
+        var target = await TrackedSiteAsync(s => s.Id == siteId, ct);
+        if (target == null)
+            return false;
+        if (target.IsDefault)
+            return true;
+        var currentDefault = await TrackedSiteAsync(s => s.IsDefault, ct);
+        if (currentDefault != null)
+        {
+            currentDefault.IsDefault = false;
+            await _context.SaveChangesAsync(ct);
+        }
+        target.IsDefault = true;
+        await _context.SaveChangesAsync(ct);
+        _registry.Invalidate();
+        return true;
+    }
+
+    public async Task<(bool Success, string? ErrorMessage)> DeleteAsync(Guid siteId, CancellationToken ct = default)
+    {
+        var site = await _context.Set<SiteDTO>().Include(s => s.Hostnames).Include(s => s.Cultures)
+            .FirstOrDefaultAsync(s => s.Id == siteId, ct);
+        if (site == null)
+            return (false, "Site not found.");
+        if (site.IsDefault)
+            return (false, "The default site cannot be deleted; make another site the default first.");
+        if (_routes == null)
+            return (false, "No content database is available to check the site.");
+        if (await _routes.Set<ContentNode>().IgnoreQueryFilters([CmsQueryFilters.Site])
+                .AnyAsync(n => n.SiteId == siteId && !n.IsDeleted, ct))
+            return (false, "The site still has content; delete or move its items first.");
+        _context.Set<SiteHostnameDTO>().RemoveRange(site.Hostnames);
+        _context.Set<SiteCultureDTO>().RemoveRange(site.Cultures);
+        _context.Set<SiteDTO>().Remove(site);
+        await _context.SaveChangesAsync(ct);
+        _registry.Invalidate();
+        return (true, null);
+    }
+
+
+    public async Task<SiteInfo?> CreateAsync(SiteDefinition declaration, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(declaration);
+        if (declaration.Id == Guid.Empty)
+            return null;
+        if (await TrackedSiteAsync(s => s.Id == declaration.Id, ct) != null)
+            return null;
+        var site = new SiteDTO
+        {
+            Id = declaration.Id,
+            TenantId = declaration.TenantId ?? Tenancy.TenantDefaults.DefaultTenantId,
+            Name = NameOf(declaration) ?? UnnamedSiteName,
+            CreatedUtc = DateTime.UtcNow
+        };
+        _context.Set<SiteDTO>().Add(site);
+        await _context.SaveChangesAsync(ct);
+        await SyncAsync(site, declaration, ct);
+        await SyncCulturesAsync(site, declaration.Cultures, ct);
+        await ApplySettingsAsync(site.Id, declaration.Settings, declaration.Source, ct);
+        _registry.Invalidate();
+        return await GetAsync(site.Id, ct);
+    }
+
+    public async Task<bool> RenameAsync(Guid siteId, string name, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return false;
+        var site = await TrackedSiteAsync(s => s.Id == siteId, ct);
+        if (site == null)
+            return false;
+        site.Name = name.Trim();
+        await _context.SaveChangesAsync(ct);
+        _registry.Invalidate();
+        return true;
+    }
 
     private static SiteInfo ToInfo(SiteDTO site)
         => new(site.Id, site.Name, site.IsDefault,

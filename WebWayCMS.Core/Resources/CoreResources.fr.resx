@@ -1128,4 +1128,16 @@
   <data name="Data Protection is not configured for secret settings." xml:space="preserve">
     <value>La protection des données n'est pas configurée pour les paramètres secrets.</value>
   </data>
+  <data name="No content database is available to check the site." xml:space="preserve">
+    <value>Aucune base de contenu n'est disponible pour vérifier le site.</value>
+  </data>
+  <data name="Site not found." xml:space="preserve">
+    <value>Site introuvable.</value>
+  </data>
+  <data name="The default site cannot be deleted; make another site the default first." xml:space="preserve">
+    <value>Le site par défaut ne peut pas être supprimé ; définissez d'abord un autre site par défaut.</value>
+  </data>
+  <data name="The site still has content; delete or move its items first." xml:space="preserve">
+    <value>Le site contient encore du contenu ; supprimez ou déplacez d'abord ses éléments.</value>
+  </data>
 </root>
