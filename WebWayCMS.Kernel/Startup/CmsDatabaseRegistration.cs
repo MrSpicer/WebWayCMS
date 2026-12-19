@@ -26,14 +26,28 @@ internal static class CmsDatabaseRegistration
         // makes the content writes recorded inside a transaction count (or drops them) when it ends.
         services.AddSingleton<ContentLifecycleTransactionInterceptor>();
         services.AddSingleton<ITenantConnectionResolver, TenantConnectionResolver>();
-        services.AddScoped<IScopedTenantConnectionResolver, ScopedTenantConnectionResolver>();
+        var tenancyConfigured = configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>();
+        var isolatedConfigured = string.Equals(tenancyConfigured?.Mode, "Isolated", StringComparison.OrdinalIgnoreCase);
+        if (isolatedConfigured)
+            services.AddScoped<IScopedTenantConnectionResolver, IsolatedScopedTenantConnectionResolver>();
+        else
+            services.AddScoped<IScopedTenantConnectionResolver, ScopedTenantConnectionResolver>();
         services.AddSingleton<ITenantContext, TenantContext>();
+        services.AddSingleton<ITenantDataProtection, TenantDataProtection>();
+        services.AddSingleton<ITenantMirror, TenantMirror>();
         services.AddSingleton<ITenantProvisioner, TenantProvisioner>();
         services.AddScoped<ITenantService, TenantService>();
         services.AddScoped<ICatalogGuard, AllowAllCatalogGuard>();
         var connectionString = ConnectionString(configuration);
-        services.AddDbContext<CatalogDbContext>(options =>
-            Configure(options, connectionString, CatalogDbContext.HistoryTable));
+        var isolated = string.Equals(
+            configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>()?.Mode,
+            "Isolated", StringComparison.OrdinalIgnoreCase);
+        if (isolated)
+            services.AddDbContext<CatalogDbContext>((sp, options) =>
+                Configure(options, sp.GetRequiredService<IScopedTenantConnectionResolver>().Resolve(
+                    sp.GetRequiredService<ITenantContext>().TenantId), CatalogDbContext.HistoryTable));
+        else
+            services.AddDbContext<CatalogDbContext>(options => Configure(options, connectionString, CatalogDbContext.HistoryTable));
         services.AddDbContext<CmsDbContext>((sp, options) =>
         {
             var tenant = sp.GetRequiredService<ITenantContext>().TenantId;

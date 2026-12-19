@@ -1,5 +1,13 @@
 # Release Notes
 
+## 0.0.7
+
+### Multi-tenancy and isolated render stacks
+- The catalog (users, roles/grants, tenants, sites, host names, cultures, settings, tokens, Data Protection keys) is separated from tenant databases; each tenant can have its own database and the default tenant stays in the catalog database.
+- Sites have per-site route patterns, tenant-scoped content types (images and registration data), per-site role grants, per-site layered settings (with protected secrets) and per-site host resolution.
+- MCP now manages tenants, sites, grants and settings, filtered by the caller's grants; API tokens can be restricted to sites.
+- Prerequisites: apply the additive Kernel, Catalog, Accounts, MCP and Logging migrations. Existing installations are backfilled with a default tenant, system Admins and default-tenant grants.
+
 ## 0.0.6
 
 WebWayCMS is now a small kernel and a set of modules. A host on the `WebWayCMS` package keeps every feature it had; a host

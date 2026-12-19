@@ -22,6 +22,7 @@ public sealed class SiteSettings : ISiteSettings
     private readonly ITenantContext? _tenantContext;
     private readonly ISiteContext? _siteContext;
     private readonly IDataProtector? _protector;
+    private readonly Tenancy.ITenantMirror? _mirror;
     private readonly Dictionary<string, string?> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, object> _bound = new(StringComparer.Ordinal);
     private List<SiteSettingDTO>? _rows;
@@ -31,13 +32,15 @@ public sealed class SiteSettings : ISiteSettings
         IConfiguration? configuration = null,
         ITenantContext? tenantContext = null,
         ISiteContext? siteContext = null,
-        IDataProtectionProvider? dataProtection = null)
+        IDataProtectionProvider? dataProtection = null,
+        Tenancy.ITenantMirror? mirror = null)
     {
         _catalog = catalog;
         _configuration = configuration;
         _tenantContext = tenantContext;
         _siteContext = siteContext;
         _protector = dataProtection?.CreateProtector(ProtectorPurpose);
+        _mirror = mirror;
     }
 
     public string? Get(string key)
@@ -120,6 +123,14 @@ public sealed class SiteSettings : ISiteSettings
         _rows = null;
         _values.Clear();
         _bound.Clear();
+        if (_mirror != null)
+        {
+            Guid? tenant = scope == SiteSettingScope.Tenant ? scopeId : null;
+            if (scope == SiteSettingScope.Site)
+                tenant = await catalog.Set<SiteDTO>().Where(s => s.Id == scopeId).Select(s => (Guid?)s.TenantId).FirstOrDefaultAsync(ct);
+            if (tenant is { } tid && tid != TenantDefaults.DefaultTenantId)
+                await _mirror.MirrorAsync(tid, ct);
+        }
         return (true, null);
     }
 

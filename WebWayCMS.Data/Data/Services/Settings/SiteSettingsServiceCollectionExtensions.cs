@@ -13,7 +13,8 @@ public static class SiteSettingsServiceCollectionExtensions
             sp.GetService<Microsoft.Extensions.Configuration.IConfiguration>(),
             sp.GetService<WebWayCMS.Data.Services.Tenancy.ITenantContext>(),
             sp.GetService<WebWayCMS.Data.Services.Sites.ISiteContext>(),
-            sp.GetService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>()));
+            sp.GetService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(),
+            sp.GetService<WebWayCMS.Data.Services.Tenancy.ITenantMirror>()));
         return services;
     }
 

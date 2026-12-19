@@ -17,13 +17,16 @@ public sealed class SiteService : ISiteService
     private readonly CmsDbContext? _routes;
     private readonly ISiteRegistry _registry;
     private readonly ISiteSettings? _siteSettings;
+    private readonly Tenancy.ITenantMirror? _mirror;
 
-    public SiteService(DbContext context, ISiteRegistry registry, CmsDbContext? routes = null, ISiteSettings? siteSettings = null)
+    public SiteService(DbContext context, ISiteRegistry registry, CmsDbContext? routes = null, ISiteSettings? siteSettings = null,
+        Tenancy.ITenantMirror? mirror = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _routes = routes ?? context as CmsDbContext;
         _siteSettings = siteSettings;
+        _mirror = mirror;
     }
 
     private async Task ApplySettingsAsync(Guid siteId, IReadOnlyDictionary<string, string> settings, string source, CancellationToken ct)
@@ -98,6 +101,15 @@ public sealed class SiteService : ISiteService
         }
 
         _registry.Invalidate();
+        if (_mirror != null)
+        {
+            var tenants = sites.Select(s => s.TenantId ?? Tenancy.TenantDefaults.DefaultTenantId).ToList();
+            var defaultTenant = sites.FirstOrDefault(s => s.Id == defaultSite.Id)?.TenantId;
+            if (defaultTenant is { } dt && dt != Guid.Empty) tenants.Add(dt);
+            foreach (var tenant in tenants.Distinct())
+                if (tenant != Tenancy.TenantDefaults.DefaultTenantId)
+                    await _mirror.MirrorAsync(tenant, ct);
+        }
         return defaultSite.Id;
     }
 
@@ -437,6 +449,8 @@ public sealed class SiteService : ISiteService
         target.IsDefault = true;
         await _context.SaveChangesAsync(ct);
         _registry.Invalidate();
+        if (_mirror != null && currentDefault.TenantId != Guid.Empty)
+            await _mirror.MirrorAsync(currentDefault.TenantId, ct);
         return true;
     }
 
@@ -458,6 +472,8 @@ public sealed class SiteService : ISiteService
         _context.Set<SiteDTO>().Remove(site);
         await _context.SaveChangesAsync(ct);
         _registry.Invalidate();
+        if (_mirror != null && site.TenantId != Guid.Empty && site.TenantId != Tenancy.TenantDefaults.DefaultTenantId)
+            await _mirror.MirrorAsync(site.TenantId, ct);
         return (true, null);
     }
 
@@ -482,6 +498,8 @@ public sealed class SiteService : ISiteService
         await SyncCulturesAsync(site, declaration.Cultures, ct);
         await ApplySettingsAsync(site.Id, declaration.Settings, declaration.Source, ct);
         _registry.Invalidate();
+        if (_mirror != null && site.TenantId != Tenancy.TenantDefaults.DefaultTenantId)
+            await _mirror.MirrorAsync(site.TenantId, ct);
         return await GetAsync(site.Id, ct);
     }
 
@@ -495,6 +513,8 @@ public sealed class SiteService : ISiteService
         site.Name = name.Trim();
         await _context.SaveChangesAsync(ct);
         _registry.Invalidate();
+        if (_mirror != null && site.TenantId != Tenancy.TenantDefaults.DefaultTenantId)
+            await _mirror.MirrorAsync(site.TenantId, ct);
         return true;
     }
 

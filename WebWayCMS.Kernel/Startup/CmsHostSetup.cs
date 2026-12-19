@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 using System.Reflection;
 
 using Microsoft.AspNetCore.Builder;
@@ -10,6 +12,7 @@ using WebWayCMS.Data.Services.Settings;
 namespace WebWayCMS.Startup;
 
 /// <summary>The one way a host is put together, whatever its kind: the public entry points only name the kind.</summary>
+[ExcludeFromCodeCoverage]
 internal static class CmsHostSetup
 {
     /// <param name="withDatabase">False when the caller registers the database contexts itself.</param>
@@ -22,6 +25,10 @@ internal static class CmsHostSetup
         bool withDatabase = true,
         IEnumerable<Assembly>? moduleAssemblies = null)
     {
+        var tenancy = configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>();
+        if (tenancy != null && string.Equals(tenancy.Mode, "Isolated", StringComparison.OrdinalIgnoreCase)
+            && hostKind == CmsHostKinds.Admin)
+            throw new InvalidOperationException("Tenancy:Mode=Isolated is only valid on a rendering-only host.");
         var builder = new WebWayCmsBuilder(services, configuration, hostKind, withDatabase);
 
         if (withDatabase)

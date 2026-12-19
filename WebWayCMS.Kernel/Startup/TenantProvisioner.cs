@@ -17,12 +17,17 @@ internal sealed class TenantProvisioner : ITenantProvisioner
 {
     private readonly IServiceScopeFactory _scopes;
     private readonly CmsMigrationsContextCatalog _contexts;
+    private readonly ITenantMirror? _mirror;
+    private readonly ITenantDataProtection? _dataProtection;
     private readonly ILogger _logger = Log.ForContext<TenantProvisioner>();
 
-    public TenantProvisioner(IServiceScopeFactory scopes, CmsMigrationsContextCatalog contexts)
+    public TenantProvisioner(IServiceScopeFactory scopes, CmsMigrationsContextCatalog contexts,
+        ITenantMirror? mirror = null, ITenantDataProtection? dataProtection = null)
     {
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _contexts = contexts;
+        _mirror = mirror;
+        _dataProtection = dataProtection;
     }
 
     public async Task<bool> ProvisionAsync(Guid tenantId, CancellationToken ct = default)
@@ -42,6 +47,13 @@ internal sealed class TenantProvisioner : ITenantProvisioner
             }
 
             await MirrorSitesAsync(services, tenantId, ct);
+            var catalog = services.GetRequiredService<CatalogDbContext>();
+            var connection = await catalog.Tenants.Where(t => t.Id == tenantId).Select(t => t.ConnectionString).FirstOrDefaultAsync(ct);
+            if (_dataProtection != null && connection is { Length: > 0 })
+                await _dataProtection.EnsureKeyRingAsync(tenantId, WebWayCMS.Data.Services.Tenancy.TenantConnectionSecret.Unprotect(
+                    services.GetService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(), connection), ct);
+            if (_mirror != null)
+                await _mirror.MirrorAsync(tenantId, ct);
             _logger.Information("Provisioned tenant {TenantId}.", tenantId);
             return true;
         }

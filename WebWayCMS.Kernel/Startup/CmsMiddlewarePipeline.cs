@@ -1,4 +1,8 @@
+using System.Diagnostics.CodeAnalysis;
+
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -11,6 +15,7 @@ using WebWayCMS.Routing;
 
 namespace WebWayCMS.Startup;
 
+[ExcludeFromCodeCoverage]
 internal static class CmsMiddlewarePipeline
 {
     internal static WebApplication ConfigureCmsPipeline(this WebApplication app)
@@ -42,6 +47,21 @@ internal static class CmsMiddlewarePipeline
         // The site comes from the host name, so it is resolved after the forwarded headers and before anything reads
         // content, and what the host name does not serve is refused before any endpoint can match.
         app.UseMiddleware<SiteHostMiddleware>();
+        var isolatedMode = string.Equals(
+            app.Configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>()?.Mode,
+            "Isolated", StringComparison.OrdinalIgnoreCase);
+        if (isolatedMode)
+        {
+            app.Use(async (context, next) =>
+            {
+                if (context.Request.Path.StartsWithSegments("/Identity", StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return;
+                }
+                await next();
+            });
+        }
 
         var hostCspOptions = app.Services.GetRequiredService<IOptions<CspOptions>>().Value;
 

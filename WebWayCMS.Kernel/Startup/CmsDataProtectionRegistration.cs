@@ -28,6 +28,15 @@ internal static class CmsDataProtectionRegistration
         if (!options.PersistToDatabase || !options.IsValid())
             return;
 
+        var tenancy = configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>();
+        if (tenancy != null && string.Equals(tenancy.Mode, "Isolated", StringComparison.OrdinalIgnoreCase)
+            && tenancy.Tenants.FirstOrDefault(t => t.ConnectionString.Length > 0) is { } served)
+        {
+            services.AddDataProtection()
+                .SetApplicationName($"WebWayCMS:{served.TenantId}")
+                .PersistKeysToDbContext<CatalogDbContext>();
+            return;
+        }
         services.AddDataProtection()
             .SetApplicationName(options.ApplicationName)
             .PersistKeysToDbContext<CmsDbContext>();

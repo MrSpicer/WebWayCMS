@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
 using WebWayCMS.Data.DbContexts;
 
 namespace WebWayCMS.Data.Services.Tenancy;
@@ -11,7 +13,8 @@ public sealed class ScopedTenantConnectionResolver : IScopedTenantConnectionReso
     private readonly string _main;
     private readonly IDataProtectionProvider? _dataProtection;
 
-    public ScopedTenantConnectionResolver(CatalogDbContext catalog, ITenantConnectionResolver main, IDataProtectionProvider? dataProtection = null)
+    public ScopedTenantConnectionResolver(CatalogDbContext catalog, ITenantConnectionResolver main,
+        IDataProtectionProvider? dataProtection = null, IOptions<WebWayCMS.TenancyOptions>? tenancy = null)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _main = main?.MainConnectionString ?? throw new ArgumentNullException(nameof(main));

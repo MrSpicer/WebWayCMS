@@ -63,6 +63,33 @@ public class TenancyServicesTests
     }
 
     [Test]
+    public async Task TenantConnectionResolver_Isolated_UsesServedConnections()
+    {
+        var tenant = Guid.NewGuid();
+        var services = new ServiceCollection();
+        Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<Microsoft.Extensions.Options.IOptions<WebWayCMS.TenancyOptions>>(
+            services, Microsoft.Extensions.Options.Options.Create(new WebWayCMS.TenancyOptions
+            {
+                Mode = "Isolated",
+                Tenants = [new WebWayCMS.TenancyOptions.ServedTenant { TenantId = tenant, ConnectionString = "Host=served" }]
+            }));
+        using var provider = services.BuildServiceProvider();
+        var resolver = new TenantConnectionResolver(provider.GetRequiredService<IServiceScopeFactory>(), provider);
+        var scoped = new IsolatedScopedTenantConnectionResolver(resolver,
+            provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<WebWayCMS.TenancyOptions>>());
+        Assert.Multiple(async () =>
+        {
+            Assert.That(resolver.MainConnectionString, Is.EqualTo("Host=served"));
+            Assert.That(await resolver.ResolveAsync(tenant), Is.EqualTo("Host=served"));
+            Assert.That(await resolver.ResolveAsync(Guid.NewGuid()), Is.EqualTo("Host=served"));
+            Assert.That(scoped.Resolve(tenant), Is.EqualTo("Host=served"));
+            Assert.That(scoped.Resolve(null), Is.EqualTo("Host=served"));
+            Assert.That(() => new IsolatedScopedTenantConnectionResolver(null!), Throws.ArgumentNullException);
+            Assert.That(new IsolatedScopedTenantConnectionResolver(resolver).Resolve(tenant), Is.EqualTo("Host=served"));
+        });
+    }
+
+    [Test]
     public void TenantConnectionResolver_NullArgs_Throw()
     {
         using var provider = CatalogProvider(TestContexts.NewDb());
