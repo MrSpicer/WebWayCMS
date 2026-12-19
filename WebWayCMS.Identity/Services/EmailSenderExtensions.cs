@@ -11,8 +11,8 @@ namespace WebWayCMS.Identity;
 public static class EmailSenderExtensions
 {
     /// <summary>
-    /// Sends the message and returns <c>true</c>, or logs the failure (the account id when known, else
-    /// the recipient; plus the subject and the thrown error — never the body, which carries a
+    /// Sends the message and returns <c>true</c>, or logs the failure (the subject, the thrown error and
+    /// the account id when known — never the recipient, which is personal data, or the body, which carries a
     /// confirmation or reset token) and returns <c>false</c>. Never throws.
     /// </summary>
     public static async Task<bool> TrySendEmailAsync(
@@ -35,7 +35,7 @@ public static class EmailSenderExtensions
         {
             if (accountId is null)
             {
-                logger.LogError(ex, "Failed to send email '{Subject}' to {Email}.", subject, email);
+                logger.LogError(ex, "Failed to send email '{Subject}'.", subject);
             }
             else
             {

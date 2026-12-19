@@ -182,7 +182,8 @@ files for it:
 |---|---|
 | `admin.js`, `content-zone-edit.js`, `page-upsert.js`, `page-zones-edit.js` | `~/_content/WebWayCMS.Admin/...` |
 | `bulma.min.css` (Bulma 1.0.4, the single copy both the admin and Identity layouts load), `admin.css` (both layouts too), `content-zone-edit.css`, `validation.js` | `~/_content/WebWayCMS.Presentation/...` |
-| CKEditor 5, Font Awesome | CDNs, allow-listed by the default CSP |
+| Font Awesome Free 6.5.1 (`lib/font-awesome`: the unmodified `css/all.min.css`, its `webfonts/` and `LICENSE.txt`; both layouts) | `~/_content/WebWayCMS.Presentation/...` |
+| CKEditor 5 | Its CDN, allow-listed by the default CSP; only the admin layout loads it |
 
 So a host's `wwwroot/` contains only its own branding — site CSS/JS, fonts, icons, favicon,
 `robots.txt`. There is no CMS-mandated structure and no CMS-provided Sass pipeline for it; compile

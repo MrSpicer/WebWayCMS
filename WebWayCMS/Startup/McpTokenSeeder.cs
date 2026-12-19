@@ -55,15 +55,15 @@ internal static class McpTokenSeeder
                 var user = userManager.FindByEmailAsync(seed.UserEmail).GetAwaiter().GetResult();
                 if (user == null)
                 {
-                    logger.Warning("MCP seed token {Name} skipped: no user with email {Email}.", seed.Name, seed.UserEmail);
+                    logger.Warning("MCP seed token {Name} skipped: no user has its configured UserEmail.", seed.Name);
                     continue;
                 }
 
                 var (success, error) = tokens.UpsertSeedTokenAsync(user.Id, seed.Name, seed.Token).GetAwaiter().GetResult();
                 if (success)
-                    logger.Information("MCP seed token {Name} is live for {Email}.", seed.Name, seed.UserEmail);
+                    logger.Information("MCP seed token {Name} is live.", seed.Name);
                 else
-                    logger.Warning("MCP seed token {Name} for {Email} not created: {Error}", seed.Name, seed.UserEmail, error);
+                    logger.Warning("MCP seed token {Name} not created: {Error}", seed.Name, error);
             }
         }
         catch (Exception ex)

@@ -11,6 +11,10 @@ using NSubstitute.Extensions;
 
 using NUnit.Framework;
 
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
+
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Users;
@@ -847,6 +851,46 @@ public class UserAdminServiceTests
             Assert.That((await _service.PurgeAsync(_actorId, _actorId)).ErrorMessage, Is.EqualTo("You can't delete your own account."));
             Assert.That((await _service.PurgeAsync(live.Id, _actorId)).ErrorMessage, Does.StartWith("Delete the user first"));
         });
+    }
+
+    [Test]
+    public async Task AuditLines_EditDeleteAndPurge_NameTheUserByIdNeverByEmail()
+    {
+        var user = await CreateUserAsync("before@example.com", "User");
+        var sink = new CollectingSink();
+        var previousLogger = Log.Logger;
+        await using var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        Log.Logger = logger;
+        try
+        {
+            // The service takes its logger when constructed.
+            var service = new UserAdminService(_context, _users,
+                _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>());
+            await service.UpdateAsync(user.Id, new UserUpdate("after@example.com", null, new UserProfileInput(null, null, null)), _actorId);
+            await service.SoftDeleteAsync(user.Id, _actorId);
+            await service.PurgeAsync(user.Id, _actorId);
+        }
+        finally
+        {
+            Log.Logger = previousLogger;
+        }
+
+        var lines = sink.Events.Select(e => e.RenderMessage()).Where(m => m.Contains("User management:")).ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(lines, Has.Count.EqualTo(3));
+            Assert.That(lines, Has.All.Contain(user.Id).And.All.Contain(_actorId));
+            Assert.That(lines[0], Does.Contain("email changed"));
+            Assert.That(lines[2], Does.Contain("permanently deleted"));
+            Assert.That(sink.Events.Select(e => e.RenderMessage()), Has.None.Contains("@example.com"));
+        });
+    }
+
+    private sealed class CollectingSink : ILogEventSink
+    {
+        public List<LogEvent> Events { get; } = [];
+
+        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
     }
 
     // ----- role management -------------------------------------------------------------------------------

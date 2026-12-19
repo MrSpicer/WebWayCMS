@@ -123,6 +123,18 @@ public class CspPolicyBuilderTests
     }
 
     [Test]
+    public void Build_Defaults_AllowStylesAndFontsFromNoCdnButCKEditor()
+    {
+        var policy = CspPolicyBuilder.Build(new CspOptions());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(policy, Does.Contain("style-src 'self' 'unsafe-inline' https://cdn.ckeditor.com;"));
+            Assert.That(policy, Does.Contain("font-src 'self';"));
+        });
+    }
+
+    [Test]
     public void Build_Defaults_PinCKEditorScriptsToTheLoadedRelease()
     {
         Assert.That(CspPolicyBuilder.Build(new CspOptions()),

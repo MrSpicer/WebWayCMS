@@ -12,7 +12,7 @@ namespace WebWayCMS.Widgets.Tests;
 
 /// <summary>
 /// The package's embedded seed files: the default <c>widgets-pages</c> seed (the Logs page) and its language
-/// translations, which apply by language (see <c>docs/plans/content-variants.md</c>, phase 12).
+/// translations, which apply by language (see <c>docs/architecture/23-content-variants.md</c>, Seeding).
 /// </summary>
 [TestFixture]
 public class WidgetsContentSeedTests

@@ -27,7 +27,7 @@ public class EmailSenderExtensionsTests
     }
 
     [Test]
-    public async Task TrySendEmailAsync_SenderThrowsWithoutAccountId_ReturnsFalseAndLogsRecipientSubjectAndError()
+    public async Task TrySendEmailAsync_SenderThrowsWithoutAccountId_ReturnsFalseAndLogsSubjectAndErrorOnly()
     {
         var sender = Substitute.For<IEmailSender>();
         var failure = new InvalidOperationException("SMTP down");
@@ -43,7 +43,8 @@ public class EmailSenderExtensionsTests
         {
             Assert.That(args[0], Is.EqualTo(LogLevel.Error));
             Assert.That(args[3], Is.SameAs(failure));
-            Assert.That(args[2]!.ToString(), Does.Contain("[EMAIL]").And.Contain("Subject"));
+            Assert.That(args[2]!.ToString(), Does.Contain("Subject"));
+            Assert.That(args[2]!.ToString(), Does.Not.Contain("[EMAIL]"));
             Assert.That(args[2]!.ToString(), Does.Not.Contain("secret-token"));
         });
     }

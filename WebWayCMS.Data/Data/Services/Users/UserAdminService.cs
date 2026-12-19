@@ -14,7 +14,8 @@ namespace WebWayCMS.Data.Services.Users;
 /// <summary>
 /// The default <see cref="IUserAdminService"/>: Identity's <see cref="UserManager{TUser}"/> /
 /// <see cref="RoleManager{TRole}"/> for account writes, the CMS context for listing and the
-/// <see cref="UserProfileDTO"/> rows. Every successful write logs one audit line.
+/// <see cref="UserProfileDTO"/> rows. Every successful write logs one audit line, which names users by id only: an
+/// email in the log would tie the ids left on content to a person after a purge.
 /// </summary>
 public sealed class UserAdminService : IUserAdminService
 {
@@ -258,7 +259,7 @@ public sealed class UserAdminService : IUserAdminService
         await _context.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        Audit(actorId, previousEmail == null ? "edited" : $"edited (email changed from {previousEmail})", user);
+        Audit(actorId, previousEmail == null ? "edited" : "edited (email changed)", user);
         return UserAdminResult.Ok(user.Id, previousEmail);
     }
 
@@ -498,12 +499,11 @@ public sealed class UserAdminService : IUserAdminService
         if (profile?.IsDeleted != true)
             return UserAdminResult.Fail("Delete the user first; only a deleted user can be deleted permanently.");
 
-        var email = user.Email;
         var deleted = await _users.DeleteAsync(user);
         if (!deleted.Succeeded)
             return Fail(deleted);
 
-        _logger.Information("User management: {Actor} permanently deleted {TargetEmail} ({Target})", actorId, email, user.Id);
+        Audit(actorId, "permanently deleted", user);
         return UserAdminResult.Ok(user.Id);
     }
 
@@ -811,5 +811,5 @@ public sealed class UserAdminService : IUserAdminService
         UserAdminResult.Fail(string.Join(" ", result.Errors.Select(e => e.Description)));
 
     private void Audit(string actorId, string action, IdentityUser target) =>
-        _logger.Information("User management: {Actor} {Action} {TargetEmail} ({Target})", actorId, action, target.Email, target.Id);
+        _logger.Information("User management: {Actor} {Action} {Target}", actorId, action, target.Id);
 }

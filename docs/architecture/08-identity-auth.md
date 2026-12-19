@@ -110,8 +110,8 @@ separate email service.
 **Send failures never break an account page:** the scaffolded `Register`, `ExternalLogin`,
 `ForgotPassword` and `ResendEmailConfirmation` pages send through
 `EmailSenderExtensions.TrySendEmailAsync` (`WebWayCMS.Identity`), which catches any exception and logs
-an error with the subject, the thrown error, and the account id when the caller knows it (else the
-recipient) — never the body, which carries the token. An unreachable or
+an error with the subject, the thrown error, and the account id when the caller knows it — never the
+recipient, which is personal data, or the body, which carries the token. An unreachable or
 misconfigured SMTP server therefore still lands the user on `RegisterConfirmation` /
 `ForgotPasswordConfirmation` (or the Resend page's usual "Verification email sent" message, which is the
 same whether or not the account exists); the user retries with Resend / Forgot password once mail works.
@@ -532,7 +532,7 @@ anyone else and on public pages, and their forms post to an Admin-only controlle
 
 | Piece | Project | Role |
 |---|---|---|
-| `IUserAdminService` / `UserAdminService` | Data (`Services/Users`) | Identity `UserManager`/`RoleManager` + the profile rows: list (role / status filters, paging), detail, invite, update, roles, confirm, lock/unlock, sign-out-everywhere, reset 2FA, revoke tokens, remove passkeys / external logins, soft delete / restore / purge, role CRUD, `RecordLoginAsync`. One Serilog audit line per write (`User management: {Actor} {Action} {TargetEmail} ({Target})`). |
+| `IUserAdminService` / `UserAdminService` | Data (`Services/Users`) | Identity `UserManager`/`RoleManager` + the profile rows: list (role / status filters, paging), detail, invite, update, roles, confirm, lock/unlock, sign-out-everywhere, reset 2FA, revoke tokens, remove passkeys / external logins, soft delete / restore / purge, role CRUD, `RecordLoginAsync`. One Serilog audit line per write (`User management: {Actor} {Action} {Target}`), with user ids only, never an email: after a purge nothing in it ties an id back to a person. |
 | `UserManagementGuards` | Data | Never leave no **active** Admin (in the Admin role, not locked, not deleted); no self-destructive action (delete, lock, removing your own Admin role). |
 | `IUserManagementModel` / `UserManagementModel` | Core (`Users`) | The service plus the account emails and password re-entry; returns one user-facing message. Used by the widget controller and the MCP tools. |
 | `IUserAccountEmails` / `IUserAccountLinks` | Core | Invitation, confirmation, reset and "email changed" emails, sent through `TrySendEmailAsync` with the account id (a failed send is reported in the message and logged with the id, never thrown); links from the current request's origin. |

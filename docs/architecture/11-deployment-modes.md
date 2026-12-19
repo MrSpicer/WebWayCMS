@@ -157,7 +157,7 @@ contains MVC views only — no Razor Pages; the Identity pages stayed in `WebWay
 `PageControllerRegistration/`, `WidgetRegistration/`, and `Shared/` (`_LayoutAdmin`,
 `_AdminNavbar`, `_DeleteConfirmModal`).
 
-**Assets** — `wwwroot/css/{admin,content-zone-edit}.css` (Bulma comes from Presentation's `wwwroot`),
+**Assets** — `wwwroot/css/{admin,content-zone-edit}.css` (Bulma and Font Awesome come from Presentation's `wwwroot`),
 `wwwroot/js/{admin,content-zone-edit,page-upsert,page-zones-edit}.js`, served as
 `~/_content/WebWayCMS.Admin/...`.
 

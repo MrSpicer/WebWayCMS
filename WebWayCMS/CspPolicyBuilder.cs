@@ -11,8 +11,8 @@ public static class CspPolicyBuilder
     /// CMS default directives, in emission order. Chosen so the admin UI works out of the box:
     /// scripts are restricted to self + the CKEditor CDN (no <c>'unsafe-inline'</c>); styles allow
     /// <c>'unsafe-inline'</c> because CKEditor injects styles at runtime and views use inline style
-    /// attributes; the CDNs used by the admin layout (CKEditor, Font Awesome; Bulma is served locally)
-    /// are permitted for styles/fonts/images. Scripts from the CKEditor CDN are limited to the pinned release
+    /// attributes; the CKEditor CDN is permitted for styles and images (Bulma and Font Awesome are served
+    /// locally, so fonts come from the site only). Scripts from the CKEditor CDN are limited to the pinned release
     /// (<see cref="CkEditorScriptSource"/>), so no other script on that host can run. Fetches may go to the site and
     /// CKEditor's license-validation endpoint (<see cref="CkEditorLicenseEndpoint"/>). Forms may post only to the
     /// site (<c>form-action 'self'</c>, plus <see cref="CspOptions.FormActionSources"/>).
@@ -21,9 +21,9 @@ public static class CspPolicyBuilder
     {
         ("default-src", "'self'"),
         ("script-src", "'self' " + CkEditorScriptSource),
-        ("style-src", "'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.ckeditor.com"),
+        ("style-src", "'self' 'unsafe-inline' https://cdn.ckeditor.com"),
         ("img-src", "'self' data: https://cdn.ckeditor.com"),
-        ("font-src", "'self' https://cdnjs.cloudflare.com"),
+        ("font-src", "'self'"),
         ("connect-src", "'self' " + CkEditorLicenseEndpoint),
         ("object-src", "'none'"),
         ("base-uri", "'self'"),

@@ -14,7 +14,7 @@
 - **Run integration host end-to-end (dev secrets — the CKEditor key from `CKEDITOR_LICENSE_KEY` or the TestHost user-secret `CKEditor:LicenseKey` — + docker compose; builds the libraries from source via project references, polls `http://localhost:45847`; tears down any existing stack and its DB volume first, so every start is a fresh database — add `-p`/`--persist` to keep the existing volume, or `-u`/`--update` to rebuild and redeploy only the web + rendering containers of a running stack, keeping postgres/smtp4dev and the data):** `./scripts/StartIntegrationHost.sh`
 - **Tear down integration host (drops the DB volume; add `-p`/`--persist` to keep it):** `./scripts/TearDownIntegrationhost.sh`
 
-## Database Migrations (beta: production databases exist)
+## Database Migrations (beta: experimental production databases exist. all of these are sites owned by the creator of WebWay. these will be left behind when the move to beta occurs and a clean migration initialization will be created )
 
 - The project is leaving alpha and production servers run (or will soon run) the software, so
   **every schema change is a new, additive EF migration** on top of the existing ones. Never regenerate

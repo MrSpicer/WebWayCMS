@@ -143,18 +143,20 @@ is host-configurable through the `"Csp"` section.
 |---|---|
 | `default-src` | `'self'` |
 | `script-src` | `'self' https://cdn.ckeditor.com/ckeditor5/46.1.1/` (`CspPolicyBuilder.CkEditorScriptSource`) |
-| `style-src` | `'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.ckeditor.com` |
+| `style-src` | `'self' 'unsafe-inline' https://cdn.ckeditor.com` |
 | `img-src` | `'self' data: https://cdn.ckeditor.com` |
-| `font-src` | `'self' https://cdnjs.cloudflare.com` |
+| `font-src` | `'self'` |
 | `connect-src` | `'self' https://proxy-event.ckeditor.com` (`CspPolicyBuilder.CkEditorLicenseEndpoint`: CKEditor's license validation) |
 | `object-src` | `'none'` |
 | `base-uri` | `'self'` |
 | `frame-ancestors` | `'none'` |
 | `form-action` | `'self'` + `FormActionSources` |
 
-These are chosen so the admin UI works with zero configuration: CKEditor from its CDN and Font Awesome
-from cdnjs. Bulma is served locally (`~/_content/WebWayCMS.Presentation/css/bulma.min.css`), so it
-needs no CDN allowance. Scripts from the CKEditor CDN are limited to the pinned release path, so no other
+These are chosen so the admin UI works with zero configuration: CKEditor comes from its CDN. Bulma and
+Font Awesome are served locally (`~/_content/WebWayCMS.Presentation/css/bulma.min.css` and
+`…/lib/font-awesome/css/all.min.css`), so they need no CDN allowance and send no visitor's IP address to a third
+party. A host page that loads a stylesheet or font from another CDN (cdnjs, Google Fonts, …) must allow it through
+`Csp:Directives`, repeating the default sources it still needs. Scripts from the CKEditor CDN are limited to the pinned release path, so no other
 (older, possibly vulnerable) script on that host can run.
 
 **`form-action`.** Forms may only post to the site. A sign-in with an external provider posts to the site,
