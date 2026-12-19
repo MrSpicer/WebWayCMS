@@ -1,0 +1,20 @@
+{
+  "cultureMatch": "language",
+  "items": [
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000401",
+      "contentType": "pages",
+      "culture": "zh-hans",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-000000000003",
+      "publish": true,
+      "fields": {
+        "title": "仪表板"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "仪表板"
+        }
+      }
+    }
+  ]
+}

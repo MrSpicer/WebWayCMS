@@ -1,0 +1,18 @@
+{
+  "cultureMatch": "language",
+  "items": [
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000404",
+      "contentType": "contentzoneitems",
+      "culture": "zh-hans",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-000000000008",
+      "zone": {
+        "page": "@seed:c5ed0000-0000-4000-8000-000000000003",
+        "slot": "Main"
+      },
+      "fields": {
+        "componentPropertiesJson": "{\"Content\":\"<div class=\\\"level mb-3\\\"><div class=\\\"level-left\\\"><div><h1 class=\\\"title is-4\\\">仪表板</h1><p class=\\\"subtitle is-6\\\">欢迎使用 WebWay CMS！</p></div></div><div class=\\\"level-right\\\"><a class=\\\"button is-light\\\" href=\\\"/\\\" target=\\\"_blank\\\"><span class=\\\"icon\\\"><i class=\\\"fas fa-external-link-alt\\\"></i></span><span>查看网站</span></a></div></div>\"}"
+      }
+    }
+  ]
+}

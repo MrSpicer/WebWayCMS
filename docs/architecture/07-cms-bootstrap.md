@@ -73,7 +73,7 @@ the host's callback runs; `RegisterCatalogs()` follows, so both reach every seed
 | `CMSRouteTransformer` | scoped (it injects scoped services) |
 | One write handler per content type (`PageModel`, `ArticleModel`, …), as itself and as `IContentWriteHandler`; `IContentWriteHandlerRegistry`; `ContentWriteServices` | scoped |
 | `IPageReader`, `IArticleReader`, `IImageReader`, `IContentBlockReader`, `IContentZoneReader` | scoped (what rendering reads through) |
-| `ContentRelationRegistry`, `IJsonContentSeeder`, `IContentSeedRecordService`, `SeedMediaResolver` | scoped (the admin host runs the seeder) |
+| `ContentRelationRegistry`, `IJsonContentSeeder`, `IContentSeedRecordService`, `SeedMediaResolver` | scoped |
 | `UsersViewComponent` / `IRoutableViewComponent` | scoped (the `ArticleViewComponent` and `LogViewerViewComponent` ones come from the `WebWayCMS.Widgets` module) |
 | `ILogEntryStore` → `EfLogEntryStore` | scoped, `TryAdd` (a host's own store wins); read by the Log Viewer widget and MCP, written by database logging (§7) |
 | `ICmsTransaction` → `CmsTransaction` | scoped (runs multi-store writes, e.g. an article list delete, in one transaction) |
@@ -164,7 +164,7 @@ It calls `AddWebWayCmsRendering` first, then:
 7. EnsurePageControllerRegistrationsSeeded
 8. EnsureCodeBasedRoutesSeeded
 9. boot steps: BeforeContent
-10. EnsureJsonContentSeeded           (admin mode only)
+10. EnsureJsonContentSeeded
 11. boot steps: AfterContent
 12. ConfigureCmsPipeline
 ```
@@ -199,20 +199,16 @@ content types `ClrTypeName`; widgets `SupportsList`, `ConfigurationTypeName` + `
 scan), starts each registration's names from the descriptor, else the type's admin handler, else the CLR
 type name, and warns about `ContentNodes` whose key no registration covers. The code-based route seeder
 only inserts. The JSON
-content seeder (`EnsureJsonContentSeeded`, admin mode only) is the exception: it re-applies an item
+content seeder (`EnsureJsonContentSeeded`) is the exception: it re-applies an item
 when its content hash changes, so it is the one place where shipped content *updates* the database.
 See [Area 15](15-content-seeding.md).
 
 Each method takes `bool throwOnError = true`. Migrations honour it directly; the seeders log and
 continue by default.
 
-> There is no page seeder. The CMS's own pages (Home at `/`, the `/wadmin` Dashboard, and the
-> `/wadmin/users` and `/wadmin/roles` admin pages with their widgets) are ordinary JSON seed content:
-> `WebWayCMS.Admin/ContentSeed/cms-pages.contentseed.json`, embedded in the admin assembly, which the
-> JSON content seeder scans like any host assembly. A new CMS page is a new entry in that file, never
-> a new seeder. A rendering-only host seeds no content; it relies on the admin host that shares its
-> database (see [Area 11](11-deployment-modes.md)). A package seeds its own pages the same way: `WebWayCMS.Widgets`
-> embeds the `/wadmin/logs` page and adds its assembly with `AddContentSeedAssembly`.
+> There is no page seeder. The CMS's own pages (Home at `/`, the `/wadmin` Dashboard, and the users, roles and logs
+> admin pages with their widgets) are ordinary JSON seed content, each in a seed file embedded in the module it belongs
+> to. A new CMS page is a new entry in such a file, never a new seeder. See [Area 15](15-content-seeding.md) §11.
 
 ---
 
@@ -249,7 +245,7 @@ query. A failed migration stops the boot.
 | `WEBWAYCMS_SKIP_DEFAULTFORMCOMPONENTS=true` | Skip seeding form component registrations from `[CMSFormComponent]` |
 | `WEBWAYCMS_SKIP_CODEBASEDROUTES=true` | Skip seeding routes from `[CmsRoute]` |
 | `WEBWAYCMS_SKIP_DEFAULTSITE=true` | Skip ensuring the default site (hosts with no database, e.g. tests; content writes then fail) |
-| `WEBWAYCMS_SKIP_CONTENTSEED=true` | Skip JSON content seeding (admin mode only), including the CMS's own pages |
+| `WEBWAYCMS_SKIP_CONTENTSEED=true` | Skip JSON content seeding, including the CMS's own pages |
 
 All comparisons are case-insensitive. These variables are read at startup, not cached.
 

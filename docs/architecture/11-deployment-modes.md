@@ -84,8 +84,6 @@ Full catalog in [07-cms-bootstrap](07-cms-bootstrap.md#2-addwebwaycmsrendering--
   authorizes writes
 - the `WebWayCMS.Admin` assembly as an `AssemblyPart` **and** a `CompiledRazorAssemblyPart`
 - `AddWebWayCmsMcp(configuration)`
-- the startup step that runs the JSON content seeder (a rendering-only host shares the admin host's database and
-  never seeds; see [15-content-seeding](15-content-seeding.md))
 
 A rendering-only host therefore has the write handlers, but nothing reaches them: no controller exposes one, rendering
 reads through the read-only `I…Reader`s, and the lifecycle gate refuses every write that is not the system's, because
@@ -105,22 +103,20 @@ EnsureFormComponentRegistrationsSeeded
 EnsurePageControllerRegistrationsSeeded
 EnsureCodeBasedRoutesSeeded
 boot steps: BeforeContent
-EnsureJsonContentSeeded                admin only
+EnsureJsonContentSeeded
 boot steps: AfterContent
 ConfigureCmsPipeline
 ```
 
-Both modes run the same sequence and the same middleware pipeline. The differences: admin mode runs the JSON content
-seeder (which creates every page the CMS ships, Home and the `/wadmin` pages included), and only admin mode registers
-the boot steps and pipeline steps of the admin features (roles, the admin culture, MCP). A module says which kinds of
+Both modes run the same sequence and the same middleware pipeline. The difference is which modules take part: only admin mode has
+the admin pages' seeds and the boot steps and pipeline steps of the admin features (the admin culture, MCP). A module says which kinds of
 host it applies to with `IWebWayCmsModule.HostKinds`.
 
 Note that **both modes run the registration seeders and the default-site step** (which reads the content
 seed's `site` block in both modes, so whichever host boots first creates the same site; see
 [Area 19](19-sites.md)), and both apply migrations. A
 rendering-only instance is therefore not read-only against the database — it will migrate the
-schema and insert registration rows on startup. (It will **not** seed JSON content — that is
-admin-mode only.) If that is not what you want (for example, several
+schema, insert registration rows and seed content on startup. If that is not what you want (for example, several
 rendering replicas behind a load balancer), set the skip variables:
 
 ```
@@ -131,6 +127,7 @@ WEBWAYCMS_SKIP_DEFAULTWIDGETS=true
 WEBWAYCMS_SKIP_DEFAULTPAGECONTROLLERS=true
 WEBWAYCMS_SKIP_DEFAULTFORMCOMPONENTS=true
 WEBWAYCMS_SKIP_CODEBASEDROUTES=true
+WEBWAYCMS_SKIP_CONTENTSEED=true
 ```
 
 ---
@@ -183,10 +180,10 @@ A page renders in its Page Layout only when this host has the layout's file. The
 `_LayoutAdmin`, which is in the admin package, so on a rendering-only host a page set to it keeps its `_ViewStart`
 layout. The views, controllers and widgets of a module for another kind of host are not added to this one at all.
 
-A rendering-only host seeds **no content**, not even a Home page: the CMS's pages are JSON seed content
-(`cms-pages.contentseed.json` in the admin assembly) and only the admin host runs the content seeder. A
-rendering-only host shares its database with an admin host, which seeds them; on a database no admin host
-has started against, `/` answers 404.
+A rendering-only host seeds content like any other, from the modules it has: the kernel's Home page and default page layout,
+its other modules' and its own seed files. So `/` answers on a database no admin host has ever started against. The admin
+pages wait for a host that has the admin. The seed ledger and the provisioning lock keep hosts on one database from seeding
+twice.
 
 ---
 

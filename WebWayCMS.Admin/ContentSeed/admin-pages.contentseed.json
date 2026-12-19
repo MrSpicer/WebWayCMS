@@ -1,0 +1,25 @@
+{
+  "items": [
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000102",
+      "contentType": "pagelayouts",
+      "publish": true,
+      "fields": {
+        "title": "Admin",
+        "viewName": "_LayoutAdmin"
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000003",
+      "contentType": "pages",
+      "publish": true,
+      "fields": {
+        "title": "Dashboard",
+        "slug": "wadmin",
+        "controllerName": "GenericAdminPage",
+        "viewName": "Index",
+        "configurationJson": "{\"PageLayoutNodeId\":\"@seed:c5ed0000-0000-4000-8000-000000000102\"}"
+      }
+    }
+  ]
+}

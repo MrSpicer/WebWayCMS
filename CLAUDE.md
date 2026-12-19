@@ -68,7 +68,7 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 
 **Modes**
 - A host is **admin** (`AddWebWayCms`/`UseWebWayCms`) or **rendering-only** (`AddWebWayCmsRendering`/
-  `UseWebWayCmsRendering`): same database, no shared filesystem. Rendering-only has no admin handlers, seeding, preview or
+  `UseWebWayCmsRendering`): same database, no shared filesystem. Rendering-only has no admin handlers, preview or
   MCP, and must never be able to serve a draft. Decide for each new service which mode registers it.
 
 **Content writes**
@@ -113,8 +113,9 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
   through it) and an admin handler (`AdminCrudModel<T>`, which only delegates writes to it). MCP dispatches through the same
   `IAdminCrudHandler`s as the admin UI: no per-type tool code. Rendering reads through `I…Reader`s, never a write handler.
 - With no `IContentAuthorizationGuard` registered (a host without the admin), the gate refuses every non-system write.
-- CMS pages are entries in `WebWayCMS.Admin/ContentSeed/cms-pages.contentseed.json` (or a package's own seed file), never
-  a seeder class or startup step. The seed owns `/` and `/wadmin`.
+- CMS pages are entries in the owning module's `ContentSeed/*.contentseed.json` (Home in the kernel, `/wadmin` in Admin),
+  never a seeder class or startup step. The seed owns `/` and `/wadmin`. A seed item's id never changes, even when it moves
+  to another module: the ledger is keyed by it.
 - Bytes never go through a view model (the merger JSON round-trips it on every update); images carry a `BlobHash`.
 
 **Security**

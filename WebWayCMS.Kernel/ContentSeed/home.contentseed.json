@@ -1,0 +1,36 @@
+{
+  "items": [
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000101",
+      "contentType": "pagelayouts",
+      "publish": true,
+      "fields": {
+        "title": "Default",
+        "viewName": "_Layout"
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000001",
+      "contentType": "routes",
+      "fields": {
+        "mode": "Explicit",
+        "pattern": "/",
+        "navigationName": "Home"
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000002",
+      "contentType": "pages",
+      "publish": true,
+      "fields": {
+        "title": "Home",
+        "slug": "home",
+        "controllerName": "GenericPage",
+        "configurationJson": "{}",
+        "routeIds": [
+          "@seed:c5ed0000-0000-4000-8000-000000000001"
+        ]
+      }
+    }
+  ]
+}

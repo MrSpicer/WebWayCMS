@@ -1,0 +1,35 @@
+{
+  "cultureMatch": "language",
+  "items": [
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000302",
+      "contentType": "pages",
+      "culture": "es",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-000000000004",
+      "publish": true,
+      "fields": {
+        "title": "Usuarios"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Usuarios"
+        }
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000303",
+      "contentType": "pages",
+      "culture": "es",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-000000000006",
+      "publish": true,
+      "fields": {
+        "title": "Roles"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Roles"
+        }
+      }
+    }
+  ]
+}

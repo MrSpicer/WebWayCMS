@@ -34,7 +34,7 @@ writing on publish for free.
 | File discovery | Embedded resources in scanned assemblies, a configured disk folder, and explicit registration on `IWebWayCmsBuilder` |
 | Identity | Each item carries a stable Guid `id` that is a *seed key*, mapped through a ledger table to a CMS-generated `ContentNode.Id`. `ContentStore` is not modified. |
 | Update rule | Re-apply an item only when its content hash differs from the hash recorded last time — so edits made in `/wadmin` survive reboots, but shipping new content in a package release takes effect |
-| Deployment mode | **Admin mode only** (`UseWebWayCmsAdmin`). `IAdminHandlerRegistry` does not exist in a rendering-only host. |
+| Deployment mode | **Every host**, under the provisioning lock, so hosts that start together seed once. A host applies the seeds of the modules it has; writes go through the write handlers (`IContentWriteHandlerRegistry`), which both modes have. |
 | Scope | Top-level content items, plus **zone items** placed by a `zone` locator (§10). Other child entities are not seeded. Articles are top-level: seed an `articlelists` item and an `articles` item whose `articleListId` is `@seed:{listSeedId}` |
 | Config | `ContentSeedOptions` bound from a `"ContentSeed"` section, plus a `WEBWAYCMS_SKIP_CONTENTSEED` env var |
 
@@ -97,8 +97,8 @@ source name, items in file order:
 
 1. **Embedded resources** — every scanned assembly's manifest resources whose name ends in
    `ContentSeedOptions.ResourceSuffix` (`.contentseed.json`, case-insensitive). The scanned
-   assemblies are the CMS admin assembly (`WebWayCMS.Admin`, which ships the CMS's own pages, §11),
-   the host's entry assembly, and `IWebWayCmsBuilder.AddApplicationAssembly` and
+   assemblies are the kernel (`WebWayCMS.Kernel`), the installed modules that apply to this kind of host
+   (they ship the CMS's own pages, §11), the host's entry assembly, and `IWebWayCmsBuilder.AddApplicationAssembly` and
    `AddContentSeedAssembly` contributions.
 2. **Configured disk folder** — every `*.json` file under `ContentSeedOptions.Path` (default
    `contentseed`, resolved against the host's content root). A blank `Path` scans nothing (mirroring
@@ -251,10 +251,11 @@ builder.Services.AddWebWayCms(builder.Configuration, cms =>
 });
 ```
 
-`IJsonContentSeeder` is registered in `MapAdminTypes` (admin mode only), and
-`UseWebWayCmsAdmin` runs `EnsureJsonContentSeeded` **after** `EnsureCodeBasedRoutesSeeded` and
+`IJsonContentSeeder` is registered by the kernel, and both `UseWebWayCmsRendering` and
+`UseWebWayCmsAdmin` run `EnsureJsonContentSeeded` **after** `EnsureCodeBasedRoutesSeeded` and
 **before** the pipeline is configured — the only point where registrations seeded content may
-reference (page types, widgets) already exist. A rendering-only host never registers or runs it.
+reference (page types, widgets) already exist. All sources are applied in one run, so an item may refer to one that
+another module ships. A failed seed is logged and retried on the next boot; it never stops the host from serving.
 
 ## 9. `ContentSeedRecords` Ledger
 
@@ -348,41 +349,42 @@ A `zone` locator on any other content type (including `"contentzones"`) is skipp
 
 ## 11. The CMS's Own Pages
 
-The CMS ships no page seeder. Every page it needs is an entry in
-`WebWayCMS.Admin/ContentSeed/cms-pages.contentseed.json` (an `<EmbeddedResource>` of the admin
-assembly, which §4 scans), applied by this seeder like any host file:
+The CMS ships no page seeder. Every page it needs is an entry in a seed file embedded in the module the page belongs
+to (`ContentSeed/*.contentseed.json`, an `<EmbeddedResource>`), applied by this seeder like any host file:
 
-| Seed id (`c5ed0000-0000-4000-8000-…`) | Item |
-|---|---|
-| `…001` | `routes` item: Explicit `/`, navigation name "Home" |
-| `…002` | Home page (`GenericPage`), owning route `…001` |
-| `…003` | Dashboard page (`GenericAdminPage`, view `Index`, slug `wadmin` → `/wadmin`) |
-| `…008` | Its header: a `RichText` widget in `Main` |
-| `…009` / `…00a` / `…00b` | A `OneThirdTwoThird` `Layout` in `Main`, with `DashboardQuickActions` (Sidebar) and `DashboardRecentChanges` (Main) |
-| `…00c` / `…00d` / `…00e` | `DashboardContentTypes`, `DashboardSiteSummary`, `DashboardSystemTypes` in `Main` |
-| `…004` / `…005` | Users page (child of the Dashboard → `/wadmin/users`) and its `Users` widget in List mode |
-| `…006` / `…007` | Roles page (`/wadmin/roles`) and its `UserRoles` widget |
+| Package and file | Seed id (`c5ed0000-0000-4000-8000-…`) | Item |
+|---|---|---|
+| `WebWayCMS.Kernel`, `home` | `…101` | The **Default** page layout (`_Layout`) |
+| | `…001` | `routes` item: Explicit `/`, navigation name "Home" |
+| | `…002` | Home page (`GenericPage`), owning route `…001` |
+| `WebWayCMS.Admin`, `admin-pages` | `…102` | The **Admin** page layout (`_LayoutAdmin`) |
+| | `…003` | The `/wadmin` page (`GenericAdminPage`, view `Index`, slug `wadmin`), parent of every seeded admin page |
+| `WebWayCMS.Dashboard`, `dashboard-widgets` | `…008` | The `/wadmin` header: a `RichText` widget in `Main` |
+| | `…009` / `…00a` / `…00b` | A `OneThirdTwoThird` `Layout` in `Main`, with `DashboardQuickActions` (Sidebar) and `DashboardRecentChanges` (Main) |
+| | `…00c` / `…00d` / `…00e` | `DashboardContentTypes`, `DashboardSiteSummary`, `DashboardSystemTypes` in `Main` |
+| `WebWayCMS.UserManagement`, `user-pages` | `…004` / `…005` | Users page (`/wadmin/users`) and its `Users` widget in List mode |
+| | `…006` / `…007` | Roles page (`/wadmin/roles`) and its `UserRoles` widget |
+| `WebWayCMS.Logging`, `logging-pages` | `…00f` / `…010` | Logs page (`/wadmin/logs`) and its `LogViewer` widget in List mode |
 
-Adding a page the CMS ships (a future admin area included) means adding entries to this file, never a
-new seeder or startup step. The usual rules apply: an Admin's edits survive reboots, a deleted page is
-not recreated until the shipped entry changes, and `WEBWAYCMS_SKIP_CONTENTSEED` /
-`ContentSeed:Enabled=false` turn it off along with every other seed source — an admin host with seeding
-off therefore has **no Home page and no `/wadmin` Dashboard, Users or Roles page** (the admin content screens
-under `/wadmin/{contentType}` still work). A rendering-only host seeds nothing (§2).
+A page the CMS ships is a new entry in its module's file, never a new seeder or startup step. An item may move to another
+module but never change its id: the ledger of every existing database is keyed by it. Without a module there is no page of
+its own: a host without `WebWayCMS.Admin` has no `/wadmin`, and one without `WebWayCMS.Dashboard` has an empty one.
 
-The CMS ships its admin-page titles (Dashboard, Users, Roles and the Dashboard heading) in French, Spanish and
-Simplified Chinese as `cms-pages.{fr,es,zh-hans}.contentseed.json` beside the default file; all three match by
-language (`"cultureMatch": "language"`), so they apply to whatever cultures of that language a site enables (a
+The usual rules apply: an Admin's edits survive reboots, a deleted page is not recreated until the shipped entry
+changes, and `WEBWAYCMS_SKIP_CONTENTSEED` / `ContentSeed:Enabled=false` turn the CMS's pages off along with every other
+seed source — a host with seeding off therefore has **no Home page and no `/wadmin` Dashboard, Users, Roles or Logs
+page** (the admin content screens under `/wadmin/{contentType}` still work).
+
+Each module ships the titles of its admin pages (and the Dashboard heading) in French, Spanish and Simplified Chinese
+as `{file}.{fr,es,zh-hans}.contentseed.json` beside its default file. These match by language
+(`"cultureMatch": "language"`), so they apply to whatever cultures of that language a site enables (a
 French-default site gets them in its bare variant) and are skipped quietly on sites with none. The Home page is
 deliberately not translated (hosts rewrite it).
 
-An optional package ships its own pages the same way, from its module: `WebWayCMS.Widgets` embeds
-`ContentSeed/widgets-pages.contentseed.json` — plus the translated Logs page titles
-`widgets-pages.{fr,es,zh-hans}.contentseed.json`, also matching by language — and calls `AddContentSeedAssembly` in
-`WidgetsModule`. Its seed ids
-continue the CMS's range — `…00f` / `…010`: the Logs page (child of the Dashboard `…003` through a cross-file
-`@seed:` reference → `/wadmin/logs`) and its `LogViewer` widget in List mode — so a host without the package has
-no Logs page (database logging and the MCP log tools still work).
+A module of your own ships its pages the same way: embed the seed file and call `AddContentSeedAssembly` (or
+`AddApplicationAssembly`) in the module. The Logs page shows the cross-file reference: its parent is `@seed:…003`, which
+the admin ships. When the admin is not installed, such an item stays unresolved, logs a warning and is tried again
+on the next boot.
 
 **The CMS seed owns `/` and `/wadmin`.** There is no "URL already taken" check. A database that already has a page at one of
 these URLs — a host page or seed item of its own at `/` — gets a second

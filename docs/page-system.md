@@ -300,8 +300,8 @@ naming the file. When none does, the zone renders nothing. So an admin screen (w
 `_ViewStart`) still shows the Admin layout's zones, and a code route shows the site default's.
 
 Widgets in layout zones register no widget routes. A layout that is a site's default can't be deleted, nor can one a
-page picks. The Admin layout (`_LayoutAdmin`) renders only on an admin host (its navbar needs admin services): a public
-page set to it fails on a rendering-only host, so give public pages a public layout. The CMS seed ships **Default** (`_Layout`) and **Admin** (`_LayoutAdmin`); the seeded admin pages pick Admin.
+page picks. The Admin layout (`_LayoutAdmin`) is in the admin package: on a host without the admin, a page set to it keeps its
+`_ViewStart` layout. The CMS seed ships **Default** (`_Layout`) and **Admin** (`_LayoutAdmin`); the seeded admin pages pick Admin.
 
 ---
 

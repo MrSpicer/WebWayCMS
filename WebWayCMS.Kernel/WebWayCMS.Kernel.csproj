@@ -7,6 +7,10 @@
     <Description>The CMS kernel: renders a published public site. No accounts and no admin.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Content the kernel seeds on every host: the Home page and the default page layout. -->
+    <EmbeddedResource Include="ContentSeed\*.contentseed.json" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="WebWayCMS.Kernel.Tests" />
     <InternalsVisibleTo Include="WebWayCMS.Host.Tests" />
     <InternalsVisibleTo Include="WebWayCMS.Admin" />

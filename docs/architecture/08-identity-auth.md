@@ -520,8 +520,8 @@ the new address is confirmed.
 
 Admins list and manage users through two content-zone widgets on admin pages. The CMS seeds a ready-made
 **Users** page at `/wadmin/users` (navbar "Users", the Users widget) and a **Roles** page at `/wadmin/roles`
-(navbar "Roles", the User Roles widget), as entries in the CMS's JSON seed file
-(`cms-pages.contentseed.json`, see [Area 15](15-content-seeding.md) §11). Every action is Admin only: the widgets render nothing for
+(navbar "Roles", the User Roles widget), as entries in the module's JSON seed file
+(`user-pages.contentseed.json` in `WebWayCMS.UserManagement`, see [Area 15](15-content-seeding.md) §11). Every action is Admin only: the widgets render nothing for
 anyone else and on public pages, and their forms post to an Admin-only controller.
 
 **Storage.** The user type stays `IdentityUser`. CMS data about a user lives 1:1 in **`UserProfiles`**
