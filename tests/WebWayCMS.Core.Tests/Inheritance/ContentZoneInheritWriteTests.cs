@@ -10,6 +10,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Models.Shared;
@@ -26,6 +27,7 @@ public class ContentZoneInheritWriteTests
     private IWidgetRegistry _registry = null!;
     private IRelationBinder _binder = null!;
     private ContentZoneModel _model = null!;
+    private ContentZoneReader _reader = null!;
     private IServiceProvider _services = null!;
 
     private const string Bound = "{\"TopicId\":\"" + "00000000-0000-0000-0000-000000000001" + "\",\"TopicId@inherit\":{\"type\":\"faqs\",\"relation\":\"FaqTopicId\"}}";
@@ -43,9 +45,8 @@ public class ContentZoneInheritWriteTests
         _binder.ValidateAsync(Arg.Any<object>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((AdminSaveResult?)null);
         _binder.ValidateAsync(Arg.Any<object>(), Arg.Any<string>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns((AdminSaveResult?)null);
         var history = Substitute.For<IPageHistoryService>();
-        _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, Substitute.For<IViewDiscoveryService>(),
-            Substitute.For<ICMSRouteService>(), Substitute.For<IRouteRegistrationService>(), history,
-            Substitute.For<IWidgetSlotDiscovery>(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), _binder, TestSupport.PassThroughDeletes()));
+        _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, Substitute.For<IRouteRegistrationService>(), history, Substitute.For<IWidgetSlotDiscovery>(), new ContentWriteServices(Substitute.For<IChangeSetScope>(), _binder, TestSupport.PassThroughDeletes()));
+        _reader = new ContentZoneReader(_service, _registry);
 
         // Built before stubbing: configuring substitutes inside another substitute's Returns(...) throws.
         var contentTypes = InheritanceTestSupport.ContentTypes();
@@ -164,7 +165,7 @@ public class ContentZoneInheritWriteTests
             Item(Guid.NewGuid(), "{\"Heading\":\"h\",\"TopicId@inherit\":{\"type\":\"faqs\",\"relation\":\"FaqTopicId\"}}")
         });
 
-        var vm = await _model.GetViewModelByIdAsync(zone.Version.Node.Id);
+        var vm = await _reader.GetViewModelByIdAsync(zone.Version.Node.Id);
 
         var config = (InheritTopicWidgetConfig)vm!.ZoneObjects.Single().ComponentProperties;
         Assert.Multiple(() =>

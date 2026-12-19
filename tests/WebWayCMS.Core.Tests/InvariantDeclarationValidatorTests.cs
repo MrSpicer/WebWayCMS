@@ -8,6 +8,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests;
@@ -19,15 +20,15 @@ public class InvariantDeclarationValidatorTests
         => new(
             Substitute.For<IContentStore<FixtureInvariantDTO>>(),
             new MapperConfiguration(c => c.AddProfile(new FixtureInvariantProfile())).CreateMapper(),
-            new AdminCrudServices(
+            new ContentWriteServices(
                 Substitute.For<IChangeSetScope>(),
                 TestSupport.AcceptingBinder(),
                 TestSupport.PassThroughDeletes()),
             missing);
 
-    private static IAdminHandlerRegistry Registry(params IAdminCrudHandler[] handlers)
+    private static IContentWriteHandlerRegistry Registry(params IContentWriteHandler[] handlers)
     {
-        var registry = Substitute.For<IAdminHandlerRegistry>();
+        var registry = Substitute.For<IContentWriteHandlerRegistry>();
         registry.All.Returns(handlers);
         return registry;
     }

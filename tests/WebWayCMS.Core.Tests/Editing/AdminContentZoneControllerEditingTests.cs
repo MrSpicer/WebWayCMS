@@ -31,7 +31,7 @@ public class AdminContentZoneControllerEditingTests
         pageStore.GetCurrentDraftAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((PageDTO?)null);
         var layoutStore = Substitute.For<IContentStore<PageLayoutDTO>>();
         layoutStore.GetCurrentDraftAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((PageLayoutDTO?)null);
-        var model = Substitute.For<IContentZoneModel>();
+        var model = Substitute.For<IContentZoneReader>();
         model.GetViewModelByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((ContentZoneViewModel?)null);
         _controller = new AdminContentZoneController(model, RegistrySubstitutes.Widgets(), pageStore,
             Substitute.For<IPageHistoryService>(), layoutStore, Substitute.For<ISiteService>(), Substitute.For<ISiteContext>(), _editing);

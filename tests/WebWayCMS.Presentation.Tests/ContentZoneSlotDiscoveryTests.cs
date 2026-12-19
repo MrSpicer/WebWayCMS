@@ -15,7 +15,7 @@ namespace WebWayCMS.Presentation.Tests;
 [TestFixture]
 public class ContentZoneSlotDiscoveryTests
 {
-    private IContentZoneModel _model = null!;
+    private IContentZoneReader _model = null!;
     private ContentZoneViewComponent _component = null!;
     private DefaultHttpContext _http = null!;
     private readonly Guid _owner = Guid.NewGuid();
@@ -23,7 +23,7 @@ public class ContentZoneSlotDiscoveryTests
     [SetUp]
     public void SetUp()
     {
-        _model = Substitute.For<IContentZoneModel>();
+        _model = Substitute.For<IContentZoneReader>();
         _component = new ContentZoneViewComponent(_model, RegistrySubstitutes.Widgets());
         _http = ViewComponentHarness.Attach(_component);
     }

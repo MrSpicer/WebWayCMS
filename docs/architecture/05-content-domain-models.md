@@ -9,14 +9,15 @@
 - `WebWayCMS.Models.Page`
 - `WebWayCMS.Models.CMSRoute`, `.WidgetRegistration`, `.PageControllerRegistration`
 - `WebWayCMS.Models.Shared` — `AdminCrudModel<T>`, `VersionedModel<T>`, `VersionHistoryViewModel`
+- `WebWayCMS.Services.ContentWriting` — `IContentWriteHandler`, `ContentWriteHandler<T>`, `ContentWriteServices`, `IContentWriteHandlerRegistry`
 - `WebWayCMS.Interfaces` — `IRoutableContent`, `IRoutableViewComponent`, `IRouteRegistrationService`
 - `WebWayCMS.Data` — `MappingProfile`
 - `MySite` — `MappingProfile`
 
 **Depends on:** Data Tier (`IContentStore<T>`), Admin CRUD Framework interfaces (`IAdminCrudHandler`), CMS Routing Subsystem (`IPageControllerRegistry` and `ICMSRouteService` used in `PageModel`), Content Zone Framework (`IWidgetRegistry`)
 
-> **Versioning (Node/Version model):** `VersionedModel<T>`/`AdminCrudModel<T>` are generic over
-> `IVersionedContent` and backed by `IContentStore<T>`. `AdminCrudModel<T>` opens a change-set scope around
+> **Versioning (Node/Version model):** `VersionedModel<T>`/`ContentWriteHandler<T>` are generic over
+> `IVersionedContent` and backed by `IContentStore<T>`. `ContentWriteHandler<T>` opens a change-set scope around
 > `SaveUpsertAsync`, and provides `PublishAsync`/`UnpublishAsync`/`RestoreVersionAsync`. View models carry
 > `NodeId` + `ExpectedVersionNumber`. See
 > [01-data-tier](01-data-tier.md).
@@ -30,9 +31,9 @@ Model classes are the business logic tier. They sit between the data tier (servi
 - Orchestrates service calls to assemble a ViewModel
 - Maps DTOs to ViewModels (via the in-house `IMapper`)
 - Validates business rules before calling services (e.g., `PageModel` checks route uniqueness)
-- Implements `IAdminCrudHandler` for top-level content types, making each model class self-describing to the admin CRUD framework
+- Is the content type's `IContentWriteHandler`: the one place the type is written
 
-Models are registered in DI as **scoped** services by `AddWebWayCmsRendering`, exposed under their domain interface. `AddWebWayCmsAdmin` then adds a second registration forwarding the same scoped instance as `IAdminCrudHandler`, so all consumers share one instance per request. In a rendering-only host the models exist but are never surfaced as admin handlers.
+Models are registered in DI as **scoped** services by `AddWebWayCmsRendering`, as themselves and as `IContentWriteHandler`. `AddWebWayCmsAdmin` adds an admin handler over each. A rendering-only host has the write handlers but no admin handler and no authorization guard, so only the system may write there (see [Area 20](20-content-lifecycle.md#4-guards)).
 
 ---
 
@@ -47,7 +48,7 @@ protected abstract string VersionHistoryContentType { get; }
 protected abstract string GetVersionHistoryBackUrl(string? parentKey = null);
 ```
 
-`AdminCrudModel<T>` implements all four from its `Store` and `ContentType` (history of `Store`, back to
+`ContentWriteHandler<T>` implements all four from its `Store` and `ContentType` (history of `Store`, back to
 `/wadmin/{ContentType}`), so a content type overrides one only to differ (`RouteModel` goes back to
 `/wadmin/cmsroutes`).
 
@@ -57,34 +58,46 @@ protected abstract string GetVersionHistoryBackUrl(string? parentKey = null);
 
 ---
 
-## 3. `AdminCrudModel<T>`
+## 3. Write Handlers, Admin Handlers and Readers
 
-`AdminCrudModel<T>` extends `VersionedModel<T>` and implements `IAdminCrudHandler`, combining two responsibilities in one class:
+Each content type is split by what it is used for:
 
-- **Domain model** — methods like `GetPageIndexAsync`, `SavePageUpsertAsync` called directly by domain consumers (page controllers, view components)
-- **Admin CRUD handler** — the `IAdminCrudHandler` methods delegate to the domain methods, adapting the generic `object`-typed interface to the concrete types
+| Part | Base / contract | Registered | Used by |
+|---|---|---|---|
+| **Write handler** (`PageModel`, `ArticleModel`, …) | `ContentWriteHandler<T>` : `VersionedModel<T>`, `IContentWriteHandler`, `IContentDeleter` (`WebWayCMS.Services.ContentWriting`) | both modes, `AddContentWriteHandler<T>()` | the seeder, scheduled publishing, the relation engine, the admin handler |
+| **Admin handler** (`PageAdminHandler`, …) | `AdminCrudModel<T>` : `IAdminCrudHandler` | admin mode, `AddAdminCrudHandler<T>()` | `AdminContentController`, MCP |
+| **Reader** (`IPageReader`, `IArticleReader`, `IImageReader`, `IContentBlockReader`, `IContentZoneReader`) | its own interface | both modes | view components, widgets, the page head |
 
-This dual role means the DI registration exposes one scoped instance as both `PageModel` and `IAdminCrudHandler`, avoiding double instantiation.
+- `IAdminCrudHandler` extends `IContentWriteHandler`. `AdminCrudModel<T>` is built from the type's write handler and
+  delegates every write member to it; none of them is virtual, so an admin handler cannot write past the gate. Its
+  `Store` is for list reads only.
+- Rendering never resolves a write handler: widgets read through the readers.
+- `IContentWriteHandlerRegistry` looks write handlers up by content type key (two sharing a key throw).
 
-`AdminCrudModel<T>.SaveUpsertAsync` is **sealed behaviour**: it runs `RichTextSanitizer.Sanitize`
+`ContentWriteHandler<T>.SaveUpsertAsync` is **sealed behaviour**: it runs `RichTextSanitizer.Sanitize`
 over the incoming view model before delegating to the abstract `SaveUpsertCoreAsync` that each
 subclass implements. This single choke point is what makes stored rich text safe to render with
-`@Html.Raw`, and it covers the MCP tools as well as the admin UI. Subclasses override
+`@Html.Raw`, and it covers the admin UI, the MCP tools and the seeder. Subclasses override
 `SaveUpsertCoreAsync`, never `SaveUpsertAsync`. See [Area 13](13-security.md).
+
+**`ContentWriteHandler<T>` default implementations:**
+
+| Property/Method | Default |
+|-----------------|---------|
+| `GetRelatedChildrenAsync` / `ReorderRelatedAsync` / `MoveRelatedAsync` | Generic over the upsert view model's containments (see [06 §3](06-admin-crud-framework.md#3-containment--children-reorder-move)) |
+| `RestoreVersionAsync(versionId, expectedVersionNumber)` | Refuses a stale restore, then the plain restore |
+| `SupportsVersionHistory` | `true` |
+| `GetVersionHistoryViewModelAsync` | Calls `BuildVersionHistoryAsync` |
+| `DeleteVersionAsync` | Calls `DeleteVersionCoreAsync` |
 
 **`AdminCrudModel<T>` default implementations:**
 
 | Property/Method | Default |
 |-----------------|---------|
 | `WriteRoles` | `null` (Admin only) |
-| `HasSecondaryApiList` | `false` |
-| `GetSecondaryApiListAsync` | Returns empty |
+| `HasSecondaryApiList` / `GetSecondaryApiListAsync` | `false` / empty |
 | `RegistryHandler` | `null` |
-| `GetRelatedChildrenAsync` / `ReorderRelatedAsync` / `MoveRelatedAsync` | Generic over the upsert view model's containments (see [06 §3](06-admin-crud-framework.md#3-containment--children-reorder-move)) |
-| `RestoreVersionAsync(versionId, expectedVersionNumber)` | Refuses a stale restore, then the plain restore |
-| `SupportsVersionHistory` | `true` |
-| `GetVersionHistoryViewModelAsync` | Calls `BuildVersionHistoryAsync` |
-| `DeleteVersionAsync` | Calls `DeleteVersionCoreAsync` |
+| `GetApiListAsync` / `GetApiListPageAsync` | The current drafts from `Store`, titled by `PickerTitle` |
 
 Subclasses override what they need; everything else inherits the sensible default.
 
@@ -97,8 +110,9 @@ Subclasses override what they need; everything else inherits the sensible defaul
 - **ContentType:** `"pages"`
 - **DisplayName:** `"Page"`
 - **Also implements:** `IRoutableContent` (`RouteContentType => "Page"`)
-- **Handler:** Full `IAdminCrudHandler`; also exposes `IAdminRegistryHandler` via `PageRegistryHandler` (delegates to `IPageControllerRegistry` to supply page-type metadata and available views to the admin page-edit UI)
-- **Domain methods:** `GetPageIndexAsync` (builds the `PageTreeNode` hierarchy by joining pages to their `CMSRoutes` patterns, with each page's `DescendantCount`), `SavePageUpsertAsync`; `DeleteSelfAsync` deletes one page (its routes and zones) after the relation engine has deleted its child pages
+- **Admin handler:** `PageAdminHandler` (the Pages tree, `GetAdminPageIndexAsync`; the Parent Page picker); also exposes `IAdminRegistryHandler` via `PageRegistryHandler` (delegates to `IPageControllerRegistry` to supply page-type metadata and available views to the admin page-edit UI)
+- **Reader:** `IPageReader.GetPageIndexAsync` (builds the `PageTreeNode` hierarchy by joining pages to their `CMSRoutes` patterns, with each page's `DescendantCount`; `PageTreeBuilder`)
+- **Domain methods:** `SavePageUpsertAsync`, `PublishPageAsync`, `UnpublishPageAsync`, `PublishZoneItemsAsync` (`IPageModel`); `DeleteSelfAsync` deletes one page (its routes and zones) after the relation engine has deleted its child pages
 - **Parent:** `PageUpsertViewModel.ParentNodeId` is a `[ContentRelation("pages", Kind = Containment)]` (`PageModel.ParentRelation`), the form's Parent Page picker; a move is a versioned draft, and its publish re-derives the URLs
 - **URL handling:** the page's route pattern is derived from its Slug (`DeriveRoutePatternFromSlug`) and written through `IRouteRegistrationService` on save; `ICMSRouteService.IsPatternAvailableAsync` guards uniqueness and produces the `"A page with this slug already exists at this location."` error on the `Slug` field. Saving an unpublished page unregisters its route instead
 - **Version restore:** Copies historical version, sets `Id`/`Version` to the latest version's values so saving creates a new version on top
@@ -107,32 +121,32 @@ Subclasses override what they need; everything else inherits the sensible defaul
 
 - **ContentType:** `"articlelists"`
 - **DisplayName:** `"Article List"`
-- **Handler:** Full `IAdminCrudHandler`; its edit screen lists its articles (the generic children panel, with **New Article** preselecting the list). Its index (the admin entry point for articles) shows each list's article count (`IContentStore.CountCurrentDraftsByRelationAsync(ArticleModel.ListRelation)`) and links to `/wadmin/articles?list={nodeId}`
-- **Domain methods:** `GetArticleListIndexAsync`, `GetArticleListUpsertAsync`, `SaveArticleListUpsertAsync`, `DeleteArticleListAsync` — the base `DeleteAsync`: the relation engine deletes the list's articles (its containment children: any article whose current draft or published version is in the list), then the list (`DeleteSelfAsync`), in one transaction. An article moved to another list and live there is not touched
+- **Admin handler:** `ArticleListAdminHandler`; its edit screen lists its articles (the generic children panel, with **New Article** preselecting the list). Its index (the admin entry point for articles) shows each list's article count (`IContentStore.CountCurrentDraftsByRelationAsync(ArticleModel.ListRelation)`) and links to `/wadmin/articles?list={nodeId}`
+- **Domain methods:** `GetArticleListUpsertAsync`, `SaveArticleListUpsertAsync`, `DeleteArticleListAsync` — the base `DeleteAsync`: the relation engine deletes the list's articles (its containment children: any article whose current draft or published version is in the list), then the list (`DeleteSelfAsync`), in one transaction. An article moved to another list and live there is not touched
 - **API list:** `GetApiListAsync` returns the lists, so an `EntityType = "ArticleList"` picker resolves to `/wadmin/articlelists/api/list`
 
 ### `ArticleModel`
 
 - **ContentType:** `"articles"`, **DisplayName:** `"Article"`, `WriteRoles = ["Admin", "Editor"]`
-- **Handler:** Full `IAdminCrudHandler` (draft → publish, version history, restore from the base class); also registered as `IArticleModel` for the widget's public reads
+- **Admin handler:** `ArticleAdminHandler`
 - **List membership:** `ArticleUpsertViewModel.ArticleListId` is `[ContentRelation("articlelists", Kind = Containment, Required = true)]` (relation name `ArticleModel.ListRelation`), which implies the `EntityPicker`; the mapper stores it on the version and the relation binder rejects an empty or unknown list. The save path itself rejects a slug another article's current draft already uses
 - **Admin index** honours `?list={nodeId}` (`ListQueryKey`) through the query-aware `IAdminCrudHandler.GetIndexViewModelAsync` overload; its **New Article** link preselects the same list with `?ArticleListId=` (the controller's generic `RelationPreselect`)
-- **Public reads** (`IArticleModel`): `GetViewModelAsync`, `GetBySlugAsync`, `GetListAsync(listNodeId, maxItems, sortOrder)` (`FindRelatedAsync`) — the store's containment filter returns nothing unless the article's list is visible in the current read context
+- **Public reads** (`IArticleReader`): `GetViewModelAsync`, `GetBySlugAsync`, `GetListAsync(listNodeId, maxItems, sortOrder)` (`FindRelatedAsync`) — the store's containment filter returns nothing unless the article's list is visible in the current read context
 
 ### `ContentBlockModel`
 
 - **ContentType:** `"contentblocks"`
 - **DisplayName:** `"Content Block"`
-- **Handler:** Full `IAdminCrudHandler`; no registry handler
-- Domain methods: `GetIndexViewModelAsync`, `GetUpsertViewModelAsync`, `SaveUpsertAsync`, `DeleteAsync`
+- **Admin handler:** `ContentBlockAdminHandler`; no registry handler
+- **Reader:** `IContentBlockReader.GetViewModelByNodeIdAsync`
 
 ### `ContentZoneModel`
 
 - **ContentType:** `"contentzones"`
 - Manages zones; zone items have their own handler, `ContentZoneItemModel` (below), which delegates every write to this model
-- Exposes `IContentZoneModel` which is consumed by `ContentZoneViewComponent`
-- Exposes `IAdminRegistryHandler` via `ContentZoneRegistryHandler`, backed by `IWidgetRegistry`
-- Domain methods: `GetOrCreateViewModelByPageSlotAsync`, `GetOrCreateViewModelByItemSlotAsync`, `GetViewModelByIdAsync`, `MoveItemAsync`
+- **Reader:** `IContentZoneReader` (`GetOrCreateViewModelByPageSlotAsync`, `GetOrCreateViewModelByItemSlotAsync`, `GetViewModelByIdAsync`, …), consumed by `ContentZoneViewComponent` and the zone editor; a zone it creates is the system's write
+- **Admin handler:** `ContentZoneAdminHandler`, which exposes `IAdminRegistryHandler` via `ContentZoneRegistryHandler`, backed by `IWidgetRegistry`
+- Domain methods: `UpdateItemAsync` (`IContentZoneModel`, the zone editor's save), `MoveItemAsync`
 - Also calls `IRouteRegistrationService.TryRegisterWidgetRoutesAsync` for zone-item writes; routes for items in a page's zones are registered by the page publish cascade (see [03-page-routing.md](03-page-routing.md))
 
 ### `ContentZoneItemModel`
@@ -173,8 +187,7 @@ Subclasses override what they need; everything else inherits the sensible defaul
 ## 5. Parent and Child Content
 
 Every admin resource is **top-level**: it has its own admin list/edit routes (`/wadmin/{contentType}/`),
-extends `AdminCrudModel<TDto>` (or implements `IAdminCrudHandler` directly, like `ContentZoneItemModel`) and is
-registered as `IAdminCrudHandler`. A child is placed under its parent by a **containment** relation on its own
+with a write handler and an admin handler (§3). A child is placed under its parent by a **containment** relation on its own
 upsert view model (an article's list, a page's parent page, a zone item's zone); the parent's edit screen lists
 it through the generic children panel, and MCP's child tools address it through that relation (see
 [06 §3](06-admin-crud-framework.md#3-containment--children-reorder-move) and

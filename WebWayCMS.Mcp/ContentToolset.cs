@@ -32,7 +32,7 @@ public sealed class ContentToolset
     private readonly IContentTypeRegistrationService? _registrations;
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
-    private readonly IEnumerable<IAdminVariantAxis>? _variantAxes;
+    private readonly IEnumerable<IContentVariantAxis>? _variantAxes;
 
     public ContentToolset(
         IAdminHandlerRegistry registry,
@@ -44,7 +44,7 @@ public sealed class ContentToolset
         IContentLifecycle? lifecycle = null,
         IContentVariantScope? variantScope = null,
         ISiteContext? siteContext = null,
-        IEnumerable<IAdminVariantAxis>? variantAxes = null)
+        IEnumerable<IContentVariantAxis>? variantAxes = null)
     {
         _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));

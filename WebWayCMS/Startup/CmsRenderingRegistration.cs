@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers;
@@ -24,6 +25,7 @@ using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
 using WebWayCMS.Linking;
 using WebWayCMS.Mapping;
+using WebWayCMS.Media;
 using WebWayCMS.Models.Article;
 using WebWayCMS.Models.CMSRoute;
 using WebWayCMS.Models.ContentBlock;
@@ -36,6 +38,8 @@ using WebWayCMS.Models.PageControllerRegistration;
 using WebWayCMS.Models.WidgetRegistration;
 using WebWayCMS.Pages;
 using WebWayCMS.Routing;
+using WebWayCMS.Services.ContentSeeding;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.TagHelpers;
@@ -104,14 +108,18 @@ internal static class CmsRenderingRegistration
         // guards before every content action, handlers after it committed. It is also every store's recorder.
         services.TryAddScoped<IContentActorContext, HttpContentActorContext>();
         services.AddScoped<ContentLifecycle>();
+        // Fails closed: with no authorization guard (no admin, none from the host) only the system may write.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentLifecycleGuard, AuthorizationLifecycleGuard>());
         services.AddScoped<IContentLifecycle>(sp => sp.GetRequiredService<ContentLifecycle>());
         services.AddScoped<IContentChangeRecorder>(sp => sp.GetRequiredService<ContentLifecycle>());
-        // What every AdminCrudModel is built from (the models are registered in both modes).
-        services.AddScoped<Models.Shared.AdminCrudServices>();
+        // What every write handler is built from, and the registry the seeder, scheduler and relations write through.
+        services.AddScoped<ContentWriteServices>();
+        services.AddScoped<IContentWriteHandlerRegistry, ContentWriteHandlerRegistry>();
+        services.AddScoped<ContentRelationRegistry>();
 
         // Content relations: one containment filter per request (shared by every store, so each node's
         // visibility is looked up once), the cross-type queries, save-time validation and the delete
-        // cascade. Registered in both modes because every AdminCrudModel depends on the last two.
+        // cascade. Registered in both modes because every write handler depends on the last two.
         services.AddScoped<ContainmentVisibility>();
         // One URL builder for the public links that move with a culture prefix (navigation, article/widget links,
         // the page head's canonical and hreflang alternates).
@@ -119,8 +127,8 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IContentRelations, ContentRelations>();
         services.AddScoped<IRelationBinder, RelationBinder>();
         services.AddScoped<IContentDeleteService, ContentDeleteService>();
-        // Zones and their items are containment children of pages and container items; items have no
-        // admin handler, so the cascade gets their deleter explicitly (zones' is ContentZoneModel).
+        // Zones and their items are containment children of pages and container items; items' write handler only
+        // removes, so the cascade gets their deleter explicitly (zones' is ContentZoneModel).
         services.AddScoped<IContentDeleter, ZoneItemDeleter>();
         // Fills widget config fields bound to "inherit from parent" from what the item's ancestors render.
         // It reads only relation rows at the read context, so a rendering-only host resolves bindings too.
@@ -150,6 +158,15 @@ internal static class CmsRenderingRegistration
         // Database logging's store (both modes; TryAdd, so a host's own ILogEntryStore wins). The writer side
         // (queue + flush service) is CmsLoggingRegistration's; the Log Viewer widget and MCP only read.
         services.TryAddScoped<WebWayCMS.Data.Services.Logging.ILogEntryStore, WebWayCMS.Data.Services.Logging.EfLogEntryStore>();
+
+        // JSON content seeding writes through the write handlers. Both modes can resolve it; the admin host runs it
+        // (a rendering-only host shares the admin host's database).
+        services.AddScoped<WebWayCMS.Data.Services.IContentSeedRecordService, WebWayCMS.Data.Services.ContentSeedRecordService>();
+        // Lets a seed file ship an image beside it via an @media:{path} token.
+        services.AddScoped(sp => new SeedMediaResolver(
+            sp.GetRequiredService<IMediaLibrary>(),
+            sp.GetRequiredService<IOptions<MediaOptions>>().Value.MaxUploadBytes));
+        services.AddScoped<IJsonContentSeeder, JsonContentSeeder>();
 
         services.AddScoped<ICmsTransaction, CmsTransaction>();
         services.AddScoped<IContentZoneService, ContentZoneService>();
@@ -191,41 +208,41 @@ internal static class CmsRenderingRegistration
 
     private static void AddDomainModels(IServiceCollection services, IReadOnlyList<Profile>? hostProfiles = null)
     {
-        services.AddScoped<ImageModel>();
-        services.AddScoped<IImageModel>(sp => sp.GetRequiredService<ImageModel>());
+        services.AddContentWriteHandler<ImageModel>();
+        services.AddScoped<IImageReader, ImageReader>();
         // The page <head> (title, SEO, Open Graph) the layouts' <cms-page-head> tag helper emits.
         services.AddScoped<WebWayCMS.Pages.IPageHeadBuilder, WebWayCMS.Pages.PageHeadBuilder>();
         // The page layout a page renders in (its choice, else the site default) and the one whose zones a layout
         // file's layout zones show.
         services.AddScoped<WebWayCMS.Pages.IPageLayoutResolver, WebWayCMS.Pages.PageLayoutResolver>();
-        services.AddScoped<ContentBlockModel>();
-        services.AddScoped<IContentBlockModel>(sp => sp.GetRequiredService<ContentBlockModel>());
+        services.AddContentWriteHandler<ContentBlockModel>();
+        services.AddScoped<IContentBlockReader, ContentBlockReader>();
 
-        services.AddScoped<PageModel>();
+        services.AddContentWriteHandler<PageModel>();
+        services.AddScoped<IPageReader, PageReader>();
         services.AddScoped<IPageModel>(sp => sp.GetRequiredService<PageModel>());
 
-        services.AddScoped<Models.PageLayout.PageLayoutModel>();
+        services.AddContentWriteHandler<Models.PageLayout.PageLayoutModel>();
         services.AddScoped<Models.PageLayout.IPageLayoutModel>(sp => sp.GetRequiredService<Models.PageLayout.PageLayoutModel>());
 
-        services.AddScoped<ArticleListModel>();
-        services.AddScoped<IArticleListModel>(sp => sp.GetRequiredService<ArticleListModel>());
+        services.AddContentWriteHandler<ArticleListModel>();
 
-        services.AddScoped<ContentZoneModel>();
+        services.AddContentWriteHandler<ContentZoneModel>();
+        services.AddContentWriteHandler<Models.ContentZone.ContentZoneItemModel>();
+        services.AddScoped<IContentZoneReader, ContentZoneReader>();
         services.AddScoped<IContentZoneModel>(sp => sp.GetRequiredService<ContentZoneModel>());
 
-        services.AddScoped<WidgetRegistrationModel>();
-        services.AddScoped<PageControllerRegistrationModel>();
-        services.AddScoped<ContentTypeRegistrationModel>();
-        services.AddScoped<CMSRouteModel>();
-        services.AddScoped<FormComponentRegistrationModel>();
-        services.AddScoped<Models.Route.RouteModel>();
+        services.AddContentWriteHandler<WidgetRegistrationModel>();
+        services.AddContentWriteHandler<PageControllerRegistrationModel>();
+        services.AddContentWriteHandler<ContentTypeRegistrationModel>();
+        services.AddContentWriteHandler<Models.Route.RouteModel>();
 
         // The Users widget owns its edit/{userId:guid} management route (registered when its page publishes).
         services.AddScoped<UsersViewComponent>();
         services.AddScoped<IRoutableViewComponent>(sp => sp.GetRequiredService<UsersViewComponent>());
 
-        services.AddScoped<ArticleModel>();
-        services.AddScoped<IArticleModel>(sp => sp.GetRequiredService<ArticleModel>());
+        services.AddContentWriteHandler<ArticleModel>();
+        services.AddScoped<IArticleReader, ArticleReader>();
 
         var mapperConfig = new MapperConfiguration(cfg =>
         {

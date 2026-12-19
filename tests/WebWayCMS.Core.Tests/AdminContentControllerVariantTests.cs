@@ -69,7 +69,7 @@ public class AdminContentControllerVariantTests
         _handler.GetDefaultOwnedFieldsAsync(_nodeId, typeof(VariantStartUpsert), Arg.Any<CancellationToken>())
             .Returns(_ => _scope.Current == ContentVariant.Default ? [] : new[] { "Code" });
 
-        _controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(_registry),
+        _controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(_registry)),
             variantScope: _scope);
     }
 
@@ -205,7 +205,7 @@ public class AdminContentControllerVariantTests
     {
         var site = Substitute.For<ISiteContext>();
         site.Cultures.Returns([new SiteCultureInfo("en-us", true, 0), new SiteCultureInfo("fr-ca", false, 1)]);
-        var controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(_registry),
+        var controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(_registry)),
             variantScope: _scope, siteContext: site);
         _harness.Configure(controller, ["Admin"]);
         controller.Url = new Microsoft.AspNetCore.Mvc.Routing.UrlHelper(controller.ControllerContext);

@@ -232,12 +232,12 @@ public class ServiceCollectionExtensionsTests
             Assert.That(p.GetService<IContentStore<ArticleDTO>>(), Is.Not.Null);
             Assert.That(p.GetService<IContentStore<ArticleListDTO>>(), Is.Not.Null);
             Assert.That(p.GetService<IContentStore<ContentBlockDTO>>(), Is.Not.Null);
-            Assert.That(p.GetService<IContentBlockModel>(), Is.Not.Null);
+            Assert.That(p.GetService<IContentBlockReader>(), Is.Not.Null);
             Assert.That(p.GetService<IPageModel>(), Is.Not.Null);
-            Assert.That(p.GetService<IArticleListModel>(), Is.Not.Null);
+            Assert.That(p.GetService<ArticleListModel>(), Is.Not.Null);
             Assert.That(p.GetService<IContentZoneModel>(), Is.Not.Null);
-            Assert.That(p.GetService<IArticleModel>(), Is.Not.Null);
-            Assert.That(p.GetService<IImageModel>(), Is.Not.Null);
+            Assert.That(p.GetService<IArticleReader>(), Is.Not.Null);
+            Assert.That(p.GetService<IImageReader>(), Is.Not.Null);
             Assert.That(p.GetService<CMSRouteTransformer>(), Is.Not.Null);
             Assert.That(p.GetService<IContentReadContext>(), Is.Not.Null);
             Assert.That(p.GetService<IChangeSetScope>(), Is.Not.Null);

@@ -12,6 +12,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services;
 using WebWayCMS.Services.Relations;
 
@@ -88,8 +89,7 @@ public class ContentZoneConfigRelationTests
             ConfigurationTypeName = ConfigTypeName
         });
 
-        _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery,
-            _routeService, _routeRegistration, _pageHistory, _slotDiscovery, new AdminCrudServices(_changeSetScope, _binder, TestSupport.PassThroughDeletes()));
+        _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, _binder, TestSupport.PassThroughDeletes()));
     }
 
     private static ContentZoneItemDTO Item(Guid nodeId, string json, Guid? imageId = null)

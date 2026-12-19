@@ -10,6 +10,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.ContentSeeding;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -24,7 +25,7 @@ public class JsonContentSeederRelatedTests
     private static readonly Guid Route1 = Guid.NewGuid();
     private static readonly Guid Route2 = Guid.NewGuid();
 
-    private IAdminHandlerRegistry _registry = null!;
+    private IContentWriteHandlerRegistry _registry = null!;
     private IContentSeedRecordService _records = null!;
     private IAdminCrudHandler _pages = null!;
     private IAdminCrudHandler _routes = null!;
@@ -34,7 +35,7 @@ public class JsonContentSeederRelatedTests
     [SetUp]
     public void SetUp()
     {
-        _registry = Substitute.For<IAdminHandlerRegistry>();
+        _registry = Substitute.For<IContentWriteHandlerRegistry>();
         _records = Substitute.For<IContentSeedRecordService>();
         _pages = Substitute.For<IAdminCrudHandler>();
         _routes = Substitute.For<IAdminCrudHandler>();

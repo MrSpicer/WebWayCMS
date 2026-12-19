@@ -8,7 +8,7 @@
 - `WebWayCMS.Data.Services` — `IContentSeedRecordService` / `ContentSeedRecordService`
 - `WebWayCMS.Startup` — `CmsContentSeedCatalog`, `CmsContentSeedRunner`
 
-**Depends on:** Data, Core (admin handler dispatch)
+**Depends on:** Data, Core (write handler dispatch)
 **Consumed by:** a package host that ships a site's content with its package
 
 ---
@@ -22,8 +22,8 @@ published.
 
 ## 2. How It Works
 
-It reuses the exact dispatch the MCP server already uses
-(`IAdminHandlerRegistry` → `IAdminCrudHandler.CreateEmptyUpsertViewModel` /
+It writes through the content types' write handlers, the same ones the admin and MCP write through
+(`IContentWriteHandlerRegistry` → `IContentWriteHandler.CreateEmptyUpsertViewModel` /
 `GetUpsertViewModelAsync` → JSON field overlay → `SaveUpsertAsync` → `PublishAsync`), so it covers
 every current and future content type generically with no per-type code, and inherits rich-text
 sanitization, required-field validation, change-set grouping, page slug-collision checks, and route
@@ -63,7 +63,7 @@ One shape (a variant item adds optional `culture`/`segment` and `variantOf`):
 - `id` — required, a **non-empty** Guid, the stable seed key. An empty id (`00000000-0000-…`) is a
   warning and the item is skipped. Duplicate ids across all sources in one run are a warning; last
   write wins.
-- `contentType` — required, must match a **versioned** `IAdminCrudHandler.ContentType` (`pages`,
+- `contentType` — required, must match a **versioned** `IContentWriteHandler.ContentType` (`pages`,
   `contentblocks`, `articles`, `contentzones`, `contentzoneitems` (zone items, §10), `widgets`, `pagetypes`, or any host key such as the
   TestHost's `faqs`). Non-versioned types with no node identity (`cmsroutes`, `formcomponents`) are
   warned-and-skipped. Unknown ⇒ warning, item skipped.
@@ -164,7 +164,7 @@ Consequences:
   publish-pending hash: the next boot retries only the publish, so an item whose publish keeps failing
   (e.g. a route collision) does not gain a version per boot. A changed seed item re-applies as usual.
 
-`IAdminCrudHandler.SaveUpsertAsync` is `AdminCrudModel.SaveUpsertAsync`, which already runs
+`IContentWriteHandler.SaveUpsertAsync` is `ContentWriteHandler.SaveUpsertAsync`, which already runs
 `RichTextSanitizer.Sanitize` and `ModelValidator.Validate` and opens a change-set scope — the seeder
 adds none of its own. `PageModel.PublishAsync` writes the route, so a seeded page becomes reachable
 without the seeder touching `ICMSRouteService`. A page's URLs are `routes` items it owns: a page
@@ -210,7 +210,7 @@ id:
   translation therefore still resolves.
 - **Variant seed items** — an item may set `culture`/`segment` (the culture must be enabled on the site; the default
   culture's own tag maps to the bare default variant; a segment is trimmed, at most 64 characters, and must be listed by
-  the registered `segment` `IAdminVariantAxis`). A document may set `"cultureMatch": "language"`: an item whose culture
+  the registered `segment` `IContentVariantAxis`). A document may set `"cultureMatch": "language"`: an item whose culture
   the site does not enable then applies once per enabled culture of the same written language (`fr` → `fr-ca` when
   that is the only French enabled, and to the bare variant on a French-default site; the script must not differ, so
   `zh-hans` never applies to `zh-hant`, `zh-tw` or `zh-hk` — `SiteCultures.SameLanguage`) and is **skipped quietly**

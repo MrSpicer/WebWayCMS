@@ -50,7 +50,7 @@ public class AdminContentControllerTests
         _handler.ContentType.Returns("ct");
         _registry.All.Returns([_handler]);
 
-        _controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(_registry));
+        _controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)));
         _harness.Configure(_controller, new[] { "Admin" });
     }
 
@@ -59,7 +59,7 @@ public class AdminContentControllerTests
     [Test]
     public void Constructor_Null_Throws()
     {
-        var relations = new ContentRelationRegistry(_registry);
+        var relations = new ContentRelationRegistry(new WriteRegistryOver(_registry));
         Assert.That(() => new AdminContentController(null!, _widgetRegistry, relations), Throws.ArgumentNullException);
         Assert.That(() => new AdminContentController(_registry, null!, relations), Throws.ArgumentNullException);
         Assert.That(() => new AdminContentController(_registry, _widgetRegistry, null!), Throws.ArgumentNullException);
@@ -81,7 +81,7 @@ public class AdminContentControllerTests
     private AdminContentController ControllerWithVariant(ContentVariantScope scope, ISiteContext? site)
     {
         var controller = new AdminContentController(
-            _registry, _widgetRegistry, new ContentRelationRegistry(_registry), variantScope: scope, siteContext: site);
+            _registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), variantScope: scope, siteContext: site);
         _harness.Configure(controller, new[] { "Admin" });
         controller.ControllerContext.HttpContext.Request.Path = "/wadmin/ct/create";
         return controller;
@@ -317,7 +317,7 @@ public class AdminContentControllerTests
     public async Task Delete_InATranslation_DeletesOnlyThatVariant()
     {
         var scope = new ContentVariantScope();
-        var controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(_registry), variantScope: scope);
+        var controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), variantScope: scope);
         _harness.Configure(controller, ["Admin"]);
         var id = Guid.NewGuid();
         _handler.DeleteVariantAsync(id, "fr", string.Empty, Arg.Any<CancellationToken>())
@@ -351,7 +351,7 @@ public class AdminContentControllerTests
     public async Task Delete_InATranslation_OnAHandlerThatRemoves_RemovesTheItemThere()
     {
         var scope = new ContentVariantScope();
-        var controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(_registry), variantScope: scope);
+        var controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), variantScope: scope);
         _harness.Configure(controller, ["Admin"]);
         var id = Guid.NewGuid();
         _handler.DeleteRemovesItem.Returns(true);
@@ -574,7 +574,7 @@ public class AdminContentControllerTests
         _child.CreateEmptyUpsertViewModel().Returns(_ => new FakeChildUpsert());
         _registry.GetHandler("kids").Returns(_child);
         _registry.All.Returns([_handler, _child, hidden]);
-        _controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(_registry));
+        _controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)));
         _harness.Configure(_controller, new[] { "Admin" });
     }
 

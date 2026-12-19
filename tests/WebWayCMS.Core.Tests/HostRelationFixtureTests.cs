@@ -8,6 +8,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Models.Shared;
 
@@ -48,9 +49,9 @@ public class HostRelationFixtureTests
 
         // The delete service resolves handlers when a delete runs, so the registry can be filled after.
         var registry = new HandlerRegistryStub([TopicHandler()]);
-        var sp = new ServiceCollection().AddSingleton<IAdminHandlerRegistry>(registry).BuildServiceProvider();
+        var sp = new ServiceCollection().AddSingleton<IContentWriteHandlerRegistry>(registry).BuildServiceProvider();
         var deletes = new ContentDeleteService(relations, transaction, Substitute.For<IChangeSetScope>(), sp);
-        var faqs = new FixtureFaqModel(store, mapper, new AdminCrudServices(Substitute.For<IChangeSetScope>(), new RelationBinder(relations), deletes));
+        var faqs = new FixtureFaqModel(store, mapper, new ContentWriteServices(Substitute.For<IChangeSetScope>(), new RelationBinder(relations), deletes));
         registry.Add(faqs);
         var topicDeleted = false;
 

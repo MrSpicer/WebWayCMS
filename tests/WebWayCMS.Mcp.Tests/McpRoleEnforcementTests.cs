@@ -54,7 +54,7 @@ public class McpRoleEnforcementTests
 
     private VersionToolset Versions(IMcpCaller caller) => new(_registry, caller);
 
-    private ChildContentToolset Children(IMcpCaller caller) => new(_registry, new ContentRelationRegistry(_registry), caller);
+    private ChildContentToolset Children(IMcpCaller caller) => new(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), caller);
 
     private static void AssertDenied(Func<Task> call, string expectedFragment) =>
         Assert.That(call, Throws.TypeOf<McpException>().With.Message.Contains(expectedFragment));
@@ -185,7 +185,7 @@ public class McpRoleEnforcementTests
         {
             Assert.That(() => new ContentToolset(_registry, [_blocks], null!), Throws.ArgumentNullException);
             Assert.That(() => new VersionToolset(_registry, null!), Throws.ArgumentNullException);
-            Assert.That(() => new ChildContentToolset(_registry, new ContentRelationRegistry(_registry), null!), Throws.ArgumentNullException);
+            Assert.That(() => new ChildContentToolset(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), null!), Throws.ArgumentNullException);
             Assert.That(() => new PageHistoryToolset(Substitute.For<IPageHistoryModel>(), null!), Throws.ArgumentNullException);
         });
     }

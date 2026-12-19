@@ -14,6 +14,7 @@ using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Article;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Models.Shared;
 
@@ -27,6 +28,8 @@ public class ArticleModelTests
     private IChangeSetScope _changeSetScope = null!;
     private IMapper _mapper = null!;
     private ArticleModel _model = null!;
+    private ArticleReader _reader = null!;
+    private ArticleAdminHandler _admin = null!;
 
     /// <summary>The articles the store's predicate queries run over (current drafts and read-context alike).</summary>
     private List<ArticleDTO> _articles = null!;
@@ -38,7 +41,9 @@ public class ArticleModelTests
         _listStore = Substitute.For<IContentStore<ArticleListDTO>>();
         _changeSetScope = Substitute.For<IChangeSetScope>();
         _mapper = TestSupport.CreateMapper();
-        _model = new ArticleModel(_store, _listStore, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new ArticleModel(_store, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _reader = new ArticleReader(_store, _listStore, _mapper);
+        _admin = new ArticleAdminHandler(_model, _store, _listStore, _mapper);
 
         _articles = new List<ArticleDTO>();
         _store.FindAsync(Arg.Any<Expression<Func<ArticleDTO, bool>>>(), Arg.Any<CancellationToken>())
@@ -121,17 +126,17 @@ public class ArticleModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ArticleModel(null!, _listStore, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleModel(_store, null!, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleModel(_store, _listStore, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleModel(_store, _listStore, _mapper, new AdminCrudServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleModel(null!, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleAdminHandler(_model, _store, null!, _mapper), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleModel(_store, null!, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleModel(_store, _mapper, new ContentWriteServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
         });
     }
 
     [Test]
     public void Metadata_IsATopLevelArticlesType()
     {
-        var handler = (IAdminCrudHandler)_model;
+        var handler = (IAdminCrudHandler)_admin;
         Assert.Multiple(() =>
         {
             Assert.That(handler.ContentType, Is.EqualTo("articles"));
@@ -157,14 +162,14 @@ public class ArticleModelTests
         var nodeId = article.Version.Node.Id;
         _store.GetAsync(nodeId, Arg.Any<CancellationToken>()).Returns(article);
 
-        var vm = await _model.GetViewModelAsync(nodeId);
+        var vm = await _reader.GetViewModelAsync(nodeId);
 
         Assert.Multiple(async () =>
         {
             Assert.That(vm!.NodeId, Is.EqualTo(nodeId));
             Assert.That(vm.Summary, Is.EqualTo("sum"));
             Assert.That(vm.ArticleListId, Is.EqualTo(listId));
-            Assert.That(await _model.GetViewModelAsync(Guid.NewGuid()), Is.Null, "article missing or hidden");
+            Assert.That(await _reader.GetViewModelAsync(Guid.NewGuid()), Is.Null, "article missing or hidden");
         });
     }
 
@@ -175,8 +180,8 @@ public class ArticleModelTests
 
         Assert.Multiple(async () =>
         {
-            Assert.That((await _model.GetBySlugAsync("post"))!.Slug, Is.EqualTo("post"));
-            Assert.That(await _model.GetBySlugAsync("missing"), Is.Null);
+            Assert.That((await _reader.GetBySlugAsync("post"))!.Slug, Is.EqualTo("post"));
+            Assert.That(await _reader.GetBySlugAsync("missing"), Is.Null);
         });
     }
 
@@ -201,7 +206,7 @@ public class ArticleModelTests
             Version("", "es", "", ContentVersionState.Published),
         });
 
-        var slugs = await _model.GetPublishedSlugsAsync(nodeId);
+        var slugs = await _reader.GetPublishedSlugsAsync(nodeId);
 
         Assert.That(slugs, Is.EqualTo(new Dictionary<string, string> { [""] = "my-post", ["fr-ca"] = "mon-article" }));
     }
@@ -209,7 +214,7 @@ public class ArticleModelTests
     [Test]
     public async Task GetListAsync_ListNotVisible_ReturnsNull()
     {
-        Assert.That(await _model.GetListAsync(Guid.NewGuid(), null, null), Is.Null);
+        Assert.That(await _reader.GetListAsync(Guid.NewGuid(), null, null), Is.Null);
     }
 
     [Test]
@@ -222,9 +227,9 @@ public class ArticleModelTests
         var scheduled = Article(listId, "A scheduled", created: new DateTime(2019, 1, 1), published: new DateTime(2022, 1, 1));
         _articles.AddRange([old, mid, scheduled, Article(Guid.NewGuid(), "Other list")]);
 
-        var newest = await _model.GetListAsync(listId, null, null);
-        var oldestTwo = await _model.GetListAsync(listId, 2, ArticleSortOrder.Oldest);
-        var byTitle = await _model.GetListAsync(listId, 0, ArticleSortOrder.Title);
+        var newest = await _reader.GetListAsync(listId, null, null);
+        var oldestTwo = await _reader.GetListAsync(listId, 2, ArticleSortOrder.Oldest);
+        var byTitle = await _reader.GetListAsync(listId, 0, ArticleSortOrder.Title);
 
         Assert.Multiple(() =>
         {
@@ -247,7 +252,7 @@ public class ArticleModelTests
         list.Version.Slug = null;
         _listStore.GetAsync(listId, Arg.Any<CancellationToken>()).Returns(list);
 
-        var vm = await _model.GetListAsync(listId, null, null);
+        var vm = await _reader.GetListAsync(listId, null, null);
 
         Assert.Multiple(() =>
         {
@@ -266,7 +271,7 @@ public class ArticleModelTests
         _listStore.GetAllCurrentDraftsInChainAsync(Arg.Any<CancellationToken>()).Returns(new List<ArticleListDTO> { List(listA, "A") });
         _articles.AddRange([Article(listA, "in A"), Article(orphanList, "orphan")]);
 
-        var vm = (ArticleIndexViewModel)await _model.GetIndexViewModelAsync();
+        var vm = (ArticleIndexViewModel)await _admin.GetIndexViewModelAsync();
 
         Assert.Multiple(() =>
         {
@@ -286,8 +291,8 @@ public class ArticleModelTests
             .Returns(new List<ArticleListDTO> { List(listA, "A"), List(listB, "B") });
         _articles.AddRange([Article(listA, "in A"), Article(listB, "in B")]);
 
-        var vm = (ArticleIndexViewModel)await ((IAdminCrudHandler)_model)
-            .GetIndexViewModelAsync(Query(ArticleModel.ListQueryKey, listB.ToString()));
+        var vm = (ArticleIndexViewModel)await ((IAdminCrudHandler)_admin)
+            .GetIndexViewModelAsync(Query(ArticleAdminHandler.ListQueryKey, listB.ToString()));
 
         Assert.Multiple(() =>
         {
@@ -303,7 +308,7 @@ public class ArticleModelTests
         var unknown = Guid.NewGuid();
         _articles.Add(Article(Guid.NewGuid()));
 
-        var vm = (ArticleIndexViewModel)await ((IAdminCrudHandler)_model)
+        var vm = (ArticleIndexViewModel)await ((IAdminCrudHandler)_admin)
             .GetIndexViewModelAsync(Query("list", unknown.ToString()));
 
         Assert.Multiple(() =>
@@ -320,7 +325,7 @@ public class ArticleModelTests
     {
         _articles.Add(Article(Guid.NewGuid()));
 
-        var vm = (ArticleIndexViewModel)await ((IAdminCrudHandler)_model).GetIndexViewModelAsync(Query("list", value));
+        var vm = (ArticleIndexViewModel)await ((IAdminCrudHandler)_admin).GetIndexViewModelAsync(Query("list", value));
 
         Assert.Multiple(() =>
         {
@@ -429,7 +434,7 @@ public class ArticleModelTests
         var relations = Substitute.For<IContentRelations>();
         relations.GetNodesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, RelationNode>());
-        var model = new ArticleModel(_store, _listStore, _mapper, new AdminCrudServices(_changeSetScope, new RelationBinder(relations), TestSupport.PassThroughDeletes()));
+        var model = new ArticleModel(_store, _mapper, new ContentWriteServices(_changeSetScope, new RelationBinder(relations), TestSupport.PassThroughDeletes()));
 
         var empty = await model.SaveUpsertAsync(ValidUpsert(Guid.Empty));
         var unknown = await model.SaveUpsertAsync(ValidUpsert(Guid.NewGuid()));
@@ -480,8 +485,7 @@ public class ArticleModelTests
             .Returns(new ContentWriteResult(true, NodeId: Guid.NewGuid()));
         var sites = Substitute.For<ISiteContext>();
         sites.Cultures.Returns([new SiteCultureInfo("en", true, 0), new SiteCultureInfo("fr", false, 1)]);
-        return new ArticleModel(_store, _listStore, _mapper,
-            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
+        return new ArticleModel(_store, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
                 variantScope: scope, sites: sites));
     }
 
@@ -694,7 +698,7 @@ public class ArticleModelTests
         untitled.Version.Title = null;
         _articles.AddRange([article, untitled]);
 
-        var items = (await _model.GetApiListAsync()).ToList();
+        var items = (await _admin.GetApiListAsync()).ToList();
 
         Assert.Multiple(() =>
         {
@@ -710,10 +714,10 @@ public class ArticleModelTests
         _articles.AddRange([Article(list, "1"), Article(list, "2"), Article(list, "3"), Article(Guid.NewGuid(), "other")]);
         var query = new QueryCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
         {
-            [ArticleModel.ListQueryKey] = list.ToString(), ["skip"] = "2", ["take"] = "2",
+            [ArticleAdminHandler.ListQueryKey] = list.ToString(), ["skip"] = "2", ["take"] = "2",
         });
 
-        var vm = (ArticleIndexViewModel)await _model.GetIndexViewModelAsync(query);
+        var vm = (ArticleIndexViewModel)await _admin.GetIndexViewModelAsync(query);
 
         Assert.Multiple(() =>
         {

@@ -35,27 +35,27 @@ IContentStore<T where T : class, IVersionedContent>   (single generic engine)
     └── ContentStore<T>
 
 VersionedModel<TDto>  (abstract)
-    └── AdminCrudModel<TDto>  (abstract, also implements IAdminCrudHandler)
-            ├── ContentBlockModel
-            ├── ArticleListModel
-            ├── ArticleModel
-            ├── PageModel
-            ├── ContentZoneModel
-            ├── WidgetRegistrationModel
-            └── PageControllerRegistrationModel
+    └── ContentWriteHandler<TDto>  (abstract, implements IContentWriteHandler): load, save, publish, restore, delete
+            ├── PageModel, PageLayoutModel, RouteModel, ContentZoneModel
+            ├── ArticleModel, ArticleListModel, ContentBlockModel, ImageModel
+            └── WidgetRegistrationModel, PageControllerRegistrationModel, ContentTypeRegistrationModel
+    (ContentZoneItemModel implements IContentWriteHandler directly)
 
-IAdminCrudHandler  (interface)
-    ├── implemented by each AdminCrudModel subclass
-    └── implemented directly by CMSRouteModel and FormComponentRegistrationModel (unversioned)
-    └── resolved via AdminHandlerRegistry
-    └── driven by AdminContentController (single controller, all content types)
+IAdminCrudHandler : IContentWriteHandler  (adds lists, views, pickers, roles)
+    ├── AdminCrudModel<TDto>  (abstract: delegates every write to the type's IContentWriteHandler)
+    │       └── PageAdminHandler, ArticleAdminHandler, … (one per content type)
+    ├── implemented directly by CMSRouteModel and FormComponentRegistrationModel (unversioned, no write handler)
+    └── resolved via AdminHandlerRegistry, driven by AdminContentController and the MCP tools
+
+IPageReader, IArticleReader, IImageReader, IContentBlockReader, IContentZoneReader
+    (read-only, what widgets and view components use)
 ```
 
 **Parent and child types:**
-- Every type extends `AdminCrudModel<TDto>` (or implements `IAdminCrudHandler`, like `ContentZoneItemModel`). It gets its own admin list/edit UI and is registered as `IAdminCrudHandler` so `AdminHandlerRegistry` picks it up automatically.
+- Every type has a **write handler** (`ContentWriteHandler<TDto>`, registered with `AddContentWriteHandler<T>()` in both modes) and an **admin handler** (`AdminCrudModel<TDto>`, registered with `AddAdminCrudHandler<T>()` in admin mode), which gives it its own admin list/edit UI and MCP tools.
 - A type that belongs to another (an article to its list, a page to its parent page, a zone item to its zone) declares a **containment** relation on its upsert view model (`[ContentRelation("<parent>", Kind = ContentRelationKind.Containment)]`). The parent's edit screen then lists its children with a **New** link that preselects the parent, the children are deleted with the parent, and MCP's child tools reach them — with no per-type code. See [Content Relations](architecture/17-content-relations.md).
 
-When adding a new standalone content type, extend `AdminCrudModel<TDto>`.
+When adding a new standalone content type, write one of each.
 
 ---
 
@@ -291,44 +291,28 @@ using WebWayCMS.Mapping;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Models.Shared;
-using WebWayCMS.Services.Relations;
+using WebWayCMS.Services.ContentWriting;
 using MySite.Data.Models;
 
 namespace MySite.Models.MyContent;
 
-public sealed class MyContentModel : AdminCrudModel<MyContentDTO>
+// How the type is loaded and written: the seeder, scheduled publishing, the admin and MCP all write through it.
+public sealed class MyContentModel : ContentWriteHandler<MyContentDTO>
 {
     private readonly IContentStore<MyContentDTO> _store;
     private readonly IMapper _mapper;
 
-    // Version history, DeleteSelfAsync and GetApiListAsync default to this Store and ContentType.
+    // Version history and DeleteSelfAsync default to this Store and ContentType.
     protected override IContentStore<MyContentDTO> Store => _store;
 
     public override string ContentType => "mycontents";
     public override string DisplayName => "My Content";
-    public override string IndexViewPath => "~/Views/AdminMyContent/Index.cshtml";
-    public override string UpsertViewPath => "~/Views/AdminMyContent/Upsert.cshtml";
 
-    public MyContentModel(IContentStore<MyContentDTO> store, IMapper mapper, AdminCrudServices services)
+    public MyContentModel(IContentStore<MyContentDTO> store, IMapper mapper, ContentWriteServices services)
         : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
-    }
-
-    // The admin list reads one page (?skip=/?take=) from the store; the view renders _ListPager under its table.
-    public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
-        => GetIndexViewModelAsync(QueryCollection.Empty, ct);
-
-    public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
-    {
-        var (skip, take) = ListPaging.FromQuery(query);
-        var page = await _store.GetCurrentDraftsPageAsync(skip, take, ct);
-        return new MyContentIndexViewModel
-        {
-            Items = page.Items.Select(d => _mapper.Map<MyContentViewModel>(d)).ToList(),
-            Paging = ListPaging.Of(page),
-        };
     }
 
     // New for a null/empty id, else the mapped current draft (null when it doesn't exist).
@@ -348,8 +332,38 @@ public sealed class MyContentModel : AdminCrudModel<MyContentDTO>
     public override Task<object?> GetRestoreVersionViewModelAsync(Guid historicalId, CancellationToken ct = default)
         => MapRestoreAsync(historicalId, _mapper.Map<MyContentUpsertViewModel>, ct);
 
-    // Override DeleteSelfAsync only to delete more than this node (the base deletes it from Store), and
-    // PickerTitle only when the picker should not show the version title.
+    // Override DeleteSelfAsync only to delete more than this node (the base deletes it from Store).
+}
+
+// Its admin screens, which the MCP tools drive too. Every write is delegated to MyContentModel.
+public sealed class MyContentAdminHandler : AdminCrudModel<MyContentDTO>
+{
+    private readonly IMapper _mapper;
+
+    public MyContentAdminHandler(MyContentModel writes, IContentStore<MyContentDTO> store, IMapper mapper,
+        IContentVariantScope? variantScope = null)
+        : base(writes, store, variantScope)
+        => _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+
+    public override string IndexViewPath => "~/Views/AdminMyContent/Index.cshtml";
+    public override string UpsertViewPath => "~/Views/AdminMyContent/Upsert.cshtml";
+
+    // The admin list reads one page (?skip=/?take=) from the store; the view renders _ListPager under its table.
+    public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
+        => GetIndexViewModelAsync(QueryCollection.Empty, ct);
+
+    public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
+    {
+        var (skip, take) = ListPaging.FromQuery(query);
+        var page = await Store.GetCurrentDraftsPageAsync(skip, take, ct);
+        return new MyContentIndexViewModel
+        {
+            Items = page.Items.Select(d => _mapper.Map<MyContentViewModel>(d)).ToList(),
+            Paging = ListPaging.Of(page),
+        };
+    }
+
+    // Override PickerTitle only when the picker should not show the version title. Store is for list reads only.
 }
 ```
 
@@ -373,19 +387,18 @@ builder.Services.AddWebWayCms(builder.Configuration, cms =>
     cms.AddMigrationsContext<MySiteMigrationsDbContext>("__EFMigrationsHistory_MySite");
 });
 
-// Model / handler
-builder.Services.AddScoped<MyContentModel>();
-builder.Services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<MyContentModel>());
+builder.Services.AddContentWriteHandler<MyContentModel>();      // both modes
+builder.Services.AddAdminCrudHandler<MyContentAdminHandler>();  // admin mode only
 ```
 
 `AdminHandlerRegistry` picks up any `IAdminCrudHandler` registered in DI regardless of which project it originates from. `AdminContentController` handles all routes for `mycontents` with no additional controller code needed — and because the MCP toolsets dispatch through the same registry, the new type is also immediately available over MCP with no extra work.
 
-> Registering an `IAdminCrudHandler` only has an effect in a host that called `AddWebWayCmsAdmin`
-> (or its alias `AddWebWayCms`). A rendering-only host has no `AdminHandlerRegistry`.
+> An admin handler only has an effect in a host that called `AddWebWayCmsAdmin` (or its alias `AddWebWayCms`).
+> Admin boot refuses an admin handler whose content type has no write handler.
 
 ---
 
-*For architectural reference — `ContentNode`/`ContentVersion` field semantics, versioning internals, DbContext catalog, service method reference, `AdminCrudModel<T>` dual-role pattern, and mapping conventions — see [docs/architecture/01-data-tier.md](architecture/01-data-tier.md) and [docs/architecture/05-content-domain-models.md](architecture/05-content-domain-models.md).*
+*For architectural reference — `ContentNode`/`ContentVersion` field semantics, versioning internals, DbContext catalog, service method reference, the write handler / admin handler split, and mapping conventions — see [docs/architecture/01-data-tier.md](architecture/01-data-tier.md) and [docs/architecture/05-content-domain-models.md](architecture/05-content-domain-models.md).*
 
 ## Images
 

@@ -10,7 +10,7 @@ using WebWayCMS.Services.Variants;
 namespace WebWayCMS.Admin.Variants;
 
 /// <summary>
-/// The admin variant switcher: one row of links per registered <see cref="IAdminVariantAxis"/> (the free culture axis,
+/// The admin variant switcher: one row of links per registered <see cref="IContentVariantAxis"/> (the free culture axis,
 /// plus a paid module's segments). Each link reloads the current screen with the picked values as
 /// <c>?culture=…</c>/<c>?segment=…</c>, keeping the rest of the query (a list filter, a return URL, a parent preselect).
 /// Hidden when there is only one choice per axis (a default-only site), on a culture-neutral screen, and never inside
@@ -19,12 +19,12 @@ namespace WebWayCMS.Admin.Variants;
 [ViewComponent(Name = "VariantSwitcher")]
 public sealed class VariantSwitcherViewComponent : ViewComponent
 {
-    private readonly IReadOnlyList<IAdminVariantAxis> _axes;
+    private readonly IReadOnlyList<IContentVariantAxis> _axes;
     private readonly IContentVariantScope _scope;
     private readonly IAdminHandlerRegistry? _registry;
 
     public VariantSwitcherViewComponent(
-        IEnumerable<IAdminVariantAxis> axes, IContentVariantScope scope, IAdminHandlerRegistry? registry = null)
+        IEnumerable<IContentVariantAxis> axes, IContentVariantScope scope, IAdminHandlerRegistry? registry = null)
     {
         _axes = (axes ?? throw new ArgumentNullException(nameof(axes))).ToList();
         _scope = scope ?? throw new ArgumentNullException(nameof(scope));
@@ -45,7 +45,7 @@ public sealed class VariantSwitcherViewComponent : ViewComponent
             .Where(axis => !string.Equals(axis.Name, ContentVariantScopeFilter.CultureKey, StringComparison.OrdinalIgnoreCase))
             .Select(axis =>
             {
-                var options = AdminVariantAxes.GetOptions(axis, _scope);
+                var options = ContentVariantAxes.GetOptions(axis, _scope);
                 var hasCurrent = !string.IsNullOrEmpty(current.GetValueOrDefault(axis.Name, string.Empty));
                 return options.Count > 1 || hasCurrent
                     ? BuildAxis(axis, options, current)
@@ -61,7 +61,7 @@ public sealed class VariantSwitcherViewComponent : ViewComponent
     }
 
     private VariantAxisModel BuildAxis(
-        IAdminVariantAxis axis, IReadOnlyList<AdminVariantAxisOption> options, Dictionary<string, string> current)
+        IContentVariantAxis axis, IReadOnlyList<ContentVariantAxisOption> options, Dictionary<string, string> current)
     {
         var rendered = new List<VariantAxisOptionModel>();
         foreach (var option in options)

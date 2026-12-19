@@ -12,6 +12,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Registrations;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Startup;
 
@@ -21,7 +22,7 @@ internal static class CmsContentTypeRegistrationSeeder
     /// <summary>
     /// One registration per content type in <see cref="IContentTypeRegistry"/> (the DI descriptors, so host types
     /// registered through the builder are included; no assembly scan). The CLR type name is code-owned; the names
-    /// start from the descriptor, else the type's admin handler (admin mode), else the CLR type. Runs in both
+    /// start from the descriptor, else the type's write handler, else the CLR type. Runs in both
     /// modes, since they share the database. Afterwards, content nodes whose key nothing registers are reported, and so
     /// are content zones that belong to nothing (the old name-based global zones: kept, but never rendered).
     /// </summary>
@@ -38,7 +39,7 @@ internal static class CmsContentTypeRegistrationSeeder
                 Models.ContentTypeRegistration.ContentTypeRegistrationModel.ContentTypeKey),
             (services, _) => Declared(
                 services.GetRequiredService<IContentTypeRegistry>(),
-                services.GetService<IAdminHandlerRegistry>()),
+                services.GetService<IContentWriteHandlerRegistry>()),
             WarnOrphanedContent);
 
     private static void WarnOrphanedContent(IServiceProvider services, RegistrationSyncResult result, ILogger logger)
@@ -51,7 +52,7 @@ internal static class CmsContentTypeRegistrationSeeder
     }
 
     private static IEnumerable<RegistrationSyncItem<ContentTypeRegistrationDTO>> Declared(
-        IContentTypeRegistry contentTypes, IAdminHandlerRegistry? handlers)
+        IContentTypeRegistry contentTypes, IContentWriteHandlerRegistry? handlers)
     {
         foreach (var descriptor in contentTypes.All)
         {

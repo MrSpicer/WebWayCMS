@@ -9,6 +9,7 @@ using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests;
@@ -49,7 +50,7 @@ public class InvariantWriteGuardTests
         };
 
     private FixtureInvariantModel Model(InvariantFieldMap? invariants = null, bool relations = true)
-        => new(_store, _mapper, new AdminCrudServices(
+        => new(_store, _mapper, new ContentWriteServices(
             Substitute.For<IChangeSetScope>(),
             TestSupport.AcceptingBinder(),
             TestSupport.PassThroughDeletes(),
@@ -321,7 +322,7 @@ public class InvariantWriteGuardTests
         var deletes = Substitute.For<IContentDeleteService>();
         deletes.DeleteAsync(Arg.Any<Guid>(), Arg.Any<Func<Guid, CancellationToken, Task<bool>>>(), Arg.Any<CancellationToken>())
             .Returns((false, "It is still referenced.", 0));
-        var model = new FixtureInvariantModel(_store, _mapper, new AdminCrudServices(
+        var model = new FixtureInvariantModel(_store, _mapper, new ContentWriteServices(
             Substitute.For<IChangeSetScope>(),
             TestSupport.AcceptingBinder(),
             deletes,

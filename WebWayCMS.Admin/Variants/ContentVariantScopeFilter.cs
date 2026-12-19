@@ -29,13 +29,13 @@ public sealed class ContentVariantScopeFilter : IAsyncActionFilter
     public const string SegmentKey = "segment";
 
     private readonly ISiteContext _site;
-    private readonly IReadOnlyList<IAdminVariantAxis> _axes;
+    private readonly IReadOnlyList<IContentVariantAxis> _axes;
     private readonly IContentVariantScope? _scope;
     private readonly IAdminHandlerRegistry? _registry;
 
     public ContentVariantScopeFilter(
         ISiteContext site,
-        IEnumerable<IAdminVariantAxis>? axes = null,
+        IEnumerable<IContentVariantAxis>? axes = null,
         IContentVariantScope? scope = null,
         IAdminHandlerRegistry? registry = null)
     {
@@ -86,7 +86,7 @@ public sealed class ContentVariantScopeFilter : IAsyncActionFilter
 
         // An invalid or unlisted segment is ignored: the valid culture (or the default) is kept, the segment defaults.
         var normalizedSegment = ContentSegments.Normalize(rawSegment);
-        if (normalizedSegment == null || !AdminVariantAxes.IsKnownSegment(normalizedSegment, _axes, _scope))
+        if (normalizedSegment == null || !ContentVariantAxes.IsKnownSegment(normalizedSegment, _axes, _scope))
             normalizedSegment = string.Empty;
 
         var variant = new ContentVariant(variantCulture, normalizedSegment);

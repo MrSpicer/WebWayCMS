@@ -18,7 +18,7 @@ public sealed class SegmentsTagModel
     /// reads as its admin name.
     /// </summary>
     public static SegmentsTagModel? From(
-        IReadOnlyList<ContentVariant> variants, IReadOnlyList<AdminVariantAxisOption>? options)
+        IReadOnlyList<ContentVariant> variants, IReadOnlyList<ContentVariantAxisOption>? options)
     {
         var segments = variants
             .Where(v => v != ContentVariant.Default && v.Segment.Length > 0)

@@ -22,7 +22,7 @@ public class ArticleViewComponentTests
 {
     private const string WidgetRouteTokens = "{\"ParentPageNodeId\":\"6f1d3a1e-0000-0000-0000-000000000001\"}";
 
-    private IArticleModel _articleModel = null!;
+    private IArticleReader _articleModel = null!;
     private ICMSRouteService _routeService = null!;
     private ArticleViewComponent _component = null!;
     private WidgetComponentHarness.Context _widget = null!;
@@ -31,7 +31,7 @@ public class ArticleViewComponentTests
     [SetUp]
     public void SetUp()
     {
-        _articleModel = Substitute.For<IArticleModel>();
+        _articleModel = Substitute.For<IArticleReader>();
         _routeService = Substitute.For<ICMSRouteService>();
         _component = new ArticleViewComponent(_articleModel, _routeService);
         _widget = WidgetComponentHarness.Attach(_component);

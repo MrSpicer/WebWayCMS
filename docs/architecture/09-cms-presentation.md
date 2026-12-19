@@ -80,7 +80,7 @@ configurations in `WebWayCMS.Widgets.Configuration`), with every render mode's v
 @await Component.InvokeAsync("Page", new { config = new PageContentZoneConfiguration() })
 ```
 
-**Purpose:** Renders a **navigation tree** of CMS pages. Reads `IPageModel.GetPageIndexAsync()` and maps
+**Purpose:** Renders a **navigation tree** of CMS pages. Reads `IPageReader.GetPageIndexAsync()` and maps
 the page tree to `PageNavigationViewModel` / `PageNavigationItem`. Tree nodes without a `PageNodeId`
 (intermediate path segments that are not themselves pages) are dropped, so their children rise a level.
 The view emits bare Bulma `<a class="navbar-item">` links with a nested `<ul>` for children, and no
@@ -100,7 +100,7 @@ and `ViewName` (a ViewPicker over `Views/Shared/Components/Page/`).
 ```
 
 **Purpose:** Renders a navigation tree of links for every active CMS route. Unlike `PageViewComponent`,
-it reads `ICMSRouteRegistry.GetActiveRoutesAsync()` (the 60s-cached route registry) rather than `IPageModel`,
+it reads `ICMSRouteRegistry.GetActiveRoutesAsync()` (the 60s-cached route registry) rather than `IPageReader`,
 so it surfaces routes owned by non-Page content (routable widgets, `[CmsRoute]` controllers) as well as
 pages. It renders **the same markup as `PageViewComponent`** — bare `<a class="navbar-item">` links with
 a nested `<ul>` for children — so the two widgets are interchangeable inside a navbar zone.
@@ -157,7 +157,7 @@ for how that host re-skins the view for Bootstrap.
 @await Component.InvokeAsync("ContentBlock", new { config = myConfig })
 ```
 
-**Purpose:** Renders a reusable content block by ID. Fetches the latest published version from `IContentBlockModel` and renders it. Used as a widget within content zones.
+**Purpose:** Renders a reusable content block by ID. Fetches the latest published version from `IContentBlockReader` and renders it. Used as a widget within content zones.
 
 **Parameter:** `ContentBlockContentZoneConfiguration config` — contains the content block identifier and rendering options.
 
@@ -170,7 +170,7 @@ for how that host re-skins the view for Bootstrap.
 @await Component.InvokeAsync("Article", new { config = myConfig })
 ```
 
-**Purpose:** List-capable, routable `WidgetViewComponent`. **Single** renders the article named by the URL slug (on the item's own `{slug}` route) or the configured article; **List** renders the articles of a list (sorted, capped), owns the same `{slug}` route and renders its own list's article there, and yields on another item's widget route. Reads through `IArticleModel`, which hides an article whose list is not visible. See [widget-system.md](../widget-system.md) → *Built-in list-capable widget: Article*.
+**Purpose:** List-capable, routable `WidgetViewComponent`. **Single** renders the article named by the URL slug (on the item's own `{slug}` route) or the configured article; **List** renders the articles of a list (sorted, capped), owns the same `{slug}` route and renders its own list's article there, and yields on another item's widget route. Reads through `IArticleReader`, which hides an article whose list is not visible. See [widget-system.md](../widget-system.md) → *Built-in list-capable widget: Article*.
 
 **Parameter:** `ArticleContentZoneConfiguration config` — `ArticleId` (Single); `ArticleListId`, `MaxItems`, `SortOrder` (List); plus the inherited `ViewName`/`ListViewName` pickers. Views: `view.default`, `list.default`, `_NotFound`, `edit.default`.
 

@@ -291,7 +291,7 @@ Page-history revert and discard restore exact placements and never remap.
 
 **Unplaced content.** Below its slots, the page zone editor lists zones owned by the page's active widgets
 that hold active widgets but were not rendered (`ZoneEditRenderLog` records every edit-mode zone and widget
-per request; `IContentZoneModel.GetUnplacedCandidatesAsync` supplies "{widget} › {slot}" candidates). Each
+per request; `IContentZoneReader.GetUnplacedCandidatesAsync` supplies "{widget} › {slot}" candidates). Each
 renders in edit mode by `zoneId`, so its widgets can be dragged into a real zone (same page tree) or
 removed; the loop repeats because a stranded zone may hold a container with its own zones. It never
 appears on the live site.

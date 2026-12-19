@@ -172,11 +172,11 @@ public class McpToolHelpersTests
         });
     }
 
-    private static IAdminVariantAxis SegmentAxis(params string[] values)
+    private static IContentVariantAxis SegmentAxis(params string[] values)
     {
-        var axis = Substitute.For<IAdminVariantAxis>();
+        var axis = Substitute.For<IContentVariantAxis>();
         axis.Name.Returns("segment");
-        axis.GetOptions().Returns(values.Select(v => new AdminVariantAxisOption { Value = v, Label = v }).ToList());
+        axis.GetOptions().Returns(values.Select(v => new ContentVariantAxisOption { Value = v, Label = v }).ToList());
         return axis;
     }
 

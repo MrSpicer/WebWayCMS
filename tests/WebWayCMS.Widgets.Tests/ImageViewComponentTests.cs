@@ -15,14 +15,14 @@ namespace WebWayCMS.Widgets.Tests;
 [TestFixture]
 public class ImageViewComponentTests
 {
-    private WebWayCMS.Models.Image.IImageModel _model = null!;
+    private WebWayCMS.Models.Image.IImageReader _model = null!;
     private ImageViewComponent _component = null!;
     private WidgetComponentHarness.Context _widget = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _model = Substitute.For<WebWayCMS.Models.Image.IImageModel>();
+        _model = Substitute.For<WebWayCMS.Models.Image.IImageReader>();
         _component = new ImageViewComponent(_model);
         _widget = WidgetComponentHarness.Attach(_component);
         _widget.Hit("Image", WidgetRenderMode.View, "default", "view.Default");

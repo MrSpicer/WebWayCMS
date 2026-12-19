@@ -3,10 +3,9 @@ using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Models.Page;
 
+/// <summary>Page writes beyond the generic write handler: saving a form, publishing a page with its zones and routes.</summary>
 public interface IPageModel
 {
-    /// <summary>Every page as one URL tree (site navigation); the admin list pages it, see <c>PageModel.GetAdminPageIndexAsync</c>.</summary>
-    Task<PageIndexViewModel> GetPageIndexAsync(CancellationToken ct = default);
     Task<(bool Success, string? ErrorMessage)> SavePageUpsertAsync(PageUpsertViewModel model, CancellationToken ct = default);
     Task<VersionHistoryViewModel?> GetVersionHistoryAsync(Guid nodeId, CancellationToken ct = default);
     Task<bool> DeletePageVersionAsync(Guid id, CancellationToken ct = default);

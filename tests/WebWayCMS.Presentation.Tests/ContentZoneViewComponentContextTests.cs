@@ -19,7 +19,7 @@ namespace WebWayCMS.Presentation.Tests;
 [TestFixture]
 public class ContentZoneViewComponentContextTests
 {
-    private IContentZoneModel _model = null!;
+    private IContentZoneReader _model = null!;
     private IWidgetInheritanceResolver _resolver = null!;
     private IPageControllerRegistry _pages = null!;
     private ContentZoneViewComponent _component = null!;
@@ -29,7 +29,7 @@ public class ContentZoneViewComponentContextTests
     [SetUp]
     public void SetUp()
     {
-        _model = Substitute.For<IContentZoneModel>();
+        _model = Substitute.For<IContentZoneReader>();
         _resolver = Substitute.For<IWidgetInheritanceResolver>();
         _resolvedAgainst = [];
         _resolver.ResolveAsync(Arg.Do<WidgetContext>(_resolvedAgainst.Add), Arg.Any<WidgetConfiguration>(), Arg.Any<CancellationToken>())

@@ -20,9 +20,9 @@ namespace WebWayCMS.Widgets.ViewComponents;
 )]
 public class ImageViewComponent : WidgetViewComponent
 {
-    private readonly IImageModel _model;
+    private readonly IImageReader _model;
 
-    public ImageViewComponent(IImageModel model)
+    public ImageViewComponent(IImageReader model)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
     }

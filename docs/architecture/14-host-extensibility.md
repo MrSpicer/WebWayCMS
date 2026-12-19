@@ -94,10 +94,10 @@ builder.Services.AddWebWayCms(builder.Configuration, cms =>
     cms.AddContentType<FaqTopicDTO>("faqtopics");
     cms.AddMigrationsContext<MySiteMigrationsDbContext>("__EFMigrationsHistory_MySite");
 });
-builder.Services.AddScoped<FaqModel>();
-builder.Services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<FaqModel>());
-builder.Services.AddScoped<FaqTopicModel>();
-builder.Services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<FaqTopicModel>());
+builder.Services.AddContentWriteHandler<FaqModel>();           // both modes
+builder.Services.AddContentWriteHandler<FaqTopicModel>();
+builder.Services.AddAdminCrudHandler<FaqAdminHandler>();       // admin mode only
+builder.Services.AddAdminCrudHandler<FaqTopicAdminHandler>();
 ```
 
 ```bash
@@ -128,13 +128,17 @@ The host picks a key that does not collide with the built-ins (two handlers, or 
 key throw at first resolution). `AddContentType` also registers the type in `IContentTypeRegistry`, so it gets
 a content type registration (`/wadmin/contenttypes`, named from the `AddContentType` names, else its handler's
 `DisplayName`) and appears in MCP `list_content_types` — with `hasAdminHandler: false` when the host registers
-a store but no handler. An admin handler whose `ContentType` has no content store stops the admin boot.
+a store but no handler. An admin handler whose `ContentType` has no content store or no write handler stops the admin boot.
 
 ### The model contract
 
-A host model's constructor takes one `AdminCrudServices` (registered by the CMS in both modes: the change-set
+A host type has a write handler (`ContentWriteHandler<T>`) and, for admin hosts, an admin handler
+(`AdminCrudModel<T>`, built from the write handler; see
+[05 §3](05-content-domain-models.md#3-write-handlers-admin-handlers-and-readers)).
+
+A write handler's constructor takes one `ContentWriteServices` (registered by the CMS in both modes: the change-set
 scope, relation binder, delete service and [lifecycle gate](20-content-lifecycle.md)) and passes it to the
-`AdminCrudModel<T>` base (`: base(services)`), and implements `DeleteSelfAsync(id)` — delete this one node —
+`ContentWriteHandler<T>` base (`: base(services)`), and implements `DeleteSelfAsync(id)` — delete this one node —
 instead of `DeleteAsync`. The base's `DeleteAsync` / `TryDeleteAsync` route through the relation engine, which
 deletes the node's containment children with it. The base's public writes (save, publish, unpublish, restore,
 delete, delete version, reorder, move) run through the lifecycle gate and are not overridable; a model changes
@@ -142,7 +146,7 @@ one through its protected `…CoreAsync` hook (e.g. `PublishCoreAsync`).
 
 ### Admin views
 
-A host model names its own list and edit views (`IndexViewPath` / `UpsertViewPath`). Build them from the
+An admin handler names its own list and edit views (`IndexViewPath` / `UpsertViewPath`). Build them from the
 same shared partials the core admin screens use (`WebWayCMS.Admin/Views/Shared`; models in
 `WebWayCMS.Admin.Partials`, so add `@using WebWayCMS.Admin.Partials` to the host's `_ViewImports`):
 `_AdminPageHeader`, `_EmptyState`, `_StatusBadge`, `_RowPublishToggle`, `_RowMenu` (Version history and Delete,

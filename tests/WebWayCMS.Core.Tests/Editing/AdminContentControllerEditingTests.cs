@@ -49,7 +49,7 @@ public class AdminContentControllerEditingTests
         _editing.DescribeScreenAsync("ct", Arg.Any<Guid>(), EditorScreen.Form, Arg.Any<CancellationToken>())
             .Returns(c => new EditingScreen("ct", c.ArgAt<Guid>(1), null, EditorScreen.Form, 20));
 
-        _controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(_registry),
+        _controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(_registry)),
             editing: _editing);
         _harness.Configure(_controller, ["Admin"]);
     }

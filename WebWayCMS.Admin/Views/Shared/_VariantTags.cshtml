@@ -9,13 +9,13 @@
    with only the default variant. *@
 @{
     var cultures = TranslationsTagModel.From(Model);
-    var axes = Context.RequestServices.GetService<IEnumerable<IAdminVariantAxis>>();
+    var axes = Context.RequestServices.GetService<IEnumerable<IContentVariantAxis>>();
     var segmentAxis = axes?.FirstOrDefault(a => string.Equals(a.Name, ContentSegments.AxisName, StringComparison.OrdinalIgnoreCase));
     var segments = segmentAxis == null
         ? null
         : SegmentsTagModel.From(
             Model,
-            AdminVariantAxes.GetOptions(segmentAxis, Context.RequestServices.GetService<IContentVariantScope>()));
+            ContentVariantAxes.GetOptions(segmentAxis, Context.RequestServices.GetService<IContentVariantScope>()));
 }
 @if (cultures != null)
 {

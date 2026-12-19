@@ -5,6 +5,7 @@ using NUnit.Framework;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Models.Shared;
 
@@ -27,7 +28,7 @@ public class RelationDeleteSurfaceTests
         var binder = Substitute.For<IRelationBinder>();
         binder.ValidateAsync(Arg.Any<object>(), "Minimal Crud", Arg.Any<CancellationToken>())
             .Returns(new AdminSaveResult(false, "Choose the list.", "ListId"));
-        var model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), binder, TestSupport.PassThroughDeletes()));
+        var model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), new ContentWriteServices(Substitute.For<IChangeSetScope>(), binder, TestSupport.PassThroughDeletes()));
 
         var result = await model.SaveUpsertAsync(new Models.ContentBlock.ContentBlockUpsertViewModel { Title = "T", Content = "c" });
 
@@ -41,7 +42,7 @@ public class RelationDeleteSurfaceTests
     [Test]
     public async Task AdminCrudModel_IsTheDeleterForItsContentType()
     {
-        IContentDeleter model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        IContentDeleter model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
         Assert.Multiple(async () =>
         {
@@ -61,7 +62,7 @@ public class RelationDeleteSurfaceTests
         var registry = Substitute.For<IAdminHandlerRegistry>();
         registry.GetHandler("ct").Returns(handler);
         registry.All.Returns([handler]);
-        var controller = new Controllers.Admin.AdminContentController(registry, Substitute.For<ContentZones.IWidgetRegistry>(), new ContentRelationRegistry(registry));
+        var controller = new Controllers.Admin.AdminContentController(registry, Substitute.For<ContentZones.IWidgetRegistry>(), new ContentRelationRegistry(new WriteRegistryOver(registry)));
         new MvcHarness().Configure(controller, ["Admin"]);
 
         await controller.Delete("ct", Guid.NewGuid(), null, default);

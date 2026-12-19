@@ -10,21 +10,24 @@ using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Security;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Models.ContentZone;
 
 /// <summary>
-/// Admin and MCP handler for content zone items (key <c>contentzoneitems</c>): a top-level content type
+/// The write handler of content zone items (key <c>contentzoneitems</c>): a top-level content type
 /// whose items sit in a zone through the ordered containment <see cref="ZoneRelations.Zone"/>. Every
 /// write goes through <see cref="ContentZoneModel"/> / <see cref="IContentZoneService"/>, so page-draft
 /// semantics, page history, slot remap and config sanitize/extract all apply. Removing an item is never a
 /// delete: it saves an inactive version.
 /// </summary>
-public sealed class ContentZoneItemModel : IAdminCrudHandler
+public sealed class ContentZoneItemModel : IContentWriteHandler
 {
     private readonly ContentZoneModel _model;
+
     private readonly IServiceProvider? _services;
+
     private readonly IContentVariantScope _variantScope;
 
     /// <param name="model">The zone model every write goes through.</param>
@@ -60,113 +63,16 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
     }
 
     public string ContentType => ContentRelationRegistry.ContentZoneItemContentType;
+
     public string DisplayName => "Content Zone Item";
-    public string[]? WriteRoles => null;
 
     /// <summary>An item goes live with its page's publish (or at once in a global zone), never on its own.</summary>
     public bool SupportsPublishing => false;
 
-    public string IndexViewPath => "~/Views/AdminContentZone/ContentZoneItems.cshtml";
-    public string UpsertViewPath => "~/Views/AdminContentZone/ContentZoneItemUpsert.cshtml";
-
-    public bool HasSecondaryApiList => false;
-    public IAdminRegistryHandler? RegistryHandler => null;
     public bool SupportsVersionHistory => true;
 
     /// <summary>The query key that names the zone to list (the relation property, as a "New" link sets it).</summary>
     public const string ZoneQueryKey = nameof(ContentZoneItemUpsertViewModel.ContentZoneNodeId);
-
-    /// <summary>The first page of every zone item (<see cref="GetIndexViewModelAsync(IQueryCollection, CancellationToken)"/>).</summary>
-    public Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
-        => GetIndexViewModelAsync(QueryCollection.Empty, ct);
-
-    /// <summary>
-    /// One page of the zone items' current drafts (removed ones included, so they can be edited or restored), with
-    /// their zone, slot, owner and publish state: every item newest first, or only the named zone's by position when
-    /// the query names an existing one. Within the page, rows are grouped by owner, slot and position.
-    /// </summary>
-    public async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
-    {
-        var key = query.Keys.FirstOrDefault(k => string.Equals(k, ZoneQueryKey, StringComparison.OrdinalIgnoreCase));
-        var zone = key != null && Guid.TryParse(query[key].FirstOrDefault(), out var zoneNodeId)
-            ? await _model.GetByIdAsync(zoneNodeId, ct)
-            : null;
-
-        var (skip, take) = ListPaging.FromQuery(query);
-        var page = zone != null
-            ? await _model.GetCurrentDraftItemsInZonePageAsync(zone.Version.Node.Id, skip, take, ct)
-            : await _model.GetCurrentDraftItemsPageAsync(skip, take, ct);
-        var items = page.Items;
-        var zones = zone != null
-            ? new Dictionary<Guid, ContentZoneDTO> { [zone.Version.Node.Id] = zone }
-            : (await _model.GetZonesAsync(items.Select(i => i.ContentZoneNodeId).Distinct().ToList(), ct)).ToDictionary(z => z.Version.Node.Id);
-        var owners = await _model.GetZoneOwnerSummariesAsync(items.Select(i => i.ContentZoneNodeId).Distinct().ToList(), ct);
-        var published = await _model.GetPublishedItemNodeIdsAsync(ct);
-        // By content, as the Pages list: a draft left equal to what is live (a discard, a revert) is not pending.
-        var pending = await _model.GetItemsWithUnpublishedChangesAsync(items.Select(i => i.Version.Node.Id).ToList(), ct);
-
-        // A container owner is labelled like any item: from the list when it is in it, else loaded.
-        var labels = items.ToDictionary(i => i.Version.Node.Id, ContentZoneModel.ItemLabel);
-        foreach (var ownerId in owners.Values
-                     .Where(o => o.OwnerContentTypeKey == ZoneRelations.ItemContentType && !labels.ContainsKey(o.OwnerNodeId))
-                     .Select(o => o.OwnerNodeId)
-                     .Distinct()
-                     .ToList())
-        {
-            var owner = await _model.GetItemByNodeIdAsync(ownerId, ct);
-            labels[ownerId] = owner != null ? ContentZoneModel.ItemLabel(owner) : string.Empty;
-        }
-
-        var rows = items.Select(i =>
-            {
-                var nodeId = i.Version.Node.Id;
-                var owner = owners.GetValueOrDefault(i.ContentZoneNodeId);
-                var kind = OwnerKind(owner?.OwnerContentTypeKey);
-                var isLive = i.Version.State == ContentVersionState.Published;
-                return new ContentZoneItemRowViewModel
-                {
-                    Id = nodeId,
-                    Label = labels[nodeId],
-                    ComponentName = i.ComponentName,
-                    ZoneId = i.ContentZoneNodeId,
-                    ZoneName = zones.GetValueOrDefault(i.ContentZoneNodeId)?.Name ?? string.Empty,
-                    SlotName = owner?.SlotName ?? string.Empty,
-                    OwnerKind = kind,
-                    OwnerNodeId = kind == ZoneItemOwnerKind.None ? null : owner!.OwnerNodeId,
-                    OwnerTitle = kind == ZoneItemOwnerKind.Item ? labels[owner!.OwnerNodeId] : owner?.OwnerTitle ?? string.Empty,
-                    Ordinal = i.Ordinal,
-                    IsActive = i.IsActive,
-                    IsPublished = isLive || published.Contains(nodeId),
-                    HasPendingChanges = pending.Contains(nodeId),
-                    ModifiedUtc = i.Version.CreatedUtc,
-                    VersionNumber = i.Version.VersionNumber,
-                };
-            })
-            .OrderBy(r => r.OwnerTitle, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(r => r.OwnerNodeId)
-            .ThenBy(r => r.SlotName, StringComparer.Ordinal)
-            .ThenBy(r => r.ZoneId)
-            .ThenBy(r => r.Ordinal)
-            .ToList();
-
-        return new ContentZoneItemsIndexViewModel
-        {
-            ZoneId = zone?.Version.Node.Id ?? Guid.Empty,
-            ZoneName = zone?.Name ?? string.Empty,
-            ZoneDescription = zone?.Description ?? string.Empty,
-            Items = rows,
-            Paging = ListPaging.Of(page),
-        };
-    }
-
-    /// <summary>The owner kind for a zone owner's content type key (null: no owner, or a vanished one).</summary>
-    private static ZoneItemOwnerKind OwnerKind(string? ownerContentTypeKey) => ownerContentTypeKey switch
-    {
-        null => ZoneItemOwnerKind.None,
-        ZoneRelations.ItemContentType => ZoneItemOwnerKind.Item,
-        PageLayoutModel.ContentTypeKey => ZoneItemOwnerKind.PageLayout,
-        _ => ZoneItemOwnerKind.Page,
-    };
 
     /// <summary>
     /// The item's form, or an empty one for a create (the admin controller preselects the zone from the
@@ -359,12 +265,6 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
             ? (true, null, 0)
             : (false, IContentZoneService.ItemNotFoundMessage, 0);
 
-    public Task<IEnumerable<object>> GetApiListAsync(CancellationToken ct = default)
-        => Task.FromResult(Enumerable.Empty<object>());
-
-    public Task<IEnumerable<object>> GetSecondaryApiListAsync(string key, CancellationToken ct = default)
-        => Task.FromResult(Enumerable.Empty<object>());
-
     // ─── containment: the items of a zone ──────────────────────────────────────
 
     public async Task<IReadOnlyList<RelatedChild>> GetRelatedChildrenAsync(string relationName, Guid parentNodeId, CancellationToken ct = default)
@@ -382,7 +282,7 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         string relationName, Guid parentNodeId, IReadOnlyList<Guid> orderedNodeIds, CancellationToken ct = default)
     {
         if (relationName != ZoneRelations.Zone)
-            return (false, IAdminCrudHandler.ReorderNotSupportedMessage);
+            return (false, IContentWriteHandler.ReorderNotSupportedMessage);
         return await _model.ReorderItemsAsync(parentNodeId, orderedNodeIds.ToList(), ct)
             ? (true, null)
             : (false, "Failed to reorder the items.");
@@ -397,7 +297,7 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
         CancellationToken ct = default)
     {
         if (relationName != ZoneRelations.Zone)
-            return (false, IAdminCrudHandler.MoveNotSupportedMessage);
+            return (false, IContentWriteHandler.MoveNotSupportedMessage);
         return await _model.MoveItemAsync(childNodeId, targetParentNodeId, position ?? int.MaxValue, ct, expectedVersionNumber);
     }
 
@@ -430,7 +330,7 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
 
         if (inVariant.Count == versions.Count)
             return await _model.DeleteItemNodeAsync(nodeId, ct)
-                ? new AdminSaveResult(true, IAdminCrudHandler.LastVariantDeletedMessage)
+                ? new AdminSaveResult(true, IContentWriteHandler.LastVariantDeletedMessage)
                 : new AdminSaveResult(false, IContentZoneService.ItemNotFoundMessage);
 
         var result = await _model.DeleteItemVariantAsync(nodeId, variant, ct);
@@ -558,7 +458,7 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
     {
         var historical = await _model.GetItemVersionAsync(versionId, ct);
         if (historical == null)
-            return new AdminSaveResult(false, IAdminCrudHandler.VersionNotFoundMessage);
+            return new AdminSaveResult(false, IContentWriteHandler.VersionNotFoundMessage);
 
         var nodeId = historical.Version.Node.Id;
         var current = await _model.GetItemByNodeIdAsync(nodeId, ct);
@@ -588,6 +488,6 @@ public sealed class ContentZoneItemModel : IAdminCrudHandler
 
         return await _model.DeleteItemVersionAsync(id, ct)
             ? (true, null)
-            : (false, IAdminCrudHandler.VersionNotDeletedMessage);
+            : (false, IContentWriteHandler.VersionNotDeletedMessage);
     }
 }

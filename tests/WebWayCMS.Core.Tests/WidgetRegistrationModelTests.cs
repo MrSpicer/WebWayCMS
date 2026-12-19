@@ -10,6 +10,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.WidgetRegistration;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services;
 using WebWayCMS.Models.Shared;
 
@@ -23,6 +24,7 @@ public class WidgetRegistrationModelTests
     private IViewDiscoveryService _viewDiscovery = null!;
     private IChangeSetScope _changeSetScope = null!;
     private WidgetRegistrationModel _model = null!;
+    private WidgetRegistrationAdminHandler _admin = null!;
 
     [SetUp]
     public void SetUp()
@@ -31,7 +33,8 @@ public class WidgetRegistrationModelTests
         _registry = RegistrySubstitutes.Widgets();
         _viewDiscovery = Substitute.For<IViewDiscoveryService>();
         _changeSetScope = Substitute.For<IChangeSetScope>();
-        _model = new WidgetRegistrationModel(_store, _registry, _viewDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new WidgetRegistrationModel(_store, _registry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _admin = new WidgetRegistrationAdminHandler(_model, _store, _registry, _viewDiscovery);
     }
 
     private static WidgetRegistrationDTO Dto(
@@ -73,13 +76,13 @@ public class WidgetRegistrationModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new WidgetRegistrationModel(null!, _registry, _viewDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+            Assert.That(() => new WidgetRegistrationModel(null!, _registry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new WidgetRegistrationModel(_store, null!, _viewDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+            Assert.That(() => new WidgetRegistrationModel(_store, null!, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new WidgetRegistrationModel(_store, _registry, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+            Assert.That(() => new WidgetRegistrationAdminHandler(_model, _store, _registry, null!),
                 Throws.ArgumentNullException);
-            Assert.That(() => new WidgetRegistrationModel(_store, _registry, _viewDiscovery, new AdminCrudServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+            Assert.That(() => new WidgetRegistrationModel(_store, _registry, new ContentWriteServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
         });
     }
@@ -91,13 +94,13 @@ public class WidgetRegistrationModelTests
         {
             Assert.That(_model.ContentType, Is.EqualTo("widgets"));
             Assert.That(_model.DisplayName, Is.EqualTo("Widget Registration"));
-            Assert.That(_model.IndexViewPath, Does.Contain("Index.cshtml"));
-            Assert.That(_model.UpsertViewPath, Does.Contain("WidgetRegistrationUpsert.cshtml"));
+            Assert.That(_admin.IndexViewPath, Does.Contain("Index.cshtml"));
+            Assert.That(_admin.UpsertViewPath, Does.Contain("WidgetRegistrationUpsert.cshtml"));
             Assert.That(_model.SupportsVersionHistory, Is.True);
-            Assert.That(_model.WriteRoles, Is.Null);
-            Assert.That(_model.HasSecondaryApiList, Is.False);
-            Assert.That(_model.RegistryHandler, Is.Not.Null);
-            Assert.That(_model.IsCultureNeutral, Is.True);
+            Assert.That(_admin.WriteRoles, Is.Null);
+            Assert.That(_admin.HasSecondaryApiList, Is.False);
+            Assert.That(_admin.RegistryHandler, Is.Not.Null);
+            Assert.That(_admin.IsCultureNeutral, Is.True);
         });
     }
 
@@ -110,7 +113,7 @@ public class WidgetRegistrationModelTests
             Dto(componentName: "B"),
         });
 
-        var result = await _model.GetIndexViewModelAsync();
+        var result = await _admin.GetIndexViewModelAsync();
 
         Assert.That(result, Is.InstanceOf<WidgetRegistrationIndexViewModel>());
         var vm = (WidgetRegistrationIndexViewModel)result;
@@ -376,7 +379,7 @@ public class WidgetRegistrationModelTests
             Dto(componentName: "B", displayName: "Beta"),
         });
 
-        var result = await _model.GetApiListAsync();
+        var result = await _admin.GetApiListAsync();
 
         var list = result.ToList();
         Assert.That(list, Has.Count.EqualTo(2));
@@ -453,7 +456,7 @@ public class WidgetRegistrationModelTests
             new() { Name = "A", DisplayName = "Alpha", Description = "d", Category = "Content" }
         });
 
-        var result = await _model.RegistryHandler!.GetAllAsync();
+        var result = await _admin.RegistryHandler!.GetAllAsync();
 
         Assert.That(result, Is.InstanceOf<JsonResult>());
     }
@@ -461,7 +464,7 @@ public class WidgetRegistrationModelTests
     [Test]
     public async Task RegistryHandler_GetProperties_EmptyName_ReturnsBadRequest()
     {
-        var result = await _model.RegistryHandler!.GetPropertiesAsync(" ");
+        var result = await _admin.RegistryHandler!.GetPropertiesAsync(" ");
 
         Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
     }
@@ -471,7 +474,7 @@ public class WidgetRegistrationModelTests
     {
         _registry.GetByName("X").Returns((WidgetRegistrationInfo?)null);
 
-        var result = await _model.RegistryHandler!.GetPropertiesAsync("X");
+        var result = await _admin.RegistryHandler!.GetPropertiesAsync("X");
 
         Assert.That(result, Is.InstanceOf<NotFoundObjectResult>());
     }
@@ -490,7 +493,7 @@ public class WidgetRegistrationModelTests
             }
         });
 
-        var result = await _model.RegistryHandler!.GetPropertiesAsync("C");
+        var result = await _admin.RegistryHandler!.GetPropertiesAsync("C");
 
         Assert.That(result, Is.InstanceOf<JsonResult>());
     }
@@ -519,7 +522,7 @@ public class WidgetRegistrationModelTests
             }
         });
 
-        var result = await _model.RegistryHandler!.GetPropertiesAsync("V");
+        var result = await _admin.RegistryHandler!.GetPropertiesAsync("V");
 
         Assert.That(result, Is.InstanceOf<JsonResult>());
         _viewDiscovery.Received(1).GetAvailableViews("SomeComponent", WidgetRenderMode.View);
@@ -548,7 +551,7 @@ public class WidgetRegistrationModelTests
             }
         });
 
-        var result = await _model.RegistryHandler!.GetPropertiesAsync("V");
+        var result = await _admin.RegistryHandler!.GetPropertiesAsync("V");
 
         Assert.That(result, Is.InstanceOf<JsonResult>());
     }
@@ -556,7 +559,7 @@ public class WidgetRegistrationModelTests
     [Test]
     public async Task RegistryHandler_GetForm_EmptyName_ReturnsBadRequest()
     {
-        Assert.That(await _model.RegistryHandler!.GetFormAsync("  ", null), Is.InstanceOf<BadRequestObjectResult>());
+        Assert.That(await _admin.RegistryHandler!.GetFormAsync("  ", null), Is.InstanceOf<BadRequestObjectResult>());
     }
 
     [Test]
@@ -564,7 +567,7 @@ public class WidgetRegistrationModelTests
     {
         _registry.GetByName("X").Returns((WidgetRegistrationInfo?)null);
 
-        Assert.That(await _model.RegistryHandler!.GetFormAsync("X", null), Is.InstanceOf<NotFoundObjectResult>());
+        Assert.That(await _admin.RegistryHandler!.GetFormAsync("X", null), Is.InstanceOf<NotFoundObjectResult>());
     }
 
     [Test]
@@ -576,7 +579,7 @@ public class WidgetRegistrationModelTests
             ConfigurationTypeName = null
         });
 
-        var result = await _model.RegistryHandler!.GetFormAsync("Plain", null);
+        var result = await _admin.RegistryHandler!.GetFormAsync("Plain", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.Null);
@@ -591,7 +594,7 @@ public class WidgetRegistrationModelTests
             ConfigurationTypeName = "NonExistent.Type.Name.ForTest"
         });
 
-        var result = await _model.RegistryHandler!.GetFormAsync("Bad", null);
+        var result = await _admin.RegistryHandler!.GetFormAsync("Bad", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.Null);
@@ -606,8 +609,8 @@ public class WidgetRegistrationModelTests
             ConfigurationTypeName = typeof(SampleZoneConfig).FullName
         });
 
-        var withMode = (PartialViewResult)await _model.RegistryHandler!.GetFormAsync("Typed", null, WidgetDisplayMode.List);
-        var withoutMode = (PartialViewResult)await _model.RegistryHandler!.GetFormAsync("Typed", null);
+        var withMode = (PartialViewResult)await _admin.RegistryHandler!.GetFormAsync("Typed", null, WidgetDisplayMode.List);
+        var withoutMode = (PartialViewResult)await _admin.RegistryHandler!.GetFormAsync("Typed", null);
 
         Assert.Multiple(() =>
         {
@@ -629,7 +632,7 @@ public class WidgetRegistrationModelTests
             }
         });
 
-        var json = System.Text.Json.JsonSerializer.Serialize(((JsonResult)await _model.RegistryHandler!.GetPropertiesAsync("L")).Value);
+        var json = System.Text.Json.JsonSerializer.Serialize(((JsonResult)await _admin.RegistryHandler!.GetPropertiesAsync("L")).Value);
 
         Assert.Multiple(() =>
         {
@@ -647,7 +650,7 @@ public class WidgetRegistrationModelTests
             ConfigurationTypeName = typeof(SampleZoneConfig).FullName
         });
 
-        var result = await _model.RegistryHandler!.GetFormAsync("Typed", null);
+        var result = await _admin.RegistryHandler!.GetFormAsync("Typed", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.TypeOf<SampleZoneConfig>());
@@ -662,7 +665,7 @@ public class WidgetRegistrationModelTests
             ConfigurationTypeName = typeof(WebWayCMS.Models.Page.PageTreeNode).FullName
         });
 
-        var result = await _model.RegistryHandler!.GetFormAsync("Core", null);
+        var result = await _admin.RegistryHandler!.GetFormAsync("Core", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
     }
@@ -676,7 +679,7 @@ public class WidgetRegistrationModelTests
             Dto(componentName: "B", displayName: null!),
         });
 
-        Assert.That(Titles(await _model.GetApiListAsync()), Is.EqualTo(new object?[] { "Alpha", "B" }));
+        Assert.That(Titles(await _admin.GetApiListAsync()), Is.EqualTo(new object?[] { "Alpha", "B" }));
     }
 
     private static List<object?> Titles(IEnumerable<object> list)

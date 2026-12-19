@@ -17,7 +17,7 @@ namespace WebWayCMS.Presentation.Tests;
 [TestFixture]
 public class ContentZoneViewComponentTests
 {
-    private IContentZoneModel _model = null!;
+    private IContentZoneReader _model = null!;
     private IWidgetRegistry _registry = null!;
     private ContentZoneViewComponent _component = null!;
     private Microsoft.AspNetCore.Http.DefaultHttpContext _http = null!;
@@ -28,7 +28,7 @@ public class ContentZoneViewComponentTests
     [SetUp]
     public void SetUp()
     {
-        _model = Substitute.For<IContentZoneModel>();
+        _model = Substitute.For<IContentZoneReader>();
         _registry = RegistrySubstitutes.Widgets();
         _layouts = Substitute.For<IPageLayoutResolver>();
         _layouts.ResolveForFileAsync(Arg.Any<Microsoft.AspNetCore.Http.HttpContext>(), "_Layout", Arg.Any<CancellationToken>())

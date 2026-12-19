@@ -109,6 +109,12 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
         return this;
     }
 
+    public IWebWayCmsBuilder AddAuthorizationGuard<TGuard>() where TGuard : class, IContentAuthorizationGuard
+    {
+        Services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentAuthorizationGuard, TGuard>());
+        return this;
+    }
+
     public IWebWayCmsBuilder AddLifecycleGuard<TGuard>() where TGuard : class, IContentLifecycleGuard
     {
         Services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentLifecycleGuard, TGuard>());

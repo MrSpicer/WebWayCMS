@@ -19,10 +19,10 @@ namespace WebWayCMS.Widgets.ViewComponents;
 )]
 public class PageViewComponent : WidgetViewComponent
 {
-    private readonly IPageModel _model;
+    private readonly IPageReader _model;
     private readonly ICmsLinkBuilder? _links;
 
-    public PageViewComponent(IPageModel model, ICmsLinkBuilder? links = null)
+    public PageViewComponent(IPageReader model, ICmsLinkBuilder? links = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _links = links;

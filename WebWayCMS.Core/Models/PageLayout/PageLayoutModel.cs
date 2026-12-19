@@ -9,6 +9,7 @@ using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Models.PageLayout;
@@ -19,7 +20,7 @@ namespace WebWayCMS.Models.PageLayout;
 /// is published (<see cref="PublishLayoutAsync"/> cascades to them), and every change is a page-history entry. Its
 /// zones' routable widgets register no widget routes (a layout has no URL). Admin only (no <c>WriteRoles</c>).
 /// </summary>
-public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayoutModel
+public sealed class PageLayoutModel : ContentWriteHandler<PageLayoutDTO>, IPageLayoutModel
 {
     public const string ContentTypeKey = "pagelayouts";
 
@@ -28,19 +29,20 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
         "This page layout is the site's default page layout, so it can't be deleted.";
 
     private readonly IContentStore<PageLayoutDTO> _store;
+
     private readonly IMapper _mapper;
+
     private readonly IContentZoneService _zones;
+
     private readonly IPageHistoryService _pageHistory;
+
     private readonly ISiteService _sites;
-    private readonly ISiteContext _siteContext;
 
     protected override IContentStore<PageLayoutDTO> Store => _store;
 
     public override string ContentType => ContentTypeKey;
+
     public override string DisplayName => "Page Layout";
-    public override bool SupportsPreview => true;
-    public override string IndexViewPath => "~/Views/AdminPageLayout/PageLayouts.cshtml";
-    public override string UpsertViewPath => "~/Views/AdminPageLayout/PageLayoutUpsert.cshtml";
 
     public PageLayoutModel(
         IContentStore<PageLayoutDTO> store,
@@ -48,8 +50,7 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
         IContentZoneService zones,
         IPageHistoryService pageHistory,
         ISiteService sites,
-        ISiteContext siteContext,
-        AdminCrudServices services)
+        ContentWriteServices services)
         : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -57,44 +58,6 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
         _zones = zones ?? throw new ArgumentNullException(nameof(zones));
         _pageHistory = pageHistory ?? throw new ArgumentNullException(nameof(pageHistory));
         _sites = sites ?? throw new ArgumentNullException(nameof(sites));
-        _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
-    }
-
-    public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
-        => GetIndexViewModelAsync(QueryCollection.Empty, ct);
-
-    /// <summary>One page of the layouts (newest first), by title within the page.</summary>
-    public override async Task<object> GetIndexViewModelAsync(IQueryCollection query, CancellationToken ct = default)
-    {
-        var (skip, take) = ListPaging.FromQuery(query);
-        // The chain read, so a layout not translated into the selected variant shows its fallback, marked by the
-        // variant the shown draft belongs to; the default variant keeps the plain read (and its SQL).
-        var page = await _store.GetCurrentDraftsInChainPageAsync(skip, take, ct);
-        var layouts = page.Items;
-        var published = await _store.GetPublishedNodeIdsAsync(ct) ?? [];
-        var pending = await _pageHistory.GetPagesWithUnpublishedChangesAsync(layouts.Select(l => l.Version.Node.Id), ct) ?? [];
-        var siteDefault = await SiteDefaultAsync(ct);
-
-        return new PageLayoutIndexViewModel
-        {
-            Paging = ListPaging.Of(page),
-            PageLayouts = layouts
-                .OrderBy(l => l.Version.Title, StringComparer.OrdinalIgnoreCase)
-                .Select(l => new PageLayoutItemViewModel
-                {
-                    NodeId = l.Version.Node.Id,
-                    Title = l.Version.Title ?? string.Empty,
-                    ViewName = l.ViewName,
-                    IsPublished = published.Contains(l.Version.Node.Id),
-                    HasPendingChanges = published.Contains(l.Version.Node.Id) && pending.Contains(l.Version.Node.Id),
-                    IsSiteDefault = siteDefault == l.Version.Node.Id,
-                    CreationDate = l.Version.Node.CreatedUtc,
-                    ModificationDate = l.Version.CreatedUtc,
-                    SourceCulture = l.Version.Culture,
-                    SourceSegment = l.Version.Segment
-                })
-                .ToList()
-        };
     }
 
     public override async Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default)
@@ -201,7 +164,7 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
 
         return await DeleteVersionCoreAsync(id, ct)
             ? (true, null)
-            : (false, IAdminCrudHandler.VersionNotDeletedMessage);
+            : (false, IContentWriteHandler.VersionNotDeletedMessage);
     }
 
     /// <summary>
@@ -222,7 +185,4 @@ public sealed class PageLayoutModel : AdminCrudModel<PageLayoutDTO>, IPageLayout
         await _zones.DeletePageZonesAsync(id, ct);
         return await base.DeleteSelfAsync(id, ct);
     }
-
-    private async Task<Guid?> SiteDefaultAsync(CancellationToken ct)
-        => _siteContext.SiteId is { } siteId ? (await _sites.GetAsync(siteId, ct))?.DefaultPageLayoutNodeId : null;
 }

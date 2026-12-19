@@ -7,7 +7,7 @@
   `IContentLifecycleHandler`, `ContentLifecycleEvent`, `ContentChange`, `ContentChangeKind`, `IContentChangeRecorder`,
   `ContentLifecycleTransactionInterceptor`
 - `WebWayCMS.Controllers.Admin.Handlers` — `RoleLifecycleGuard` (the CMS's own guard)
-- `WebWayCMS.Models.Shared` — `AdminCrudServices` (how an `AdminCrudModel` receives the gate)
+- `WebWayCMS.Services.ContentWriting` — `ContentWriteServices` (how a `ContentWriteHandler` receives the gate)
 - `WebWayCMS.Startup` — `HttpContentActorContext`
 
 **Depends on:** Data (`CmsDbContext`, `ContentStore<T>`), Core (admin handler registry, for the role guard)
@@ -74,7 +74,7 @@ on the page as well as the item.
 
 Every entry point is gated:
 
-- the public writes of `AdminCrudModel<T>`: save, publish, unpublish, restore, delete, delete version,
+- the public writes of `ContentWriteHandler<T>` (an admin handler's delegate to them): save, publish, unpublish, restore, delete, delete version,
   reorder and move;
 - `PageModel.PublishPageAsync` / `UnpublishPageAsync` / `PublishZoneItemsAsync`, and
   `PageLayoutModel.PublishLayoutAsync` / `PublishZoneItemsAsync`;
@@ -82,7 +82,7 @@ Every entry point is gated:
 - `PageHistoryService.RevertAsync` / `DiscardUnpublishedChangesAsync`;
 - the registration syncs' inserts.
 
-The `AdminCrudModel` entry points are non-virtual. A model customizes the protected `…CoreAsync` hook behind
+The `ContentWriteHandler` entry points are non-virtual. A model customizes the protected `…CoreAsync` hook behind
 each one (`PublishCoreAsync`, `UnpublishCoreAsync`, `RestoreVersionCoreAsync`, `TryDeleteCoreAsync`,
 `TryDeleteVersionCoreAsync`, `ReorderRelatedCoreAsync`, `MoveRelatedCoreAsync`, `SaveUpsertCoreAsync`), so
 an override can never skip the gate. A model with write entry points of its own wraps them in
@@ -109,7 +109,12 @@ services that themselves depend on the gate. They run in registration order, and
 | Zone API | `false`, or the reason |
 | Seeder | the item is skipped and retried |
 
-**`RoleLifecycleGuard`** is admin mode only. It allows the system actor. For everyone else it applies the
+**Authorization fails closed.** `AuthorizationLifecycleGuard` is registered in every host. It asks each
+`IContentAuthorizationGuard` (same method as a guard, first denial wins). A host that registers none, such as a
+rendering-only one, refuses every write whose actor is not the system. A host without the admin that lets users write
+registers its own with `cms.AddAuthorizationGuard<T>()`.
+
+**`RoleLifecycleGuard`** is the admin's authorization guard (admin mode only). It allows the system actor. For everyone else it applies the
 role rule of the content type's admin handler: `PublishRoles` for `Publish`/`Unpublish`, Admin for
 `Revert`/`Discard`, and `WriteRoles` for everything else. A type with no handler (e.g. `contentzoneitems`,
 `contentzones`) is Admin only. The rule is `RoleLifecycleGuard.RolesFor(handler, action)`. A controller or
@@ -177,15 +182,16 @@ node delete. See [23-content-variants](23-content-variants.md#4-writes).
 
 | Registration | Where |
 |---|---|
-| `ContentLifecycle` (scoped), forwarded as `IContentLifecycle` and `IContentChangeRecorder`; `HttpContentActorContext`; `AdminCrudServices` | `CmsRenderingRegistration` (both modes) |
+| `ContentLifecycle` (scoped), forwarded as `IContentLifecycle` and `IContentChangeRecorder`; `HttpContentActorContext`; `ContentWriteServices` | `CmsRenderingRegistration` (both modes) |
 | `ContentLifecycleTransactionInterceptor` (singleton, an EF interceptor on `CmsDbContext`) | `CmsDatabaseRegistration` |
-| `RoleLifecycleGuard` | `CmsAdminRegistration` (admin mode) |
+| `AuthorizationLifecycleGuard` | `CmsRenderingRegistration` (both modes) |
+| `RoleLifecycleGuard`, as an `IContentAuthorizationGuard` | `CmsAdminRegistration` (admin mode) |
 | `ContentActivityLifecycleHandler` (the editors' change feed, [Area 21](21-editing-awareness.md)) | `CmsEditingRegistration` (admin mode) |
-| a host's guard / handler | `IWebWayCmsBuilder.AddLifecycleGuard<T>()` / `AddLifecycleHandler<T>()` (scoped, once per type) |
+| a host's guard / authorization guard / handler | `IWebWayCmsBuilder.AddLifecycleGuard<T>()` / `AddAuthorizationGuard<T>()` / `AddLifecycleHandler<T>()` (scoped, once per type) |
 
 A service built without the gate (unit tests, design time) falls back to
 `PassThroughContentLifecycle.Instance`. It allows everything and raises nothing.
 
-`AdminCrudModel<T>` receives the gate through its one constructor parameter, `AdminCrudServices`. That
+`ContentWriteHandler<T>` receives the gate through its one constructor parameter, `ContentWriteServices`. That
 parameter holds the change-set scope, the relation binder, the delete service and the lifecycle gate, so a
 host model is written `: base(services)`.

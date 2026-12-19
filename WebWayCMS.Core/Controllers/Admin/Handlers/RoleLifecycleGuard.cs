@@ -3,12 +3,12 @@ using WebWayCMS.Data.Services.Lifecycle;
 namespace WebWayCMS.Controllers.Admin.Handlers;
 
 /// <summary>
-/// The CMS's own lifecycle guard (admin mode): the role rule of the content type's admin handler. Publish and
+/// The admin's authorization guard (admin mode): the role rule of the content type's admin handler. Publish and
 /// unpublish need its <see cref="IAdminCrudHandler.PublishRoles"/>, a page-history revert or discard needs Admin,
 /// every other action its <see cref="IAdminCrudHandler.WriteRoles"/>; a type with no handler is Admin only. The
 /// system actor is always allowed.
 /// </summary>
-public sealed class RoleLifecycleGuard : IContentLifecycleGuard
+public sealed class RoleLifecycleGuard : IContentAuthorizationGuard
 {
     private readonly IAdminHandlerRegistry _registry;
 

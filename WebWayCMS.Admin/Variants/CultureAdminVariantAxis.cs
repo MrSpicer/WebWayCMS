@@ -9,7 +9,7 @@ namespace WebWayCMS.Admin.Variants;
 /// The free culture axis: the site's enabled cultures, the default one mapping to the bare (default) variant. A site
 /// with one culture offers a single option, and the switcher is hidden.
 /// </summary>
-public sealed class CultureAdminVariantAxis : IAdminVariantAxis
+public sealed class CultureAdminVariantAxis : IContentVariantAxis
 {
     private readonly ISiteContext _site;
 
@@ -22,11 +22,11 @@ public sealed class CultureAdminVariantAxis : IAdminVariantAxis
 
     public string Label => "Language";
 
-    public IReadOnlyList<AdminVariantAxisOption> GetOptions()
+    public IReadOnlyList<ContentVariantAxisOption> GetOptions()
         => _site.Cultures
             .OrderBy(c => c.Order)
             .ThenBy(c => c.Culture, StringComparer.Ordinal)
-            .Select(c => new AdminVariantAxisOption
+            .Select(c => new ContentVariantAxisOption
             {
                 Value = c.IsDefault ? string.Empty : c.Culture,
                 Label = LabelFor(c),

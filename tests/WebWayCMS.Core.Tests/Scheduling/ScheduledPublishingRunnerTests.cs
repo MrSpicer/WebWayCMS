@@ -14,6 +14,7 @@ using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Scheduling;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Scheduling;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests.Scheduling;
 
@@ -23,7 +24,7 @@ public class ScheduledPublishingRunnerTests
     private const string Type = "articles";
 
     private IContentScheduleStore _store = null!;
-    private IAdminHandlerRegistry _registry = null!;
+    private IContentWriteHandlerRegistry _registry = null!;
     private IAdminCrudHandler _handler = null!;
     private UserManager<IdentityUser> _users = null!;
     private IUserClaimsPrincipalFactory<IdentityUser> _principals = null!;
@@ -35,7 +36,7 @@ public class ScheduledPublishingRunnerTests
     public void SetUp()
     {
         _store = Substitute.For<IContentScheduleStore>();
-        _registry = Substitute.For<IAdminHandlerRegistry>();
+        _registry = Substitute.For<IContentWriteHandlerRegistry>();
         _handler = Substitute.For<IAdminCrudHandler>();
         _handler.SupportsPublishing.Returns(true);
         _handler.PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true));

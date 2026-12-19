@@ -61,7 +61,7 @@ public class ContentToolsetTests
         child.CreateEmptyUpsertViewModel().Returns(_ => new ContainedNote());
         _handler.CreateEmptyUpsertViewModel().Returns(_ => new FakeUpsertViewModel());
         _registry.All.Returns([_handler, child]);
-        _tools = new ContentToolset(_registry, new[] { _handler }, TestCaller.Admin, new ContentRelationRegistry(_registry));
+        _tools = new ContentToolset(_registry, new[] { _handler }, TestCaller.Admin, new ContentRelationRegistry(new WriteRegistryOver(_registry)));
         _handler.RegistryHandler.Returns(Substitute.For<IAdminRegistryHandler>());
         _handler.SupportsVersionHistory.Returns(true);
         _handler.SupportsPublishing.Returns(true);

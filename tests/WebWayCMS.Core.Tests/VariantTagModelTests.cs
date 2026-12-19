@@ -50,8 +50,8 @@ public class VariantTagModelTests
     {
         var options = new[]
         {
-            new AdminVariantAxisOption { Value = "vip", Label = "VIP" },
-            new AdminVariantAxisOption { Value = "", Label = "Default" },
+            new ContentVariantAxisOption { Value = "vip", Label = "VIP" },
+            new ContentVariantAxisOption { Value = "", Label = "Default" },
         };
 
         var tag = SegmentsTagModel.From(

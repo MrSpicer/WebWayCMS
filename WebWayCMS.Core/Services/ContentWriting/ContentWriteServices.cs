@@ -4,20 +4,20 @@ using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.Relations;
 
-namespace WebWayCMS.Models.Shared;
+namespace WebWayCMS.Services.ContentWriting;
 
 /// <summary>
-/// The services every <see cref="AdminCrudModel{TDto}"/> needs, injected as one parameter (scoped), so a new one
+/// The services every <see cref="ContentWriteHandler{TDto}"/> needs, injected as one parameter (scoped), so a new one
 /// never changes a content type's constructor again.
 /// </summary>
-public sealed class AdminCrudServices
+public sealed class ContentWriteServices
 {
     /// <param name="lifecycle">The content lifecycle gate; null (unit tests) runs every action ungated.</param>
     /// <param name="variantScope">The ambient write variant; null (unit tests) is the default variant.</param>
     /// <param name="relations">The relation queries the invariant-write guard compares against; null skips that check.</param>
     /// <param name="invariants">Which DTO members the default variant owns; null means none.</param>
     /// <param name="sites">The current site (its enabled cultures, for the per-culture slug check); null means none.</param>
-    public AdminCrudServices(
+    public ContentWriteServices(
         IChangeSetScope changeSetScope,
         IRelationBinder relationBinder,
         IContentDeleteService deletes,

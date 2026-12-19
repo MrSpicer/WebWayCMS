@@ -3,16 +3,17 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests;
 
-public sealed class FixtureInvariantModel : AdminCrudModel<FixtureInvariantDTO>
+public sealed class FixtureInvariantModel : ContentWriteHandler<FixtureInvariantDTO>
 {
     private readonly IContentStore<FixtureInvariantDTO> _store;
     private readonly IMapper _mapper;
     private readonly bool _missing;
 
-    public FixtureInvariantModel(IContentStore<FixtureInvariantDTO> store, IMapper mapper, AdminCrudServices services, bool missing = false)
+    public FixtureInvariantModel(IContentStore<FixtureInvariantDTO> store, IMapper mapper, ContentWriteServices services, bool missing = false)
         : base(services)
     {
         _store = store;
@@ -28,10 +29,7 @@ public sealed class FixtureInvariantModel : AdminCrudModel<FixtureInvariantDTO>
 
     public override string ContentType => "fixtureinvariants";
     public override string DisplayName => "Fixture";
-    public override string IndexViewPath => "i";
-    public override string UpsertViewPath => "u";
 
-    public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default) => Task.FromResult<object>("index");
 
     public override Task<object?> GetUpsertViewModelAsync(Guid? id, Microsoft.AspNetCore.Http.IQueryCollection query, CancellationToken ct = default)
         => Task.FromResult<object?>(null);

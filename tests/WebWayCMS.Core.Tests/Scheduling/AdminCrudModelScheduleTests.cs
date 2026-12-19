@@ -9,6 +9,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Models.ContentBlock;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests.Scheduling;
 
@@ -30,7 +31,7 @@ public class AdminCrudModelScheduleTests
         _node = Guid.NewGuid();
         _store = Substitute.For<IContentStore<ContentBlockDTO>>();
         _lifecycle = new CapturingContentLifecycle { DenyReason = "no", DenyOnly = [ContentLifecycleAction.Publish] };
-        _model = new MinimalCrudModel(_store, new AdminCrudServices(
+        _model = new MinimalCrudModel(_store, new ContentWriteServices(
             Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), _lifecycle));
     }
 

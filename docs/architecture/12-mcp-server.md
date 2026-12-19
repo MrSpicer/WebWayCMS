@@ -17,7 +17,7 @@ and the registries — to AI agents over the Model Context Protocol.
 The design point is that **there is no per-type tool code**. The toolsets resolve
 `IAdminHandlerRegistry` and drive exactly the same `IAdminCrudHandler` methods the admin UI drives.
 Every content type registered today, and every one added later, is covered automatically — including
-the rich-text sanitization and the required-field validation that `AdminCrudModel<T>.SaveUpsertAsync`
+the rich-text sanitization and the required-field validation that `ContentWriteHandler<T>.SaveUpsertAsync`
 performs, since MCP writes go through the same save choke point. A field `describe_content_type`
 advertises as `required` is actually enforced on the MCP write path (see [Area 13](13-security.md)),
 so `create_content("contentblocks", fields={})` fails with an `errorField`/`errorMessage` instead of

@@ -20,9 +20,9 @@ namespace WebWayCMS.Widgets.ViewComponents;
 )]
 public class ContentBlockViewComponent : WidgetViewComponent
 {
-    private readonly IContentBlockModel _model;
+    private readonly IContentBlockReader _model;
 
-    public ContentBlockViewComponent(IContentBlockModel model)
+    public ContentBlockViewComponent(IContentBlockReader model)
     {
         _model = model;
     }

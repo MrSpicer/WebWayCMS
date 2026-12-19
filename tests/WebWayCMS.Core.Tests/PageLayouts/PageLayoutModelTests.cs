@@ -13,6 +13,7 @@ using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests.PageLayouts;
 
@@ -46,8 +47,10 @@ public class PageLayoutModelTests
         _model = NewModel();
     }
 
+    private PageLayoutAdminHandler Admin => new(_model, _store, _history, _sites, _siteContext);
+
     private PageLayoutModel NewModel()
-        => new(_store, _mapper, _zones, _history, _sites, _siteContext, new AdminCrudServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        => new PageLayoutModel(_store, _mapper, _zones, _history, _sites, new ContentWriteServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
     private static PageLayoutDTO Layout(string title, string viewName = "_Layout", Guid? nodeId = null)
     {
@@ -67,12 +70,12 @@ public class PageLayoutModelTests
         var deletes = TestSupport.PassThroughDeletes();
         Assert.Multiple(() =>
         {
-            Assert.That(() => new PageLayoutModel(null!, _mapper, _zones, _history, _sites, _siteContext, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
-            Assert.That(() => new PageLayoutModel(_store, null!, _zones, _history, _sites, _siteContext, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
-            Assert.That(() => new PageLayoutModel(_store, _mapper, null!, _history, _sites, _siteContext, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
-            Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, null!, _sites, _siteContext, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
-            Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, _history, null!, _siteContext, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
-            Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, _history, _sites, null!, new AdminCrudServices(_scope, binder, deletes)), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutModel(null!, _mapper, _zones, _history, _sites, new ContentWriteServices(_scope, binder, deletes)), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutModel(_store, null!, _zones, _history, _sites, new ContentWriteServices(_scope, binder, deletes)), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutModel(_store, _mapper, null!, _history, _sites, new ContentWriteServices(_scope, binder, deletes)), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, null!, _sites, new ContentWriteServices(_scope, binder, deletes)), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutModel(_store, _mapper, _zones, _history, null!, new ContentWriteServices(_scope, binder, deletes)), Throws.ArgumentNullException);
+            Assert.That(() => new PageLayoutAdminHandler(_model, _store, _history, _sites, null!), Throws.ArgumentNullException);
         });
     }
 
@@ -83,9 +86,9 @@ public class PageLayoutModelTests
         {
             Assert.That(_model.ContentType, Is.EqualTo("pagelayouts"));
             Assert.That(_model.DisplayName, Is.EqualTo("Page Layout"));
-            Assert.That(_model.SupportsPreview, Is.True);
-            Assert.That(_model.IndexViewPath, Is.EqualTo("~/Views/AdminPageLayout/PageLayouts.cshtml"));
-            Assert.That(_model.UpsertViewPath, Is.EqualTo("~/Views/AdminPageLayout/PageLayoutUpsert.cshtml"));
+            Assert.That(Admin.SupportsPreview, Is.True);
+            Assert.That(Admin.IndexViewPath, Is.EqualTo("~/Views/AdminPageLayout/PageLayouts.cshtml"));
+            Assert.That(Admin.UpsertViewPath, Is.EqualTo("~/Views/AdminPageLayout/PageLayoutUpsert.cshtml"));
             Assert.That(_model.CreateEmptyUpsertViewModel(), Is.InstanceOf<PageLayoutUpsertViewModel>());
         });
     }
@@ -102,7 +105,7 @@ public class PageLayoutModelTests
             .Returns(new HashSet<Guid> { admin.Version.NodeId, draft.Version.NodeId });
         _sites.GetAsync(SiteId, Arg.Any<CancellationToken>()).Returns(new SiteInfo(SiteId, "Site", true, [], main.Version.NodeId));
 
-        var vm = (PageLayoutIndexViewModel)await _model.GetIndexViewModelAsync();
+        var vm = (PageLayoutIndexViewModel)await Admin.GetIndexViewModelAsync();
 
         var rows = vm.PageLayouts;
         Assert.Multiple(() =>
@@ -124,7 +127,7 @@ public class PageLayoutModelTests
         _store.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns((HashSet<Guid>)null!);
         _history.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns((HashSet<Guid>)null!);
 
-        var vm = (PageLayoutIndexViewModel)await _model.GetIndexViewModelAsync();
+        var vm = (PageLayoutIndexViewModel)await Admin.GetIndexViewModelAsync();
 
         Assert.Multiple(() =>
         {
@@ -333,8 +336,7 @@ public class PageLayoutModelTests
         ContentVariant? seen = null;
         _zones.UnpublishRootZoneVariantAsync(nodeId, Arg.Any<CancellationToken>())
             .Returns(_ => { seen = variants.Current; return new List<Guid>(); });
-        var model = new PageLayoutModel(_store, _mapper, _zones, _history, _sites, _siteContext,
-            new AdminCrudServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: variants));
+        var model = new PageLayoutModel(_store, _mapper, _zones, _history, _sites, new ContentWriteServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: variants));
 
         var result = await model.DeleteVariantAsync(nodeId, "fr", string.Empty);
 

@@ -36,7 +36,7 @@ and routes as C# classes and attributes rather than configuring them through an 
 consume the whole thing as a NuGet package.
 
 - **Code-first extensibility** — custom page types (`[PageController]`), widgets
-  (`[ContentZoneComponent]`), content types (`AdminCrudModel<T>`, with their own EF tables and
+  (`[ContentZoneComponent]`), content types (`ContentWriteHandler<T>` + `AdminCrudModel<T>`, with their own EF tables and
   migrations in the host project), and code-based routes (`[CmsRoute]`) are declared in C#, with no
   per-type admin plumbing to write. Packages self-register through `IWebWayCmsModule`.
 - **Generic admin CRUD framework** — a single controller drives list/edit/version-history/publish

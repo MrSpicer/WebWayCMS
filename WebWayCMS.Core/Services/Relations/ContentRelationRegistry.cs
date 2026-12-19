@@ -5,6 +5,7 @@ using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Pages;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Services.Relations;
 
@@ -22,14 +23,14 @@ public sealed class ContentRelationRegistry
     /// <summary>Config relation names are prefixed so they can't collide with a type's own upsert relations.</summary>
     public const string ConfigPrefix = RelationProperties.ConfigPrefix;
 
-    private readonly IAdminHandlerRegistry _handlers;
+    private readonly IContentWriteHandlerRegistry _handlers;
     private readonly IWidgetRegistry? _widgets;
     private readonly IPageControllerRegistry? _pages;
     private readonly IContentTypeRegistry? _contentTypes;
     private Dictionary<string, IReadOnlyList<ContentRelationDeclaration>>? _bySource;
 
     public ContentRelationRegistry(
-        IAdminHandlerRegistry handlers,
+        IContentWriteHandlerRegistry handlers,
         IWidgetRegistry? widgets = null,
         IPageControllerRegistry? pages = null,
         IContentTypeRegistry? contentTypes = null)

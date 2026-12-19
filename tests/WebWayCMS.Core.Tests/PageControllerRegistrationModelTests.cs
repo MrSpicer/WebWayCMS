@@ -7,6 +7,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Models.PageControllerRegistration;
 using WebWayCMS.Pages;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -17,6 +18,7 @@ public class PageControllerRegistrationModelTests
     private IPageControllerRegistry _registry = null!;
     private IChangeSetScope _changeSetScope = null!;
     private PageControllerRegistrationModel _model = null!;
+    private PageControllerRegistrationAdminHandler _admin = null!;
 
     [SetUp]
     public void SetUp()
@@ -24,7 +26,8 @@ public class PageControllerRegistrationModelTests
         _store = Substitute.For<IContentStore<PageControllerRegistrationDTO>>();
         _registry = RegistrySubstitutes.PageControllers();
         _changeSetScope = Substitute.For<IChangeSetScope>();
-        _model = new PageControllerRegistrationModel(_store, _registry, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new PageControllerRegistrationModel(_store, _registry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _admin = new PageControllerRegistrationAdminHandler(_model, _store);
     }
 
     private static PageControllerRegistrationDTO Dto(
@@ -68,11 +71,11 @@ public class PageControllerRegistrationModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new PageControllerRegistrationModel(null!, _registry, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+            Assert.That(() => new PageControllerRegistrationModel(null!, _registry, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new PageControllerRegistrationModel(_store, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+            Assert.That(() => new PageControllerRegistrationModel(_store, null!, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new PageControllerRegistrationModel(_store, _registry, new AdminCrudServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+            Assert.That(() => new PageControllerRegistrationModel(_store, _registry, new ContentWriteServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
         });
     }
@@ -84,13 +87,13 @@ public class PageControllerRegistrationModelTests
         {
             Assert.That(_model.ContentType, Is.EqualTo("pagetypes"));
             Assert.That(_model.DisplayName, Is.EqualTo("Page Controller Registration"));
-            Assert.That(_model.IndexViewPath, Does.Contain("Index.cshtml"));
-            Assert.That(_model.UpsertViewPath, Does.Contain("PageControllerRegistrationUpsert.cshtml"));
+            Assert.That(_admin.IndexViewPath, Does.Contain("Index.cshtml"));
+            Assert.That(_admin.UpsertViewPath, Does.Contain("PageControllerRegistrationUpsert.cshtml"));
             Assert.That(_model.SupportsVersionHistory, Is.True);
-            Assert.That(_model.WriteRoles, Is.Null);
-            Assert.That(_model.HasSecondaryApiList, Is.False);
-            Assert.That(_model.RegistryHandler, Is.Null);
-            Assert.That(_model.IsCultureNeutral, Is.True);
+            Assert.That(_admin.WriteRoles, Is.Null);
+            Assert.That(_admin.HasSecondaryApiList, Is.False);
+            Assert.That(_admin.RegistryHandler, Is.Null);
+            Assert.That(_admin.IsCultureNeutral, Is.True);
         });
     }
 
@@ -103,7 +106,7 @@ public class PageControllerRegistrationModelTests
             Dto(controllerName: "B"),
         });
 
-        var result = await _model.GetIndexViewModelAsync();
+        var result = await _admin.GetIndexViewModelAsync();
 
         Assert.That(result, Is.InstanceOf<PageControllerRegistrationIndexViewModel>());
         var vm = (PageControllerRegistrationIndexViewModel)result;
@@ -376,7 +379,7 @@ public class PageControllerRegistrationModelTests
             Dto(controllerName: "B", displayName: "Beta"),
         });
 
-        var result = await _model.GetApiListAsync();
+        var result = await _admin.GetApiListAsync();
 
         var list = result.ToList();
         Assert.That(list, Has.Count.EqualTo(2));
@@ -452,7 +455,7 @@ public class PageControllerRegistrationModelTests
             Dto(controllerName: "B", displayName: null!),
         });
 
-        Assert.That(Titles(await _model.GetApiListAsync()), Is.EqualTo(new object?[] { "Alpha", "B" }));
+        Assert.That(Titles(await _admin.GetApiListAsync()), Is.EqualTo(new object?[] { "Alpha", "B" }));
     }
 
     private static List<object?> Titles(IEnumerable<object> list)

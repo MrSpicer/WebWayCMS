@@ -76,7 +76,7 @@ Create a domain model over the **unified `CmsDbContext`** and register it in DI:
 // In Program.cs MapTypes():
 AddContentStore<MyThingDTO>(services, "mythings");
 services.AddScoped<MyThingModel>();
-services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<MyThingModel>());
+services.AddAdminCrudHandler<MyThingAdminHandler>();
 ```
 The host does **not** create its own `DbContext` — there is one context for the whole CMS.
 

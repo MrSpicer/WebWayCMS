@@ -75,8 +75,15 @@ public interface IWebWayCmsBuilder
     IWebWayCmsBuilder AddMediaStore<TStore>() where TStore : class, IMediaBlobStore;
 
     /// <summary>
+    /// Adds an authorization guard (scoped): decides who may write content. Without one (a host with no admin) only
+    /// the system may write, so such a host registers its own before it saves content from a public form. With
+    /// several, all must allow the action. A type is added once.
+    /// </summary>
+    IWebWayCmsBuilder AddAuthorizationGuard<TGuard>() where TGuard : class, IContentAuthorizationGuard;
+
+    /// <summary>
     /// Adds a content lifecycle guard (scoped): asked before every content action whether it may run, after the
-    /// CMS's own role guard (admin mode). A type is added once.
+    /// authorization guards; it can only refuse, never open writes by itself. A type is added once.
     /// </summary>
     IWebWayCmsBuilder AddLifecycleGuard<TGuard>() where TGuard : class, IContentLifecycleGuard;
 

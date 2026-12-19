@@ -9,6 +9,7 @@ using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.ContentBlock;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -19,6 +20,8 @@ public class ContentBlockModelTests
     private IChangeSetScope _changeSetScope = null!;
     private IMapper _mapper = null!;
     private ContentBlockModel _model = null!;
+    private ContentBlockReader _reader = null!;
+    private ContentBlockAdminHandler _admin = null!;
 
     [SetUp]
     public void SetUp()
@@ -26,7 +29,9 @@ public class ContentBlockModelTests
         _store = Substitute.For<IContentStore<ContentBlockDTO>>();
         _changeSetScope = Substitute.For<IChangeSetScope>();
         _mapper = TestSupport.CreateMapper();
-        _model = new ContentBlockModel(_store, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new ContentBlockModel(_store, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _reader = new ContentBlockReader(_store, _mapper);
+        _admin = new ContentBlockAdminHandler(_model, _store, _mapper);
     }
 
     private static ContentBlockDTO Dto(Guid? nodeId = null, int version = 0, string title = "T", string culture = "")
@@ -54,9 +59,9 @@ public class ContentBlockModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ContentBlockModel(null!, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentBlockModel(_store, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentBlockModel(_store, _mapper, new AdminCrudServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentBlockModel(null!, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentBlockModel(_store, null!, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentBlockModel(_store, _mapper, new ContentWriteServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
         });
     }
 
@@ -67,14 +72,14 @@ public class ContentBlockModelTests
         {
             Assert.That(_model.ContentType, Is.EqualTo("contentblocks"));
             Assert.That(_model.DisplayName, Is.EqualTo("Content Block"));
-            Assert.That(_model.IndexViewPath, Does.Contain("ContentBlocks.cshtml"));
-            Assert.That(_model.UpsertViewPath, Does.Contain("ContentBlockUpsert.cshtml"));
+            Assert.That(_admin.IndexViewPath, Does.Contain("ContentBlocks.cshtml"));
+            Assert.That(_admin.UpsertViewPath, Does.Contain("ContentBlockUpsert.cshtml"));
             Assert.That(_model.SupportsVersionHistory, Is.True);
             Assert.That(_model.SupportsPublishing, Is.True);
-            Assert.That(_model.WriteRoles, Is.Null);
-            Assert.That(_model.PublishRoles, Is.Null);
-            Assert.That(_model.HasSecondaryApiList, Is.False);
-            Assert.That(_model.RegistryHandler, Is.Null);
+            Assert.That(_admin.WriteRoles, Is.Null);
+            Assert.That(_admin.PublishRoles, Is.Null);
+            Assert.That(_admin.HasSecondaryApiList, Is.False);
+            Assert.That(_admin.RegistryHandler, Is.Null);
         });
     }
 
@@ -86,8 +91,8 @@ public class ContentBlockModelTests
 
         Assert.Multiple(async () =>
         {
-            Assert.That(await _model.GetViewModelByNodeIdAsync(dto.Version.Node.Id), Is.Not.Null);
-            Assert.That(await _model.GetViewModelByNodeIdAsync(dto.Version.Node.Id), Is.Null);
+            Assert.That(await _reader.GetViewModelByNodeIdAsync(dto.Version.Node.Id), Is.Not.Null);
+            Assert.That(await _reader.GetViewModelByNodeIdAsync(dto.Version.Node.Id), Is.Null);
         });
     }
 
@@ -96,7 +101,7 @@ public class ContentBlockModelTests
     {
         _store.StubCurrentDrafts(Dto(), Dto());
 
-        var vm = await _model.GetContentBlockIndexAsync();
+        var vm = await _admin.GetContentBlockIndexAsync();
 
         Assert.That(vm.ContentBlocks, Has.Count.EqualTo(2));
     }
@@ -225,8 +230,7 @@ public class ContentBlockModelTests
     public async Task RestoreVersionAsync_StaleCheckComparesWithinTheRestoredVersionsVariant()
     {
         var scope = new ContentVariantScope();
-        var model = new ContentBlockModel(_store, _mapper,
-            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var model = new ContentBlockModel(_store, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
         var nodeId = Guid.NewGuid();
         var frHistorical = Dto(nodeId: nodeId, version: 1, culture: "fr");
         var frCurrent = Dto(nodeId: nodeId, version: 2, culture: "fr");
@@ -252,7 +256,7 @@ public class ContentBlockModelTests
     [Test]
     public async Task BaseHandlerDefaults_SecondaryApiListIsEmpty()
     {
-        Assert.That(await _model.GetSecondaryApiListAsync("anything"), Is.Empty);
+        Assert.That(await _admin.GetSecondaryApiListAsync("anything"), Is.Empty);
     }
 
     [Test]
@@ -268,10 +272,10 @@ public class ContentBlockModelTests
 
         Assert.Multiple(async () =>
         {
-            Assert.That(await _model.GetIndexViewModelAsync(), Is.InstanceOf<ContentBlockIndexViewModel>());
+            Assert.That(await _admin.GetIndexViewModelAsync(), Is.InstanceOf<ContentBlockIndexViewModel>());
             Assert.That(await _model.GetUpsertViewModelAsync(dto.Version.Node.Id, emptyQuery), Is.Not.Null);
             Assert.That(_model.CreateEmptyUpsertViewModel(), Is.InstanceOf<ContentBlockUpsertViewModel>());
-            Assert.That(await _model.GetApiListAsync(), Is.Not.Null);
+            Assert.That(await _admin.GetApiListAsync(), Is.Not.Null);
             var restore = (ContentBlockUpsertViewModel)(await _model.GetRestoreVersionViewModelAsync(historical.VersionId))!;
             Assert.That(restore.ExpectedVersionNumber, Is.EqualTo(dto.Version.VersionNumber));
         });
@@ -282,7 +286,7 @@ public class ContentBlockModelTests
     {
         _store.StubCurrentDrafts(Dto(), Dto(), Dto());
 
-        var index = (ContentBlockIndexViewModel)await _model.GetIndexViewModelAsync(PagingQuery.For(1, 1));
+        var index = (ContentBlockIndexViewModel)await _admin.GetIndexViewModelAsync(PagingQuery.For(1, 1));
 
         Assert.That((index.ContentBlocks.Count, index.Paging.Total, index.Paging.Skip, index.Paging.Take), Is.EqualTo((1, 3, 1, 1)));
     }
@@ -291,8 +295,8 @@ public class ContentBlockModelTests
     public async Task GetApiList_InATranslation_MarksTheFallbackDrafts()
     {
         var scope = new ContentVariantScope();
-        var model = new ContentBlockModel(_store, _mapper,
-            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var model = new ContentBlockModel(_store, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var admin = new ContentBlockAdminHandler(model, _store, _mapper, variantScope: scope);
         var untranslated = Dto(title: "English");
         var viaFrench = Dto(title: "Via fr", culture: "fr");
         _store.GetAllCurrentDraftsInChainAsync(Arg.Any<CancellationToken>())
@@ -301,7 +305,7 @@ public class ContentBlockModelTests
         List<string> titles;
         using (scope.Use(new ContentVariant("fr-ca", string.Empty)))
         {
-            titles = (await model.GetApiListAsync())
+            titles = (await admin.GetApiListAsync())
                 .Select(i => (string)i.GetType().GetProperty("title")!.GetValue(i)!)
                 .ToList();
         }
@@ -314,19 +318,19 @@ public class ContentBlockModelTests
     public async Task GetApiList_InATranslation_UsesTheFallbackChainReads()
     {
         var scope = new ContentVariantScope();
-        var model = new ContentBlockModel(_store, _mapper,
-            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var model = new ContentBlockModel(_store, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var admin = new ContentBlockAdminHandler(model, _store, _mapper, variantScope: scope);
         var defaultBlock = Dto(title: "Default");
         // The chain read's result is the fr draft itself, so the picker's title carries no fallback suffix.
         var frBlock = Dto(title: "Français", culture: "fr");
         _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ContentBlockDTO> { defaultBlock });
         _store.GetAllCurrentDraftsInChainAsync(Arg.Any<CancellationToken>()).Returns(new List<ContentBlockDTO> { frBlock });
 
-        var defaultList = (await model.GetApiListAsync()).ToList();
+        var defaultList = (await admin.GetApiListAsync()).ToList();
         List<string> translatedList;
         using (scope.Use(new ContentVariant("fr", string.Empty)))
         {
-            translatedList = (await model.GetApiListAsync())
+            translatedList = (await admin.GetApiListAsync())
                 .Select(i => (string)i.GetType().GetProperty("title")!.GetValue(i)!)
                 .ToList();
         }

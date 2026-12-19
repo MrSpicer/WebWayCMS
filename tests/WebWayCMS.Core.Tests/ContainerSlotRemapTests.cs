@@ -6,6 +6,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Models.ContentZone;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services;
 using WebWayCMS.Models.Shared;
 
@@ -19,6 +20,7 @@ public class ContainerSlotRemapTests
     private IWidgetRegistry _registry = null!;
     private IWidgetSlotDiscovery _discovery = null!;
     private ContentZoneModel _model = null!;
+    private ContentZoneReader _reader = null!;
 
     /// <summary>The zone item handler over this fixture's model (the old zone child handler's home).</summary>
     private ContentZoneItemModel Items => new(_model);
@@ -32,9 +34,8 @@ public class ContainerSlotRemapTests
         _registry = RegistrySubstitutes.Widgets();
         _registry.GetByName("Layout").Returns(new WidgetRegistrationInfo { Name = "Layout", ConfigurationTypeName = typeof(SampleWidgetConfig).FullName });
         _discovery = Substitute.For<IWidgetSlotDiscovery>();
-        _model = new ContentZoneModel(_service, Substitute.For<IContentStore<ContentZoneDTO>>(), _itemStore, _registry,
-            Substitute.For<IViewDiscoveryService>(), Substitute.For<ICMSRouteService>(), Substitute.For<IRouteRegistrationService>(),
-            Substitute.For<IPageHistoryService>(), _discovery, new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new ContentZoneModel(_service, Substitute.For<IContentStore<ContentZoneDTO>>(), _itemStore, _registry, Substitute.For<IRouteRegistrationService>(), Substitute.For<IPageHistoryService>(), _discovery, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _reader = new ContentZoneReader(_service, _registry);
 
         _layoutId = Guid.NewGuid();
         _service.GetOwnedSlotsWithItemsAsync(_layoutId, Arg.Any<CancellationToken>()).Returns(new List<string> { "Hero", "Column1" });
@@ -182,7 +183,7 @@ public class ContainerSlotRemapTests
         _service.GetItemOwnedZonesForPageAsync(pageId, Arg.Any<CancellationToken>())
             .Returns(new List<ItemOwnedZone> { new(zone, "Column3", labelled), new(zone, "Left", Layout("TwoColumnEqual")) });
 
-        var candidates = await _model.GetUnplacedCandidatesAsync(pageId);
+        var candidates = await _reader.GetUnplacedCandidatesAsync(pageId);
 
         Assert.That(candidates, Is.EqualTo(new[]
         {
@@ -194,9 +195,7 @@ public class ContainerSlotRemapTests
     [Test]
     public void Constructor_NullSlotDiscovery_Throws()
     {
-        Assert.That(() => new ContentZoneModel(_service, Substitute.For<IContentStore<ContentZoneDTO>>(), _itemStore, _registry,
-            Substitute.For<IViewDiscoveryService>(), Substitute.For<ICMSRouteService>(), Substitute.For<IRouteRegistrationService>(),
-            Substitute.For<IPageHistoryService>(), null!, new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+        Assert.That(() => new ContentZoneModel(_service, Substitute.For<IContentStore<ContentZoneDTO>>(), _itemStore, _registry, Substitute.For<IRouteRegistrationService>(), Substitute.For<IPageHistoryService>(), null!, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
     }
 
     // --- combined history ---

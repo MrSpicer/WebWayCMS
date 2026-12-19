@@ -17,7 +17,7 @@ namespace WebWayCMS.Core.Tests;
 [TestFixture]
 public class AdminContentZoneControllerPageZonesTests
 {
-    private IContentZoneModel _model = null!;
+    private IContentZoneReader _model = null!;
     private IContentStore<PageDTO> _pageStore = null!;
     private IPageHistoryService _pageHistory = null!;
     private IContentStore<PageLayoutDTO> _layoutStore = null!;
@@ -28,7 +28,7 @@ public class AdminContentZoneControllerPageZonesTests
     [SetUp]
     public void SetUp()
     {
-        _model = Substitute.For<IContentZoneModel>();
+        _model = Substitute.For<IContentZoneReader>();
         _pageStore = Substitute.For<IContentStore<PageDTO>>();
         _pageHistory = Substitute.For<IPageHistoryService>();
         _layoutStore = Substitute.For<IContentStore<PageLayoutDTO>>();

@@ -9,7 +9,7 @@ A content item can have one variant per language (culture) and segment, each wit
 
 ## 1. Overview
 
-The CMS ships the mechanism and the culture axis; a segment axis comes from a module (`IAdminVariantAxis`). A variant
+The CMS ships the mechanism and the culture axis; a segment axis comes from a module (`IContentVariantAxis`). A variant
 is `(Culture, Segment)`, both already columns on `ContentVersion` (`""` = the site's default culture / default
 segment, so existing data needs no migration). Every variant has its own versions, drafts, publish state and page
 history.
@@ -89,7 +89,7 @@ when the route item itself is not translated (the default's route item supplies 
 nothing is published on it), and the re-projection of live descendants does the same; an untranslated **Explicit**
 route gets no row (the transformer falls back).
 
-**Slugs are unique per culture** (`AdminCrudModel.IsSlugTakenAsync`: page siblings, articles globally): in culture C
+**Slugs are unique per culture** (`ContentWriteHandler.IsSlugTakenAsync`: page siblings, articles globally): in culture C
 an item answers to its C slug, else its default one; a save in C is checked in C, a default-language save in the
 default culture and every culture the item is not translated in.
 
@@ -119,7 +119,7 @@ prefix — plus `x-default` (the default row).
 
 On a widget route (an article under the page) the routable widget reports its route values per variant culture
 (`WidgetRouteAlternates.Set` on `HttpContext.Items`, Core `Linking/`; the Article widget reports each culture's
-published slug via `IArticleModel.GetPublishedSlugsAsync`), and each culture's widget row (else the default row) is
+published slug via `IArticleReader.GetPublishedSlugsAsync`), and each culture's widget row (else the default row) is
 filled with its chain's first reported values (`WidgetRouteAlternates.Fill`); a widget that reports nothing gets no
 alternates. A widget that renders after the head (a page layout zone) is resolved before it renders
 (`IRoutableViewComponent.ResolveRouteAlternatesAsync`, Article looks up its published slugs) or falls back to the
@@ -150,7 +150,7 @@ like the admin and Identity pages: see [09-cms-presentation](09-cms-presentation
 
 `delete_variant` distinguishes a missing variant from a live one (`IContentStore.DeleteVariantAsync` returns
 `ContentWriteResult`). Segment values (admin `?segment=`, MCP, seed, store backstop) are trimmed, limited to 64
-characters, and a non-empty segment must be listed by the registered `segment` `IAdminVariantAxis` (no segment axis
+characters, and a non-empty segment must be listed by the registered `segment` `IContentVariantAxis` (no segment axis
 means no non-empty segment). Changing the seed's default culture is refused with a warning (see [Site
 Cultures](#2-site-cultures)).
 
@@ -177,7 +177,7 @@ lang>` from the UI culture.
 
 ## 11. Admin Variant Switcher
 
-**Admin variant switcher** (admin mode): a link row per registered module `IAdminVariantAxis` (e.g. the TestHost's
+**Admin variant switcher** (admin mode): a link row per registered module `IContentVariantAxis` (e.g. the TestHost's
 segment axis; the culture axis is hidden, since the navbar dropdown selects it) above every content edit form, the
 page/layout zone editor and the version history. `_VariantHidden` round-trips the variant on every POST (save,
 publish/unpublish, discard, restore/delete version) and `_DeleteConfirmModal` carries it too. Version history is
@@ -247,7 +247,7 @@ items and pages along the write variant's fallback chain, and `IContentRelations
 along it too, so zones — default-variant content — and untranslated containers still resolve); zones and their
 ownership are default-variant content, so zone names/filters (the zone items list and page history) read them in the
 default variant, and the page/layout zone editor's Published flag checks the selected variant only. Axis options
-(`IAdminVariantAxis.GetOptions`) are always read through `AdminVariantAxes.GetOptions` in the default variant scope,
+(`IContentVariantAxis.GetOptions`) are always read through `ContentVariantAxes.GetOptions` in the default variant scope,
 and the switcher always shows an axis whose current value is not the default (so a segment can always be left).
 
 **Culture-neutral screens** (`IAdminCrudHandler.IsCultureNeutral`: `widgets`, `pagetypes`, `contenttypes`,
@@ -267,11 +267,11 @@ unless it was the item's last remaining variant, when the normal node
 delete runs instead (see [§11](#11-admin-variant-switcher)). `create_variant` starts a variant
 (optionally from a default version) and `delete_variant` removes one; `get_content_state` reports each variant's state
 (`ContentVariantSummary`). The variant tools delegate to
-`IAdminCrudHandler.CreateVariantAsync`/`DeleteVariantAsync`/`GetVariantsAsync` (implemented by `AdminCrudModel`).
+`IAdminCrudHandler.CreateVariantAsync`/`DeleteVariantAsync`/`GetVariantsAsync` (implemented by `ContentWriteHandler`).
 
 ## 13. Unpublishing a Translation
 
-**Unpublishing a translation** (page or page layout, or deleting it: `AdminCrudModel.OnVariantDeletedAsync`) also
+**Unpublishing a translation** (page or page layout, or deleting it: `ContentWriteHandler.OnVariantDeletedAsync`) also
 unpublishes that variant's live zone items (`IContentZoneService.UnpublishRootZoneVariantAsync`; a no-op in the
 default variant, whose items an unpublished root hides), since the root falls back to the default one; a republish
 puts them back.

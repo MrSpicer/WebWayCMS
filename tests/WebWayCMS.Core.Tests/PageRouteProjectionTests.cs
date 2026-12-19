@@ -11,6 +11,7 @@ using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Page;
 using WebWayCMS.Pages;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services;
 using WebWayCMS.Models.Shared;
 
@@ -66,18 +67,11 @@ public class PageRouteProjectionTests
         _zones.GetDescendantItemNodeIdsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
 
-        _model = new PageModel(_store, TestSupport.CreateMapper(),
-            RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
-            _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
-            new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new PageModel(_store, TestSupport.CreateMapper(), RegistrySubstitutes.PageControllers(), _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
     }
 
     private PageModel NewModel(IContentVariantScope scope)
-        => new(_store, TestSupport.CreateMapper(),
-            RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
-            _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
-            new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
-            scope);
+        => new PageModel(_store, TestSupport.CreateMapper(), RegistrySubstitutes.PageControllers(), _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), scope);
 
     [Test]
     public async Task PublishPageAsync_NonDefaultVariant_LeavesTheSharedRoutesAlone()
@@ -752,9 +746,7 @@ public class PageRouteProjectionTests
     {
         _store.SaveDraftAsync(Arg.Any<PageDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new ContentWriteResult(true, NodeId: Guid.NewGuid()));
-        var model = new PageModel(_store, TestSupport.CreateMapper(),
-            ControllerRegistry(), Substitute.For<IViewDiscoveryService>(), _routeRegistration,
-            _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        var model = new PageModel(_store, TestSupport.CreateMapper(), ControllerRegistry(), _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
         var result = await model.SaveUpsertAsync(new PageUpsertViewModel { Title = "Docs", ControllerName = "GenericPage" });
 
@@ -768,9 +760,7 @@ public class PageRouteProjectionTests
     {
         _routeStore.SaveDraftAsync(Arg.Any<RouteDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new ContentWriteResult(false, "route failed"));
-        var model = new PageModel(_store, TestSupport.CreateMapper(),
-            ControllerRegistry(), Substitute.For<IViewDiscoveryService>(), _routeRegistration,
-            _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        var model = new PageModel(_store, TestSupport.CreateMapper(), ControllerRegistry(), _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
         var result = await model.SaveUpsertAsync(new PageUpsertViewModel { Title = "Docs", ControllerName = "GenericPage" });
 
@@ -788,15 +778,9 @@ public class PageRouteProjectionTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new PageModel(_store, TestSupport.CreateMapper(),
-                RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
-                _routeRegistration, _routeService, _zones, _history, _routeStore, null!, _routeRegistry,
-                new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+            Assert.That(() => new PageModel(_store, TestSupport.CreateMapper(), RegistrySubstitutes.PageControllers(), _routeRegistration, _routeService, _zones, _history, _routeStore, null!, _routeRegistry, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new PageModel(_store, TestSupport.CreateMapper(),
-                RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
-                _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, null!,
-                new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+            Assert.That(() => new PageModel(_store, TestSupport.CreateMapper(), RegistrySubstitutes.PageControllers(), _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, null!, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
         });
     }
@@ -993,11 +977,7 @@ public class PageRouteProjectionTests
                 new() { Pattern = "/news/actualite", RouteNodeId = childRouteId, Culture = "fr" }
             ]);
 
-        var model = new PageModel(_store, TestSupport.CreateMapper(),
-            RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
-            _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
-            new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
-            new ContentVariantScope(), siteRegistry: SiteWithCultures(string.Empty, "fr"));
+        var model = new PageModel(_store, TestSupport.CreateMapper(), RegistrySubstitutes.PageControllers(), _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), new ContentVariantScope(), SiteWithCultures(string.Empty, "fr"));
 
         var result = await model.PublishPageAsync(pageId);
 
@@ -1090,9 +1070,7 @@ public class PageRouteProjectionTests
             .Returns(new List<PageDTO> { Page(Guid.NewGuid()) });
         _store.SaveDraftAsync(Arg.Any<PageDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new ContentWriteResult(true, NodeId: pageId));
-        var model = new PageModel(_store, TestSupport.CreateMapper(),
-            ControllerRegistry(), Substitute.For<IViewDiscoveryService>(), _routeRegistration,
-            _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        var model = new PageModel(_store, TestSupport.CreateMapper(), ControllerRegistry(), _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
         var own = await model.SaveUpsertAsync(new PageUpsertViewModel
             { NodeId = pageId, Title = "Docs", ControllerName = "GenericPage", RouteIds = [ownRoute, Guid.NewGuid()] });
@@ -1125,9 +1103,7 @@ public class PageRouteProjectionTests
         _store.GetCurrentDraftAsync(pageId, Arg.Any<CancellationToken>()).Returns(page);
         var controllers = RegistrySubstitutes.PageControllers();
         controllers.GetByName("GenericPage").Returns(new PageControllerInfo { Name = "GenericPage", ConfigurationType = typeof(FaqPageConfig) });
-        var model = new PageModel(_store, TestSupport.CreateMapper(), controllers, Substitute.For<IViewDiscoveryService>(),
-            _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
-            new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        var model = new PageModel(_store, TestSupport.CreateMapper(), controllers, _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
         var vm = (PageUpsertViewModel)(await model.GetUpsertViewModelAsync(pageId, new QueryCollection()))!;
 
@@ -1211,11 +1187,7 @@ public class PageRouteProjectionTests
                 Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns((true, null));
 
-        var model = new PageModel(_store, TestSupport.CreateMapper(),
-            RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
-            _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
-            new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
-            new ContentVariantScope(), siteRegistry: SiteWithCultures(string.Empty, "fr"));
+        var model = new PageModel(_store, TestSupport.CreateMapper(), RegistrySubstitutes.PageControllers(), _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), new ContentVariantScope(), SiteWithCultures(string.Empty, "fr"));
 
         var result = await model.PublishPageAsync(pageId);
 
@@ -1282,11 +1254,7 @@ public class PageRouteProjectionTests
         _routeService.GetByOwningContentAsync(plainId, Arg.Any<CancellationToken>())
             .Returns([new() { Pattern = "/news/plain", RouteNodeId = plainRouteId, Culture = string.Empty }]);
 
-        var model = new PageModel(_store, TestSupport.CreateMapper(),
-            RegistrySubstitutes.PageControllers(), Substitute.For<IViewDiscoveryService>(),
-            _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry,
-            new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
-            new ContentVariantScope(), siteRegistry: SiteWithCultures(string.Empty, "fr"));
+        var model = new PageModel(_store, TestSupport.CreateMapper(), RegistrySubstitutes.PageControllers(), _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), new ContentVariantScope(), SiteWithCultures(string.Empty, "fr"));
 
         var result = await model.PublishPageAsync(pageId);
 

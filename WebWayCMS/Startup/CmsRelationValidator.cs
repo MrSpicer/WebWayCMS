@@ -8,6 +8,7 @@ using Serilog;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Startup;
@@ -17,7 +18,7 @@ internal static class CmsRelationValidator
 {
     /// <summary>
     /// Admin-mode boot checks of the content type keys code declares: every content-type admin handler names a
-    /// key registered with a content store (<see cref="AdminHandlerContentTypeValidator"/>), and the
+    /// key registered with a content store and has a write handler (<see cref="AdminHandlerContentTypeValidator"/>), and the
     /// <see cref="ContentRelationRegistry"/> builds once, so an invalid <c>[ContentRelation]</c> declaration (a
     /// many containment, a target with no handler or no content store, …) stops the app instead of surfacing on
     /// the first delete.
@@ -29,10 +30,11 @@ internal static class CmsRelationValidator
         {
             AdminHandlerContentTypeValidator.Validate(
                 scope.ServiceProvider.GetRequiredService<IAdminHandlerRegistry>(),
-                scope.ServiceProvider.GetRequiredService<IContentTypeRegistry>());
+                scope.ServiceProvider.GetRequiredService<IContentTypeRegistry>(),
+                scope.ServiceProvider.GetRequiredService<IContentWriteHandlerRegistry>());
             scope.ServiceProvider.GetRequiredService<ContentRelationRegistry>().Validate();
             InvariantDeclarationValidator.Validate(
-                scope.ServiceProvider.GetRequiredService<IAdminHandlerRegistry>(),
+                scope.ServiceProvider.GetRequiredService<IContentWriteHandlerRegistry>(),
                 scope.ServiceProvider.GetRequiredService<InvariantFieldMap>());
         }
         catch (Exception ex)

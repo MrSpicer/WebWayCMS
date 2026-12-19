@@ -5,12 +5,13 @@ using NUnit.Framework;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests.Lifecycle;
 
 [TestFixture]
-public class AdminCrudServicesTests
+public class ContentWriteServicesTests
 {
     [Test]
     public void Ctor_NullRequiredServices_Throw()
@@ -21,9 +22,9 @@ public class AdminCrudServicesTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(() => new AdminCrudServices(null!, binder, deletes), Throws.ArgumentNullException);
-            Assert.That(() => new AdminCrudServices(scope, null!, deletes), Throws.ArgumentNullException);
-            Assert.That(() => new AdminCrudServices(scope, binder, null!), Throws.ArgumentNullException);
+            Assert.That(() => new ContentWriteServices(null!, binder, deletes), Throws.ArgumentNullException);
+            Assert.That(() => new ContentWriteServices(scope, null!, deletes), Throws.ArgumentNullException);
+            Assert.That(() => new ContentWriteServices(scope, binder, null!), Throws.ArgumentNullException);
         });
     }
 
@@ -35,8 +36,8 @@ public class AdminCrudServicesTests
         var deletes = Substitute.For<IContentDeleteService>();
         var lifecycle = Substitute.For<IContentLifecycle>();
 
-        var withGate = new AdminCrudServices(scope, binder, deletes, lifecycle);
-        var without = new AdminCrudServices(scope, binder, deletes);
+        var withGate = new ContentWriteServices(scope, binder, deletes, lifecycle);
+        var without = new ContentWriteServices(scope, binder, deletes);
 
         Assert.Multiple(() =>
         {

@@ -8,10 +8,11 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Models.ContentBlock;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests.Lifecycle;
 
-/// <summary>Every <see cref="AdminCrudModel{TDto}"/> write runs through the lifecycle gate as one action.</summary>
+/// <summary>Every <see cref="ContentWriteHandler{TDto}"/> write runs through the lifecycle gate as one action.</summary>
 [TestFixture]
 public class AdminCrudModelLifecycleTests
 {
@@ -36,7 +37,7 @@ public class AdminCrudModelLifecycleTests
             Version = new ContentVersion { Id = _version, NodeId = _node }
         });
         _lifecycle = new CapturingContentLifecycle { DenyReason = Denied };
-        _model = new MinimalCrudModel(_store, new AdminCrudServices(
+        _model = new MinimalCrudModel(_store, new ContentWriteServices(
             Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), _lifecycle));
     }
 

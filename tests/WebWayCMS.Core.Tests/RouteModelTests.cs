@@ -8,6 +8,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Models.Route;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -17,14 +18,15 @@ public class RouteModelTests
     private IContentStore<RouteDTO> _store = null!;
     private ICMSRouteService _routeService = null!;
     private RouteModel _model = null!;
+    private RouteAdminHandler _admin = null!;
 
     [SetUp]
     public void SetUp()
     {
         _store = Substitute.For<IContentStore<RouteDTO>>();
         _routeService = Substitute.For<ICMSRouteService>();
-        _model = new RouteModel(_store, _routeService, TestSupport.CreateMapper(),
-            new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new RouteModel(_store, _routeService, TestSupport.CreateMapper(), new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _admin = new RouteAdminHandler(_model, _store);
     }
 
     private static RouteDTO Route(string pattern = "/x", RouteMode mode = RouteMode.Explicit, Guid? nodeId = null)
@@ -47,9 +49,9 @@ public class RouteModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new RouteModel(null!, _routeService, TestSupport.CreateMapper(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new RouteModel(_store, null!, TestSupport.CreateMapper(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new RouteModel(_store, _routeService, null!, new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new RouteModel(null!, _routeService, TestSupport.CreateMapper(), new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new RouteModel(_store, null!, TestSupport.CreateMapper(), new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new RouteModel(_store, _routeService, null!, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
         });
     }
 
@@ -61,7 +63,7 @@ public class RouteModelTests
             Assert.That(_model.ContentType, Is.EqualTo("routes"));
             Assert.That(_model.DisplayName, Is.EqualTo("Route"));
             Assert.That(_model.SupportsPublishing, Is.False);
-            Assert.That(_model.WriteRoles, Is.EquivalentTo(new[] { "Admin", "Editor" }));
+            Assert.That(_admin.WriteRoles, Is.EquivalentTo(new[] { "Admin", "Editor" }));
         });
     }
 
@@ -72,11 +74,11 @@ public class RouteModelTests
         _store.StubCurrentDrafts(route);
         _store.GetCurrentDraftAsync(route.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(route);
 
-        var index = ((RouteIndexViewModel)await _model.GetIndexViewModelAsync()).Routes;
+        var index = ((RouteIndexViewModel)await _admin.GetIndexViewModelAsync()).Routes;
         var edit = (RouteUpsertViewModel?)await _model.GetUpsertViewModelAsync(route.Version.Node.Id, new QueryCollection());
         var missing = await _model.GetUpsertViewModelAsync(Guid.NewGuid(), new QueryCollection());
         var create = (RouteUpsertViewModel)await _model.GetUpsertViewModelAsync(null, new QueryCollection());
-        var api = (IEnumerable<object>)await _model.GetApiListAsync();
+        var api = (IEnumerable<object>)await _admin.GetApiListAsync();
 
         Assert.Multiple(() =>
         {
@@ -197,8 +199,8 @@ public class RouteModelTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(_model.IndexViewPath, Is.EqualTo("~/Views/AdminRoute/Routes.cshtml"));
-            Assert.That(_model.UpsertViewPath, Is.EqualTo("~/Views/AdminRoute/RouteUpsert.cshtml"));
+            Assert.That(_admin.IndexViewPath, Is.EqualTo("~/Views/AdminRoute/Routes.cshtml"));
+            Assert.That(_admin.UpsertViewPath, Is.EqualTo("~/Views/AdminRoute/RouteUpsert.cshtml"));
             Assert.That(_model.CreateEmptyUpsertViewModel(), Is.InstanceOf<RouteUpsertViewModel>());
             Assert.That(history, Is.Not.Null);
             Assert.That(deleted, Is.True);
@@ -222,7 +224,7 @@ public class RouteModelTests
     {
         _store.StubCurrentDrafts(Route(pattern: "", mode: RouteMode.Derived), Route(pattern: "/x"));
 
-        var titles = (await _model.GetApiListAsync()).Select(i => System.Text.Json.JsonSerializer.Serialize(i)).ToList();
+        var titles = (await _admin.GetApiListAsync()).Select(i => System.Text.Json.JsonSerializer.Serialize(i)).ToList();
 
         Assert.Multiple(() =>
         {
@@ -239,7 +241,7 @@ public class RouteModelTests
         System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("fr");
         try
         {
-            var title = System.Text.Json.JsonSerializer.Serialize((await _model.GetApiListAsync()).Single(),
+            var title = System.Text.Json.JsonSerializer.Serialize((await _admin.GetApiListAsync()).Single(),
                 new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
             Assert.That(title, Does.Contain("\"title\":\"(dérivée)\""));
@@ -255,7 +257,7 @@ public class RouteModelTests
     {
         _store.StubCurrentDrafts(Route(), Route(), Route());
 
-        var index = (RouteIndexViewModel)await _model.GetIndexViewModelAsync(PagingQuery.For(2, 2));
+        var index = (RouteIndexViewModel)await _admin.GetIndexViewModelAsync(PagingQuery.For(2, 2));
 
         Assert.That((index.Routes.Count, index.Paging.Total, index.Paging.Skip), Is.EqualTo((1, 3, 2)));
     }

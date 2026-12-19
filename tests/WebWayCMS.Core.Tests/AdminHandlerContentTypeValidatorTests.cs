@@ -27,7 +27,7 @@ public class AdminHandlerContentTypeValidatorTests
     {
         var handlers = new HandlerRegistryStub([Handler("Pages", true), Handler("cmsroutes", false)]);
 
-        Assert.That(() => AdminHandlerContentTypeValidator.Validate(handlers, ContentTypes), Throws.Nothing);
+        Assert.That(() => AdminHandlerContentTypeValidator.Validate(handlers, ContentTypes, handlers), Throws.Nothing);
     }
 
     [Test]
@@ -35,8 +35,17 @@ public class AdminHandlerContentTypeValidatorTests
     {
         var handlers = new HandlerRegistryStub([Handler("pages", true), Handler("pagez", true)]);
 
-        Assert.That(() => AdminHandlerContentTypeValidator.Validate(handlers, ContentTypes),
+        Assert.That(() => AdminHandlerContentTypeValidator.Validate(handlers, ContentTypes, handlers),
             Throws.InvalidOperationException.With.Message.Contains("'pagez'"));
+    }
+
+    [Test]
+    public void Validate_ContentHandlerWithoutAWriteHandler_Throws()
+    {
+        var handlers = new HandlerRegistryStub([Handler("pages", true)]);
+
+        Assert.That(() => AdminHandlerContentTypeValidator.Validate(handlers, ContentTypes, new HandlerRegistryStub([])),
+            Throws.InvalidOperationException.With.Message.Contains("no write handler"));
     }
 
     [Test]
@@ -44,8 +53,9 @@ public class AdminHandlerContentTypeValidatorTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => AdminHandlerContentTypeValidator.Validate(null!, ContentTypes), Throws.ArgumentNullException);
-            Assert.That(() => AdminHandlerContentTypeValidator.Validate(new HandlerRegistryStub([]), null!), Throws.ArgumentNullException);
+            Assert.That(() => AdminHandlerContentTypeValidator.Validate(null!, ContentTypes, new HandlerRegistryStub([])), Throws.ArgumentNullException);
+            Assert.That(() => AdminHandlerContentTypeValidator.Validate(new HandlerRegistryStub([]), null!, new HandlerRegistryStub([])), Throws.ArgumentNullException);
+            Assert.That(() => AdminHandlerContentTypeValidator.Validate(new HandlerRegistryStub([]), ContentTypes, null!), Throws.ArgumentNullException);
         });
     }
 }

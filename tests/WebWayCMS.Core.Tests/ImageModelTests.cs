@@ -11,6 +11,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Image;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -22,6 +23,8 @@ public class ImageModelTests
     private IMediaLibrary _library = null!;
     private IMapper _mapper = null!;
     private ImageModel _model = null!;
+    private ImageReader _reader = null!;
+    private ImageAdminHandler _admin = null!;
 
     private const string Hash = "hash-1";
 
@@ -32,7 +35,9 @@ public class ImageModelTests
         _changeSetScope = Substitute.For<IChangeSetScope>();
         _library = Substitute.For<IMediaLibrary>();
         _mapper = TestSupport.CreateMapper();
-        _model = new ImageModel(_store, _mapper, _library, TestSupport.PassThroughTransaction(), new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new ImageModel(_store, _mapper, _library, TestSupport.PassThroughTransaction(), new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _reader = new ImageReader(_store, _mapper, _library);
+        _admin = new ImageAdminHandler(_model, _store, _mapper);
     }
 
     private static ImageDTO Dto(Guid? nodeId = null, int version = 0, string title = "T") => new()
@@ -67,10 +72,10 @@ public class ImageModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ImageModel(null!, _mapper, _library, TestSupport.PassThroughTransaction(), new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ImageModel(_store, null!, _library, TestSupport.PassThroughTransaction(), new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ImageModel(_store, _mapper, null!, TestSupport.PassThroughTransaction(), new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ImageModel(_store, _mapper, _library, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(null!, _mapper, _library, TestSupport.PassThroughTransaction(), new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(_store, null!, _library, TestSupport.PassThroughTransaction(), new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(_store, _mapper, null!, TestSupport.PassThroughTransaction(), new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ImageModel(_store, _mapper, _library, null!, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
         });
     }
 
@@ -81,9 +86,9 @@ public class ImageModelTests
         {
             Assert.That(_model.ContentType, Is.EqualTo("images"));
             Assert.That(_model.DisplayName, Is.EqualTo("Image"));
-            Assert.That(_model.IndexViewPath, Does.Contain("AdminImage"));
-            Assert.That(_model.UpsertViewPath, Does.Contain("ImageUpsert"));
-            Assert.That(_model.SupportsPreview, Is.False);
+            Assert.That(_admin.IndexViewPath, Does.Contain("AdminImage"));
+            Assert.That(_admin.UpsertViewPath, Does.Contain("ImageUpsert"));
+            Assert.That(_admin.SupportsPreview, Is.False);
         });
     }
 
@@ -91,7 +96,7 @@ public class ImageModelTests
     public async Task GetViewModelByNodeIdAsync_UnknownNode_ReturnsNull()
     {
         _store.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((ImageDTO?)null);
-        Assert.That(await _model.GetViewModelByNodeIdAsync(Guid.NewGuid()), Is.Null);
+        Assert.That(await _reader.GetViewModelByNodeIdAsync(Guid.NewGuid()), Is.Null);
     }
 
     [Test]
@@ -101,7 +106,7 @@ public class ImageModelTests
         _store.GetAsync(nodeId, Arg.Any<CancellationToken>()).Returns(Dto(nodeId));
         _library.GetMetadataAsync(Hash, Arg.Any<CancellationToken>()).Returns(Blob());
 
-        var vm = await _model.GetViewModelByNodeIdAsync(nodeId);
+        var vm = await _reader.GetViewModelByNodeIdAsync(nodeId);
 
         Assert.Multiple(() =>
         {
@@ -119,7 +124,7 @@ public class ImageModelTests
         _store.GetAsync(nodeId, Arg.Any<CancellationToken>()).Returns(Dto(nodeId));
         _library.GetMetadataAsync(Hash, Arg.Any<CancellationToken>()).Returns((MediaBlobDTO?)null);
 
-        var vm = await _model.GetViewModelByNodeIdAsync(nodeId);
+        var vm = await _reader.GetViewModelByNodeIdAsync(nodeId);
 
         Assert.Multiple(() =>
         {
@@ -133,7 +138,7 @@ public class ImageModelTests
     {
         _store.StubCurrentDrafts(Dto(title: "One"), Dto(title: "Two"));
 
-        var index = await _model.GetImageIndexAsync();
+        var index = await _admin.GetImageIndexAsync();
 
         Assert.That(index.Images.Select(i => i.Title), Is.EqualTo(new[] { "One", "Two" }));
     }
@@ -302,7 +307,7 @@ public class ImageModelTests
         Assert.Multiple(async () =>
         {
             Assert.That(_model.CreateEmptyUpsertViewModel(), Is.InstanceOf<ImageUpsertViewModel>());
-            Assert.That(await _model.GetIndexViewModelAsync(), Is.InstanceOf<ImageIndexViewModel>());
+            Assert.That(await _admin.GetIndexViewModelAsync(), Is.InstanceOf<ImageIndexViewModel>());
             Assert.That(await _model.GetUpsertViewModelAsync(Guid.NewGuid(), new QueryCollection()), Is.Null);
         });
     }
@@ -312,7 +317,7 @@ public class ImageModelTests
     {
         _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns([Dto(title: "Only")]);
 
-        var list = (await _model.GetApiListAsync()).ToList();
+        var list = (await _admin.GetApiListAsync()).ToList();
 
         Assert.That(list, Has.Count.EqualTo(1));
     }
@@ -378,7 +383,7 @@ public class ImageModelTests
     {
         _store.StubCurrentDrafts(Dto(title: "One"), Dto(title: "Two"));
 
-        var index = (ImageIndexViewModel)await _model.GetIndexViewModelAsync(PagingQuery.For(1, 5));
+        var index = (ImageIndexViewModel)await _admin.GetIndexViewModelAsync(PagingQuery.For(1, 5));
 
         Assert.That((index.Images.Single().Title, index.Paging.Total), Is.EqualTo(("Two", 2)));
     }

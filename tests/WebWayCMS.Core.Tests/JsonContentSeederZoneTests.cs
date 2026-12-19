@@ -15,6 +15,7 @@ using WebWayCMS.Models.Page;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.ContentSeeding;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -29,7 +30,7 @@ public class JsonContentSeederZoneTests
     private static readonly Guid ZoneNodeId = Guid.NewGuid();
     private static readonly Guid ItemNodeId = Guid.NewGuid();
 
-    private IAdminHandlerRegistry _registry = null!;
+    private IContentWriteHandlerRegistry _registry = null!;
     private IContentSeedRecordService _records = null!;
     private IContentZoneService _zones = null!;
     private IAdminCrudHandler _child = null!;
@@ -42,7 +43,7 @@ public class JsonContentSeederZoneTests
     [SetUp]
     public void SetUp()
     {
-        _registry = Substitute.For<IAdminHandlerRegistry>();
+        _registry = Substitute.For<IContentWriteHandlerRegistry>();
         _records = Substitute.For<IContentSeedRecordService>();
         _zones = Substitute.For<IContentZoneService>();
         _child = Substitute.For<IAdminCrudHandler>();

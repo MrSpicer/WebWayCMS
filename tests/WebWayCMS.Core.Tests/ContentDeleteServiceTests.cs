@@ -9,6 +9,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests;
@@ -125,7 +126,7 @@ public class ContentDeleteServiceTests
         _owned[topic] = [route, route];
         AddDeleter("faqs");
         AddDeleter("routes");
-        var handlers = Substitute.For<IAdminHandlerRegistry>();
+        var handlers = Substitute.For<IContentWriteHandlerRegistry>();
         var noteHandler = Substitute.For<IAdminCrudHandler, IContentDeleter>();
         ((IContentDeleter)noteHandler).ContentTypeKey.Returns("notes");
         ((IContentDeleter)noteHandler).DeleteSelfAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -207,7 +208,7 @@ public class ContentDeleteServiceTests
         topicHandler.CreateEmptyUpsertViewModel().Returns(new FixtureFaqTopicUpsertViewModel());
 
         var registry = new HandlerRegistryStub([handler, topicHandler]);
-        _services.AddSingleton<IAdminHandlerRegistry>(registry);
+        _services.AddSingleton<IContentWriteHandlerRegistry>(registry);
         _services.AddSingleton(new ContentRelationRegistry(registry));
         return handler;
     }
@@ -284,7 +285,7 @@ public class ContentDeleteServiceTests
     public async Task DeleteAsync_DetachReferrerHasNoHandler_Fails()
     {
         DetachSetup(out var target, out var referrer, out _);
-        _services.AddSingleton<IAdminHandlerRegistry>(new HandlerRegistryStub([]));
+        _services.AddSingleton<IContentWriteHandlerRegistry>(new HandlerRegistryStub([]));
 
         var result = await Service().DeleteAsync(target, Self());
 
@@ -325,7 +326,7 @@ public class ContentDeleteServiceTests
         routes.CreateEmptyUpsertViewModel().Returns(new FixtureFaqTopicUpsertViewModel());
 
         var registry = new HandlerRegistryStub([faqs, pages, routes]);
-        _services.AddSingleton<IAdminHandlerRegistry>(registry);
+        _services.AddSingleton<IContentWriteHandlerRegistry>(registry);
         _services.AddSingleton(new ContentRelationRegistry(registry, widgets, controllers));
         return pages;
     }

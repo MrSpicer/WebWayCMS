@@ -25,7 +25,7 @@ namespace WebWayCMS.Widgets.ViewComponents;
 /// on another item's widget route.</item>
 /// </list>
 ///
-/// Articles are only visible while their list is (see <see cref="IArticleModel"/>).
+/// Articles are only visible while their list is (see <see cref="IArticleReader"/>).
 /// </summary>
 [ContentZoneComponent(
     DisplayName = "Article",
@@ -40,11 +40,11 @@ public class ArticleViewComponent : WidgetViewComponent, IRoutableViewComponent
 {
     private const string RouteDataItemKey = "CMS:RouteData";
 
-    private readonly IArticleModel _articleModel;
+    private readonly IArticleReader _articleModel;
     private readonly ICMSRouteService _routeService;
     private readonly ICmsLinkBuilder? _links;
 
-    public ArticleViewComponent(IArticleModel articleModel, ICMSRouteService routeService, ICmsLinkBuilder? links = null)
+    public ArticleViewComponent(IArticleReader articleModel, ICMSRouteService routeService, ICmsLinkBuilder? links = null)
     {
         _articleModel = articleModel ?? throw new ArgumentNullException(nameof(articleModel));
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));

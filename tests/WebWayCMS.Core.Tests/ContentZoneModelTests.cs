@@ -18,6 +18,7 @@ using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services;
 using WebWayCMS.Models.Shared;
 
@@ -37,9 +38,14 @@ public class ContentZoneModelTests
     private IPageHistoryService _pageHistory = null!;
     private IWidgetSlotDiscovery _slotDiscovery = null!;
     private ContentZoneModel _model = null!;
+    private ContentZoneReader _reader = null!;
+    private ContentZoneAdminHandler _admin = null!;
 
     /// <summary>The zone item handler over this fixture's model (the old zone child handler's home).</summary>
     private ContentZoneItemModel Items => new(_model);
+
+    /// <summary>The zone item admin screens over <see cref="Items"/>.</summary>
+    private ContentZoneItemAdminHandler ItemsAdmin => new(Items, _itemStore, _model);
 
     private static readonly Microsoft.AspNetCore.Http.IQueryCollection NoQuery = new Microsoft.AspNetCore.Http.QueryCollection();
 
@@ -66,7 +72,9 @@ public class ContentZoneModelTests
         _pageHistory = Substitute.For<IPageHistoryService>();
         _slotDiscovery = Substitute.For<IWidgetSlotDiscovery>();
         _pageHistory.GetSnapshotsReferencingVersionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<PageSetSnapshot>());
-        _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService, _routeRegistration, _pageHistory, _slotDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _reader = new ContentZoneReader(_service, _registry);
+        _admin = new ContentZoneAdminHandler(_model, _zoneStore, _service, _registry, _viewDiscovery, _routeService);
 
         _service.GetItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<ContentZoneItemDTO>());
         _service.GetOwnedSlotsWithItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<string>());
@@ -117,14 +125,14 @@ public class ContentZoneModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ContentZoneModel(null!, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService, _routeRegistration, _pageHistory, _slotDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, null!, _itemStore, _registry, _viewDiscovery, _routeService, _routeRegistration, _pageHistory, _slotDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, _zoneStore, null!, _registry, _viewDiscovery, _routeService, _routeRegistration, _pageHistory, _slotDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, null!, _viewDiscovery, _routeService, _routeRegistration, _pageHistory, _slotDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, null!, _routeService, _routeRegistration, _pageHistory, _slotDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, null!, _routeRegistration, _pageHistory, _slotDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService, null!, _pageHistory, _slotDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService, _routeRegistration, _pageHistory, _slotDiscovery, new AdminCrudServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(null!, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(_service, null!, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(_service, _zoneStore, null!, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, null!, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneAdminHandler(_model, _zoneStore, _service, _registry, null!, _routeService), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneAdminHandler(_model, _zoneStore, _service, _registry, _viewDiscovery, null!), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, null!, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
         });
     }
 
@@ -148,12 +156,12 @@ public class ContentZoneModelTests
         {
             Assert.That(_model.ContentType, Is.EqualTo("contentzones"));
             Assert.That(_model.DisplayName, Is.EqualTo("Content Zone"));
-            Assert.That(_model.IndexViewPath, Does.Contain("ContentZones.cshtml"));
-            Assert.That(_model.UpsertViewPath, Does.Contain("ContentZoneUpsert.cshtml"));
-            Assert.That(_model.WriteRoles, Is.Null);
-            Assert.That(_model.HasSecondaryApiList, Is.False);
-            Assert.That(_model.RegistryHandler, Is.Not.Null);
-            Assert.That(_model.IsCultureNeutral, Is.True);
+            Assert.That(_admin.IndexViewPath, Does.Contain("ContentZones.cshtml"));
+            Assert.That(_admin.UpsertViewPath, Does.Contain("ContentZoneUpsert.cshtml"));
+            Assert.That(_admin.WriteRoles, Is.Null);
+            Assert.That(_admin.HasSecondaryApiList, Is.False);
+            Assert.That(_admin.RegistryHandler, Is.Not.Null);
+            Assert.That(_admin.IsCultureNeutral, Is.True);
         });
     }
 
@@ -181,7 +189,7 @@ public class ContentZoneModelTests
         _registry.GetByName("Bad").Returns((WidgetRegistrationInfo?)null);
         _registry.GetByName("TypedNull").Returns(new WidgetRegistrationInfo { Name = "TypedNull", ConfigurationTypeName = typeof(SampleZoneConfig).FullName });
 
-        var vm = await _model.GetViewModelByIdAsync(zoneId);
+        var vm = await _reader.GetViewModelByIdAsync(zoneId);
 
         Assert.That(vm!.ZoneObjects, Has.Count.EqualTo(6));
     }
@@ -211,7 +219,7 @@ public class ContentZoneModelTests
         _registry.CreateDefaultConfiguration("Widget").Returns(_ => new SampleWidgetConfig());
         _registry.GetByName("Widget").Returns(new WidgetRegistrationInfo { Name = "Widget", SupportsList = true });
 
-        var vm = await _model.GetViewModelByIdAsync(zoneId);
+        var vm = await _reader.GetViewModelByIdAsync(zoneId);
 
         Assert.Multiple(() =>
         {
@@ -251,7 +259,7 @@ public class ContentZoneModelTests
             ? null
             : new WidgetRegistrationInfo { Name = "Widget", SupportsList = supportsList.Value });
 
-        var vm = await _model.GetViewModelByIdAsync(zoneId);
+        var vm = await _reader.GetViewModelByIdAsync(zoneId);
 
         var obj = vm!.ZoneObjects!.Single();
         Assert.Multiple(() =>
@@ -265,7 +273,7 @@ public class ContentZoneModelTests
     public async Task GetViewModelByIdAsync_NotFound_ReturnsNull()
     {
         _service.GetZoneByNodeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((ContentZoneDTO?)null);
-        Assert.That(await _model.GetViewModelByIdAsync(Guid.NewGuid()), Is.Null);
+        Assert.That(await _reader.GetViewModelByIdAsync(Guid.NewGuid()), Is.Null);
     }
 
     [Test]
@@ -277,8 +285,8 @@ public class ContentZoneModelTests
 
         Assert.Multiple(async () =>
         {
-            Assert.That(await _model.GetOrCreateViewModelByPageSlotAsync(Guid.NewGuid(), "S"), Is.Not.Null);
-            Assert.That(await _model.GetOrCreateViewModelByItemSlotAsync(Guid.NewGuid(), "S"), Is.Not.Null);
+            Assert.That(await _reader.GetOrCreateViewModelByPageSlotAsync(Guid.NewGuid(), "S"), Is.Not.Null);
+            Assert.That(await _reader.GetOrCreateViewModelByItemSlotAsync(Guid.NewGuid(), "S"), Is.Not.Null);
         });
     }
 
@@ -288,7 +296,7 @@ public class ContentZoneModelTests
         var zone = new ContentZoneDTO { Version = new ContentVersion { Node = new ContentNode { Id = Guid.Empty } } };
         _service.GetOrCreateByPageSlotAsync(Arg.Any<Guid>(), "Empty", Arg.Any<CancellationToken>()).Returns((zone, new OwnedZone()));
 
-        var vm = await _model.GetOrCreateViewModelByPageSlotAsync(Guid.NewGuid(), "Empty");
+        var vm = await _reader.GetOrCreateViewModelByPageSlotAsync(Guid.NewGuid(), "Empty");
 
         Assert.Multiple(() =>
         {
@@ -303,13 +311,13 @@ public class ContentZoneModelTests
     {
         var pageNodeId = Guid.NewGuid();
         _service.GetByPageSlotAsync(pageNodeId, "none", Arg.Any<CancellationToken>()).Returns((OwnedZone?)null);
-        Assert.That(await _model.GetViewModelByPageSlotAsync(pageNodeId, "none"), Is.Null);
+        Assert.That(await _reader.GetViewModelByPageSlotAsync(pageNodeId, "none"), Is.Null);
 
         var assignment = new OwnedZone { ZoneNodeId = Guid.NewGuid() };
         _service.GetByPageSlotAsync(pageNodeId, "slot", Arg.Any<CancellationToken>()).Returns(assignment);
         _service.GetZoneByNodeAsync(assignment.ZoneNodeId, Arg.Any<CancellationToken>()).Returns((ContentZoneDTO?)null, Zone());
-        Assert.That(await _model.GetViewModelByPageSlotAsync(pageNodeId, "slot"), Is.Null);
-        Assert.That(await _model.GetViewModelByPageSlotAsync(pageNodeId, "slot"), Is.Not.Null);
+        Assert.That(await _reader.GetViewModelByPageSlotAsync(pageNodeId, "slot"), Is.Null);
+        Assert.That(await _reader.GetViewModelByPageSlotAsync(pageNodeId, "slot"), Is.Not.Null);
     }
 
     [Test]
@@ -317,12 +325,12 @@ public class ContentZoneModelTests
     {
         var parent = Guid.NewGuid();
         _service.GetByItemSlotAsync(parent, "none", Arg.Any<CancellationToken>()).Returns((OwnedZone?)null);
-        Assert.That(await _model.GetViewModelByItemSlotAsync(parent, "none"), Is.Null);
+        Assert.That(await _reader.GetViewModelByItemSlotAsync(parent, "none"), Is.Null);
 
         var assignment = new OwnedZone { ZoneNodeId = Guid.NewGuid() };
         _service.GetByItemSlotAsync(parent, "slot", Arg.Any<CancellationToken>()).Returns(assignment);
         _service.GetZoneByNodeAsync(assignment.ZoneNodeId, Arg.Any<CancellationToken>()).Returns(Zone());
-        Assert.That(await _model.GetViewModelByItemSlotAsync(parent, "slot"), Is.Not.Null);
+        Assert.That(await _reader.GetViewModelByItemSlotAsync(parent, "slot"), Is.Not.Null);
     }
 
     [Test]
@@ -361,9 +369,7 @@ public class ContentZoneModelTests
     public async Task GetByIdAndGetZones_InANonDefaultVariant_ReadTheDefaultVariantZones()
     {
         var scope = new ContentVariantScope();
-        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService,
-            _routeRegistration, _pageHistory, _slotDiscovery,
-            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
         var zone = Zone();
         var seen = new List<ContentVariant>();
         _zoneStore.GetCurrentDraftAsync(zone.Version.Node.Id, Arg.Any<CancellationToken>())
@@ -405,7 +411,7 @@ public class ContentZoneModelTests
         _service.GetZoneNodeIdsWithChildrenAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new HashSet<Guid>());
         _service.GetAssignmentCountsByNodeIdAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new Dictionary<Guid, int>());
 
-        Assert.That(await _model.GetIndexViewModelAsync(), Is.InstanceOf<ContentZoneIndexViewModel>());
+        Assert.That(await _admin.GetIndexViewModelAsync(), Is.InstanceOf<ContentZoneIndexViewModel>());
     }
 
     [Test]
@@ -421,7 +427,7 @@ public class ContentZoneModelTests
         _service.GetAllByParentZoneAsync(zoneId, Arg.Any<CancellationToken>()).Returns(new List<ContentZoneDTO>());
         _service.GetZoneByNodeAsync(zoneId, Arg.Any<CancellationToken>()).Returns(new ContentZoneDTO { Name = "Parent" });
 
-        var handler = (IAdminCrudHandler)_model;
+        var handler = (IAdminCrudHandler)_admin;
         var pageQuery = new QueryCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues> { ["pageId"] = pageId.ToString() });
         var zoneQuery = new QueryCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues> { ["zoneId"] = zoneId.ToString() });
         var emptyQuery = new QueryCollection();
@@ -483,8 +489,8 @@ public class ContentZoneModelTests
 
         Assert.Multiple(async () =>
         {
-            Assert.That(await _model.GetApiListAsync(), Is.Not.Empty);
-            Assert.That(await _model.GetSecondaryApiListAsync("x"), Is.Empty);
+            Assert.That(await _admin.GetApiListAsync(), Is.Not.Empty);
+            Assert.That(await _admin.GetSecondaryApiListAsync("x"), Is.Empty);
             Assert.That(_model.CreateEmptyUpsertViewModel(), Is.InstanceOf<ContentZoneUpsertViewModel>());
         });
     }
@@ -530,9 +536,17 @@ public class ContentZoneModelTests
         => Assert.That(() => new ContentZoneItemModel(null!), Throws.ArgumentNullException);
 
     [Test]
+    public async Task ItemAdmin_ApiListPage_IsEmpty_LikeItsPickerList()
+    {
+        var page = await ItemsAdmin.GetApiListPageAsync(0, 10);
+
+        Assert.That((page.Items.Count, page.Total), Is.EqualTo((0, 0)));
+    }
+
+    [Test]
     public async Task ItemModel_Metadata()
     {
-        IAdminCrudHandler child = Items;
+        IAdminCrudHandler child = ItemsAdmin;
         StubItemIndex([], []);
 
         Assert.Multiple(async () =>
@@ -586,11 +600,11 @@ public class ContentZoneModelTests
 
         Assert.Multiple(async () =>
         {
-            Assert.That(((ContentZoneItemsIndexViewModel)await Items.GetIndexViewModelAsync(NoQuery)).ZoneId, Is.EqualTo(Guid.Empty));
-            Assert.That(((ContentZoneItemsIndexViewModel)await Items.GetIndexViewModelAsync(ZoneQuery("not-a-guid"))).ZoneId, Is.EqualTo(Guid.Empty));
-            Assert.That(((ContentZoneItemsIndexViewModel)await Items.GetIndexViewModelAsync(ZoneQuery(Guid.NewGuid().ToString()))).ZoneId, Is.EqualTo(Guid.Empty));
+            Assert.That(((ContentZoneItemsIndexViewModel)await ItemsAdmin.GetIndexViewModelAsync(NoQuery)).ZoneId, Is.EqualTo(Guid.Empty));
+            Assert.That(((ContentZoneItemsIndexViewModel)await ItemsAdmin.GetIndexViewModelAsync(ZoneQuery("not-a-guid"))).ZoneId, Is.EqualTo(Guid.Empty));
+            Assert.That(((ContentZoneItemsIndexViewModel)await ItemsAdmin.GetIndexViewModelAsync(ZoneQuery(Guid.NewGuid().ToString()))).ZoneId, Is.EqualTo(Guid.Empty));
 
-            var index = (ContentZoneItemsIndexViewModel)await Items.GetIndexViewModelAsync(ZoneQuery(zone.Version.Node.Id.ToString()));
+            var index = (ContentZoneItemsIndexViewModel)await ItemsAdmin.GetIndexViewModelAsync(ZoneQuery(zone.Version.Node.Id.ToString()));
             Assert.That(index.ZoneId, Is.EqualTo(zone.Version.Node.Id));
             Assert.That(index.ZoneName, Is.EqualTo("Zone"));
             Assert.That(index.Items.Single().Id, Is.EqualTo(item.Version.Node.Id));
@@ -644,7 +658,7 @@ public class ContentZoneModelTests
         _itemStore.GetCurrentDraftAsync(outsideOwner.Version.Node.Id, Arg.Any<CancellationToken>()).Returns(outsideOwner);
         _itemStore.GetCurrentDraftAsync(goneOwnerId, Arg.Any<CancellationToken>()).Returns((ContentZoneItemDTO?)null);
 
-        var index = (ContentZoneItemsIndexViewModel)await Items.GetIndexViewModelAsync(NoQuery);
+        var index = (ContentZoneItemsIndexViewModel)await ItemsAdmin.GetIndexViewModelAsync(NoQuery);
         var rows = index.Items.ToDictionary(r => r.Id);
 
         Assert.Multiple(() =>
@@ -744,7 +758,7 @@ public class ContentZoneModelTests
         var pageId = Guid.NewGuid();
         _service.GetParentPageNodeForZoneAsync(zoneId, Arg.Any<CancellationToken>()).Returns(pageId);
 
-        Assert.That(await _model.GetParentPageNodeForZoneAsync(zoneId), Is.EqualTo(pageId));
+        Assert.That(await _reader.GetParentPageNodeForZoneAsync(zoneId), Is.EqualTo(pageId));
     }
 
     [Test]
@@ -1119,7 +1133,7 @@ public class ContentZoneModelTests
     [Test]
     public void Constructor_NullPageHistory_Throws()
     {
-        Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService, _routeRegistration, null!, _slotDiscovery, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+        Assert.That(() => new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, null!, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
             Throws.ArgumentNullException);
     }
 
@@ -1134,9 +1148,7 @@ public class ContentZoneModelTests
             new SiteCultureInfo("fr", false, 1),
             new SiteCultureInfo("fr-ca", false, 2)
         ]);
-        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService,
-            _routeRegistration, _pageHistory, _slotDiscovery,
-            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
                 variantScope: scope, sites: site));
         var item = Item("C", "{}");
         item.Version.Culture = "fr";
@@ -1395,7 +1407,7 @@ public class ContentZoneModelTests
             new() { Name = "C", DisplayName = "C", Description = "d", Category = "General" }
         });
 
-        Assert.That(await _model.RegistryHandler!.GetAllAsync(), Is.InstanceOf<JsonResult>());
+        Assert.That(await _admin.RegistryHandler!.GetAllAsync(), Is.InstanceOf<JsonResult>());
     }
 
     [Test]
@@ -1403,8 +1415,8 @@ public class ContentZoneModelTests
     {
         _registry.GetByName("X").Returns((WidgetRegistrationInfo?)null);
 
-        var blank = await _model.RegistryHandler!.GetPropertiesAsync(" ");
-        var unknown = await _model.RegistryHandler!.GetPropertiesAsync("X");
+        var blank = await _admin.RegistryHandler!.GetPropertiesAsync(" ");
+        var unknown = await _admin.RegistryHandler!.GetPropertiesAsync("X");
 
         Assert.Multiple(() =>
         {
@@ -1431,13 +1443,13 @@ public class ContentZoneModelTests
         _viewDiscovery.GetAvailableViews("Has", WebWayCMS.Attributes.WidgetRenderMode.View).Returns(new[] { "Default" });
         _viewDiscovery.GetAvailableViews("Empty", WebWayCMS.Attributes.WidgetRenderMode.View).Returns(Array.Empty<string>());
 
-        Assert.That(await _model.RegistryHandler!.GetPropertiesAsync("C"), Is.InstanceOf<JsonResult>());
+        Assert.That(await _admin.RegistryHandler!.GetPropertiesAsync("C"), Is.InstanceOf<JsonResult>());
     }
 
     [Test]
     public async Task RegistryHandler_GetForm_EmptyName_ReturnsBadRequest()
     {
-        Assert.That(await _model.RegistryHandler!.GetFormAsync("  ", null), Is.InstanceOf<BadRequestObjectResult>());
+        Assert.That(await _admin.RegistryHandler!.GetFormAsync("  ", null), Is.InstanceOf<BadRequestObjectResult>());
     }
 
     [Test]
@@ -1445,7 +1457,7 @@ public class ContentZoneModelTests
     {
         _registry.GetByName("X").Returns((WidgetRegistrationInfo?)null);
 
-        Assert.That(await _model.RegistryHandler!.GetFormAsync("X", null), Is.InstanceOf<NotFoundObjectResult>());
+        Assert.That(await _admin.RegistryHandler!.GetFormAsync("X", null), Is.InstanceOf<NotFoundObjectResult>());
     }
 
     [Test]
@@ -1457,7 +1469,7 @@ public class ContentZoneModelTests
             ConfigurationTypeName = null
         });
 
-        var result = await _model.RegistryHandler!.GetFormAsync("Plain", null);
+        var result = await _admin.RegistryHandler!.GetFormAsync("Plain", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.Null);
@@ -1472,7 +1484,7 @@ public class ContentZoneModelTests
             ConfigurationTypeName = "NonExistent.Type.Name.ForTest"
         });
 
-        var result = await _model.RegistryHandler!.GetFormAsync("Bad", null);
+        var result = await _admin.RegistryHandler!.GetFormAsync("Bad", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.Null);
@@ -1487,8 +1499,8 @@ public class ContentZoneModelTests
             ConfigurationTypeName = typeof(SampleZoneConfig).FullName
         });
 
-        var withMode = (PartialViewResult)await _model.RegistryHandler!.GetFormAsync("Typed", null, WidgetDisplayMode.List);
-        var withoutMode = (PartialViewResult)await _model.RegistryHandler!.GetFormAsync("Typed", null);
+        var withMode = (PartialViewResult)await _admin.RegistryHandler!.GetFormAsync("Typed", null, WidgetDisplayMode.List);
+        var withoutMode = (PartialViewResult)await _admin.RegistryHandler!.GetFormAsync("Typed", null);
 
         Assert.Multiple(() =>
         {
@@ -1510,7 +1522,7 @@ public class ContentZoneModelTests
             }
         });
 
-        var json = System.Text.Json.JsonSerializer.Serialize(((JsonResult)await _model.RegistryHandler!.GetPropertiesAsync("L")).Value);
+        var json = System.Text.Json.JsonSerializer.Serialize(((JsonResult)await _admin.RegistryHandler!.GetPropertiesAsync("L")).Value);
 
         Assert.Multiple(() =>
         {
@@ -1528,7 +1540,7 @@ public class ContentZoneModelTests
             ConfigurationTypeName = typeof(SampleZoneConfig).FullName
         });
 
-        var result = await _model.RegistryHandler!.GetFormAsync("Typed", null);
+        var result = await _admin.RegistryHandler!.GetFormAsync("Typed", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
         Assert.That(((PartialViewResult)result).ViewData!.Model, Is.TypeOf<SampleZoneConfig>());
@@ -1543,7 +1555,7 @@ public class ContentZoneModelTests
             ConfigurationTypeName = typeof(WebWayCMS.Models.Page.PageTreeNode).FullName
         });
 
-        var result = await _model.RegistryHandler!.GetFormAsync("Core", null);
+        var result = await _admin.RegistryHandler!.GetFormAsync("Core", null);
 
         Assert.That(result, Is.InstanceOf<PartialViewResult>());
     }
@@ -1600,7 +1612,7 @@ public class ContentZoneModelTests
             new() { SlotName = "Aside", ZoneNodeId = aside, ParentPageNodeId = pageId },
         });
 
-        var slots = await _model.GetPageZoneSlotsAsync(pageId);
+        var slots = await _reader.GetPageZoneSlotsAsync(pageId);
 
         Assert.That(slots, Is.EqualTo(new[] { new PageZoneSlot("Aside", aside), new PageZoneSlot("main", main) }));
     }
@@ -1677,7 +1689,7 @@ public class ContentZoneModelTests
             new ContentZoneDTO { Name = "n", Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() }, Title = "HasTitle" } },
         });
 
-        Assert.That(Titles(await _model.GetApiListAsync()), Is.EqualTo(new object?[] { "named", "HasTitle" }));
+        Assert.That(Titles(await _admin.GetApiListAsync()), Is.EqualTo(new object?[] { "named", "HasTitle" }));
     }
 
     private static List<object?> Titles(IEnumerable<object> list)
@@ -1692,7 +1704,7 @@ public class ContentZoneModelTests
         var second = Item("Image", "{}").In(other.Version.Node.Id);
         StubItemIndex([first, second], [zone, other]);
 
-        var index = (ContentZoneItemsIndexViewModel)await Items.GetIndexViewModelAsync(PagingQuery.For(1, 1));
+        var index = (ContentZoneItemsIndexViewModel)await ItemsAdmin.GetIndexViewModelAsync(PagingQuery.For(1, 1));
 
         Assert.Multiple(() =>
         {
@@ -1715,7 +1727,7 @@ public class ContentZoneModelTests
             ["pageId"] = pageId.ToString(), ["skip"] = "2", ["take"] = "2",
         });
 
-        var index = (ContentZoneIndexViewModel)await _model.GetIndexViewModelAsync(query);
+        var index = (ContentZoneIndexViewModel)await _admin.GetIndexViewModelAsync(query);
 
         Assert.That((index.Zones.Count, index.Paging.Total, index.Paging.HasPrevious), Is.EqualTo((1, 3, true)));
     }
@@ -1724,9 +1736,7 @@ public class ContentZoneModelTests
     public async Task GetItemByNodeIdAsync_UntranslatedItemInATranslation_FallsBackToTheDefaultsDraft()
     {
         var scope = new WebWayCMS.Data.Services.Variants.ContentVariantScope();
-        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService, _routeRegistration,
-            _pageHistory, _slotDiscovery,
-            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
         var nodeId = Guid.NewGuid();
         var english = new ContentZoneItemDTO { ComponentName = "En" };
         WebWayCMS.Data.Services.Variants.ContentVariant? readIn = null;
@@ -1760,9 +1770,7 @@ public class ContentZoneModelTests
             new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr", false, 1),
             new WebWayCMS.Data.Services.Sites.SiteCultureInfo("fr-ca", false, 2)
         ]);
-        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _viewDiscovery, _routeService, _routeRegistration,
-            _pageHistory, _slotDiscovery,
-            new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
+        var model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, _routeRegistration, _pageHistory, _slotDiscovery, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(),
                 variantScope: scope, sites: sites));
         var nodeId = Guid.NewGuid();
         var french = new ContentZoneItemDTO { ComponentName = "Fr" };

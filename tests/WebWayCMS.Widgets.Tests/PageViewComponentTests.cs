@@ -15,14 +15,14 @@ namespace WebWayCMS.Widgets.Tests;
 [TestFixture]
 public class PageViewComponentTests
 {
-    private IPageModel _model = null!;
+    private IPageReader _model = null!;
     private PageViewComponent _component = null!;
     private WidgetComponentHarness.Context _widget = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _model = Substitute.For<IPageModel>();
+        _model = Substitute.For<IPageReader>();
         _component = new PageViewComponent(_model);
         _widget = WidgetComponentHarness.Attach(_component);
         _widget.Hit("Page", WidgetRenderMode.View, "default", "view.Default");

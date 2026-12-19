@@ -6,6 +6,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Article;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Models.Shared;
 
@@ -19,6 +20,7 @@ public class ArticleListModelTests
     private IChangeSetScope _changeSetScope = null!;
     private IMapper _mapper = null!;
     private ArticleListModel _model = null!;
+    private ArticleListAdminHandler _admin = null!;
     private List<ArticleDTO> _articles = null!;
 
     [SetUp]
@@ -28,7 +30,8 @@ public class ArticleListModelTests
         _articleStore = Substitute.For<IContentStore<ArticleDTO>>();
         _changeSetScope = Substitute.For<IChangeSetScope>();
         _mapper = TestSupport.CreateMapper();
-        _model = new ArticleListModel(_listStore, _articleStore, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new ArticleListModel(_listStore, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _admin = new ArticleListAdminHandler(_model, _listStore, _articleStore, _mapper);
 
         _articles = new List<ArticleDTO>();
         _listStore.StubCurrentDrafts();
@@ -79,12 +82,12 @@ public class ArticleListModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ArticleListModel(null!, _articleStore, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleListModel(_listStore, null!, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleListModel(_listStore, _articleStore, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleListModel(_listStore, _articleStore, _mapper, new AdminCrudServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleListModel(_listStore, _articleStore, _mapper, new AdminCrudServices(_changeSetScope, null!, TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
-            Assert.That(() => new ArticleListModel(_listStore, _articleStore, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), null!)), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListModel(null!, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListAdminHandler(_model, _listStore, null!, _mapper), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListModel(_listStore, null!, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListModel(_listStore, _mapper, new ContentWriteServices(null!, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListModel(_listStore, _mapper, new ContentWriteServices(_changeSetScope, null!, TestSupport.PassThroughDeletes())), Throws.ArgumentNullException);
+            Assert.That(() => new ArticleListModel(_listStore, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), null!)), Throws.ArgumentNullException);
         });
     }
 
@@ -95,9 +98,9 @@ public class ArticleListModelTests
         {
             Assert.That(_model.ContentType, Is.EqualTo("articlelists"));
             Assert.That(_model.DisplayName, Is.EqualTo("Article List"));
-            Assert.That(_model.IndexViewPath, Does.Contain("Index.cshtml"));
-            Assert.That(_model.UpsertViewPath, Does.Contain("ArticleListUpsert.cshtml"));
-            Assert.That(_model.HasSecondaryApiList, Is.False);
+            Assert.That(_admin.IndexViewPath, Does.Contain("Index.cshtml"));
+            Assert.That(_admin.UpsertViewPath, Does.Contain("ArticleListUpsert.cshtml"));
+            Assert.That(_admin.HasSecondaryApiList, Is.False);
         });
     }
 
@@ -109,7 +112,7 @@ public class ArticleListModelTests
         _listStore.StubCurrentDrafts(list, empty);
         _articles.AddRange([Article(list.Version.Node.Id), Article(list.Version.Node.Id), Article(Guid.NewGuid())]);
 
-        var vm = await _model.GetArticleListIndexAsync();
+        var vm = await _admin.GetArticleListIndexAsync();
 
         Assert.Multiple(() =>
         {
@@ -162,7 +165,7 @@ public class ArticleListModelTests
         var listId = Guid.NewGuid();
         deletes.DeleteAsync(listId, Arg.Any<Func<Guid, CancellationToken, Task<bool>>>(), Arg.Any<CancellationToken>())
             .Returns((true, (string?)null, 2));
-        var model = new ArticleListModel(_listStore, _articleStore, _mapper, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), deletes));
+        var model = new ArticleListModel(_listStore, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), deletes));
 
         Assert.Multiple(async () =>
         {
@@ -209,7 +212,7 @@ public class ArticleListModelTests
 
         Assert.Multiple(async () =>
         {
-            Assert.That(await _model.GetIndexViewModelAsync(), Is.InstanceOf<ArticleListIndexViewModel>());
+            Assert.That(await _admin.GetIndexViewModelAsync(), Is.InstanceOf<ArticleListIndexViewModel>());
             Assert.That(await _model.GetUpsertViewModelAsync(list.Version.Node.Id, query), Is.Not.Null);
             Assert.That(await _model.GetUpsertViewModelAsync(null, query), Is.Not.Null);
             Assert.That(_model.CreateEmptyUpsertViewModel(), Is.InstanceOf<ArticleListUpsertViewModel>());
@@ -227,7 +230,7 @@ public class ArticleListModelTests
         untitled.Version.Title = null;
         _listStore.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns(new List<ArticleListDTO> { titled, untitled });
 
-        var items = (await _model.GetApiListAsync()).ToList();
+        var items = (await _admin.GetApiListAsync()).ToList();
 
         Assert.Multiple(() =>
         {
@@ -284,7 +287,7 @@ public class ArticleListModelTests
     {
         _listStore.StubCurrentDrafts(List(), List(), List());
 
-        var index = (ArticleListIndexViewModel)await _model.GetIndexViewModelAsync(PagingQuery.For(0, 2));
+        var index = (ArticleListIndexViewModel)await _admin.GetIndexViewModelAsync(PagingQuery.For(0, 2));
 
         Assert.That((index.ArticleLists.Count, index.Paging.Total, index.Paging.HasNext), Is.EqualTo((2, 3, true)));
     }

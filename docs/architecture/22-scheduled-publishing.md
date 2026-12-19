@@ -9,7 +9,7 @@
 - `WebWayCMS.Scheduling` (umbrella) — `ScheduledPublishingService`, `ScheduledPublishingOptions`,
   `ScheduledPublishingOptionsValidator`; `WebWayCMS.Startup.CmsSchedulingRegistration`
 
-**Depends on:** Data (`ContentVersion`, `ContentStore<T>`), Core (admin handler registry, `AdminCrudModel`),
+**Depends on:** Data (`ContentVersion`, `ContentStore<T>`), Core (write handler registry, `ContentWriteHandler`),
 the lifecycle gate ([Area 20](20-content-lifecycle.md)), ASP.NET Core Identity
 **Admin mode only.** A rendering-only host sees the result through the cache generation poll
 ([Area 18](18-caching.md)).
@@ -21,7 +21,7 @@ the lifecycle gate ([Area 20](20-content-lifecycle.md)), ASP.NET Core Identity
 Every content version carries `PublishStartUtc` and `PublishEndUtc` (the form fields **Publication Date** and
 **Publication End Date** on `BaseContentViewModel`). A background service on the admin host publishes the
 current draft when its start arrives and takes the live version down when its end arrives. It does this through the
-content type's admin handler (`IAdminCrudHandler.PublishAsync` / `UnpublishAsync`), the same entry point as the
+content type's write handler (`IContentWriteHandler.PublishAsync` / `UnpublishAsync`), the same entry point as the
 **Publish** button. The lifecycle gate, a page's zone and route cascade, the cache bump and the lifecycle event
 therefore all apply unchanged.
 
@@ -35,7 +35,7 @@ MCP and seed files use UTC (ISO 8601).
 **Publishing an item that is waiting on its publication date schedules it** instead of putting it live: the
 **Publish** button, **Save and Publish** and MCP `publish_content` answer success with
 `ContentScheduleQueries.ScheduledPublishMessage` ("Scheduled: goes live at …") and publish nothing
-(`AdminCrudModel.PublishAsync`, before the type's `PublishCoreAsync`; `ContentStore.PublishAsync` refuses the same
+(`ContentWriteHandler.PublishAsync`, before the type's `PublishCoreAsync`; `ContentStore.PublishAsync` refuses the same
 version as a backstop for direct callers). To publish at once, clear the date. The test is
 `ContentScheduleQueries.IsPendingStart`, the in-memory form of the start rule below.
 
@@ -73,7 +73,7 @@ Setting a schedule lets the CMS publish later, so it is checked twice:
 
 0. **At save, always:** the end date must be after the publication date (`EndBeforeStartMessage`, field error on
    the end date).
-1. **At save.** `AdminCrudModel.SaveUpsertAsync` refuses a save that sets or changes the publication date or end date
+1. **At save.** `ContentWriteHandler.SaveUpsertAsync` refuses a save that sets or changes the publication date or end date
    to a **future** value unless the actor passes the gate for `Publish` on the item
    (`IContentLifecycle.AuthorizeAsync`). The error is on the field: `ScheduleDeniedMessage`. Past and unchanged dates
    are not checked. This covers the admin UI, MCP and the seeder (the system actor is allowed).

@@ -9,13 +9,14 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Page;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Services.Relations;
 
 /// <inheritdoc cref="IContentDeleteService"/>
 /// <remarks>
 /// Deleters, the handler registry and the relation registry are resolved when a delete runs, not in the
-/// constructor: every <c>AdminCrudModel</c> depends on this service and is itself a deleter and a handler,
+/// constructor: every <c>ContentWriteHandler</c> depends on this service and is itself a deleter and a handler,
 /// so constructor injection would be a cycle. Only live versions (current draft and published) are
 /// consulted; historical rows that point at a deleted node are kept and resolve to nothing.
 /// </remarks>
@@ -172,7 +173,7 @@ public sealed class ContentDeleteService : IContentDeleteService
             };
         }
 
-        var handler = _services.GetService<IAdminHandlerRegistry>()?.GetHandler(referrer.ContentTypeKey);
+        var handler = _services.GetService<IContentWriteHandlerRegistry>()?.GetHandler(referrer.ContentTypeKey);
         var model = handler == null ? null : await handler.GetUpsertViewModelAsync(referrer.SourceNodeId, EmptyQuery, ct);
         if (handler == null || model == null)
             return $"'{referrer.Title}' could not be updated to drop its reference to '{targetTitle}'.";
@@ -209,7 +210,7 @@ public sealed class ContentDeleteService : IContentDeleteService
     /// </summary>
     private async Task<bool?> DetachFromPageConfigurationAsync(RelationReferrer referrer, Guid target, CancellationToken ct)
     {
-        var handler = _services.GetService<IAdminHandlerRegistry>()?.GetHandler(referrer.ContentTypeKey);
+        var handler = _services.GetService<IContentWriteHandlerRegistry>()?.GetHandler(referrer.ContentTypeKey);
         var configType = _services.GetService<ContentRelationRegistry>()?.Find(referrer.ContentTypeKey, referrer.Name)?.ModelType;
         if (handler == null || configType == null
             || await handler.GetUpsertViewModelAsync(referrer.SourceNodeId, EmptyQuery, ct) is not PageUpsertViewModel model)
@@ -223,11 +224,11 @@ public sealed class ContentDeleteService : IContentDeleteService
         return (await handler.SaveUpsertAsync(model, ct)).Success;
     }
 
-    /// <summary>Explicitly registered deleters first, then every admin handler that is one.</summary>
+    /// <summary>Explicitly registered deleters first, then every write handler that is one.</summary>
     private Dictionary<string, IContentDeleter> Deleters()
     {
         var deleters = new Dictionary<string, IContentDeleter>(StringComparer.OrdinalIgnoreCase);
-        var handlers = _services.GetService<IAdminHandlerRegistry>()?.All.OfType<IContentDeleter>() ?? [];
+        var handlers = _services.GetService<IContentWriteHandlerRegistry>()?.All.OfType<IContentDeleter>() ?? [];
         foreach (var deleter in _services.GetServices<IContentDeleter>().Concat(handlers))
             deleters.TryAdd(deleter.ContentTypeKey, deleter);
         return deleters;

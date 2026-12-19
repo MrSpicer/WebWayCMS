@@ -30,12 +30,12 @@ public sealed class ChildContentToolset
     private readonly IContentLifecycle? _lifecycle;
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
-    private readonly IEnumerable<IAdminVariantAxis>? _variantAxes;
+    private readonly IEnumerable<IContentVariantAxis>? _variantAxes;
 
     public ChildContentToolset(
         IAdminHandlerRegistry registry, ContentRelationRegistry relations, IMcpCaller caller,
         IContentLifecycle? lifecycle = null, IContentVariantScope? variantScope = null,
-        ISiteContext? siteContext = null, IEnumerable<IAdminVariantAxis>? variantAxes = null)
+        ISiteContext? siteContext = null, IEnumerable<IContentVariantAxis>? variantAxes = null)
     {
         _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));

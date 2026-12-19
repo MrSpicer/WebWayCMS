@@ -62,6 +62,12 @@ the admin UI is automatically reachable over MCP with no per-type tool code. See
 
 ## 2. `IAdminCrudHandler` Full Method Reference
 
+`IAdminCrudHandler` extends `IContentWriteHandler`, which holds everything but the admin screens: the type's key and
+names, the upsert view model, saving, publishing, restoring, deleting, containment, variants and version history. The
+admin part adds the lists, views, pickers, roles and preview. `AdminCrudModel<T>` implements the first by delegating
+to the type's write handler (see [05 §3](05-content-domain-models.md#3-write-handlers-admin-handlers-and-readers)).
+The listing shows both together.
+
 ```csharp
 public interface IAdminCrudHandler
 {
@@ -111,19 +117,19 @@ public interface IAdminCrudHandler
 ```
 
 `TryDeleteVersionAsync` is what the admin `VersionDelete` action and MCP `delete_version` call; the reason
-is shown to the user. `PageModel` overrides it to refuse a page version that a page-history entry
+is shown to the user. `PageModel` refuses (`TryDeleteVersionCoreAsync`) a page version that a page-history entry
 captured (`PageHistoryMessages.VersionInHistory`).
 
 **Semantics:**
 - `GetIndexViewModelAsync(IQueryCollection)` — default implementation delegates to the parameterless overload; override to support filtering via query string
 - `GetUpsertViewModelAsync(null, ...)` — returns an empty create form; non-null `id` returns the edit form, or `null` if not found (triggers 404)
 - `CreateEmptyUpsertViewModel()` — returns a fresh ViewModel instance for `TryUpdateModelAsync` binding; must match the type `SaveUpsertAsync` expects
-- `SaveUpsertAsync` — receives the model-bound ViewModel; returns `AdminSaveResult(true)` on success or `AdminSaveResult(false, message, field?)` on failure. In `AdminCrudModel` it sanitizes rich text, runs `ModelValidator`, then the **relation binder** (`IRelationBinder`: every `[ContentRelation]` target must be a current draft of the declared type, and `Required` ones set — a field error on the property otherwise), before `SaveUpsertCoreAsync`
-- `DeleteAsync` / `TryDeleteAsync` — `TryDeleteAsync` (default: `DeleteAsync` with no reason and no count) returns `(Success, ErrorMessage, DeletedDescendants)`. `AdminCrudModel` implements both through `IContentDeleteService` (the relation engine: containment descendants deepest first and owned targets in one transaction; a `Restrict` reference from outside refuses with "'{title}' is used by n item(s): …", a `Detach` one is removed by saving its referrer) and leaves a model only `DeleteSelfAsync` (its own node). The admin `Delete` action shows the refusal as `TempData["Error"]` and a cascade as `TempData["Success"]`; MCP `delete_content` returns `deletedDescendants` and throws the refusal
+- `SaveUpsertAsync` — receives the model-bound ViewModel; returns `AdminSaveResult(true)` on success or `AdminSaveResult(false, message, field?)` on failure. In `ContentWriteHandler` it sanitizes rich text, runs `ModelValidator`, then the **relation binder** (`IRelationBinder`: every `[ContentRelation]` target must be a current draft of the declared type, and `Required` ones set — a field error on the property otherwise), before `SaveUpsertCoreAsync`
+- `DeleteAsync` / `TryDeleteAsync` — `TryDeleteAsync` (default: `DeleteAsync` with no reason and no count) returns `(Success, ErrorMessage, DeletedDescendants)`. `ContentWriteHandler` implements both through `IContentDeleteService` (the relation engine: containment descendants deepest first and owned targets in one transaction; a `Restrict` reference from outside refuses with "'{title}' is used by n item(s): …", a `Detach` one is removed by saving its referrer) and leaves a model only `DeleteSelfAsync` (its own node). The admin `Delete` action shows the refusal as `TempData["Error"]` and a cascade as `TempData["Success"]`; MCP `delete_content` returns `deletedDescendants` and throws the refusal
 - `GetApiListAsync` — returns `[ { id, title } ]` used by GUID entity pickers in admin forms (an optional `path` is shown after the title; pages send it)
-- `GetApiListExcludingSubtreeAsync(nodeId)` — the list for a **containment** picker on an existing item's form (`ApiList?excludeSubtreeOf={nodeId}`, sent by `form-components.js` when the picker has `data-exclude-subtree`); a handler may leave out the item and its containment descendants. Default (interface and `AdminCrudModel`): the plain list. `PageModel` overrides it.
+- `GetApiListExcludingSubtreeAsync(nodeId)` — the list for a **containment** picker on an existing item's form (`ApiList?excludeSubtreeOf={nodeId}`, sent by `form-components.js` when the picker has `data-exclude-subtree`); a handler may leave out the item and its containment descendants. Default (interface and `AdminCrudModel`): the plain list. `PageAdminHandler` overrides it.
 - `HasSecondaryApiList` / `GetSecondaryApiListAsync(key)` — extension for handlers needing multiple named lists (none of the built-in handlers uses it; prefer a separate content type with its own `GetApiListAsync`)
-- `GetIndexViewModelAsync(IQueryCollection query)` — a default-implemented overload the controller calls with the request query; a handler re-implements it (explicitly, re-listing `IAdminCrudHandler`) to filter its index — e.g. `ArticleModel` honours `?list={nodeId}`, `ContentZoneModel` `?pageId=`/`?zoneId=`
+- `GetIndexViewModelAsync(IQueryCollection query)` — a default-implemented overload the controller calls with the request query; a handler overrides it to filter its index — e.g. `ArticleAdminHandler` honours `?list={nodeId}`, `ContentZoneAdminHandler` `?pageId=`/`?zoneId=`
 
 ---
 
@@ -132,13 +138,13 @@ captured (`PageHistoryMessages.VersionInHistory`).
 There is no separate child-handler contract: a child is ordinary content of its own type, placed under a
 parent by a **containment** relation its upsert view model declares
 (`[ContentRelation("<parentKey>", Kind = Containment, Ordered?, ShowInParentAdmin?)]`; see
-[17 → Containment](17-content-relations.md)). `IAdminCrudHandler` carries three containment members, which
-`AdminCrudModel` implements generically for any declared containment:
+[17 → Containment](17-content-relations.md)). `IContentWriteHandler` carries three containment members, which
+`ContentWriteHandler` implements generically for any declared containment:
 
 - `GetRelatedChildrenAsync(relation, parent)` — the current drafts under the parent as
   `RelatedChild(Id, Title, State, Ordinal)`, by position (`IContentStore.FindCurrentDraftsRelatedAsync`).
 - `ReorderRelatedAsync(relation, parent, ordered)` — only for an `Ordered` containment; the list must name
-  every child once (`AdminCrudModel.ReorderSetMessage`); each child that moved gets a new draft with its new
+  every child once (`ContentWriteHandler.ReorderSetMessage`); each child that moved gets a new draft with its new
   ordinal ("Position changed"), checked against the version it was read at.
 - `MoveRelatedAsync(relation, child, newParent, position?, expectedVersionNumber?)` — saves the child's upsert
   view model with the relation pointing at the new parent (so validation, the binder's **cycle guard** and the
@@ -154,7 +160,7 @@ buttons (`relation-children.js`, copied by `CopyViewScripts`) that post the whol
 `POST /wadmin/{childType}/relations/{relationName}/{parentNodeId}/reorder`.
 
 **Content zone items** are the top-level handler `ContentZoneItemModel` (`contentzoneitems`, Admin-only,
-`SupportsPublishing = false`: items go live with their page or page layout). Its
+`SupportsPublishing = false`: items go live with their page or page layout; screens in `ContentZoneItemAdminHandler`). Its
 `ContentZoneNodeId` is the ordered `Zone` containment, hidden on the form and `ShowInParentAdmin = false` (the
 zone editor is their editor). Every write delegates to `ContentZoneModel` / `IContentZoneService`, so page-draft
 semantics, page history, slot remap and config sanitize/extract all stay: create places the item last in the
@@ -264,7 +270,7 @@ The page-history screens live on their own controller, `AdminPageHistoryControll
 
 ## 7. Version History Support
 
-Version history is opt-in per handler. `AdminCrudModel<T>` sets `SupportsVersionHistory = true` by default; `IAdminCrudHandler` default interface implementation sets it to `false`.
+Version history is opt-in per handler. `ContentWriteHandler<T>` sets `SupportsVersionHistory = true` by default; the `IContentWriteHandler` default interface implementation sets it to `false`.
 
 Flow:
 1. User visits `/wadmin/{contentType}/versions/{nodeId}`
@@ -279,14 +285,14 @@ Flow:
 6. User can delete individual versions via `VersionDelete` → `TryDeleteVersionAsync`
 
 **Restore-edit forms stamp the *current* draft's version number.** The centralized
-`AdminCrudModel.LoadRestoreVersionAsync(historicalId)` helper loads both the historical version and
+`ContentWriteHandler.LoadRestoreVersionAsync(historicalId)` helper loads both the historical version and
 the node's current draft, and every handler's `GetRestoreVersionViewModelAsync` stamps the returned
 ViewModel's `ExpectedVersionNumber` with the **current** draft's `VersionNumber` (never the historical
 row's). This is what lets a restore-edit of an *older* version save cleanly instead of failing the
 concurrency check with "changed by someone else". `MapRestoreAsync(historicalId, map)` wraps it for a handler
 whose form is a `BaseContentViewModel`.
 
-**Base defaults and helpers.** `AdminCrudModel<T>` supplies what most content types would otherwise copy:
+**Base defaults and helpers.** `ContentWriteHandler<T>` and (for the lists) `AdminCrudModel<T>` supply what most content types would otherwise copy:
 the version-history members (from `Store` and `ContentType`), `DeleteSelfAsync` (delete the node from `Store`),
 `GetApiListAsync` (every current draft as `{ id, title }`, titled by the overridable `PickerTitle`; the picker list),
 `GetApiListPageAsync(skip, take)` (one page of it, paged in the database: MCP `list_content`), a virtual
@@ -306,7 +312,7 @@ one `Guard(contentType, out handler, supports:, roles:)` (404 / 404 / 403).
 
 ## 8. `AdminContentZoneController`
 
-Handles the admin inline zone editing views. Delegates to `IContentZoneModel` for zone metadata, **`IContentStore<PageDTO>`** for the page, and **`IContentZoneService`** for the page draft lifecycle. This controller is separate from `AdminContentController` because zone editing uses a specialized UI rather than the standard upsert form.
+Handles the admin inline zone editing views. Delegates to `IContentZoneReader` for zone metadata, **`IContentStore<PageDTO>`** for the page, and **`IContentZoneService`** for the page draft lifecycle. This controller is separate from `AdminContentController` because zone editing uses a specialized UI rather than the standard upsert form.
 
 | Method | Route | Action |
 |--------|-------|--------|
@@ -315,7 +321,7 @@ Handles the admin inline zone editing views. Delegates to `IContentZoneModel` fo
 | POST | `/wadmin/contentzones/page/{pageNodeId:guid}/discard` | `DiscardPageZones` — `IPageHistoryService.DiscardUnpublishedChangesAsync` (return to what is live, recorded in page history), then back to the editor |
 
 **Page zone editor.** Opened from a page's title (or its **Edit zones** button) on the Pages list. It lists the page's
-owned zones (`IContentZoneModel.GetPageZoneSlotsAsync`, ordered by slot name) and renders each in
+owned zones (`IContentZoneReader.GetPageZoneSlotsAsync`, ordered by slot name) and renders each in
 the unchanged `ContentZone` editor (`editMode: true`), one box per slot; nested zones inside Layout
 widgets are editable inline as usual. Widgets can be dragged (grip handle; mouse or touch) within a zone
 and between any of the page's zones, nested columns included, or moved with ArrowUp/ArrowDown on a
@@ -367,7 +373,7 @@ Adding or removing an item also calls `IRouteRegistrationService.TryRegisterWidg
 
 ## Variants
 
-Handlers are variant-aware through `AdminCrudModel`; a type needs no code for translations.
+Handlers are variant-aware through `ContentWriteHandler`; a type needs no code for translations.
 
 - **Culture-neutral screens.** `IAdminCrudHandler.IsCultureNeutral` (default `false`) is `true` for registry screens
   (`widgets`, `pagetypes`, `contenttypes`, `formcomponents`, `cmsroutes`, `contentzones`): they ignore the selected
@@ -384,21 +390,21 @@ See [23-content-variants](23-content-variants.md#11-admin-variant-switcher).
 
 ## 11. Registering a New Content Type
 
-1. Create the domain model extending `AdminCrudModel<TDto>` (see [Area 5](05-content-domain-models.md)).
-   Its constructor takes one `AdminCrudServices` and passes it to the base (`: base(services)`), and it
+1. Create the write handler extending `ContentWriteHandler<TDto>` (see [Area 5](05-content-domain-models.md)).
+   Its constructor takes one `ContentWriteServices` and passes it to the base (`: base(services)`), and it
    implements `DeleteSelfAsync` (delete this one node; the base `DeleteAsync` adds the relation cascade).
    The base's public writes run through the [content lifecycle gate](20-content-lifecycle.md); customize one
    through its protected `…CoreAsync` hook.
-   A link to other content is a `[ContentRelation]` property on the upsert view model, not a column.
+   A link to other content is a `[ContentRelation]` property on the upsert view model, not a column. Then create the admin handler extending `AdminCrudModel<TDto>`, built from that write handler.
 2. Register in DI — in `Program.cs` or a custom extension method:
    ```csharp
-   services.AddScoped<MyThingModel>();
-   services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<MyThingModel>());
+   services.AddContentWriteHandler<MyThingModel>();     // both modes
+   services.AddAdminCrudHandler<MyThingAdminHandler>(); // admin mode only
    ```
 3. Create Razor views at the paths returned by `IndexViewPath` and `UpsertViewPath` (follow the
    list page pattern below for the index view)
 4. Register its content store with the same key (`cms.AddContentType<TDto>("mythings")` in a host); admin
-   boot refuses a content-type handler whose key has no store. The type then gets a content type registration.
+   boot refuses a content-type handler whose key has no store or no write handler. The type then gets a content type registration.
 5. The routes appear automatically; no controller changes required
 
 ### List page pattern

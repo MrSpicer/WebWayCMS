@@ -4,17 +4,18 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests;
 
 /// <summary>
-/// Minimal AdminCrudModel that does NOT override GetRestoreVersionViewModelAsync, so the base
+/// Minimal ContentWriteHandler that does NOT override GetRestoreVersionViewModelAsync, so the base
 /// virtual (returns null) is executed for coverage.
 /// </summary>
-internal sealed class MinimalCrudModel : AdminCrudModel<ContentBlockDTO>
+internal sealed class MinimalCrudModel : ContentWriteHandler<ContentBlockDTO>
 {
-    public MinimalCrudModel(IContentStore<ContentBlockDTO> store, AdminCrudServices services)
+    public MinimalCrudModel(IContentStore<ContentBlockDTO> store, ContentWriteServices services)
         : base(services)
     {
         _store = store;
@@ -35,10 +36,7 @@ internal sealed class MinimalCrudModel : AdminCrudModel<ContentBlockDTO>
 
     public override string ContentType => "minimal-crud";
     public override string DisplayName => "Minimal Crud";
-    public override string IndexViewPath => "i";
-    public override string UpsertViewPath => "u";
 
-    public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default) => Task.FromResult<object>("index");
     public override Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default) => Task.FromResult<object?>(null);
     public override object CreateEmptyUpsertViewModel() => new object();
 
@@ -49,5 +47,4 @@ internal sealed class MinimalCrudModel : AdminCrudModel<ContentBlockDTO>
     }
 
     protected override Task<bool> DeleteSelfAsync(Guid id, CancellationToken ct = default) => Task.FromResult(true);
-    public override Task<IEnumerable<object>> GetApiListAsync(CancellationToken ct = default) => Task.FromResult(Enumerable.Empty<object>());
 }

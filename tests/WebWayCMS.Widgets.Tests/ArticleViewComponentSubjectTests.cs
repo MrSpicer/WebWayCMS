@@ -20,14 +20,14 @@ public class ArticleViewComponentSubjectTests
 {
     private const string WidgetRouteTokens = "{\"ParentPageNodeId\":\"6f1d3a1e-0000-0000-0000-000000000001\"}";
 
-    private IArticleModel _articleModel = null!;
+    private IArticleReader _articleModel = null!;
     private ArticleViewComponent _component = null!;
     private Guid _itemId;
 
     [SetUp]
     public void SetUp()
     {
-        _articleModel = Substitute.For<IArticleModel>();
+        _articleModel = Substitute.For<IArticleReader>();
         _component = new ArticleViewComponent(_articleModel, Substitute.For<ICMSRouteService>());
         var widget = WidgetComponentHarness.Attach(_component);
         widget.Hit("Article", WidgetRenderMode.View, "default", "view.default");

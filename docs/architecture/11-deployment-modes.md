@@ -80,15 +80,16 @@ Full catalog in [07-cms-bootstrap](07-cms-bootstrap.md#2-addwebwaycmsrendering--
 **`AddWebWayCmsAdmin` adds:**
 - the `"notreserved"` route constraint
 - `IAdminHandlerRegistry` → `AdminHandlerRegistry`
-- eight `IAdminCrudHandler` registrations forwarding the already-registered scoped models
+- one `IAdminCrudHandler` per admin screen, each over the already-registered write handler, and the role guard that
+  authorizes writes
 - the `WebWayCMS.Admin` assembly as an `AssemblyPart` **and** a `CompiledRazorAssemblyPart`
 - `AddWebWayCmsMcp(configuration)`
-- the JSON content-seeding sources and `IJsonContentSeeder` (admin mode only — a rendering-only
-  host has no `IAdminHandlerRegistry`, so it can never seed content; see
-  [15-content-seeding](15-content-seeding.md))
+- the startup step that runs the JSON content seeder (a rendering-only host shares the admin host's database and
+  never seeds; see [15-content-seeding](15-content-seeding.md))
 
-So in rendering-only mode the domain models still exist and still serve view components — they are
-simply never exposed as admin handlers, and no controller can reach them.
+A rendering-only host therefore has the write handlers, but nothing reaches them: no controller exposes one, rendering
+reads through the read-only `I…Reader`s, and the lifecycle gate refuses every write that is not the system's, because
+no authorization guard is registered (see [20-content-lifecycle](20-content-lifecycle.md#4-guards)).
 
 ---
 
@@ -150,7 +151,7 @@ contains MVC views only — no Razor Pages; the Identity pages stayed in `WebWay
 | `GenericAdminPageController` | `[PageController]` page type behind `[Authorize(Roles = "Admin")]` |
 
 **Handlers** — `AdminHandlerRegistry` (the implementation only; the interfaces and
-`AdminCrudModel<T>` stay in `WebWayCMS.Core` so the domain models don't depend on this assembly).
+`AdminCrudModel<T>` stay in `WebWayCMS.Core` so a content type's handlers don't depend on this assembly).
 
 **Views** — `AdminArticle/`, `AdminCMSRoute/`, `AdminContentBlock/`, `AdminContentZone/`,
 `AdminPage/`, `AdminShared/`, `GenericAdminPage/`,

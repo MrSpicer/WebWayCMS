@@ -25,22 +25,22 @@ namespace WebWayCMS.Core.Tests;
 [TestFixture]
 public class VariantSwitcherViewComponentTests
 {
-    private static IAdminVariantAxis Axis(string name, params string[] values)
+    private static IContentVariantAxis Axis(string name, params string[] values)
     {
-        var axis = Substitute.For<IAdminVariantAxis>();
+        var axis = Substitute.For<IContentVariantAxis>();
         axis.Name.Returns(name);
         axis.Label.Returns(name);
-        axis.GetOptions().Returns(values.Select(v => new AdminVariantAxisOption { Value = v, Label = v }).ToList());
+        axis.GetOptions().Returns(values.Select(v => new ContentVariantAxisOption { Value = v, Label = v }).ToList());
         return axis;
     }
 
-    private static IAdminVariantAxis SegmentAxis(IContentVariantScope scope)
+    private static IContentVariantAxis SegmentAxis(IContentVariantScope scope)
     {
-        var axis = Substitute.For<IAdminVariantAxis>();
+        var axis = Substitute.For<IContentVariantAxis>();
         axis.Name.Returns("segment");
         axis.Label.Returns("Segment");
         axis.GetOptions().Returns(_ => scope.Current == ContentVariant.Default
-            ? [new AdminVariantAxisOption { Value = "", Label = "Default" }, new AdminVariantAxisOption { Value = "seg", Label = "Segment A" }]
+            ? [new ContentVariantAxisOption { Value = "", Label = "Default" }, new ContentVariantAxisOption { Value = "seg", Label = "Segment A" }]
             : []);
         return axis;
     }

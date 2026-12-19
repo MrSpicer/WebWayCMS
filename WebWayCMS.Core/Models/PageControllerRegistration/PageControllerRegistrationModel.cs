@@ -7,38 +7,31 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Pages;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Models.PageControllerRegistration;
 
-public sealed class PageControllerRegistrationModel : AdminCrudModel<PageControllerRegistrationDTO>
+public sealed class PageControllerRegistrationModel : ContentWriteHandler<PageControllerRegistrationDTO>
 {
     private readonly IContentStore<PageControllerRegistrationDTO> _store;
+
     private readonly IPageControllerRegistry _registry;
 
     protected override IContentStore<PageControllerRegistrationDTO> Store => _store;
 
-
     public override string ContentType => "pagetypes";
-    public override bool IsCultureNeutral => true;
+
     public override string DisplayName => "Page Controller Registration";
-    public override string IndexViewPath => "~/Views/PageControllerRegistration/Index.cshtml";
-    public override string UpsertViewPath => "~/Views/PageControllerRegistration/PageControllerRegistrationUpsert.cshtml";
 
     public PageControllerRegistrationModel(
         IContentStore<PageControllerRegistrationDTO> store,
         IPageControllerRegistry registry,
-        AdminCrudServices services)
+        ContentWriteServices services)
         : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
-    }
-
-    public override async Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
-    {
-        var dtos = await _store.GetAllCurrentDraftsAsync(ct);
-        return new PageControllerRegistrationIndexViewModel { Registrations = dtos };
     }
 
     public override async Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default)
@@ -116,8 +109,6 @@ public sealed class PageControllerRegistrationModel : AdminCrudModel<PageControl
             _registry.Invalidate();
         return result;
     }
-
-    protected override string PickerTitle(PageControllerRegistrationDTO item) => item.DisplayName ?? item.ControllerName;
 
     public override Task<object?> GetRestoreVersionViewModelAsync(Guid historicalId, CancellationToken ct = default)
         => MapRestoreAsync(historicalId, ToUpsertViewModel, ct);

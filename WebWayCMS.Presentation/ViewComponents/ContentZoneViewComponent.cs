@@ -29,10 +29,10 @@ public class ContentZoneViewComponent : ViewComponent
 {
     private readonly Serilog.ILogger _logger = Serilog.Log.ForContext<ContentZoneViewComponent>();
 
-    private readonly IContentZoneModel _model;
+    private readonly IContentZoneReader _model;
     private readonly IWidgetRegistry _registry;
 
-    public ContentZoneViewComponent(IContentZoneModel model, IWidgetRegistry registry)
+    public ContentZoneViewComponent(IContentZoneReader model, IWidgetRegistry registry)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));

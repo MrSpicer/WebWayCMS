@@ -79,7 +79,8 @@ Project references between them (nothing else — dependencies only flow downwar
 │  PageModel · PageLayoutModel · ContentBlockModel · ArticleModel     │
 │  ArticleListModel · ContentZoneModel · WidgetRegistrationModel      │
 │  CMSRouteModel · PageControllerRegistrationModel                    │
-│  AdminCrudModel<T> · VersionedModel<T> · RouteRegistrationService   │
+│  ContentWriteHandler<T> · AdminCrudModel<T> · I…Reader              │
+│  VersionedModel<T> · RouteRegistrationService                       │
 │  ViewModels · ContentZoneConfigurations · MappingProfiles           │
 └────────────────────────────────────┬────────────────────────────────┘
                                      │ uses
@@ -132,7 +133,7 @@ A `DynamicRouteValueTransformer` (`CMSRouteTransformer`) intercepts the `{**slug
 Database-backed widget system. Zones are named slots in views, each owned by a page, a page layout or a container item; a zone holds ordered `ContentZoneItemDTO` items (placed through `Zone` relations) referencing a ViewComponent by name plus a JSON config blob. `ContentZoneViewComponent` resolves a zone by direct id, by its owning item (nested), by the page, or by the page layout (`layout = true`), and creates it on first render under a deterministic node id; there are no global zones. `[ContentZoneComponent]`-decorated ViewComponents are reflected into `WidgetRegistrations` rows at startup; `IWidgetRegistry` serves the runtime lookup from that table.
 
 ### [Area 5: Content Domain Models](05-content-domain-models.md)
-The business logic tier. `VersionedModel<T>` provides version history assembly. `AdminCrudModel<T>` extends it and implements `IAdminCrudHandler`, giving each model class dual identity: domain orchestrator and admin CRUD handler. Built-in types include `PageModel`, `PageLayoutModel`, `ArticleListModel`/`ArticleModel` (articles in a list through a containment relation), `ContentBlockModel`, `ImageModel`, `ContentZoneModel`/`ContentZoneItemModel`, `WidgetRegistrationModel`, `PageControllerRegistrationModel`, `ContentTypeRegistrationModel` and `CMSRouteModel`. In-house mapping profiles handle DTO-to-ViewModel mapping.
+The business logic tier. `VersionedModel<T>` provides version history assembly. Each content type has a write handler (`ContentWriteHandler<T>`: load, save, publish, restore, delete; both host modes), an admin handler over it (`AdminCrudModel<T>`: lists, views, pickers, roles; admin mode) and, where it is rendered, a read-only `I…Reader`. Write handlers include `PageModel`, `PageLayoutModel`, `ArticleListModel`/`ArticleModel` (articles in a list through a containment relation), `ContentBlockModel`, `ImageModel`, `ContentZoneModel`/`ContentZoneItemModel`, `WidgetRegistrationModel`, `PageControllerRegistrationModel`, `ContentTypeRegistrationModel` and `CMSRouteModel`. In-house mapping profiles handle DTO-to-ViewModel mapping.
 
 ### [Area 6: Admin CRUD Framework](06-admin-crud-framework.md)
 Single `AdminContentController` (in `WebWayCMS.Admin`) handles all content type admin routes by delegating to registered `IAdminCrudHandler` implementations via `AdminHandlerRegistry`. Supports top-level CRUD, a generic children panel and reorder over containment relations, version history, and registry endpoints — all routed without per-type controllers. `ContentZoneApiController` provides a JSON API for inline zone editing. The MCP toolsets dispatch through the same registry.

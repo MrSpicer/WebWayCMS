@@ -19,7 +19,7 @@ namespace WebWayCMS.Controllers.Admin;
 [Route("wadmin/contentzones")]
 public class AdminContentZoneController : Controller
 {
-    private readonly IContentZoneModel _model;
+    private readonly IContentZoneReader _model;
     private readonly IWidgetRegistry _registry;
     private readonly IContentStore<PageDTO> _pageStore;
     private readonly IPageHistoryService _pageHistory;
@@ -31,7 +31,7 @@ public class AdminContentZoneController : Controller
 
     /// <param name="editing">Concurrent editing awareness of the zone editors; none (unit tests) shows no presence.</param>
     public AdminContentZoneController(
-        IContentZoneModel model,
+        IContentZoneReader model,
         IWidgetRegistry registry,
         IContentStore<PageDTO> pageStore,
         IPageHistoryService pageHistory,

@@ -5,6 +5,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Models.ContentTypeRegistration;
@@ -14,48 +15,28 @@ namespace WebWayCMS.Models.ContentTypeRegistration;
 /// code (the boot sync inserts one per registered content type), so they can be edited, published and restored,
 /// never created or deleted here or over MCP; an edit changes only the admin-owned fields.
 /// </summary>
-public sealed class ContentTypeRegistrationModel : AdminCrudModel<ContentTypeRegistrationDTO>
+public sealed class ContentTypeRegistrationModel : ContentWriteHandler<ContentTypeRegistrationDTO>
 {
     public const string ContentTypeKey = "contenttypes";
+
     public const string CreateRefusedMessage = "Content type registrations are created from code (a registered content store), not here.";
+
     public const string DeleteRefusedMessage = "Content type registrations are managed by code and can't be deleted.";
 
     private readonly IContentStore<ContentTypeRegistrationDTO> _store;
-    private readonly IContentTypeRegistry _contentTypes;
 
     protected override IContentStore<ContentTypeRegistrationDTO> Store => _store;
 
     public override string ContentType => ContentTypeKey;
-    public override bool IsCultureNeutral => true;
+
     public override string DisplayName => "Content Type";
-    public override string IndexViewPath => "~/Views/ContentTypeRegistration/Index.cshtml";
-    public override string UpsertViewPath => "~/Views/ContentTypeRegistration/ContentTypeRegistrationUpsert.cshtml";
 
     public ContentTypeRegistrationModel(
         IContentStore<ContentTypeRegistrationDTO> store,
-        IContentTypeRegistry contentTypes,
-        AdminCrudServices services)
+        ContentWriteServices services)
         : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
-        _contentTypes = contentTypes ?? throw new ArgumentNullException(nameof(contentTypes));
-    }
-
-    public override async Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
-    {
-        var drafts = await _store.GetAllCurrentDraftsAsync(ct);
-        return new ContentTypeRegistrationIndexViewModel
-        {
-            Registrations = drafts
-                .OrderBy(r => r.Category, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(r => r.Order)
-                .ThenBy(r => r.DisplayName, StringComparer.OrdinalIgnoreCase)
-                .ToList(),
-            OrphanedKeys = drafts
-                .Where(r => _contentTypes.Get(r.ContentTypeKey) == null)
-                .Select(r => r.ContentTypeKey)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase),
-        };
     }
 
     public override async Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default)
@@ -114,8 +95,6 @@ public sealed class ContentTypeRegistrationModel : AdminCrudModel<ContentTypeReg
 
     protected override Task<bool> DeleteSelfAsync(Guid id, CancellationToken ct = default)
         => Task.FromResult(false);
-
-    protected override string PickerTitle(ContentTypeRegistrationDTO item) => item.DisplayName;
 
     public override Task<object?> GetRestoreVersionViewModelAsync(Guid historicalId, CancellationToken ct = default)
         => MapRestoreAsync(historicalId, ToUpsertViewModel, ct);

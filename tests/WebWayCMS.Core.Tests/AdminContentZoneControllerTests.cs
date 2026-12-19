@@ -19,7 +19,7 @@ public class AdminContentZoneControllerTests
     [Test]
     public void Constructor_NullArguments_Throw()
     {
-        var model = Substitute.For<IContentZoneModel>();
+        var model = Substitute.For<IContentZoneReader>();
         var registry = RegistrySubstitutes.Widgets();
         var pageStore = Substitute.For<IContentStore<PageDTO>>();
         var pageHistory = Substitute.For<IPageHistoryService>();
@@ -42,7 +42,7 @@ public class AdminContentZoneControllerTests
     [Test]
     public async Task ZoneEdit_NotFoundAndView()
     {
-        var model = Substitute.For<IContentZoneModel>();
+        var model = Substitute.For<IContentZoneReader>();
         var controller = new AdminContentZoneController(model, RegistrySubstitutes.Widgets(),
             Substitute.For<IContentStore<PageDTO>>(), Substitute.For<IPageHistoryService>(),
             Substitute.For<IContentStore<PageLayoutDTO>>(), Substitute.For<ISiteService>(), Substitute.For<ISiteContext>());
@@ -61,7 +61,7 @@ public class AdminContentZoneControllerTests
     [Test]
     public async Task ZoneEdit_MarksRequestAsUncachedDraftRead()
     {
-        var model = Substitute.For<IContentZoneModel>();
+        var model = Substitute.For<IContentZoneReader>();
         var controller = new AdminContentZoneController(model, RegistrySubstitutes.Widgets(),
             Substitute.For<IContentStore<PageDTO>>(), Substitute.For<IPageHistoryService>(),
             Substitute.For<IContentStore<PageLayoutDTO>>(), Substitute.For<ISiteService>(), Substitute.For<ISiteContext>());

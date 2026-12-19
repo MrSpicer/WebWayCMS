@@ -10,13 +10,14 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Scheduling;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Scheduling;
 
 /// <summary>
 /// The default <see cref="IScheduledPublishingRunner"/> (a singleton). Each due schedule runs on a fresh DI scope
-/// through its content type's admin handler (<see cref="IAdminCrudHandler.PublishAsync"/> /
-/// <see cref="IAdminCrudHandler.UnpublishAsync"/>), so the lifecycle gate, a page's zone and route cascade, the cache
+/// through its content type's write handler (<see cref="IContentWriteHandler.PublishAsync"/> /
+/// <see cref="IContentWriteHandler.UnpublishAsync"/>), so the lifecycle gate, a page's zone and route cascade, the cache
 /// bump and the lifecycle event all apply as for a click in the admin. It acts as the user who set the date (the
 /// gate checks that user's current roles), or as the system when the system set it. A schedule that cannot run
 /// stays due: it is retried every tick and logged once per process (and again after it succeeds and fails anew).
@@ -83,7 +84,7 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
         using var scope = _scopes.CreateScope();
         var services = scope.ServiceProvider;
 
-        var handler = services.GetRequiredService<IAdminHandlerRegistry>().GetHandler(action.ContentTypeKey);
+        var handler = services.GetRequiredService<IContentWriteHandlerRegistry>().GetHandler(action.ContentTypeKey);
         if (handler is not { SupportsPublishing: true })
             return NoHandlerMessage;
 

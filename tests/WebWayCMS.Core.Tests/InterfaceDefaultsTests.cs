@@ -9,6 +9,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Models.ContentBlock;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -100,7 +101,8 @@ public class InterfaceDefaultsTests
     [Test]
     public async Task AdminCrudModel_ApiListExcludingSubtree_DefaultsToThePlainList()
     {
-        var model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        var store = Substitute.For<IContentStore<ContentBlockDTO>>();
+        var model = new MinimalAdminCrudModel(new MinimalCrudModel(store, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), store);
 
         Assert.That(await model.GetApiListExcludingSubtreeAsync(Guid.NewGuid()), Is.Empty);
     }
@@ -108,7 +110,8 @@ public class InterfaceDefaultsTests
     [Test]
     public async Task AdminCrudModel_IndexWithQuery_DefaultsToTheParameterlessIndex()
     {
-        var model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        var store = Substitute.For<IContentStore<ContentBlockDTO>>();
+        var model = new MinimalAdminCrudModel(new MinimalCrudModel(store, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), store);
 
         Assert.That(await model.GetIndexViewModelAsync(new Microsoft.AspNetCore.Http.QueryCollection()), Is.EqualTo("index"));
     }
@@ -119,7 +122,7 @@ public class InterfaceDefaultsTests
         var store = Substitute.For<IContentStore<ContentBlockDTO>>();
         var block = new ContentBlockDTO { Version = new ContentVersion { Title = null, Node = new ContentNode { Id = Guid.NewGuid() } } };
         store.GetCurrentDraftsPageAsync(3, 1, Arg.Any<CancellationToken>()).Returns(new ContentPage<ContentBlockDTO>([block], 4, 3, 1));
-        var model = new MinimalCrudModel(store, new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        var model = new MinimalAdminCrudModel(new MinimalCrudModel(store, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), store);
 
         var page = await model.GetApiListPageAsync(3, 1);
 
@@ -177,7 +180,7 @@ public class InterfaceDefaultsTests
     {
         var store = Substitute.For<IContentStore<ContentBlockDTO>>();
         var changeSetScope = Substitute.For<IChangeSetScope>();
-        var model = new MinimalCrudModel(store, new AdminCrudServices(changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        var model = new MinimalAdminCrudModel(new MinimalCrudModel(store, new ContentWriteServices(changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())), store);
 
         Assert.Multiple(async () =>
         {
@@ -204,7 +207,7 @@ public class InterfaceDefaultsTests
     [Test]
     public async Task AdminCrudModel_TryDeleteVersionAsync_ReportsTheOutcome()
     {
-        var model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), new AdminCrudServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        var model = new MinimalCrudModel(Substitute.For<IContentStore<ContentBlockDTO>>(), new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
         var deleted = await model.TryDeleteVersionAsync(Guid.NewGuid());
         model.DeleteVersionResult = false;
@@ -222,7 +225,7 @@ public class InterfaceDefaultsTests
     {
         var store = Substitute.For<IContentStore<ContentBlockDTO>>();
         var changeSetScope = Substitute.For<IChangeSetScope>();
-        var model = new MinimalCrudModel(store, new AdminCrudServices(changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        var model = new MinimalCrudModel(store, new ContentWriteServices(changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
 
         var result = await model.SaveUpsertAsync(new ContentBlockUpsertViewModel { Title = "T", Content = "" });
 

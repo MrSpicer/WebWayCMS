@@ -1,10 +1,10 @@
 namespace WebWayCMS.Models.Article;
 
 /// <summary>
-/// Public (read-context aware) article reads used by the Article widget. An article is only visible
+/// Public (read-context aware) article reads, used by the Article widget. An article is only visible
 /// while its article list is visible in the same read context.
 /// </summary>
-public interface IArticleModel
+public interface IArticleReader
 {
     /// <summary>The article with this node id, or null when it (or its list) is not visible.</summary>
     Task<ArticleViewModel?> GetViewModelAsync(Guid nodeId, CancellationToken ct = default);

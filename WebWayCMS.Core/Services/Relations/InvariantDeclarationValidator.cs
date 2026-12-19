@@ -4,18 +4,19 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Attributes;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Services.Relations;
 
 /// <summary>
-/// Admin-mode boot check: an upsert view model may mark a property <c>[Invariant]</c> only when its content DTO has
+/// Boot check: an upsert view model may mark a property <c>[Invariant]</c> only when its content DTO has
 /// an invariant member of the same name. The DTO member is what the store overlays and the admin save keeps; a
 /// view-model marker with nothing behind it would show the field read-only while silently saving the translation's
 /// own value. The map is built from the DTOs, so this also catches a renamed DTO member.
 /// </summary>
 public static class InvariantDeclarationValidator
 {
-    public static void Validate(IAdminHandlerRegistry handlers, InvariantFieldMap invariants)
+    public static void Validate(IContentWriteHandlerRegistry handlers, InvariantFieldMap invariants)
     {
         ArgumentNullException.ThrowIfNull(handlers);
         ArgumentNullException.ThrowIfNull(invariants);
@@ -39,12 +40,12 @@ public static class InvariantDeclarationValidator
         }
     }
 
-    /// <summary>The <c>TDto</c> of the handler's <see cref="AdminCrudModel{TDto}"/> base, if it has one.</summary>
-    private static Type? ContentDtoType(IAdminCrudHandler handler)
+    /// <summary>The <c>TDto</c> of the handler's <see cref="ContentWriteHandler{TDto}"/> base, if it has one.</summary>
+    private static Type? ContentDtoType(IContentWriteHandler handler)
     {
         for (var type = handler.GetType(); type != null; type = type.BaseType)
         {
-            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(AdminCrudModel<>))
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ContentWriteHandler<>))
                 return type.GetGenericArguments()[0];
         }
         return null;

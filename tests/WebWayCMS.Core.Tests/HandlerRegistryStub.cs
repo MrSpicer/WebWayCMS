@@ -1,18 +1,24 @@
-using NUnit.Framework;
-
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests;
 
-/// <summary>An in-memory <see cref="IAdminHandlerRegistry"/> (the real one lives in the Admin project).</summary>
-internal sealed class HandlerRegistryStub(IEnumerable<IAdminCrudHandler> handlers) : IAdminHandlerRegistry
+/// <summary>
+/// An in-memory handler registry: the write registry over every handler, and the admin one (the real one lives in the
+/// Admin project) over those that are admin handlers.
+/// </summary>
+internal sealed class HandlerRegistryStub(IEnumerable<IContentWriteHandler> handlers) : IAdminHandlerRegistry, IContentWriteHandlerRegistry
 {
-    private readonly List<IAdminCrudHandler> _handlers = handlers.ToList();
+    private readonly List<IContentWriteHandler> _handlers = handlers.ToList();
 
-    public void Add(IAdminCrudHandler handler) => _handlers.Add(handler);
+    public void Add(IContentWriteHandler handler) => _handlers.Add(handler);
 
-    public IAdminCrudHandler? GetHandler(string contentType)
+    public IContentWriteHandler? GetHandler(string contentType)
         => _handlers.FirstOrDefault(h => string.Equals(h.ContentType, contentType, StringComparison.OrdinalIgnoreCase));
 
-    public IReadOnlyCollection<IAdminCrudHandler> All => _handlers;
+    public IReadOnlyCollection<IContentWriteHandler> All => _handlers;
+
+    IAdminCrudHandler? IAdminHandlerRegistry.GetHandler(string contentType) => GetHandler(contentType) as IAdminCrudHandler;
+
+    IReadOnlyCollection<IAdminCrudHandler> IAdminHandlerRegistry.All => _handlers.OfType<IAdminCrudHandler>().ToList();
 }

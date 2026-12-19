@@ -90,7 +90,7 @@ public class WidgetsModuleTests
     /// <summary>Resolves every <see cref="IRoutableViewComponent"/> registration (all scoped) against stub widgets.</summary>
     private static (ArticleViewComponent Article, LogViewerViewComponent LogViewer, IReadOnlyList<object> Routables) ResolveRoutables(IServiceCollection services)
     {
-        var article = new ArticleViewComponent(Substitute.For<IArticleModel>(), Substitute.For<ICMSRouteService>());
+        var article = new ArticleViewComponent(Substitute.For<IArticleReader>(), Substitute.For<ICMSRouteService>());
         var logViewer = new LogViewerViewComponent(Substitute.For<ILogEntryStore>());
         var provider = Substitute.For<IServiceProvider>();
         provider.GetService(typeof(ArticleViewComponent)).Returns(article);

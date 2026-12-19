@@ -33,6 +33,22 @@ public class WebWayCmsBuilderLifecycleTests
     }
 
     [Test]
+    public void AddAuthorizationGuard_RegistersItScoped_Once_AndChains()
+    {
+        var (builder, services) = NewBuilder();
+
+        var returned = builder.AddAuthorizationGuard<TestAuthorizationGuard>().AddAuthorizationGuard<TestAuthorizationGuard>();
+
+        var descriptor = services.Single(d => d.ServiceType == typeof(IContentAuthorizationGuard));
+        Assert.Multiple(() =>
+        {
+            Assert.That(returned, Is.SameAs(builder));
+            Assert.That(descriptor.ImplementationType, Is.EqualTo(typeof(TestAuthorizationGuard)));
+            Assert.That(descriptor.Lifetime, Is.EqualTo(ServiceLifetime.Scoped));
+        });
+    }
+
+    [Test]
     public void AddLifecycleHandler_RegistersItScoped_Once_AndChains()
     {
         var (builder, services) = NewBuilder();

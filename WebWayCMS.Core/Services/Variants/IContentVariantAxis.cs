@@ -5,7 +5,7 @@ namespace WebWayCMS.Services.Variants;
 /// (or any other) by registering an implementation, with no core UI change. The switcher offers each axis's options
 /// and reloads the screen with the selected values as <c>?culture=…</c>/<c>?segment=…</c>.
 /// </summary>
-public interface IAdminVariantAxis
+public interface IContentVariantAxis
 {
     /// <summary>The query/form parameter this axis selects, e.g. <c>culture</c> or <c>segment</c>.</summary>
     string Name { get; }
@@ -14,5 +14,5 @@ public interface IAdminVariantAxis
     string Label { get; }
 
     /// <summary>The choices to offer; an empty value means the axis's default position.</summary>
-    IReadOnlyList<AdminVariantAxisOption> GetOptions();
+    IReadOnlyList<ContentVariantAxisOption> GetOptions();
 }

@@ -10,44 +10,31 @@ using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Models.WidgetRegistration;
 
-public sealed class WidgetRegistrationModel : AdminCrudModel<WidgetRegistrationDTO>
+public sealed class WidgetRegistrationModel : ContentWriteHandler<WidgetRegistrationDTO>
 {
     private readonly IContentStore<WidgetRegistrationDTO> _store;
+
     private readonly IWidgetRegistry _widgetRegistry;
-    private readonly ContentZoneRegistryHandler _registryHandler;
 
     protected override IContentStore<WidgetRegistrationDTO> Store => _store;
 
-
     public override string ContentType => "widgets";
-    public override bool IsCultureNeutral => true;
+
     public override string DisplayName => "Widget Registration";
-    public override string IndexViewPath => "~/Views/WidgetRegistration/Index.cshtml";
-    public override string UpsertViewPath => "~/Views/WidgetRegistration/WidgetRegistrationUpsert.cshtml";
 
     public WidgetRegistrationModel(
         IContentStore<WidgetRegistrationDTO> store,
         IWidgetRegistry widgetRegistry,
-        IViewDiscoveryService viewDiscoveryService,
-        AdminCrudServices services)
+        ContentWriteServices services)
         : base(services)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _widgetRegistry = widgetRegistry ?? throw new ArgumentNullException(nameof(widgetRegistry));
-        // The widgets admin exposes the same component registry endpoints as the zone editor.
-        _registryHandler = new ContentZoneRegistryHandler(
-            widgetRegistry,
-            viewDiscoveryService ?? throw new ArgumentNullException(nameof(viewDiscoveryService)));
-    }
-
-    public override async Task<object> GetIndexViewModelAsync(CancellationToken ct = default)
-    {
-        var dtos = await _store.GetAllCurrentDraftsAsync(ct);
-        return new WidgetRegistrationIndexViewModel { Registrations = dtos };
     }
 
     public override async Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default)
@@ -124,10 +111,6 @@ public sealed class WidgetRegistrationModel : AdminCrudModel<WidgetRegistrationD
             _widgetRegistry.Invalidate();
         return result;
     }
-
-    protected override string PickerTitle(WidgetRegistrationDTO item) => item.DisplayName ?? item.ComponentName;
-
-    public override IAdminRegistryHandler? RegistryHandler => _registryHandler;
 
     public override Task<object?> GetRestoreVersionViewModelAsync(Guid historicalId, CancellationToken ct = default)
         => MapRestoreAsync(historicalId, ToUpsertViewModel, ct);

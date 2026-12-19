@@ -44,7 +44,7 @@ public class AdminContentControllerSaveAndPublishTests
         registry.GetHandler("ct").Returns(_handler);
         registry.All.Returns([_handler]);
 
-        _controller = new AdminContentController(registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(registry));
+        _controller = new AdminContentController(registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(registry)));
     }
 
     [Test]

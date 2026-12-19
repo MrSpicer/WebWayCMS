@@ -15,14 +15,14 @@ namespace WebWayCMS.Widgets.Tests;
 [TestFixture]
 public class ContentBlockViewComponentTests
 {
-    private IContentBlockModel _model = null!;
+    private IContentBlockReader _model = null!;
     private ContentBlockViewComponent _component = null!;
     private WidgetComponentHarness.Context _widget = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _model = Substitute.For<IContentBlockModel>();
+        _model = Substitute.For<IContentBlockReader>();
         _component = new ContentBlockViewComponent(_model);
         _widget = WidgetComponentHarness.Attach(_component);
     }

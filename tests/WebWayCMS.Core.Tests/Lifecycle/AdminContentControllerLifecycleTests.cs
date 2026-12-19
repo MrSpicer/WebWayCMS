@@ -47,7 +47,7 @@ public class AdminContentControllerLifecycleTests
 
         _lifecycle = new CapturingContentLifecycle();
         _controller = new AdminContentController(
-            registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(registry), lifecycle: _lifecycle);
+            registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(registry)), lifecycle: _lifecycle);
         // A role the handler's role rule would refuse: only the gate decides here.
         _harness.Configure(_controller, new[] { "Nobody" });
         _controller.Url = new Microsoft.AspNetCore.Mvc.Routing.UrlHelper(_controller.ControllerContext);

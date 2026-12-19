@@ -31,7 +31,7 @@ rewrites, in place, every property that is:
 Reflection results are cached per type behind a lock. `SanitizeHtml(string)` is also exposed for
 one-off fragments.
 
-**The choke point.** `AdminCrudModel<T>.SaveUpsertAsync` is non-virtual and does exactly this:
+**The choke point.** `ContentWriteHandler<T>.SaveUpsertAsync` is non-virtual and does exactly this:
 
 ```csharp
 public async Task<AdminSaveResult> SaveUpsertAsync(object model, CancellationToken ct = default)

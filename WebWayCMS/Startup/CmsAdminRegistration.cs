@@ -16,6 +16,7 @@ using WebWayCMS.Routing;
 using WebWayCMS.Services.ContentSeeding;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Media;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Startup;
 
@@ -31,13 +32,12 @@ internal static class CmsAdminRegistration
         });
         services.AddScoped<IAdminHandlerRegistry, AdminHandlerRegistry>();
         // The handlers' role rule, asked by the content lifecycle gate before every content action.
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<WebWayCMS.Data.Services.Lifecycle.IContentLifecycleGuard, RoleLifecycleGuard>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<WebWayCMS.Data.Services.Lifecycle.IContentAuthorizationGuard, RoleLifecycleGuard>());
         // The constraint's key set, read once instead of building every handler per /wadmin/* request.
         services.AddSingleton<AdminContentTypeKeys>();
         // A CMS route at /wadmin/{registered content type} would be shadowed by AdminContentController.
         services.AddScoped<WebWayCMS.Data.Services.IAdminRouteReservations, AdminContentRouteReservations>();
         // Relation declarations of every handler's upsert view model (delete policy, startup validation).
-        services.AddScoped<Services.Relations.ContentRelationRegistry>();
         // The "inherit from parent" choices of a widget config form: what the item's saved ancestors render.
         services.AddScoped<Services.WidgetInheritance.IWidgetAncestry, Services.WidgetInheritance.WidgetAncestry>();
         services.AddScoped<Services.WidgetInheritance.IWidgetInheritOptionsProvider, Services.WidgetInheritance.WidgetInheritOptionsProvider>();
@@ -51,21 +51,22 @@ internal static class CmsAdminRegistration
         // Replace the rendering-only published read context with the preview-aware one.
         services.AddScoped<WebWayCMS.Data.Services.IContentReadContext, PreviewAwareReadContext>();
 
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.ContentBlock.ContentBlockModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.Image.ImageModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.Page.PageModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.PageLayout.PageLayoutModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.Article.ArticleListModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.Article.ArticleModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.ContentZone.ContentZoneModel>());
-        services.AddScoped<Models.ContentZone.ContentZoneItemModel>();
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.ContentZone.ContentZoneItemModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.WidgetRegistration.WidgetRegistrationModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.PageControllerRegistration.PageControllerRegistrationModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.ContentTypeRegistration.ContentTypeRegistrationModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.CMSRoute.CMSRouteModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.FormComponentRegistration.FormComponentRegistrationModel>());
-        services.AddScoped<IAdminCrudHandler>(sp => sp.GetRequiredService<Models.Route.RouteModel>());
+        // Each content type's admin screens, over the write handler CmsRenderingRegistration registers.
+        services.AddAdminCrudHandler<Models.ContentBlock.ContentBlockAdminHandler>();
+        services.AddAdminCrudHandler<Models.Image.ImageAdminHandler>();
+        services.AddAdminCrudHandler<Models.Page.PageAdminHandler>();
+        services.AddAdminCrudHandler<Models.PageLayout.PageLayoutAdminHandler>();
+        services.AddAdminCrudHandler<Models.Article.ArticleListAdminHandler>();
+        services.AddAdminCrudHandler<Models.Article.ArticleAdminHandler>();
+        services.AddAdminCrudHandler<Models.ContentZone.ContentZoneAdminHandler>();
+        services.AddAdminCrudHandler<Models.ContentZone.ContentZoneItemAdminHandler>();
+        services.AddAdminCrudHandler<Models.WidgetRegistration.WidgetRegistrationAdminHandler>();
+        services.AddAdminCrudHandler<Models.PageControllerRegistration.PageControllerRegistrationAdminHandler>();
+        services.AddAdminCrudHandler<Models.ContentTypeRegistration.ContentTypeRegistrationAdminHandler>();
+        services.AddAdminCrudHandler<Models.Route.RouteAdminHandler>();
+        // Not content types: they have no store, so no write handler either.
+        services.AddAdminCrudHandler<Models.CMSRoute.CMSRouteModel>();
+        services.AddAdminCrudHandler<Models.FormComponentRegistration.FormComponentRegistrationModel>();
 
         // User management: the Users / User Roles widgets' actions and the MCP user tools.
         services.AddScoped<WebWayCMS.Users.IUserAccountLinks, WebWayCMS.Users.UserAccountLinks>();
@@ -75,19 +76,9 @@ internal static class CmsAdminRegistration
         // MCP personal access tokens (Identity → Manage → API tokens, /wadmin/apitokens, the /mcp scheme).
         services.AddScoped<WebWayCMS.Data.Services.IApiTokenService, WebWayCMS.Data.Services.ApiTokenService>();
 
-        // JSON content seeding (admin mode only — a rendering-only host has no IAdminHandlerRegistry).
-        // The seed sources and ContentSeedOptions are registered in both modes (CmsSiteRegistration), which read
-        // the seed's site block.
-        services.AddScoped<WebWayCMS.Data.Services.IContentSeedRecordService, WebWayCMS.Data.Services.ContentSeedRecordService>();
-        // Lets a seed file ship an image beside it via an @media:{path} token.
-        services.AddScoped(sp => new SeedMediaResolver(
-            sp.GetRequiredService<IMediaLibrary>(),
-            sp.GetRequiredService<IOptions<MediaOptions>>().Value.MaxUploadBytes));
-        services.AddScoped<IJsonContentSeeder, JsonContentSeeder>();
-
         // The admin variant switcher: the free culture axis, any paid module's axes, and the filter that turns
         // ?culture=/?segment= into the request's write variant.
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<WebWayCMS.Services.Variants.IAdminVariantAxis, Admin.Variants.CultureAdminVariantAxis>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<WebWayCMS.Services.Variants.IContentVariantAxis, Admin.Variants.CultureAdminVariantAxis>());
         services.AddScoped<Admin.Variants.ContentVariantScopeFilter>();
         services.Configure<MvcOptions>(o => o.Filters.Add<Admin.Variants.ContentVariantScopeFilter>());
         // Validation errors and JSON { error } replies in the admin's language.

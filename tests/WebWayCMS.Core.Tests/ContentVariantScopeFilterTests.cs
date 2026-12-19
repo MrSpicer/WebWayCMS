@@ -19,38 +19,38 @@ namespace WebWayCMS.Core.Tests;
 [TestFixture]
 public class ContentVariantScopeFilterTests
 {
-    private static IAdminVariantAxis SegmentAxis(params string[] values)
+    private static IContentVariantAxis SegmentAxis(params string[] values)
     {
-        var axis = Substitute.For<IAdminVariantAxis>();
+        var axis = Substitute.For<IContentVariantAxis>();
         axis.Name.Returns("segment");
-        axis.GetOptions().Returns(values.Select(v => new AdminVariantAxisOption { Value = v, Label = v }).ToList());
+        axis.GetOptions().Returns(values.Select(v => new ContentVariantAxisOption { Value = v, Label = v }).ToList());
         return axis;
     }
 
-    private static ContentVariantScopeFilter Filter(params IAdminVariantAxis[] axes)
+    private static ContentVariantScopeFilter Filter(params IContentVariantAxis[] axes)
         => Filter(null, null, axes);
 
     private static ContentVariantScopeFilter Filter(
-        IAdminHandlerRegistry? registry, IContentVariantScope? scope, params IAdminVariantAxis[] axes)
+        IAdminHandlerRegistry? registry, IContentVariantScope? scope, params IContentVariantAxis[] axes)
     {
         var site = Substitute.For<ISiteContext>();
         site.Cultures.Returns([new SiteCultureInfo("en-us", true, 0), new SiteCultureInfo("fr-ca", false, 1)]);
         return new ContentVariantScopeFilter(site, axes, scope, registry);
     }
 
-    private static async Task<HttpContext> RunAsync(string path, string query, params IAdminVariantAxis[] axes)
+    private static async Task<HttpContext> RunAsync(string path, string query, params IContentVariantAxis[] axes)
         => await RunAsync(path, query, null, null, null, null, axes);
 
     private static async Task<HttpContext> RunAsync(
         string path, string query,
         IAdminHandlerRegistry? registry, IContentVariantScope? scope,
-        string? contentType, string? controller, params IAdminVariantAxis[] axes)
+        string? contentType, string? controller, params IContentVariantAxis[] axes)
         => await RunAsync(path, query, registry, scope, contentType, controller, action: null, axes);
 
     private static async Task<HttpContext> RunAsync(
         string path, string query,
         IAdminHandlerRegistry? registry, IContentVariantScope? scope,
-        string? contentType, string? controller, string? action, params IAdminVariantAxis[] axes)
+        string? contentType, string? controller, string? action, params IContentVariantAxis[] axes)
     {
         var http = new DefaultHttpContext();
         http.Request.Path = path;
@@ -144,10 +144,10 @@ public class ContentVariantScopeFilterTests
     public async Task OnActionExecutionAsync_KnownSegment_PinsIt_EvenWhileTheSelectedSegmentIsInScope()
     {
         var scope = new ContentVariantScope();
-        var axis = Substitute.For<IAdminVariantAxis>();
+        var axis = Substitute.For<IContentVariantAxis>();
         axis.Name.Returns("segment");
         axis.GetOptions().Returns(_ => scope.Current == ContentVariant.Default
-            ? [new AdminVariantAxisOption { Value = "other", Label = "other" }]
+            ? [new ContentVariantAxisOption { Value = "other", Label = "other" }]
             : []);
 
         HttpContext http;
@@ -288,7 +288,7 @@ public class ContentVariantScopeFilterTests
     }
 
     private static async Task<HttpContext> RunWithCookieAsync(
-        string query, string cookie, string? formCulture, params IAdminVariantAxis[] axes)
+        string query, string cookie, string? formCulture, params IContentVariantAxis[] axes)
     {
         var site = Substitute.For<ISiteContext>();
         site.Cultures.Returns([new SiteCultureInfo("en-us", true, 0), new SiteCultureInfo("fr-ca", false, 1)]);

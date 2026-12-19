@@ -7,6 +7,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Models.Shared;
 
@@ -32,7 +33,7 @@ public class AdminCrudContainmentTests
         _store = Substitute.For<IContentStore<FixtureFaqDTO>>();
         _scope = Substitute.For<IChangeSetScope>();
         var mapper = new MapperConfiguration(c => c.AddProfile(new FixtureFaqProfile())).CreateMapper();
-        _model = new FixtureFaqModel(_store, mapper, new AdminCrudServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new FixtureFaqModel(_store, mapper, new ContentWriteServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
         _store.SaveDraftAsync(Arg.Any<FixtureFaqDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new ContentWriteResult(true, NodeId: Guid.NewGuid()));
     }
@@ -107,7 +108,7 @@ public class AdminCrudContainmentTests
         var scope = new ContentVariantScope();
         var mapper = new MapperConfiguration(c => c.AddProfile(new FixtureFaqProfile())).CreateMapper();
         var model = new FixtureFaqModel(_store, mapper,
-            new AdminCrudServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+            new ContentWriteServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
         var translated = Faq("Traduit", 0);
         translated.Version.Culture = "fr";
         var fallback = Faq("English", 1); // the default draft, shown through the fallback
@@ -162,7 +163,7 @@ public class AdminCrudContainmentTests
         var scope = new ContentVariantScope();
         var mapper = new MapperConfiguration(c => c.AddProfile(new FixtureFaqProfile())).CreateMapper();
         var model = new FixtureFaqModel(_store, mapper,
-            new AdminCrudServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
+            new ContentWriteServices(_scope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes(), variantScope: scope));
         var a = Faq("A", 0);
         var b = Faq("B", 1);
         Children(a, b);
@@ -173,7 +174,7 @@ public class AdminCrudContainmentTests
 
         Assert.Multiple(async () =>
         {
-            Assert.That(result, Is.EqualTo((false, (string?)Models.Shared.AdminCrudModel<FixtureFaqDTO>.ReorderDefaultVariantMessage)));
+            Assert.That(result, Is.EqualTo((false, (string?)ContentWriteHandler<FixtureFaqDTO>.ReorderDefaultVariantMessage)));
             await _store.DidNotReceive().SaveDraftAsync(Arg.Any<FixtureFaqDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>());
         });
     }
@@ -188,11 +189,11 @@ public class AdminCrudContainmentTests
         Assert.Multiple(async () =>
         {
             Assert.That(await _model.ReorderRelatedAsync(Topic, _topic, [a.Version.Node.Id]),
-                Is.EqualTo((false, (string?)Models.Shared.AdminCrudModel<FixtureFaqDTO>.ReorderSetMessage)));
+                Is.EqualTo((false, (string?)ContentWriteHandler<FixtureFaqDTO>.ReorderSetMessage)));
             Assert.That(await _model.ReorderRelatedAsync(Topic, _topic, [a.Version.Node.Id, a.Version.Node.Id]),
-                Is.EqualTo((false, (string?)Models.Shared.AdminCrudModel<FixtureFaqDTO>.ReorderSetMessage)));
+                Is.EqualTo((false, (string?)ContentWriteHandler<FixtureFaqDTO>.ReorderSetMessage)));
             Assert.That(await _model.ReorderRelatedAsync(Topic, _topic, [a.Version.Node.Id, Guid.NewGuid()]),
-                Is.EqualTo((false, (string?)Models.Shared.AdminCrudModel<FixtureFaqDTO>.ReorderSetMessage)));
+                Is.EqualTo((false, (string?)ContentWriteHandler<FixtureFaqDTO>.ReorderSetMessage)));
             Assert.That(await _model.ReorderRelatedAsync(nameof(FixtureFaqUpsertViewModel.RelatedFaqIds), _topic, []),
                 Is.EqualTo((false, (string?)IAdminCrudHandler.ReorderNotSupportedMessage)));
             Assert.That(() => _model.ReorderRelatedAsync(Topic, _topic, null!), Throws.ArgumentNullException);

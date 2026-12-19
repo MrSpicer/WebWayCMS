@@ -32,7 +32,7 @@ public sealed class PageHeadBuilder : IPageHeadBuilder
     private const string NoFollow = "nofollow";
 
     private readonly IPublicUrlBuilder _urls;
-    private readonly IImageModel _images;
+    private readonly IImageReader _images;
     private readonly ICmsLinkBuilder? _links;
     private readonly ISiteContext? _sites;
     private readonly ICMSRouteService? _routes;
@@ -41,7 +41,7 @@ public sealed class PageHeadBuilder : IPageHeadBuilder
 
     public PageHeadBuilder(
         IPublicUrlBuilder urls,
-        IImageModel images,
+        IImageReader images,
         ICmsLinkBuilder? links = null,
         ISiteContext? sites = null,
         ICMSRouteService? routes = null,

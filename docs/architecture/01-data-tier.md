@@ -149,7 +149,7 @@ public record ChangeSet
 }
 ```
 
-`IChangeSetScope` provides ambient scoping: `AdminCrudModel.SaveUpsertAsync` (and publish/restore)
+`IChangeSetScope` provides ambient scoping: `ContentWriteHandler.SaveUpsertAsync` (and publish/restore)
 opens a scope; every `IContentStore<T>` write inside stamps `ChangeSetId = scope.Current`. A version's
 `ChangeSetId` records only the **last** operation that wrote it (a publish restamps it), so it is not a
 history of a page set: that is recorded explicitly as page-set snapshots (below).

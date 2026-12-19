@@ -4,17 +4,18 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests;
 
 /// <summary>A host-style model: nothing relation-specific beyond the constructor parameters.</summary>
-public sealed class FixtureFaqModel : AdminCrudModel<FixtureFaqDTO>
+public sealed class FixtureFaqModel : ContentWriteHandler<FixtureFaqDTO>
 {
     private readonly IContentStore<FixtureFaqDTO> _store;
     private readonly IMapper _mapper;
 
-    public FixtureFaqModel(IContentStore<FixtureFaqDTO> store, IMapper mapper, AdminCrudServices services)
+    public FixtureFaqModel(IContentStore<FixtureFaqDTO> store, IMapper mapper, ContentWriteServices services)
         : base(services)
     {
         _store = store;
@@ -29,10 +30,7 @@ public sealed class FixtureFaqModel : AdminCrudModel<FixtureFaqDTO>
 
     public override string ContentType => "faqs";
     public override string DisplayName => "FAQ";
-    public override string IndexViewPath => "i";
-    public override string UpsertViewPath => "u";
 
-    public override Task<object> GetIndexViewModelAsync(CancellationToken ct = default) => Task.FromResult<object>("index");
 
     public override async Task<object?> GetUpsertViewModelAsync(Guid? id, IQueryCollection query, CancellationToken ct = default)
         => id is { } nodeId && await _store.GetCurrentDraftAsync(nodeId, ct) is { } dto
@@ -50,5 +48,4 @@ public sealed class FixtureFaqModel : AdminCrudModel<FixtureFaqDTO>
 
     protected override Task<bool> DeleteSelfAsync(Guid id, CancellationToken ct = default) => _store.DeleteAsync(id, softDelete: false, ct);
 
-    public override Task<IEnumerable<object>> GetApiListAsync(CancellationToken ct = default) => Task.FromResult(Enumerable.Empty<object>());
 }

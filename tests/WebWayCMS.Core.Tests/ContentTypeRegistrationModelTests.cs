@@ -9,6 +9,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Models.ContentTypeRegistration;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Models.Shared;
 
@@ -21,6 +22,7 @@ public class ContentTypeRegistrationModelTests
     private IContentTypeRegistry _contentTypes = null!;
     private IChangeSetScope _changeSetScope = null!;
     private ContentTypeRegistrationModel _model = null!;
+    private ContentTypeRegistrationAdminHandler _admin = null!;
 
     [SetUp]
     public void SetUp()
@@ -31,7 +33,8 @@ public class ContentTypeRegistrationModelTests
             new ContentTypeDescriptor("articles", typeof(ArticleDTO)),
         ]);
         _changeSetScope = Substitute.For<IChangeSetScope>();
-        _model = new ContentTypeRegistrationModel(_store, _contentTypes, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _model = new ContentTypeRegistrationModel(_store, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
+        _admin = new ContentTypeRegistrationAdminHandler(_model, _store, _contentTypes);
     }
 
     private static ContentTypeRegistrationDTO Dto(
@@ -67,9 +70,9 @@ public class ContentTypeRegistrationModelTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ContentTypeRegistrationModel(null!, _contentTypes, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+            Assert.That(() => new ContentTypeRegistrationModel(null!, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
                 Throws.ArgumentNullException);
-            Assert.That(() => new ContentTypeRegistrationModel(_store, null!, new AdminCrudServices(_changeSetScope, TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes())),
+            Assert.That(() => new ContentTypeRegistrationAdminHandler(_model, _store, null!),
                 Throws.ArgumentNullException);
         });
     }
@@ -77,14 +80,14 @@ public class ContentTypeRegistrationModelTests
     [Test]
     public void Metadata_HasExpectedValues()
     {
-        IAdminCrudHandler handler = _model;
+        IAdminCrudHandler handler = _admin;
         Assert.Multiple(() =>
         {
             Assert.That(_model.ContentType, Is.EqualTo("contenttypes"));
             Assert.That(_model.DisplayName, Is.EqualTo("Content Type"));
-            Assert.That(_model.IndexViewPath, Is.EqualTo("~/Views/ContentTypeRegistration/Index.cshtml"));
-            Assert.That(_model.UpsertViewPath, Is.EqualTo("~/Views/ContentTypeRegistration/ContentTypeRegistrationUpsert.cshtml"));
-            Assert.That(_model.WriteRoles, Is.Null);
+            Assert.That(_admin.IndexViewPath, Is.EqualTo("~/Views/ContentTypeRegistration/Index.cshtml"));
+            Assert.That(_admin.UpsertViewPath, Is.EqualTo("~/Views/ContentTypeRegistration/ContentTypeRegistrationUpsert.cshtml"));
+            Assert.That(_admin.WriteRoles, Is.Null);
             Assert.That(handler.IsContentType, Is.True);
             Assert.That(handler.IsCultureNeutral, Is.True);
             Assert.That(_model.CreateEmptyUpsertViewModel(), Is.TypeOf<ContentTypeRegistrationUpsertViewModel>());
@@ -101,7 +104,7 @@ public class ContentTypeRegistrationModelTests
             Dto("widgets", "Widget", category: "Advanced"),
         ]);
 
-        var vm = (ContentTypeRegistrationIndexViewModel)await _model.GetIndexViewModelAsync();
+        var vm = (ContentTypeRegistrationIndexViewModel)await _admin.GetIndexViewModelAsync();
 
         Assert.Multiple(() =>
         {
@@ -237,7 +240,7 @@ public class ContentTypeRegistrationModelTests
     {
         _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns([Dto(displayName: "Web Page")]);
 
-        var list = (await _model.GetApiListAsync()).ToList();
+        var list = (await _admin.GetApiListAsync()).ToList();
 
         Assert.That(list.Single().ToString(), Does.Contain("Web Page"));
     }

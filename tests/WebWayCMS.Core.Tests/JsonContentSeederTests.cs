@@ -12,6 +12,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.ContentSeeding;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Core.Tests;
@@ -22,7 +23,7 @@ public class JsonContentSeederTests
     private static readonly Guid SeedId = Guid.NewGuid();
     private static readonly Guid NodeId = Guid.NewGuid();
 
-    private IAdminHandlerRegistry _registry = null!;
+    private IContentWriteHandlerRegistry _registry = null!;
     private IContentSeedRecordService _records = null!;
     private IAdminCrudHandler _handler = null!;
     private JsonContentSeeder _seeder = null!;
@@ -30,7 +31,7 @@ public class JsonContentSeederTests
     [SetUp]
     public void SetUp()
     {
-        _registry = Substitute.For<IAdminHandlerRegistry>();
+        _registry = Substitute.For<IContentWriteHandlerRegistry>();
         _records = Substitute.For<IContentSeedRecordService>();
         _handler = Substitute.For<IAdminCrudHandler>();
         _registry.GetHandler(Arg.Any<string>()).Returns((IAdminCrudHandler?)null);
@@ -772,11 +773,11 @@ public class JsonContentSeederTests
         await _handler.DidNotReceive().SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
     }
 
-    private static IAdminVariantAxis SegmentAxis(params string[] values)
+    private static IContentVariantAxis SegmentAxis(params string[] values)
     {
-        var axis = Substitute.For<IAdminVariantAxis>();
+        var axis = Substitute.For<IContentVariantAxis>();
         axis.Name.Returns("segment");
-        axis.GetOptions().Returns(values.Select(v => new AdminVariantAxisOption { Value = v, Label = v }).ToList());
+        axis.GetOptions().Returns(values.Select(v => new ContentVariantAxisOption { Value = v, Label = v }).ToList());
         return axis;
     }
 

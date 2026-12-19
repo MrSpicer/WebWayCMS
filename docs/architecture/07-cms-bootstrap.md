@@ -71,19 +71,17 @@ the host's callback runs; `RegisterCatalogs()` follows, so both reach every seed
 | `ICMSRouteService` → `CMSRouteService` | scoped |
 | `IRouteRegistrationService` → `RouteRegistrationService` | scoped |
 | `CMSRouteTransformer` | scoped (it injects scoped services) |
-| `ContentBlockModel` / `IContentBlockModel` | scoped |
-| `PageModel` / `IPageModel` | scoped |
-| `ArticleListModel` / `IArticleListModel` | scoped |
-| `ContentZoneModel` / `IContentZoneModel` | scoped |
-| `WidgetRegistrationModel`, `PageControllerRegistrationModel`, `CMSRouteModel` | scoped |
+| One write handler per content type (`PageModel`, `ArticleModel`, …), as itself and as `IContentWriteHandler`; `IContentWriteHandlerRegistry`; `ContentWriteServices` | scoped |
+| `IPageReader`, `IArticleReader`, `IImageReader`, `IContentBlockReader`, `IContentZoneReader` | scoped (what rendering reads through) |
+| `ContentRelationRegistry`, `IJsonContentSeeder`, `IContentSeedRecordService`, `SeedMediaResolver` | scoped (the admin host runs the seeder) |
 | `UsersViewComponent` / `IRoutableViewComponent` | scoped (the `ArticleViewComponent` and `LogViewerViewComponent` ones come from the `WebWayCMS.Widgets` module) |
 | `ILogEntryStore` → `EfLogEntryStore` | scoped, `TryAdd` (a host's own store wins); read by the Log Viewer widget and MCP, written by database logging (§7) |
-| `ArticleModel` / `IArticleModel` | scoped |
 | `ICmsTransaction` → `CmsTransaction` | scoped (runs multi-store writes, e.g. an article list delete, in one transaction) |
 | `IMapper` from `new MapperConfiguration(cfg => cfg.AddProfile(new MappingProfile()))` | singleton |
 
-Note the models are registered here, in the *rendering* path, under their domain interfaces only.
-They become admin handlers in `MapAdminTypes` (§3).
+The write handlers are registered here, in both modes. Without the admin no authorization guard is registered, so
+only the system may write (see [Area 20](20-content-lifecycle.md#4-guards)). `MapAdminTypes` (§3) adds the admin
+handlers over them.
 
 **MVC application parts** added by `AddRenderingCoreTypes`:
 - `AssemblyPart(WebWayCMS.Core)` — controllers and ViewComponents
@@ -134,10 +132,9 @@ It calls `AddWebWayCmsRendering` first, then:
 **`MapAdminTypes`:**
 - Route constraint `"notreserved"` → `NotReservedConstraint`
 - `IAdminHandlerRegistry` → `AdminHandlerRegistry` (scoped)
-- Ten `IAdminCrudHandler` forwards, each resolving the already-registered scoped model:
-  `ContentBlockModel`, `ImageModel`, `PageModel`, `ArticleListModel`, `ArticleModel`, `ContentZoneModel`,
-  `WidgetRegistrationModel`, `PageControllerRegistrationModel`, `CMSRouteModel`,
-  `FormComponentRegistrationModel`
+- One `IAdminCrudHandler` per admin screen (`AddAdminCrudHandler<T>()`): a `…AdminHandler` over each content type's
+  write handler, plus `CMSRouteModel` and `FormComponentRegistrationModel`, which edit no content type
+- `RoleLifecycleGuard` as the `IContentAuthorizationGuard`
 - `AssemblyPart(WebWayCMS.Admin)` + `CompiledRazorAssemblyPart(WebWayCMS.Admin)`
 
 > `AdminHandlerRegistry` builds its map with `handlers.ToDictionary(h => h.ContentType,

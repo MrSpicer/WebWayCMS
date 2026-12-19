@@ -22,10 +22,10 @@ public sealed class PageHistoryToolset
     private readonly IMcpCaller _caller;
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
-    private readonly IEnumerable<IAdminVariantAxis>? _variantAxes;
+    private readonly IEnumerable<IContentVariantAxis>? _variantAxes;
 
     public PageHistoryToolset(IPageHistoryModel model, IMcpCaller caller, IContentVariantScope? variantScope = null,
-        ISiteContext? siteContext = null, IEnumerable<IAdminVariantAxis>? variantAxes = null)
+        ISiteContext? siteContext = null, IEnumerable<IContentVariantAxis>? variantAxes = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));

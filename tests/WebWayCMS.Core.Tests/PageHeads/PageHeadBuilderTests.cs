@@ -25,7 +25,7 @@ public class PageHeadBuilderTests
     private static readonly Guid ImageId = Guid.NewGuid();
 
     private IPublicUrlBuilder _urls = null!;
-    private IImageModel _images = null!;
+    private IImageReader _images = null!;
     private PageHeadBuilder _builder = null!;
 
     [SetUp]
@@ -33,7 +33,7 @@ public class PageHeadBuilderTests
     {
         _urls = Substitute.For<IPublicUrlBuilder>();
         _urls.Absolute(Arg.Any<string>()).Returns(c => "https://site.test" + c.Arg<string>());
-        _images = Substitute.For<IImageModel>();
+        _images = Substitute.For<IImageReader>();
         _builder = new PageHeadBuilder(_urls, _images);
     }
 
@@ -335,7 +335,7 @@ public class PageHeadBuilderTests
     }
 
     private static PageHeadBuilder WithCultures(
-        IPublicUrlBuilder urls, IImageModel images, ICMSRouteService routes, params string[] requestedEntries)
+        IPublicUrlBuilder urls, IImageReader images, ICMSRouteService routes, params string[] requestedEntries)
     {
         var cultures = Substitute.For<ISiteContext>();
         cultures.Cultures.Returns(new List<SiteCultureInfo>
@@ -501,7 +501,7 @@ public class PageHeadBuilderTests
     }
 
     private static (DefaultHttpContext Context, PageHeadBuilder Builder) WidgetRoute(
-        IPublicUrlBuilder urls, IImageModel images, Dictionary<string, IReadOnlyDictionary<string, string>>? reported,
+        IPublicUrlBuilder urls, IImageReader images, Dictionary<string, IReadOnlyDictionary<string, string>>? reported,
         params CMSRouteDTO[] widgetRows)
     {
         var (page, _, routes) = RoutedPage(new CMSRouteDTO { Pattern = "/blog", Culture = string.Empty });

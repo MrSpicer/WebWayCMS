@@ -77,8 +77,8 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - Edits are drafts until an explicit publish, including zone items (published with their page or page layout) and slug/
   route/parent changes. Pass `expectedVersionNumber` through every write; a conflict returns `StaleVersionMessage`.
 - Removing a zone item saves an `IsActive=false` version; it is never a delete.
-- **Every write entry point runs inside the lifecycle gate** (`Lifecycle.RunAsync` / `RunGatedAsync`). In an
-  `AdminCrudModel` override the protected `…CoreAsync` hook (and `DeleteSelfAsync`), not the public method. A log entry
+- **Every write entry point runs inside the lifecycle gate** (`Lifecycle.RunAsync` / `RunGatedAsync`). In a
+  `ContentWriteHandler` override the protected `…CoreAsync` hook (and `DeleteSelfAsync`), not the public method. A log entry
   "Content write outside the lifecycle gate" means one was missed.
 - Content-to-content links are `[ContentRelation]`s owned by the source version: no FK columns, no `HasOne<ContentNode>()`.
 - A zone has exactly one owner (page, page layout or container item); there are no global zones. Zone item CRUD goes
@@ -108,7 +108,10 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
   English where built (MCP, logs) and are translated where shown.
 
 **Admin, MCP and seeding**
-- MCP and the seeder dispatch through the same `IAdminCrudHandler`s as the admin UI: no per-type tool code.
+- A content type has a write handler (`ContentWriteHandler<T>`, both modes: the seeder, scheduler and relation engine write
+  through it) and an admin handler (`AdminCrudModel<T>`, which only delegates writes to it). MCP dispatches through the same
+  `IAdminCrudHandler`s as the admin UI: no per-type tool code. Rendering reads through `I…Reader`s, never a write handler.
+- With no `IContentAuthorizationGuard` registered (a host without the admin), the gate refuses every non-system write.
 - CMS pages are entries in `WebWayCMS.Admin/ContentSeed/cms-pages.contentseed.json` (or a package's own seed file), never
   a seeder class or startup step. The seed owns `/` and `/wadmin`.
 - Bytes never go through a view model (the merger JSON round-trips it on every update); images carry a `BlobHash`.

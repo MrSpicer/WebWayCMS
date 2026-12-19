@@ -58,7 +58,7 @@ public class McpLifecycleEnforcementTests
 
     private VersionToolset Versions() => new(_registry, TestCaller.Admin, _lifecycle);
 
-    private ChildContentToolset Children() => new(_registry, new ContentRelationRegistry(_registry), TestCaller.Admin, _lifecycle);
+    private ChildContentToolset Children() => new(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Admin, _lifecycle);
 
     private static void AssertDenied(Func<Task> call, string fragment)
         => Assert.That(call, Throws.TypeOf<McpException>().With.Message.Contains(fragment));

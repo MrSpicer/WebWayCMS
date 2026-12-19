@@ -19,6 +19,7 @@ using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.Page;
 using WebWayCMS.Models.PageLayout;
+using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Services.Variants;
 
@@ -84,10 +85,10 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     }
 
     private readonly IEnumerable<IContentSeedSourceProvider> _providers;
-    private readonly IAdminHandlerRegistry _registry;
+    private readonly IContentWriteHandlerRegistry _registry;
     private readonly IContentSeedRecordService _records;
     private readonly IContentVariantScope _variantScope;
-    private readonly IReadOnlyList<IAdminVariantAxis> _variantAxes;
+    private readonly IReadOnlyList<IContentVariantAxis> _variantAxes;
     private readonly ContentSeedOptions _options;
 
     // Optional: a host wired without media support simply leaves @media: tokens alone. The shipped
@@ -107,7 +108,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
 
     public JsonContentSeeder(
         IEnumerable<IContentSeedSourceProvider> providers,
-        IAdminHandlerRegistry registry,
+        IContentWriteHandlerRegistry registry,
         IContentSeedRecordService records,
         IOptions<ContentSeedOptions> options,
         SeedMediaResolver? mediaResolver = null,
@@ -117,7 +118,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         ISiteService? sites = null,
         ISiteContext? siteContext = null,
         IContentVariantScope? variantScope = null,
-        IEnumerable<IAdminVariantAxis>? variantAxes = null)
+        IEnumerable<IContentVariantAxis>? variantAxes = null)
     {
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -536,7 +537,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     }
 
     private async Task<object?> GetUpsertForVariantAsync(
-        IAdminCrudHandler handler, Guid nodeId, ContentVariant variant, CancellationToken ct)
+        IContentWriteHandler handler, Guid nodeId, ContentVariant variant, CancellationToken ct)
     {
         var existing = await handler.GetUpsertViewModelAsync(nodeId, EmptyQuery, ct);
         if (existing != null || variant == ContentVariant.Default)
@@ -552,7 +553,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     /// the unchanged content again — it only retries the publish (a changed seed item re-saves as usual).
     /// </summary>
     private async Task<ApplyOutcome> PublishSavedAsync(
-        ContentSeedItem item, ContentSeedSource source, IAdminCrudHandler handler, Guid nodeId, string hash, CancellationToken ct)
+        ContentSeedItem item, ContentSeedSource source, IContentWriteHandler handler, Guid nodeId, string hash, CancellationToken ct)
     {
         var publishResult = await handler.PublishAsync(nodeId, ct);
         if (!publishResult.Success)
@@ -576,7 +577,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
     private async Task<ApplyOutcome> ApplyZoneItemAsync(
         ContentSeedItem item,
         ContentSeedSource source,
-        IAdminCrudHandler handler,
+        IContentWriteHandler handler,
         ContentSeedRecordDTO? record,
         string hash,
         SeedRun run,
@@ -850,7 +851,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         return exists;
     }
 
-    private IAdminCrudHandler? LayoutHandler() => _registry.GetHandler(PageLayoutModel.ContentTypeKey);
+    private IContentWriteHandler? LayoutHandler() => _registry.GetHandler(PageLayoutModel.ContentTypeKey);
 
     /// <summary>True when <paramref name="layoutNodeId"/> is a page layout that is not deleted (memoized per run when given one).</summary>
     private async Task<bool> LayoutExistsAsync(Guid layoutNodeId, SeedRun? run, CancellationToken ct)
@@ -943,7 +944,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         // A segment must fit the column and name a segment the registered segment axis offers; an unknown one would
         // mint versions no resolver reads.
         var segment = ContentSegments.Normalize(item.Segment);
-        if (segment == null || !AdminVariantAxes.IsKnownSegment(segment, _variantAxes, _variantScope))
+        if (segment == null || !ContentVariantAxes.IsKnownSegment(segment, _variantAxes, _variantScope))
             return null;
 
         return new ContentVariant(culture, segment);

@@ -142,7 +142,7 @@ Every write path goes through one engine.
 - The **mapper** moves `[ContentRelation]` property values to and from the version (`RelationMapping`, run
   after every profile mapping), so content types need no per-type relation code.
 - The **binder** (`IRelationBinder.ValidateAsync`) runs at the top-level save choke point,
-  `AdminCrudModel.SaveUpsertAsync`, after `ModelValidator`. That covers the admin UI, MCP `create_content` /
+  `ContentWriteHandler.SaveUpsertAsync`, after `ModelValidator`. That covers the admin UI, MCP `create_content` /
   `update_content` and the JSON seeder. It:
   1. checks that each target exists as a current draft of the declared content type (so a draft target can
      be chosen);
@@ -196,10 +196,10 @@ There is no relation cache: relations are auto-included with `ContentVersion`, a
 
 ## 5. Write and Delete Semantics
 
-Deletes go through `ContentDeleteService` (`AdminCrudModel.DeleteAsync` / `TryDeleteAsync`; a model
+Deletes go through `ContentDeleteService` (`ContentWriteHandler.DeleteAsync` / `TryDeleteAsync`; a model
 implements only `DeleteSelfAsync`). Containment descendants (deepest first) and owned targets are deleted in
 one `ICmsTransaction`; a lone node with nothing to cascade is deleted without the wrapping transaction.
-Descendants are deleted by their `IContentDeleter` (every `AdminCrudModel`, plus explicit registrations).
+Descendants are deleted by their `IContentDeleter` (every `ContentWriteHandler`, plus explicit registrations).
 The result's `DeletedDescendants` reaches the admin flash and MCP `delete_content`.
 
 ### Containment (parent–child)
