@@ -1,6 +1,6 @@
 # WebWayCMS
 
-This software is in alpha development, use at your own risk
+This software is in beta, use at your own risk
 
 This repository contains **WebWayCMS** — a modular, reusable ASP.NET Core MVC CMS
 distributed as NuGet packages. To build a site on WebWayCMS, reference the
@@ -23,7 +23,8 @@ Apache-2.0
 ### Dependencies
 * [dotnet sdk](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 * [PostgreSQL](https://www.postgresql.org/)
-* [dotnet-ef](https://learn.microsoft.com/en-us/ef/core/cli/dotnet) (optional) - ```dotnet tool install --global dotnet-ef --version 10.0.0```
+* [Node.js](https://nodejs.org/) - compiles the admin styles (`npx sass`) when building this repository
+* [dotnet-ef](https://learn.microsoft.com/en-us/ef/core/cli/dotnet) (optional, for adding migrations) - pinned in the repository's tool manifest: `dotnet tool restore`
 * [docker](https://docs.docker.com/desktop/setup/install/linux/) (optional)
 
 This software uses code from [ComJustinSpicer](https://github.com/MrSpicer/comjustinspicer)
@@ -54,6 +55,13 @@ consume the whole thing as a NuGet package.
 - **Built-in content versioning** — every content type gets version history and a draft/publish
   workflow for free (identity split from version; every save is a restorable version; edits are
   drafts until published), with draft preview of any page, even one never published.
+- **Multilingual content** — each language of an item has its own versions, drafts, publish state and
+  slug. Translated pages live under a URL prefix (`/fr/…`) with `hreflang` links, and untranslated content
+  falls back to a parent language, then the default one. Editors pick a language in the admin navbar and see
+  what is not translated yet. Languages are enabled in the site's JSON seed, and one can be kept admin-only
+  until it is ready.
+- **Translated admin** — the admin and account pages ship in English, French, Spanish and Simplified
+  Chinese, and follow the language the editor selected.
 - **Scheduled publishing** — publish and unpublish dates on any content type, entered in the
   editor's local time and carried out by the admin host as the user who set them.
 - **Whole-page history** — every change to a page or any widget on it records a page-set snapshot;
@@ -118,12 +126,12 @@ consume the whole thing as a NuGet package.
 | **Built-in security defaults (CSP, sanitization, auth rate limiting)** | Yes — configurable CSP, server-side rich-text sanitization, account lockout + per-IP auth throttling | Partial (configurable security headers) | No — manual / add-ons | Partial — via packages | Partial |
 | **Output caching** | Yes — output cache + published-content read cache, invalidated across hosts | Yes | Yes | Yes | Yes |
 | **Scheduled publishing** | Yes — publish/unpublish dates on every content type | Yes | Yes | Yes | Yes |
+| **Localization / multilingual content** | Yes — per-language versions, publish state, slugs and URLs, with fallback; admin UI in 4 languages | Yes | Yes | Yes | Yes |
 | **User role-based permissions** | Partial — write/publish roles per content type (Admin, Editor); granular permissions coming soon* | Yes | Yes | Yes | Yes |
-| **Multi-site / multi-tenant** | Coming later* (content and routes already belong to a site; one default site served today; see [docs/plans/multi-tenancy.md](docs/plans/multi-tenancy.md)) | Yes | Yes | Yes | Yes |
+| **Multi-site / multi-tenant** | Coming later* (content and routes already belong to a site; one default site served today; see [docs/architecture/19-sites.md](docs/architecture/19-sites.md)) | Yes | Yes | Yes | Yes |
+| **Headless** | Coming soon* | Yes | Yes (native for XM Cloud) | Yes (Content Delivery API) | Yes |
 | **Content approval/workflow engine** | Coming later* (lifecycle guards and events exist as the hook) | Yes, configurable | Yes, configurable | Yes, configurable | Yes, configurable |
-| **Localization / multilingual content** | Coming later* | Yes | Yes | Yes | Yes |
-| **Personalization / A-B testing** | Coming later* | Yes, first-class | Yes, first-class | Limited, via marketplace packages | Yes, first-class |
-| **Headless** | Coming later* | Yes | Yes (native for XM Cloud) | Yes (Content Delivery API) | Yes |
+| **Personalization / A-B testing** | Coming later* (segment variants exist as the hook; a host supplies the segments and the rule that picks one per visitor) | Yes, first-class | Yes, first-class | Limited, via marketplace packages | Yes, first-class |
 
 *maybe
 
@@ -147,6 +155,21 @@ token to someone else's site. Outside the Development environment startup fails 
 ```json
 "PublicUrl": { "BaseUrl": "https://www.example.com" }
 ```
+
+### Languages (optional)
+
+A site has one language until its seed file's `site` block lists more. The default language keeps bare URLs;
+every other public one gets a prefix. `"public": false` keeps a language in the admin and previews only.
+
+```json
+"cultures": [
+  { "culture": "en", "default": true },
+  { "culture": "fr" },
+  { "culture": "es", "public": false }
+]
+```
+
+See [docs/architecture/23-content-variants.md](docs/architecture/23-content-variants.md).
 
 ### Content-Security-Policy configuration
 
