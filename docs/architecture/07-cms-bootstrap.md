@@ -40,8 +40,8 @@ Runs in this order:
 
 **Database** (`ConfigureDatabaseServices`):
 - Reads `ConnectionStrings:DefaultConnection`; throws `InvalidOperationException` if absent
-- `AddDbContext<CmsDbContext>` over Npgsql, with `MigrationsHistoryTable("__EFMigrationsHistory")`
-  and a `ReplaceService<IModelCacheKeyFactory, CmsModelCacheKeyFactory>()` — so two `CmsDbContext`
+- `AddDbContext<…>` over Npgsql for `CmsDbContext`, `AccountsDbContext`, `LoggingDbContext` and each migrations-only
+  context (see [Area 1](01-data-tier.md#1-the-contexts)), the first two with a `ReplaceService<IModelCacheKeyFactory, CmsModelCacheKeyFactory>()` — so two
   instances carrying different `ICmsModelExtension` sets don't share a stale cached model
 - `AddDatabaseDeveloperPageExceptionFilter()` in `DEBUG` builds only
 
@@ -216,18 +216,24 @@ continue by default.
 
 ---
 
-## 5. Migration Retry Logic
+## 5. Provisioning: Lock, Retry and Migrations
 
-`ApplyCmsPendingMigrations` applies pending migrations for the unified context first, then each host
-migrations context (in the order registered via `AddMigrationsContext`) — CMS-first ordering is what
-makes a host table's FK to `ContentVersions` resolvable. It retries up to 10 times with exponential
-backoff (starting at 3s, capping at 30s) when a `SocketException` is detected in the exception chain —
-the signal that the database container is not yet available.
+**One host at a time.** Steps 1 to 11 of the sequence above run under one database-wide lock (`IProvisioningLock`), so
+hosts that start together don't migrate or seed twice: the others wait, then find the work done. On PostgreSQL
+(`PostgresProvisioningLock`) it is a session advisory lock on an open connection of its own, which the server releases if
+the process dies. A connection pooler in transaction mode (PgBouncer) does not keep a session; point the CMS at the server
+directly. A host that skips both migrations and the default site (§6) takes no lock.
 
-Each context has its own history table (`__EFMigrationsHistory` for `CmsDbContext`, a host-chosen name
-per host context), so the host's migrations never touch the CMS history table. The runner creates a
-context's history table (`IHistoryRepository.CreateIfNotExists`) before reading it, so a first boot on an
-empty database logs no failed history query; a concurrent creation by another host is ignored.
+**A database that is still starting.** Taking the lock retries up to 10 times with exponential backoff (starting at 3s,
+capping at 30s) while a `SocketException` is in the exception chain. A missing database is created.
+
+**A database from before the beta** (one `__EFMigrationsHistory` table with an `InitialCreate` migration, beside the CMS's
+tables) stops the boot with a message, whatever `throwOnError` says, and nothing is changed. Use a new, empty database.
+
+**Migrations.** `ApplyCmsPendingMigrations` applies the CMS's contexts in order (kernel, accounts, then the features), then
+each context registered with `AddMigrationsContext`. The runner creates a context's history table
+(`IHistoryRepository.CreateIfNotExists`) before reading it, so a first boot on an empty database logs no failed history
+query. A failed migration stops the boot.
 
 ---
 

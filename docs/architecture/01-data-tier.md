@@ -5,36 +5,31 @@
 - `WebWayCMS.Data.DbContexts`
 - `WebWayCMS.Data.EntityConfiguration` (one `IEntityTypeConfiguration<T>` per entity)
 - `WebWayCMS.Data.Services`
-- `WebWayCMS.Data.DesignTime` (`IDesignTimeDbContextFactory<CmsDbContext>`, for the EF tooling)
+- `WebWayCMS.Data.DesignTime` (an `IDesignTimeDbContextFactory<T>` per context with migrations, for the EF tooling)
 - `WebWayCMS.Data.Migrations` (auto-generated, do not edit)
 
-**Depends on:** PostgreSQL/Npgsql, EF Core 10, ASP.NET Identity (`CmsDbContext`)
+**Depends on:** PostgreSQL/Npgsql, EF Core 10, ASP.NET Identity (`AccountsDbContext`)
 **Consumed by:** Content Domain Models, Admin CRUD Framework, CMS Bootstrap, Routing, Tests
 
 ---
 
-## 1. Single Unified DbContext
+## 1. The Contexts
 
-The CMS uses a single EF Core `DbContext`, `CmsDbContext`, which inherits from `IdentityDbContext`
-(non-generic — users are `IdentityUser`, roles `IdentityRole`). It covers the Identity tables, the
-content node/version/change-set tables, and every content-type-specific table. All tables live in one
-PostgreSQL database connected via `DefaultConnection`, and a single `__EFMigrationsHistory` table
-tracks migration history.
+All tables live in one PostgreSQL database connected via `DefaultConnection`. At runtime three contexts use it:
 
-The context declares **no `DbSet<>` properties at all**:
+| Context | Tables |
+|---|---|
+| `CmsDbContext` (content) | nodes, versions, relations, sites, routes, registrations, the key ring, and the tables of every installed content module and the host |
+| `AccountsDbContext` (an `IdentityDbContext`; users are `IdentityUser`, roles `IdentityRole`) | the ASP.NET Identity tables, `UserProfiles`, and what modules hang off a user (`ApiTokens`) |
+| `LoggingDbContext` | `LogEntries` |
 
-```csharp
-public class CmsDbContext : IdentityDbContext
-{
-    public CmsDbContext(DbContextOptions<CmsDbContext> options) : base(options) { }
+**Content is one context on purpose.** `ContentStore<T>` writes a node, its version, its relations and its type's row in
+one save and one transaction, and reads join them. A module or host adds its tables to that model with an
+`ICmsModelExtension`. **Accounts and the log are separate** because no content table refers to them: content names a user
+by id only. `UserManager` and `UserAdminService` share the scoped `AccountsDbContext`, so a user and their profile are
+created in one transaction.
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
-    {
-        base.OnModelCreating(modelBuilder);
-        modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
-    }
-}
-```
+`CmsDbContext` declares **no `DbSet<>` properties for content**.
 
 Entities are discovered through `IEntityTypeConfiguration<T>` classes in
 `WebWayCMS.Data/Data/EntityConfiguration/` and reached at runtime through `context.Set<T>()`. Adding a
@@ -164,8 +159,8 @@ copied from the version the save started from.
 One row per change to a page set: a page version plus every **active** zone item version in the page's
 zone tree (nested zones included), as `PageSetSnapshotItem` rows (`ItemNodeId`, `ItemVersionId`,
 denormalized `ZoneNodeId`/`Ordinal`), with `Kind`, `Note` and `StateHash` (a content hash, no version ids).
-Tables `PageSetSnapshots` / `PageSetSnapshotItems` (items cascade with their snapshot; the FKs to
-`ContentNodes`/`ContentVersions` are **restrict**). Written by `PageHistoryRecorder`, one of the
+Tables `PageSetSnapshots` / `PageSetSnapshotItems` (items cascade with their snapshot; there are no foreign keys to
+`ContentNodes`/`ContentVersions`, see [Migrations](#migrations)). Written by `PageHistoryRecorder`, one of the
 `IPageSetChangeHandler`s: page, page layout and zone writes report to `IPageSetRecorder`, which tells every handler and
 knows none of them. With no handler registered, nothing is recorded and the writes are unchanged.
 
@@ -400,13 +395,38 @@ sealed configuration class in `WebWayCMS.Data/Data/EntityConfiguration/`:
 | `ContentSeedRecordDTOEntityConfiguration` | `ContentSeedRecords` |
 | `CacheGenerationDTOEntityConfiguration` | `CacheGenerations` |
 
-Migrations live in `WebWayCMS.Data/Migrations/`, starting from `InitialCreate`. Production databases
-exist, so **every schema change is a new, additive migration** (`dotnet ef migrations add <Name> -p
-WebWayCMS.Data/WebWayCMS.Data.csproj -s WebWayCMS.Data/WebWayCMS.Data.csproj -c CmsDbContext -o Migrations`)
-that preserves existing data, and each one bumps `<Version>` in `Directory.Build.props` by 0.0.1. Existing
-migrations are never edited or regenerated: `./scripts/RebuildEFMigrations.sh` (wipes and regenerates a single
-`InitialCreate`) produces a history a deployed database cannot apply, so it is only for throwaway
-development databases.
+### Migrations
+
+Each module migrates its own tables, with its own migrations, context and history table. `CmsDbContext` has none: a
+**migrations-only** context per module (`CmsExtensionDbContext<TSelf>`, or `AccountsExtensionDbContext<TSelf>` for tables
+with a foreign key to a user) sees the whole model and migrates only the tables it owns.
+
+| Context | History table | Tables |
+|---|---|---|
+| `KernelMigrationsDbContext` | `__EFMigrationsHistory_Kernel` | everything below that no other row names |
+| `AccountsDbContext` | `__EFMigrationsHistory_Accounts` | `AspNet*`, `UserProfiles` |
+| `ApiTokensMigrationsDbContext` | `__EFMigrationsHistory_Mcp` | `ApiTokens` |
+| `MediaMigrationsDbContext` | `__EFMigrationsHistory_Media` | `Images`, `MediaBlobs`, `MediaBlobBytes` |
+| `ArticlesMigrationsDbContext` | `__EFMigrationsHistory_Articles` | `Articles`, `ArticleLists` |
+| `ContentBlocksMigrationsDbContext` | `__EFMigrationsHistory_ContentBlocks` | `ContentBlocks` |
+| `PageHistoryMigrationsDbContext` | `__EFMigrationsHistory_PageHistory` | `PageSetSnapshots`, `PageSetSnapshotItems` |
+| `EditingAwarenessMigrationsDbContext` | `__EFMigrationsHistory_EditingAwareness` | `EditorPresence`, `ContentActivity` |
+| `LoggingDbContext` | `__EFMigrationsHistory_Logging` | `LogEntries` |
+
+A schema change is a new, additive migration on the context that owns the table:
+
+```bash
+dotnet ef migrations add <Name> -p WebWayCMS.Data/WebWayCMS.Data.csproj -s WebWayCMS.Data/WebWayCMS.Data.csproj -c KernelMigrationsDbContext -o Migrations/Kernel
+```
+
+It preserves existing data and bumps `<Version>` in `Directory.Build.props` by 0.0.1. Existing migrations are never edited
+or regenerated. `MigrationContextTests` fails when a context's model and its migrations differ, and when a table has no
+owner or two.
+
+A module's table may have a foreign key to a kernel table, never the other way round. A foreign key that would block
+deleting content (`Restrict`) is not allowed either: on a host that no longer installs the module its rows stay, and the
+key would keep the content they name from being deleted. Guard it in code instead
+([store hooks](20-content-lifecycle.md#store-hooks)).
 
 ---
 
@@ -632,7 +652,7 @@ admin child CRUD, MCP).
    `AddWebWayCms(config, cms => cms.AddApplicationAssembly(assembly))` — no CMS source edit. See
    [14-host-extensibility](14-host-extensibility.md).
 
-3. **Add a migration** (additive, never a regenerated `InitialCreate`) and bump the version by 0.0.1.
+3. **Add a migration** (on the context that owns the table, see [Migrations](#migrations)) and bump the version by 0.0.1.
 
 4. **Register the store in DI** (`CmsRenderingRegistration.AddContentServices`):
    ```csharp

@@ -13,7 +13,7 @@ namespace WebWayCMS.Data.Services.Users;
 
 /// <summary>
 /// The default <see cref="IUserAdminService"/>: Identity's <see cref="UserManager{TUser}"/> /
-/// <see cref="RoleManager{TRole}"/> for account writes, the CMS context for listing and the
+/// <see cref="RoleManager{TRole}"/> for account writes, the accounts context (the one the managers save through, so a user and their profile commit together) for listing and the
 /// <see cref="UserProfileDTO"/> rows. Every successful write logs one audit line, which names users by id only: an
 /// email in the log would tie the ids left on content to a person after a purge.
 /// </summary>
@@ -28,7 +28,7 @@ public sealed class UserAdminService : IUserAdminService
     public const string NotFoundMessage = "User not found.";
     public const string DeletedMessage = "This user is deleted. Restore the user first.";
 
-    private readonly CmsDbContext _context;
+    private readonly AccountsDbContext _context;
     private readonly UserManager<IdentityUser> _users;
     private readonly RoleManager<IdentityRole> _roles;
     private readonly ILogger _logger = Log.ForContext<UserAdminService>();
@@ -36,7 +36,7 @@ public sealed class UserAdminService : IUserAdminService
     private readonly IReadOnlyList<IUserCredentialSource> _credentials;
 
     public UserAdminService(
-        CmsDbContext context,
+        AccountsDbContext context,
         UserManager<IdentityUser> users,
         RoleManager<IdentityRole> roles,
         IEnumerable<IUserCredentialSource> credentials)

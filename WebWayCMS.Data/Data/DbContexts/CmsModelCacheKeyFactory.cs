@@ -5,7 +5,7 @@ namespace WebWayCMS.Data.DbContexts;
 
 /// <summary>
 /// EF Core's default model cache key is <c>(contextType, designTime)</c> and ignores injected
-/// services, so two <see cref="CmsDbContext"/> instances carrying different
+/// services, so two <see cref="CmsDbContext"/> (or <see cref="AccountsDbContext"/>) instances carrying different
 /// <see cref="ICmsModelExtension"/> sets in the same process would share a stale model. This
 /// factory folds the extension instances' types into the key so distinct extension sets produce
 /// distinct cached models.
@@ -14,8 +14,8 @@ public sealed class CmsModelCacheKeyFactory : IModelCacheKeyFactory
 {
     public object Create(DbContext context, bool designTime)
     {
-        var extensions = context is CmsDbContext cms
-            ? cms.ModelExtensionTypes
+        var extensions = context is IExtensibleDbContext extensible
+            ? extensible.ModelExtensionTypes
             : Array.Empty<Type>();
 
         return new CmsModelCacheKey(context.GetType(), designTime, extensions);

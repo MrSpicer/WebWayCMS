@@ -2,7 +2,7 @@
 
 **Namespaces:**
 - `WebWayCMS` — `IWebWayCmsBuilder`, `WebWayCmsBuilder` (internal), `ServiceCollectionExtensions`
-- `WebWayCMS.Data.DbContexts` — `ICmsModelExtension`, `AssemblyModelExtension`, `DelegateModelExtension`, `CmsDbContext`, `CmsExtensionDbContext<TSelf>`, `CmsModelCacheKeyFactory`, `ContentModelConfiguration`
+- `WebWayCMS.Data.DbContexts` — `ICmsModelExtension`, `AssemblyModelExtension`, `DelegateModelExtension`, `CmsEntityContextAttribute`, `CmsDbContext`, `CmsExtensionDbContext<TSelf>`, `AccountsDbContext`, `AccountsExtensionDbContext<TSelf>`, `CmsModelCacheKeyFactory`, `ContentModelConfiguration`
 - `WebWayCMS.Startup` — `CmsAssemblyCatalog`, `CmsMigrationsContextCatalog` (internal singletons)
 
 **Consumed by:** a package host's `Program.cs`
@@ -22,8 +22,9 @@ The seam has two halves, which keep the CMS's own migrations untouched:
 - **Runtime model** — the host contributes `IEntityTypeConfiguration<T>` (or arbitrary
   `ICmsModelExtension` implementations) into `CmsDbContext`'s model via the builder callback.
 - **Migrations** — the host owns a migrations-only `DbContext` subclassing `CmsExtensionDbContext<TSelf>`,
-  which marks every CMS-owned and Identity table `ExcludeFromMigrations`. It gets its own history table
-  and its own migrations in the host assembly.
+  which migrates only the entity types of its own assembly; every other table in the model is excluded. It gets its own
+  history table and its own migrations in the host assembly. Override `Owns(Type)` when the entities and the context are
+  in different assemblies.
 
 ## 3. The Builder
 
@@ -140,11 +141,17 @@ entity configuration once — it feeds both the runtime model and the migrations
 
 ## 5. Migration-Ordering Contract
 
-`CmsMigrationRunner` migrates `CmsDbContext` **first**, then each context in `CmsMigrationsContextCatalog`
-in registration order. CMS-first ordering is what makes a host table's FK to `ContentVersions`
-resolvable. The host context's own history table keeps the CMS's `__EFMigrationsHistory` untouched, and
-`RebuildEFMigrations.sh` keeps working because `CmsDbContextFactory` passes an empty extension list to
-`CmsDbContext` at design time.
+`CmsMigrationRunner` migrates the CMS's own contexts **first**, the kernel's ahead of the others (see
+[Migrations](01-data-tier.md#migrations)), then each context in `CmsMigrationsContextCatalog` in registration order. That
+ordering is what makes a host table's FK to `ContentVersions` resolvable. Every context has its own history table, so a
+host's migrations and the CMS's never mix.
+
+### Tables that hang off a user
+
+An entity configuration belongs to the content context unless it says otherwise. For a table with a foreign key to a
+user, mark the configuration with `[CmsEntityContext(typeof(AccountsDbContext))]` and derive the migrations-only context
+from `AccountsExtensionDbContext<TSelf>`. `AddApplicationAssembly` then adds it to the accounts model instead. An
+`ICmsModelExtension` of your own names its context with `ContextType`.
 
 The FK from a host table to the excluded `ContentVersions` table (the `ConfigureContentLink` shared
 PK/FK with `OnDelete(Cascade)`) **is** emitted by EF Core 10 + Npgsql in the host's migration, so

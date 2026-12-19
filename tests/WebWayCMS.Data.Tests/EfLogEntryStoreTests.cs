@@ -14,14 +14,14 @@ public class EfLogEntryStoreTests
     private static readonly DateTimeOffset T0 = new(2026, 12, 11, 10, 0, 0, TimeSpan.Zero);
 
     private string _db = null!;
-    private CmsDbContext _ctx = null!;
+    private LoggingDbContext _ctx = null!;
     private EfLogEntryStore _store = null!;
 
     [SetUp]
     public void SetUp()
     {
         _db = TestContexts.NewDb();
-        _ctx = TestContexts.Cms(_db);
+        _ctx = TestContexts.Logging(_db);
         _store = new EfLogEntryStore(_ctx);
     }
 
@@ -60,7 +60,7 @@ public class EfLogEntryStoreTests
         await _store.WriteAsync([Entry(LogLevel.Error, exception: "boom", properties: properties)]);
 
         var id = _ctx.Set<LogEntryDTO>().Single().Id;
-        using var fresh = TestContexts.Cms(_db);
+        using var fresh = TestContexts.Logging(_db);
         var stored = await new EfLogEntryStore(fresh).GetAsync(id);
 
         Assert.That(stored, Is.Not.Null);

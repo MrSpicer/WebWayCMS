@@ -435,8 +435,6 @@ public class PublicContentChangeDetectorTests
         ctx.Add(new PageSetSnapshot { Id = Guid.NewGuid(), PageNodeId = Guid.NewGuid(), PageVersionId = Guid.NewGuid(), Kind = PageSetSnapshotKind.Draft });
         ctx.Add(new ContentSeedRecordDTO { SeedId = Guid.NewGuid(), ContentTypeKey = "x", NodeId = Guid.NewGuid(), ContentHash = "h", Source = "s" });
         ctx.Add(new MediaBlobDTO { Hash = "h", ContentType = "image/png", ByteLength = 1 });
-        ctx.Add(new UserProfileDTO { UserId = Guid.NewGuid().ToString() });
-        ctx.Add(new ApiTokenDTO { Id = Guid.NewGuid(), UserId = Guid.NewGuid().ToString(), Name = "n", TokenHash = "t" });
         ctx.Add(new FormComponentRegistrationDTO { Id = Guid.NewGuid(), ComponentName = "c" });
         ctx.Add(new EditorPresenceDTO { SessionId = Guid.NewGuid(), UserId = "u", ContentTypeKey = "pages" });
         ctx.Add(new ContentActivityDTO { UserId = "u", ContentTypeKey = "pages" });

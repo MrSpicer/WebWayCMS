@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
+using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 
 namespace WebWayCMS.Data.EntityConfiguration;
 
+[CmsEntityContext(typeof(LoggingDbContext))]
 public sealed class LogEntryDTOEntityConfiguration : IEntityTypeConfiguration<LogEntryDTO>
 {
     internal const int LevelMaxLength = 16;

@@ -3,12 +3,14 @@ using Microsoft.EntityFrameworkCore;
 namespace WebWayCMS.Data.DbContexts;
 
 /// <summary>
-/// A host-contributed piece of the EF Core model. Implementations are injected into
-/// <see cref="CmsDbContext"/> and applied, in registration order, after the CMS's own entity
-/// configurations. This is the seam a package consumer uses to add its own EF-backed content
-/// types without editing CMS source.
+/// A contributed piece of an EF Core model. Implementations are injected into the context they name and applied, in
+/// registration order, after its own entity configurations. This is the seam a module or host uses to add its
+/// EF-backed types without editing CMS source.
 /// </summary>
 public interface ICmsModelExtension
 {
+    /// <summary>The context whose model this extends: <see cref="CmsDbContext"/> (content) unless it says otherwise.</summary>
+    Type ContextType => typeof(CmsDbContext);
+
     void Configure(ModelBuilder modelBuilder);
 }

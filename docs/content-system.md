@@ -163,8 +163,8 @@ public sealed class MyContentDTOEntityConfiguration : IEntityTypeConfiguration<M
 
 The host owns its migrations via a context that subclasses `CmsExtensionDbContext<TSelf>`. It
 inherits `CmsDbContext.OnModelCreating` (so the host's entity configuration feeds both the runtime
-model and this migrations model) and then marks every CMS-owned and Identity table as excluded from
-migrations — this context only ever emits the host's own tables:
+model and this migrations model) and then excludes every table whose entity class is not in the context's own
+assembly — this context only ever emits the host's own tables:
 
 `MySite/Data/MySiteMigrationsDbContext.cs`
 
@@ -191,7 +191,7 @@ dotnet ef migrations add AddMyContent --context MySiteMigrationsDbContext
 
 The generated migration creates only `MyContents` (and its FK to `ContentVersions`); the CMS-owned
 tables are excluded. `MySiteMigrationsDbContext` gets its own history table
-(`__EFMigrationsHistory_MySite` — see step 9), leaving the CMS's `__EFMigrationsHistory` untouched.
+(`__EFMigrationsHistory_MySite` — see step 9), so the CMS's own histories are untouched.
 
 ### 5. Create ViewModels
 

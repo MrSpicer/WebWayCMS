@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -42,27 +40,15 @@ public static class ContentModelConfiguration
     }
 
     /// <summary>
-    /// Marks every entity whose CLR type lives in the <c>WebWayCMS.Data</c> assembly, the
-    /// ASP.NET Identity stores assembly or the Data Protection EF assembly (the key ring) as excluded from migrations. Used by
-    /// <see cref="CmsExtensionDbContext{TSelf}"/> so a host's migrations-only context leaves the
-    /// CMS-owned and Identity tables alone (the CMS migrates those itself, first) and only ever
-    /// emits the tables the host contributed. Assembly-based rather than a hardcoded list, so it
-    /// survives new CMS entities.
+    /// Excludes from migrations every table whose entity class <paramref name="owns"/> is false for. A migrations-only
+    /// context names what is its own instead of what is not, so a table added by any other module or by the kernel
+    /// never turns up in its next migration.
     /// </summary>
-    public static void ExcludeCmsOwnedTablesFromMigrations(this ModelBuilder modelBuilder)
+    public static void MigrateOnly(this ModelBuilder modelBuilder, Func<Type, bool> owns)
     {
-        var cmsAssembly = typeof(ContentModelConfiguration).Assembly;
-        var identityAssembly = typeof(IdentityUser).Assembly;
-        var dataProtectionAssembly = typeof(DataProtectionKey).Assembly;
-
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
-        {
-            var clrType = entityType.ClrType;
-            if (clrType.Assembly == cmsAssembly || clrType.Assembly == identityAssembly
-                || clrType.Assembly == dataProtectionAssembly)
-            {
-                entityType.SetIsTableExcludedFromMigrations(true);
-            }
-        }
+        ArgumentNullException.ThrowIfNull(modelBuilder);
+        ArgumentNullException.ThrowIfNull(owns);
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(t => !owns(t.ClrType)))
+            entityType.SetIsTableExcludedFromMigrations(true);
     }
 }

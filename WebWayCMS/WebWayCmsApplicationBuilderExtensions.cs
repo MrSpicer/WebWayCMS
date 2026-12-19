@@ -40,18 +40,22 @@ public static class WebWayCmsApplicationBuilderExtensions
         // Singletons are lazy: resolving the invalidation subscriber at startup is what runs its
         // constructor and subscribes it to the generation's Changed event (nothing else resolves it).
         app.Services.GetRequiredService<CmsCacheInvalidation>();
-        app.ApplyCmsPendingMigrations(throwOnError);
-        app.EnsureDefaultSite(throwOnError);
-        app.RunBootSteps(CmsBootPosition.BeforeRegistrations, throwOnError);
-        app.EnsureContentTypeRegistrationsSeeded(throwOnError);
-        app.EnsureWidgetRegistrationsSeeded(throwOnError);
-        app.EnsureFormComponentRegistrationsSeeded(throwOnError);
-        app.EnsurePageControllerRegistrationsSeeded(throwOnError);
-        app.EnsureCodeBasedRoutesSeeded(throwOnError);
-        app.RunBootSteps(CmsBootPosition.BeforeContent, throwOnError);
-        if (seedContent)
-            app.EnsureJsonContentSeeded(throwOnError);
-        app.RunBootSteps(CmsBootPosition.AfterContent, throwOnError);
+        // One host at a time, for the whole sequence: hosts that start together must not migrate or seed twice.
+        app.RunProvisioning(throwOnError, () =>
+        {
+            app.ApplyCmsPendingMigrations(throwOnError);
+            app.EnsureDefaultSite(throwOnError);
+            app.RunBootSteps(CmsBootPosition.BeforeRegistrations, throwOnError);
+            app.EnsureContentTypeRegistrationsSeeded(throwOnError);
+            app.EnsureWidgetRegistrationsSeeded(throwOnError);
+            app.EnsureFormComponentRegistrationsSeeded(throwOnError);
+            app.EnsurePageControllerRegistrationsSeeded(throwOnError);
+            app.EnsureCodeBasedRoutesSeeded(throwOnError);
+            app.RunBootSteps(CmsBootPosition.BeforeContent, throwOnError);
+            if (seedContent)
+                app.EnsureJsonContentSeeded(throwOnError);
+            app.RunBootSteps(CmsBootPosition.AfterContent, throwOnError);
+        });
         return app.ConfigureCmsPipeline();
     }
 }

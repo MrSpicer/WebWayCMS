@@ -1,13 +1,13 @@
 # Area 8: Identity & Authentication
 
 **Namespaces:**
-- `WebWayCMS.Data.DbContexts` — `CmsDbContext`
+- `WebWayCMS.Data.DbContexts` — `AccountsDbContext`
 - `WebWayCMS.Services` — `UserService`
 - `WebWayCMS.Identity` — `SmtpEmailSender`, `SmtpOptions`, `GoogleAuthOptions`, `MicrosoftAuthOptions`, `GitHubAuthOptions`
 - `WebWayCMS.Areas.Identity` — scaffolded ASP.NET Identity Razor Pages (in `WebWayCMS.Presentation`)
 - `WebWayCMS` — `AuthRateLimiting`, `CmsPasskeyEndpoints`
 
-**Depends on:** ASP.NET Identity, EF Core (`CmsDbContext`), ASP.NET Core rate limiting
+**Depends on:** ASP.NET Identity, EF Core (`AccountsDbContext`), ASP.NET Core rate limiting
 **Consumed by:** All admin controllers (`[Authorize(Roles = "Admin")]`), `UserService` consumed in views and admin write checks, `CmsIdentitySeeder` for seeding
 
 > Roles and the admin user are seeded only by `UseWebWayCmsAdmin`. A rendering-only host still has
@@ -191,7 +191,7 @@ services.AddDefaultIdentity<IdentityUser>(identityOptions =>
     identityOptions.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
 })
     .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<CmsDbContext>();
+    .AddEntityFrameworkStores<AccountsDbContext>();
 
 services.ConfigureApplicationCookie(cookieOptions =>
 {
@@ -470,8 +470,8 @@ Passkeys are supported by the `SignInManager`/`UserManager` passkey APIs added i
 WebWayCMS is an MVC/Razor Pages app rather than the Blazor Web App template that ships this feature's
 scaffolding, the endpoints and UI are hand-written against those framework-agnostic APIs.
 
-**Storage.** `CmsDbContext` sets `identityOptions.Stores.SchemaVersion =
-IdentitySchemaVersions.Version3`, which is what maps the `AspNetUserPasskeys` table.
+**Storage.** The accounts registration sets `identityOptions.Stores.SchemaVersion =
+IdentitySchemaVersions.Version3`, which is what maps the `AspNetUserPasskeys` table in `AccountsDbContext`.
 
 **Endpoints** (minimal APIs in `WebWayCMS/Startup/CmsPasskeyEndpoints.cs`, mapped from
 `CmsMiddlewarePipeline.MapCmsEndpoints` so both pipelines get them):

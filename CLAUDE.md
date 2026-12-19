@@ -7,19 +7,20 @@
 ## Commands
 
 - **Build:** `dotnet build`
-- **Rebuild Ef Migrations (destructive, do not use for schema changes any more, see Database Migrations):** `./scripts/RebuildEFMigrations.sh`
-- **Add a migration:** `dotnet tool restore && dotnet ef migrations add <Name> -p WebWayCMS.Data/WebWayCMS.Data.csproj -s WebWayCMS.Data/WebWayCMS.Data.csproj -c CmsDbContext -o Migrations`
+- **Add a migration** (on the context that owns the table, see [01-data-tier](docs/architecture/01-data-tier.md#migrations)): `dotnet tool restore && dotnet ef migrations add <Name> -p WebWayCMS.Data/WebWayCMS.Data.csproj -s WebWayCMS.Data/WebWayCMS.Data.csproj -c KernelMigrationsDbContext -o Migrations/Kernel`
 - **Run all tests + coverage gate:** `./scripts/RunTests.sh` (or `dotnet test WebWayCMS.sln`)
 - **Run one project's tests:** `dotnet test tests/WebWayCMS.Core.Tests/WebWayCMS.Core.Tests.csproj`
 - **Run integration host end-to-end (dev secrets — the CKEditor key from `CKEDITOR_LICENSE_KEY` or the TestHost user-secret `CKEditor:LicenseKey` — + docker compose; builds the libraries from source via project references, polls `http://localhost:45847`; tears down any existing stack and its DB volume first, so every start is a fresh database — add `-p`/`--persist` to keep the existing volume, or `-u`/`--update` to rebuild and redeploy only the web + rendering containers of a running stack, keeping postgres/smtp4dev and the data):** `./scripts/StartIntegrationHost.sh`
 - **Tear down integration host (drops the DB volume; add `-p`/`--persist` to keep it):** `./scripts/TearDownIntegrationhost.sh`
 
-## Database Migrations (beta: experimental production databases exist. all of these are sites owned by the creator of WebWay. these will be left behind when the move to beta occurs and a clean migration initialization will be created )
+## Database Migrations
 
-- The project is leaving alpha and production servers run (or will soon run) the software, so
-  **every schema change is a new, additive EF migration** on top of the existing ones. Never regenerate
-  `InitialCreate`, delete or edit an existing migration, or run `RebuildEFMigrations.sh` for a schema change:
-  a rebuilt migration history cannot be applied to a live database.
+- Each module migrates its own tables through its own context and history table, from one baseline. **Every schema change is
+  a new, additive EF migration** on the context that owns the table. Never regenerate a baseline or delete or edit an
+  existing migration: a rebuilt history cannot be applied to a live database.
+- A database from before the beta (one `__EFMigrationsHistory` with `InitialCreate`) is refused at boot, never migrated.
+- A module's table may reference a kernel table, never the reverse, and never with a `Restrict` key to content (its rows
+  outlive the module's removal).
 - Write migrations so existing data survives: add columns as nullable or with a default, backfill in the
   migration (`migrationBuilder.Sql(...)`) when needed, and split a rename/type change/drop into steps that
   preserve data. Review the generated `Up`/`Down` before keeping it (EF may emit a drop + add for a rename).

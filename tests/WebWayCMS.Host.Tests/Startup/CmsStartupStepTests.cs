@@ -47,6 +47,7 @@ public class CmsStartupStepTests
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         var db = Guid.NewGuid().ToString();
         builder.Services.AddDbContext<CmsDbContext>(o => o.UseInMemoryDatabase(db));
+        builder.Services.AddDbContext<AccountsDbContext>(o => o.UseInMemoryDatabase(db));
         builder.Services.AddWebWayCms();
         builder.Services.Configure<PublicUrlOptions>(o => o.BaseUrl = "https://www.example.com");
         configure(new WebWayCmsBuilder(builder.Services, new ConfigurationBuilder().Build()));

@@ -2,10 +2,12 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
+using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 
 namespace WebWayCMS.Data.EntityConfiguration;
 
+[CmsEntityContext(typeof(AccountsDbContext))]
 public sealed class UserProfileDTOEntityConfiguration : IEntityTypeConfiguration<UserProfileDTO>
 {
     public void Configure(EntityTypeBuilder<UserProfileDTO> entity)

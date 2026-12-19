@@ -23,23 +23,23 @@ public class ApiTokenServiceTests
     public void SetUp()
     {
         _db = TestContexts.NewDb();
-        using var ctx = TestContexts.Cms(_db);
+        using var ctx = TestContexts.Accounts(_db);
         ctx.Set<IdentityUser>().Add(new IdentityUser { Id = UserId, UserName = "a@example.com", Email = "a@example.com" });
         ctx.Set<IdentityUser>().Add(new IdentityUser { Id = OtherUserId, UserName = "b@example.com", Email = "b@example.com" });
         ctx.SaveChanges();
     }
 
-    private ApiTokenService NewService() => new(TestContexts.Cms(_db));
+    private ApiTokenService NewService() => new(TestContexts.Accounts(_db));
 
     private async Task<ApiTokenDTO> StoredAsync(Guid id)
     {
-        await using var ctx = TestContexts.Cms(_db);
+        await using var ctx = TestContexts.Accounts(_db);
         return await ctx.Set<ApiTokenDTO>().AsNoTracking().SingleAsync(t => t.Id == id);
     }
 
     private async Task UpdateAsync(Guid id, Action<ApiTokenDTO> change)
     {
-        await using var ctx = TestContexts.Cms(_db);
+        await using var ctx = TestContexts.Accounts(_db);
         change(await ctx.Set<ApiTokenDTO>().SingleAsync(t => t.Id == id));
         await ctx.SaveChangesAsync();
     }
@@ -148,11 +148,7 @@ public class ApiTokenServiceTests
     [Test]
     public async Task CreateAsync_SaveRacesAConcurrentCreate_ReturnsTheNameTakenError()
     {
-        var options = new DbContextOptionsBuilder<CmsDbContext>()
-            .UseInMemoryDatabase(_db)
-            .AddInterceptors(new FailingSaveInterceptor())
-            .Options;
-        await using var ctx = new CmsDbContext(options);
+        await using var ctx = TestContexts.Accounts(_db, new FailingSaveInterceptor());
 
         var result = await new ApiTokenService(ctx).CreateAsync(UserId, "Laptop", null);
 

@@ -93,9 +93,9 @@ app.UseWebWayCms(); // applies migrations, ensures the default site, seeds roles
 app.Run();
 ```
 
-`AddWebWayCms(IConfiguration)` registers all CMS services and the single EF Core
-`CmsDbContext` (PostgreSQL — CMS tables and ASP.NET Identity tables share one
-database and one `__EFMigrationsHistory`). `UseWebWayCms()` applies migrations, runs
+`AddWebWayCms(IConfiguration)` registers all CMS services and the EF Core contexts
+(PostgreSQL: content, accounts and the log share one database, and each module has its
+own migrations and history table). `UseWebWayCms()` applies migrations, runs
 the startup seeders, and wires up the request pipeline including routing. No
 further plumbing is required.
 
@@ -200,7 +200,7 @@ All comparisons are case-insensitive against the literal string `true`.
 One more variable applies only to the EF design-time tooling, not the running app:
 
 - `WEBWAYCMS_DESIGNTIME_CONNECTION` — connection string used by
-  `CmsDbContextFactory` when scaffolding migrations (default
+  the design-time context factories when scaffolding migrations (default
   `Host=localhost;Database=webwaycms_designtime;Username=postgres;Password=postgres`).
 
 ## 8. Dev-loop note when iterating on the CMS itself

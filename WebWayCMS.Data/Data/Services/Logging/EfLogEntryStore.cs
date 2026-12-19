@@ -11,14 +11,14 @@ namespace WebWayCMS.Data.Services.Logging;
 
 /// <summary>
 /// Keeps log entries in the CMS database's <c>LogEntries</c> table through EF Core. Only portable LINQ is used
-/// (no provider-specific functions or column types), so it works on whichever provider the CMS context runs on.
+/// (no provider-specific functions or column types), so it works on whichever provider the context runs on.
 /// Bounded columns are truncated rather than failing the batch.
 /// </summary>
 public sealed class EfLogEntryStore : ILogEntryStore
 {
-    private readonly CmsDbContext _context;
+    private readonly LoggingDbContext _context;
 
-    public EfLogEntryStore(CmsDbContext context)
+    public EfLogEntryStore(LoggingDbContext context)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
     }

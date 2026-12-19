@@ -30,7 +30,7 @@ public class UserAdminServiceTests
     private IServiceScope _scope = null!;
     private UserManager<IdentityUser> _users = null!;
     private UserAdminService _service = null!;
-    private CmsDbContext _context = null!;
+    private AccountsDbContext _context = null!;
     private string _actorId = null!;
 
     private IUserCredentialSource[] Credentials => [new ApiTokenCredentialSource(_context)];
@@ -43,10 +43,11 @@ public class UserAdminServiceTests
         services.AddLogging();
         services.AddDataProtection();
         // The passkey table exists only in a Version3 model. EF caches a context type's model, and the other
-        // suites build CmsDbContext without Identity options, so this one gets its own cache key: the CMS
+        // suites build AccountsDbContext without Identity options, so this one gets its own cache key: the CMS
         // key factory plus a marker extension.
         services.AddSingleton<ICmsModelExtension, PasskeyModelMarker>();
-        services.AddDbContext<CmsDbContext>(o => o
+        services.AddSingleton(ApiTokensMigrationsDbContext.ModelExtension);
+        services.AddDbContext<AccountsDbContext>(o => o
             .UseInMemoryDatabase(db)
             .ReplaceService<IModelCacheKeyFactory, CmsModelCacheKeyFactory>()
             .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
@@ -56,13 +57,13 @@ public class UserAdminServiceTests
                 o.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
             })
             .AddRoles<IdentityRole>()
-            .AddEntityFrameworkStores<CmsDbContext>()
+            .AddEntityFrameworkStores<AccountsDbContext>()
             .AddDefaultTokenProviders();
         _provider = services.BuildServiceProvider();
         _scope = _provider.CreateScope();
         _users = _scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         var roles = _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-        _context = _scope.ServiceProvider.GetRequiredService<CmsDbContext>();
+        _context = _scope.ServiceProvider.GetRequiredService<AccountsDbContext>();
         _service = new UserAdminService(_context, _users, roles, Credentials);
 
         foreach (var role in UserProfileRules.BuiltInRoles)

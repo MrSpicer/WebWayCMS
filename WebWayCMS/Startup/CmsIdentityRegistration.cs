@@ -49,7 +49,7 @@ internal static class CmsIdentityRegistration
                 }
                 )
             .AddRoles<IdentityRole>()
-            .AddEntityFrameworkStores<CmsDbContext>()
+            .AddEntityFrameworkStores<AccountsDbContext>()
             // Records each user's last sign-in on their profile.
             .AddSignInManager<CmsSignInManager>()
             // Invitation links: their own provider, so they outlive a 1-day password-reset link.

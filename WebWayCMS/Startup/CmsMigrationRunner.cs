@@ -26,41 +26,22 @@ internal static class CmsMigrationRunner
         }
 
         var logger = Log.ForContext(typeof(CmsMigrationRunner));
-        const int maxAttempts = 10;
-        var delay = TimeSpan.FromSeconds(3);
-
-        for (int attempt = 1; attempt <= maxAttempts; attempt++)
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        // Even with throwOnError off: serving from a database of another shape would fail on every request.
+        PreBetaDatabaseCheck.ThrowIfPreBeta(services.GetRequiredService<CmsDbContext>());
+        try
         {
-            try
-            {
-                using var scope = app.Services.CreateScope();
-                var services = scope.ServiceProvider;
-                Migrate(typeof(CmsDbContext), services, logger);
-
-                // Host migrations run second, in registration order, so a host table's FK to the
-                // CMS-owned ContentVersions table (already created above) is resolvable.
-                var catalog = services.GetService<CmsMigrationsContextCatalog>();
-                if (catalog != null)
-                {
-                    foreach (var contextType in catalog.Contexts)
-                        Migrate(contextType, services, logger);
-                }
-
-                return app;
-            }
-            catch (Exception ex) when (IsTransientDbStartupException(ex) && attempt < maxAttempts)
-            {
-                logger.Warning("Database not yet available (attempt {Attempt}/{Max}). Retrying in {Delay}s...",
-                    attempt, maxAttempts, delay.TotalSeconds);
-                Thread.Sleep(delay);
-                delay = TimeSpan.FromSeconds(Math.Min(delay.TotalSeconds * 2, 30));
-            }
-            catch (Exception ex)
-            {
-                logger.Error(ex, "An error occurred migrating CMS databases.");
-                if (throwOnError) throw;
-                return app;
-            }
+            // The kernel first, then the CMS's modules, then discovered modules and the host in registration order, so
+            // every table a foreign key points at exists by then.
+            var contributed = services.GetService<CmsMigrationsContextCatalog>()?.Contexts ?? [];
+            foreach (var contextType in CmsDatabaseRegistration.MigrationContexts.Concat(contributed))
+                Migrate(contextType, services, logger);
+        }
+        catch (Exception ex)
+        {
+            logger.Error(ex, "An error occurred migrating CMS databases.");
+            if (throwOnError) throw;
         }
 
         return app;
@@ -107,6 +88,7 @@ internal static class CmsMigrationRunner
         }
     }
 
+    /// <summary>Whether the database server could not be reached: it may still be starting.</summary>
     internal static bool IsTransientDbStartupException(Exception ex)
     {
         var inner = ex.InnerException;

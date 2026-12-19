@@ -1,35 +1,37 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.Services.Sites;
 
 namespace WebWayCMS.Data.DbContexts;
 
-public class CmsDbContext : IdentityDbContext, IDataProtectionKeyContext
+/// <summary>
+/// The content context: the kernel's tables and, through <see cref="ICmsModelExtension"/>s, those of every installed
+/// content module and the host. One context, so a content write and everything it touches save together. It has no
+/// migrations of its own: each module migrates its tables through a migrations-only context
+/// (<see cref="CmsExtensionDbContext{TSelf}"/>).
+/// </summary>
+public class CmsDbContext : DbContext, IDataProtectionKeyContext, IExtensibleDbContext
 {
     internal const string NoCurrentSiteMessage = "There is no current site: the default site has not been created yet.";
 
-    private readonly IEnumerable<ICmsModelExtension> _modelExtensions;
+    private readonly IReadOnlyList<ICmsModelExtension> _modelExtensions;
     private readonly ISiteContext? _siteContext;
 
     public CmsDbContext(
         DbContextOptions<CmsDbContext> options,
         IEnumerable<ICmsModelExtension>? modelExtensions = null,
         ISiteContext? siteContext = null)
-        : base(options)
+        : this((DbContextOptions)options, modelExtensions, siteContext)
     {
-        _modelExtensions = modelExtensions ?? Array.Empty<ICmsModelExtension>();
-        _siteContext = siteContext;
     }
 
     protected CmsDbContext(DbContextOptions options, IEnumerable<ICmsModelExtension>? modelExtensions, ISiteContext? siteContext = null)
         : base(options)
     {
-        _modelExtensions = modelExtensions ?? Array.Empty<ICmsModelExtension>();
+        _modelExtensions = CmsModelExtensions.For<CmsDbContext>(modelExtensions);
         _siteContext = siteContext;
     }
 
@@ -75,12 +77,14 @@ public class CmsDbContext : IdentityDbContext, IDataProtectionKeyContext
     /// </summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
-    internal IReadOnlyList<Type> ModelExtensionTypes => _modelExtensions.Select(e => e.GetType()).ToArray();
+    internal IReadOnlyList<Type> ModelExtensionTypes => CmsModelExtensions.TypesOf(_modelExtensions);
+
+    IReadOnlyList<Type> IExtensibleDbContext.ModelExtensionTypes => ModelExtensionTypes;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+        new AssemblyModelExtension(typeof(CmsDbContext).Assembly).Configure(modelBuilder);
         foreach (var extension in _modelExtensions)
         {
             extension.Configure(modelBuilder);

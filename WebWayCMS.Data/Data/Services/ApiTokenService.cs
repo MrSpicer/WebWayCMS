@@ -24,9 +24,9 @@ public sealed class ApiTokenService : IApiTokenService
     public const string RevokedSeedTokenMessage =
         "That seed token was revoked and stays revoked. Remove it from configuration or configure a new token.";
 
-    private readonly CmsDbContext _context;
+    private readonly AccountsDbContext _context;
 
-    public ApiTokenService(CmsDbContext context)
+    public ApiTokenService(AccountsDbContext context)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
     }

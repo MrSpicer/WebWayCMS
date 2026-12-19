@@ -57,7 +57,8 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
         // Only an assembly that has entity configurations joins the EF model: EF warns on every model build about
         // a scanned assembly without any (e.g. a widgets-only package).
         if (HasEntityConfigurations(assembly))
-            Services.AddSingleton<ICmsModelExtension>(new AssemblyModelExtension(assembly));
+            foreach (var extension in AssemblyModelExtension.ForEveryContext(assembly))
+                Services.AddSingleton<ICmsModelExtension>(extension);
         return this;
     }
 

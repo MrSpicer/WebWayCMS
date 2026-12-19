@@ -8,9 +8,9 @@ namespace WebWayCMS.Data.Services.Users;
 /// <summary>The MCP personal access tokens as an <see cref="IUserCredentialSource"/>.</summary>
 public sealed class ApiTokenCredentialSource : IUserCredentialSource
 {
-    private readonly CmsDbContext _context;
+    private readonly AccountsDbContext _context;
 
-    public ApiTokenCredentialSource(CmsDbContext context)
+    public ApiTokenCredentialSource(AccountsDbContext context)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
     }

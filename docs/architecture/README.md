@@ -97,7 +97,7 @@ Project references between them (nothing else — dependencies only flow downwar
 │  Data Tier                                                          │
 │  IVersionedContent (has-a ContentVersion) ← PageDTO · ArticleDTO    │
 │    · CMSRouteDTO · WidgetRegistrationDTO · ...                      │
-│  CmsDbContext (one context, IEntityTypeConfiguration<T> per entity) │
+│  CmsDbContext (content; an IEntityTypeConfiguration<T> per entity)   │
 │  IContentStore<T> · IContentZoneService                             │
 │  ICMSRouteService · IWidgetRegistrationService                      │
 │  IPageControllerRegistrationService                                 │
@@ -121,7 +121,7 @@ Project references between them (nothing else — dependencies only flow downwar
 ## Area Summaries
 
 ### [Area 1: Data Tier](01-data-tier.md)
-A single unified EF Core `DbContext` (`CmsDbContext`) holds all CMS and Identity tables. It declares no `DbSet`s — entities are discovered through `IEntityTypeConfiguration<T>` classes and reached via `Set<T>()`. Identity (`ContentNode`) is split from version (`ContentVersion`); content types compose a `ContentVersion` via `IVersionedContent`. `IContentStore<T>` provides generic versioned CRUD; `IContentZoneService` manages zones, items, and relation-based slot resolution (an item's `Zone` and a zone's `Owner` relation) with race-safe lazy zone creation on deterministic node ids; `ICMSRouteService` owns URL patterns.
+One EF Core context (`CmsDbContext`) holds all content tables, whichever module or host they come from; accounts (`AccountsDbContext`) and the database log (`LoggingDbContext`) have their own. Each module migrates its own tables with its own history table. Entities are discovered through `IEntityTypeConfiguration<T>` classes and reached via `Set<T>()`. Identity (`ContentNode`) is split from version (`ContentVersion`); content types compose a `ContentVersion` via `IVersionedContent`. `IContentStore<T>` provides generic versioned CRUD; `IContentZoneService` manages zones, items, and relation-based slot resolution (an item's `Zone` and a zone's `Owner` relation) with race-safe lazy zone creation on deterministic node ids; `ICMSRouteService` owns URL patterns.
 
 ### [Area 2: Form Generation & Configuration Metadata](02-form-generation.md)
 Pure-reflection subsystem that drives all admin form rendering from C# attributes. `[FormProperty]` decorates config class properties with editor type, validation hints, and layout options. `FormPropertyBuilder` reflects these into `List<FormPropertyInfo>`. `FormFieldsTagHelper` (`<form-fields for="@Model">`) renders Bulma-styled HTML from that list — no per-type Razor form boilerplate needed.
@@ -139,7 +139,7 @@ The business logic tier. `VersionedModel<T>` provides version history assembly. 
 Single `AdminContentController` (in `WebWayCMS.Admin`) handles all content type admin routes by delegating to registered `IAdminCrudHandler` implementations via `AdminHandlerRegistry`. Supports top-level CRUD, a generic children panel and reorder over containment relations, version history, and registry endpoints — all routed without per-type controllers. `ContentZoneApiController` provides a JSON API for inline zone editing. The MCP toolsets dispatch through the same registry.
 
 ### [Area 7: CMS Bootstrap & Application Startup](07-cms-bootstrap.md)
-The composition root. `AddWebWayCmsRendering` registers the single `CmsDbContext`, all services, registries, domain models, the in-house `IMapper`, and MVC application parts; `AddWebWayCmsAdmin` layers the admin surface and MCP on top. `UseWebWayCmsRendering`/`UseWebWayCmsAdmin` migrate the database, ensure the default site, sync the registrations (widgets, page types, form components, content types) and code-based routes, and — admin only — seed roles, the admin user and the JSON content seed (every CMS page), then configure the middleware pipeline and map endpoints.
+The composition root. `AddWebWayCmsRendering` registers the EF contexts, all services, registries, domain models, the in-house `IMapper`, and MVC application parts; `AddWebWayCmsAdmin` layers the admin surface and MCP on top. `UseWebWayCmsRendering`/`UseWebWayCmsAdmin` migrate the database, ensure the default site, sync the registrations (widgets, page types, form components, content types) and code-based routes, and — admin only — seed roles, the admin user and the JSON content seed (every CMS page), then configure the middleware pipeline and map endpoints.
 
 ### [Area 8: Identity & Authentication](08-identity-auth.md)
 Three roles: `Admin` (full access), `Editor` (content write access on permitted types), `User` (authenticated, no admin access). `UserService` singleton provides `IsUserAdmin`/`IsUserAuthor` for view-layer role checks. Admin user is seeded from `AdminUser:Email`/`AdminUser:Password` secrets at startup. Password policy requires 12+ characters with digits, upper, lower, and non-alphanumeric characters, backed by account lockout, hardened auth cookies, and per-IP rate limiting on the auth endpoints.
@@ -160,7 +160,7 @@ The CMS boots either full-stack or rendering-only. `AddWebWayCmsAdmin`/`UseWebWa
 Cross-cutting defences: a configurable Content-Security-Policy plus fixed security headers, server-side rich-text sanitization at the single save choke point, per-IP rate limiting on the Identity auth endpoints, Identity lockout and cookie hardening, and how the CKEditor license key reaches the browser without an inline script.
 
 ### [Area 14: Host Extensibility](14-host-extensibility.md)
-A package host can add its own EF-backed content type without touching CMS source. `AddWebWayCms(config, cms => …)` contributes `IEntityTypeConfiguration<T>` into `CmsDbContext`'s model and registers host mapping profiles, content stores, and a migrations-only `CmsExtensionDbContext<TSelf>` that owns the host's table while excluding every CMS/Identity table. Host migrations run after the CMS's, keyed by a separate history table.
+A package host can add its own EF-backed content type without touching CMS source. `AddWebWayCms(config, cms => …)` contributes `IEntityTypeConfiguration<T>` into `CmsDbContext`'s model and registers host mapping profiles, content stores, and a migrations-only `CmsExtensionDbContext<TSelf>` that migrates only the host's own tables. Host migrations run after the CMS's, keyed by a separate history table.
 
 ### [Area 15: JSON Content Seeding](15-content-seeding.md)
 A host (or a satellite content DLL) can ship a JSON file of serialized content that is discovered at startup (embedded resources, a configured disk folder, or `IWebWayCmsBuilder` registration) and created or updated in the database, then published. It reuses the admin CRUD dispatch generically and tracks each item's stable seed id through the `ContentSeedRecords` ledger, re-applying only when the content hash changes. Admin mode only.

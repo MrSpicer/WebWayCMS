@@ -47,9 +47,10 @@ public class DbContextTests
         }
 
         await using var verify = TestContexts.Cms(db);
+        await using var accounts = TestContexts.Accounts(db);
         Assert.Multiple(() =>
         {
-            Assert.That(verify.Users, Is.Not.Null);
+            Assert.That(accounts.Users, Is.Not.Null);
             Assert.That(verify.Set<ArticleDTO>().Count(), Is.EqualTo(1));
             Assert.That(verify.Set<ArticleListDTO>().Count(), Is.EqualTo(1));
         });

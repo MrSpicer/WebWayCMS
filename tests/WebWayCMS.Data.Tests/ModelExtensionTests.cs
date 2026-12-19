@@ -106,7 +106,7 @@ public class ModelExtensionTests
     }
 
     [Test]
-    public void CmsExtensionDbContext_ExcludesCmsAndIdentityButNotHostTables()
+    public void CmsExtensionDbContext_MigratesOnlyItsOwnAssemblysTables()
     {
         var extension = new AssemblyModelExtension(typeof(HostEntity).Assembly);
         using var db = new TestExtensionDbContext(ExtensionOptions(), new ICmsModelExtension[] { extension });
@@ -115,20 +115,21 @@ public class ModelExtensionTests
         Assert.Multiple(() =>
         {
             Assert.That(model.FindEntityType(typeof(ContentVersion))!.IsTableExcludedFromMigrations(), Is.True);
-            Assert.That(model.FindEntityType(typeof(IdentityUser))!.IsTableExcludedFromMigrations(), Is.True);
+            Assert.That(model.FindEntityType(typeof(ArticleDTO))!.IsTableExcludedFromMigrations(), Is.True);
+            Assert.That(model.FindEntityType(typeof(IdentityUser)), Is.Null, "accounts are in a context of their own");
             Assert.That(model.FindEntityType(typeof(HostEntity))!.IsTableExcludedFromMigrations(), Is.False);
         });
     }
 
     [Test]
-    public void ExcludeCmsOwnedTablesFromMigrations_ExcludesCmsAndIdentityButNotHost()
+    public void MigrateOnly_ExcludesEveryTableTheRuleDoesNotOwn()
     {
         var modelBuilder = new ModelBuilder();
         modelBuilder.Entity<ContentVersion>();
         modelBuilder.Entity<IdentityUser>();
         modelBuilder.Entity<HostEntity>();
 
-        modelBuilder.ExcludeCmsOwnedTablesFromMigrations();
+        modelBuilder.MigrateOnly(t => t == typeof(HostEntity));
 
         var model = modelBuilder.Model;
         Assert.Multiple(() =>
@@ -161,12 +162,12 @@ public class ModelExtensionTests
     }
 
     [Test]
-    public void ExcludeCmsOwnedTablesFromMigrations_ExcludesDataProtectionKeyRing()
+    public void MigrateOnly_ExcludesDataProtectionKeyRing()
     {
         var modelBuilder = new ModelBuilder();
         modelBuilder.Entity<DataProtectionKey>();
 
-        modelBuilder.ExcludeCmsOwnedTablesFromMigrations();
+        modelBuilder.MigrateOnly(t => t == typeof(HostEntity));
 
         Assert.That(modelBuilder.Model.FindEntityType(typeof(DataProtectionKey))!.IsTableExcludedFromMigrations(), Is.True);
     }
