@@ -20,7 +20,7 @@ public static class CmsQueryFilters
     public const string Site = "Site";
 
     /// <summary>The names of every filter, for <c>IgnoreQueryFilters</c>.</summary>
-    internal static readonly string[] SiteOnly = [Site];
+    public static readonly IReadOnlyCollection<string> SiteOnly = [Site];
 
     /// <summary>
     /// Adds the <see cref="Site"/> filter. Runs after every model contribution (host extensions included), so every

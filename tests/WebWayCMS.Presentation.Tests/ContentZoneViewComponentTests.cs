@@ -334,4 +334,26 @@ public class ContentZoneViewComponentTests
 
         Assert.That(_component.ViewComponentContext.ViewData["ContentZone:RenderMode"], Is.EqualTo(WidgetRenderMode.View));
     }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task WidgetThatIsNotInstalled_IsLeftOutOfThePage_AndMarkedInTheEditor(bool editMode)
+    {
+        var selector = Substitute.For<Microsoft.AspNetCore.Mvc.ViewComponents.IViewComponentSelector>();
+        selector.SelectComponent("Known").Returns(new Microsoft.AspNetCore.Mvc.ViewComponents.ViewComponentDescriptor());
+        selector.SelectComponent("Gone").Returns((Microsoft.AspNetCore.Mvc.ViewComponents.ViewComponentDescriptor?)null);
+        ViewComponentHarness.Attach(_component, s => s
+            .AddSingleton(selector)
+            .AddSingleton(Substitute.For<Microsoft.AspNetCore.Mvc.ViewEngines.ICompositeViewEngine>()));
+        _registry.GetComponentsByCategory().Returns(new Dictionary<string, IReadOnlyList<WidgetRegistrationInfo>>());
+        var vm = ZoneVm();
+        vm.ZoneObjects = [new() { ComponentName = "Known" }, new() { ComponentName = "Gone" }];
+        _model.GetViewModelByIdAsync(vm.Id, Arg.Any<CancellationToken>()).Returns(vm);
+
+        await _component.InvokeAsync(zoneId: vm.Id, editMode: editMode);
+
+        Assert.That(vm.ZoneObjects.Select(o => (o.ComponentName, o.IsInstalled)), Is.EqualTo(editMode
+            ? new[] { ("Known", true), ("Gone", false) }
+            : new[] { ("Known", true) }));
+    }
 }

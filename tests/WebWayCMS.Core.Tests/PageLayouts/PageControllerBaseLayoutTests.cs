@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ViewEngines;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -103,5 +104,23 @@ public class PageControllerBaseLayoutTests
             Assert.That(noResolver.HttpContext.Items.ContainsKey(CmsLayoutPageActivator.PendingLayoutItemKey), Is.False);
         });
         await resolver.Received(1).ResolveForPageAsync(Arg.Any<PageDTO?>(), Arg.Any<object?>(), Arg.Any<CancellationToken>());
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task View_LayoutFile_AppliesOnlyWhenThisHostHasIt(bool hasFile)
+    {
+        const string path = "/Views/Shared/_LayoutAdmin.cshtml";
+        var views = Substitute.For<ICompositeViewEngine>();
+        views.GetView(null, path, false).Returns(hasFile
+            ? ViewEngineResult.Found(path, Substitute.For<IView>())
+            : ViewEngineResult.NotFound(path, [path]));
+        var controller = Build();
+        controller.HttpContext.RequestServices = new ServiceCollection().AddSingleton(views).BuildServiceProvider();
+        controller.HttpContext.Items[ResolvedPageLayout.ItemKey] = new ResolvedPageLayout(Guid.NewGuid(), "_LayoutAdmin");
+
+        await controller.Index();
+
+        Assert.That(controller.HttpContext.Items.ContainsKey(CmsLayoutPageActivator.PendingLayoutItemKey), Is.EqualTo(hasFile));
     }
 }

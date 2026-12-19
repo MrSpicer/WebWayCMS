@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Include>[WebWayCMS.UserManagement]*</Include>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\WebWayCMS.UserManagement\WebWayCMS.UserManagement.csproj" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\WebWayCMS.Core.Tests\MvcHarness.cs" Link="Shared\MvcHarness.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />
+    <Compile Include="..\WebWayCMS.Mcp.Tests\TestCaller.cs" Link="Shared\TestCaller.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\ViewComponentHarness.cs" Link="Shared\ViewComponentHarness.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\WidgetComponentHarness.cs" Link="Shared\WidgetComponentHarness.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Users\IdentityTestDoubles.cs" Link="Shared\IdentityTestDoubles.cs" />
+  </ItemGroup>
+</Project>

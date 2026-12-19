@@ -11,8 +11,8 @@ using WebWayCMS.Data.Services;
 namespace WebWayCMS.Data.Tests;
 
 /// <summary>
-/// Route rows and media reference checks under the site filter: a route row takes its owner's site, and the global
-/// uniqueness checks (route patterns, blob references) look past the current site.
+/// Route rows under the site filter: a route row takes its owner's site, and the global
+/// uniqueness check on route patterns looks past the current site.
 /// </summary>
 [TestFixture]
 public class SiteScopedWriteTests
@@ -101,29 +101,5 @@ public class SiteScopedWriteTests
         var result = await Routes(a).UpsertAsync(new CMSRouteDTO { Pattern = "/y", OwningContentNodeId = owner, RouteNodeId = routeNode });
 
         Assert.That(result.ErrorMessage, Is.EqualTo("This route belongs to another content item."));
-    }
-
-    [Test]
-    public async Task MediaDelete_BlobUsedByAnImageInAnotherSite_IsRefused()
-    {
-        await using var a = SiteContexts.Cms(_db, SiteA);
-        var library = new MediaLibrary(a, new MediaBlobStore(a), new CmsTransaction(a));
-        var added = await library.AddAsync([0x89, 0x50, 0x4E, 0x47], "image/png", "a.png", 1, 1);
-
-        await using (var b = TestContexts.Cms(_db))
-        {
-            b.Set<ImageDTO>().Add(new ImageDTO
-            {
-                VersionId = Guid.NewGuid(),
-                BlobHash = added.Blob!.Hash,
-                AltText = "alt",
-                Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid(), SiteId = SiteB } }
-            });
-            await b.SaveChangesAsync();
-        }
-
-        var result = await library.DeleteAsync(added.Blob!.Hash);
-
-        Assert.That(result.ErrorMessage, Is.EqualTo(MediaLibrary.ReferencedMessage));
     }
 }

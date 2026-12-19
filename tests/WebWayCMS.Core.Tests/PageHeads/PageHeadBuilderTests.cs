@@ -13,6 +13,7 @@ using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Hosting;
 using WebWayCMS.Interfaces;
 using WebWayCMS.Linking;
+using WebWayCMS.Media;
 using WebWayCMS.Models.Image;
 using WebWayCMS.Pages;
 using WebWayCMS.Routing;
@@ -34,7 +35,7 @@ public class PageHeadBuilderTests
         _urls = Substitute.For<IPublicUrlBuilder>();
         _urls.Absolute(Arg.Any<string>()).Returns(c => "https://site.test" + c.Arg<string>());
         _images = Substitute.For<IImageReader>();
-        _builder = new PageHeadBuilder(_urls, _images);
+        _builder = new PageHeadBuilder(_urls, socialImages: new ImageSocialImageSource(_images));
     }
 
     private static PageDTO Page(string title = "About us")
@@ -61,8 +62,8 @@ public class PageHeadBuilderTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new PageHeadBuilder(null!, _images), Throws.ArgumentNullException);
-            Assert.That(() => new PageHeadBuilder(_urls, null!), Throws.ArgumentNullException);
+            Assert.That(() => new PageHeadBuilder(null!, socialImages: new ImageSocialImageSource(_images)), Throws.ArgumentNullException);
+            Assert.That(() => new PageHeadBuilder(_urls, socialImages: new ImageSocialImageSource(null!)), Throws.ArgumentNullException);
         });
     }
 
@@ -346,7 +347,7 @@ public class PageHeadBuilderTests
         var readContext = requestedEntries.Length == 0
             ? new FixedReadContext(ContentVariant.Default)
             : new FixedReadContext(requestedEntries.Select(e => new ContentVariant(e, string.Empty)).ToArray());
-        return new PageHeadBuilder(urls, images, new CmsLinkBuilder(readContext, cultures), cultures, routes);
+        return new PageHeadBuilder(urls, new CmsLinkBuilder(readContext, cultures), cultures, routes, socialImages: new ImageSocialImageSource(images));
     }
 
     private static (PageDTO Page, Guid PageId, ICMSRouteService Routes) RoutedPage(params CMSRouteDTO[] rows)
@@ -401,7 +402,7 @@ public class PageHeadBuilderTests
             new("es", false, 2, IsPublic: false)
         });
         var readContext = new FixedReadContext(ContentVariant.Default);
-        var builder = new PageHeadBuilder(_urls, _images, new CmsLinkBuilder(readContext, cultures), cultures, routes);
+        var builder = new PageHeadBuilder(_urls, new CmsLinkBuilder(readContext, cultures), cultures, routes, socialImages: new ImageSocialImageSource(_images));
 
         var head = await builder.BuildAsync(Context(page, null), null);
 
@@ -638,8 +639,8 @@ public class PageHeadBuilderTests
         context.Request.RouteValues["slug"] = "route-slug";
         context.Request.RouteValues["empty"] = null;
         var site = Site();
-        var builder = new PageHeadBuilder(_urls, _images,
-            new CmsLinkBuilder(new FixedReadContext(ContentVariant.Default), site), site, routes, [widget], zones);
+        var builder = new PageHeadBuilder(_urls,
+            new CmsLinkBuilder(new FixedReadContext(ContentVariant.Default), site), site, routes, [widget], zones, socialImages: new ImageSocialImageSource(_images));
         return (context, builder, widgetId);
     }
 

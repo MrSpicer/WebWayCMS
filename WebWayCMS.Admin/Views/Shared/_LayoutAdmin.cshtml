@@ -1,3 +1,4 @@
+@using Microsoft.Extensions.DependencyInjection
 @using WebWayCMS.Admin.Slots
 @using WebWayCMS.Controllers.Admin
 @using WebWayCMS.Data.Services.Sites
@@ -22,7 +23,7 @@
     var ckEditorLanguage = WebWayCMS.Presentation.Localization.CkEditorLanguage.For(System.Globalization.CultureInfo.CurrentUICulture.Name);
     // The scripts' texts in the admin's language (cms-text.js reads them; none in English).
     var scriptText = WebWayCMS.Forms.Localization.CmsScriptText.Build(
-        WebWayCMS.Admin.Localization.AdminScriptTexts.Keys.Concat(WebWayCMS.Presentation.Localization.PresentationScriptTexts.Keys),
+        Context.RequestServices.GetServices<WebWayCMS.Forms.Localization.CmsScriptTexts>().SelectMany(t => t.Keys).Distinct(),
         key => Localizer.GetString(key).Value);
 }
 
@@ -35,9 +36,9 @@
 	@await RenderSectionAsync("Meta", required: false)
 	<title>@ViewData["Title"]</title>
 
-	<link rel="stylesheet" href="~/_content/WebWayCMS.Presentation/lib/font-awesome/css/all.min.css" asp-append-version="true" />
-	<link rel="stylesheet" href="~/_content/WebWayCMS.Presentation/css/bulma.min.css" asp-append-version="true" />
-	<link rel="stylesheet" href="~/_content/WebWayCMS.Presentation/css/admin.css" asp-append-version="true" />
+	<link rel="stylesheet" href="~/_content/WebWayCMS.Accounts/lib/font-awesome/css/all.min.css" asp-append-version="true" />
+	<link rel="stylesheet" href="~/_content/WebWayCMS.Accounts/css/bulma.min.css" asp-append-version="true" />
+	<link rel="stylesheet" href="~/_content/WebWayCMS.Accounts/css/admin.css" asp-append-version="true" />
 
 	@* CKEditor loads on every admin page, so any rich-text field (forms, modals, zone editor) gets the editor.
 	   Subresource Integrity: a CDN-side change to the pinned release fails closed. Upgrading CKEditor means new hashes here,
@@ -120,11 +121,12 @@
 	{
 		<script src="@ckEditorLanguage.Url" integrity="@ckEditorLanguage.Integrity" crossorigin="anonymous"></script>
 	}
-	<script src="~/_content/WebWayCMS.Presentation/js/cms-text.js" asp-append-version="true"></script>
+	<script src="~/_content/WebWayCMS.Accounts/js/cms-text.js" asp-append-version="true"></script>
 	<script src="~/_content/WebWayCMS.Admin/js/admin.js" asp-append-version="true"></script>
 	<script src="~/_content/WebWayCMS.Admin/js/form-components.js" asp-append-version="true"></script>
-	<script src="~/_content/WebWayCMS.Admin/js/media-picker.js" asp-append-version="true"></script>
 	<script src="~/_content/WebWayCMS.Admin/js/relation-modal.js" asp-append-version="true"></script>
+	@* A module's form controls work in a modal too. *@
+	<partial name="_AdminSlot" model="new AdminSlotModel(AdminSlot.FormScripts)" />
 	@if (!isModal)
 	{
 		<partial name="_AdminSlot" model="new AdminSlotModel(AdminSlot.Scripts)" />

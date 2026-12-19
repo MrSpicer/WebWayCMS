@@ -12,7 +12,6 @@ using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Hosting;
 using WebWayCMS.Interfaces;
 using WebWayCMS.Linking;
-using WebWayCMS.Models.Image;
 using WebWayCMS.Routing;
 using WebWayCMS.Security;
 
@@ -32,24 +31,24 @@ public sealed class PageHeadBuilder : IPageHeadBuilder
     private const string NoFollow = "nofollow";
 
     private readonly IPublicUrlBuilder _urls;
-    private readonly IImageReader _images;
     private readonly ICmsLinkBuilder? _links;
     private readonly ISiteContext? _sites;
     private readonly ICMSRouteService? _routes;
     private readonly IReadOnlyList<IRoutableViewComponent> _widgets;
     private readonly IContentZoneService? _zones;
+    private readonly ISocialImageSource? _socialImages;
 
     public PageHeadBuilder(
         IPublicUrlBuilder urls,
-        IImageReader images,
         ICmsLinkBuilder? links = null,
         ISiteContext? sites = null,
         ICMSRouteService? routes = null,
         IEnumerable<IRoutableViewComponent>? widgets = null,
-        IContentZoneService? zones = null)
+        IContentZoneService? zones = null,
+        ISocialImageSource? socialImages = null)
     {
         _urls = urls ?? throw new ArgumentNullException(nameof(urls));
-        _images = images ?? throw new ArgumentNullException(nameof(images));
+        _socialImages = socialImages;
         _links = links;
         _sites = sites;
         _routes = routes;
@@ -254,12 +253,11 @@ public sealed class PageHeadBuilder : IPageHeadBuilder
 
     private async Task<(string Url, string Alt)?> SocialImageAsync(Guid? nodeId, CancellationToken ct)
     {
-        if (nodeId is not Guid id || id == Guid.Empty)
+        if (_socialImages == null || nodeId is not Guid id || id == Guid.Empty)
             return null;
 
-        var image = await _images.GetViewModelByNodeIdAsync(id, ct);
-        var url = image?.Url;
-        return string.IsNullOrEmpty(url) ? null : (_urls.Absolute(url), Clean(image!.AltText));
+        var image = await _socialImages.GetAsync(id, ct);
+        return image == null ? null : (_urls.Absolute(image.Url), Clean(image.Alt));
     }
 
     private static string FirstNonEmpty(params string?[] values)

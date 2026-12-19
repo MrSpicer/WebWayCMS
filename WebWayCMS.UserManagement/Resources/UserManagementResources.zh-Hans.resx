@@ -1,0 +1,441 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="A confirmation email was sent." xml:space="preserve">
+    <value>已发送确认电子邮件。</value>
+  </data>
+  <data name="A notification was sent to {0}." xml:space="preserve">
+    <value>已向 {0} 发送通知。</value>
+  </data>
+  <data name="API tokens revoked." xml:space="preserve">
+    <value>API 令牌已撤销。</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>账户</value>
+  </data>
+  <data name="Account locked. The user can't sign in until it is unlocked." xml:space="preserve">
+    <value>账户已锁定。解锁前该用户无法登录。</value>
+  </data>
+  <data name="Account unlocked." xml:space="preserve">
+    <value>账户已解锁。</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>操作</value>
+  </data>
+  <data name="Active API tokens" xml:space="preserve">
+    <value>有效的 API 令牌</value>
+  </data>
+  <data name="Add role" xml:space="preserve">
+    <value>添加角色</value>
+  </data>
+  <data name="All (not deleted)" xml:space="preserve">
+    <value>全部（未删除）</value>
+  </data>
+  <data name="All roles" xml:space="preserve">
+    <value>所有角色</value>
+  </data>
+  <data name="All users" xml:space="preserve">
+    <value>所有用户</value>
+  </data>
+  <data name="Built-in" xml:space="preserve">
+    <value>内置</value>
+  </data>
+  <data name="Changing it also changes the username. The new address must be confirmed before the user can sign in." xml:space="preserve">
+    <value>更改后用户名也会随之更改。新地址须经确认后，用户才能登录。</value>
+  </data>
+  <data name="Clear filter" xml:space="preserve">
+    <value>清除筛选</value>
+  </data>
+  <data name="Could not add the new user to the {0} role." xml:space="preserve">
+    <value>无法将新用户添加到 {0} 角色。</value>
+  </data>
+  <data name="Danger zone" xml:space="preserve">
+    <value>危险操作</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Delete permanently" xml:space="preserve">
+    <value>永久删除</value>
+  </data>
+  <data name="Delete user" xml:space="preserve">
+    <value>删除用户</value>
+  </data>
+  <data name="Delete {0}" xml:space="preserve">
+    <value>删除 {0}</value>
+  </data>
+  <data name="Delete {0} permanently? Their roles, logins, passkeys, API tokens and profile go too, and the email becomes free. This cannot be undone." xml:space="preserve">
+    <value>永久删除 {0}？其角色、登录方式、通行密钥、API 令牌和个人资料也将一并删除，该电子邮件地址将被释放。此操作无法撤消。</value>
+  </data>
+  <data name="Delete {0}? The account is locked and hidden from the list; you can restore it later or delete it permanently." xml:space="preserve">
+    <value>删除 {0}？该账户将被锁定并从列表中隐藏；之后可以恢复或永久删除。</value>
+  </data>
+  <data name="Deleted {0}. The account is locked and its email stays reserved until it is restored or deleted permanently." xml:space="preserve">
+    <value>已于 {0} 删除。该账户已锁定，其电子邮件地址将保留，直到恢复或永久删除。</value>
+  </data>
+  <data name="Display Name" xml:space="preserve">
+    <value>显示名称</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>电子邮件</value>
+  </data>
+  <data name="Email confirmed" xml:space="preserve">
+    <value>电子邮件已确认</value>
+  </data>
+  <data name="Email marked as confirmed." xml:space="preserve">
+    <value>电子邮件已标记为已确认。</value>
+  </data>
+  <data name="Enter a user ID (a GUID)." xml:space="preserve">
+    <value>输入用户 ID（GUID）。</value>
+  </data>
+  <data name="External logins" xml:space="preserve">
+    <value>外部登录</value>
+  </data>
+  <data name="Failed attempts" xml:space="preserve">
+    <value>失败次数</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>筛选</value>
+  </data>
+  <data name="Filter by role" xml:space="preserve">
+    <value>按角色筛选</value>
+  </data>
+  <data name="Filter by status" xml:space="preserve">
+    <value>按状态筛选</value>
+  </data>
+  <data name="First name" xml:space="preserve">
+    <value>名</value>
+  </data>
+  <data name="Invite user" xml:space="preserve">
+    <value>邀请用户</value>
+  </data>
+  <data name="Invited" xml:space="preserve">
+    <value>已邀请</value>
+  </data>
+  <data name="Invited {0}." xml:space="preserve">
+    <value>已邀请 {0}。</value>
+  </data>
+  <data name="Last login" xml:space="preserve">
+    <value>上次登录</value>
+  </data>
+  <data name="Last name" xml:space="preserve">
+    <value>姓</value>
+  </data>
+  <data name="Lists roles with their member counts; creates, renames and deletes custom roles." xml:space="preserve">
+    <value>列出角色及其成员数；创建、重命名和删除自定义角色。</value>
+  </data>
+  <data name="Lists users (role and status filters, paging, invitations) and manages a user on its own edit/{userId} route." xml:space="preserve">
+    <value>列出用户（角色和状态筛选、分页、邀请），并在其自身的 edit/{userId} 路由上管理用户。</value>
+  </data>
+  <data name="Lock" xml:space="preserve">
+    <value>锁定</value>
+  </data>
+  <data name="Locked until" xml:space="preserve">
+    <value>锁定至</value>
+  </data>
+  <data name="Manage" xml:space="preserve">
+    <value>管理</value>
+  </data>
+  <data name="Manage {0}" xml:space="preserve">
+    <value>管理 {0}</value>
+  </data>
+  <data name="Manages the user named by the URL (edit/{{userId}}). Choose a user ID to show one when the URL names none." xml:space="preserve">
+    <value>管理 URL 指定的用户（edit/{{userId}}）。可选择一个用户 ID，在 URL 未指定用户时显示。</value>
+  </data>
+  <data name="Manages user {0} (or the user named by the URL)." xml:space="preserve">
+    <value>管理用户 {0}（或 URL 指定的用户）。</value>
+  </data>
+  <data name="Mark email confirmed" xml:space="preserve">
+    <value>标记电子邮件为已确认</value>
+  </data>
+  <data name="Members" xml:space="preserve">
+    <value>成员</value>
+  </data>
+  <data name="Needed only when granting the Admin role." xml:space="preserve">
+    <value>仅在授予 Admin 角色时需要。</value>
+  </data>
+  <data name="Needed only when the invite grants the Admin role." xml:space="preserve">
+    <value>仅在邀请授予 Admin 角色时需要。</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>从未</value>
+  </data>
+  <data name="New name for {0}" xml:space="preserve">
+    <value>{0} 的新名称</value>
+  </data>
+  <data name="New role name" xml:space="preserve">
+    <value>新角色名称</value>
+  </data>
+  <data name="Next" xml:space="preserve">
+    <value>下一页</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="No users match" xml:space="preserve">
+    <value>没有匹配的用户</value>
+  </data>
+  <data name="Not set" xml:space="preserve">
+    <value>未设置</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Offer the Invite user form above the list." xml:space="preserve">
+    <value>在列表上方提供“邀请用户”表单。</value>
+  </data>
+  <data name="On" xml:space="preserve">
+    <value>开启</value>
+  </data>
+  <data name="Page Size" xml:space="preserve">
+    <value>每页数量</value>
+  </data>
+  <data name="Passkeys" xml:space="preserve">
+    <value>通行密钥</value>
+  </data>
+  <data name="Passkeys removed." xml:space="preserve">
+    <value>通行密钥已移除。</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="Phone number" xml:space="preserve">
+    <value>电话号码</value>
+  </data>
+  <data name="Previous" xml:space="preserve">
+    <value>上一页</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>移除</value>
+  </data>
+  <data name="Remove its members first" xml:space="preserve">
+    <value>请先移除其成员</value>
+  </data>
+  <data name="Remove passkeys" xml:space="preserve">
+    <value>移除通行密钥</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>重命名</value>
+  </data>
+  <data name="Resend confirmation email" xml:space="preserve">
+    <value>重新发送确认电子邮件</value>
+  </data>
+  <data name="Resend invitation" xml:space="preserve">
+    <value>重新发送邀请</value>
+  </data>
+  <data name="Reset two-factor" xml:space="preserve">
+    <value>重置双重身份验证</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>恢复</value>
+  </data>
+  <data name="Revoke API tokens" xml:space="preserve">
+    <value>撤销 API 令牌</value>
+  </data>
+  <data name="Role" xml:space="preserve">
+    <value>角色</value>
+  </data>
+  <data name="Role '{0}' created." xml:space="preserve">
+    <value>已创建角色“{0}”。</value>
+  </data>
+  <data name="Role '{0}' deleted." xml:space="preserve">
+    <value>已删除角色“{0}”。</value>
+  </data>
+  <data name="Role renamed to '{0}'." xml:space="preserve">
+    <value>角色已重命名为“{0}”。</value>
+  </data>
+  <data name="Roles" xml:space="preserve">
+    <value>角色</value>
+  </data>
+  <data name="Roles saved." xml:space="preserve">
+    <value>角色已保存。</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Save roles" xml:space="preserve">
+    <value>保存角色</value>
+  </data>
+  <data name="Saved. A new invitation was sent to {0}." xml:space="preserve">
+    <value>已保存。已向 {0} 发送新邀请。</value>
+  </data>
+  <data name="Saved. {0} must be confirmed before the user can sign in." xml:space="preserve">
+    <value>已保存。必须先确认 {0}，该用户才能登录。</value>
+  </data>
+  <data name="Security" xml:space="preserve">
+    <value>安全</value>
+  </data>
+  <data name="Send invitation" xml:space="preserve">
+    <value>发送邀请</value>
+  </data>
+  <data name="Send password reset" xml:space="preserve">
+    <value>发送密码重置</value>
+  </data>
+  <data name="Sent a confirmation email to {0}." xml:space="preserve">
+    <value>已向 {0} 发送确认电子邮件。</value>
+  </data>
+  <data name="Sent a new invitation to {0}." xml:space="preserve">
+    <value>已向 {0} 发送新邀请。</value>
+  </data>
+  <data name="Sent a password reset email to {0}." xml:space="preserve">
+    <value>已向 {0} 发送密码重置电子邮件。</value>
+  </data>
+  <data name="Set" xml:space="preserve">
+    <value>已设置</value>
+  </data>
+  <data name="Set a password on your account (Account → Password) before you delete users or grant the Admin role." xml:space="preserve">
+    <value>在删除用户或授予 Admin 角色之前，请先为您的账户设置密码（账户 → 密码）。</value>
+  </data>
+  <data name="Show Invite Form" xml:space="preserve">
+    <value>显示邀请表单</value>
+  </data>
+  <data name="Show Last Login" xml:space="preserve">
+    <value>显示上次登录</value>
+  </data>
+  <data name="Show Roles" xml:space="preserve">
+    <value>显示角色</value>
+  </data>
+  <data name="Show Status" xml:space="preserve">
+    <value>显示状态</value>
+  </data>
+  <data name="Show each user's account status in the list." xml:space="preserve">
+    <value>在列表中显示每个用户的账户状态。</value>
+  </data>
+  <data name="Show each user's roles in the list." xml:space="preserve">
+    <value>在列表中显示每个用户的角色。</value>
+  </data>
+  <data name="Show when each user last signed in." xml:space="preserve">
+    <value>显示每个用户上次登录的时间。</value>
+  </data>
+  <data name="Showing {0}–{1} of {2}" xml:space="preserve">
+    <value>显示第 {0}–{1} 项，共 {2} 项</value>
+  </data>
+  <data name="Sign out everywhere" xml:space="preserve">
+    <value>在所有设备上退出登录</value>
+  </data>
+  <data name="Sign-in" xml:space="preserve">
+    <value>登录</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="The action failed." xml:space="preserve">
+    <value>操作失败。</value>
+  </data>
+  <data name="The confirmation email could not be sent; check the mail settings and try again." xml:space="preserve">
+    <value>无法发送确认电子邮件；请检查邮件设置后重试。</value>
+  </data>
+  <data name="The email could not be sent; check the mail settings and try again." xml:space="preserve">
+    <value>无法发送电子邮件；请检查邮件设置后重试。</value>
+  </data>
+  <data name="The notification to {0} could not be sent; check the mail settings and try again." xml:space="preserve">
+    <value>无法向 {0} 发送通知；请检查邮件设置后重试。</value>
+  </data>
+  <data name="The user to manage when the URL does not name one. Leave empty to show only users opened from a list." xml:space="preserve">
+    <value>当 URL 未指定用户时要管理的用户。留空则仅显示从列表中打开的用户。</value>
+  </data>
+  <data name="The user will be signed out of every session." xml:space="preserve">
+    <value>该用户将从所有会话中注销。</value>
+  </data>
+  <data name="This email is already confirmed." xml:space="preserve">
+    <value>此电子邮件已确认。</value>
+  </data>
+  <data name="This user has no pending invitation." xml:space="preserve">
+    <value>此用户没有待处理的邀请。</value>
+  </data>
+  <data name="This user hasn't accepted their invitation yet. Resend the invitation instead." xml:space="preserve">
+    <value>此用户尚未接受邀请。请改为重新发送邀请。</value>
+  </data>
+  <data name="Two-factor" xml:space="preserve">
+    <value>双重验证</value>
+  </data>
+  <data name="Two-factor authentication was reset." xml:space="preserve">
+    <value>双重身份验证已重置。</value>
+  </data>
+  <data name="Unconfirmed" xml:space="preserve">
+    <value>未确认</value>
+  </data>
+  <data name="Unlock" xml:space="preserve">
+    <value>解锁</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>用户</value>
+  </data>
+  <data name="User ID" xml:space="preserve">
+    <value>用户 ID</value>
+  </data>
+  <data name="User deleted. Restore it, or delete it permanently." xml:space="preserve">
+    <value>用户已删除。可恢复该用户，或将其永久删除。</value>
+  </data>
+  <data name="User list pages" xml:space="preserve">
+    <value>用户列表分页</value>
+  </data>
+  <data name="User not found. It may have been deleted permanently." xml:space="preserve">
+    <value>未找到用户。该用户可能已被永久删除。</value>
+  </data>
+  <data name="User permanently deleted." xml:space="preserve">
+    <value>用户已永久删除。</value>
+  </data>
+  <data name="User restored." xml:space="preserve">
+    <value>用户已恢复。</value>
+  </data>
+  <data name="User roles" xml:space="preserve">
+    <value>用户角色</value>
+  </data>
+  <data name="Users" xml:space="preserve">
+    <value>用户</value>
+  </data>
+  <data name="Users (list)" xml:space="preserve">
+    <value>用户（列表）</value>
+  </data>
+  <data name="Users (single user)" xml:space="preserve">
+    <value>用户（单个用户）</value>
+  </data>
+  <data name="Users per page (1-200). Leave empty for 25." xml:space="preserve">
+    <value>每页用户数（1-200）。留空则为 25。</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="You" xml:space="preserve">
+    <value>您</value>
+  </data>
+  <data name="You can't delete your own account." xml:space="preserve">
+    <value>您不能删除自己的账户。</value>
+  </data>
+  <data name="You can't lock your own account." xml:space="preserve">
+    <value>您不能锁定自己的账户。</value>
+  </data>
+  <data name="Your account is locked. Contact an administrator." xml:space="preserve">
+    <value>您的账户已锁定。请联系管理员。</value>
+  </data>
+  <data name="Your password" xml:space="preserve">
+    <value>您的密码</value>
+  </data>
+  <data name="Your password is incorrect." xml:space="preserve">
+    <value>您的密码不正确。</value>
+  </data>
+  <data name="until an Admin unlocks it" xml:space="preserve">
+    <value>直至管理员解锁</value>
+  </data>
+  <data name="{0} login removed." xml:space="preserve">
+    <value>已移除 {0} 登录。</value>
+  </data>
+  <data name="{0} per page, with the Invite form. Opens each user at edit/{{userId}} under this page." xml:space="preserve">
+    <value>每页 {0} 个，含邀请表单。每个用户在此页面下的 edit/{{userId}} 打开。</value>
+  </data>
+  <data name="{0} per page. Opens each user at edit/{{userId}} under this page." xml:space="preserve">
+    <value>每页 {0} 个。每个用户在此页面下的 edit/{{userId}} 打开。</value>
+  </data>
+</root>

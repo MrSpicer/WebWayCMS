@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ViewEngines;
 using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Data.Models;
@@ -49,12 +50,20 @@ public abstract class PageControllerBase<TConfig> : Controller where TConfig : c
         await base.OnActionExecutionAsync(context, next);
     }
 
-    /// <summary>Every <c>View(...)</c> overload lands here: the view renders in the page's page layout, when it has one.</summary>
+    /// <summary>
+    /// Every <c>View(...)</c> overload lands here: the view renders in the page's page layout, when it has one whose
+    /// file this host has. The admin's layout file is not on a host without the admin, and a removed module takes its
+    /// files along; such a page keeps its <c>_ViewStart</c> layout.
+    /// </summary>
     public override ViewResult View(string? viewName, object? model)
     {
-        if (CurrentPageLayout is { } layout)
+        if (CurrentPageLayout is { } layout && HasFile(layout.ViewPath))
             CmsLayoutPageActivator.Mark(HttpContext, layout.ViewPath);
 
         return base.View(viewName, model);
     }
+
+    private bool HasFile(string viewPath)
+        => HttpContext.RequestServices.GetService<ICompositeViewEngine>() is not { } views
+           || views.GetView(executingFilePath: null, viewPath, isMainPage: false).Success;
 }

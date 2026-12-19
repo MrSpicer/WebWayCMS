@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What a module needs to offer MCP tools, without the MCP server itself. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Description>What a module needs to offer MCP tools, without the MCP server itself.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WebWayCMS.Mcp.Tools.Tests" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ModelContextProtocol.Core" />
+    <ProjectReference Include="..\WebWayCMS.Core\WebWayCMS.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- Accounts: ASP.NET Core Identity, its pages, passkeys, two-factor sign-in, auth rate limiting and account email. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <Description>Accounts: ASP.NET Core Identity, its pages, passkeys, two-factor sign-in, auth rate limiting and account email.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WebWayCMS.Accounts.Tests" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.UI" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="QRCoder" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <ProjectReference Include="..\WebWayCMS.Kernel\WebWayCMS.Kernel.csproj" />
+  </ItemGroup>
+
+  <!-- The admin styles, shared by the Identity and admin layouts. The output is committed too: static web assets
+       are globbed from wwwroot before this target runs. -->
+  <Target Name="CompileSass" BeforeTargets="BeforeBuild">
+    <Exec Command="npx sass Styles/admin.scss:wwwroot/css/admin.css --no-source-map --style=compressed" />
+  </Target>
+</Project>

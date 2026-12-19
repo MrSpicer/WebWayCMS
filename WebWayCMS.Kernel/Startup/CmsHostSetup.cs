@@ -1,0 +1,71 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+using WebWayCMS.Caching;
+
+namespace WebWayCMS.Startup;
+
+/// <summary>The one way a host is put together, whatever its kind: the public entry points only name the kind.</summary>
+internal static class CmsHostSetup
+{
+    /// <param name="withDatabase">False when the caller registers the database contexts itself.</param>
+    internal static IServiceCollection AddCms(
+        IServiceCollection services,
+        IConfiguration configuration,
+        Action<IWebWayCmsBuilder>? configure,
+        CmsHostKinds hostKind,
+        bool withDatabase = true)
+    {
+        var builder = new WebWayCmsBuilder(services, configuration, hostKind, withDatabase);
+
+        if (withDatabase)
+            CmsDatabaseRegistration.ConfigureDatabaseServices(services, configuration);
+        // Referenced self-registering modules first, so the host's callback runs last and its registrations win; both
+        // before the catalogs, which every seeder and MVC part list read, and before the kernel's TryAdd defaults.
+        CmsModuleDiscovery.Apply(builder);
+        configure?.Invoke(builder);
+        builder.RegisterCatalogs();
+
+        CmsHttpInfrastructureRegistration.ConfigureForwardedHeaders(services, configuration);
+        CmsHttpInfrastructureRegistration.ConfigurePublicUrl(services, configuration);
+        CmsRenderingRegistration.AddRenderingCoreTypes(
+            services, builder.Profiles, builder.Assemblies, builder.SkippedAssemblies, hostKind == CmsHostKinds.Admin);
+        CmsSiteRegistration.ConfigureSites(services, configuration);
+        CmsCachingRegistration.ConfigureCaching(services, configuration);
+        if (withDatabase)
+        {
+            CmsDataProtectionRegistration.ConfigureDataProtection(services, configuration);
+            CmsHealthCheckRegistration.ConfigureHealthChecks(services, configuration);
+        }
+
+        CmsLocalizationRegistration.ConfigureLocalization(services);
+        services.Configure<CspOptions>(configuration.GetSection(CspOptions.SectionName));
+        // The admin surface enables the draft preview (/_preview).
+        services.AddSingleton(new CmsDeploymentOptions { IsAdminMode = hostKind == CmsHostKinds.Admin });
+        return services;
+    }
+
+    internal static WebApplication UseCms(WebApplication app, bool throwOnError)
+    {
+        // Singletons are lazy: resolving the invalidation subscriber at startup is what runs its
+        // constructor and subscribes it to the generation's Changed event (nothing else resolves it).
+        app.Services.GetRequiredService<CmsCacheInvalidation>();
+        // One host at a time, for the whole sequence: hosts that start together must not migrate or seed twice.
+        app.RunProvisioning(throwOnError, () =>
+        {
+            app.ApplyCmsPendingMigrations(throwOnError);
+            app.EnsureDefaultSite(throwOnError);
+            app.RunBootSteps(CmsBootPosition.BeforeRegistrations, throwOnError);
+            app.EnsureContentTypeRegistrationsSeeded(throwOnError);
+            app.EnsureWidgetRegistrationsSeeded(throwOnError);
+            app.EnsureFormComponentRegistrationsSeeded(throwOnError);
+            app.EnsurePageControllerRegistrationsSeeded(throwOnError);
+            app.EnsureCodeBasedRoutesSeeded(throwOnError);
+            app.RunBootSteps(CmsBootPosition.BeforeContent, throwOnError);
+            app.EnsureJsonContentSeeded(throwOnError);
+            app.RunBootSteps(CmsBootPosition.AfterContent, throwOnError);
+        });
+        return app.ConfigureCmsPipeline();
+    }
+}

@@ -1351,8 +1351,8 @@ public class ContentZoneModelTests
     {
         var child = Items;
         var versionId = Guid.NewGuid();
-        var entry = new PageSetSnapshot { Id = Guid.NewGuid(), CreatedUtc = DateTime.UtcNow };
-        _deletionHook.RefuseAsync(versionId, Arg.Any<CancellationToken>()).Returns(PageHistoryVersionHook.VersionInHistory(entry));
+        const string inHistory = "This version is part of the page history entry from 2026-10-01 09:30 UTC.";
+        _deletionHook.RefuseAsync(versionId, Arg.Any<CancellationToken>()).Returns(inHistory);
 
         var (success, error) = await child.TryDeleteVersionAsync(versionId);
         var deleted = await child.DeleteVersionAsync(versionId);
@@ -1360,7 +1360,7 @@ public class ContentZoneModelTests
         Assert.Multiple(() =>
         {
             Assert.That(success, Is.False);
-            Assert.That(error, Is.EqualTo(WebWayCMS.Models.PageHistory.PageHistoryMessages.VersionInHistory(entry)));
+            Assert.That(error, Is.EqualTo(inHistory));
             Assert.That(deleted, Is.False);
         });
         await _itemStore.DidNotReceive().DeleteVersionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());

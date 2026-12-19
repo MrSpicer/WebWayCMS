@@ -1,25 +1,9 @@
-@using Microsoft.AspNetCore.WebUtilities
 @using WebWayCMS.Models.Shared
 @model ListPaging
 @*
     The admin lists' pager: "Showing a–b of N" with Previous/Next. The links keep the request's other query
     values (filters such as ?list= or ?ContentZoneNodeId=) and replace skip/take. Nothing when one page holds all.
 *@
-@functions {
-    private string PageUrl(int skip)
-    {
-        var query = Context.Request.Query
-            .Where(q => !string.Equals(q.Key, ListPaging.SkipQueryKey, StringComparison.OrdinalIgnoreCase)
-                     && !string.Equals(q.Key, ListPaging.TakeQueryKey, StringComparison.OrdinalIgnoreCase))
-            .SelectMany(q => q.Value.Select(v => new KeyValuePair<string, string?>(q.Key, v)))
-            .ToList();
-        if (skip > 0)
-            query.Add(new(ListPaging.SkipQueryKey, skip.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        if (Model.Take != WebWayCMS.Data.Services.ContentPaging.DefaultTake)
-            query.Add(new(ListPaging.TakeQueryKey, Model.Take.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        return QueryHelpers.AddQueryString(Context.Request.PathBase + Context.Request.Path, query);
-    }
-}
 @if (Model.HasPrevious || Model.HasNext)
 {
     // Past the end (a stale link after deletes): Previous goes to the last page that has items.
@@ -43,14 +27,14 @@
             <div class="buttons level-item">
                 @if (Model.HasPrevious)
                 {
-                    <a href="@PageUrl(previousSkip)" class="button is-small">
+                    <a href="@ListPagerUrls.PageUrl(Context.Request, Model, previousSkip)" class="button is-small">
                         <span class="icon"><i class="fas fa-chevron-left" aria-hidden="true"></i></span>
                         <span>@Localizer["Previous"]</span>
                     </a>
                 }
                 @if (Model.HasNext)
                 {
-                    <a href="@PageUrl(Model.Skip + Model.Take)" class="button is-small">
+                    <a href="@ListPagerUrls.PageUrl(Context.Request, Model, Model.Skip + Model.Take)" class="button is-small">
                         <span>@Localizer["Next"]</span>
                         <span class="icon"><i class="fas fa-chevron-right" aria-hidden="true"></i></span>
                     </a>

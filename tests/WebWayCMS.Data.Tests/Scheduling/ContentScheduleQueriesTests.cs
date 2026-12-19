@@ -39,4 +39,29 @@ public class ContentScheduleQueriesTests
     public void ScheduledPublishMessage_NamesTheUtcTime()
         => Assert.That(ContentScheduleQueries.ScheduledPublishMessage(Now.AddMinutes(5)),
             Is.EqualTo("Scheduled: goes live at 2026-12-12 12:05 UTC."));
+
+    [Test]
+    public void Queries_SplitTheSchedulesAroundNow()
+    {
+        static ContentVersion Start(DateTime start) => new()
+        {
+            Id = Guid.NewGuid(), Node = new ContentNode(), IsCurrentDraft = true, State = ContentVersionState.Draft,
+            CreatedUtc = Now.AddHours(-3), PublishStartUtc = start,
+        };
+        static ContentVersion End(DateTime end) => new()
+        {
+            Id = Guid.NewGuid(), Node = new ContentNode(), State = ContentVersionState.Published,
+            PublishedUtc = Now.AddHours(-3), PublishEndUtc = end,
+        };
+        ContentVersion dueStart = Start(Now), pendingStart = Start(Now.AddHours(1)), dueEnd = End(Now), pendingEnd = End(Now.AddHours(1));
+        var versions = new[] { dueStart, pendingStart, dueEnd, pendingEnd, Start(Now.AddHours(-4)), End(Now.AddHours(-4)) }.AsQueryable();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(versions.DueStarts(Now), Is.EqualTo(new[] { dueStart }));
+            Assert.That(versions.PendingStarts(Now), Is.EqualTo(new[] { pendingStart }));
+            Assert.That(versions.DueEnds(Now), Is.EqualTo(new[] { dueEnd }));
+            Assert.That(versions.PendingEnds(Now), Is.EqualTo(new[] { pendingEnd }));
+        });
+    }
 }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 using WebWayCMS.Data.DbContexts;
 
@@ -13,6 +14,8 @@ internal static class SiteContexts
         new(new DbContextOptionsBuilder<CmsDbContext>()
                 .UseInMemoryDatabase(db)
                 .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+                .ReplaceService<IModelCacheKeyFactory, CmsModelCacheKeyFactory>()
                 .Options,
+            ModuleModelExtension.Content,
             siteContext: new TestSiteContext(siteId));
 }

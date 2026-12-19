@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="A media blob cannot be empty." xml:space="preserve">
+    <value>媒体文件不能为空。</value>
+  </data>
+  <data name="A media blob hash is required." xml:space="preserve">
+    <value>媒体文件哈希为必填项。</value>
+  </data>
+  <data name="A media content type is required." xml:space="preserve">
+    <value>媒体内容类型为必填项。</value>
+  </data>
+  <data name="A media file cannot be empty." xml:space="preserve">
+    <value>媒体文件不能为空。</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>操作</value>
+  </data>
+  <data name="Alt Text" xml:space="preserve">
+    <value>替代文本</value>
+  </data>
+  <data name="An error occurred while saving the image." xml:space="preserve">
+    <value>保存图片时出错。</value>
+  </data>
+  <data name="Blob Hash" xml:space="preserve">
+    <value>文件哈希</value>
+  </data>
+  <data name="Caption" xml:space="preserve">
+    <value>说明文字</value>
+  </data>
+  <data name="Choose a file to upload." xml:space="preserve">
+    <value>请选择要上传的文件。</value>
+  </data>
+  <data name="Choose an existing image content item." xml:space="preserve">
+    <value>选择一个现有的图片内容项。</value>
+  </data>
+  <data name="Choose an image..." xml:space="preserve">
+    <value>选择图片…</value>
+  </data>
+  <data name="Describe the image for screen readers and for when it cannot be displayed." xml:space="preserve">
+    <value>为屏幕阅读器以及图片无法显示时描述此图片。</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>编辑</value>
+  </data>
+  <data name="Edit Image" xml:space="preserve">
+    <value>编辑图片</value>
+  </data>
+  <data name="Height" xml:space="preserve">
+    <value>高度</value>
+  </data>
+  <data name="Image Picker" xml:space="preserve">
+    <value>图片选择器</value>
+  </data>
+  <data name="Images" xml:space="preserve">
+    <value>图片</value>
+  </data>
+  <data name="List of images" xml:space="preserve">
+    <value>图片列表</value>
+  </data>
+  <data name="Modified" xml:space="preserve">
+    <value>修改时间</value>
+  </data>
+  <data name="New Image" xml:space="preserve">
+    <value>新建图片</value>
+  </data>
+  <data name="No file selected" xml:space="preserve">
+    <value>未选择文件</value>
+  </data>
+  <data name="No image selected." xml:space="preserve">
+    <value>未选择图片。</value>
+  </data>
+  <data name="No images yet" xml:space="preserve">
+    <value>暂无图片</value>
+  </data>
+  <data name="Open image" xml:space="preserve">
+    <value>打开图片</value>
+  </data>
+  <data name="Optional class applied to the rendered image." xml:space="preserve">
+    <value>应用于所呈现图片的可选类。</value>
+  </data>
+  <data name="Optional visible caption." xml:space="preserve">
+    <value>可选的可见说明文字。</value>
+  </data>
+  <data name="Original File Name" xml:space="preserve">
+    <value>原始文件名</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>预览</value>
+  </data>
+  <data name="Renders an image from the CMS media library." xml:space="preserve">
+    <value>呈现 CMS 媒体库中的图片。</value>
+  </data>
+  <data name="SVG images are not accepted because they can contain scripts. Use PNG, JPEG, GIF, or WebP." xml:space="preserve">
+    <value>不接受 SVG 图片，因为其中可能包含脚本。请使用 PNG、JPEG、GIF 或 WebP。</value>
+  </data>
+  <data name="Show caption" xml:space="preserve">
+    <value>显示说明文字</value>
+  </data>
+  <data name="Slug" xml:space="preserve">
+    <value>别名</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="That file is not a supported image. Use PNG, JPEG, GIF, or WebP." xml:space="preserve">
+    <value>该文件不是受支持的图片。请使用 PNG、JPEG、GIF 或 WebP。</value>
+  </data>
+  <data name="That image file could not be found. Upload the image again." xml:space="preserve">
+    <value>找不到该图片文件。请重新上传图片。</value>
+  </data>
+  <data name="That image no longer exists." xml:space="preserve">
+    <value>该图片已不存在。</value>
+  </data>
+  <data name="The file is empty." xml:space="preserve">
+    <value>文件为空。</value>
+  </data>
+  <data name="The image could not be deleted." xml:space="preserve">
+    <value>无法删除图片。</value>
+  </data>
+  <data name="The image could not be stored." xml:space="preserve">
+    <value>无法存储图片。</value>
+  </data>
+  <data name="The image could not be uploaded." xml:space="preserve">
+    <value>无法上传图片。</value>
+  </data>
+  <data name="The image file is truncated or corrupt." xml:space="preserve">
+    <value>图片文件已截断或损坏。</value>
+  </data>
+  <data name="The image is larger than the {0} MB upload limit." xml:space="preserve">
+    <value>图片超过 {0} MB 的上传限制。</value>
+  </data>
+  <data name="The media library could not be listed." xml:space="preserve">
+    <value>无法列出媒体库。</value>
+  </data>
+  <data name="This image is still used by one or more content items." xml:space="preserve">
+    <value>此图片仍被一个或多个内容项使用。</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>标题</value>
+  </data>
+  <data name="Translate" xml:space="preserve">
+    <value>翻译</value>
+  </data>
+  <data name="Upload a PNG, JPEG, GIF, or WebP file." xml:space="preserve">
+    <value>上传 PNG、JPEG、GIF 或 WebP 文件。</value>
+  </data>
+  <data name="Upload images to use across your site." xml:space="preserve">
+    <value>上传图片以在整个站点中使用。</value>
+  </data>
+  <data name="Uploads an image and stores its content hash." xml:space="preserve">
+    <value>上传图片并保存其内容哈希。</value>
+  </data>
+  <data name="Width" xml:space="preserve">
+    <value>宽度</value>
+  </data>
+  <data name="{0} images are not accepted by this site." xml:space="preserve">
+    <value>此站点不接受 {0} 图片。</value>
+  </data>
+</root>

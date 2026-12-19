@@ -26,8 +26,7 @@ public static class AdminCultureNeutral
             return false;
 
         var action = http.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
-        var routeValues = http.GetRouteData()?.Values ?? http.Request.RouteValues;
-        return IsNeutralAction(action, routeValues, registry);
+        return IsNeutralAction(action, http.GetRouteData().Values, registry);
     }
 
     /// <summary>

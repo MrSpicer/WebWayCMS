@@ -1,3 +1,5 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Navigation
 @using Microsoft.AspNetCore.Identity
 @using WebWayCMS.Admin.Variants
 @using WebWayCMS.Models.CMSRoute;
@@ -107,9 +109,12 @@
                     <a class="navbar-item" href="/wadmin/contenttypes" aria-current="@(currentPath.StartsWith("/wadmin/contenttypes") ? "page" : null)">
                         @Localizer.Name(names.PluralDisplayNameOr("contenttypes", "Content Types"))
                     </a>
-                    <a class="navbar-item" href="/wadmin/apitokens" aria-current="@(currentPath.StartsWith("/wadmin/apitokens") ? "page" : null)">
-                        @Localizer["API Tokens"]
-                    </a>
+                    @foreach (var link in Context.RequestServices.GetServices<AdminNavLink>())
+                    {
+                        <a class="navbar-item" href="@link.Url" aria-current="@CurrentFor(link.Url)">
+                            @Localizer.GetString(link.Text)
+                        </a>
+                    }
                 </div>
             </div>
         </div>

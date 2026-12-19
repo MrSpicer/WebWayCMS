@@ -115,7 +115,7 @@ public class ModelExtensionTests
         Assert.Multiple(() =>
         {
             Assert.That(model.FindEntityType(typeof(ContentVersion))!.IsTableExcludedFromMigrations(), Is.True);
-            Assert.That(model.FindEntityType(typeof(ArticleDTO))!.IsTableExcludedFromMigrations(), Is.True);
+            Assert.That(model.FindEntityType(typeof(PageDTO))!.IsTableExcludedFromMigrations(), Is.True);
             Assert.That(model.FindEntityType(typeof(IdentityUser)), Is.Null, "accounts are in a context of their own");
             Assert.That(model.FindEntityType(typeof(HostEntity))!.IsTableExcludedFromMigrations(), Is.False);
         });

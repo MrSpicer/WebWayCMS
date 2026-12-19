@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- Who else is editing the same content, and what changed meanwhile. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <Description>Who else is editing the same content, and what changed meanwhile.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WebWayCMS.EditingAwareness.Tests" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <ProjectReference Include="..\WebWayCMS.Kernel\WebWayCMS.Kernel.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Accounts\WebWayCMS.Accounts.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Admin\WebWayCMS.Admin.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Mcp.Tools\WebWayCMS.Mcp.Tools.csproj" />
+  </ItemGroup>
+</Project>

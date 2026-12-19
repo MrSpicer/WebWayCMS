@@ -1,12 +1,23 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- The MCP server and the API tokens it accepts. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <Description>The MCP server and the API tokens it accepts.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="WebWayCMS.Mcp.Tests" />
-    <InternalsVisibleTo Include="WebWayCMS" />
-  </ItemGroup>
-  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
-    <ProjectReference Include="..\WebWayCMS.Core\WebWayCMS.Core.csproj" />
-    <ProjectReference Include="..\WebWayCMS.Forms\WebWayCMS.Forms.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <ProjectReference Include="..\WebWayCMS.Kernel\WebWayCMS.Kernel.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Accounts\WebWayCMS.Accounts.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Admin\WebWayCMS.Admin.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Mcp.Tools\WebWayCMS.Mcp.Tools.csproj" />
   </ItemGroup>
 </Project>

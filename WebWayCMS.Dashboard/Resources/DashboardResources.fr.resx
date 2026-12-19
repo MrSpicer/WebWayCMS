@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="(untitled)" xml:space="preserve">
+    <value>(sans titre)</value>
+  </data>
+  <data name="A card per content type in the navbar's Content menu, with total, live, draft and pending counts." xml:space="preserve">
+    <value>Une carte par type de contenu du menu Contenu, avec le total et le nombre d’éléments en ligne, en brouillon et en attente.</value>
+  </data>
+  <data name="A card per other registered type (registries, zone structure, routes, store-only types) with its count." xml:space="preserve">
+    <value>Une carte par autre type enregistré (registres, structure des zones, routes, types sans écran) avec son nombre d’éléments.</value>
+  </data>
+  <data name="CMS Routes" xml:space="preserve">
+    <value>Routes du CMS</value>
+  </data>
+  <data name="CMS route, user and media library summaries." xml:space="preserve">
+    <value>Résumés des routes du CMS, des utilisateurs et de la médiathèque.</value>
+  </data>
+  <data name="Change" xml:space="preserve">
+    <value>Modification</value>
+  </data>
+  <data name="Changes pending" xml:space="preserve">
+    <value>Modifications en attente</value>
+  </data>
+  <data name="Content" xml:space="preserve">
+    <value>Contenu</value>
+  </data>
+  <data name="Create New" xml:space="preserve">
+    <value>Créer</value>
+  </data>
+  <data name="Create New and Manage links for every content type in the navbar's Content menu." xml:space="preserve">
+    <value>Liens Créer et Gérer pour chaque type de contenu du menu Contenu.</value>
+  </data>
+  <data name="Dashboard" xml:space="preserve">
+    <value>Tableau de bord</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Modifier</value>
+  </data>
+  <data name="Every language's changes" xml:space="preserve">
+    <value>Modifications de toutes les langues</value>
+  </data>
+  <data name="Items with no version in the selected language" xml:space="preserve">
+    <value>Éléments sans version dans la langue sélectionnée</value>
+  </data>
+  <data name="Manage" xml:space="preserve">
+    <value>Gérer</value>
+  </data>
+  <data name="Media" xml:space="preserve">
+    <value>Médias</value>
+  </data>
+  <data name="Modified" xml:space="preserve">
+    <value>Modifié</value>
+  </data>
+  <data name="No content types are registered." xml:space="preserve">
+    <value>Aucun type de contenu n’est enregistré.</value>
+  </data>
+  <data name="No content yet." xml:space="preserve">
+    <value>Aucun contenu pour l’instant.</value>
+  </data>
+  <data name="Published" xml:space="preserve">
+    <value>Publié</value>
+  </data>
+  <data name="Quick Actions" xml:space="preserve">
+    <value>Actions rapides</value>
+  </data>
+  <data name="Recent Changes" xml:space="preserve">
+    <value>Modifications récentes</value>
+  </data>
+  <data name="Segment" xml:space="preserve">
+    <value>Segment</value>
+  </data>
+  <data name="Show every language's recent changes, each row named with its language. Leave off to cover only the selected culture." xml:space="preserve">
+    <value>Afficher les modifications récentes de toutes les langues, chaque ligne indiquant sa langue. Désactivé, seule la culture sélectionnée est couverte.</value>
+  </data>
+  <data name="Site" xml:space="preserve">
+    <value>Site</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Statut</value>
+  </data>
+  <data name="System" xml:space="preserve">
+    <value>Système</value>
+  </data>
+  <data name="The latest changed items of the Content menu's types, with their status and an Edit link." xml:space="preserve">
+    <value>Les derniers éléments modifiés des types du menu Contenu, avec leur statut et un lien Modifier.</value>
+  </data>
+  <data name="The latest changed items of the Content menu's types, with their status and an Edit link. Shows every language or only the selected culture." xml:space="preserve">
+    <value>Les derniers éléments modifiés des types du menu Contenu, avec leur statut et un lien Modifier. Affiche toutes les langues ou seulement la culture sélectionnée.</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Titre</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Users" xml:space="preserve">
+    <value>Utilisateurs</value>
+  </data>
+  <data name="{0} active" xml:space="preserve">
+    <value>{0} actifs</value>
+  </data>
+  <data name="{0} draft" xml:space="preserve">
+    <value>{0} en brouillon</value>
+  </data>
+  <data name="{0} live" xml:space="preserve">
+    <value>{0} en ligne</value>
+  </data>
+  <data name="{0} locked" xml:space="preserve">
+    <value>{0} verrouillés</value>
+  </data>
+  <data name="{0} not translated" xml:space="preserve">
+    <value>{0} non traduits</value>
+  </data>
+  <data name="{0} pending" xml:space="preserve">
+    <value>{0} en attente</value>
+  </data>
+  <data name="{0} stored" xml:space="preserve">
+    <value>{0} stockés</value>
+  </data>
+  <data name="{0} unconfirmed" xml:space="preserve">
+    <value>{0} non confirmés</value>
+  </data>
+</root>

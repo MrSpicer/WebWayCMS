@@ -9,6 +9,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
@@ -482,5 +483,48 @@ public class ContentDeleteServiceTests
         var result = await Service().DeleteAsync(topic, Self(result: childFails));
 
         Assert.That(result, Is.EqualTo((false, (string?)$"'{(childFails ? "A" : "Topic")}' could not be deleted.", 0)));
+    }
+
+    private void Install(params string[] types)
+    {
+        var registry = Substitute.For<IContentTypeRegistry>();
+        registry.Get(Arg.Any<string>()).Returns(c => types.Contains(c.Arg<string>()) ? new ContentTypeDescriptor(c.Arg<string>(), typeof(object)) : null);
+        _services.AddSingleton(registry);
+    }
+
+    [Test]
+    public async Task Delete_LeftoversOfAnUninstalledType_NeitherBlockNorGoWithIt()
+    {
+        Install("pages");
+        AddDeleter("custom");
+        var page = Node("pages", "Page");
+        var custom = Node("custom", "Known by its deleter");
+        var child = Node("gone", "Leftover child");
+        var grandChild = Node("pages", "Below the leftover");
+        var owned = Node("gone", "Leftover owned");
+        var referrer = Node("gone", "Leftover referrer");
+        Child(page, custom);
+        Child(page, child);
+        Child(child, grandChild);
+        _owned[page] = [owned];
+        Refer(page, referrer, "PageId", RelationKind.Reference);
+
+        var result = await Service().DeleteAsync(page, Self());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo((true, (string?)null, 1)));
+            Assert.That(_deleted, Is.EqualTo(new[] { custom, page }));
+        });
+    }
+
+    [Test]
+    public async Task Delete_OwnedNodeThatIsGone_IsStillReported()
+    {
+        Install("pages");
+        var page = Node("pages", "Page");
+        _owned[page] = [Guid.NewGuid()];
+
+        Assert.That((await Service().DeleteAsync(page, Self())).Success, Is.False);
     }
 }

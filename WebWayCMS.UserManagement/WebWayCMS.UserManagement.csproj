@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- User management: the Users and User Roles widgets and their pages. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <Description>User management: the Users and User Roles widgets and their pages.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WebWayCMS.UserManagement.Tests" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\WebWayCMS.Kernel\WebWayCMS.Kernel.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Accounts\WebWayCMS.Accounts.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Admin\WebWayCMS.Admin.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Mcp.Tools\WebWayCMS.Mcp.Tools.csproj" />
+  </ItemGroup>
+  <!-- The module's own pages, imported by the JSON content seeder. -->
+  <ItemGroup>
+    <Content Remove="ContentSeed\**" />
+    <EmbeddedResource Include="ContentSeed\*.contentseed.json" />
+  </ItemGroup>
+</Project>

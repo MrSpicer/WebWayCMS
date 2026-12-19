@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,20 +9,15 @@ namespace WebWayCMS.Data.DesignTime;
 [ExcludeFromCodeCoverage]
 public static class DesignTimeOptions
 {
-    public static DbContextOptions<TContext> For<TContext>(string historyTable) where TContext : DbContext
+    public static DbContextOptions<TContext> For<TContext>(string historyTable, Action<IServiceCollection>? configure = null) where TContext : DbContext
     {
-        // Identity takes the shape of its tables from its options: version 3 has the passkey table.
-        var services = new ServiceCollection()
-            .Configure<IdentityOptions>(o =>
-            {
-                o.Stores.MaxLengthForKeys = 128;
-                o.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
-            })
-            .BuildServiceProvider();
+        // Application services a context reads its model's shape from (Identity's options, for the accounts model).
+        var services = new ServiceCollection();
+        configure?.Invoke(services);
 
         return new DbContextOptionsBuilder<TContext>()
             .UseNpgsql(DesignTimeConnection.String, b => b.MigrationsHistoryTable(historyTable))
-            .UseApplicationServiceProvider(services)
+            .UseApplicationServiceProvider(services.BuildServiceProvider())
             .Options;
     }
 }

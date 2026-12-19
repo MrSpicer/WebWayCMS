@@ -20,6 +20,12 @@ public class ContentZoneObject : IContentZoneObject
     public int VersionNumber { get; set; }
 
     public string ComponentName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// False when this host has no view component with the name: the module that brought it was removed, or is for
+    /// another kind of host. The item is left out of a page, and the zone editor says so in its place.
+    /// </summary>
+    public bool IsInstalled { get; set; } = true;
     public object ComponentProperties { get; set; } = default!;
 
     /// <summary>

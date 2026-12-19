@@ -1,0 +1,8 @@
+@model WebWayCMS.Models.Dashboard.DashboardLink
+@* One Quick Actions link. *@
+<a href="@Model.Href">
+    <span class="icon-text">
+        <span class="icon"><i class="@Model.IconClass" aria-hidden="true"></i></span>
+        <span>@Localizer.Name(Model.Name)</span>
+    </span>
+</a>

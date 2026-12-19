@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="A media blob cannot be empty." xml:space="preserve">
+    <value>Un archivo multimedia no puede estar vacío.</value>
+  </data>
+  <data name="A media blob hash is required." xml:space="preserve">
+    <value>Se requiere el hash del archivo multimedia.</value>
+  </data>
+  <data name="A media content type is required." xml:space="preserve">
+    <value>Se requiere el tipo de contenido del archivo.</value>
+  </data>
+  <data name="A media file cannot be empty." xml:space="preserve">
+    <value>Un archivo multimedia no puede estar vacío.</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>Acciones</value>
+  </data>
+  <data name="Alt Text" xml:space="preserve">
+    <value>Texto alternativo</value>
+  </data>
+  <data name="An error occurred while saving the image." xml:space="preserve">
+    <value>Se produjo un error al guardar la imagen.</value>
+  </data>
+  <data name="Blob Hash" xml:space="preserve">
+    <value>Hash del archivo</value>
+  </data>
+  <data name="Caption" xml:space="preserve">
+    <value>Pie de foto</value>
+  </data>
+  <data name="Choose a file to upload." xml:space="preserve">
+    <value>Elija un archivo para subir.</value>
+  </data>
+  <data name="Choose an existing image content item." xml:space="preserve">
+    <value>Elija una imagen existente.</value>
+  </data>
+  <data name="Choose an image..." xml:space="preserve">
+    <value>Elegir una imagen…</value>
+  </data>
+  <data name="Describe the image for screen readers and for when it cannot be displayed." xml:space="preserve">
+    <value>Describa la imagen para los lectores de pantalla y para cuando no se pueda mostrar.</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Editar</value>
+  </data>
+  <data name="Edit Image" xml:space="preserve">
+    <value>Editar imagen</value>
+  </data>
+  <data name="Height" xml:space="preserve">
+    <value>Alto</value>
+  </data>
+  <data name="Image Picker" xml:space="preserve">
+    <value>Selector de imagen</value>
+  </data>
+  <data name="Images" xml:space="preserve">
+    <value>Imágenes</value>
+  </data>
+  <data name="List of images" xml:space="preserve">
+    <value>Lista de imágenes</value>
+  </data>
+  <data name="Modified" xml:space="preserve">
+    <value>Modificado</value>
+  </data>
+  <data name="New Image" xml:space="preserve">
+    <value>Nueva imagen</value>
+  </data>
+  <data name="No file selected" xml:space="preserve">
+    <value>Ningún archivo seleccionado</value>
+  </data>
+  <data name="No image selected." xml:space="preserve">
+    <value>No hay ninguna imagen seleccionada.</value>
+  </data>
+  <data name="No images yet" xml:space="preserve">
+    <value>Aún no hay imágenes</value>
+  </data>
+  <data name="Open image" xml:space="preserve">
+    <value>Abrir imagen</value>
+  </data>
+  <data name="Optional class applied to the rendered image." xml:space="preserve">
+    <value>Clase opcional que se aplica a la imagen mostrada.</value>
+  </data>
+  <data name="Optional visible caption." xml:space="preserve">
+    <value>Pie de foto visible opcional.</value>
+  </data>
+  <data name="Original File Name" xml:space="preserve">
+    <value>Nombre de archivo original</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Vista previa</value>
+  </data>
+  <data name="Renders an image from the CMS media library." xml:space="preserve">
+    <value>Muestra una imagen de la biblioteca de medios del CMS.</value>
+  </data>
+  <data name="SVG images are not accepted because they can contain scripts. Use PNG, JPEG, GIF, or WebP." xml:space="preserve">
+    <value>No se aceptan imágenes SVG porque pueden contener scripts. Use PNG, JPEG, GIF o WebP.</value>
+  </data>
+  <data name="Show caption" xml:space="preserve">
+    <value>Mostrar pie de foto</value>
+  </data>
+  <data name="Slug" xml:space="preserve">
+    <value>Slug</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Estado</value>
+  </data>
+  <data name="That file is not a supported image. Use PNG, JPEG, GIF, or WebP." xml:space="preserve">
+    <value>Ese archivo no es una imagen admitida. Use PNG, JPEG, GIF o WebP.</value>
+  </data>
+  <data name="That image file could not be found. Upload the image again." xml:space="preserve">
+    <value>No se encontró ese archivo de imagen. Vuelva a subir la imagen.</value>
+  </data>
+  <data name="That image no longer exists." xml:space="preserve">
+    <value>Esa imagen ya no existe.</value>
+  </data>
+  <data name="The file is empty." xml:space="preserve">
+    <value>El archivo está vacío.</value>
+  </data>
+  <data name="The image could not be deleted." xml:space="preserve">
+    <value>No se pudo eliminar la imagen.</value>
+  </data>
+  <data name="The image could not be stored." xml:space="preserve">
+    <value>No se pudo almacenar la imagen.</value>
+  </data>
+  <data name="The image could not be uploaded." xml:space="preserve">
+    <value>No se pudo subir la imagen.</value>
+  </data>
+  <data name="The image file is truncated or corrupt." xml:space="preserve">
+    <value>El archivo de imagen está truncado o dañado.</value>
+  </data>
+  <data name="The image is larger than the {0} MB upload limit." xml:space="preserve">
+    <value>La imagen supera el límite de subida de {0} MB.</value>
+  </data>
+  <data name="The media library could not be listed." xml:space="preserve">
+    <value>No se pudo mostrar la biblioteca de medios.</value>
+  </data>
+  <data name="This image is still used by one or more content items." xml:space="preserve">
+    <value>Esta imagen todavía la usan uno o más elementos de contenido.</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Título</value>
+  </data>
+  <data name="Translate" xml:space="preserve">
+    <value>Traducir</value>
+  </data>
+  <data name="Upload a PNG, JPEG, GIF, or WebP file." xml:space="preserve">
+    <value>Suba un archivo PNG, JPEG, GIF o WebP.</value>
+  </data>
+  <data name="Upload images to use across your site." xml:space="preserve">
+    <value>Suba imágenes para usarlas en todo el sitio.</value>
+  </data>
+  <data name="Uploads an image and stores its content hash." xml:space="preserve">
+    <value>Sube una imagen y guarda el hash de su contenido.</value>
+  </data>
+  <data name="Width" xml:space="preserve">
+    <value>Ancho</value>
+  </data>
+  <data name="{0} images are not accepted by this site." xml:space="preserve">
+    <value>Este sitio no acepta imágenes {0}.</value>
+  </data>
+</root>

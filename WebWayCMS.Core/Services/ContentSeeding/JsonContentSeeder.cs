@@ -93,7 +93,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
 
     // Optional: a host wired without media support simply leaves @media: tokens alone. The shipped
     // admin registration always supplies one.
-    private readonly SeedMediaResolver? _mediaResolver;
+    private readonly ISeedMediaResolver? _mediaResolver;
 
     // Optional: without them zone items are warned about and skipped. The shipped admin registration
     // always supplies both.
@@ -111,7 +111,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         IContentWriteHandlerRegistry registry,
         IContentSeedRecordService records,
         IOptions<ContentSeedOptions> options,
-        SeedMediaResolver? mediaResolver = null,
+        ISeedMediaResolver? mediaResolver = null,
         IContentZoneService? zoneService = null,
         IPageModel? pageModel = null,
         IPageLayoutModel? layoutModel = null,

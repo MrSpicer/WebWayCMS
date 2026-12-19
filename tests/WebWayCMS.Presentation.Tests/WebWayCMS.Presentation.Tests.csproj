@@ -1,11 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Include>[WebWayCMS.Presentation]*</Include>
-    <!-- Microsoft's scaffolded Identity Razor Pages are excluded from coverage by agreement. -->
-    <Exclude>[WebWayCMS.Presentation]WebWayCMS.Presentation.Areas.Identity.*</Exclude>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\WebWayCMS.Presentation\WebWayCMS.Presentation.csproj" />
+  </ItemGroup>
+  <!-- Sample content types: modules' own source files, so the project still references only its source project. -->
+  <ItemGroup>
+    <Compile Include="..\..\WebWayCMS.Admin\ViewComponents\Forms\FormText.cs" Link="Samples\FormText.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Models\ArticleViewModel.cs" Link="Samples\ArticleViewModel.cs" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\WebWayCMS.Admin.Tests\Forms\FormComponentHarness.cs" Link="Shared\FormComponentHarness.cs" />
   </ItemGroup>
 </Project>

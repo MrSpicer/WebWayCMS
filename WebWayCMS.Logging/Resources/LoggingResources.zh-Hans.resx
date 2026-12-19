@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="All levels" xml:space="preserve">
+    <value>所有级别</value>
+  </data>
+  <data name="Clear filter" xml:space="preserve">
+    <value>清除筛选</value>
+  </data>
+  <data name="Critical" xml:space="preserve">
+    <value>严重</value>
+  </data>
+  <data name="Debug" xml:space="preserve">
+    <value>调试</value>
+  </data>
+  <data name="Entries per page (1-200). Leave empty for 50." xml:space="preserve">
+    <value>每页条目数（1-200）。留空则为 50。</value>
+  </data>
+  <data name="Exception" xml:space="preserve">
+    <value>异常</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>筛选</value>
+  </data>
+  <data name="From (UTC)" xml:space="preserve">
+    <value>起始 (UTC)</value>
+  </data>
+  <data name="Host" xml:space="preserve">
+    <value>主机</value>
+  </data>
+  <data name="Information" xml:space="preserve">
+    <value>信息</value>
+  </data>
+  <data name="Level" xml:space="preserve">
+    <value>级别</value>
+  </data>
+  <data name="Lists the application's database log entries (level, time and text filters, paging) and shows one on its own entry/{logId} route." xml:space="preserve">
+    <value>列出应用程序的数据库日志条目（级别、时间和文本筛选，分页），并在其自身的 entry/{logId} 路由上显示单条记录。</value>
+  </data>
+  <data name="Log Viewer" xml:space="preserve">
+    <value>日志查看器</value>
+  </data>
+  <data name="Log Viewer (list)" xml:space="preserve">
+    <value>日志查看器（列表）</value>
+  </data>
+  <data name="Log Viewer (single entry)" xml:space="preserve">
+    <value>日志查看器（单条记录）</value>
+  </data>
+  <data name="Log entries" xml:space="preserve">
+    <value>日志条目</value>
+  </data>
+  <data name="Log entry not found." xml:space="preserve">
+    <value>未找到日志条目。</value>
+  </data>
+  <data name="Log pages" xml:space="preserve">
+    <value>日志分页</value>
+  </data>
+  <data name="Logs" xml:space="preserve">
+    <value>日志</value>
+  </data>
+  <data name="Message" xml:space="preserve">
+    <value>消息</value>
+  </data>
+  <data name="Minimum level" xml:space="preserve">
+    <value>最低级别</value>
+  </data>
+  <data name="Newer" xml:space="preserve">
+    <value>较新</value>
+  </data>
+  <data name="No log entries match" xml:space="preserve">
+    <value>没有匹配的日志条目</value>
+  </data>
+  <data name="Older" xml:space="preserve">
+    <value>较旧</value>
+  </data>
+  <data name="Page Size" xml:space="preserve">
+    <value>每页数量</value>
+  </data>
+  <data name="Properties" xml:space="preserve">
+    <value>属性</value>
+  </data>
+  <data name="Request" xml:space="preserve">
+    <value>请求</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>搜索</value>
+  </data>
+  <data name="Search message, exception, source" xml:space="preserve">
+    <value>搜索消息、异常、来源</value>
+  </data>
+  <data name="Showing {0}–{1} of {2}" xml:space="preserve">
+    <value>显示第 {0}–{1} 项，共 {2} 项</value>
+  </data>
+  <data name="Shows the log entry named by the URL (entry/{{logId}})." xml:space="preserve">
+    <value>显示 URL 指定的日志条目（entry/{{logId}}）。</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>来源</value>
+  </data>
+  <data name="System" xml:space="preserve">
+    <value>系统</value>
+  </data>
+  <data name="Template" xml:space="preserve">
+    <value>模板</value>
+  </data>
+  <data name="Time (UTC)" xml:space="preserve">
+    <value>时间 (UTC)</value>
+  </data>
+  <data name="To (UTC)" xml:space="preserve">
+    <value>截止 (UTC)</value>
+  </data>
+  <data name="Trace" xml:space="preserve">
+    <value>跟踪</value>
+  </data>
+  <data name="Trace id" xml:space="preserve">
+    <value>跟踪 ID</value>
+  </data>
+  <data name="Warning" xml:space="preserve">
+    <value>警告</value>
+  </data>
+  <data name="{0} and above" xml:space="preserve">
+    <value>{0} 及以上</value>
+  </data>
+  <data name="{0} entries per page, newest first. Opens each entry at entry/{{logId}} under this page." xml:space="preserve">
+    <value>每页 {0} 条，最新的在前。每条记录在此页面下的 entry/{{logId}} 打开。</value>
+  </data>
+</root>

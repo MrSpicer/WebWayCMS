@@ -44,7 +44,6 @@ public class ContentZoneInheritWriteTests
         _binder = Substitute.For<IRelationBinder>();
         _binder.ValidateAsync(Arg.Any<object>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((AdminSaveResult?)null);
         _binder.ValidateAsync(Arg.Any<object>(), Arg.Any<string>(), Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns((AdminSaveResult?)null);
-        var history = Substitute.For<IPageHistoryService>();
         _model = new ContentZoneModel(_service, _zoneStore, _itemStore, _registry, Substitute.For<IRouteRegistrationService>(), Substitute.For<IWidgetSlotDiscovery>(), new ContentWriteServices(Substitute.For<IChangeSetScope>(), _binder, TestSupport.PassThroughDeletes()));
         _reader = new ContentZoneReader(_service, _registry);
 

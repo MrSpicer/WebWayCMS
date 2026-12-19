@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Include>[WebWayCMS.EditingAwareness]*</Include>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <ProjectReference Include="..\..\WebWayCMS.EditingAwareness\WebWayCMS.EditingAwareness.csproj" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\ModuleScriptTextsTests.cs" Link="Shared\ModuleScriptTextsTests.cs" />
+    <Compile Include="..\Shared\ModuleMigrationsTests.cs" Link="Shared\ModuleMigrationsTests.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\WriteRegistryOver.cs" Link="Shared\WriteRegistryOver.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\FakeUpsert.cs" Link="Shared\FakeUpsert.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\MvcHarness.cs" Link="Shared\MvcHarness.cs" />
+    <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\InTransactionCmsDbContext.cs" Link="Shared\InTransactionCmsDbContext.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\ModuleModelExtension.cs" Link="Shared\ModuleModelExtension.cs" />
+    <Compile Include="..\WebWayCMS.Kernel.Tests\Editing\FixedTimeProvider.cs" Link="Shared\FixedTimeProvider.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Editing\FixedTimeProvider.cs" Link="Shared\FixedTimeProvider.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\ZoneAssignment.cs" Link="Shared\ZoneAssignment.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\ZoneFixture.cs" Link="Shared\ZoneFixture.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\TestContexts.cs" Link="Shared\TestContexts.cs" />
+  </ItemGroup>
+</Project>

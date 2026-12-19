@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Admin Pages" xml:space="preserve">
+    <value>管理页面</value>
+  </data>
+  <data name="No pages." xml:space="preserve">
+    <value>无页面。</value>
+  </data>
+  <data name="Page Navigation" xml:space="preserve">
+    <value>页面导航</value>
+  </data>
+  <data name="Renders navigation links for published CMS pages." xml:space="preserve">
+    <value>呈现指向已发布 CMS 页面的导航链接。</value>
+  </data>
+  <data name="Show Draft Pages" xml:space="preserve">
+    <value>显示草稿页面</value>
+  </data>
+  <data name="Show Hidden Pages" xml:space="preserve">
+    <value>显示隐藏页面</value>
+  </data>
+  <data name="When enabled, displays pages whose route starts with /wadmin." xml:space="preserve">
+    <value>启用后，显示路由以 /wadmin 开头的页面。</value>
+  </data>
+  <data name="When enabled, includes pages marked as hidden." xml:space="preserve">
+    <value>启用后，包括标记为隐藏的页面。</value>
+  </data>
+  <data name="When enabled, includes unpublished (draft) pages in navigation." xml:space="preserve">
+    <value>启用后，在导航中包括未发布（草稿）页面。</value>
+  </data>
+</root>

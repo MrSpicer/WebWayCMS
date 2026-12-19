@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="A personal access token lets an AI agent use the CMS's MCP endpoint as you, with your current roles. Send it as &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt;. Anyone who has the token can act as you, so keep it secret and revoke it when it's no longer needed." xml:space="preserve">
+    <value>Un jeton d’accès personnel permet à un agent d’IA d’utiliser le point de terminaison MCP du CMS en votre nom, avec vos rôles actuels. Envoyez-le sous la forme &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt;. Toute personne qui détient le jeton peut agir en votre nom : gardez-le secret et révoquez-le dès qu’il n’est plus nécessaire.</value>
+  </data>
+  <data name="A seed token must be at least {0} characters." xml:space="preserve">
+    <value>Un jeton initial doit comporter au moins {0} caractères.</value>
+  </data>
+  <data name="A token name can be at most {0} characters." xml:space="preserve">
+    <value>Un nom de jeton peut comporter au plus {0} caractères.</value>
+  </data>
+  <data name="A token name is required." xml:space="preserve">
+    <value>Un nom de jeton est obligatoire.</value>
+  </data>
+  <data name="A user is required." xml:space="preserve">
+    <value>Un utilisateur est obligatoire.</value>
+  </data>
+  <data name="API Tokens" xml:space="preserve">
+    <value>Jetons d’API</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>Actif</value>
+  </data>
+  <data name="Choose an expiry from the list." xml:space="preserve">
+    <value>Choisissez une expiration dans la liste.</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>Copié</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copier</value>
+  </data>
+  <data name="Copy .mcp.json" xml:space="preserve">
+    <value>Copier .mcp.json</value>
+  </data>
+  <data name="Create token" xml:space="preserve">
+    <value>Créer le jeton</value>
+  </data>
+  <data name="Created" xml:space="preserve">
+    <value>Créé</value>
+  </data>
+  <data name="Every user's API tokens" xml:space="preserve">
+    <value>Jetons d’API de tous les utilisateurs</value>
+  </data>
+  <data name="Expired" xml:space="preserve">
+    <value>Expiré</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>Expiration</value>
+  </data>
+  <data name="For Claude Code, put this in &lt;code&gt;.mcp.json&lt;/code&gt;:" xml:space="preserve">
+    <value>Pour Claude Code, placez ceci dans &lt;code&gt;.mcp.json&lt;/code&gt; :</value>
+  </data>
+  <data name="Last used" xml:space="preserve">
+    <value>Dernière utilisation</value>
+  </data>
+  <data name="My tokens" xml:space="preserve">
+    <value>Mes jetons</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>Jamais</value>
+  </data>
+  <data name="New token" xml:space="preserve">
+    <value>Nouveau jeton</value>
+  </data>
+  <data name="No API tokens yet" xml:space="preserve">
+    <value>Aucun jeton d’API pour l’instant</value>
+  </data>
+  <data name="Personal access tokens for the MCP endpoint. A token acts as its user with that user's current roles. Users create their own under their account's API tokens page." xml:space="preserve">
+    <value>Jetons d’accès personnels pour le point de terminaison MCP. Un jeton agit au nom de son utilisateur, avec les rôles actuels de celui-ci. Les utilisateurs créent les leurs depuis la page Jetons d’API de leur compte.</value>
+  </data>
+  <data name="Press Ctrl+C" xml:space="preserve">
+    <value>Appuyez sur Ctrl+C</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>Révoquer</value>
+  </data>
+  <data name="Revoke {0} for {1}" xml:space="preserve">
+    <value>Révoquer {0} pour {1}</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>Révoqué</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Statut</value>
+  </data>
+  <data name="That seed token is already issued to another user." xml:space="preserve">
+    <value>Ce jeton initial est déjà attribué à un autre utilisateur.</value>
+  </data>
+  <data name="That seed token was revoked and stays revoked. Remove it from configuration or configure a new token." xml:space="preserve">
+    <value>Ce jeton initial a été révoqué et le reste. Retirez-le de la configuration ou configurez un nouveau jeton.</value>
+  </data>
+  <data name="The expiry must be in the future." xml:space="preserve">
+    <value>L’expiration doit être dans le futur.</value>
+  </data>
+  <data name="The token was revoked." xml:space="preserve">
+    <value>Le jeton a été révoqué.</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>Jeton</value>
+  </data>
+  <data name="Token &lt;strong&gt;{0}&lt;/strong&gt; created. Copy it now: it won't be shown again." xml:space="preserve">
+    <value>Jeton &lt;strong&gt;{0}&lt;/strong&gt; créé. Copiez-le maintenant : il ne sera plus affiché.</value>
+  </data>
+  <data name="Token not found." xml:space="preserve">
+    <value>Jeton introuvable.</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>Utilisateur</value>
+  </data>
+  <data name="You already have a token named '{0}'." xml:space="preserve">
+    <value>Vous avez déjà un jeton nommé « {0} ».</value>
+  </data>
+  <data name="You have no API tokens yet." xml:space="preserve">
+    <value>Vous n’avez encore aucun jeton d’API.</value>
+  </data>
+  <data name="e.g. Claude Code on my laptop" xml:space="preserve">
+    <value>p. ex. Claude Code sur mon portable</value>
+  </data>
+</root>

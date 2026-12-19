@@ -6,6 +6,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Page;
@@ -19,6 +20,8 @@ namespace WebWayCMS.Services.Relations;
 /// constructor: every <c>ContentWriteHandler</c> depends on this service and is itself a deleter and a handler,
 /// so constructor injection would be a cycle. Only live versions (current draft and published) are
 /// consulted; historical rows that point at a deleted node are kept and resolve to nothing.
+/// An item of a content type that is not installed (its module was removed) is left as it is: nobody can edit or
+/// delete it, so it neither blocks a delete nor goes with one.
 /// </remarks>
 public sealed class ContentDeleteService : IContentDeleteService
 {
@@ -47,7 +50,12 @@ public sealed class ContentDeleteService : IContentDeleteService
     {
         ArgumentNullException.ThrowIfNull(deleteSelf);
 
-        var (order, descendantIds) = await CollectAsync(nodeId, ct);
+        var deleters = Deleters();
+        var contentTypes = _services.GetService<IContentTypeRegistry>();
+        bool IsInstalled(string typeKey)
+            => contentTypes == null || contentTypes.Get(typeKey) != null || deleters.ContainsKey(typeKey);
+
+        var (order, descendantIds) = await CollectAsync(nodeId, IsInstalled, ct);
         var deleting = order.ToHashSet();
         var nodes = await _relations.GetNodesAsync(order, ct);
         var descendants = descendantIds.Count(id => !IsZoneStructure(nodes.GetValueOrDefault(id)?.ContentTypeKey));
@@ -58,7 +66,7 @@ public sealed class ContentDeleteService : IContentDeleteService
         foreach (var target in order)
         {
             var outside = (await _relations.GetLiveReferrersAsync(target, ct: ct))
-                .Where(r => r.Kind != RelationKind.Containment && !deleting.Contains(r.SourceNodeId))
+                .Where(r => r.Kind != RelationKind.Containment && !deleting.Contains(r.SourceNodeId) && IsInstalled(r.ContentTypeKey))
                 .ToList();
             var blocking = outside
                 .Where(r => r.Kind == RelationKind.Owned
@@ -77,7 +85,6 @@ public sealed class ContentDeleteService : IContentDeleteService
         if (order.Count == 1 && detaches.Count == 0)
             return (await deleteSelf(nodeId, ct), null, 0);
 
-        var deleters = Deleters();
         foreach (var other in order.Skip(1))
         {
             var key = nodes.GetValueOrDefault(other)?.ContentTypeKey;
@@ -130,9 +137,11 @@ public sealed class ContentDeleteService : IContentDeleteService
 
     /// <summary>
     /// The deletion set in breadth-first order (the node first): its containment descendants and the
-    /// owned targets of every node in the set, plus the containment descendants on their own.
+    /// owned targets of every node in the set, plus the containment descendants on their own. Items whose type
+    /// <paramref name="isInstalled"/> is false for are left out, with everything below them.
     /// </summary>
-    private async Task<(List<Guid> Order, List<Guid> Descendants)> CollectAsync(Guid nodeId, CancellationToken ct)
+    private async Task<(List<Guid> Order, List<Guid> Descendants)> CollectAsync(
+        Guid nodeId, Func<string, bool> isInstalled, CancellationToken ct)
     {
         var order = new List<Guid> { nodeId };
         var seen = new HashSet<Guid> { nodeId };
@@ -141,17 +150,17 @@ public sealed class ContentDeleteService : IContentDeleteService
         {
             foreach (var child in await _relations.GetLiveChildrenAsync(order[i], ct))
             {
-                if (seen.Add(child.SourceNodeId))
+                if (isInstalled(child.ContentTypeKey) && seen.Add(child.SourceNodeId))
                 {
                     order.Add(child.SourceNodeId);
                     descendants.Add(child.SourceNodeId);
                 }
             }
-            foreach (var owned in await _relations.GetLiveOwnedTargetsAsync(order[i], ct))
-            {
-                if (seen.Add(owned))
-                    order.Add(owned);
-            }
+            var ownedTargets = (await _relations.GetLiveOwnedTargetsAsync(order[i], ct)).Where(seen.Add).ToList();
+            if (ownedTargets.Count == 0)
+                continue;
+            var ownedNodes = await _relations.GetNodesAsync(ownedTargets, ct);
+            order.AddRange(ownedTargets.Where(id => !ownedNodes.TryGetValue(id, out var node) || isInstalled(node.ContentTypeKey)));
         }
         return (order, descendants);
     }

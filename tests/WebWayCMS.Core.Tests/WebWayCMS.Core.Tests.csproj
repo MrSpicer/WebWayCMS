@@ -10,4 +10,34 @@
   <ItemGroup>
     <EmbeddedResource Include="Fixtures\sample.contentseed.json" />
   </ItemGroup>
+  <!-- Sample content types: modules' own source files, so the project still references only its source project. -->
+  <ItemGroup>
+    <Compile Include="..\..\WebWayCMS.Media\Services\ImageValidationResult.cs" Link="Samples\ImageValidationResult.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\Services\ImageValidator.cs" Link="Samples\ImageValidator.cs" />
+    <Compile Include="..\..\WebWayCMS.Scheduling\Services\ScheduledPublishRule.cs" Link="Samples\ScheduledPublishRule.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\Services\ImageSocialImageSource.cs" Link="Samples\ImageSocialImageSource.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\Models\IImageReader.cs" Link="Samples\IImageReader.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\Models\ImageViewModel.cs" Link="Samples\ImageViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\MediaUrl.cs" Link="Samples\MediaUrl.cs" />
+    <Compile Include="..\..\WebWayCMS.ContentBlocks\Data\ContentBlockDTO.cs" Link="Samples\ContentBlockDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Data\ArticleDTO.cs" Link="Samples\ArticleDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Data\ArticleListDTO.cs" Link="Samples\ArticleListDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Models\ArticleIndexViewModel.cs" Link="Samples\ArticleIndexViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Models\ArticleItemViewModel.cs" Link="Samples\ArticleItemViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Models\ArticleListIndexViewModel.cs" Link="Samples\ArticleListIndexViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Models\ArticleListItemViewModel.cs" Link="Samples\ArticleListItemViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Models\ArticleListUpsertViewModel.cs" Link="Samples\ArticleListUpsertViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Models\ArticleListViewModel.cs" Link="Samples\ArticleListViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Models\ArticleUpsertViewModel.cs" Link="Samples\ArticleUpsertViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Models\ArticleViewModel.cs" Link="Samples\ArticleViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.ContentBlocks\Models\ContentBlockIndexViewModel.cs" Link="Samples\ContentBlockIndexViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.ContentBlocks\Models\ContentBlockItemViewModel.cs" Link="Samples\ContentBlockItemViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.ContentBlocks\Models\ContentBlockUpsertViewModel.cs" Link="Samples\ContentBlockUpsertViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.ContentBlocks\Models\ContentBlockViewModel.cs" Link="Samples\ContentBlockViewModel.cs" />
+    <Compile Include="..\..\WebWayCMS.ContentBlocks\Models\ContentBlockMappingProfile.cs" Link="Samples\ContentBlockMappingProfile.cs" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
+  </ItemGroup>
 </Project>

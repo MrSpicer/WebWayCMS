@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Actions" xml:space="preserve">
+    <value>操作</value>
+  </data>
+  <data name="Added" xml:space="preserve">
+    <value>已添加</value>
+  </data>
+  <data name="Added since" xml:space="preserve">
+    <value>此后添加</value>
+  </data>
+  <data name="Back to editor" xml:space="preserve">
+    <value>返回编辑器</value>
+  </data>
+  <data name="Back to history" xml:space="preserve">
+    <value>返回历史</value>
+  </data>
+  <data name="By" xml:space="preserve">
+    <value>操作者</value>
+  </data>
+  <data name="Change" xml:space="preserve">
+    <value>更改</value>
+  </data>
+  <data name="Changed" xml:space="preserve">
+    <value>已更改</value>
+  </data>
+  <data name="Changes" xml:space="preserve">
+    <value>更改</value>
+  </data>
+  <data name="Changes are relative to the entry before this one." xml:space="preserve">
+    <value>更改相对于上一条记录。</value>
+  </data>
+  <data name="Compare &amp;amp; revert" xml:space="preserve">
+    <value>比较并还原</value>
+  </data>
+  <data name="Compare with {0} UTC: {1}" xml:space="preserve">
+    <value>与 {0} UTC 比较：{1}</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Delete entry" xml:space="preserve">
+    <value>删除记录</value>
+  </data>
+  <data name="Draft" xml:space="preserve">
+    <value>草稿</value>
+  </data>
+  <data name="Entry details" xml:space="preserve">
+    <value>记录详情</value>
+  </data>
+  <data name="Every change to this page layout or its widgets records an entry; {0} entries are what went live. Reverting to any entry restores it as drafts (the revert is recorded too, so it can be undone); the live site changes only when you publish." xml:space="preserve">
+    <value>对此页面布局或其小组件的每次更改都会记录一条记录；{0}记录是已上线的版本。还原到任一记录会将其恢复为草稿（还原本身也会被记录，因此可以撤消）；只有发布后线上站点才会改变。</value>
+  </data>
+  <data name="Every change to this page or its widgets records an entry; {0} entries are what went live. Reverting to any entry restores it as drafts (the revert is recorded too, so it can be undone); the live site changes only when you publish." xml:space="preserve">
+    <value>对此页面或其小组件的每次更改都会记录一条记录；{0}记录是已上线的版本。还原到任一记录会将其恢复为草稿（还原本身也会被记录，因此可以撤消）；只有发布后线上站点才会改变。</value>
+  </data>
+  <data name="Go to the newest entries" xml:space="preserve">
+    <value>转到最新记录</value>
+  </data>
+  <data name="History" xml:space="preserve">
+    <value>历史</value>
+  </data>
+  <data name="History entry deleted." xml:space="preserve">
+    <value>历史记录已删除。</value>
+  </data>
+  <data name="History pages" xml:space="preserve">
+    <value>历史分页</value>
+  </data>
+  <data name="Latest" xml:space="preserve">
+    <value>最新</value>
+  </data>
+  <data name="Layout history: {0}" xml:space="preserve">
+    <value>布局历史：{0}</value>
+  </data>
+  <data name="Layout history: {0} — {1} UTC" xml:space="preserve">
+    <value>布局历史：{0} — {1} UTC</value>
+  </data>
+  <data name="Level" xml:space="preserve">
+    <value>级别</value>
+  </data>
+  <data name="Moved" xml:space="preserve">
+    <value>已移动</value>
+  </data>
+  <data name="Newer" xml:space="preserve">
+    <value>较新</value>
+  </data>
+  <data name="No history yet. An entry is recorded every time this page layout or one of its widgets changes." xml:space="preserve">
+    <value>暂无历史。每当此页面布局或其任一小组件发生更改时都会记录一条记录。</value>
+  </data>
+  <data name="No history yet. An entry is recorded every time this page or one of its widgets changes." xml:space="preserve">
+    <value>暂无历史。每当此页面或其任一小组件发生更改时都会记录一条记录。</value>
+  </data>
+  <data name="No widgets." xml:space="preserve">
+    <value>无小组件。</value>
+  </data>
+  <data name="Now “{0}”, was “{1}” (title, URL, page type or configuration differ)." xml:space="preserve">
+    <value>现为“{0}”，原为“{1}”（标题、URL、页面类型或配置不同）。</value>
+  </data>
+  <data name="Older" xml:space="preserve">
+    <value>较旧</value>
+  </data>
+  <data name="Page history for {0}" xml:space="preserve">
+    <value>{0} 的页面历史</value>
+  </data>
+  <data name="Page history: {0}" xml:space="preserve">
+    <value>页面历史：{0}</value>
+  </data>
+  <data name="Page history: {0} — {1} UTC" xml:space="preserve">
+    <value>页面历史：{0} — {1} UTC</value>
+  </data>
+  <data name="Page settings changed" xml:space="preserve">
+    <value>页面设置已更改</value>
+  </data>
+  <data name="Page title" xml:space="preserve">
+    <value>页面标题</value>
+  </data>
+  <data name="Page updated" xml:space="preserve">
+    <value>页面已更新</value>
+  </data>
+  <data name="Position" xml:space="preserve">
+    <value>位置</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>预览</value>
+  </data>
+  <data name="Preview entry" xml:space="preserve">
+    <value>预览记录</value>
+  </data>
+  <data name="Preview {0} UTC: {1}" xml:space="preserve">
+    <value>预览 {0} UTC：{1}</value>
+  </data>
+  <data name="Previous entry" xml:space="preserve">
+    <value>上一条记录</value>
+  </data>
+  <data name="Published" xml:space="preserve">
+    <value>已发布</value>
+  </data>
+  <data name="Removed" xml:space="preserve">
+    <value>已移除</value>
+  </data>
+  <data name="Removed since" xml:space="preserve">
+    <value>此后移除</value>
+  </data>
+  <data name="Revert page to this entry" xml:space="preserve">
+    <value>将页面还原到此记录</value>
+  </data>
+  <data name="Revert this page and all of its widgets to the entry from {0} UTC? The result is a draft: review it in the editor, then publish." xml:space="preserve">
+    <value>将此页面及其所有小组件还原到 {0} UTC 的记录？结果为草稿：请在编辑器中检查后再发布。</value>
+  </data>
+  <data name="Revert this page layout and all of its widgets to the entry from {0} UTC? The result is a draft: review it in the editor, then publish." xml:space="preserve">
+    <value>将此页面布局及其所有小组件还原到 {0} UTC 的记录？结果为草稿：请在编辑器中检查后再发布。</value>
+  </data>
+  <data name="Reverted to page history from {0} UTC" xml:space="preserve">
+    <value>已还原到 {0} UTC 的页面历史</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>已保存</value>
+  </data>
+  <data name="The current draft already matches this entry" xml:space="preserve">
+    <value>当前草稿已与此记录一致</value>
+  </data>
+  <data name="The current draft of this page compared with the entry from {0} UTC ({1}). Each row says how a widget changed &lt;em&gt;since&lt;/em&gt; that entry. Reverting undoes all of it as drafts — widgets added since are removed (kept as inactive drafts, never deleted) — and nothing changes on the live site until you publish." xml:space="preserve">
+    <value>此页面的当前草稿与 {0} UTC 的记录（{1}）的比较。每一行说明小组件&lt;em&gt;自&lt;/em&gt;该记录以来如何变化。还原会以草稿形式撤消所有这些更改——此后添加的小组件将被移除（保留为未启用的草稿，绝不删除）——在您发布之前，线上站点不会有任何变化。</value>
+  </data>
+  <data name="The current draft of this page layout compared with the entry from {0} UTC ({1}). Each row says how a widget changed &lt;em&gt;since&lt;/em&gt; that entry. Reverting undoes all of it as drafts — widgets added since are removed (kept as inactive drafts, never deleted) — and nothing changes on the live site until you publish." xml:space="preserve">
+    <value>此页面布局的当前草稿与 {0} UTC 的记录（{1}）的比较。每一行说明小组件&lt;em&gt;自&lt;/em&gt;该记录以来如何变化。还原会以草稿形式撤消所有这些更改——此后添加的小组件将被移除（保留为未启用的草稿，绝不删除）——在您发布之前，线上站点不会有任何变化。</value>
+  </data>
+  <data name="The page was reverted as a draft. Review it, then publish to make it live." xml:space="preserve">
+    <value>页面已还原为草稿。请检查后发布以使其上线。</value>
+  </data>
+  <data name="There are no entries this far back." xml:space="preserve">
+    <value>没有这么早的记录。</value>
+  </data>
+  <data name="This is the page as it was at {0} UTC ({1}): the page and its widgets are shown exactly as they were then. Everything else on it — articles, content blocks, images, navigation and other pages — is shown as it is published now." xml:space="preserve">
+    <value>这是页面在 {0} UTC（{1}）时的样子：页面及其小组件完全按当时的状态显示。其他所有内容——文章、内容块、图片、导航和其他页面——均按当前发布的状态显示。</value>
+  </data>
+  <data name="This is the page's first history entry." xml:space="preserve">
+    <value>这是该页面的第一条历史记录。</value>
+  </data>
+  <data name="This page or one of its widgets was changed by someone else since you opened it." xml:space="preserve">
+    <value>自您打开以来，此页面或其某个小组件已被他人更改。</value>
+  </data>
+  <data name="This version is part of the page history entry from {0} UTC. Delete that history entry first." xml:space="preserve">
+    <value>此版本属于 {0} UTC 的页面历史记录。请先删除该历史记录。</value>
+  </data>
+  <data name="Unchanged" xml:space="preserve">
+    <value>未更改</value>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="View" xml:space="preserve">
+    <value>查看</value>
+  </data>
+  <data name="When (UTC)" xml:space="preserve">
+    <value>时间 (UTC)</value>
+  </data>
+  <data name="Widget" xml:space="preserve">
+    <value>小组件</value>
+  </data>
+  <data name="Widget history" xml:space="preserve">
+    <value>小组件历史</value>
+  </data>
+  <data name="Widgets" xml:space="preserve">
+    <value>小组件</value>
+  </data>
+  <data name="Widgets in this entry" xml:space="preserve">
+    <value>此记录中的小组件</value>
+  </data>
+  <data name="Zone" xml:space="preserve">
+    <value>区域</value>
+  </data>
+  <data name="the history entry from {0} UTC" xml:space="preserve">
+    <value>{0} UTC 的历史记录</value>
+  </data>
+</root>

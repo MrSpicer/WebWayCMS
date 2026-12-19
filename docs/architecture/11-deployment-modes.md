@@ -179,9 +179,9 @@ and `AdminContentController`'s attribute routes are never discovered by `MapCont
 
 Treat it as defence in depth for a public host, not as a way to ship a smaller artifact.
 
-The admin layout (`_LayoutAdmin`, the file of the seeded **Admin** Page Layout) renders only in admin mode: its navbar
-injects admin services. Any page may pick any Page Layout, so a public page set to the Admin layout answers 500 on a
-rendering-only host (known issue L14). Public pages should use a public layout.
+A page renders in its Page Layout only when this host has the layout's file. The seeded **Admin** layout names
+`_LayoutAdmin`, which is in the admin package, so on a rendering-only host a page set to it keeps its `_ViewStart`
+layout. The views, controllers and widgets of a module for another kind of host are not added to this one at all.
 
 A rendering-only host seeds **no content**, not even a Home page: the CMS's pages are JSON seed content
 (`cms-pages.contentseed.json` in the admin assembly) and only the admin host runs the content seeder. A

@@ -11,7 +11,6 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
-using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Models.Shared;
@@ -263,13 +262,13 @@ public class PageLayoutModelTests
     {
         var captured = Guid.NewGuid();
         var free = Guid.NewGuid();
-        var entry = new PageSetSnapshot { Id = Guid.NewGuid(), CreatedUtc = DateTime.UtcNow };
-        _deletionHook.RefuseAsync(captured, Arg.Any<CancellationToken>()).Returns(PageHistoryVersionHook.VersionInHistory(entry));
+        const string inHistory = "This version is part of the page history entry from 2026-10-01 09:30 UTC.";
+        _deletionHook.RefuseAsync(captured, Arg.Any<CancellationToken>()).Returns(inHistory);
         _store.DeleteVersionAsync(free, Arg.Any<CancellationToken>()).Returns(true);
 
         Assert.Multiple(async () =>
         {
-            Assert.That(await _model.TryDeleteVersionAsync(captured), Is.EqualTo((false, (string?)PageHistoryMessages.VersionInHistory(entry))));
+            Assert.That(await _model.TryDeleteVersionAsync(captured), Is.EqualTo((false, (string?)inHistory)));
             Assert.That(await _model.TryDeleteVersionAsync(free), Is.EqualTo((true, (string?)null)));
             Assert.That(await _model.DeleteVersionAsync(free), Is.True);
             Assert.That(await _model.DeleteVersionAsync(Guid.NewGuid()), Is.False);

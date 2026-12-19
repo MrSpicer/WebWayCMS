@@ -30,7 +30,7 @@ namespace WebWayCMS.Mcp;
 [ExcludeFromCodeCoverage]
 internal sealed class McpTokenAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
-    public const string SchemeName = "McpToken";
+    public const string SchemeName = McpAuthentication.SchemeName;
 
     /// <summary>Claim carrying the id of the token that authenticated the request (for logs).</summary>
     public const string TokenIdClaimType = "wwc:token_id";

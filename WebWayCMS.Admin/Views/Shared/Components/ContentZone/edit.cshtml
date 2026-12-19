@@ -28,7 +28,7 @@
 @if (!Context.Items.ContainsKey("ContentZoneEditCssLoaded"))
 {
     Context.Items["ContentZoneEditCssLoaded"] = true;
-    <link rel="stylesheet" href="~/_content/WebWayCMS.Presentation/css/content-zone-edit.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/_content/WebWayCMS.Admin/css/content-zone-edit.css" asp-append-version="true" />
 }
 
 <div class="content-zone content-zone-edit" id="@containerId" data-zone-name="@Model.Name" data-modal-id="@modalId" data-settings-modal-id="@settingsModalId" data-page-node-id="@(Model.OwnerPageNodeId?.ToString() ?? "")">
@@ -86,7 +86,14 @@
                     </button>
                 </div>
                 <div class="zone-object-content">
-                    @await Component.InvokeAsync(obj.ComponentName, obj.ComponentProperties)
+                    @if (obj.IsInstalled)
+                    {
+                        @await Component.InvokeAsync(obj.ComponentName, obj.ComponentProperties)
+                    }
+                    else
+                    {
+                        <p class="help is-warning">@Localizer["This widget is not installed on this site. Visitors do not see it."]</p>
+                    }
                 </div>
             </div>
         }

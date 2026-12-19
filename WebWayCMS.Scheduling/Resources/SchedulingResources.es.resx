@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="No admin handler publishes this content type." xml:space="preserve">
+    <value>Ningún controlador de administración publica este tipo de contenido.</value>
+  </data>
+  <data name="The publication end date has passed: clear it or set a later date, then publish." xml:space="preserve">
+    <value>La fecha de fin de publicación ya pasó: bórrela o elija una fecha posterior y publique.</value>
+  </data>
+  <data name="The user who scheduled it is missing, locked out or has not confirmed their email address." xml:space="preserve">
+    <value>El usuario que lo programó no existe, está bloqueado o no confirmó su dirección de correo.</value>
+  </data>
+  <data name="The write failed." xml:space="preserve">
+    <value>La escritura falló.</value>
+  </data>
+</root>

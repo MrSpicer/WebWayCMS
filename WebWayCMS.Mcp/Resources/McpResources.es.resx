@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="A personal access token lets an AI agent use the CMS's MCP endpoint as you, with your current roles. Send it as &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt;. Anyone who has the token can act as you, so keep it secret and revoke it when it's no longer needed." xml:space="preserve">
+    <value>Un token de acceso personal permite que un agente de IA use el punto de conexión MCP del CMS como usted, con sus roles actuales. Envíelo como &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt;. Cualquiera que tenga el token puede actuar como usted, así que manténgalo en secreto y revóquelo cuando ya no lo necesite.</value>
+  </data>
+  <data name="A seed token must be at least {0} characters." xml:space="preserve">
+    <value>Un token inicial debe tener al menos {0} caracteres.</value>
+  </data>
+  <data name="A token name can be at most {0} characters." xml:space="preserve">
+    <value>Un nombre de token puede tener como máximo {0} caracteres.</value>
+  </data>
+  <data name="A token name is required." xml:space="preserve">
+    <value>Se requiere un nombre de token.</value>
+  </data>
+  <data name="A user is required." xml:space="preserve">
+    <value>Se requiere un usuario.</value>
+  </data>
+  <data name="API Tokens" xml:space="preserve">
+    <value>Tokens de API</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>Acciones</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>Activo</value>
+  </data>
+  <data name="Choose an expiry from the list." xml:space="preserve">
+    <value>Elija una caducidad de la lista.</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>Copiado</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copiar</value>
+  </data>
+  <data name="Copy .mcp.json" xml:space="preserve">
+    <value>Copiar .mcp.json</value>
+  </data>
+  <data name="Create token" xml:space="preserve">
+    <value>Crear token</value>
+  </data>
+  <data name="Created" xml:space="preserve">
+    <value>Creado</value>
+  </data>
+  <data name="Every user's API tokens" xml:space="preserve">
+    <value>Tokens de API de todos los usuarios</value>
+  </data>
+  <data name="Expired" xml:space="preserve">
+    <value>Caducado</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>Caduca</value>
+  </data>
+  <data name="For Claude Code, put this in &lt;code&gt;.mcp.json&lt;/code&gt;:" xml:space="preserve">
+    <value>Para Claude Code, ponga esto en &lt;code&gt;.mcp.json&lt;/code&gt;:</value>
+  </data>
+  <data name="Last used" xml:space="preserve">
+    <value>Último uso</value>
+  </data>
+  <data name="My tokens" xml:space="preserve">
+    <value>Mis tokens</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>Nunca</value>
+  </data>
+  <data name="New token" xml:space="preserve">
+    <value>Nuevo token</value>
+  </data>
+  <data name="No API tokens yet" xml:space="preserve">
+    <value>Aún no hay tokens de API</value>
+  </data>
+  <data name="Personal access tokens for the MCP endpoint. A token acts as its user with that user's current roles. Users create their own under their account's API tokens page." xml:space="preserve">
+    <value>Tokens de acceso personal para el punto de conexión MCP. Un token actúa como su usuario, con los roles actuales de ese usuario. Los usuarios crean los suyos en la página Tokens de API de su cuenta.</value>
+  </data>
+  <data name="Press Ctrl+C" xml:space="preserve">
+    <value>Pulse Ctrl+C</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>Revocar</value>
+  </data>
+  <data name="Revoke {0} for {1}" xml:space="preserve">
+    <value>Revocar {0} de {1}</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>Revocado</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Estado</value>
+  </data>
+  <data name="That seed token is already issued to another user." xml:space="preserve">
+    <value>Ese token inicial ya está asignado a otro usuario.</value>
+  </data>
+  <data name="That seed token was revoked and stays revoked. Remove it from configuration or configure a new token." xml:space="preserve">
+    <value>Ese token inicial se revocó y sigue revocado. Quítelo de la configuración o configure un token nuevo.</value>
+  </data>
+  <data name="The expiry must be in the future." xml:space="preserve">
+    <value>La caducidad debe ser futura.</value>
+  </data>
+  <data name="The token was revoked." xml:space="preserve">
+    <value>Se revocó el token.</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>Token</value>
+  </data>
+  <data name="Token &lt;strong&gt;{0}&lt;/strong&gt; created. Copy it now: it won't be shown again." xml:space="preserve">
+    <value>Token &lt;strong&gt;{0}&lt;/strong&gt; creado. Cópielo ahora: no se volverá a mostrar.</value>
+  </data>
+  <data name="Token not found." xml:space="preserve">
+    <value>No se encontró el token.</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>Usuario</value>
+  </data>
+  <data name="You already have a token named '{0}'." xml:space="preserve">
+    <value>Ya tiene un token llamado «{0}».</value>
+  </data>
+  <data name="You have no API tokens yet." xml:space="preserve">
+    <value>Aún no tiene tokens de API.</value>
+  </data>
+  <data name="e.g. Claude Code on my laptop" xml:space="preserve">
+    <value>p. ej., Claude Code en mi portátil</value>
+  </data>
+</root>

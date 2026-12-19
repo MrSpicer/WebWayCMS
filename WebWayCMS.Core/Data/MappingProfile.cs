@@ -1,10 +1,7 @@
 using WebWayCMS.Data.Models;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models;
-using WebWayCMS.Models.Article;
 using WebWayCMS.Models.CMSRoute;
-using WebWayCMS.Models.ContentBlock;
-using WebWayCMS.Models.Image;
 using WebWayCMS.Models.Page;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Models.Route;
@@ -15,52 +12,6 @@ public sealed class MappingProfile : Profile
 {
     public MappingProfile()
     {
-        // ContentBlock mappings
-        CreateMap<ContentBlockDTO, ContentBlockViewModel>(s => new ContentBlockViewModel
-        {
-            NodeId = s.Version.Node.Id,
-            ExpectedVersionNumber = s.Version.VersionNumber,
-            Title = s.Version.Title ?? string.Empty,
-            Slug = s.Version.Slug ?? string.Empty,
-            Content = s.Content ?? string.Empty,
-            PublicationDate = s.Version.PublishStartUtc,
-            PublicationEndDate = s.Version.PublishEndUtc,
-            IsHidden = s.Version.Node.IsHidden,
-            CreationDate = s.Version.Node.CreatedUtc,
-            ModificationDate = s.Version.CreatedUtc
-        });
-
-        CreateMap<ContentBlockDTO, ContentBlockUpsertViewModel>(s => new ContentBlockUpsertViewModel
-        {
-            NodeId = s.Version.Node.Id,
-            ExpectedVersionNumber = s.Version.VersionNumber,
-            Title = s.Version.Title ?? string.Empty,
-            Slug = System.Net.WebUtility.UrlDecode(s.Version.Slug) ?? string.Empty,
-            Content = s.Content ?? string.Empty,
-            PublicationDate = s.Version.PublishStartUtc,
-            PublicationEndDate = s.Version.PublishEndUtc,
-            IsHidden = s.Version.Node.IsHidden,
-            IsPublished = s.Version.State == ContentVersionState.Published,
-            CreationDate = s.Version.Node.CreatedUtc,
-            ModificationDate = s.Version.CreatedUtc
-        });
-
-        CreateMap<ContentBlockUpsertViewModel, ContentBlockDTO>(s => new ContentBlockDTO
-        {
-            Content = s.Content ?? string.Empty,
-            Version = NewVersion(s)
-        });
-
-        CreateMap<ContentBlockDTO, ContentBlockItemViewModel>(s => new ContentBlockItemViewModel
-        {
-            NodeId = s.Version.Node.Id,
-            Title = s.Version.Title ?? string.Empty,
-            Slug = s.Version.Slug ?? string.Empty,
-            IsPublished = s.Version.State == ContentVersionState.Published,
-            CreationDate = s.Version.Node.CreatedUtc,
-            ModificationDate = s.Version.CreatedUtc
-        });
-
         // Page layout mappings
         CreateMap<PageLayoutDTO, PageLayoutUpsertViewModel>(s => new PageLayoutUpsertViewModel
         {
@@ -80,148 +31,7 @@ public sealed class MappingProfile : Profile
         CreateMap<PageLayoutUpsertViewModel, PageLayoutDTO>(s => new PageLayoutDTO
         {
             ViewName = (s.ViewName ?? string.Empty).Trim(),
-            Version = NewVersion(s)
-        });
-
-        // Image mappings
-        CreateMap<ImageDTO, ImageViewModel>(s => new ImageViewModel
-        {
-            NodeId = s.Version.Node.Id,
-            ExpectedVersionNumber = s.Version.VersionNumber,
-            Title = s.Version.Title ?? string.Empty,
-            Slug = s.Version.Slug ?? string.Empty,
-            BlobHash = s.BlobHash ?? string.Empty,
-            AltText = s.AltText ?? string.Empty,
-            Caption = s.Caption,
-            PublicationDate = s.Version.PublishStartUtc,
-            PublicationEndDate = s.Version.PublishEndUtc,
-            IsHidden = s.Version.Node.IsHidden,
-            CreationDate = s.Version.Node.CreatedUtc,
-            ModificationDate = s.Version.CreatedUtc
-        });
-
-        CreateMap<ImageDTO, ImageUpsertViewModel>(s => new ImageUpsertViewModel
-        {
-            NodeId = s.Version.Node.Id,
-            ExpectedVersionNumber = s.Version.VersionNumber,
-            Title = s.Version.Title ?? string.Empty,
-            Slug = System.Net.WebUtility.UrlDecode(s.Version.Slug) ?? string.Empty,
-            BlobHash = s.BlobHash ?? string.Empty,
-            AltText = s.AltText ?? string.Empty,
-            Caption = s.Caption,
-            PublicationDate = s.Version.PublishStartUtc,
-            PublicationEndDate = s.Version.PublishEndUtc,
-            IsHidden = s.Version.Node.IsHidden,
-            IsPublished = s.Version.State == ContentVersionState.Published,
-            CreationDate = s.Version.Node.CreatedUtc,
-            ModificationDate = s.Version.CreatedUtc
-        });
-
-        CreateMap<ImageUpsertViewModel, ImageDTO>(s => new ImageDTO
-        {
-            BlobHash = s.BlobHash ?? string.Empty,
-            AltText = s.AltText ?? string.Empty,
-            Caption = s.Caption,
-            Version = NewVersion(s)
-        });
-
-        CreateMap<ImageDTO, ImageItemViewModel>(s => new ImageItemViewModel
-        {
-            NodeId = s.Version.Node.Id,
-            Title = s.Version.Title ?? string.Empty,
-            Slug = s.Version.Slug ?? string.Empty,
-            BlobHash = s.BlobHash ?? string.Empty,
-            AltText = s.AltText ?? string.Empty,
-            IsPublished = s.Version.State == ContentVersionState.Published,
-            CreationDate = s.Version.Node.CreatedUtc,
-            ModificationDate = s.Version.CreatedUtc
-        });
-
-        // Article mappings
-        CreateMap<ArticleDTO, ArticleViewModel>(s => new ArticleViewModel
-        {
-            NodeId = s.Version.Node.Id,
-            ExpectedVersionNumber = s.Version.VersionNumber,
-            Title = s.Version.Title ?? string.Empty,
-            Slug = s.Version.Slug ?? string.Empty,
-            Body = s.Body ?? string.Empty,
-            Summary = s.Summary ?? string.Empty,
-            AuthorName = s.AuthorName ?? string.Empty,
-            ArticleListId = s.Version.TargetOf(ArticleModel.ListRelation) ?? Guid.Empty,
-            IsPublished = s.Version.State == ContentVersionState.Published,
-            PublicationDate = s.Version.PublishStartUtc,
-            PublicationEndDate = s.Version.PublishEndUtc,
-            IsHidden = s.Version.Node.IsHidden,
-            CreationDate = s.Version.Node.CreatedUtc,
-            ModificationDate = s.Version.CreatedUtc
-        });
-
-        // ArticleListId is a [ContentRelation]: the mapper's relation step fills it (and writes it back).
-        CreateMap<ArticleDTO, ArticleUpsertViewModel>(s => new ArticleUpsertViewModel
-        {
-            NodeId = s.Version.Node.Id,
-            ExpectedVersionNumber = s.Version.VersionNumber,
-            Title = s.Version.Title ?? string.Empty,
-            Slug = System.Net.WebUtility.UrlDecode(s.Version.Slug) ?? string.Empty,
-            Body = s.Body ?? string.Empty,
-            Summary = s.Summary ?? string.Empty,
-            AuthorName = s.AuthorName ?? string.Empty,
-            IsPublished = s.Version.State == ContentVersionState.Published,
-            PublicationDate = s.Version.PublishStartUtc,
-            PublicationEndDate = s.Version.PublishEndUtc,
-            IsHidden = s.Version.Node.IsHidden,
-            CreationDate = s.Version.Node.CreatedUtc,
-            ModificationDate = s.Version.CreatedUtc
-        });
-
-        CreateMap<ArticleDTO, ArticleItemViewModel>(s => new ArticleItemViewModel
-        {
-            NodeId = s.Version.Node.Id,
-            Title = s.Version.Title ?? string.Empty,
-            Slug = s.Version.Slug ?? string.Empty,
-            AuthorName = s.AuthorName ?? string.Empty,
-            IsPublished = s.Version.State == ContentVersionState.Published,
-            ArticleListId = s.Version.TargetOf(ArticleModel.ListRelation) ?? Guid.Empty,
-            CreationDate = s.Version.Node.CreatedUtc,
-            ModificationDate = s.Version.CreatedUtc
-        });
-
-        CreateMap<ArticleUpsertViewModel, ArticleDTO>(s => new ArticleDTO
-        {
-            Body = s.Body ?? string.Empty,
-            AuthorName = s.AuthorName ?? string.Empty,
-            Summary = s.Summary ?? string.Empty,
-            Version = NewVersion(s)
-        });
-
-        // ArticleList mappings
-        CreateMap<ArticleListDTO, ArticleListUpsertViewModel>(s => new ArticleListUpsertViewModel
-        {
-            NodeId = s.Version.Node.Id,
-            ExpectedVersionNumber = s.Version.VersionNumber,
-            Title = s.Version.Title ?? string.Empty,
-            Slug = s.Version.Slug ?? string.Empty,
-            PublicationDate = s.Version.PublishStartUtc,
-            PublicationEndDate = s.Version.PublishEndUtc,
-            IsHidden = s.Version.Node.IsHidden,
-            IsPublished = s.Version.State == ContentVersionState.Published,
-            CreationDate = s.Version.Node.CreatedUtc,
-            ModificationDate = s.Version.CreatedUtc
-        });
-
-        CreateMap<ArticleListUpsertViewModel, ArticleListDTO>(s => new ArticleListDTO
-        {
-            Version = NewVersion(s)
-        });
-
-        CreateMap<ArticleListDTO, ArticleListItemViewModel>(s => new ArticleListItemViewModel
-        {
-            NodeId = s.Version.Node.Id,
-            Title = s.Version.Title ?? string.Empty,
-            Slug = s.Version.Slug ?? string.Empty,
-            IsPublished = s.Version.State == ContentVersionState.Published,
-            CreationDate = s.Version.Node.CreatedUtc,
-            ModificationDate = s.Version.CreatedUtc
+            Version = ContentVersionMapping.NewVersion(s)
         });
 
         // Page mappings
@@ -247,7 +57,7 @@ public sealed class MappingProfile : Profile
             ConfigurationJson = s.ConfigurationJson ?? "{}",
             ViewName = s.ViewName,
             ControllerName = s.ControllerName ?? string.Empty,
-            Version = NewVersion(s)
+            Version = ContentVersionMapping.NewVersion(s)
         });
 
         CreateMap<PageDTO, PageItemViewModel>(s => new PageItemViewModel
@@ -314,28 +124,4 @@ public sealed class MappingProfile : Profile
             IsReserved = s.IsReserved
         });
     }
-
-    private static ContentVersion NewVersion(BaseContentViewModel s)
-        => new()
-        {
-            Node = new ContentNode
-            {
-                Id = s.NodeId ?? Guid.Empty,
-                IsHidden = s.IsHidden
-            },
-            Title = s.Title ?? string.Empty,
-            Slug = s.Slug ?? string.Empty,
-            PublishStartUtc = PubDate(s),
-            PublishEndUtc = PubEnd(s)
-        };
-
-    private static DateTime? PubDate(BaseContentViewModel s)
-        => s.PublicationDate.HasValue
-            ? DateTime.SpecifyKind(s.PublicationDate.Value, DateTimeKind.Utc)
-            : null;
-
-    private static DateTime? PubEnd(BaseContentViewModel s)
-        => s.PublicationEndDate.HasValue
-            ? DateTime.SpecifyKind(s.PublicationEndDate.Value, DateTimeKind.Utc)
-            : null;
 }

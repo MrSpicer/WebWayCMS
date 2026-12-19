@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name=" in another tab" xml:space="preserve">
+    <value>（在另一个标签页中）</value>
+  </data>
+  <data name=" via MCP" xml:space="preserve">
+    <value>（通过 MCP）</value>
+  </data>
+  <data name="1 day ago" xml:space="preserve">
+    <value>1 天前</value>
+  </data>
+  <data name="1 hour ago" xml:space="preserve">
+    <value>1 小时前</value>
+  </data>
+  <data name="1 minute ago" xml:space="preserve">
+    <value>1 分钟前</value>
+  </data>
+  <data name="No item ids." xml:space="preserve">
+    <value>没有项目 ID。</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>重新加载</value>
+  </data>
+  <data name="Reload before saving, or your save will be refused." xml:space="preserve">
+    <value>请先重新加载再保存，否则保存将被拒绝。</value>
+  </data>
+  <data name="The editor session belongs to another user." xml:space="preserve">
+    <value>该编辑会话属于其他用户。</value>
+  </data>
+  <data name="The heartbeat is incomplete." xml:space="preserve">
+    <value>心跳信息不完整。</value>
+  </data>
+  <data name="You" xml:space="preserve">
+    <value>您</value>
+  </data>
+  <data name="You (another tab)" xml:space="preserve">
+    <value>您（另一个标签页）</value>
+  </data>
+  <data name="You also have this open in another tab." xml:space="preserve">
+    <value>您也在另一个标签页中打开了此项。</value>
+  </data>
+  <data name="You{0} added something on this page" xml:space="preserve">
+    <value>您{0}在此页面上添加了内容</value>
+  </data>
+  <data name="You{0} changed something on this page" xml:space="preserve">
+    <value>您{0}更改了此页面上的内容</value>
+  </data>
+  <data name="You{0} changed this" xml:space="preserve">
+    <value>您{0}更改了此项</value>
+  </data>
+  <data name="You{0} deleted an old version of something on this page" xml:space="preserve">
+    <value>您{0}删除了此页面上某内容的旧版本</value>
+  </data>
+  <data name="You{0} deleted an old version of this" xml:space="preserve">
+    <value>您{0}删除了此项的旧版本</value>
+  </data>
+  <data name="You{0} deleted something on this page" xml:space="preserve">
+    <value>您{0}删除了此页面上的内容</value>
+  </data>
+  <data name="You{0} deleted this" xml:space="preserve">
+    <value>您{0}删除了此项</value>
+  </data>
+  <data name="You{0} published something on this page" xml:space="preserve">
+    <value>您{0}发布了此页面上的内容</value>
+  </data>
+  <data name="You{0} published this" xml:space="preserve">
+    <value>您{0}发布了此项</value>
+  </data>
+  <data name="You{0} restored an earlier version of something on this page" xml:space="preserve">
+    <value>您{0}恢复了此页面上某内容的早期版本</value>
+  </data>
+  <data name="You{0} restored an earlier version of this" xml:space="preserve">
+    <value>您{0}恢复了此项的早期版本</value>
+  </data>
+  <data name="You{0} saved something on this page" xml:space="preserve">
+    <value>您{0}保存了此页面上的内容</value>
+  </data>
+  <data name="You{0} saved this" xml:space="preserve">
+    <value>您{0}保存了此项</value>
+  </data>
+  <data name="You{0} took something on this page offline" xml:space="preserve">
+    <value>您{0}将此页面上的内容下线</value>
+  </data>
+  <data name="You{0} took this offline" xml:space="preserve">
+    <value>您{0}将此项下线</value>
+  </data>
+  <data name="a zone editor" xml:space="preserve">
+    <value>区域编辑器</value>
+  </data>
+  <data name="an editor" xml:space="preserve">
+    <value>编辑器</value>
+  </data>
+  <data name="just now" xml:space="preserve">
+    <value>刚刚</value>
+  </data>
+  <data name="the edit form" xml:space="preserve">
+    <value>编辑表单</value>
+  </data>
+  <data name="the layout zone editor" xml:space="preserve">
+    <value>布局区域编辑器</value>
+  </data>
+  <data name="the page zone editor" xml:space="preserve">
+    <value>页面区域编辑器</value>
+  </data>
+  <data name="{0} added something on this page" xml:space="preserve">
+    <value>{0} 在此页面上添加了内容</value>
+  </data>
+  <data name="{0} and {1}" xml:space="preserve">
+    <value>{0} 和 {1}</value>
+  </data>
+  <data name="{0} are also editing this" xml:space="preserve">
+    <value>{0} 也在编辑此项</value>
+  </data>
+  <data name="{0} changed something on this page" xml:space="preserve">
+    <value>{0} 更改了此页面上的内容</value>
+  </data>
+  <data name="{0} changed this" xml:space="preserve">
+    <value>{0} 更改了此项</value>
+  </data>
+  <data name="{0} days ago" xml:space="preserve">
+    <value>{0} 天前</value>
+  </data>
+  <data name="{0} deleted an old version of something on this page" xml:space="preserve">
+    <value>{0} 删除了此页面上某内容的旧版本</value>
+  </data>
+  <data name="{0} deleted an old version of this" xml:space="preserve">
+    <value>{0} 删除了此项的旧版本</value>
+  </data>
+  <data name="{0} deleted something on this page" xml:space="preserve">
+    <value>{0} 删除了此页面上的内容</value>
+  </data>
+  <data name="{0} deleted this" xml:space="preserve">
+    <value>{0} 删除了此项</value>
+  </data>
+  <data name="{0} editing" xml:space="preserve">
+    <value>{0} 正在编辑</value>
+  </data>
+  <data name="{0} has {1} open" xml:space="preserve">
+    <value>{0} 打开了{1}</value>
+  </data>
+  <data name="{0} has {1} open on this page" xml:space="preserve">
+    <value>{0} 在此页面上打开了{1}</value>
+  </data>
+  <data name="{0} hours ago" xml:space="preserve">
+    <value>{0} 小时前</value>
+  </data>
+  <data name="{0} is also editing this" xml:space="preserve">
+    <value>{0} 也在编辑此项</value>
+  </data>
+  <data name="{0} minutes ago" xml:space="preserve">
+    <value>{0} 分钟前</value>
+  </data>
+  <data name="{0} published something on this page" xml:space="preserve">
+    <value>{0} 发布了此页面上的内容</value>
+  </data>
+  <data name="{0} published this" xml:space="preserve">
+    <value>{0} 发布了此项</value>
+  </data>
+  <data name="{0} restored an earlier version of something on this page" xml:space="preserve">
+    <value>{0} 恢复了此页面上某内容的早期版本</value>
+  </data>
+  <data name="{0} restored an earlier version of this" xml:space="preserve">
+    <value>{0} 恢复了此项的早期版本</value>
+  </data>
+  <data name="{0} saved something on this page" xml:space="preserve">
+    <value>{0} 保存了此页面上的内容</value>
+  </data>
+  <data name="{0} saved this" xml:space="preserve">
+    <value>{0} 保存了此项</value>
+  </data>
+  <data name="{0} took something on this page offline" xml:space="preserve">
+    <value>{0} 将此页面上的内容下线</value>
+  </data>
+  <data name="{0} took this offline" xml:space="preserve">
+    <value>{0} 将此项下线</value>
+  </data>
+  <data name="{0}{1} {2}." xml:space="preserve">
+    <value>{0}{1}，{2}。</value>
+  </data>
+</root>

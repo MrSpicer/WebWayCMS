@@ -1,24 +1,16 @@
-<Project Sdk="Microsoft.NET.Sdk.Razor">
-  <!--
-    The CMS's optional built-in widgets (Content Block, Page Navigation, Image, Article, Log Viewer): view components,
-    their configurations and every render mode's views, plus the seed content that uses them (the /wadmin/logs page).
-    Self-registering: referencing this package is enough (WidgetsModule, discovered through
-    [assembly: WebWayCmsModule]); leaving it out leaves the widgets and their pages out.
-  -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The modules that bring a content widget, in one reference. It has no code of its own. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <Description>The WebWayCMS content widgets: Content Block, Page Navigation, Image, Article and Log Viewer.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="WebWayCMS.Widgets.Tests" />
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="..\WebWayCMS\WebWayCMS.csproj" />
-  </ItemGroup>
-  <!-- The package's admin pages (Logs), imported by the JSON content seeder in admin mode. -->
-  <ItemGroup>
-    <Content Remove="ContentSeed\**" />
-    <EmbeddedResource Include="ContentSeed\*.contentseed.json" />
+    <ProjectReference Include="..\WebWayCMS.ContentBlocks\WebWayCMS.ContentBlocks.csproj" />
+    <ProjectReference Include="..\WebWayCMS.PageNavigation\WebWayCMS.PageNavigation.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Media\WebWayCMS.Media.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Articles\WebWayCMS.Articles.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Logging\WebWayCMS.Logging.csproj" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,24 @@
+@model WebWayCMS.Data.Services.ContentTypes.ContentTypeCounts
+@* A type card's tags. A type with nothing translated yet shows only its "not translated" tag: that is when it matters most. *@
+@if (Model.Total > 0 || Model.NotTranslated > 0)
+{
+    <div class="tags mt-2">
+        @if (Model.Live > 0)
+        {
+            <span class="tag is-success">@Localizer["{0} live", Model.Live]</span>
+        }
+        @if (Model.DraftOnly > 0)
+        {
+            <span class="tag is-warning">@Localizer["{0} draft", Model.DraftOnly]</span>
+        }
+        @if (Model.Pending > 0)
+        {
+            <span class="tag is-info">@Localizer["{0} pending", Model.Pending]</span>
+        }
+        @* Set only by a per-culture count: items with no version in the selected language. *@
+        @if (Model.NotTranslated > 0)
+        {
+            <span class="tag is-light" title="@Localizer["Items with no version in the selected language"]">@Localizer["{0} not translated", Model.NotTranslated]</span>
+        }
+    </div>
+}

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Include>[WebWayCMS.Mcp.Tools]*</Include>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\WebWayCMS.Mcp.Tools\WebWayCMS.Mcp.Tools.csproj" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\WebWayCMS.Mcp.Tests\TestCaller.cs" Link="Shared\TestCaller.cs" />
+    <Compile Include="..\WebWayCMS.Mcp.Tests\RelatedUpsertViewModel.cs" Link="Shared\RelatedUpsertViewModel.cs" />
+    <Compile Include="..\WebWayCMS.Mcp.Tests\FakeUpsertViewModel.cs" Link="Shared\FakeUpsertViewModel.cs" />
+  </ItemGroup>
+</Project>

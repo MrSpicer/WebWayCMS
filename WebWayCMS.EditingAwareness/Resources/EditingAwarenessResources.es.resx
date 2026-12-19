@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name=" in another tab" xml:space="preserve">
+    <value> en otra pestaña</value>
+  </data>
+  <data name=" via MCP" xml:space="preserve">
+    <value> mediante MCP</value>
+  </data>
+  <data name="1 day ago" xml:space="preserve">
+    <value>hace 1 día</value>
+  </data>
+  <data name="1 hour ago" xml:space="preserve">
+    <value>hace 1 hora</value>
+  </data>
+  <data name="1 minute ago" xml:space="preserve">
+    <value>hace 1 minuto</value>
+  </data>
+  <data name="No item ids." xml:space="preserve">
+    <value>No hay id. de elementos.</value>
+  </data>
+  <data name="Reload" xml:space="preserve">
+    <value>Recargar</value>
+  </data>
+  <data name="Reload before saving, or your save will be refused." xml:space="preserve">
+    <value>Recargue antes de guardar o se rechazará el cambio.</value>
+  </data>
+  <data name="The editor session belongs to another user." xml:space="preserve">
+    <value>La sesión de edición pertenece a otro usuario.</value>
+  </data>
+  <data name="The heartbeat is incomplete." xml:space="preserve">
+    <value>La señal de presencia está incompleta.</value>
+  </data>
+  <data name="You" xml:space="preserve">
+    <value>Usted</value>
+  </data>
+  <data name="You (another tab)" xml:space="preserve">
+    <value>Usted (otra pestaña)</value>
+  </data>
+  <data name="You also have this open in another tab." xml:space="preserve">
+    <value>También lo tiene abierto en otra pestaña.</value>
+  </data>
+  <data name="You{0} added something on this page" xml:space="preserve">
+    <value>Usted{0} añadió algo en esta página</value>
+  </data>
+  <data name="You{0} changed something on this page" xml:space="preserve">
+    <value>Usted{0} cambió algo de esta página</value>
+  </data>
+  <data name="You{0} changed this" xml:space="preserve">
+    <value>Usted{0} cambió esto</value>
+  </data>
+  <data name="You{0} deleted an old version of something on this page" xml:space="preserve">
+    <value>Usted{0} eliminó una versión antigua de algo de esta página</value>
+  </data>
+  <data name="You{0} deleted an old version of this" xml:space="preserve">
+    <value>Usted{0} eliminó una versión antigua de esto</value>
+  </data>
+  <data name="You{0} deleted something on this page" xml:space="preserve">
+    <value>Usted{0} eliminó algo de esta página</value>
+  </data>
+  <data name="You{0} deleted this" xml:space="preserve">
+    <value>Usted{0} eliminó esto</value>
+  </data>
+  <data name="You{0} published something on this page" xml:space="preserve">
+    <value>Usted{0} publicó algo de esta página</value>
+  </data>
+  <data name="You{0} published this" xml:space="preserve">
+    <value>Usted{0} publicó esto</value>
+  </data>
+  <data name="You{0} restored an earlier version of something on this page" xml:space="preserve">
+    <value>Usted{0} restauró una versión anterior de algo de esta página</value>
+  </data>
+  <data name="You{0} restored an earlier version of this" xml:space="preserve">
+    <value>Usted{0} restauró una versión anterior de esto</value>
+  </data>
+  <data name="You{0} saved something on this page" xml:space="preserve">
+    <value>Usted{0} guardó algo de esta página</value>
+  </data>
+  <data name="You{0} saved this" xml:space="preserve">
+    <value>Usted{0} guardó esto</value>
+  </data>
+  <data name="You{0} took something on this page offline" xml:space="preserve">
+    <value>Usted{0} retiró algo de esta página</value>
+  </data>
+  <data name="You{0} took this offline" xml:space="preserve">
+    <value>Usted{0} retiró esto</value>
+  </data>
+  <data name="a zone editor" xml:space="preserve">
+    <value>un editor de zona</value>
+  </data>
+  <data name="an editor" xml:space="preserve">
+    <value>un editor</value>
+  </data>
+  <data name="just now" xml:space="preserve">
+    <value>justo ahora</value>
+  </data>
+  <data name="the edit form" xml:space="preserve">
+    <value>el formulario de edición</value>
+  </data>
+  <data name="the layout zone editor" xml:space="preserve">
+    <value>el editor de zonas del diseño</value>
+  </data>
+  <data name="the page zone editor" xml:space="preserve">
+    <value>el editor de zonas de la página</value>
+  </data>
+  <data name="{0} added something on this page" xml:space="preserve">
+    <value>{0} añadió algo en esta página</value>
+  </data>
+  <data name="{0} and {1}" xml:space="preserve">
+    <value>{0} y {1}</value>
+  </data>
+  <data name="{0} are also editing this" xml:space="preserve">
+    <value>{0} también están editando esto</value>
+  </data>
+  <data name="{0} changed something on this page" xml:space="preserve">
+    <value>{0} cambió algo de esta página</value>
+  </data>
+  <data name="{0} changed this" xml:space="preserve">
+    <value>{0} cambió esto</value>
+  </data>
+  <data name="{0} days ago" xml:space="preserve">
+    <value>hace {0} días</value>
+  </data>
+  <data name="{0} deleted an old version of something on this page" xml:space="preserve">
+    <value>{0} eliminó una versión antigua de algo de esta página</value>
+  </data>
+  <data name="{0} deleted an old version of this" xml:space="preserve">
+    <value>{0} eliminó una versión antigua de esto</value>
+  </data>
+  <data name="{0} deleted something on this page" xml:space="preserve">
+    <value>{0} eliminó algo de esta página</value>
+  </data>
+  <data name="{0} deleted this" xml:space="preserve">
+    <value>{0} eliminó esto</value>
+  </data>
+  <data name="{0} editing" xml:space="preserve">
+    <value>{0} editando</value>
+  </data>
+  <data name="{0} has {1} open" xml:space="preserve">
+    <value>{0} tiene abierto {1}</value>
+  </data>
+  <data name="{0} has {1} open on this page" xml:space="preserve">
+    <value>{0} tiene abierto {1} en esta página</value>
+  </data>
+  <data name="{0} hours ago" xml:space="preserve">
+    <value>hace {0} horas</value>
+  </data>
+  <data name="{0} is also editing this" xml:space="preserve">
+    <value>{0} también está editando esto</value>
+  </data>
+  <data name="{0} minutes ago" xml:space="preserve">
+    <value>hace {0} minutos</value>
+  </data>
+  <data name="{0} published something on this page" xml:space="preserve">
+    <value>{0} publicó algo de esta página</value>
+  </data>
+  <data name="{0} published this" xml:space="preserve">
+    <value>{0} publicó esto</value>
+  </data>
+  <data name="{0} restored an earlier version of something on this page" xml:space="preserve">
+    <value>{0} restauró una versión anterior de algo de esta página</value>
+  </data>
+  <data name="{0} restored an earlier version of this" xml:space="preserve">
+    <value>{0} restauró una versión anterior de esto</value>
+  </data>
+  <data name="{0} saved something on this page" xml:space="preserve">
+    <value>{0} guardó algo de esta página</value>
+  </data>
+  <data name="{0} saved this" xml:space="preserve">
+    <value>{0} guardó esto</value>
+  </data>
+  <data name="{0} took something on this page offline" xml:space="preserve">
+    <value>{0} retiró algo de esta página</value>
+  </data>
+  <data name="{0} took this offline" xml:space="preserve">
+    <value>{0} retiró esto</value>
+  </data>
+  <data name="{0}{1} {2}." xml:space="preserve">
+    <value>{0}{1} {2}.</value>
+  </data>
+</root>

@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="Added" xml:space="preserve">
+    <value>Ajouté</value>
+  </data>
+  <data name="Added since" xml:space="preserve">
+    <value>Ajouté depuis</value>
+  </data>
+  <data name="Back to editor" xml:space="preserve">
+    <value>Retour à l’éditeur</value>
+  </data>
+  <data name="Back to history" xml:space="preserve">
+    <value>Retour à l’historique</value>
+  </data>
+  <data name="By" xml:space="preserve">
+    <value>Par</value>
+  </data>
+  <data name="Change" xml:space="preserve">
+    <value>Modification</value>
+  </data>
+  <data name="Changed" xml:space="preserve">
+    <value>Modifié</value>
+  </data>
+  <data name="Changes" xml:space="preserve">
+    <value>Modifications</value>
+  </data>
+  <data name="Changes are relative to the entry before this one." xml:space="preserve">
+    <value>Les modifications sont relatives à l’entrée précédente.</value>
+  </data>
+  <data name="Compare &amp;amp; revert" xml:space="preserve">
+    <value>Comparer et rétablir</value>
+  </data>
+  <data name="Compare with {0} UTC: {1}" xml:space="preserve">
+    <value>Comparer avec {0} UTC : {1}</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="Delete entry" xml:space="preserve">
+    <value>Supprimer l’entrée</value>
+  </data>
+  <data name="Draft" xml:space="preserve">
+    <value>Brouillon</value>
+  </data>
+  <data name="Entry details" xml:space="preserve">
+    <value>Détails de l’entrée</value>
+  </data>
+  <data name="Every change to this page layout or its widgets records an entry; {0} entries are what went live. Reverting to any entry restores it as drafts (the revert is recorded too, so it can be undone); the live site changes only when you publish." xml:space="preserve">
+    <value>Chaque modification de cette mise en page ou de ses widgets enregistre une entrée ; les entrées {0} sont celles qui ont été mises en ligne. Rétablir une entrée la restaure en brouillon (le rétablissement est aussi enregistré et peut donc être annulé) ; le site en ligne ne change qu’à la publication.</value>
+  </data>
+  <data name="Every change to this page or its widgets records an entry; {0} entries are what went live. Reverting to any entry restores it as drafts (the revert is recorded too, so it can be undone); the live site changes only when you publish." xml:space="preserve">
+    <value>Chaque modification de cette page ou de ses widgets enregistre une entrée ; les entrées {0} sont celles qui ont été mises en ligne. Rétablir une entrée la restaure en brouillon (le rétablissement est aussi enregistré et peut donc être annulé) ; le site en ligne ne change qu’à la publication.</value>
+  </data>
+  <data name="Go to the newest entries" xml:space="preserve">
+    <value>Aller aux entrées les plus récentes</value>
+  </data>
+  <data name="History" xml:space="preserve">
+    <value>Historique</value>
+  </data>
+  <data name="History entry deleted." xml:space="preserve">
+    <value>Entrée d’historique supprimée.</value>
+  </data>
+  <data name="History pages" xml:space="preserve">
+    <value>Pages de l’historique</value>
+  </data>
+  <data name="Latest" xml:space="preserve">
+    <value>Dernière</value>
+  </data>
+  <data name="Layout history: {0}" xml:space="preserve">
+    <value>Historique de la mise en page : {0}</value>
+  </data>
+  <data name="Layout history: {0} — {1} UTC" xml:space="preserve">
+    <value>Historique de la mise en page : {0} — {1} UTC</value>
+  </data>
+  <data name="Level" xml:space="preserve">
+    <value>Niveau</value>
+  </data>
+  <data name="Moved" xml:space="preserve">
+    <value>Déplacé</value>
+  </data>
+  <data name="Newer" xml:space="preserve">
+    <value>Plus récent</value>
+  </data>
+  <data name="No history yet. An entry is recorded every time this page layout or one of its widgets changes." xml:space="preserve">
+    <value>Aucun historique pour l’instant. Une entrée est enregistrée à chaque modification de cette mise en page ou de l’un de ses widgets.</value>
+  </data>
+  <data name="No history yet. An entry is recorded every time this page or one of its widgets changes." xml:space="preserve">
+    <value>Aucun historique pour l’instant. Une entrée est enregistrée à chaque modification de cette page ou de l’un de ses widgets.</value>
+  </data>
+  <data name="No widgets." xml:space="preserve">
+    <value>Aucun widget.</value>
+  </data>
+  <data name="Now “{0}”, was “{1}” (title, URL, page type or configuration differ)." xml:space="preserve">
+    <value>Maintenant « {0} », auparavant « {1} » (le titre, l’URL, le type de page ou la configuration diffèrent).</value>
+  </data>
+  <data name="Older" xml:space="preserve">
+    <value>Plus ancien</value>
+  </data>
+  <data name="Page history for {0}" xml:space="preserve">
+    <value>Historique de la page {0}</value>
+  </data>
+  <data name="Page history: {0}" xml:space="preserve">
+    <value>Historique de la page : {0}</value>
+  </data>
+  <data name="Page history: {0} — {1} UTC" xml:space="preserve">
+    <value>Historique de la page : {0} — {1} UTC</value>
+  </data>
+  <data name="Page settings changed" xml:space="preserve">
+    <value>Paramètres de la page modifiés</value>
+  </data>
+  <data name="Page title" xml:space="preserve">
+    <value>Titre de la page</value>
+  </data>
+  <data name="Page updated" xml:space="preserve">
+    <value>Page mise à jour</value>
+  </data>
+  <data name="Position" xml:space="preserve">
+    <value>Position</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Aperçu</value>
+  </data>
+  <data name="Preview entry" xml:space="preserve">
+    <value>Aperçu de l’entrée</value>
+  </data>
+  <data name="Preview {0} UTC: {1}" xml:space="preserve">
+    <value>Aperçu du {0} UTC : {1}</value>
+  </data>
+  <data name="Previous entry" xml:space="preserve">
+    <value>Entrée précédente</value>
+  </data>
+  <data name="Published" xml:space="preserve">
+    <value>Publié</value>
+  </data>
+  <data name="Removed" xml:space="preserve">
+    <value>Retiré</value>
+  </data>
+  <data name="Removed since" xml:space="preserve">
+    <value>Retiré depuis</value>
+  </data>
+  <data name="Revert page to this entry" xml:space="preserve">
+    <value>Rétablir la page à cette entrée</value>
+  </data>
+  <data name="Revert this page and all of its widgets to the entry from {0} UTC? The result is a draft: review it in the editor, then publish." xml:space="preserve">
+    <value>Rétablir cette page et tous ses widgets à l’entrée du {0} UTC ? Le résultat est un brouillon : vérifiez-le dans l’éditeur, puis publiez.</value>
+  </data>
+  <data name="Revert this page layout and all of its widgets to the entry from {0} UTC? The result is a draft: review it in the editor, then publish." xml:space="preserve">
+    <value>Rétablir cette mise en page et tous ses widgets à l’entrée du {0} UTC ? Le résultat est un brouillon : vérifiez-le dans l’éditeur, puis publiez.</value>
+  </data>
+  <data name="Reverted to page history from {0} UTC" xml:space="preserve">
+    <value>Rétabli depuis l’historique de la page du {0} UTC</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>Enregistré</value>
+  </data>
+  <data name="The current draft already matches this entry" xml:space="preserve">
+    <value>Le brouillon actuel correspond déjà à cette entrée</value>
+  </data>
+  <data name="The current draft of this page compared with the entry from {0} UTC ({1}). Each row says how a widget changed &lt;em&gt;since&lt;/em&gt; that entry. Reverting undoes all of it as drafts — widgets added since are removed (kept as inactive drafts, never deleted) — and nothing changes on the live site until you publish." xml:space="preserve">
+    <value>Le brouillon actuel de cette page comparé à l’entrée du {0} UTC ({1}). Chaque ligne indique comment un widget a changé &lt;em&gt;depuis&lt;/em&gt; cette entrée. Rétablir annule tout cela sous forme de brouillons — les widgets ajoutés depuis sont retirés (conservés comme brouillons inactifs, jamais supprimés) — et rien ne change sur le site en ligne avant la publication.</value>
+  </data>
+  <data name="The current draft of this page layout compared with the entry from {0} UTC ({1}). Each row says how a widget changed &lt;em&gt;since&lt;/em&gt; that entry. Reverting undoes all of it as drafts — widgets added since are removed (kept as inactive drafts, never deleted) — and nothing changes on the live site until you publish." xml:space="preserve">
+    <value>Le brouillon actuel de cette mise en page comparé à l’entrée du {0} UTC ({1}). Chaque ligne indique comment un widget a changé &lt;em&gt;depuis&lt;/em&gt; cette entrée. Rétablir annule tout cela sous forme de brouillons — les widgets ajoutés depuis sont retirés (conservés comme brouillons inactifs, jamais supprimés) — et rien ne change sur le site en ligne avant la publication.</value>
+  </data>
+  <data name="The page was reverted as a draft. Review it, then publish to make it live." xml:space="preserve">
+    <value>La page a été rétablie comme brouillon. Vérifiez-la, puis publiez-la pour la mettre en ligne.</value>
+  </data>
+  <data name="There are no entries this far back." xml:space="preserve">
+    <value>Il n’y a pas d’entrées aussi anciennes.</value>
+  </data>
+  <data name="This is the page as it was at {0} UTC ({1}): the page and its widgets are shown exactly as they were then. Everything else on it — articles, content blocks, images, navigation and other pages — is shown as it is published now." xml:space="preserve">
+    <value>Voici la page telle qu’elle était le {0} UTC ({1}) : la page et ses widgets sont affichés exactement comme à ce moment-là. Tout le reste — articles, blocs de contenu, images, navigation et autres pages — est affiché tel qu’il est publié aujourd’hui.</value>
+  </data>
+  <data name="This is the page's first history entry." xml:space="preserve">
+    <value>Il s’agit de la première entrée de l’historique de la page.</value>
+  </data>
+  <data name="This page or one of its widgets was changed by someone else since you opened it." xml:space="preserve">
+    <value>Cette page ou l’un de ses widgets a été modifié par quelqu’un d’autre depuis que vous l’avez ouverte.</value>
+  </data>
+  <data name="This version is part of the page history entry from {0} UTC. Delete that history entry first." xml:space="preserve">
+    <value>Cette version fait partie de l’entrée d’historique de la page du {0} UTC. Supprimez d’abord cette entrée.</value>
+  </data>
+  <data name="Unchanged" xml:space="preserve">
+    <value>Inchangé</value>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="View" xml:space="preserve">
+    <value>Voir</value>
+  </data>
+  <data name="When (UTC)" xml:space="preserve">
+    <value>Date (UTC)</value>
+  </data>
+  <data name="Widget" xml:space="preserve">
+    <value>Widget</value>
+  </data>
+  <data name="Widget history" xml:space="preserve">
+    <value>Historique des widgets</value>
+  </data>
+  <data name="Widgets" xml:space="preserve">
+    <value>Widgets</value>
+  </data>
+  <data name="Widgets in this entry" xml:space="preserve">
+    <value>Widgets de cette entrée</value>
+  </data>
+  <data name="Zone" xml:space="preserve">
+    <value>Zone</value>
+  </data>
+  <data name="the history entry from {0} UTC" xml:space="preserve">
+    <value>l’entrée d’historique du {0} UTC</value>
+  </data>
+</root>

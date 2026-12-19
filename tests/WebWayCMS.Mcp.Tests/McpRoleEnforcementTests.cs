@@ -7,7 +7,6 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Controllers.Admin.Handlers;
-using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Mcp.Tests;
@@ -164,21 +163,6 @@ public class McpRoleEnforcementTests
     }
 
     [Test]
-    public void PageHistoryWrites_RequireAdmin()
-    {
-        var model = Substitute.For<IPageHistoryModel>();
-        var tools = new PageHistoryToolset(model, TestCaller.Editor);
-
-        Assert.Multiple(() =>
-        {
-            AssertDenied(() => tools.RevertPageToEntry(Guid.NewGuid(), Guid.NewGuid(), "token"), "requires the Admin role");
-            AssertDenied(() => tools.DeletePageHistoryEntry(Guid.NewGuid(), Guid.NewGuid()), "requires the Admin role");
-        });
-        model.DidNotReceiveWithAnyArgs().RevertAsync(default, default, default!, default);
-        model.DidNotReceiveWithAnyArgs().DeleteAsync(default, default, default);
-    }
-
-    [Test]
     public void Constructors_NullCaller_Throw()
     {
         Assert.Multiple(() =>
@@ -186,7 +170,6 @@ public class McpRoleEnforcementTests
             Assert.That(() => new ContentToolset(_registry, [_blocks], null!), Throws.ArgumentNullException);
             Assert.That(() => new VersionToolset(_registry, null!), Throws.ArgumentNullException);
             Assert.That(() => new ChildContentToolset(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), null!), Throws.ArgumentNullException);
-            Assert.That(() => new PageHistoryToolset(Substitute.For<IPageHistoryModel>(), null!), Throws.ArgumentNullException);
         });
     }
 }

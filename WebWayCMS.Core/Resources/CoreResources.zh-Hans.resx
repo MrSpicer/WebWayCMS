@@ -12,8 +12,8 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="'UserManagement:InvitationLifetimeDays' must be between 1 and 90." xml:space="preserve">
-    <value>“UserManagement:InvitationLifetimeDays”必须介于 1 到 90 之间。</value>
+  <data name="'{0}' and '{1}' do not match." xml:space="preserve">
+    <value>“{0}”与“{1}”不匹配。</value>
   </data>
   <data name="'{0}' could not be deleted." xml:space="preserve">
     <value>无法删除“{0}”。</value>
@@ -24,17 +24,8 @@
   <data name="'{0}' could not be updated to drop its reference to '{1}'." xml:space="preserve">
     <value>无法更新“{0}”以移除其对“{1}”的引用。</value>
   </data>
-  <data name="'{0}' is a built-in role and can't be deleted." xml:space="preserve">
-    <value>“{0}”是内置角色，无法删除。</value>
-  </data>
-  <data name="'{0}' is a built-in role and can't be renamed." xml:space="preserve">
-    <value>“{0}”是内置角色，无法重命名。</value>
-  </data>
   <data name="'{0}' is used by {1} item(s): {2}." xml:space="preserve">
     <value>“{0}”正被 {1} 个项目使用：{2}。</value>
-  </data>
-  <data name="'{0}' still has {1} member(s). Remove them from the role first." xml:space="preserve">
-    <value>“{0}”仍有 {1} 个成员。请先将他们从该角色中移除。</value>
   </data>
   <data name="(derived)" xml:space="preserve">
     <value>（派生）</value>
@@ -42,71 +33,17 @@
   <data name="/about or /blog/{slug}" xml:space="preserve">
     <value>/about 或 /blog/{slug}</value>
   </data>
-  <data name="A card per content type in the navbar's Content menu, with total, live, draft and pending counts." xml:space="preserve">
-    <value>为导航栏“内容”菜单中的每种内容类型显示一张卡片，含总数及线上、草稿和待发布数量。</value>
-  </data>
-  <data name="A card per other registered type (registries, zone structure, routes, store-only types) with its count." xml:space="preserve">
-    <value>为其他每种已注册类型（注册表、区域结构、路由、仅存储类型）显示一张卡片及其数量。</value>
-  </data>
-  <data name="A code must be supplied for password reset." xml:space="preserve">
-    <value>重置密码必须提供代码。</value>
-  </data>
-  <data name="A confirmation email was sent." xml:space="preserve">
-    <value>已发送确认电子邮件。</value>
-  </data>
-  <data name="A deleted user has this email. Restore it, or delete it permanently first." xml:space="preserve">
-    <value>已删除的用户正在使用此电子邮件。请先恢复该用户，或将其永久删除。</value>
-  </data>
   <data name="A fixed pattern" xml:space="preserve">
     <value>固定模式</value>
   </data>
   <data name="A form component with this name already exists." xml:space="preserve">
     <value>已存在同名的表单组件。</value>
   </data>
-  <data name="A media blob cannot be empty." xml:space="preserve">
-    <value>媒体文件不能为空。</value>
-  </data>
-  <data name="A media blob hash is required." xml:space="preserve">
-    <value>媒体文件哈希为必填项。</value>
-  </data>
-  <data name="A media content type is required." xml:space="preserve">
-    <value>媒体内容类型为必填项。</value>
-  </data>
-  <data name="A media file cannot be empty." xml:space="preserve">
-    <value>媒体文件不能为空。</value>
-  </data>
-  <data name="A notification was sent to {0}." xml:space="preserve">
-    <value>已向 {0} 发送通知。</value>
-  </data>
   <data name="A page with this slug already exists at this location." xml:space="preserve">
     <value>此位置已存在使用此别名的页面。</value>
   </data>
-  <data name="A role name can be at most {0} characters." xml:space="preserve">
-    <value>角色名称最多 {0} 个字符。</value>
-  </data>
-  <data name="A role named '{0}' already exists." xml:space="preserve">
-    <value>名为“{0}”的角色已存在。</value>
-  </data>
-  <data name="A seed token must be at least {0} characters." xml:space="preserve">
-    <value>种子令牌至少需要 {0} 个字符。</value>
-  </data>
-  <data name="A simple admin-only page with configurable heading and content" xml:space="preserve">
-    <value>仅供管理使用、带有可配置标题和内容的简单页面</value>
-  </data>
   <data name="A simple page with configurable heading and content" xml:space="preserve">
     <value>带有可配置标题和内容的简单页面</value>
-  </data>
-  <data name="A token name can be at most {0} characters." xml:space="preserve">
-    <value>令牌名称最多 {0} 个字符。</value>
-  </data>
-  <data name="A token name is required." xml:space="preserve">
-    <value>令牌名称为必填项。</value>
-  </data>
-  <data name="A user is required." xml:space="preserve">
-    <value>必须指定用户。</value>
-  </data>
-  <data name="A user with this email already exists." xml:space="preserve">
-    <value>已存在使用此电子邮件的用户。</value>
   </data>
   <data name="A widget cannot be moved into itself." xml:space="preserve">
     <value>小组件不能移动到其自身内部。</value>
@@ -116,15 +53,6 @@
   </data>
   <data name="About Us" xml:space="preserve">
     <value>关于我们</value>
-  </data>
-  <data name="Account locked out." xml:space="preserve">
-    <value>账户已锁定。</value>
-  </data>
-  <data name="Account locked. The user can't sign in until it is unlocked." xml:space="preserve">
-    <value>账户已锁定。解锁前该用户无法登录。</value>
-  </data>
-  <data name="Account unlocked." xml:space="preserve">
-    <value>账户已解锁。</value>
   </data>
   <data name="Active" xml:space="preserve">
     <value>启用</value>
@@ -144,32 +72,11 @@
   <data name="Advanced" xml:space="preserve">
     <value>高级</value>
   </data>
-  <data name="Alt Text" xml:space="preserve">
-    <value>替代文本</value>
-  </data>
-  <data name="An error occurred while saving the content block." xml:space="preserve">
-    <value>保存内容块时出错。</value>
-  </data>
-  <data name="An error occurred while saving the image." xml:space="preserve">
-    <value>保存图片时出错。</value>
-  </data>
   <data name="An error occurred while saving the page layout." xml:space="preserve">
     <value>保存页面布局时出错。</value>
   </data>
-  <data name="An error occurred." xml:space="preserve">
-    <value>发生错误。</value>
-  </data>
   <data name="An item with this id already exists." xml:space="preserve">
     <value>已存在具有此 ID 的项目。</value>
-  </data>
-  <data name="Another article already uses this slug." xml:space="preserve">
-    <value>另一篇文章已使用此别名。</value>
-  </data>
-  <data name="Another user already has this email." xml:space="preserve">
-    <value>另一个用户已使用此电子邮件。</value>
-  </data>
-  <data name="API tokens revoked." xml:space="preserve">
-    <value>API 令牌已撤销。</value>
   </data>
   <data name="Article" xml:space="preserve">
     <value>文章</value>
@@ -177,71 +84,44 @@
   <data name="Article List" xml:space="preserve">
     <value>文章列表</value>
   </data>
-  <data name="Article List Id" xml:space="preserve">
-    <value>文章列表 ID</value>
-  </data>
   <data name="Article Lists" xml:space="preserve">
     <value>文章列表</value>
   </data>
   <data name="Articles" xml:space="preserve">
     <value>文章</value>
   </data>
-  <data name="Author" xml:space="preserve">
-    <value>作者</value>
+  <data name="CMS Route" xml:space="preserve">
+    <value>CMS 路由</value>
   </data>
-  <data name="Author Name" xml:space="preserve">
-    <value>作者姓名</value>
+  <data name="CSS icon class (e.g. 'fas fa-cube')." xml:space="preserve">
+    <value>图标的 CSS 类（例如 'fas fa-cube'）。</value>
   </data>
-  <data name="Blank (empty text fields)" xml:space="preserve">
-    <value>空白（文本字段为空）</value>
-  </data>
-  <data name="Blob Hash" xml:space="preserve">
-    <value>文件哈希</value>
-  </data>
-  <data name="Body" xml:space="preserve">
-    <value>正文</value>
-  </data>
-  <data name="Boolean" xml:space="preserve">
-    <value>布尔</value>
+  <data name="CSS icon class (e.g. 'fas fa-file')." xml:space="preserve">
+    <value>图标的 CSS 类（例如 'fas fa-file'）。</value>
   </data>
   <data name="Canonical URL" xml:space="preserve">
     <value>规范 URL</value>
   </data>
-  <data name="Caption" xml:space="preserve">
-    <value>说明文字</value>
-  </data>
   <data name="Category" xml:space="preserve">
     <value>类别</value>
+  </data>
+  <data name="Changed" xml:space="preserve">
+    <value>已更改</value>
+  </data>
+  <data name="Changes" xml:space="preserve">
+    <value>更改</value>
   </data>
   <data name="Checkbox" xml:space="preserve">
     <value>复选框</value>
   </data>
-  <data name="Checkbox for boolean values." xml:space="preserve">
-    <value>用于布尔值的复选框。</value>
-  </data>
-  <data name="Choose a file to upload." xml:space="preserve">
-    <value>请选择要上传的文件。</value>
-  </data>
-  <data name="Choose an expiry from the list." xml:space="preserve">
-    <value>请从列表中选择过期时间。</value>
-  </data>
   <data name="Choose the content zone this item belongs to." xml:space="preserve">
     <value>请选择此项目所属的内容区域。</value>
   </data>
-  <data name="CMS Route" xml:space="preserve">
-    <value>CMS 路由</value>
-  </data>
-  <data name="CMS route, user and media library summaries." xml:space="preserve">
-    <value>CMS 路由、用户和媒体库摘要。</value>
-  </data>
-  <data name="Color Picker" xml:space="preserve">
-    <value>颜色选择器</value>
-  </data>
-  <data name="Color picker input." xml:space="preserve">
-    <value>颜色选择输入。</value>
-  </data>
   <data name="Comma-separated keywords. Most search engines ignore them." xml:space="preserve">
     <value>以逗号分隔的关键词。大多数搜索引擎会忽略它们。</value>
+  </data>
+  <data name="Component" xml:space="preserve">
+    <value>组件</value>
   </data>
   <data name="Component '{0}' not found." xml:space="preserve">
     <value>未找到组件“{0}”。</value>
@@ -249,20 +129,17 @@
   <data name="Component Name" xml:space="preserve">
     <value>组件名称</value>
   </data>
-  <data name="Component name is required." xml:space="preserve">
-    <value>组件名称为必填项。</value>
-  </data>
   <data name="Component Properties (JSON)" xml:space="preserve">
     <value>组件属性 (JSON)</value>
   </data>
-  <data name="Configuration is required." xml:space="preserve">
-    <value>配置为必填项。</value>
+  <data name="Component name is required." xml:space="preserve">
+    <value>组件名称为必填项。</value>
+  </data>
+  <data name="Configuration" xml:space="preserve">
+    <value>配置</value>
   </data>
   <data name="Configuration Type" xml:space="preserve">
     <value>配置类型</value>
-  </data>
-  <data name="Confirm your email address before signing in." xml:space="preserve">
-    <value>登录前请确认您的电子邮件地址。</value>
   </data>
   <data name="Constraints" xml:space="preserve">
     <value>约束</value>
@@ -270,29 +147,8 @@
   <data name="Content" xml:space="preserve">
     <value>内容</value>
   </data>
-  <data name="Content Block" xml:space="preserve">
-    <value>内容块</value>
-  </data>
-  <data name="Content Blocks" xml:space="preserve">
-    <value>内容块</value>
-  </data>
-  <data name="Content edited" xml:space="preserve">
-    <value>已编辑内容</value>
-  </data>
-  <data name="Content item not found." xml:space="preserve">
-    <value>未找到内容项。</value>
-  </data>
   <data name="Content Type" xml:space="preserve">
     <value>内容类型</value>
-  </data>
-  <data name="Content type registration not found." xml:space="preserve">
-    <value>未找到内容类型注册。</value>
-  </data>
-  <data name="Content type registrations are created from code (a registered content store), not here." xml:space="preserve">
-    <value>内容类型注册由代码（已注册的内容存储）创建，而不是在此处。</value>
-  </data>
-  <data name="Content type registrations are managed by code and can't be deleted." xml:space="preserve">
-    <value>内容类型注册由代码管理，无法删除。</value>
   </data>
   <data name="Content Types" xml:space="preserve">
     <value>内容类型</value>
@@ -303,20 +159,35 @@
   <data name="Content Zone Item" xml:space="preserve">
     <value>区域项目</value>
   </data>
+  <data name="Content Zone Items" xml:space="preserve">
+    <value>区域项目</value>
+  </data>
+  <data name="Content Zones" xml:space="preserve">
+    <value>内容区域</value>
+  </data>
+  <data name="Content edited" xml:space="preserve">
+    <value>已编辑内容</value>
+  </data>
+  <data name="Content item not found." xml:space="preserve">
+    <value>未找到内容项。</value>
+  </data>
+  <data name="Content type registration not found." xml:space="preserve">
+    <value>未找到内容类型注册。</value>
+  </data>
+  <data name="Content type registrations are created from code (a registered content store), not here." xml:space="preserve">
+    <value>内容类型注册由代码（已注册的内容存储）创建，而不是在此处。</value>
+  </data>
+  <data name="Content type registrations are managed by code and can't be deleted." xml:space="preserve">
+    <value>内容类型注册由代码管理，无法删除。</value>
+  </data>
   <data name="Content zone item not found." xml:space="preserve">
     <value>未找到区域项目。</value>
   </data>
   <data name="Content zone item {0} could not be published." xml:space="preserve">
     <value>无法发布区域项目 {0}。</value>
   </data>
-  <data name="Content Zone Items" xml:space="preserve">
-    <value>区域项目</value>
-  </data>
   <data name="Content zone not found." xml:space="preserve">
     <value>未找到内容区域。</value>
-  </data>
-  <data name="Content Zones" xml:space="preserve">
-    <value>内容区域</value>
   </data>
   <data name="Content zones are created by the page, page layout or widget that renders them, not here." xml:space="preserve">
     <value>内容区域由呈现它们的页面、页面布局或小组件创建，而不是在此处。</value>
@@ -324,44 +195,32 @@
   <data name="ContentZoneNodeId" xml:space="preserve">
     <value>ContentZoneNodeId</value>
   </data>
+  <data name="Controller" xml:space="preserve">
+    <value>控制器</value>
+  </data>
   <data name="Controller '{0}' not found." xml:space="preserve">
     <value>未找到控制器“{0}”。</value>
   </data>
   <data name="Controller Name" xml:space="preserve">
     <value>控制器名称</value>
   </data>
-  <data name="Controller name is required." xml:space="preserve">
-    <value>控制器名称为必填项。</value>
-  </data>
   <data name="Controller Type" xml:space="preserve">
     <value>控制器类型</value>
   </data>
-  <data name="Could not add the new user to the {0} role." xml:space="preserve">
-    <value>无法将新用户添加到 {0} 角色。</value>
+  <data name="Controller name is required." xml:space="preserve">
+    <value>控制器名称为必填项。</value>
   </data>
-  <data name="Could not resolve the content zone." xml:space="preserve">
-    <value>无法解析内容区域。</value>
-  </data>
-  <data name="Create New and Manage links for every content type in the navbar's Content menu." xml:space="preserve">
-    <value>为导航栏“内容”菜单中的每种内容类型提供“新建”和“管理”链接。</value>
+  <data name="Created" xml:space="preserve">
+    <value>创建时间</value>
   </data>
   <data name="Creating variants is not supported for this content type." xml:space="preserve">
     <value>此内容类型不支持创建变体。</value>
   </data>
-  <data name="Css Class" xml:space="preserve">
-    <value>CSS 类</value>
-  </data>
-  <data name="CSS icon class (e.g. 'fas fa-cube')." xml:space="preserve">
-    <value>图标的 CSS 类（例如 'fas fa-cube'）。</value>
-  </data>
-  <data name="CSS icon class (e.g. 'fas fa-file')." xml:space="preserve">
-    <value>图标的 CSS 类（例如 'fas fa-file'）。</value>
+  <data name="Culture" xml:space="preserve">
+    <value>区域性</value>
   </data>
   <data name="Custom CSS" xml:space="preserve">
     <value>自定义 CSS</value>
-  </data>
-  <data name="Dashboard" xml:space="preserve">
-    <value>仪表板</value>
   </data>
   <data name="Data Tokens" xml:space="preserve">
     <value>数据令牌</value>
@@ -369,32 +228,14 @@
   <data name="Data Type Names JSON" xml:space="preserve">
     <value>数据类型名称 (JSON)</value>
   </data>
-  <data name="Date &amp; Time Picker" xml:space="preserve">
-    <value>日期和时间选择器</value>
-  </data>
-  <data name="Date and time picker." xml:space="preserve">
-    <value>日期和时间选择器。</value>
-  </data>
-  <data name="Date Picker" xml:space="preserve">
-    <value>日期选择器</value>
-  </data>
-  <data name="Date-only picker." xml:space="preserve">
-    <value>仅日期选择器。</value>
-  </data>
-  <data name="Default ({0})" xml:space="preserve">
-    <value>默认（{0}）</value>
+  <data name="Default" xml:space="preserve">
+    <value>默认</value>
   </data>
   <data name="Defaults" xml:space="preserve">
     <value>默认值</value>
   </data>
-  <data name="Delete the user first; only a deleted user can be deleted permanently." xml:space="preserve">
-    <value>请先删除该用户；只有已删除的用户才能被永久删除。</value>
-  </data>
-  <data name="Deleted the selected version; the item's other languages and versions are kept." xml:space="preserve">
-    <value>已删除所选版本；该项目的其他语言和版本仍保留。</value>
-  </data>
-  <data name="Deleted, together with the {0} item(s) it contained." xml:space="preserve">
-    <value>已删除，连同其包含的 {0} 个项目。</value>
+  <data name="Delete" xml:space="preserve">
+    <value>删除</value>
   </data>
   <data name="Deleting variants is not supported for this content type." xml:space="preserve">
     <value>此内容类型不支持删除变体。</value>
@@ -405,20 +246,17 @@
   <data name="Derived from the owner's slug" xml:space="preserve">
     <value>从所有者的别名派生</value>
   </data>
-  <data name="Describe the image for screen readers and for when it cannot be displayed." xml:space="preserve">
-    <value>为屏幕阅读器以及图片无法显示时描述此图片。</value>
-  </data>
   <data name="Description" xml:space="preserve">
     <value>描述</value>
   </data>
   <data name="Discarded unpublished changes" xml:space="preserve">
     <value>已放弃未发布的更改</value>
   </data>
-  <data name="Display mode must be Single or List." xml:space="preserve">
-    <value>显示模式必须为 Single 或 List。</value>
-  </data>
   <data name="Display Name" xml:space="preserve">
     <value>显示名称</value>
+  </data>
+  <data name="Display mode must be Single or List." xml:space="preserve">
+    <value>显示模式必须为 Single 或 List。</value>
   </data>
   <data name="Don't follow links (nofollow)" xml:space="preserve">
     <value>不跟踪链接 (nofollow)</value>
@@ -429,23 +267,8 @@
   <data name="Dropdown" xml:space="preserve">
     <value>下拉列表</value>
   </data>
-  <data name="Dropdown populated from an entity API list." xml:space="preserve">
-    <value>由实体 API 列表填充的下拉列表。</value>
-  </data>
-  <data name="Dropdown populated with available views for a ViewComponent." xml:space="preserve">
-    <value>列出某个 ViewComponent 可用视图的下拉列表。</value>
-  </data>
-  <data name="Dropdown populated with registered page controllers." xml:space="preserve">
-    <value>列出已注册页面控制器的下拉列表。</value>
-  </data>
-  <data name="Dropdown populated with the MVC layout files (Views/Shared/_Layout*.cshtml)." xml:space="preserve">
-    <value>列出 MVC 布局文件（Views/Shared/_Layout*.cshtml）的下拉列表。</value>
-  </data>
-  <data name="Dropdown select from predefined or enum options." xml:space="preserve">
-    <value>从预定义或枚举选项中选择的下拉列表。</value>
-  </data>
-  <data name="e.g., Default" xml:space="preserve">
-    <value>例如 Default</value>
+  <data name="Edit layout" xml:space="preserve">
+    <value>编辑布局</value>
   </data>
   <data name="Edit this in the default language." xml:space="preserve">
     <value>请在默认语言中编辑此项。</value>
@@ -456,44 +279,8 @@
   <data name="Editor Type Alias" xml:space="preserve">
     <value>编辑器类型别名</value>
   </data>
-  <data name="Email Input" xml:space="preserve">
-    <value>电子邮件输入</value>
-  </data>
-  <data name="Email input with validation." xml:space="preserve">
-    <value>带验证的电子邮件输入。</value>
-  </data>
-  <data name="Email marked as confirmed." xml:space="preserve">
-    <value>电子邮件已标记为已确认。</value>
-  </data>
-  <data name="Enter a role name." xml:space="preserve">
-    <value>请输入角色名称。</value>
-  </data>
-  <data name="Enter a user ID (a GUID)." xml:space="preserve">
-    <value>输入用户 ID（GUID）。</value>
-  </data>
-  <data name="Enter a valid email address." xml:space="preserve">
-    <value>请输入有效的电子邮件地址。</value>
-  </data>
-  <data name="Enter a valid phone number." xml:space="preserve">
-    <value>请输入有效的电话号码。</value>
-  </data>
-  <data name="Entity Picker" xml:space="preserve">
-    <value>实体选择器</value>
-  </data>
-  <data name="Error confirming your email." xml:space="preserve">
-    <value>确认电子邮件时出错。</value>
-  </data>
-  <data name="Error from external provider: {0}" xml:space="preserve">
-    <value>外部提供程序错误：{0}</value>
-  </data>
-  <data name="Error loading external login information during confirmation." xml:space="preserve">
-    <value>确认期间加载外部登录信息时出错。</value>
-  </data>
-  <data name="Error loading external login information." xml:space="preserve">
-    <value>加载外部登录信息时出错。</value>
-  </data>
-  <data name="Every language's changes" xml:space="preserve">
-    <value>所有语言的更改</value>
+  <data name="Error" xml:space="preserve">
+    <value>错误</value>
   </data>
   <data name="ExpectedVersionNumber" xml:space="preserve">
     <value>ExpectedVersionNumber</value>
@@ -503,12 +290,6 @@
   </data>
   <data name="Failed to add content zone item." xml:space="preserve">
     <value>无法添加区域项目。</value>
-  </data>
-  <data name="Failed to delete item." xml:space="preserve">
-    <value>无法删除项目。</value>
-  </data>
-  <data name="Failed to move item." xml:space="preserve">
-    <value>无法移动项目。</value>
   </data>
   <data name="Failed to move the widget." xml:space="preserve">
     <value>无法移动小组件。</value>
@@ -525,32 +306,17 @@
   <data name="Failed to register the page route." xml:space="preserve">
     <value>无法注册页面路由。</value>
   </data>
-  <data name="Failed to register widget route." xml:space="preserve">
-    <value>无法注册小组件路由。</value>
-  </data>
   <data name="Failed to reorder the items." xml:space="preserve">
     <value>无法重新排序项目。</value>
   </data>
   <data name="Failed to restore the widget." xml:space="preserve">
     <value>无法恢复小组件。</value>
   </data>
-  <data name="Failed to save item." xml:space="preserve">
-    <value>无法保存项目。</value>
-  </data>
-  <data name="Failed to save passkey." xml:space="preserve">
-    <value>无法保存通行密钥。</value>
-  </data>
   <data name="Failed to save route." xml:space="preserve">
     <value>无法保存路由。</value>
   </data>
-  <data name="Failed to update metadata." xml:space="preserve">
-    <value>无法更新元数据。</value>
-  </data>
   <data name="Failed to update page." xml:space="preserve">
     <value>无法更新页面。</value>
-  </data>
-  <data name="fields must be a JSON object" xml:space="preserve">
-    <value>fields 必须是 JSON 对象</value>
   </data>
   <data name="Form Component Registration" xml:space="preserve">
     <value>表单组件</value>
@@ -570,9 +336,6 @@
   <data name="General" xml:space="preserve">
     <value>常规</value>
   </data>
-  <data name="Generic Admin Page" xml:space="preserve">
-    <value>通用管理页面</value>
-  </data>
   <data name="Generic Page" xml:space="preserve">
     <value>通用页面</value>
   </data>
@@ -585,29 +348,14 @@
   <data name="Grouping category." xml:space="preserve">
     <value>分组类别。</value>
   </data>
-  <data name="Guid Input" xml:space="preserve">
-    <value>GUID 输入</value>
-  </data>
-  <data name="GUID input with optional entity picker." xml:space="preserve">
-    <value>带可选实体选择器的 GUID 输入。</value>
-  </data>
-  <data name="Height" xml:space="preserve">
-    <value>高度</value>
-  </data>
   <data name="Hidden" xml:space="preserve">
     <value>隐藏</value>
-  </data>
-  <data name="Hidden Field" xml:space="preserve">
-    <value>隐藏字段</value>
-  </data>
-  <data name="Hidden form field." xml:space="preserve">
-    <value>隐藏的表单字段。</value>
   </data>
   <data name="Hide from search engines (noindex)" xml:space="preserve">
     <value>对搜索引擎隐藏 (noindex)</value>
   </data>
-  <data name="History entry deleted." xml:space="preserve">
-    <value>历史记录已删除。</value>
+  <data name="History" xml:space="preserve">
+    <value>历史</value>
   </data>
   <data name="History entry not found." xml:space="preserve">
     <value>未找到历史记录。</value>
@@ -617,9 +365,6 @@
   </data>
   <data name="Image" xml:space="preserve">
     <value>图片</value>
-  </data>
-  <data name="Image Picker" xml:space="preserve">
-    <value>图片选择器</value>
   </data>
   <data name="Images" xml:space="preserve">
     <value>图片</value>
@@ -633,17 +378,11 @@
   <data name="Include Reserved Routes" xml:space="preserve">
     <value>包括保留路由</value>
   </data>
-  <data name="Incorrect password." xml:space="preserve">
-    <value>密码错误。</value>
+  <data name="Inherit from parent" xml:space="preserve">
+    <value>从上级继承</value>
   </data>
   <data name="Inline CSS styles to be injected into the page head. Do not include &lt;style&gt; tags." xml:space="preserve">
     <value>注入页面 head 的内联 CSS 样式。不要包含 &lt;style&gt; 标签。</value>
-  </data>
-  <data name="Invalid login attempt." xml:space="preserve">
-    <value>登录尝试无效。</value>
-  </data>
-  <data name="Invited {0}." xml:space="preserve">
-    <value>已邀请 {0}。</value>
   </data>
   <data name="Is Default For Type" xml:space="preserve">
     <value>是否为该类型默认</value>
@@ -666,20 +405,23 @@
   <data name="Keywords" xml:space="preserve">
     <value>关键词</value>
   </data>
+  <data name="Language" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Latest" xml:space="preserve">
+    <value>最新</value>
+  </data>
   <data name="Layout" xml:space="preserve">
     <value>布局</value>
+  </data>
+  <data name="Layout File" xml:space="preserve">
+    <value>布局文件</value>
   </data>
   <data name="Layout created" xml:space="preserve">
     <value>已创建布局</value>
   </data>
   <data name="Layout edited" xml:space="preserve">
     <value>已编辑布局</value>
-  </data>
-  <data name="Layout File" xml:space="preserve">
-    <value>布局文件</value>
-  </data>
-  <data name="Layout Picker" xml:space="preserve">
-    <value>布局选择器</value>
   </data>
   <data name="Leave empty for a top-level page. A move takes effect when the page is published." xml:space="preserve">
     <value>留空表示顶级页面。移动将在页面发布时生效。</value>
@@ -690,26 +432,20 @@
   <data name="Link text in navigation widgets. Empty hides the route from them." xml:space="preserve">
     <value>导航小组件中的链接文本。留空则在其中隐藏该路由。</value>
   </data>
-  <data name="Lists roles with their member counts; creates, renames and deletes custom roles." xml:space="preserve">
-    <value>列出角色及其成员数；创建、重命名和删除自定义角色。</value>
-  </data>
-  <data name="Lists the application's database log entries (level, time and text filters, paging) and shows one on its own entry/{logId} route." xml:space="preserve">
-    <value>列出应用程序的数据库日志条目（级别、时间和文本筛选，分页），并在其自身的 entry/{logId} 路由上显示单条记录。</value>
-  </data>
-  <data name="Lists users (role and status filters, paging, invitations) and manages a user on its own edit/{userId} route." xml:space="preserve">
-    <value>列出用户（角色和状态筛选、分页、邀请），并在其自身的 edit/{userId} 路由上管理用户。</value>
-  </data>
   <data name="Live" xml:space="preserve">
     <value>已上线</value>
   </data>
   <data name="Live · Draft" xml:space="preserve">
     <value>已上线 · 草稿</value>
   </data>
-  <data name="Log Viewer" xml:space="preserve">
-    <value>日志查看器</value>
+  <data name="Load" xml:space="preserve">
+    <value>加载</value>
   </data>
   <data name="Media" xml:space="preserve">
     <value>媒体</value>
+  </data>
+  <data name="Message" xml:space="preserve">
+    <value>消息</value>
   </data>
   <data name="Meta Description" xml:space="preserve">
     <value>元描述</value>
@@ -729,6 +465,9 @@
   <data name="Move is not supported for this relation." xml:space="preserve">
     <value>此关系不支持移动。</value>
   </data>
+  <data name="Moved" xml:space="preserve">
+    <value>已移动</value>
+  </data>
   <data name="Moved to position {0}" xml:space="preserve">
     <value>已移至位置 {0}</value>
   </data>
@@ -744,32 +483,20 @@
   <data name="Moved {0} within {1}" xml:space="preserve">
     <value>已在 {1} 内移动 {0}</value>
   </data>
-  <data name="Multi-line text area." xml:space="preserve">
-    <value>多行文本区域。</value>
-  </data>
   <data name="Name" xml:space="preserve">
     <value>名称</value>
-  </data>
-  <data name="Names can be at most {0} characters." xml:space="preserve">
-    <value>名称最多 {0} 个字符。</value>
-  </data>
-  <data name="Navigation" xml:space="preserve">
-    <value>导航</value>
   </data>
   <data name="Navigation Name" xml:space="preserve">
     <value>导航名称</value>
   </data>
-  <data name="New accounts can't be created on this site. Ask an administrator for an invitation." xml:space="preserve">
-    <value>此站点无法创建新账户。请向管理员申请邀请。</value>
+  <data name="New" xml:space="preserve">
+    <value>新建</value>
   </data>
-  <data name="No admin handler publishes this content type." xml:space="preserve">
-    <value>没有管理处理程序发布此内容类型。</value>
+  <data name="Next" xml:space="preserve">
+    <value>下一页</value>
   </data>
   <data name="No deleter registered for '{0}'." xml:space="preserve">
     <value>未为“{0}”注册删除程序。</value>
-  </data>
-  <data name="No item ids." xml:space="preserve">
-    <value>没有项目 ID。</value>
   </data>
   <data name="No {0} found with id '{1}'." xml:space="preserve">
     <value>未找到 ID 为“{1}”的{0}。</value>
@@ -777,32 +504,20 @@
   <data name="NodeId" xml:space="preserve">
     <value>NodeId</value>
   </data>
+  <data name="None" xml:space="preserve">
+    <value>无</value>
+  </data>
   <data name="Not translated" xml:space="preserve">
     <value>未翻译</value>
-  </data>
-  <data name="Number Input" xml:space="preserve">
-    <value>数字输入</value>
-  </data>
-  <data name="Numeric" xml:space="preserve">
-    <value>数值</value>
-  </data>
-  <data name="Numeric input with min/max validation." xml:space="preserve">
-    <value>带最小/最大值验证的数字输入。</value>
-  </data>
-  <data name="Offer the Invite user form above the list." xml:space="preserve">
-    <value>在列表上方提供“邀请用户”表单。</value>
   </data>
   <data name="Optional EditorType shorthand this component answers to." xml:space="preserve">
     <value>此组件响应的可选 EditorType 简写。</value>
   </data>
-  <data name="Optional visible caption." xml:space="preserve">
-    <value>可选的可见说明文字。</value>
-  </data>
   <data name="Order" xml:space="preserve">
     <value>排序</value>
   </data>
-  <data name="Original File Name" xml:space="preserve">
-    <value>原始文件名</value>
+  <data name="Owner" xml:space="preserve">
+    <value>所有者</value>
   </data>
   <data name="Owning Content Type" xml:space="preserve">
     <value>所属内容类型</value>
@@ -813,8 +528,17 @@
   <data name="Page Controller" xml:space="preserve">
     <value>页面控制器</value>
   </data>
-  <data name="Page Controller Picker" xml:space="preserve">
-    <value>页面控制器选择器</value>
+  <data name="Page Layout" xml:space="preserve">
+    <value>页面布局</value>
+  </data>
+  <data name="Page Layouts" xml:space="preserve">
+    <value>页面布局</value>
+  </data>
+  <data name="Page Type" xml:space="preserve">
+    <value>页面类型</value>
+  </data>
+  <data name="Page Types" xml:space="preserve">
+    <value>页面类型</value>
   </data>
   <data name="Page controller registration not found." xml:space="preserve">
     <value>未找到页面控制器注册。</value>
@@ -825,26 +549,8 @@
   <data name="Page edited" xml:space="preserve">
     <value>已编辑页面</value>
   </data>
-  <data name="Page Layout" xml:space="preserve">
-    <value>页面布局</value>
-  </data>
-  <data name="Page Layouts" xml:space="preserve">
-    <value>页面布局</value>
-  </data>
-  <data name="Page Navigation" xml:space="preserve">
-    <value>页面导航</value>
-  </data>
   <data name="Page not found." xml:space="preserve">
     <value>未找到页面。</value>
-  </data>
-  <data name="Page Size" xml:space="preserve">
-    <value>每页数量</value>
-  </data>
-  <data name="Page Type" xml:space="preserve">
-    <value>页面类型</value>
-  </data>
-  <data name="Page Types" xml:space="preserve">
-    <value>页面类型</value>
   </data>
   <data name="Pages" xml:space="preserve">
     <value>页面</value>
@@ -852,23 +558,20 @@
   <data name="Parent Page" xml:space="preserve">
     <value>上级页面</value>
   </data>
-  <data name="Passkey attestation failed." xml:space="preserve">
-    <value>通行密钥认证失败。</value>
-  </data>
-  <data name="Passkey sign-in failed." xml:space="preserve">
-    <value>通行密钥登录失败。</value>
-  </data>
-  <data name="Passkeys removed." xml:space="preserve">
-    <value>通行密钥已移除。</value>
+  <data name="Password" xml:space="preserve">
+    <value>密码</value>
   </data>
   <data name="Pattern" xml:space="preserve">
     <value>模式</value>
   </data>
-  <data name="Please confirm your email address before signing in. If you did not receive the email, use the 'Resend email confirmation' link on the login page." xml:space="preserve">
-    <value>登录前请确认您的电子邮件地址。如果没有收到邮件，请使用登录页面上的“重新发送确认电子邮件”链接。</value>
+  <data name="Personal Data" xml:space="preserve">
+    <value>个人数据</value>
   </data>
   <data name="Plural Display Name" xml:space="preserve">
     <value>复数显示名称</value>
+  </data>
+  <data name="Position" xml:space="preserve">
+    <value>位置</value>
   </data>
   <data name="Position changed" xml:space="preserve">
     <value>位置已更改</value>
@@ -876,11 +579,26 @@
   <data name="Position changed (moved by another widget)" xml:space="preserve">
     <value>位置已更改（被其他小组件移动）</value>
   </data>
+  <data name="Preview" xml:space="preserve">
+    <value>预览</value>
+  </data>
+  <data name="Profile" xml:space="preserve">
+    <value>个人资料</value>
+  </data>
+  <data name="Properties" xml:space="preserve">
+    <value>属性</value>
+  </data>
   <data name="Publication Date" xml:space="preserve">
     <value>发布日期</value>
   </data>
   <data name="Publication End Date" xml:space="preserve">
     <value>发布结束日期</value>
+  </data>
+  <data name="Publish" xml:space="preserve">
+    <value>发布</value>
+  </data>
+  <data name="Published" xml:space="preserve">
+    <value>已发布</value>
   </data>
   <data name="Publishing" xml:space="preserve">
     <value>发布</value>
@@ -888,38 +606,14 @@
   <data name="Publishing is not supported." xml:space="preserve">
     <value>不支持发布。</value>
   </data>
-  <data name="Quick Actions" xml:space="preserve">
-    <value>快捷操作</value>
-  </data>
-  <data name="Recent Changes" xml:space="preserve">
-    <value>最近更改</value>
+  <data name="Removed" xml:space="preserve">
+    <value>已移除</value>
   </data>
   <data name="Removed reference to {0}" xml:space="preserve">
     <value>已移除对 {0} 的引用</value>
   </data>
   <data name="Removed {0}" xml:space="preserve">
     <value>已移除 {0}</value>
-  </data>
-  <data name="Renders a reusable HTML content block from the CMS." xml:space="preserve">
-    <value>呈现 CMS 中可重复使用的 HTML 内容块。</value>
-  </data>
-  <data name="Renders a selected view template." xml:space="preserve">
-    <value>呈现所选的视图模板。</value>
-  </data>
-  <data name="Renders a single article (from the URL slug or the configured article) or a list of articles." xml:space="preserve">
-    <value>呈现单篇文章（来自 URL 别名或已配置的文章）或文章列表。</value>
-  </data>
-  <data name="Renders an image from the CMS media library." xml:space="preserve">
-    <value>呈现 CMS 媒体库中的图片。</value>
-  </data>
-  <data name="Renders formatted text entered in the widget." xml:space="preserve">
-    <value>呈现在小组件中输入的格式化文本。</value>
-  </data>
-  <data name="Renders links for every active, non-parameterized CMS route." xml:space="preserve">
-    <value>为每个启用且无参数的 CMS 路由呈现链接。</value>
-  </data>
-  <data name="Renders navigation links for published CMS pages." xml:space="preserve">
-    <value>呈现指向已发布 CMS 页面的导航链接。</value>
   </data>
   <data name="Reorder is not supported for this relation." xml:space="preserve">
     <value>此关系不支持重新排序。</value>
@@ -933,14 +627,17 @@
   <data name="Reordering is only available in the default language." xml:space="preserve">
     <value>仅可在默认语言中重新排序。</value>
   </data>
-  <data name="Request body is required." xml:space="preserve">
-    <value>请求正文为必填项。</value>
+  <data name="Request" xml:space="preserve">
+    <value>请求</value>
   </data>
   <data name="Reserved" xml:space="preserve">
     <value>保留</value>
   </data>
   <data name="Reserved routes block other routes from using this pattern, but do not route themselves." xml:space="preserve">
     <value>保留路由会阻止其他路由使用此模式，但自身不进行路由。</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>恢复</value>
   </data>
   <data name="Restored an earlier version" xml:space="preserve">
     <value>已恢复早期版本</value>
@@ -957,32 +654,8 @@
   <data name="Returned to its published zone" xml:space="preserve">
     <value>已返回其已发布的区域</value>
   </data>
-  <data name="Reverted to page history from {0} UTC" xml:space="preserve">
-    <value>已还原到 {0} UTC 的页面历史</value>
-  </data>
-  <data name="Rich Text" xml:space="preserve">
-    <value>富文本</value>
-  </data>
-  <data name="Rich text / HTML editor." xml:space="preserve">
-    <value>富文本 / HTML 编辑器。</value>
-  </data>
-  <data name="Role '{0}' created." xml:space="preserve">
-    <value>已创建角色“{0}”。</value>
-  </data>
-  <data name="Role '{0}' deleted." xml:space="preserve">
-    <value>已删除角色“{0}”。</value>
-  </data>
-  <data name="Role '{0}' does not exist." xml:space="preserve">
-    <value>角色“{0}”不存在。</value>
-  </data>
-  <data name="Role not found." xml:space="preserve">
-    <value>未找到角色。</value>
-  </data>
-  <data name="Role renamed to '{0}'." xml:space="preserve">
-    <value>角色已重命名为“{0}”。</value>
-  </data>
-  <data name="Roles saved." xml:space="preserve">
-    <value>角色已保存。</value>
+  <data name="Roles" xml:space="preserve">
+    <value>角色</value>
   </data>
   <data name="Route" xml:space="preserve">
     <value>路由</value>
@@ -992,9 +665,6 @@
   </data>
   <data name="Route '{0}' no longer exists; edit the page's routes and publish again." xml:space="preserve">
     <value>路由“{0}”已不存在；请编辑页面的路由后重新发布。</value>
-  </data>
-  <data name="Route Navigation" xml:space="preserve">
-    <value>路由导航</value>
   </data>
   <data name="Route pattern '{0}' collides with the admin screen for '{1}' (/wadmin/{2}). Use another path." xml:space="preserve">
     <value>路由模式“{0}”与“{1}”的管理界面（/wadmin/{2}）冲突。请使用其他路径。</value>
@@ -1008,20 +678,17 @@
   <data name="Routes: a selected route belongs to another page." xml:space="preserve">
     <value>路由：所选路由属于另一个页面。</value>
   </data>
+  <data name="SEO Title" xml:space="preserve">
+    <value>SEO 标题</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
   <data name="Save failed." xml:space="preserve">
     <value>保存失败。</value>
   </data>
   <data name="Saved (no changes)" xml:space="preserve">
     <value>已保存（无更改）</value>
-  </data>
-  <data name="Saved as a draft; you are not allowed to publish this content." xml:space="preserve">
-    <value>已保存为草稿；您无权发布此内容。</value>
-  </data>
-  <data name="Saved. A new invitation was sent to {0}." xml:space="preserve">
-    <value>已保存。已向 {0} 发送新邀请。</value>
-  </data>
-  <data name="Saved. {0} must be confirmed before the user can sign in." xml:space="preserve">
-    <value>已保存。必须先确认 {0}，该用户才能登录。</value>
   </data>
   <data name="Scheduled: goes live at {0}" xml:space="preserve">
     <value>已计划：将于 {0} 上线</value>
@@ -1029,53 +696,14 @@
   <data name="Search" xml:space="preserve">
     <value>搜索</value>
   </data>
-  <data name="Selection" xml:space="preserve">
-    <value>选择</value>
+  <data name="Segment" xml:space="preserve">
+    <value>细分</value>
   </data>
-  <data name="Sent a confirmation email to {0}." xml:space="preserve">
-    <value>已向 {0} 发送确认电子邮件。</value>
-  </data>
-  <data name="Sent a new invitation to {0}." xml:space="preserve">
-    <value>已向 {0} 发送新邀请。</value>
-  </data>
-  <data name="Sent a password reset email to {0}." xml:space="preserve">
-    <value>已向 {0} 发送密码重置电子邮件。</value>
-  </data>
-  <data name="SEO Title" xml:space="preserve">
-    <value>SEO 标题</value>
-  </data>
-  <data name="Set a password on your account (Account → Password) before you delete users or grant the Admin role." xml:space="preserve">
-    <value>在删除用户或授予 Admin 角色之前，请先为您的账户设置密码（账户 → 密码）。</value>
+  <data name="Select item" xml:space="preserve">
+    <value>选择项目</value>
   </data>
   <data name="Settings changed" xml:space="preserve">
     <value>设置已更改</value>
-  </data>
-  <data name="Show Caption" xml:space="preserve">
-    <value>显示说明文字</value>
-  </data>
-  <data name="Show each user's account status in the list." xml:space="preserve">
-    <value>在列表中显示每个用户的账户状态。</value>
-  </data>
-  <data name="Show each user's roles in the list." xml:space="preserve">
-    <value>在列表中显示每个用户的角色。</value>
-  </data>
-  <data name="Show every language's recent changes, each row named with its language. Leave off to cover only the selected culture." xml:space="preserve">
-    <value>显示所有语言的最近更改，每行标明其语言。关闭则仅包含所选语言。</value>
-  </data>
-  <data name="Show Invite Form" xml:space="preserve">
-    <value>显示邀请表单</value>
-  </data>
-  <data name="Show Last Login" xml:space="preserve">
-    <value>显示上次登录</value>
-  </data>
-  <data name="Show Roles" xml:space="preserve">
-    <value>显示角色</value>
-  </data>
-  <data name="Show Status" xml:space="preserve">
-    <value>显示状态</value>
-  </data>
-  <data name="Show when each user last signed in." xml:space="preserve">
-    <value>显示每个用户上次登录的时间。</value>
   </data>
   <data name="Showing {0}" xml:space="preserve">
     <value>显示 {0}</value>
@@ -1088,9 +716,6 @@
   </data>
   <data name="Shown in the page type selection dropdown." xml:space="preserve">
     <value>显示在页面类型选择下拉列表中。</value>
-  </data>
-  <data name="Single-line text input." xml:space="preserve">
-    <value>单行文本输入。</value>
   </data>
   <data name="Site" xml:space="preserve">
     <value>站点</value>
@@ -1116,8 +741,14 @@
   <data name="Sort order within the category." xml:space="preserve">
     <value>类别内的排序。</value>
   </data>
-  <data name="Special" xml:space="preserve">
-    <value>特殊</value>
+  <data name="Source" xml:space="preserve">
+    <value>来源</value>
+  </data>
+  <data name="Start from" xml:space="preserve">
+    <value>起始内容</value>
+  </data>
+  <data name="State" xml:space="preserve">
+    <value>状态</value>
   </data>
   <data name="Status" xml:space="preserve">
     <value>状态</value>
@@ -1125,74 +756,32 @@
   <data name="Summary" xml:space="preserve">
     <value>摘要</value>
   </data>
-  <data name="SVG images are not accepted because they can contain scripts. Use PNG, JPEG, GIF, or WebP." xml:space="preserve">
-    <value>不接受 SVG 图片，因为其中可能包含脚本。请使用 PNG、JPEG、GIF 或 WebP。</value>
-  </data>
-  <data name="System" xml:space="preserve">
-    <value>系统</value>
-  </data>
-  <data name="Target zone is required." xml:space="preserve">
-    <value>目标区域为必填项。</value>
-  </data>
   <data name="Target zone not found." xml:space="preserve">
     <value>未找到目标区域。</value>
-  </data>
-  <data name="Temporal" xml:space="preserve">
-    <value>日期时间</value>
   </data>
   <data name="Text" xml:space="preserve">
     <value>文本</value>
   </data>
-  <data name="Text Area" xml:space="preserve">
-    <value>文本区域</value>
+  <data name="The MVC ViewComponent name (e.g. 'FormRichText')." xml:space="preserve">
+    <value>MVC ViewComponent 名称（例如 'FormRichText'）。</value>
   </data>
-  <data name="Text Input" xml:space="preserve">
-    <value>文本输入</value>
+  <data name="The MVC layout file (Views/Shared/_Layout*.cshtml) pages using this layout render in." xml:space="preserve">
+    <value>使用此布局的页面所呈现的 MVC 布局文件（Views/Shared/_Layout*.cshtml）。</value>
   </data>
-  <data name="Thank you for confirming your email." xml:space="preserve">
-    <value>感谢您确认电子邮件。</value>
+  <data name="The URL route pattern. Supports {parameter}, {parameter?} (optional), {parameter:regex(...)}, and {**slug} (catch-all)." xml:space="preserve">
+    <value>URL 路由模式。支持 {parameter}、{parameter?}（可选）、{parameter:regex(...)} 和 {**slug}（全部匹配）。</value>
   </data>
-  <data name="That external login is not linked to this user." xml:space="preserve">
-    <value>该外部登录未关联到此用户。</value>
-  </data>
-  <data name="That file is not a supported image. Use PNG, JPEG, GIF, or WebP." xml:space="preserve">
-    <value>该文件不是受支持的图片。请使用 PNG、JPEG、GIF 或 WebP。</value>
-  </data>
-  <data name="That image file could not be found. Upload the image again." xml:space="preserve">
-    <value>找不到该图片文件。请重新上传图片。</value>
-  </data>
-  <data name="That image no longer exists." xml:space="preserve">
-    <value>该图片已不存在。</value>
-  </data>
-  <data name="That seed token is already issued to another user." xml:space="preserve">
-    <value>该种子令牌已颁发给其他用户。</value>
-  </data>
-  <data name="That seed token was revoked and stays revoked. Remove it from configuration or configure a new token." xml:space="preserve">
-    <value>该种子令牌已被撤销且保持撤销状态。请将其从配置中移除或配置新令牌。</value>
-  </data>
-  <data name="The action failed." xml:space="preserve">
-    <value>操作失败。</value>
-  </data>
-  <data name="The article list this article belongs to." xml:space="preserve">
-    <value>此文章所属的文章列表。</value>
+  <data name="The ViewComponent identifier (e.g. 'ContentBlock')." xml:space="preserve">
+    <value>ViewComponent 标识符（例如 'ContentBlock'）。</value>
   </data>
   <data name="The browser tab and search result title. Leave empty to use the page title." xml:space="preserve">
     <value>浏览器标签页和搜索结果的标题。留空则使用页面标题。</value>
-  </data>
-  <data name="the child URL '{0}' could not be moved. {1}" xml:space="preserve">
-    <value>子 URL“{0}”无法移动。{1}</value>
-  </data>
-  <data name="The confirmation email could not be sent; check the mail settings and try again." xml:space="preserve">
-    <value>无法发送确认电子邮件；请检查邮件设置后重试。</value>
   </data>
   <data name="The content type that owns this route (e.g. Page, ArticleWidget)." xml:space="preserve">
     <value>拥有此路由的内容类型（例如 Page、ArticleWidget）。</value>
   </data>
   <data name="The controller identifier (e.g. 'GenericPage')." xml:space="preserve">
     <value>控制器标识符（例如 'GenericPage'）。</value>
-  </data>
-  <data name="The current browser has been forgotten. When you login again from this browser you will be prompted for your 2fa code." xml:space="preserve">
-    <value>已忘记当前浏览器。下次从此浏览器登录时，系统将要求您输入双重身份验证代码。</value>
   </data>
   <data name="The default variant cannot be deleted." xml:space="preserve">
     <value>无法删除默认变体。</value>
@@ -1203,116 +792,38 @@
   <data name="The description shown when the page is shared. Leave empty to use the meta description." xml:space="preserve">
     <value>分享页面时显示的描述。留空则使用元描述。</value>
   </data>
-  <data name="The editor session belongs to another user." xml:space="preserve">
-    <value>该编辑会话属于其他用户。</value>
-  </data>
-  <data name="The email could not be sent; check the mail settings and try again." xml:space="preserve">
-    <value>无法发送电子邮件；请检查邮件设置后重试。</value>
-  </data>
   <data name="The end date must be after the publication date." xml:space="preserve">
     <value>结束日期必须晚于发布日期。</value>
   </data>
-  <data name="The expiry must be in the future." xml:space="preserve">
-    <value>过期时间必须在将来。</value>
+  <data name="The field {0} must be a string with a maximum length of {1}." xml:space="preserve">
+    <value>{0} 字段必须是最多 {1} 个字符的字符串。</value>
   </data>
-  <data name="The external login was added." xml:space="preserve">
-    <value>已添加外部登录。</value>
+  <data name="The field {0} must be a string with a minimum length of {2} and a maximum length of {1}." xml:space="preserve">
+    <value>{0} 字段的长度必须介于 {2} 到 {1} 个字符之间。</value>
   </data>
-  <data name="The external login was not added. External logins can only be associated with one account." xml:space="preserve">
-    <value>未添加外部登录。外部登录只能关联到一个账户。</value>
-  </data>
-  <data name="The external login was not removed." xml:space="preserve">
-    <value>未移除外部登录。</value>
-  </data>
-  <data name="The external login was removed." xml:space="preserve">
-    <value>已移除外部登录。</value>
-  </data>
-  <data name="The file is empty." xml:space="preserve">
-    <value>文件为空。</value>
-  </data>
-  <data name="The heartbeat is incomplete." xml:space="preserve">
-    <value>心跳信息不完整。</value>
-  </data>
-  <data name="The image could not be deleted." xml:space="preserve">
-    <value>无法删除图片。</value>
-  </data>
-  <data name="The image could not be stored." xml:space="preserve">
-    <value>无法存储图片。</value>
-  </data>
-  <data name="The image could not be uploaded." xml:space="preserve">
-    <value>无法上传图片。</value>
-  </data>
-  <data name="The image file is truncated or corrupt." xml:space="preserve">
-    <value>图片文件已截断或损坏。</value>
-  </data>
-  <data name="The image is larger than the {0} MB upload limit." xml:space="preserve">
-    <value>图片超过 {0} MB 的上传限制。</value>
+  <data name="The field {0} must be between {1} and {2}." xml:space="preserve">
+    <value>{0} 字段必须介于 {1} 和 {2} 之间。</value>
   </data>
   <data name="The image shown when the page is shared." xml:space="preserve">
     <value>分享页面时显示的图片。</value>
   </data>
-  <data name="The item could not be deleted." xml:space="preserve">
-    <value>无法删除项目。</value>
-  </data>
   <data name="The item had no version in any other language or segment, so the item itself was deleted." xml:space="preserve">
     <value>该项目在其他语言或细分中都没有版本，因此已删除项目本身。</value>
-  </data>
-  <data name="The latest changed items of the Content menu's types, with their status and an Edit link. Shows every language or only the selected culture." xml:space="preserve">
-    <value>“内容”菜单各类型中最近更改的项目，含其状态和“编辑”链接。显示所有语言或仅所选语言。</value>
   </data>
   <data name="The layout this page renders in. Leave empty to use the site's default page layout." xml:space="preserve">
     <value>此页面所使用的布局。留空则使用站点的默认页面布局。</value>
   </data>
-  <data name="The media library could not be listed." xml:space="preserve">
-    <value>无法列出媒体库。</value>
-  </data>
-  <data name="The MVC layout file (Views/Shared/_Layout*.cshtml) pages using this layout render in." xml:space="preserve">
-    <value>使用此布局的页面所呈现的 MVC 布局文件（Views/Shared/_Layout*.cshtml）。</value>
-  </data>
-  <data name="The MVC ViewComponent name (e.g. 'FormRichText')." xml:space="preserve">
-    <value>MVC ViewComponent 名称（例如 'FormRichText'）。</value>
-  </data>
   <data name="The new order must list every child exactly once." xml:space="preserve">
     <value>新顺序必须恰好列出每个子项一次。</value>
   </data>
-  <data name="The new password and confirmation password do not match." xml:space="preserve">
-    <value>新密码与确认密码不匹配。</value>
-  </data>
-  <data name="The notification to {0} could not be sent; check the mail settings and try again." xml:space="preserve">
-    <value>无法向 {0} 发送通知；请检查邮件设置后重试。</value>
-  </data>
   <data name="The page type determines what the page renders and what configuration options are available." xml:space="preserve">
     <value>页面类型决定页面呈现的内容以及可用的配置选项。</value>
-  </data>
-  <data name="The page was reverted as a draft. Review it, then publish to make it live." xml:space="preserve">
-    <value>页面已还原为草稿。请检查后发布以使其上线。</value>
-  </data>
-  <data name="The passkey could not be found." xml:space="preserve">
-    <value>找不到该通行密钥。</value>
-  </data>
-  <data name="The passkey could not be removed." xml:space="preserve">
-    <value>无法移除该通行密钥。</value>
-  </data>
-  <data name="The passkey could not be renamed." xml:space="preserve">
-    <value>无法重命名该通行密钥。</value>
-  </data>
-  <data name="The passkey was removed." xml:space="preserve">
-    <value>通行密钥已移除。</value>
-  </data>
-  <data name="The passkey was renamed." xml:space="preserve">
-    <value>通行密钥已重命名。</value>
-  </data>
-  <data name="The password and confirmation password do not match." xml:space="preserve">
-    <value>密码与确认密码不匹配。</value>
   </data>
   <data name="The plural name, e.g. 'Article Lists' (admin navbar, children panels)." xml:space="preserve">
     <value>复数名称，例如 'Article Lists'（管理导航栏、子项面板）。</value>
   </data>
   <data name="The preferred absolute URL of this content. Leave empty to use this page's own URL." xml:space="preserve">
     <value>此内容的首选绝对 URL。留空则使用此页面自身的 URL。</value>
-  </data>
-  <data name="The publication end date has passed: clear it or set a later date, then publish." xml:space="preserve">
-    <value>发布结束日期已过：请清除或设置更晚的日期，然后发布。</value>
   </data>
   <data name="The publish was rolled back: {0}" xml:space="preserve">
     <value>发布已回滚：{0}</value>
@@ -1323,17 +834,11 @@
   <data name="The registry key (e.g. 'RichText')." xml:space="preserve">
     <value>注册键（例如 'RichText'）。</value>
   </data>
-  <data name="The requested culture is not enabled for this site." xml:space="preserve">
-    <value>此站点未启用所请求的语言。</value>
-  </data>
   <data name="The route pattern '{0}' starts with '{1}', which is an enabled culture; rename the first segment." xml:space="preserve">
     <value>路由模式“{0}”以已启用的语言“{1}”开头；请重命名第一段。</value>
   </data>
   <data name="The segment is too long (maximum 64 characters)." xml:space="preserve">
     <value>细分过长（最多 64 个字符）。</value>
-  </data>
-  <data name="The selected version could not be deleted." xml:space="preserve">
-    <value>无法删除所选版本。</value>
   </data>
   <data name="The singular name, e.g. 'Article List' (&quot;New Article List&quot; buttons, entity pickers)." xml:space="preserve">
     <value>单数名称，例如 'Article List'（“新建”按钮、实体选择器）。</value>
@@ -1344,23 +849,8 @@
   <data name="The title shown when the page is shared. Leave empty to use the SEO title." xml:space="preserve">
     <value>分享页面时显示的标题。留空则使用 SEO 标题。</value>
   </data>
-  <data name="The token was revoked." xml:space="preserve">
-    <value>令牌已撤销。</value>
-  </data>
   <data name="The unpublish was rolled back: {0}" xml:space="preserve">
     <value>取消发布已回滚：{0}</value>
-  </data>
-  <data name="The URL route pattern. Supports {parameter}, {parameter?} (optional), {parameter:regex(...)}, and {**slug} (catch-all)." xml:space="preserve">
-    <value>URL 路由模式。支持 {parameter}、{parameter?}（可选）、{parameter:regex(...)} 和 {**slug}（全部匹配）。</value>
-  </data>
-  <data name="The user to manage when the URL does not name one. Leave empty to show only users opened from a list." xml:space="preserve">
-    <value>当 URL 未指定用户时要管理的用户。留空则仅显示从列表中打开的用户。</value>
-  </data>
-  <data name="The user who scheduled it is missing, locked out or has not confirmed their email address." xml:space="preserve">
-    <value>计划此操作的用户不存在、已被锁定或尚未确认其电子邮件地址。</value>
-  </data>
-  <data name="The user will be signed out of every session." xml:space="preserve">
-    <value>该用户将从所有会话中注销。</value>
   </data>
   <data name="The variant could not be deleted." xml:space="preserve">
     <value>无法删除该变体。</value>
@@ -1377,29 +867,26 @@
   <data name="The view template to use. Leave empty for default behavior." xml:space="preserve">
     <value>要使用的视图模板。留空则使用默认行为。</value>
   </data>
-  <data name="The ViewComponent identifier (e.g. 'ContentBlock')." xml:space="preserve">
-    <value>ViewComponent 标识符（例如 'ContentBlock'）。</value>
-  </data>
   <data name="The widget's original zone no longer exists on this page; nothing was restored." xml:space="preserve">
     <value>该小组件的原始区域已不在此页面上；未恢复任何内容。</value>
   </data>
-  <data name="The write failed." xml:space="preserve">
-    <value>写入失败。</value>
+  <data name="The {0} field is not a valid e-mail address." xml:space="preserve">
+    <value>{0} 字段不是有效的电子邮件地址。</value>
+  </data>
+  <data name="The {0} field is not a valid fully-qualified http, https, or ftp URL." xml:space="preserve">
+    <value>{0} 字段不是有效的完整 http、https 或 ftp URL。</value>
+  </data>
+  <data name="The {0} field is not a valid phone number." xml:space="preserve">
+    <value>{0} 字段不是有效的电话号码。</value>
+  </data>
+  <data name="The {0} field is required." xml:space="preserve">
+    <value>{0} 字段为必填项。</value>
   </data>
   <data name="There is no current site: the default site has not been created yet." xml:space="preserve">
     <value>没有当前站点：尚未创建默认站点。</value>
   </data>
-  <data name="This email is already confirmed." xml:space="preserve">
-    <value>此电子邮件已确认。</value>
-  </data>
   <data name="This history entry belongs to different content; nothing was reverted." xml:space="preserve">
     <value>此历史记录属于其他内容；未进行任何还原。</value>
-  </data>
-  <data name="This image is still used by one or more content items." xml:space="preserve">
-    <value>此图片仍被一个或多个内容项使用。</value>
-  </data>
-  <data name="This invitation link is invalid or has expired. Ask an administrator to send you a new one." xml:space="preserve">
-    <value>此邀请链接无效或已过期。请让管理员重新发送。</value>
   </data>
   <data name="This item was changed by someone else since you opened it." xml:space="preserve">
     <value>自您打开以来，此项目已被他人更改。</value>
@@ -1410,9 +897,6 @@
   <data name="This page layout is the site's default page layout, so it can't be deleted." xml:space="preserve">
     <value>此页面布局是站点的默认页面布局，因此无法删除。</value>
   </data>
-  <data name="This page or one of its widgets was changed by someone else since you opened it." xml:space="preserve">
-    <value>自您打开以来，此页面或其某个小组件已被他人更改。</value>
-  </data>
   <data name="This route belongs to another content item." xml:space="preserve">
     <value>此路由属于另一个内容项。</value>
   </data>
@@ -1421,24 +905,6 @@
   </data>
   <data name="This route pattern is already in use." xml:space="preserve">
     <value>此路由模式已被使用。</value>
-  </data>
-  <data name="This user has no pending invitation." xml:space="preserve">
-    <value>此用户没有待处理的邀请。</value>
-  </data>
-  <data name="This user hasn't accepted their invitation yet. Resend the invitation instead." xml:space="preserve">
-    <value>此用户尚未接受邀请。请改为重新发送邀请。</value>
-  </data>
-  <data name="This user is deleted. Restore the user first." xml:space="preserve">
-    <value>此用户已删除。请先恢复该用户。</value>
-  </data>
-  <data name="This user is not deleted." xml:space="preserve">
-    <value>此用户未被删除。</value>
-  </data>
-  <data name="This version is part of the page history entry from {0} UTC. Delete that history entry first." xml:space="preserve">
-    <value>此版本属于 {0} UTC 的页面历史记录。请先删除该历史记录。</value>
-  </data>
-  <data name="This would leave no active Admin. Make another user an Admin first." xml:space="preserve">
-    <value>这将导致没有活跃的 Admin。请先将其他用户设为 Admin。</value>
   </data>
   <data name="This zone belongs to no page or page layout, so widgets can't be added to it." xml:space="preserve">
     <value>此区域不属于任何页面或页面布局，因此无法向其中添加小组件。</value>
@@ -1452,38 +918,29 @@
   <data name="Title cannot be longer than 500 characters." xml:space="preserve">
     <value>标题不能超过 500 个字符。</value>
   </data>
-  <data name="Token not found." xml:space="preserve">
-    <value>未找到令牌。</value>
+  <data name="Type" xml:space="preserve">
+    <value>类型</value>
   </data>
-  <data name="Too many failed attempts. Try again later." xml:space="preserve">
-    <value>失败次数过多。请稍后重试。</value>
-  </data>
-  <data name="Two-factor authentication was reset." xml:space="preserve">
-    <value>双重身份验证已重置。</value>
+  <data name="URL-friendly identifier. Auto-generated from title if left blank." xml:space="preserve">
+    <value>适用于 URL 的标识符。留空则根据标题自动生成。</value>
   </data>
   <data name="Unable to create the page route." xml:space="preserve">
     <value>无法创建页面路由。</value>
   </data>
-  <data name="Unable to load user with ID '{0}'." xml:space="preserve">
-    <value>无法加载 ID 为“{0}”的用户。</value>
-  </data>
   <data name="Unable to save the route." xml:space="preserve">
     <value>无法保存路由。</value>
   </data>
-  <data name="Unable to update article list. It may have been removed." xml:space="preserve">
-    <value>无法更新文章列表。它可能已被移除。</value>
-  </data>
-  <data name="Unable to update article. It may have been removed." xml:space="preserve">
-    <value>无法更新文章。它可能已被移除。</value>
-  </data>
-  <data name="Unexpected error when trying to set phone number." xml:space="preserve">
-    <value>设置电话号码时发生意外错误。</value>
-  </data>
-  <data name="Unknown component: {0}" xml:space="preserve">
-    <value>未知组件：{0}</value>
+  <data name="Unchanged" xml:space="preserve">
+    <value>未更改</value>
   </data>
   <data name="Unknown controller: {0}" xml:space="preserve">
     <value>未知控制器：{0}</value>
+  </data>
+  <data name="Unplaced content" xml:space="preserve">
+    <value>未放置的内容</value>
+  </data>
+  <data name="Unpublish" xml:space="preserve">
+    <value>取消发布</value>
   </data>
   <data name="Unpublishing is not supported." xml:space="preserve">
     <value>不支持取消发布。</value>
@@ -1491,47 +948,11 @@
   <data name="Update failed." xml:space="preserve">
     <value>更新失败。</value>
   </data>
-  <data name="Upload a PNG, JPEG, GIF, or WebP file." xml:space="preserve">
-    <value>上传 PNG、JPEG、GIF 或 WebP 文件。</value>
-  </data>
-  <data name="Uploads an image and stores its content hash." xml:space="preserve">
-    <value>上传图片并保存其内容哈希。</value>
-  </data>
-  <data name="URL Input" xml:space="preserve">
-    <value>URL 输入</value>
-  </data>
-  <data name="URL input with validation." xml:space="preserve">
-    <value>带验证的 URL 输入。</value>
-  </data>
-  <data name="URL-friendly identifier. Auto-generated from title if left blank." xml:space="preserve">
-    <value>适用于 URL 的标识符。留空则根据标题自动生成。</value>
-  </data>
   <data name="Used when Mode is Explicit, e.g. /documentation. Ignored for Derived routes." xml:space="preserve">
     <value>当模式为“显式”时使用，例如 /documentation。“派生”路由会忽略此项。</value>
   </data>
-  <data name="User deleted. Restore it, or delete it permanently." xml:space="preserve">
-    <value>用户已删除。可恢复该用户，或将其永久删除。</value>
-  </data>
-  <data name="User ID" xml:space="preserve">
-    <value>用户 ID</value>
-  </data>
-  <data name="User not found." xml:space="preserve">
-    <value>未找到用户。</value>
-  </data>
-  <data name="User permanently deleted." xml:space="preserve">
-    <value>用户已永久删除。</value>
-  </data>
-  <data name="User restored." xml:space="preserve">
-    <value>用户已恢复。</value>
-  </data>
-  <data name="User Roles" xml:space="preserve">
-    <value>用户角色</value>
-  </data>
-  <data name="Users" xml:space="preserve">
+  <data name="User" xml:space="preserve">
     <value>用户</value>
-  </data>
-  <data name="Users per page (1-200). Leave empty for 25." xml:space="preserve">
-    <value>每页用户数（1-200）。留空则为 25。</value>
   </data>
   <data name="Variant created" xml:space="preserve">
     <value>已创建变体</value>
@@ -1539,17 +960,11 @@
   <data name="Variant created from version {0}" xml:space="preserve">
     <value>已从版本 {0} 创建变体</value>
   </data>
-  <data name="Verification code is invalid." xml:space="preserve">
-    <value>验证码无效。</value>
-  </data>
-  <data name="Verification email sent. Please check your email." xml:space="preserve">
-    <value>验证电子邮件已发送。请查收。</value>
+  <data name="Version" xml:space="preserve">
+    <value>版本</value>
   </data>
   <data name="Version not found." xml:space="preserve">
     <value>未找到版本。</value>
-  </data>
-  <data name="Version restored as a draft." xml:space="preserve">
-    <value>版本已恢复为草稿。</value>
   </data>
   <data name="Version {0}" xml:space="preserve">
     <value>版本 {0}</value>
@@ -1574,9 +989,6 @@
   </data>
   <data name="View Name" xml:space="preserve">
     <value>视图名称</value>
-  </data>
-  <data name="View Picker" xml:space="preserve">
-    <value>视图选择器</value>
   </data>
   <data name="When enabled, displays routes whose pattern starts with /wadmin." xml:space="preserve">
     <value>启用后，显示模式以 /wadmin 开头的路由。</value>
@@ -1607,12 +1019,6 @@
   </data>
   <data name="Widgets can only be moved between zones of the same page." xml:space="preserve">
     <value>小组件只能在同一页面的区域之间移动。</value>
-  </data>
-  <data name="Width" xml:space="preserve">
-    <value>宽度</value>
-  </data>
-  <data name="You already have a token named '{0}'." xml:space="preserve">
-    <value>您已有名为“{0}”的令牌。</value>
   </data>
   <data name="You are not allowed to create a variant of this content." xml:space="preserve">
     <value>您无权为此内容创建变体。</value>
@@ -1650,50 +1056,23 @@
   <data name="You are not allowed to unpublish this content." xml:space="preserve">
     <value>您无权取消发布此内容。</value>
   </data>
-  <data name="You can't change your own email here. Use Account → Email, which keeps your current email until the new one is confirmed." xml:space="preserve">
-    <value>您不能在此更改自己的电子邮件。请使用“账户 → 电子邮件”，在新邮件确认之前将保留当前邮件。</value>
-  </data>
-  <data name="You can't delete your own account." xml:space="preserve">
-    <value>您不能删除自己的账户。</value>
-  </data>
-  <data name="You can't lock your own account." xml:space="preserve">
-    <value>您不能锁定自己的账户。</value>
-  </data>
-  <data name="You can't {0} your own account." xml:space="preserve">
-    <value>您不能对自己的账户执行此操作（{0}）。</value>
-  </data>
-  <data name="You have generated new recovery codes." xml:space="preserve">
-    <value>您已生成新的恢复代码。</value>
-  </data>
   <data name="You need permission to publish this content to schedule it." xml:space="preserve">
     <value>您需要发布此内容的权限才能对其进行计划。</value>
   </data>
-  <data name="Your account is locked. Contact an administrator." xml:space="preserve">
-    <value>您的账户已锁定。请联系管理员。</value>
+  <data name="Zone" xml:space="preserve">
+    <value>区域</value>
   </data>
-  <data name="Your account was created, but the initial role could not be assigned. Contact an administrator before signing in." xml:space="preserve">
-    <value>您的账户已创建，但无法分配初始角色。请在登录前联系管理员。</value>
+  <data name="child page" xml:space="preserve">
+    <value>子页面</value>
   </data>
-  <data name="Your authenticator app has been verified." xml:space="preserve">
-    <value>您的身份验证器应用已验证。</value>
+  <data name="e.g., Default" xml:space="preserve">
+    <value>例如 Default</value>
   </data>
-  <data name="Your authenticator app key has been reset, you will need to configure your authenticator app using the new key." xml:space="preserve">
-    <value>您的身份验证器应用密钥已重置，您需要使用新密钥配置身份验证器应用。</value>
+  <data name="fields must be a JSON object" xml:space="preserve">
+    <value>fields 必须是 JSON 对象</value>
   </data>
-  <data name="Your password has been changed." xml:space="preserve">
-    <value>您的密码已更改。</value>
-  </data>
-  <data name="Your password has been set." xml:space="preserve">
-    <value>您的密码已设置。</value>
-  </data>
-  <data name="Your password is incorrect." xml:space="preserve">
-    <value>您的密码不正确。</value>
-  </data>
-  <data name="Your password was saved, but your email could not be marked as confirmed. Ask an administrator to send you a confirmation email." xml:space="preserve">
-    <value>您的密码已保存，但无法将您的电子邮件标记为已确认。请让管理员向您发送确认电子邮件。</value>
-  </data>
-  <data name="Your profile has been updated" xml:space="preserve">
-    <value>您的个人资料已更新</value>
+  <data name="the child URL '{0}' could not be moved. {1}" xml:space="preserve">
+    <value>子 URL“{0}”无法移动。{1}</value>
   </data>
   <data name="{0} (this container)" xml:space="preserve">
     <value>{0}（此容器）</value>
@@ -1707,17 +1086,11 @@
   <data name="{0} has an invalid format." xml:space="preserve">
     <value>{0} 的格式无效。</value>
   </data>
-  <data name="{0} images are not accepted by this site." xml:space="preserve">
-    <value>此站点不接受 {0} 图片。</value>
-  </data>
   <data name="{0} is required." xml:space="preserve">
     <value>{0} 为必填项。</value>
   </data>
   <data name="{0} item(s) it contained were deleted with it." xml:space="preserve">
     <value>其包含的 {0} 个项目已一并删除。</value>
-  </data>
-  <data name="{0} login removed." xml:space="preserve">
-    <value>已移除 {0} 登录。</value>
   </data>
   <data name="{0} must be at least {1}." xml:space="preserve">
     <value>{0} 不能小于 {1}。</value>

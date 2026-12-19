@@ -1,26 +1,29 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- The metapackage: the kernel and every module. It has no code; a host that wants less references
+       WebWayCMS.Kernel and the modules it uses instead. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <Description>WebWayCMS with every module: the kernel, accounts, the admin and all features.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="WebWayCMS.Host.Tests" />
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
-    <PackageReference Include="Serilog.AspNetCore" />
-    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.MicrosoftAccount" />
-    <PackageReference Include="AspNet.Security.OAuth.GitHub" />
-    <ProjectReference Include="..\WebWayCMS.Data\WebWayCMS.Data.csproj" />
-    <ProjectReference Include="..\WebWayCMS.Identity\WebWayCMS.Identity.csproj" />
-    <ProjectReference Include="..\WebWayCMS.Forms\WebWayCMS.Forms.csproj" />
-    <ProjectReference Include="..\WebWayCMS.Routing\WebWayCMS.Routing.csproj" />
-    <ProjectReference Include="..\WebWayCMS.ContentZones\WebWayCMS.ContentZones.csproj" />
-    <ProjectReference Include="..\WebWayCMS.Core\WebWayCMS.Core.csproj" />
-    <ProjectReference Include="..\WebWayCMS.Presentation\WebWayCMS.Presentation.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Kernel\WebWayCMS.Kernel.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Accounts\WebWayCMS.Accounts.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Accounts.Google\WebWayCMS.Accounts.Google.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Accounts.Microsoft\WebWayCMS.Accounts.Microsoft.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Accounts.GitHub\WebWayCMS.Accounts.GitHub.csproj" />
     <ProjectReference Include="..\WebWayCMS.Admin\WebWayCMS.Admin.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Media\WebWayCMS.Media.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Articles\WebWayCMS.Articles.csproj" />
+    <ProjectReference Include="..\WebWayCMS.ContentBlocks\WebWayCMS.ContentBlocks.csproj" />
+    <ProjectReference Include="..\WebWayCMS.PageNavigation\WebWayCMS.PageNavigation.csproj" />
+    <ProjectReference Include="..\WebWayCMS.PageHistory\WebWayCMS.PageHistory.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Scheduling\WebWayCMS.Scheduling.csproj" />
+    <ProjectReference Include="..\WebWayCMS.EditingAwareness\WebWayCMS.EditingAwareness.csproj" />
+    <ProjectReference Include="..\WebWayCMS.UserManagement\WebWayCMS.UserManagement.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Dashboard\WebWayCMS.Dashboard.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Logging\WebWayCMS.Logging.csproj" />
     <ProjectReference Include="..\WebWayCMS.Mcp\WebWayCMS.Mcp.csproj" />
   </ItemGroup>
 </Project>

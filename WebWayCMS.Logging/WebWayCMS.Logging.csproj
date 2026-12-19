@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- Database logging: the store, the Serilog sink and the Log Viewer widget. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <Description>Database logging: the store, the Serilog sink and the Log Viewer widget.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WebWayCMS.Logging.Tests" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <ProjectReference Include="..\WebWayCMS.Kernel\WebWayCMS.Kernel.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Mcp.Tools\WebWayCMS.Mcp.Tools.csproj" />
+  </ItemGroup>
+  <!-- The module's own pages, imported by the JSON content seeder. -->
+  <ItemGroup>
+    <Content Remove="ContentSeed\**" />
+    <EmbeddedResource Include="ContentSeed\*.contentseed.json" />
+  </ItemGroup>
+</Project>

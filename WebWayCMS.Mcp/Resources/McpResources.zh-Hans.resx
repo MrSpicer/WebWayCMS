@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="A personal access token lets an AI agent use the CMS's MCP endpoint as you, with your current roles. Send it as &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt;. Anyone who has the token can act as you, so keep it secret and revoke it when it's no longer needed." xml:space="preserve">
+    <value>个人访问令牌允许 AI 代理以您的身份、按您当前的角色使用 CMS 的 MCP 端点。请以 &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt; 的形式发送。任何持有该令牌的人都能以您的身份操作，因此请妥善保密，并在不再需要时撤销。</value>
+  </data>
+  <data name="A seed token must be at least {0} characters." xml:space="preserve">
+    <value>种子令牌至少需要 {0} 个字符。</value>
+  </data>
+  <data name="A token name can be at most {0} characters." xml:space="preserve">
+    <value>令牌名称最多 {0} 个字符。</value>
+  </data>
+  <data name="A token name is required." xml:space="preserve">
+    <value>令牌名称为必填项。</value>
+  </data>
+  <data name="A user is required." xml:space="preserve">
+    <value>必须指定用户。</value>
+  </data>
+  <data name="API Tokens" xml:space="preserve">
+    <value>API 令牌</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>操作</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>活跃</value>
+  </data>
+  <data name="Choose an expiry from the list." xml:space="preserve">
+    <value>请从列表中选择过期时间。</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>已复制</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Copy .mcp.json" xml:space="preserve">
+    <value>复制 .mcp.json</value>
+  </data>
+  <data name="Create token" xml:space="preserve">
+    <value>创建令牌</value>
+  </data>
+  <data name="Created" xml:space="preserve">
+    <value>创建时间</value>
+  </data>
+  <data name="Every user's API tokens" xml:space="preserve">
+    <value>所有用户的 API 令牌</value>
+  </data>
+  <data name="Expired" xml:space="preserve">
+    <value>已过期</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>过期时间</value>
+  </data>
+  <data name="For Claude Code, put this in &lt;code&gt;.mcp.json&lt;/code&gt;:" xml:space="preserve">
+    <value>如使用 Claude Code，请将以下内容放入 &lt;code&gt;.mcp.json&lt;/code&gt;：</value>
+  </data>
+  <data name="Last used" xml:space="preserve">
+    <value>上次使用</value>
+  </data>
+  <data name="My tokens" xml:space="preserve">
+    <value>我的令牌</value>
+  </data>
+  <data name="Name" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>从未</value>
+  </data>
+  <data name="New token" xml:space="preserve">
+    <value>新令牌</value>
+  </data>
+  <data name="No API tokens yet" xml:space="preserve">
+    <value>暂无 API 令牌</value>
+  </data>
+  <data name="Personal access tokens for the MCP endpoint. A token acts as its user with that user's current roles. Users create their own under their account's API tokens page." xml:space="preserve">
+    <value>MCP 端点的个人访问令牌。令牌以其用户身份、按该用户当前的角色执行操作。用户可在其账户的“API 令牌”页面创建自己的令牌。</value>
+  </data>
+  <data name="Press Ctrl+C" xml:space="preserve">
+    <value>请按 Ctrl+C</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>撤销</value>
+  </data>
+  <data name="Revoke {0} for {1}" xml:space="preserve">
+    <value>撤销 {1} 的 {0}</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>已撤销</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="That seed token is already issued to another user." xml:space="preserve">
+    <value>该种子令牌已颁发给其他用户。</value>
+  </data>
+  <data name="That seed token was revoked and stays revoked. Remove it from configuration or configure a new token." xml:space="preserve">
+    <value>该种子令牌已被撤销且保持撤销状态。请将其从配置中移除或配置新令牌。</value>
+  </data>
+  <data name="The expiry must be in the future." xml:space="preserve">
+    <value>过期时间必须在将来。</value>
+  </data>
+  <data name="The token was revoked." xml:space="preserve">
+    <value>令牌已撤销。</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>令牌</value>
+  </data>
+  <data name="Token &lt;strong&gt;{0}&lt;/strong&gt; created. Copy it now: it won't be shown again." xml:space="preserve">
+    <value>令牌 &lt;strong&gt;{0}&lt;/strong&gt; 已创建。请立即复制：它不会再次显示。</value>
+  </data>
+  <data name="Token not found." xml:space="preserve">
+    <value>未找到令牌。</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>用户</value>
+  </data>
+  <data name="You already have a token named '{0}'." xml:space="preserve">
+    <value>您已有名为“{0}”的令牌。</value>
+  </data>
+  <data name="You have no API tokens yet." xml:space="preserve">
+    <value>您还没有 API 令牌。</value>
+  </data>
+  <data name="e.g. Claude Code on my laptop" xml:space="preserve">
+    <value>例如：我笔记本电脑上的 Claude Code</value>
+  </data>
+</root>

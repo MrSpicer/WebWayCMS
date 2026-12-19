@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Actions" xml:space="preserve">
+    <value>Acciones</value>
+  </data>
+  <data name="All articles" xml:space="preserve">
+    <value>Todos los artículos</value>
+  </data>
+  <data name="All lists" xml:space="preserve">
+    <value>Todas las listas</value>
+  </data>
+  <data name="Another article already uses this slug." xml:space="preserve">
+    <value>Otro artículo ya usa este slug.</value>
+  </data>
+  <data name="Article List" xml:space="preserve">
+    <value>Lista de artículos</value>
+  </data>
+  <data name="Article List Id" xml:space="preserve">
+    <value>Id. de la lista de artículos</value>
+  </data>
+  <data name="Article Lists" xml:space="preserve">
+    <value>Listas de artículos</value>
+  </data>
+  <data name="Article not found." xml:space="preserve">
+    <value>Artículo no encontrado.</value>
+  </data>
+  <data name="Articles" xml:space="preserve">
+    <value>Artículos</value>
+  </data>
+  <data name="Articles in {0}" xml:space="preserve">
+    <value>Artículos de {0}</value>
+  </data>
+  <data name="Author Name" xml:space="preserve">
+    <value>Nombre del autor</value>
+  </data>
+  <data name="Body" xml:space="preserve">
+    <value>Cuerpo</value>
+  </data>
+  <data name="Create the first article in this list." xml:space="preserve">
+    <value>Cree el primer artículo de esta lista.</value>
+  </data>
+  <data name="Create your first article list to get started." xml:space="preserve">
+    <value>Cree su primera lista de artículos para empezar.</value>
+  </data>
+  <data name="Create your first article." xml:space="preserve">
+    <value>Cree su primer artículo.</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Editar</value>
+  </data>
+  <data name="Edit Article" xml:space="preserve">
+    <value>Editar artículo</value>
+  </data>
+  <data name="Edit Article List" xml:space="preserve">
+    <value>Editar lista de artículos</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>Filtrar</value>
+  </data>
+  <data name="List" xml:space="preserve">
+    <value>Lista</value>
+  </data>
+  <data name="List of article lists" xml:space="preserve">
+    <value>Lista de listas de artículos</value>
+  </data>
+  <data name="Max Items" xml:space="preserve">
+    <value>Máximo de elementos</value>
+  </data>
+  <data name="Modified" xml:space="preserve">
+    <value>Modificado</value>
+  </data>
+  <data name="New Article" xml:space="preserve">
+    <value>Nuevo artículo</value>
+  </data>
+  <data name="New Article List" xml:space="preserve">
+    <value>Nueva lista de artículos</value>
+  </data>
+  <data name="Newest first" xml:space="preserve">
+    <value>Más recientes primero</value>
+  </data>
+  <data name="No article list chosen." xml:space="preserve">
+    <value>No se ha elegido ninguna lista de artículos.</value>
+  </data>
+  <data name="No article lists yet" xml:space="preserve">
+    <value>Aún no hay listas de artículos</value>
+  </data>
+  <data name="No articles yet" xml:space="preserve">
+    <value>Aún no hay artículos</value>
+  </data>
+  <data name="Oldest first" xml:space="preserve">
+    <value>Más antiguos primero</value>
+  </data>
+  <data name="Renders a single article (from the URL slug or the configured article) or a list of articles." xml:space="preserve">
+    <value>Muestra un artículo (según el slug de la URL o el artículo configurado) o una lista de artículos.</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Configuración</value>
+  </data>
+  <data name="Shows the article named in the URL, or the configured article." xml:space="preserve">
+    <value>Muestra el artículo indicado en la URL o el artículo configurado.</value>
+  </data>
+  <data name="Slug" xml:space="preserve">
+    <value>Slug</value>
+  </data>
+  <data name="Sort Order" xml:space="preserve">
+    <value>Orden</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Estado</value>
+  </data>
+  <data name="The article list this article belongs to." xml:space="preserve">
+    <value>La lista de artículos a la que pertenece este artículo.</value>
+  </data>
+  <data name="The article list to display. Nothing renders until one is chosen." xml:space="preserve">
+    <value>La lista de artículos que se muestra. No se muestra nada hasta elegir una.</value>
+  </data>
+  <data name="The article to show when the URL does not name one. Leave empty to show only articles opened from a list." xml:space="preserve">
+    <value>El artículo que se muestra cuando la URL no indica ninguno. Déjelo vacío para mostrar solo los artículos abiertos desde una lista.</value>
+  </data>
+  <data name="The most articles to show. Leave empty (or 0) to show them all." xml:space="preserve">
+    <value>El máximo de artículos que se muestran. Déjelo vacío (o 0) para mostrarlos todos.</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Título</value>
+  </data>
+  <data name="Translate" xml:space="preserve">
+    <value>Traducir</value>
+  </data>
+  <data name="Unable to update article list. It may have been removed." xml:space="preserve">
+    <value>No se pudo actualizar la lista de artículos. Puede que se haya eliminado.</value>
+  </data>
+  <data name="Unable to update article. It may have been removed." xml:space="preserve">
+    <value>No se pudo actualizar el artículo. Puede que se haya eliminado.</value>
+  </data>
+  <data name="Unknown list" xml:space="preserve">
+    <value>Lista desconocida</value>
+  </data>
+  <data name="{0} — Articles" xml:space="preserve">
+    <value>{0} — Artículos</value>
+  </data>
+</root>

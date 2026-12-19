@@ -17,7 +17,6 @@ using WebWayCMS.Interfaces;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Page;
-using WebWayCMS.Models.PageHistory;
 using WebWayCMS.Pages;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services;
@@ -2036,8 +2035,8 @@ public class PageModelTests
     public async Task TryDeleteVersionAsync_VersionInPageHistory_IsRefusedWithTheEntry()
     {
         var versionId = Guid.NewGuid();
-        var entry = new PageSetSnapshot { Id = Guid.NewGuid(), CreatedUtc = new DateTime(2026, 10, 1, 9, 30, 0, DateTimeKind.Utc) };
-        _deletionHook.RefuseAsync(versionId, Arg.Any<CancellationToken>()).Returns(PageHistoryVersionHook.VersionInHistory(entry));
+        const string inHistory = "This version is part of the page history entry from 2026-10-01 09:30 UTC.";
+        _deletionHook.RefuseAsync(versionId, Arg.Any<CancellationToken>()).Returns(inHistory);
 
         var (success, error) = await _model.TryDeleteVersionAsync(versionId);
         var deleted = await _model.DeleteVersionAsync(versionId);
@@ -2045,7 +2044,7 @@ public class PageModelTests
         Assert.Multiple(() =>
         {
             Assert.That(success, Is.False);
-            Assert.That(error, Is.EqualTo(PageHistoryMessages.VersionInHistory(entry)));
+            Assert.That(error, Is.EqualTo(inHistory));
             Assert.That(error, Does.Contain("2026-10-01 09:30"));
             Assert.That(deleted, Is.False);
         });

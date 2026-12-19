@@ -9,4 +9,36 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <ProjectReference Include="..\..\WebWayCMS.Data\WebWayCMS.Data.csproj" />
   </ItemGroup>
+  <!-- Sample content types: modules' own source files, so the project still references only its source project. -->
+  <ItemGroup>
+    <Compile Include="..\..\WebWayCMS.PageHistory\Data\PageSetSnapshot.cs" Link="Samples\PageSetSnapshot.cs" />
+    <Compile Include="..\..\WebWayCMS.PageHistory\Data\PageSetSnapshotItem.cs" Link="Samples\PageSetSnapshotItem.cs" />
+    <Compile Include="..\..\WebWayCMS.PageHistory\Data\PageSetSnapshotKind.cs" Link="Samples\PageSetSnapshotKind.cs" />
+    <Compile Include="..\..\WebWayCMS.PageHistory\Data\PageSetSnapshotEntityConfiguration.cs" Link="Samples\PageSetSnapshotEntityConfiguration.cs" />
+    <Compile Include="..\..\WebWayCMS.PageHistory\Data\PageSetSnapshotItemEntityConfiguration.cs" Link="Samples\PageSetSnapshotItemEntityConfiguration.cs" />
+    <Compile Include="..\..\WebWayCMS.PageHistory\Services\PageHistoryVersionHook.cs" Link="Samples\PageHistoryVersionHook.cs" />
+    <Compile Include="..\..\WebWayCMS.EditingAwareness\Data\ContentActivityDTO.cs" Link="Samples\ContentActivityDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.EditingAwareness\Data\ContentActivitySource.cs" Link="Samples\ContentActivitySource.cs" />
+    <Compile Include="..\..\WebWayCMS.EditingAwareness\Data\ContentActivityDTOEntityConfiguration.cs" Link="Samples\ContentActivityDTOEntityConfiguration.cs" />
+    <Compile Include="..\..\WebWayCMS.EditingAwareness\Data\EditorPresenceDTO.cs" Link="Samples\EditorPresenceDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.EditingAwareness\Data\EditorPresenceDTOEntityConfiguration.cs" Link="Samples\EditorPresenceDTOEntityConfiguration.cs" />
+    <Compile Include="..\..\WebWayCMS.Scheduling\Services\ScheduledPublishRule.cs" Link="Samples\ScheduledPublishRule.cs" />
+    <Compile Include="..\..\WebWayCMS.ContentBlocks\Data\ContentBlockDTO.cs" Link="Samples\ContentBlockDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.ContentBlocks\Data\ContentBlockDTOEntityConfiguration.cs" Link="Samples\ContentBlockDTOEntityConfiguration.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Data\ArticleDTO.cs" Link="Samples\ArticleDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Data\ArticleDTOEntityConfiguration.cs" Link="Samples\ArticleDTOEntityConfiguration.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Data\ArticleListDTO.cs" Link="Samples\ArticleListDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Data\ArticleListDTOEntityConfiguration.cs" Link="Samples\ArticleListDTOEntityConfiguration.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\Data\ImageDTO.cs" Link="Samples\ImageDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\Data\ImageDTOEntityConfiguration.cs" Link="Samples\ImageDTOEntityConfiguration.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\Data\MediaBlobDTO.cs" Link="Samples\MediaBlobDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\Data\MediaBlobDTOEntityConfiguration.cs" Link="Samples\MediaBlobDTOEntityConfiguration.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\Data\MediaBlobBytesDTO.cs" Link="Samples\MediaBlobBytesDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\Data\MediaBlobBytesDTOEntityConfiguration.cs" Link="Samples\MediaBlobBytesDTOEntityConfiguration.cs" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\ModuleMigrationsTests.cs" Link="Shared\ModuleMigrationsTests.cs" />
+    <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
+  </ItemGroup>
 </Project>

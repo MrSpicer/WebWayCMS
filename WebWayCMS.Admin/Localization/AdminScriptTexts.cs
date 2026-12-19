@@ -1,7 +1,7 @@
 namespace WebWayCMS.Admin.Localization;
 
 /// <summary>
-/// Every text the admin scripts (admin.js, editing-awareness.js, media-picker.js, the zone editor, the pickers) show through <c>WebWayText</c>: the keys a layout translates into
+/// Every text the admin scripts (admin.js, the zone editor, the pickers) show through <c>WebWayText</c>: the keys a layout translates into
 /// <c>&lt;html data-cms-text&gt;</c> (<see cref="WebWayCMS.Forms.Localization.CmsScriptText"/>). A new script text is
 /// added here and to the package's resources; the completeness test checks both.
 /// </summary>
@@ -9,11 +9,6 @@ public static class AdminScriptTexts
 {
     public static IReadOnlyList<string> Keys { get; } =
     [
-        " in another tab",
-        " via MCP",
-        "1 day ago",
-        "1 hour ago",
-        "1 minute ago",
         "Add",
         "Add Widget",
         "Add {0}",
@@ -48,8 +43,6 @@ public static class AdminScriptTexts
         "Move down",
         "Move up",
         "Please select a component.",
-        "Reload",
-        "Reload before saving, or your save will be refused.",
         "Remove",
         "Remove \"{0}\" and the 1 widget inside it? They stay in their history and can be restored from there.",
         "Remove \"{0}\" and the {1} widgets inside it? They stay in their history and can be restored from there.",
@@ -57,66 +50,16 @@ public static class AdminScriptTexts
         "Request failed",
         "Select",
         "Select {0}",
-        "The image could not be uploaded.",
         "The new order could not be saved.",
         "Time zone: {0}",
         "Unknown entity type: {0}",
         "Widget Settings — {0}",
-        "You",
-        "You (another tab)",
-        "You also have this open in another tab.",
-        "You{0} added something on this page",
-        "You{0} changed something on this page",
-        "You{0} changed this",
-        "You{0} deleted an old version of something on this page",
-        "You{0} deleted an old version of this",
-        "You{0} deleted something on this page",
-        "You{0} deleted this",
-        "You{0} published something on this page",
-        "You{0} published this",
-        "You{0} restored an earlier version of something on this page",
-        "You{0} restored an earlier version of this",
-        "You{0} saved something on this page",
-        "You{0} saved this",
-        "You{0} took something on this page offline",
-        "You{0} took this offline",
-        "a zone editor",
-        "an editor",
         "child item",
         "child items",
-        "just now",
         "local",
-        "the edit form",
-        "the layout zone editor",
-        "the page zone editor",
         "this item",
         "this widget",
         "widget",
-        "{0} Settings",
-        "{0} added something on this page",
-        "{0} and {1}",
-        "{0} are also editing this",
-        "{0} changed something on this page",
-        "{0} changed this",
-        "{0} days ago",
-        "{0} deleted an old version of something on this page",
-        "{0} deleted an old version of this",
-        "{0} deleted something on this page",
-        "{0} deleted this",
-        "{0} editing",
-        "{0} has {1} open",
-        "{0} has {1} open on this page",
-        "{0} hours ago",
-        "{0} is also editing this",
-        "{0} minutes ago",
-        "{0} published something on this page",
-        "{0} published this",
-        "{0} restored an earlier version of something on this page",
-        "{0} restored an earlier version of this",
-        "{0} saved something on this page",
-        "{0} saved this",
-        "{0} took something on this page offline",
-        "{0} took this offline",
-        "{0}{1} {2}."
+        "{0} Settings"
     ];
 }

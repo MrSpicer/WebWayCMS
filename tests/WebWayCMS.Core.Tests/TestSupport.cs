@@ -5,14 +5,20 @@ using WebWayCMS.Data;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Tests;
 
 namespace WebWayCMS.Core.Tests;
 
 internal static class TestSupport
 {
-    /// <summary>Builds a real IMapper from the production MappingProfile (covers the mapping code).</summary>
+    /// <summary>Builds a real IMapper from the production mapping profiles, the module under test's included.</summary>
     public static IMapper CreateMapper() =>
-        new MapperConfiguration(c => c.AddProfile(new MappingProfile())).CreateMapper();
+        new MapperConfiguration(c =>
+        {
+            foreach (var profile in ModuleAssemblies.All.SelectMany(a => a.GetTypes())
+                         .Where(t => t.IsSubclassOf(typeof(Profile)) && t.Name.EndsWith("MappingProfile", StringComparison.Ordinal)))
+                c.AddProfile((Profile)Activator.CreateInstance(profile)!);
+        }).CreateMapper();
 
     /// <summary>A relation binder that accepts every model (the binder has its own tests).</summary>
     public static IRelationBinder AcceptingBinder()

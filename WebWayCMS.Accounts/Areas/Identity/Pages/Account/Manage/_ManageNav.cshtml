@@ -1,0 +1,25 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Accounts.Navigation
+@inject SignInManager<IdentityUser> SignInManager
+@{
+    var hasExternalLogins = (await SignInManager.GetExternalAuthenticationSchemesAsync()).Any();
+    var moduleLinks = Context.RequestServices.GetServices<AccountNavLink>().Where(l => l.Role == null || User.IsInRole(l.Role)).ToList();
+}
+<aside class="menu">
+    <ul class="menu-list">
+        <li><a class="@ManageNavPages.IndexNavClass(ViewContext)" id="profile" asp-page="./Index">@Localizer["Profile"]</a></li>
+        <li><a class="@ManageNavPages.EmailNavClass(ViewContext)" id="email" asp-page="./Email">@Localizer["Email"]</a></li>
+        <li><a class="@ManageNavPages.ChangePasswordNavClass(ViewContext)" id="change-password" asp-page="./ChangePassword">@Localizer["Password"]</a></li>
+        @if (hasExternalLogins)
+        {
+            <li id="external-logins"><a id="external-login" class="@ManageNavPages.ExternalLoginsNavClass(ViewContext)" asp-page="./ExternalLogins">@Localizer["External logins"]</a></li>
+        }
+        <li><a class="@ManageNavPages.TwoFactorAuthenticationNavClass(ViewContext)" id="two-factor" asp-page="./TwoFactorAuthentication">@Localizer["Two-factor authentication"]</a></li>
+        <li><a class="@ManageNavPages.PasskeysNavClass(ViewContext)" id="passkeys" asp-page="./Passkeys">@Localizer["Passkeys"]</a></li>
+        @foreach (var link in moduleLinks)
+        {
+            <li><a class="@ManageNavPages.PageNavClass(ViewContext, link.Page)" asp-page="@("./" + link.Page)">@Localizer.GetString(link.Text)</a></li>
+        }
+        <li><a class="@ManageNavPages.PersonalDataNavClass(ViewContext)" id="personal-data" asp-page="./PersonalData">@Localizer["Personal data"]</a></li>
+    </ul>
+</aside>

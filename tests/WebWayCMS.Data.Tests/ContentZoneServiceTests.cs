@@ -3233,7 +3233,8 @@ public class ContentZoneServiceTests
         return new CmsDbContext(new DbContextOptionsBuilder<CmsDbContext>()
             .UseInMemoryDatabase(_db)
             .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
-            .Options, siteContext: site);
+            .ReplaceService<Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory, CmsModelCacheKeyFactory>()
+            .Options, ModuleModelExtension.Content, site);
     }
 
     /// <summary>

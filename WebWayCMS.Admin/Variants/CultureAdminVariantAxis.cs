@@ -45,7 +45,7 @@ public sealed class CultureAdminVariantAxis : IContentVariantAxis
     {
         try
         {
-            return new CultureInfo(tag).DisplayName is { Length: > 0 } name ? name : tag;
+            return new CultureInfo(tag).DisplayName;
         }
         catch (CultureNotFoundException)
         {

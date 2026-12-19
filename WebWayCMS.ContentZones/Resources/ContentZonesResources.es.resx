@@ -12,6 +12,9 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="-- Select --" xml:space="preserve">
+    <value>-- Seleccionar --</value>
+  </data>
   <data name="Admin Label" xml:space="preserve">
     <value>Etiqueta de administración</value>
   </data>
@@ -30,14 +33,29 @@
   <data name="CSS class may contain only letters, numbers, underscores, hyphens and spaces." xml:space="preserve">
     <value>La clase CSS solo puede contener letras, números, guiones bajos, guiones y espacios.</value>
   </data>
+  <data name="Configuration is required." xml:space="preserve">
+    <value>Se requiere la configuración.</value>
+  </data>
   <data name="Display Mode" xml:space="preserve">
     <value>Modo de visualización</value>
+  </data>
+  <data name="Dropdown" xml:space="preserve">
+    <value>Lista desplegable</value>
   </data>
   <data name="Extra CSS classes applied to the rendered item wrapper." xml:space="preserve">
     <value>Clases CSS adicionales que se aplican al contenedor del elemento mostrado.</value>
   </data>
+  <data name="General" xml:space="preserve">
+    <value>General</value>
+  </data>
   <data name="Id attribute set on the rendered item wrapper (e.g. for in-page links)." xml:space="preserve">
     <value>Atributo id del contenedor del elemento mostrado (p. ej., para enlaces dentro de la página).</value>
+  </data>
+  <data name="Inherit from parent" xml:space="preserve">
+    <value>Heredar del elemento principal</value>
+  </data>
+  <data name="Key" xml:space="preserve">
+    <value>Clave</value>
   </data>
   <data name="List" xml:space="preserve">
     <value>Lista</value>
@@ -45,17 +63,32 @@
   <data name="List View" xml:space="preserve">
     <value>Vista de lista</value>
   </data>
+  <data name="NodeId" xml:space="preserve">
+    <value>NodeId</value>
+  </data>
   <data name="Optional note shown under the label in the zone editor." xml:space="preserve">
     <value>Nota opcional que se muestra bajo la etiqueta en el editor de zonas.</value>
   </data>
   <data name="Render a single item or a list. The configuration options change with the mode." xml:space="preserve">
     <value>Mostrar un solo elemento o una lista. Las opciones de configuración cambian según el modo.</value>
   </data>
+  <data name="Select item" xml:space="preserve">
+    <value>Seleccionar elemento</value>
+  </data>
   <data name="Shown in the zone editor toolbar instead of the component name." xml:space="preserve">
     <value>Se muestra en la barra de herramientas del editor de zonas en lugar del nombre del componente.</value>
   </data>
   <data name="Single item" xml:space="preserve">
     <value>Elemento único</value>
+  </data>
+  <data name="Text" xml:space="preserve">
+    <value>Texto</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="Unknown component: {0}" xml:space="preserve">
+    <value>Componente desconocido: {0}</value>
   </data>
   <data name="View" xml:space="preserve">
     <value>Vista</value>
@@ -65,5 +98,11 @@
   </data>
   <data name="View variant for single-item rendering. Leave empty for the default view." xml:space="preserve">
     <value>Variante de vista para mostrar un solo elemento. Déjela vacía para la vista predeterminada.</value>
+  </data>
+  <data name="Widget" xml:space="preserve">
+    <value>Widget</value>
+  </data>
+  <data name="{0} is required." xml:space="preserve">
+    <value>{0} es obligatorio.</value>
   </data>
 </root>

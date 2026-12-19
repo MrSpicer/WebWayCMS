@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The CMS kernel: renders a published public site. No accounts and no admin. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Description>The CMS kernel: renders a published public site. No accounts and no admin.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WebWayCMS.Kernel.Tests" />
+    <InternalsVisibleTo Include="WebWayCMS.Host.Tests" />
+    <InternalsVisibleTo Include="WebWayCMS.Admin" />
+    <InternalsVisibleTo Include="WebWayCMS.Accounts" />
+    <InternalsVisibleTo Include="WebWayCMS.Mcp" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+    <ProjectReference Include="..\WebWayCMS.Data\WebWayCMS.Data.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Forms\WebWayCMS.Forms.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Routing\WebWayCMS.Routing.csproj" />
+    <ProjectReference Include="..\WebWayCMS.ContentZones\WebWayCMS.ContentZones.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Core\WebWayCMS.Core.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Presentation\WebWayCMS.Presentation.csproj" />
+  </ItemGroup>
+</Project>

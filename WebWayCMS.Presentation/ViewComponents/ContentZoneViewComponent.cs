@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewComponents;
 using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Attributes;
@@ -166,6 +167,10 @@ public class ContentZoneViewComponent : ViewComponent
             vm.ParentPageNodeId = pageNodeIdForVm;
         }
 
+        MarkUninstalledItems(vm);
+        if (!editMode)
+            vm.ZoneObjects = vm.ZoneObjects.Where(o => o.IsInstalled).ToList();
+
         await ExtendWidgetContextAsync(vm, zoneName, ct);
 
         // Thread the render mode down so widgets and nested zones (e.g. inside a Layout widget)
@@ -197,6 +202,20 @@ public class ContentZoneViewComponent : ViewComponent
             return Content(string.Empty);
 
         return View(vm);
+    }
+
+    /// <summary>Marks the items whose widget this host does not have: invoking an unknown view component throws.</summary>
+    private void MarkUninstalledItems(ContentZoneViewModel vm)
+    {
+        if (HttpContext.RequestServices?.GetService<IViewComponentSelector>() is not { } components)
+            return;
+
+        foreach (var item in vm.ZoneObjects)
+        {
+            item.IsInstalled = components.SelectComponent(item.ComponentName) != null;
+            if (!item.IsInstalled)
+                _logger.Debug("Zone item {ItemId} uses the widget {ComponentName}, which is not installed.", item.Id, item.ComponentName);
+        }
     }
 
     /// <summary>

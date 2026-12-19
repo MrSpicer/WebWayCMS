@@ -16,6 +16,5 @@
     <ProjectReference Include="..\WebWayCMS.Forms\WebWayCMS.Forms.csproj" />
     <ProjectReference Include="..\WebWayCMS.Routing\WebWayCMS.Routing.csproj" />
     <ProjectReference Include="..\WebWayCMS.ContentZones\WebWayCMS.ContentZones.csproj" />
-    <ProjectReference Include="..\WebWayCMS.Identity\WebWayCMS.Identity.csproj" />
   </ItemGroup>
 </Project>

@@ -1,9 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Include>[WebWayCMS.Mcp]*</Include>
+    <!-- The Identity Razor Pages are excluded from coverage by agreement. -->
+    <Exclude>[WebWayCMS.Mcp]WebWayCMS.Presentation.Areas.Identity.*</Exclude>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <ProjectReference Include="..\..\WebWayCMS.Mcp\WebWayCMS.Mcp.csproj" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\ModuleScriptTextsTests.cs" Link="Shared\ModuleScriptTextsTests.cs" />
+    <Compile Include="..\Shared\ModuleMigrationsTests.cs" Link="Shared\ModuleMigrationsTests.cs" />
+    <Compile Include="..\WebWayCMS.Accounts.Tests\TestContexts.Accounts.cs" Link="Shared\TestContexts.Accounts.cs" />
+    <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\InTransactionCmsDbContext.cs" Link="Shared\InTransactionCmsDbContext.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\ModuleModelExtension.cs" Link="Shared\ModuleModelExtension.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\TestContexts.cs" Link="Shared\TestContexts.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\MvcHarness.cs" Link="Shared\MvcHarness.cs" />
   </ItemGroup>
 </Project>

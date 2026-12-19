@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Include>[WebWayCMS.Dashboard]*</Include>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <ProjectReference Include="..\..\WebWayCMS.Dashboard\WebWayCMS.Dashboard.csproj" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\InTransactionCmsDbContext.cs" Link="Shared\InTransactionCmsDbContext.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\ModuleModelExtension.cs" Link="Shared\ModuleModelExtension.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\ViewComponentHarness.cs" Link="Shared\ViewComponentHarness.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\WidgetComponentHarness.cs" Link="Shared\WidgetComponentHarness.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\TestContexts.cs" Link="Shared\TestContexts.cs" />
+  </ItemGroup>
+  <!-- Sample content types: modules' own source files, so the project still references only its source project. -->
+  <ItemGroup>
+    <Compile Include="..\..\WebWayCMS.Articles\Data\ArticleDTO.cs" Link="Samples\ArticleDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.Media\Data\ImageDTO.cs" Link="Samples\ImageDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.ContentBlocks\Data\ContentBlockDTO.cs" Link="Samples\ContentBlockDTO.cs" />
+  </ItemGroup>
+</Project>

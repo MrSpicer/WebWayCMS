@@ -1,19 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- The admin: content screens, the zone editor, preview, form controls and the role guard. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <Description>The admin: content screens, the zone editor, preview, form controls and the role guard.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="WebWayCMS.Admin.Tests" />
+    <InternalsVisibleTo Include="WebWayCMS.Host.Tests" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.UI" />
-    <ProjectReference Include="..\WebWayCMS.Core\WebWayCMS.Core.csproj" />
-    <ProjectReference Include="..\WebWayCMS.Presentation\WebWayCMS.Presentation.csproj" />
-    <ProjectReference Include="..\WebWayCMS.Mcp\WebWayCMS.Mcp.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Kernel\WebWayCMS.Kernel.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Accounts\WebWayCMS.Accounts.csproj" />
   </ItemGroup>
-
-  <!-- The CMS's own pages (Home, Dashboard, Users, Roles), imported by the JSON content seeder. -->
+  <!-- The module's own pages, imported by the JSON content seeder. -->
   <ItemGroup>
     <Content Remove="ContentSeed\**" />
     <EmbeddedResource Include="ContentSeed\*.contentseed.json" />
@@ -34,5 +35,10 @@
           DestinationFiles="wwwroot/js/relation-modal.js" />
     <Copy SourceFiles="Views/AdminShared/relation-children.js"
           DestinationFiles="wwwroot/js/relation-children.js" />
+  </Target>
+
+  <!-- The zone editor's styles; the output is committed too (see WebWayCMS.Accounts). -->
+  <Target Name="CompileSass" BeforeTargets="BeforeBuild">
+    <Exec Command="npx sass Styles/content-zone-edit.scss:wwwroot/css/content-zone-edit.css --no-source-map --style=compressed" />
   </Target>
 </Project>

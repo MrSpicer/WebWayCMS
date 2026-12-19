@@ -43,7 +43,7 @@ public sealed class ContentZoneService : IContentZoneService
     internal const string ItemTypeKey = "contentzoneitems";
 
     /// <summary>The content type key of zones.</summary>
-    internal const string ZoneTypeKey = "contentzones";
+    public const string ZoneTypeKey = "contentzones";
 
     /// <summary>The change note of a widget renumbered because another widget moved past it.</summary>
     internal const string SiblingNote = "Position changed (moved by another widget)";

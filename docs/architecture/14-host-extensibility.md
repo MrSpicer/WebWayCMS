@@ -312,3 +312,18 @@ The host's views use the same `Localizer` with their own per-view resources. See
 > (`EntityPickerEndpoint.Resolve`, emitted as `data-endpoint`), so a `[ContentRelation("faqs")]` picker
 > resolves to `GET /wadmin/faqs/api/list` with no JS edit. See
 > [04-content-zone-framework.md](04-content-zone-framework.md#entity-picker-endpoint-resolution).
+
+## Removing a module that has data
+
+Removing a module's package removes no data: its tables, nodes, versions, zone items and seed ledger entries stay, and
+installing it again brings everything back. Until then:
+
+- **Pages** leave out a zone item whose widget has no view component on this host
+  (`ContentZoneObject.IsInstalled`, set by `ContentZoneViewComponent`). The zone editor shows a notice in its place, so it
+  can still be moved or deleted.
+- **Page layouts** whose file is gone are not applied; the page keeps its `_ViewStart` layout.
+- **Admin lists and the dashboard** list only installed content types. **Admin → Content Types** marks a registration
+  without a content type as orphaned.
+- **Deletes** ignore items of a type that is not installed (`IContentTypeRegistry`): they don't block deleting what
+  they point at, and they are not deleted with their parent.
+- **Saves** keep a relation to an item of such a type, because the form shows no field for it.

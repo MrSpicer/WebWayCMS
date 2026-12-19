@@ -1,0 +1,36 @@
+using System.Diagnostics.CodeAnalysis;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+using WebWayCMS.Data.DbContexts;
+using WebWayCMS.Data.Services.Logging;
+using WebWayCMS.Interfaces;
+using WebWayCMS.Mcp;
+using WebWayCMS.Startup;
+using WebWayCMS.Widgets.ViewComponents;
+
+[assembly: WebWayCMS.WebWayCmsModule(typeof(WebWayCMS.Logging.LoggingModule))]
+
+namespace WebWayCMS.Logging;
+
+/// <summary>The database log: the store, the queue and flush service behind the Serilog sink, the Log Viewer widget and the MCP log tools.</summary>
+[ExcludeFromCodeCoverage(Justification = "Registration only; validated by running a host.")]
+public sealed class LoggingModule : IWebWayCmsModule
+{
+    public void Configure(IWebWayCmsBuilder cms)
+    {
+        ArgumentNullException.ThrowIfNull(cms);
+        var services = cms.Services;
+        cms.AddApplicationAssembly(typeof(LoggingModule).Assembly);
+        cms.AddMigrationsContext<LoggingDbContext>(LoggingDbContext.HistoryTable);
+        // TryAdd, so a host's own store wins.
+        services.TryAddScoped<ILogEntryStore, EfLogEntryStore>();
+        CmsLoggingRegistration.ConfigureDatabaseLogging(services, cms.Configuration);
+        // The Log Viewer widget owns its entry/{logId:long} route.
+        services.AddScoped<LogViewerViewComponent>();
+        services.AddScoped<IRoutableViewComponent>(sp => sp.GetRequiredService<LogViewerViewComponent>());
+        if (cms.HostKind == CmsHostKinds.Admin)
+            services.AddMcpToolset<LogToolset>();
+    }
+}

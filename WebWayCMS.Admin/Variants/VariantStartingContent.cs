@@ -34,7 +34,8 @@ public static class VariantStartingContent
                 || defaultOwned.Contains(field.Name, StringComparer.OrdinalIgnoreCase))
                 continue;
 
-            if (type.GetProperty(field.Name, BindingFlags.Public | BindingFlags.Instance) is { CanWrite: true } property)
+            var property = type.GetProperty(field.Name, BindingFlags.Public | BindingFlags.Instance)!;
+            if (property.CanWrite)
                 property.SetValue(viewModel, string.Empty);
         }
     }

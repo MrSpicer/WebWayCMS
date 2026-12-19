@@ -54,6 +54,7 @@ public class WebWayCmsApplicationBuilderExtensionsTests
         var db = Guid.NewGuid().ToString();
         builder.Services.AddDbContext<CmsDbContext>(o => o.UseInMemoryDatabase(db));
         builder.Services.AddDbContext<AccountsDbContext>(o => o.UseInMemoryDatabase(db));
+        builder.Services.AddDbContext<LoggingDbContext>(o => o.UseInMemoryDatabase(db));
 
         builder.Services.AddWebWayCms();
         return builder.Build();
@@ -109,6 +110,7 @@ public class WebWayCmsApplicationBuilderExtensionsTests
             var db = Guid.NewGuid().ToString();
             builder.Services.AddDbContext<CmsDbContext>(o => o.UseInMemoryDatabase(db));
             builder.Services.AddDbContext<AccountsDbContext>(o => o.UseInMemoryDatabase(db));
+            builder.Services.AddDbContext<LoggingDbContext>(o => o.UseInMemoryDatabase(db));
             builder.Services.AddWebWayCms();
             builder.Host.UseCmsSerilog();
 

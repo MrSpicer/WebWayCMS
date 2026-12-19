@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Include>[WebWayCMS.Accounts]*</Include>
+    <!-- Microsoft's scaffolded Identity Razor Pages are excluded from coverage by agreement. -->
+    <Exclude>[WebWayCMS.Accounts]WebWayCMS.Presentation.Areas.Identity.*</Exclude>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <ProjectReference Include="..\..\WebWayCMS.Accounts\WebWayCMS.Accounts.csproj" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\ModuleScriptTextsTests.cs" Link="Shared\ModuleScriptTextsTests.cs" />
+    <Compile Include="..\Shared\ModuleMigrationsTests.cs" Link="Shared\ModuleMigrationsTests.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\InTransactionCmsDbContext.cs" Link="Shared\InTransactionCmsDbContext.cs" />
+    <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\TestContexts.cs" Link="Shared\TestContexts.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\ModuleModelExtension.cs" Link="Shared\ModuleModelExtension.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Users\IdentityTestDoubles.cs" Link="Shared\IdentityTestDoubles.cs" />
+  </ItemGroup>
+  <!-- Sample content types: modules' own source files, so the project still references only its source project. -->
+  <ItemGroup>
+    <Compile Include="..\..\WebWayCMS.Mcp\Data\ApiTokenRules.cs" Link="Samples\ApiTokenRules.cs" />
+    <Compile Include="..\..\WebWayCMS.Mcp\Data\ApiTokenDTO.cs" Link="Samples\ApiTokenDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.Mcp\Data\ApiTokenDTOEntityConfiguration.cs" Link="Samples\ApiTokenDTOEntityConfiguration.cs" />
+    <Compile Include="..\..\WebWayCMS.Mcp\Tokens\ApiTokenCredentialSource.cs" Link="Samples\ApiTokenCredentialSource.cs" />
+  </ItemGroup>
+</Project>

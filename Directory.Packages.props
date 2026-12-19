@@ -15,6 +15,7 @@
 
     <!-- MCP server (official C# SDK, maintained with Microsoft) -->
     <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+    <PackageVersion Include="ModelContextProtocol.Core" Version="2.4.1" />
 
     <!-- Entity Framework Core (PostgreSQL) -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />

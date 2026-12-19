@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Include>[WebWayCMS.Media]*</Include>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <ProjectReference Include="..\..\WebWayCMS.Media\WebWayCMS.Media.csproj" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\ModuleScriptTextsTests.cs" Link="Shared\ModuleScriptTextsTests.cs" />
+    <Compile Include="..\Shared\ModuleMigrationsTests.cs" Link="Shared\ModuleMigrationsTests.cs" />
+    <Compile Include="..\Shared\Widgets\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\TestSiteContext.cs" Link="Shared\TestSiteContext.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\SiteContexts.cs" Link="Shared\SiteContexts.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\ContentStoreStubs.cs" Link="Shared\ContentStoreStubs.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\InTransactionCmsDbContext.cs" Link="Shared\InTransactionCmsDbContext.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\ModuleModelExtension.cs" Link="Shared\ModuleModelExtension.cs" />
+    <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\MvcHarness.cs" Link="Shared\MvcHarness.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\RacingSaveInterceptor.cs" Link="Shared\RacingSaveInterceptor.cs" />
+    <Compile Include="..\WebWayCMS.Data.Tests\TestContexts.cs" Link="Shared\TestContexts.cs" />
+    <Compile Include="..\Shared\Widgets\ViewComponentHarness.cs" Link="Shared\ViewComponentHarness.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\PagingQuery.cs" Link="Shared\PagingQuery.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\TestSupport.cs" Link="Shared\TestSupport.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\ViewComponentHarness.cs" Link="Shared\ViewComponentHarness.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />
+    <Compile Include="..\Shared\Widgets\WidgetComponentHarness.cs" Link="Shared\WidgetComponentHarness.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\WebWayCMS.Core.Tests\Fixtures\sample.contentseed.json" Link="Fixtures\sample.contentseed.json" />
+  </ItemGroup>
+</Project>

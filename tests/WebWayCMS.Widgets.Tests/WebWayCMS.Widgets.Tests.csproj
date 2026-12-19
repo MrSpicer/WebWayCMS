@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Include>[WebWayCMS.Widgets]*</Include>
-  </PropertyGroup>
-  <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="..\..\WebWayCMS.Widgets\WebWayCMS.Widgets.csproj" />
-  </ItemGroup>
-</Project>

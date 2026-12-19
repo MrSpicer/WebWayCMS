@@ -1,0 +1,343 @@
+using System.Text.Json;
+
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+using ModelContextProtocol;
+
+using NSubstitute;
+
+using NUnit.Framework;
+
+using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Data.Models;
+using WebWayCMS.Services.Variants;
+
+namespace WebWayCMS.Mcp.Tests;
+
+[TestFixture]
+public class McpToolHelpersTests
+{
+    private static JsonElement Json(string raw) => JsonSerializer.Deserialize<JsonElement>(raw);
+
+    /// <summary>Produces a JSON <em>string</em> element whose text content is <paramref name="content"/>,
+    /// mimicking clients that send the "fields" object encoded as a string.</summary>
+    private static JsonElement JsonString(string content) => JsonSerializer.SerializeToElement(content);
+
+    [Test]
+    public void ResolveHandler_WhenRegistered_ReturnsHandler()
+    {
+        var registry = Substitute.For<IAdminHandlerRegistry>();
+        var handler = Substitute.For<IAdminCrudHandler>();
+        registry.GetHandler("pages").Returns(handler);
+
+        Assert.That(McpToolHelpers.ResolveHandler(registry, "pages"), Is.SameAs(handler));
+    }
+
+    [Test]
+    public void ResolveHandler_WhenMissing_Throws()
+    {
+        var registry = Substitute.For<IAdminHandlerRegistry>();
+        registry.GetHandler(Arg.Any<string>()).Returns((IAdminCrudHandler?)null);
+
+        Assert.That(() => McpToolHelpers.ResolveHandler(registry, "nope"),
+            Throws.TypeOf<McpException>());
+    }
+
+    [Test]
+    public void Unwrap_ExtractsValueFromJsonAndObjectResults_AndNullOtherwise()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(McpToolHelpers.Unwrap(new JsonResult("a")), Is.EqualTo("a"));
+            Assert.That(McpToolHelpers.Unwrap(new OkObjectResult("b")), Is.EqualTo("b"));
+            Assert.That(McpToolHelpers.Unwrap(new NotFoundResult()), Is.Null);
+        });
+    }
+
+    [Test]
+    public void DeleteResult_WhenRefusedWithNullMessage_ThrowsTheFallbackReason()
+    {
+        Assert.That(() => McpToolHelpers.DeleteResult((false, (string?)null)),
+            Throws.TypeOf<McpException>().With.Message.EqualTo("The version could not be deleted."));
+    }
+
+    [Test]
+    public void Merge_OverlaysProvidedFields_AndPreservesOthers()
+    {
+        var baseModel = new FakeUpsertViewModel { Title = "orig", Body = "keep" };
+
+        var merged = (FakeUpsertViewModel)McpToolHelpers.Merge(baseModel, Json("{\"title\":\"new\"}"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(merged.Title, Is.EqualTo("new"));
+            Assert.That(merged.Body, Is.EqualTo("keep"));
+        });
+    }
+
+    [Test]
+    public void Merge_WhenFieldsNotObject_Throws()
+    {
+        var baseModel = new FakeUpsertViewModel { Title = "orig" };
+
+        Assert.That(() => McpToolHelpers.Merge(baseModel, Json("123")),
+            Throws.TypeOf<McpException>().With.Message.EqualTo("fields must be a JSON object"));
+    }
+
+    [Test]
+    public void Merge_WhenFieldIsUnknown_ThrowsNamingItWithAHint()
+    {
+        var baseModel = new FakeUpsertViewModel { Title = "orig" };
+
+        Assert.That(() => McpToolHelpers.Merge(baseModel, Json("{\"tilte\":\"new\"}")),
+            Throws.TypeOf<McpException>().With.Message.EqualTo(
+                "Unknown field 'tilte' (did you mean 'title'?). describe_content_type lists the fields."));
+    }
+
+    [Test]
+    public void Merge_WhenFieldsAreStringEncodedObject_OverlaysProvidedFields()
+    {
+        var baseModel = new FakeUpsertViewModel { Title = "orig", Body = "keep" };
+
+        var merged = (FakeUpsertViewModel)McpToolHelpers.Merge(baseModel, JsonString("{\"title\":\"new\"}"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(merged.Title, Is.EqualTo("new"));
+            Assert.That(merged.Body, Is.EqualTo("keep"));
+        });
+    }
+
+    [Test]
+    public void Merge_WhenFieldsAreBlankString_Throws()
+    {
+        var baseModel = new FakeUpsertViewModel { Title = "orig" };
+
+        Assert.That(() => McpToolHelpers.Merge(baseModel, JsonString("   ")),
+            Throws.TypeOf<McpException>());
+    }
+
+    [Test]
+    public void Merge_WhenFieldsAreInvalidJsonString_Throws()
+    {
+        var baseModel = new FakeUpsertViewModel { Title = "orig" };
+
+        Assert.That(() => McpToolHelpers.Merge(baseModel, JsonString("{not json")),
+            Throws.TypeOf<McpException>());
+    }
+
+    [Test]
+    public void Merge_WhenFieldHasNullValue_OverwritesWithNull()
+    {
+        var baseModel = new FakeUpsertViewModel { Id = Guid.NewGuid() };
+
+        var merged = (FakeUpsertViewModel)McpToolHelpers.Merge(baseModel, Json("{\"id\":null}"));
+
+        Assert.That(merged.Id, Is.Null);
+    }
+
+    [Test]
+    public void Merge_WhenFieldsAreStringEncodedNonObject_Throws()
+    {
+        var baseModel = new FakeUpsertViewModel { Title = "orig" };
+
+        Assert.That(() => McpToolHelpers.Merge(baseModel, JsonString("[1,2]")),
+            Throws.TypeOf<McpException>());
+    }
+
+    [Test]
+    public void DescribeFields_ReturnsNonHiddenFormProperties_OrderedByOrder()
+    {
+        var fields = McpToolHelpers.DescribeFields(new FakeUpsertViewModel());
+
+        // Ignored (no FormProperty) and Id (hidden) are excluded; ordered by Order.
+        Assert.That(fields.Select(f => f.Name), Is.EqualTo(new[] { "title", "body", "slug" }));
+
+        var title = fields.Single(f => f.Name == "title");
+        var body = fields.Single(f => f.Name == "body");
+        var slug = fields.Single(f => f.Name == "slug");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(title.Required, Is.True);                 // via FormProperty.IsRequired
+            Assert.That(title.HelpText, Is.Null);                 // empty help text -> null
+            Assert.That(body.Required, Is.False);
+            Assert.That(body.HelpText, Is.EqualTo("The body"));
+            Assert.That(body.EditorType, Is.EqualTo("RichText"));
+            Assert.That(slug.Required, Is.True);                  // via [Required]
+            Assert.That(slug.Label, Is.EqualTo("Slug"));          // empty label -> property name
+        });
+    }
+
+    private static IContentVariantAxis SegmentAxis(params string[] values)
+    {
+        var axis = Substitute.For<IContentVariantAxis>();
+        axis.Name.Returns("segment");
+        axis.GetOptions().Returns(values.Select(v => new ContentVariantAxisOption { Value = v, Label = v }).ToList());
+        return axis;
+    }
+
+    [Test]
+    public void ToVariant_NormalizesCultureAndSegment()
+    {
+        var axes = new[] { SegmentAxis("seg") };
+        Assert.Multiple(() =>
+        {
+            Assert.That(McpToolHelpers.ToVariant(null, null, axes: axes), Is.EqualTo(ContentVariant.Default));
+            Assert.That(McpToolHelpers.ToVariant("  ", "", axes: axes), Is.EqualTo(ContentVariant.Default));
+            Assert.That(McpToolHelpers.ToVariant(" FR-CA ", " seg ", axes: axes), Is.EqualTo(new ContentVariant("fr-ca", "seg")));
+        });
+    }
+
+    [Test]
+    public void ToVariant_InvalidCulture_Throws()
+    {
+        Assert.That(() => McpToolHelpers.ToVariant("not a tag!", null), Throws.TypeOf<McpException>());
+    }
+
+    [Test]
+    public void ToVariant_UnknownOrOverlongSegment_Throws()
+    {
+        var axes = new[] { SegmentAxis(new string('x', 65)) };
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => McpToolHelpers.ToVariant(null, "unknown", axes: axes),
+                Throws.TypeOf<McpException>().With.Message.Contains("not a known segment"));
+            Assert.That(() => McpToolHelpers.ToVariant(null, new string('x', 65), axes: axes),
+                Throws.TypeOf<McpException>().With.Message.Contains("too long"));
+            Assert.That(() => McpToolHelpers.ToVariant(null, "anything"),
+                Throws.TypeOf<McpException>().With.Message.Contains("not a known segment"));
+        });
+    }
+
+    [Test]
+    public void UseVariant_DefaultOrNoScope_ReturnsNull_ElseOpensTheScope()
+    {
+        var scope = new ContentVariantScope();
+        var axes = new[] { SegmentAxis("seg") };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(McpToolHelpers.UseVariant(null, "fr-ca", null), Is.Null);
+            Assert.That(McpToolHelpers.UseVariant(scope, null, null), Is.Null);
+        });
+
+        using (McpToolHelpers.UseVariant(scope, "fr-ca", "seg", axes: axes))
+        {
+            Assert.That(scope.Current, Is.EqualTo(new ContentVariant("fr-ca", "seg")));
+        }
+    }
+
+    [Test]
+    public void ToVariant_WithASite_ValidatesTheEnabledCultures()
+    {
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns(new List<SiteCultureInfo>
+        {
+            new("en-us", true, 0),
+            new("fr-ca", false, 1),
+        });
+
+        Assert.Multiple(() =>
+        {
+            // The default culture's own tag is the bare default variant, not a separate language.
+            Assert.That(McpToolHelpers.ToVariant("en-us", null, site), Is.EqualTo(ContentVariant.Default));
+            Assert.That(McpToolHelpers.ToVariant("fr-ca", null, site), Is.EqualTo(new ContentVariant("fr-ca", string.Empty)));
+            Assert.That(() => McpToolHelpers.ToVariant("de", null, site),
+                Throws.TypeOf<McpException>().With.Message.Contains("not an enabled culture"));
+        });
+    }
+
+    [Test]
+    public async Task GetUpsertForVariantAsync_MissingVariant_StartsFromTheDefault()
+    {
+        var scope = new ContentVariantScope();
+        var handler = Substitute.For<IAdminCrudHandler>();
+        handler.GetUpsertViewModelAsync(Arg.Any<Guid?>(), Arg.Any<IQueryCollection>(), Arg.Any<CancellationToken>())
+            .Returns(_ => scope.Current == ContentVariant.Default ? new FakeUpsertViewModel { Title = "default" } : null);
+
+        using (scope.Use(new ContentVariant("fr-ca", string.Empty)))
+        {
+            var model = await McpToolHelpers.GetUpsertForVariantAsync(
+                handler, Guid.NewGuid(), scope, new QueryCollection(), CancellationToken.None);
+
+            Assert.That(model, Is.InstanceOf<FakeUpsertViewModel>());
+        }
+    }
+
+    [Test]
+    public async Task DeleteVariantAsync_SuccessAndRefusal()
+    {
+        var handler = Substitute.For<IAdminCrudHandler>();
+        var id = Guid.NewGuid();
+        handler.DeleteVariantAsync(id, "fr-ca", string.Empty, Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(true));
+
+        var deleted = await McpToolHelpers.DeleteVariantAsync(handler, id, new ContentVariant("fr-ca", string.Empty), CancellationToken.None);
+
+        handler.DeleteVariantAsync(id, "fr-ca", string.Empty, Arg.Any<CancellationToken>())
+            .Returns(new AdminSaveResult(false, "live"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted.Deleted, Is.True);
+            Assert.That(async () => await McpToolHelpers.DeleteVariantAsync(
+                    handler, id, new ContentVariant("fr-ca", string.Empty), CancellationToken.None),
+                Throws.TypeOf<McpException>().With.Message.EqualTo("live"));
+        });
+    }
+
+    [Test]
+    public void ResolveVersioned_NeedsVersionHistory()
+    {
+        var registry = Substitute.For<IAdminHandlerRegistry>();
+        var versioned = Substitute.For<IAdminCrudHandler>();
+        versioned.SupportsVersionHistory.Returns(true);
+        var plain = Substitute.For<IAdminCrudHandler>();
+        registry.GetHandler("pages").Returns(versioned);
+        registry.GetHandler("widgets").Returns(plain);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(McpToolHelpers.ResolveVersioned(registry, "pages"), Is.SameAs(versioned));
+            Assert.That(() => McpToolHelpers.ResolveVersioned(registry, "widgets"),
+                Throws.TypeOf<McpException>().With.Message.EqualTo("Content type 'widgets' does not support version history."));
+        });
+    }
+
+    [Test]
+    public void EmptyQuery_HasNoValues()
+        => Assert.That(McpToolHelpers.EmptyQuery, Is.Empty);
+
+    [Test]
+    public void RequireAdmin_RefusesEveryoneElse()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => McpToolHelpers.RequireAdmin(TestCaller.Admin), Throws.Nothing);
+            Assert.That(() => McpToolHelpers.RequireAdmin(TestCaller.Editor), Throws.TypeOf<McpException>());
+        });
+    }
+
+    [Test]
+    public void DeleteResult_OnlyTheOrdinaryRefusalIsAResult()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(McpToolHelpers.DeleteResult((true, null)).Deleted, Is.True);
+            Assert.That(McpToolHelpers.DeleteResult((false, IAdminCrudHandler.VersionNotDeletedMessage)).Deleted, Is.False);
+            Assert.That(() => McpToolHelpers.DeleteResult((false, "in history")), Throws.TypeOf<McpException>().With.Message.EqualTo("in history"));
+        });
+    }
+
+    [Test]
+    public void DescribeFields_DescribesTheRelations()
+    {
+        var fields = McpToolHelpers.DescribeFields(new RelatedUpsertViewModel());
+
+        Assert.That(fields.Where(f => f.Relation != null), Is.Not.Empty.And.All.Matches<McpFieldInfo>(f => f.EditorType.Length > 0));
+    }
+}

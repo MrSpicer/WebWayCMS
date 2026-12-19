@@ -4,8 +4,11 @@ using System.Xml.Linq;
 
 using NUnit.Framework;
 
+using WebWayCMS.Accounts.Localization;
 using WebWayCMS.Admin.Localization;
-using WebWayCMS.Presentation.Localization;
+using WebWayCMS.EditingAwareness.Localization;
+using WebWayCMS.Mcp.Localization;
+using WebWayCMS.Media.Localization;
 
 namespace WebWayCMS.Host.Tests.Localization;
 
@@ -14,7 +17,7 @@ namespace WebWayCMS.Host.Tests.Localization;
 /// <c>Localizer</c> keys (in their own package's resource), the <c>[FormProperty]</c> texts and the messages the code
 /// shows (flashes, model errors, JSON errors, message constants, <c>(false, "…")</c> results; in any package's
 /// resource, an interpolated message as its <c>{0}</c> template), and the scripts' <c>WebWayText</c> keys, which must
-/// also be listed in <see cref="AdminScriptTexts"/> / <see cref="PresentationScriptTexts"/>. Reads the sources, so it
+/// also be listed in their package's <c>*ScriptTexts</c>. Reads the sources, so it
 /// runs from a checkout.
 /// </summary>
 [TestFixture]
@@ -88,13 +91,20 @@ public class TranslationCompletenessTests
             {
                 var relative = Path.GetRelativePath(Root, p);
                 var top = relative.Split(Path.DirectorySeparatorChar)[0];
-                return top.StartsWith("WebWayCMS", StringComparison.Ordinal) && top != "WebWayCMS.TestHost" && top != "WebWayCMS.Mcp"
+                return top.StartsWith("WebWayCMS", StringComparison.Ordinal) && top != "WebWayCMS.TestHost" && !IsMcpTool(relative)
                        && !relative.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
                        && !relative.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
                        && !relative.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}")
                        && !relative.Contains($"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}")
                        && !relative.Contains($"wwwroot{Path.DirectorySeparatorChar}lib{Path.DirectorySeparatorChar}");
             });
+
+    /// <summary>The MCP server's own code and each module's toolset, which speak English.</summary>
+    private static bool IsMcpTool(string relative)
+    {
+        var parts = relative.Split(Path.DirectorySeparatorChar);
+        return parts[0] == "WebWayCMS.Mcp.Tools" || (parts[0] == "WebWayCMS.Mcp" && parts.Length == 2) || (parts.Length > 2 && parts[1] == "Mcp");
+    }
 
     private static string Unescape(string literal) => Regex.Unescape(literal.Replace(@"\""", "\""));
 
@@ -232,7 +242,8 @@ public class TranslationCompletenessTests
     public void EveryScriptText_IsListedAndTranslated()
     {
         var resources = LoadResources();
-        var listed = AdminScriptTexts.Keys.Concat(PresentationScriptTexts.Keys).ToHashSet(StringComparer.Ordinal);
+        var listed = new[] { AdminScriptTexts.Keys, AccountsScriptTexts.Keys, EditingScriptTexts.Keys, McpScriptTexts.Keys, MediaScriptTexts.Keys }
+            .SelectMany(k => k).ToHashSet(StringComparer.Ordinal);
         var used = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var script in SourceFiles("*.js").Where(IsScriptSource))
         {

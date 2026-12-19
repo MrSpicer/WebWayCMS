@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Include>[WebWayCMS.Admin]*</Include>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <ProjectReference Include="..\..\WebWayCMS.Admin\WebWayCMS.Admin.csproj" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\ModuleScriptTextsTests.cs" Link="Shared\ModuleScriptTextsTests.cs" />
+    <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Inheritance\InheritPageConfig.cs" Link="Shared\InheritPageConfig.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Inheritance\InheritFaqWidgetConfig.cs" Link="Shared\InheritFaqWidgetConfig.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Inheritance\InheritTopicWidgetConfig.cs" Link="Shared\InheritTopicWidgetConfig.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Inheritance\InheritTopicUpsertViewModel.cs" Link="Shared\InheritTopicUpsertViewModel.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Inheritance\InheritFaqUpsertViewModel.cs" Link="Shared\InheritFaqUpsertViewModel.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Inheritance\InheritanceTestSupport.cs" Link="Shared\InheritanceTestSupport.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\ViewComponentHarness.cs" Link="Shared\ViewComponentHarness.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\ZoneFixture.cs" Link="Shared\ZoneFixture.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\FakeHiddenChildUpsert.cs" Link="Shared\FakeHiddenChildUpsert.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\FakeChildUpsert.cs" Link="Shared\FakeChildUpsert.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\FakeUpsert.cs" Link="Shared\FakeUpsert.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\WriteRegistryOver.cs" Link="Shared\WriteRegistryOver.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\HandlerRegistryStub.cs" Link="Shared\HandlerRegistryStub.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Lifecycle\CapturingContentLifecycle.cs" Link="Shared\CapturingContentLifecycle.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\MvcHarness.cs" Link="Shared\MvcHarness.cs" />
+  </ItemGroup>
+  <!-- Sample content types: modules' own source files, so the project still references only its source project. -->
+  <ItemGroup>
+    <Compile Include="..\..\WebWayCMS.Articles\Data\ArticleDTO.cs" Link="Samples\ArticleDTO.cs" />
+    <Compile Include="..\..\WebWayCMS.Articles\Data\ArticleListDTO.cs" Link="Samples\ArticleListDTO.cs" />
+  </ItemGroup>
+</Project>
