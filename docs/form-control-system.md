@@ -243,7 +243,7 @@ A control that overrides `Invoke(FormFieldContext field)` to build its own view 
 | `Color` | `<input type="color">` | — |
 | `Url` | `<input type="url">` with validation | — |
 | `Email` | `<input type="email">` with validation | — |
-| `ViewPicker` | `<select>` populated from `IViewDiscoveryService`; requires `ViewComponentName`; retains an unknown stored value as an option | — |
+| `ViewPicker` | `<select>` populated from `IViewDiscoveryService`; requires `ViewComponentName`, or `OptionsFromScript` when a script fills it; retains an unknown stored value as an option | — |
 | `PageControllerPicker` | `<select>` populated client-side from the page-type registry | — |
 | `Hidden` | `<input type="hidden">`, not displayed but included in the form post | — |
 

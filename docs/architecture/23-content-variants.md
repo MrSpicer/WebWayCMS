@@ -216,8 +216,7 @@ opens with its text). In a translation the fields the default owns
 an "Edit in the default language" link that drops both culture and segment). **Lists and pickers fall back along the
 variant chain** (`ContentStore` fallback-chain reads): entity pickers include untranslated items (so an untranslated
 current value survives a save), the Pages admin list roots are the fallback chain's root pages and its subtrees
-include translated children of untranslated parents, and Page Navigation uses the translated title on a translated
-public page. Reordering a parent's children is default-variant-only (the UI hides the controls and the model refuses
+include translated children of untranslated parents. Reordering a parent's children is default-variant-only (the UI hides the controls and the model refuses
 it), since containment order is invariant. Deleting in a non-default variant deletes only that translation/segment
 (matching MCP), with the confirm dialog saying so — except for a handler whose delete **removes** the item
 (`IAdminCrudHandler.DeleteRemovesItem`: content zone items), which removes it in the selected variant (an inactive

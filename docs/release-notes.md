@@ -19,11 +19,13 @@ can now also reference `WebWayCMS.Kernel` and only the modules it uses. See
 
 - **`WebWayCMS`** has no code of its own any more: it references the kernel and every module. `AddWebWayCms` /
   `UseWebWayCms` work as before.
-- **`WebWayCMS.Widgets`** also has no code: it references `ContentBlocks`, `PageNavigation`, `Media`, `Articles` and
+- **`WebWayCMS.Widgets`** also has no code: it references `ContentBlocks`, `Media`, `Articles` and
   `Logging`. A host on `WebWayCMS` has those already and can drop the reference.
+- **The Page Navigation widget is removed,** with `PageViewComponent`, `PageContentZoneConfiguration`, `PageNavigationViewModel`
+  and `PageNavigationItem`. Use the Route Navigation widget, which lists pages and every other route that has a navigation name.
 - **`WebWayCMS.Identity`** is gone. Its types are in `Accounts`, the three sign-in packages and `Core`.
 - **New:** `WebWayCMS.Kernel`, `.Accounts`, `.Accounts.Google`, `.Accounts.Microsoft`, `.Accounts.GitHub`, `.Media`,
-  `.Articles`, `.ContentBlocks`, `.PageNavigation`, `.PageHistory`, `.Scheduling`, `.EditingAwareness`, `.UserManagement`,
+  `.Articles`, `.ContentBlocks`, `.PageHistory`, `.Scheduling`, `.EditingAwareness`, `.UserManagement`,
   `.Dashboard`, `.Logging`, `.Mcp.Tools`.
 - `AddWebWayCmsRendering` / `UseWebWayCmsRendering` are in `WebWayCMS.Kernel`; `AddWebWayCms[Admin]` / `UseWebWayCms[Admin]`
   in `WebWayCMS.Admin`.
@@ -121,7 +123,6 @@ When only part of a namespace moved, its types are listed.
 | `WebWayCMS.PageHistory` | `WebWayCMS.Core` | `WebWayCMS.Models.PageHistory` |
 | `WebWayCMS.PageHistory` | `WebWayCMS.Data` | `WebWayCMS.Data.EntityConfiguration`: `PageSetSnapshotEntityConfiguration`, `PageSetSnapshotItemEntityConfiguration`; `WebWayCMS.Data.Models`: `PageSetSnapshot`, `PageSetSnapshotItem`, `PageSetSnapshotKind`; `WebWayCMS.Data.Services`: `IPageHistoryRecorder`, `IPageHistoryService`, `PageHistoryRecorder`, `PageHistoryService` |
 | `WebWayCMS.PageHistory` | `WebWayCMS.Mcp` | `WebWayCMS.Mcp`: `McpRevertResult`, `PageHistoryToolset` |
-| `WebWayCMS.PageNavigation` | `WebWayCMS.Widgets` | `WebWayCMS.Widgets.Configuration`: `PageContentZoneConfiguration`; `WebWayCMS.Widgets.Models`: `PageNavigationItem`, `PageNavigationViewModel`; `WebWayCMS.Widgets.ViewComponents`: `PageViewComponent` |
 | `WebWayCMS.Scheduling` | `WebWayCMS` | `WebWayCMS.Scheduling` |
 | `WebWayCMS.Scheduling` | `WebWayCMS.Core` | `WebWayCMS.Scheduling`: `ContentScheduleLookup`, `IScheduledPublishingRunner`, `ScheduledPublishingRunner` |
 | `WebWayCMS.Scheduling` | `WebWayCMS.Data` | `WebWayCMS.Data.Services.Scheduling`: `ContentScheduleStore`, `IContentScheduleStore`, `ScheduledAction`, `ScheduledActionKind` |

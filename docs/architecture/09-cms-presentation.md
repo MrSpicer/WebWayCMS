@@ -72,7 +72,6 @@ views do not set `Layout` themselves.
 | Package | Components |
 |---|---|
 | `WebWayCMS.Presentation` (kernel) | `ContentZone`, `RouteNavigation`, `LayoutViewComponent`, `RichTextViewComponent` (configurations in `WebWayCMS.ContentZones.Configuration`) |
-| `WebWayCMS.PageNavigation` | `PageViewComponent` |
 | `WebWayCMS.ContentBlocks` | `ContentBlockViewComponent` |
 | `WebWayCMS.Articles` | `ArticleViewComponent` |
 | `WebWayCMS.Media` | `ImageViewComponent` |
@@ -80,27 +79,8 @@ views do not set `Layout` themselves.
 | `WebWayCMS.UserManagement` | `UsersViewComponent`, `UserRolesViewComponent` |
 | `WebWayCMS.Dashboard` | the five Dashboard widgets |
 
-The widgets of PageNavigation, ContentBlocks, Articles, Media and Logging are in the namespace
+The widgets of ContentBlocks, Articles, Media and Logging are in the namespace
 `WebWayCMS.Widgets.ViewComponents`, their configurations in `WebWayCMS.Widgets.Configuration`.
-
-### `PageViewComponent`
-
-**Invocation:**
-```razor
-@await Component.InvokeAsync("Page", new { config = new PageContentZoneConfiguration() })
-```
-
-**Purpose:** Renders a **navigation tree** of CMS pages. Reads `IPageReader.GetPageIndexAsync()` and maps
-the page tree to `PageNavigationViewModel` / `PageNavigationItem`. Tree nodes without a `PageNodeId`
-(intermediate path segments that are not themselves pages) are dropped, so their children rise a level.
-The view emits bare Bulma `<a class="navbar-item">` links with a nested `<ul>` for children, and no
-wrapping element — it is meant to drop straight into a navbar.
-
-**Parameter:** `PageContentZoneConfiguration? config` — `ShowDraftPages`, `ShowHiddenPages`,
-`AdminPages` (partitions on the `/wadmin` prefix: admin-only when true, admin-excluded when false)
-and `ViewName` (a ViewPicker over `Views/Shared/Components/Page/`).
-
----
 
 ### `RouteNavigationViewComponent`
 
@@ -109,11 +89,11 @@ and `ViewName` (a ViewPicker over `Views/Shared/Components/Page/`).
 @await Component.InvokeAsync("RouteNavigation", new { config = new RouteNavigationConfiguration() })
 ```
 
-**Purpose:** Renders a navigation tree of links for every active CMS route. Unlike `PageViewComponent`,
-it reads `ICMSRouteRegistry.GetActiveRoutesAsync()` (the 60s-cached route registry) rather than `IPageReader`,
+**Purpose:** Renders a navigation tree of links for every active CMS route.
+It reads `ICMSRouteRegistry.GetActiveRoutesAsync()` (the 60s-cached route registry),
 so it surfaces routes owned by non-Page content (routable widgets, `[CmsRoute]` controllers) as well as
-pages. It renders **the same markup as `PageViewComponent`** — bare `<a class="navbar-item">` links with
-a nested `<ul>` for children — so the two widgets are interchangeable inside a navbar zone.
+pages. It renders bare `<a class="navbar-item">` links with a nested `<ul>` for children and no wrapping
+element, so it drops straight into a navbar.
 
 **Link text is the route's `NavigationName`**, and a route without one is **not rendered at all** — the
 widget is an opt-in menu, not a dump of every route. Page routes get theirs from the page title on their
@@ -126,7 +106,7 @@ republish carries the blank forward rather than re-seeding it from the title.
 linked without values); routes with no `NavigationName` are excluded; reserved routes are excluded unless
 `IncludeReserved` (a reserved row never dispatches — `CMSRouteService.MatchRouteAsync` skips it — so it is
 an unroutable placeholder); then the `/wadmin` prefix partition. That last one matches on a **segment
-boundary** (`AdminPathPrefix`, shared with `PageViewComponent`), so a public route at `/wadmin-guide`
+boundary** (`AdminPathPrefix`), so a public route at `/wadmin-guide`
 stays in the public nav instead of being swept into the admin navbar.
 
 When an `ICmsLinkBuilder` is present (both deployment modes), one row per route item is kept for the
@@ -138,7 +118,7 @@ cross-culture identity, so each culture's manual row is its own item.
 **Nesting** happens *after* filtering: each surviving pattern is attached to its nearest surviving
 ancestor pattern (`/blog/news` under `/blog`), or stays at the root when it has none. A filtered-out
 parent therefore lets its children rise a level — so a named child of an **unnamed** parent appears at the
-top level — mirroring how `PageViewComponent` drops nodes without a `PageNodeId`. The site root `/` is
+top level. The site root `/` is
 never treated as a parent, so it does not swallow every other link.
 
 **Order:** every level (root items and each item's children) is sorted by `NavigationName`, case-insensitive, then by

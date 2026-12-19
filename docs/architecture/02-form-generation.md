@@ -46,6 +46,7 @@ The pipeline is: **attributes on a class → `FormPropertyBuilder` → `List<For
 | `DropdownOptions` | `string` | `""` | Comma-separated `"value:Label,value:Label"` pairs for `Dropdown` editors |
 | `EntityType` | `string` | `""` | Entity type name for GUID pickers, e.g. `"ContentBlock"` |
 | `ViewComponentName` | `string` | `""` | ViewComponent name for `ViewPicker` editors |
+| `OptionsFromScript` | `bool` | `false` | The form's script fills a `ViewPicker`'s options, so it renders even while there are none (a page's `ViewName`, whose views depend on the chosen page type) |
 
 **Constructors:**
 ```csharp

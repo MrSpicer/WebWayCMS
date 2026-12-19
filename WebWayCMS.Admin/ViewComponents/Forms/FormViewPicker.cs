@@ -50,8 +50,9 @@ public sealed class FormViewPicker : FormFieldViewComponentBase
             options[field.StringValue] = field.StringValue;
 
         // Picker visibility is inferred from files: a mode with neither views nor a stored value
-        // renders nothing, so the content form never shows e.g. an edit-mode picker.
-        if (!hasViews && options.Count == 0)
+        // renders nothing, so the content form never shows e.g. an edit-mode picker. A field whose options the form's
+        // script fills has none yet.
+        if (!hasViews && options.Count == 0 && !field.Property.OptionsFromScript)
             return Content(string.Empty);
 
         var viewModel = new DropdownViewModel

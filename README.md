@@ -49,8 +49,8 @@ consume the whole thing as a NuGet package.
   widgets (layouts) hold their own zones and carry their content when their view changes.
 - **Take only what you need** — a small kernel serves a public site on its own; accounts, the admin, media,
   articles, history, scheduling, MCP and the rest are modules that register themselves when referenced.
-- **Built-in widgets** — Rich Text and Layout in the kernel; Content Block, Image, Article, Page
-  Navigation and a Log Viewer in their modules. A widget dropped into
+- **Built-in widgets** — Rich Text, Layout and Route Navigation in the kernel; Content Block, Image,
+  Article and a Log Viewer in their modules. A widget dropped into
   another widget can inherit the parent's related content with no code on either side.
 - **Page layouts** — layout files with their own zones (header, footer, …), edited, versioned and
   published like pages; each page picks one, with a site default.

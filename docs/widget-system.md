@@ -25,13 +25,12 @@ Content Zones are named, database-backed regions in a view that an admin can pop
 
 ## Built-in Widgets
 
-**Layout**, **Rich Text** and **RouteNavigation** (the admin navbar) are in the kernel (`WebWayCMS.Presentation`). Every
+**Layout**, **Rich Text** and **RouteNavigation** (site menus and the admin navbar) are in the kernel (`WebWayCMS.Presentation`). Every
 other built-in widget ships with the module it belongs to:
 
 | Widget | Package |
 |---|---|
 | **Content Block** | `WebWayCMS.ContentBlocks` |
-| **Page Navigation** (`Page`) | `WebWayCMS.PageNavigation` |
 | **Image** | `WebWayCMS.Media` |
 | **Article** | `WebWayCMS.Articles` |
 | **Log Viewer** | `WebWayCMS.Logging` |
@@ -43,7 +42,7 @@ content type also the type itself. It is **self-registering**: the assembly decl
 `[assembly: WebWayCmsModule(typeof(…Module))]`, the CMS discovers the module at startup (see
 [Host Extensibility → Modules](architecture/14-host-extensibility.md#modules)), and the module adds its assembly (widget
 seeding, MVC parts), its routable widgets and its pages' seed. Referencing the package is all it takes; `WebWayCMS` has all
-of them, and `WebWayCMS.Widgets` is the first five in one reference for a host that picks its modules.
+of them, and `WebWayCMS.Widgets` is the first four in one reference for a host that picks its modules.
 
 Layout ships an `admin.{variant}` view for every variant: the `view.*` slots without the public `section`/`container`
 wrappers, so a Layout sits flush on an admin page.

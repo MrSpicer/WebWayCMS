@@ -4,11 +4,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Description>The WebWayCMS content widgets: Content Block, Page Navigation, Image, Article and Log Viewer.</Description>
+    <Description>The WebWayCMS content widgets: Content Block, Image, Article and Log Viewer.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\WebWayCMS.ContentBlocks\WebWayCMS.ContentBlocks.csproj" />
-    <ProjectReference Include="..\WebWayCMS.PageNavigation\WebWayCMS.PageNavigation.csproj" />
     <ProjectReference Include="..\WebWayCMS.Media\WebWayCMS.Media.csproj" />
     <ProjectReference Include="..\WebWayCMS.Articles\WebWayCMS.Articles.csproj" />
     <ProjectReference Include="..\WebWayCMS.Logging\WebWayCMS.Logging.csproj" />

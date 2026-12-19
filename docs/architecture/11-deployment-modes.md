@@ -82,7 +82,7 @@ and readers of pages, page layouts and zones, the mapper, the Data Protection ke
 localization and `CspOptions`. Full catalog in
 [07-cms-bootstrap](07-cms-bootstrap.md#2-addwebwaycmsrendering--di-registration-catalog).
 
-**Modules in both modes** — Accounts and its external sign-ins, Media, Articles, ContentBlocks, PageNavigation,
+**Modules in both modes** — Accounts and its external sign-ins, Media, Articles, ContentBlocks,
 PageHistory, Logging and Mcp. On a rendering-only host they register no admin handlers, admin screens or MCP tools, and the
 Mcp module only keeps revoking the API tokens of users whose access ended.
 

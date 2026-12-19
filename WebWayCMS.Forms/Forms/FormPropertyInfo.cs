@@ -76,6 +76,9 @@ public class FormPropertyInfo
     /// </summary>
     public string ViewComponentName { get; set; } = string.Empty;
 
+    /// <summary>True when the form's script fills a ViewPicker's options, so it renders even while there are none.</summary>
+    public bool OptionsFromScript { get; set; }
+
     /// <summary>
     /// Gets or sets the view variant this field renders with (empty means the mode's default view).
     /// </summary>

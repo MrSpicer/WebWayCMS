@@ -33,7 +33,6 @@ To stand up a new site, see [getting-started](../getting-started.md).
 | `WebWayCMS.Media` | Images, the media library, `/media`, the image picker, social images, the Image widget | all |
 | `WebWayCMS.Articles` | Articles and article lists, the Article widget | all |
 | `WebWayCMS.ContentBlocks` | Content blocks and their widget | all |
-| `WebWayCMS.PageNavigation` | The Page Navigation widget | all |
 | `WebWayCMS.PageHistory` | Page and page layout history: entries, compare, revert | all |
 | `WebWayCMS.Scheduling` | Scheduled publish and unpublish | admin |
 | `WebWayCMS.EditingAwareness` | Presence and change notices | admin |
@@ -42,7 +41,7 @@ To stand up a new site, see [getting-started](../getting-started.md).
 | `WebWayCMS.Logging` | The database log: store, Serilog sink, Log Viewer widget and page | all |
 | `WebWayCMS.Mcp` | The MCP server and the personal API tokens it accepts | all (the server itself: admin) |
 
-`WebWayCMS.Mcp.Tools` is not a module: it is the small library a module references to offer MCP tools (`AddMcpToolset<T>`) without referencing the server. `WebWayCMS.Widgets` is a second metapackage, with the modules that bring a content widget: ContentBlocks, PageNavigation, Media, Articles and Logging.
+`WebWayCMS.Mcp.Tools` is not a module: it is the small library a module references to offer MCP tools (`AddMcpToolset<T>`) without referencing the server. `WebWayCMS.Widgets` is a second metapackage, with the modules that bring a content widget: ContentBlocks, Media, Articles and Logging.
 
 Project references (nothing else; dependencies only flow downward):
 
@@ -54,7 +53,7 @@ Project references (nothing else; dependencies only flow downward):
 | `Presentation` | Core, ContentZones |
 | `Kernel` | the six above |
 | `Mcp.Tools` | Core |
-| `Accounts`, `Articles`, `ContentBlocks`, `PageNavigation`, `Scheduling` | Kernel |
+| `Accounts`, `Articles`, `ContentBlocks`, `Scheduling` | Kernel |
 | `Accounts.Google`, `.Microsoft`, `.GitHub` | Accounts |
 | `Media`, `Logging` | Kernel, Mcp.Tools |
 | `Admin` | Kernel, Accounts |
@@ -140,7 +139,7 @@ A module may depend on the kernel and on modules it names, never on a metapackag
 ┌─────────────────────────────────────────────────────────────────────┐
 │  CMS View Components & Presentation  (cross-cutting rendering layer)│
 │  Kernel: ContentZone · RouteNavigation · Layout · RichText          │
-│  Modules: Page · ContentBlock · Article · Image · LogViewer ·       │
+│  Modules: ContentBlock · Article · Image · LogViewer ·              │
 │    Dashboard* · Users · UserRoles, each with its Razor views        │
 │  IViewDiscoveryService                                              │
 └─────────────────────────────────────────────────────────────────────┘

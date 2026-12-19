@@ -17,7 +17,6 @@
     <ProjectReference Include="..\WebWayCMS.Media\WebWayCMS.Media.csproj" />
     <ProjectReference Include="..\WebWayCMS.Articles\WebWayCMS.Articles.csproj" />
     <ProjectReference Include="..\WebWayCMS.ContentBlocks\WebWayCMS.ContentBlocks.csproj" />
-    <ProjectReference Include="..\WebWayCMS.PageNavigation\WebWayCMS.PageNavigation.csproj" />
     <ProjectReference Include="..\WebWayCMS.PageHistory\WebWayCMS.PageHistory.csproj" />
     <ProjectReference Include="..\WebWayCMS.Scheduling\WebWayCMS.Scheduling.csproj" />
     <ProjectReference Include="..\WebWayCMS.EditingAwareness\WebWayCMS.EditingAwareness.csproj" />

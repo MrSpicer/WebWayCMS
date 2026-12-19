@@ -125,6 +125,17 @@ public class FormViewPickerTests
     }
 
     [Test]
+    public void Invoke_WriteMode_OptionsFromScript_RendersWithoutOptions()
+    {
+        var context = CreateViewPickerContext(viewComponentName: "");
+        context.Property.OptionsFromScript = true;
+
+        var model = (DropdownViewModel)ViewComponentHarness.Model(_component.Invoke(context))!;
+
+        Assert.That(model.Options, Is.Empty);
+    }
+
+    [Test]
     public void Invoke_WriteMode_ViewComponentNameWhitespace_RendersNothing()
     {
         var result = _component.Invoke(CreateViewPickerContext(viewComponentName: "   "));

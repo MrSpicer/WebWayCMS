@@ -119,7 +119,7 @@ database would restart every instance during a database outage).
   the sign-in endpoints (`AuthRateLimiting.GetPartition`, 429). A kernel with no accounts has no authentication scheme.
 - **Logging:** the `DatabaseLogging` options (`ValidateOnStart`), `ILogEntryStore` → `EfLogEntryStore` (scoped, `TryAdd`, so
   a host's own store wins) and, when `DatabaseLogging:Enabled`, the queue, the flush service and the Serilog sink. See §7.
-- **Media, Articles, ContentBlocks, PageNavigation, PageHistory:** their content types, widgets and services.
+- **Media, Articles, ContentBlocks, PageHistory:** their content types, widgets and services.
 
 ---
 

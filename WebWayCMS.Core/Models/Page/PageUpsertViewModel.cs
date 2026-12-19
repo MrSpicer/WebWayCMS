@@ -30,7 +30,8 @@ public sealed class PageUpsertViewModel : BaseContentViewModel
     HelpText = "The view template to use. Leave empty for default behavior.",
     Placeholder = "e.g., Default",
     EditorType = EditorType.ViewPicker,
-    ViewComponentName = "Page",
+    // The views are the chosen page type's: PageUpsert.js loads them.
+    OptionsFromScript = true,
     Order = 90,
     FormComponent = "ViewPicker")]
     public string? ViewName { get; set; }

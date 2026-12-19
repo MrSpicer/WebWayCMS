@@ -201,7 +201,6 @@ Each built-in content type that can contain zones (as a page, a layout region, e
 
 | Class | Used By |
 |-------|---------|
-| `PageContentZoneConfiguration` | `PageViewComponent` — page-navigation filters (`ShowDraftPages`, `ShowHiddenPages`, `AdminPages`) plus `ViewName` |
 | `RouteNavigationConfiguration` | `RouteNavigationViewComponent` — route-navigation filters (`AdminRoutes`, `IncludeReserved`) plus `ViewName` |
 | `ArticleContentZoneConfiguration` | `ArticleViewComponent` — `ArticleId` (Single), `ArticleListId`/`MaxItems`/`SortOrder` (List) plus the inherited view pickers |
 | `ContentBlockContentZoneConfiguration` | Zone slots within content block views |

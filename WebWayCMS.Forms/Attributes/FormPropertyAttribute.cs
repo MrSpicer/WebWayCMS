@@ -73,6 +73,12 @@ public sealed class FormPropertyAttribute : Attribute
     public string ViewComponentName { get; set; } = string.Empty;
 
     /// <summary>
+    /// For ViewPicker editors whose views depend on another field: the form's script fills the options, so the picker
+    /// renders even while there are none (by default a picker with nothing to pick is left out).
+    /// </summary>
+    public bool OptionsFromScript { get; set; }
+
+    /// <summary>
     /// Gets or sets the view variant this field renders with: the form component's
     /// <c>{mode}.{FieldViewName}.cshtml</c>, falling back to <c>{mode}.default.cshtml</c> (see
     /// <c>IFormFieldViewResolver</c>). Empty or "default" means the mode's default view. Not to be
