@@ -612,4 +612,10 @@
   <data name="breadcrumbs" xml:space="preserve">
     <value>fil d’Ariane</value>
   </data>
+  <data name="This user has access outside this site; only a system Admin can change their account." xml:space="preserve">
+    <value>Cet utilisateur a des accès en dehors de ce site ; seul un Admin système peut modifier son compte.</value>
+  </data>
+  <data name="This user has roles that apply beyond this site; only a system Admin can remove them." xml:space="preserve">
+    <value>Cet utilisateur a des rôles qui s'appliquent au-delà de ce site ; seul un Admin système peut les retirer.</value>
+  </data>
 </root>

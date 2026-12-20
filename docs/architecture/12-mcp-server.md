@@ -284,12 +284,27 @@ An agent's own writes need nothing: the change feed records them (`via: Mcp`), a
 |---|---|
 | `list_active_editors(nodeId?)` | The admin editor screens open right now: user, name, content type, item, its page or layout, screen (`Form`, `PageZones`, `LayoutZones`, `Zone`), started and last seen. With `nodeId`, only those on that item or in its page's zone tree. Empty when `EditingAwareness:Enabled` is false (`ReadOnly`) |
 
-**`SiteToolset`** — the sites ([Area 19](19-sites.md)). Read-only; sites are created at boot, never over MCP.
+**`SiteToolset`** — the sites ([Area 19](19-sites.md)). Everyone lists the sites they have a grant on; every change needs a
+system Admin.
 Every tool works on the site of the host name the endpoint is called on, and the endpoint is 404 on a `Public` host name.
 
 | Tool | Purpose |
 |---|---|
-| `list_sites()` | Every site, the default first: id, name, `isDefault`, `isCurrent` (the site every other tool reads and writes), host names, primary first (`ReadOnly`) |
+| `list_sites()` | The default site first: id, name, `isDefault`, `isCurrent` (the site every other tool reads and writes), host names, primary first, and what each serves (`ReadOnly`) |
+| `create_site(name, hostnames?, cultures?, tenantId?, hostnameKinds?)` | A new site |
+| `update_site(siteId, name?, hostnames?, cultures?, hostnameKinds?)` | Change what is given, keep the rest |
+| `set_site_hostnames(siteId, hostnames, hostnameKinds?)` | Replace the host names, the first one primary |
+| `set_default_site(siteId)`, `delete_site(siteId)` | Change the default site; delete a site without content |
+
+**`hostnameKinds`** has one kind per host name, in the same order (`SiteHostnameKinds`). Without it, a name that stays keeps
+its kind. A new name serves the admin only while no name in the installation is limited to `Public` or `Admin`; after that
+it starts as `Public`. So changing the names never opens the admin on a public one.
+
+The other catalog tools: `SiteGrantToolset` (`list_site_grants`, `set_site_grants`: a site Admin for grants on their site, else
+a system Admin), `SiteSettingsToolset` (`get_site_settings`, `set_site_setting`: a site Admin on their site, a system Admin for a
+tenant and for every `Smtp:*` and `PublicUrl:*` key, which decide who receives account emails) and `TenantToolset` (`list_tenants`, `create_tenant`, `update_tenant`, `set_tenant_state`: system Admins). A secret
+setting is encrypted and never returned; `Smtp:Password` always is one. Every `ICatalogGuard` is asked before anything is
+written.
 
 Because `list_content_types` reads the handler registrations, the content-type keys an agent sees
 are the admin URL segments: `pages`, `contentblocks`, `images`, `articlelists`, `articles`,

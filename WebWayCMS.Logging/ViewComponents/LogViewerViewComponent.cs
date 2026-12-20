@@ -4,6 +4,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Logging;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Interfaces;
 using WebWayCMS.ViewComponents;
 using WebWayCMS.Widgets.Configuration;
@@ -22,6 +23,8 @@ namespace WebWayCMS.Widgets.ViewComponents;
 /// <item><b>Single</b> renders only the entry named by its own route.</item>
 /// </list>
 ///
+/// A system Admin sees every entry; any other Admin sees the entries of the current site.
+///
 /// Only the admin and zone-editor views ship: on a public page (or for a visitor who is not an Admin) the widget
 /// renders nothing.
 /// </summary>
@@ -39,11 +42,17 @@ public class LogViewerViewComponent : WidgetViewComponent, IRoutableViewComponen
     internal const string RouteDataItemKey = "CMS:RouteData";
 
     private readonly ILogEntryStore _logs;
+    private readonly ISiteContext? _siteContext;
 
-    public LogViewerViewComponent(ILogEntryStore logs)
+    public LogViewerViewComponent(ILogEntryStore logs, ISiteContext? siteContext = null)
     {
         _logs = logs ?? throw new ArgumentNullException(nameof(logs));
+        _siteContext = siteContext;
     }
+
+    /// <summary>The site the visitor's entries are limited to (one that matches nothing without a site), or null for all.</summary>
+    private Guid? VisibleSiteId
+        => _siteContext == null || HttpContext.User.HasClaim("wwc:system_admin", "true") ? null : _siteContext.SiteId ?? Guid.Empty;
 
     public async Task<IViewComponentResult> InvokeAsync(LogViewerWidgetConfiguration config)
     {
@@ -84,6 +93,7 @@ public class LogViewerViewComponent : WidgetViewComponent, IRoutableViewComponen
             From = filter.From,
             To = filter.To,
             Text = filter.Text,
+            SiteId = VisibleSiteId,
             Skip = skip,
             Take = take,
         }, ct);
@@ -104,9 +114,13 @@ public class LogViewerViewComponent : WidgetViewComponent, IRoutableViewComponen
     /// </summary>
     private async Task<IViewComponentResult> DetailAsync(LogViewerWidgetConfiguration config, long logId, CancellationToken ct)
     {
+        // An entry of another site is shown as one that doesn't exist.
+        var entry = await _logs.GetAsync(logId, ct);
+        if (VisibleSiteId is { } site && entry?.Entry.SiteId != site)
+            entry = null;
         var vm = new LogDetailViewModel
         {
-            Entry = await _logs.GetAsync(logId, ct),
+            Entry = entry,
             ListUrl = DisplayModeFor(config) == WidgetDisplayMode.List ? ListUrl(config) : string.Empty,
         };
 

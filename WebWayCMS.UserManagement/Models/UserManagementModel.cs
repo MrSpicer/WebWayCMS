@@ -95,7 +95,7 @@ public sealed class UserManagementModel : IUserManagementModel
         if (roles.Contains(UserProfileRules.AdminRole, StringComparer.OrdinalIgnoreCase))
         {
             var user = await _users.FindByIdAsync(userId);
-            if (user != null && !await _users.IsInRoleAsync(user, UserProfileRules.AdminRole)
+            if (user != null && !await IsAdminAsync(user, ct)
                 && await VerifyPasswordAsync(actor) is { } denied)
                 return denied;
         }
@@ -181,6 +181,11 @@ public sealed class UserManagementModel : IUserManagementModel
 
     public async Task<UserManagementResult> DeleteRoleAsync(string name, UserActor actor, CancellationToken ct = default) =>
         Done(await _service.DeleteRoleAsync(name, actor.UserId, ct), $"Role '{name}' deleted.");
+
+    /// <summary>Whether the user is already an Admin here: by membership (every site) or by a grant.</summary>
+    private async Task<bool> IsAdminAsync(IdentityUser user, CancellationToken ct) =>
+        await _users.IsInRoleAsync(user, UserProfileRules.AdminRole)
+        || (await _service.GetAsync(user.Id, ct))?.Roles.Contains(UserProfileRules.AdminRole, StringComparer.OrdinalIgnoreCase) == true;
 
     /// <summary>Null when the actor may proceed; otherwise the refusal.</summary>
     private async Task<UserManagementResult?> VerifyPasswordAsync(UserActor actor)

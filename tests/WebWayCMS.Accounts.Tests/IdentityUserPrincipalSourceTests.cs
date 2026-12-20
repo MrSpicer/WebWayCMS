@@ -39,4 +39,22 @@ public class IdentityUserPrincipalSourceTests
 
         Assert.That(await new IdentityUserPrincipalSource(users, principals).FindAsync(id) != null, Is.EqualTo(found));
     }
+
+    [Test]
+    public async Task FindAsync_GivesTheRolesOfTheCurrentSite()
+    {
+        var id = Guid.NewGuid();
+        var user = new IdentityUser();
+        var users = IdentityTestDoubles.UserManager();
+        users.FindByIdAsync(id.ToString()).Returns(user);
+        users.IsEmailConfirmedAsync(user).Returns(true);
+        var signedIn = new System.Security.Claims.ClaimsPrincipal();
+        var onThisSite = new System.Security.Claims.ClaimsPrincipal();
+        var principals = Substitute.For<IUserClaimsPrincipalFactory<IdentityUser>>();
+        principals.CreateAsync(user).Returns(signedIn);
+        var claims = Substitute.For<Microsoft.AspNetCore.Authentication.IClaimsTransformation>();
+        claims.TransformAsync(signedIn).Returns(onThisSite);
+
+        Assert.That(await new IdentityUserPrincipalSource(users, principals, claims).FindAsync(id), Is.SameAs(onThisSite));
+    }
 }

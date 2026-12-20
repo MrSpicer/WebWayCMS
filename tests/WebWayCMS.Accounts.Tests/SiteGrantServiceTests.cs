@@ -106,4 +106,48 @@ public class SiteGrantServiceTests
             Assert.That((await _service.SetGrantsAsync(_userId, [], SiteGrantScope.Site, _site)).Success, Is.True);
         });
     }
+
+    [Test]
+    public async Task SetGrants_LastActiveSystemAdmin_IsKept()
+    {
+        await Grant(SiteGrantScope.System, null);
+        var locked = new IdentityUser { Id = "locked", EmailConfirmed = true, LockoutEnd = DateTimeOffset.UtcNow.AddDays(1) };
+        var unconfirmed = new IdentityUser { Id = "unconfirmed" };
+        var deleted = new IdentityUser { Id = "deleted", EmailConfirmed = true };
+        _context.Set<IdentityUser>().AddRange(locked, unconfirmed, deleted);
+        _context.Set<UserProfileDTO>().Add(new UserProfileDTO { UserId = "deleted", IsDeleted = true });
+        foreach (var id in new[] { "locked", "unconfirmed", "deleted" })
+            _context.Set<SiteGrantDTO>().Add(new SiteGrantDTO { Id = Guid.NewGuid(), UserId = id, RoleName = "Admin", Scope = SiteGrantScope.System });
+        await _context.SaveChangesAsync();
+
+        var refused = await _service.SetGrantsAsync(_userId, [], SiteGrantScope.System, null);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(refused.ErrorMessage, Is.EqualTo(UserManagementGuards.LastAdminMessage));
+            Assert.That(await _service.IsSystemAdminAsync(Caller(_userId)), Is.True);
+        });
+    }
+
+    [Test]
+    public async Task SetGrants_RemovingASystemAdmin_TakesTheMembershipToo()
+    {
+        await Grant(SiteGrantScope.System, null);
+        var adminRoleId = await _context.Set<IdentityRole>().Where(r => r.Name == "Admin").Select(r => r.Id).SingleAsync();
+        _context.Set<IdentityUser>().Add(new IdentityUser { Id = "other", EmailConfirmed = true });
+        _context.Set<IdentityUserRole<string>>().AddRange(
+            new IdentityUserRole<string> { UserId = _userId, RoleId = adminRoleId },
+            new IdentityUserRole<string> { UserId = "other", RoleId = adminRoleId });
+        await _context.SaveChangesAsync();
+
+        var removed = await _service.SetGrantsAsync(_userId, [], SiteGrantScope.System, null);
+        var noAdmin = await _service.SetGrantsAsync(_userId, [], SiteGrantScope.System, null);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(removed.Success && noAdmin.Success, Is.True);
+            Assert.That(await _service.IsSystemAdminAsync(Caller(_userId)), Is.False);
+            Assert.That(await _service.IsSystemAdminAsync(Caller("other")), Is.True);
+        });
+    }
 }

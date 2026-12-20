@@ -1,3 +1,5 @@
+using WebWayCMS.Data.Models;
+
 namespace WebWayCMS.Data.Services.Sites;
 
 /// <summary>A site as listed by <see cref="ISiteService.ListAsync"/>.</summary>
@@ -11,4 +13,8 @@ public sealed record SiteInfo(
     IReadOnlyList<string> Hostnames,
     Guid? DefaultPageLayoutNodeId = null,
     IReadOnlyList<SiteCultureInfo>? Cultures = null,
-    Guid TenantId = default);
+    Guid TenantId = default)
+{
+    /// <summary>What each host name serves, when the caller loaded it.</summary>
+    public IReadOnlyDictionary<string, SiteHostnameKind>? HostnameKinds { get; init; }
+}

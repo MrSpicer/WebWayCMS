@@ -26,7 +26,11 @@ public sealed class ScopedTenantConnectionResolver : IScopedTenantConnectionReso
         if (tenantId is not { } id || id == TenantDefaults.DefaultTenantId)
             return _main;
         var tenant = _catalog.Tenants.AsNoTracking().FirstOrDefault(t => t.Id == id);
-        return tenant is { IsDefault: false, ConnectionString: { Length: > 0 } cs }
-            ? TenantConnectionSecret.Unprotect(_dataProtection, cs) : _main;
+        if (tenant == null || tenant.IsDefault)
+            return _main;
+        // Never the main database instead: the tenant's content would be stored with the default tenant's.
+        if (string.IsNullOrWhiteSpace(tenant.ConnectionString))
+            throw new InvalidOperationException(TenantService.NoConnectionMessage(id));
+        return TenantConnectionSecret.Unprotect(_dataProtection, tenant.ConnectionString);
     }
 }

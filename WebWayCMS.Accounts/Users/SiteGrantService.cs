@@ -77,6 +77,10 @@ public sealed class SiteGrantService : ISiteGrantService
             if (!known.Contains(name, StringComparer.OrdinalIgnoreCase))
                 return (false, $"Role '{name}' does not exist.");
         }
+        if (scope == SiteGrantScope.System && !known.Contains(UserProfileRules.AdminRole, StringComparer.OrdinalIgnoreCase)
+            && await RemoveAdminMembershipAsync(userId, ct) is { } refused)
+            return (false, refused);
+
         var existing = await _context.Set<SiteGrantDTO>().Where(g => g.UserId == userId && g.Scope == scope
             && (g.ScopeId == scopeId || (g.ScopeId == null && scopeId == null))).ToListAsync(ct);
         _context.Set<SiteGrantDTO>().RemoveRange(existing);
@@ -96,6 +100,32 @@ public sealed class SiteGrantService : ISiteGrantService
     }
 
     private static string? UserId(ClaimsPrincipal? user) => user?.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    /// <summary>
+    /// Takes the user's Admin membership away (it means system Admin just as the grant does), or returns the refusal when
+    /// they are a system Admin and no other active one would remain. The caller saves.
+    /// </summary>
+    private async Task<string?> RemoveAdminMembershipAsync(string userId, CancellationToken ct)
+    {
+        var adminRoles = _context.Set<IdentityRole>()
+            .Where(r => r.NormalizedName == UserProfileRules.AdminRole.ToUpperInvariant()).Select(r => r.Id);
+        var memberships = _context.Set<IdentityUserRole<string>>().Where(ur => adminRoles.Contains(ur.RoleId));
+        var granted = _context.Set<SiteGrantDTO>()
+            .Where(g => g.Scope == SiteGrantScope.System && g.RoleName == UserProfileRules.AdminRole).Select(g => g.UserId);
+        var admins = _context.Set<IdentityUser>().AsNoTracking()
+            .Where(u => granted.Contains(u.Id) || memberships.Any(ur => ur.UserId == u.Id));
+        if (!await admins.AnyAsync(u => u.Id == userId, ct))
+            return null;
+
+        var now = DateTimeOffset.UtcNow;
+        var deleted = _context.Set<UserProfileDTO>().Where(p => p.IsDeleted).Select(p => p.UserId);
+        if (!await admins.AnyAsync(u => u.Id != userId && u.EmailConfirmed
+                && (u.LockoutEnd == null || u.LockoutEnd <= now) && !deleted.Contains(u.Id), ct))
+            return UserManagementGuards.LastAdminMessage;
+
+        _context.Set<IdentityUserRole<string>>().RemoveRange(await memberships.Where(ur => ur.UserId == userId).ToListAsync(ct));
+        return null;
+    }
 
     private async Task<bool> LegacyAdminAsync(string userId, CancellationToken ct)
     {

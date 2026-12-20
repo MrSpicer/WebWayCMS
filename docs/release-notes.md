@@ -3,9 +3,10 @@
 ## 0.0.7
 
 ### Multi-tenancy and isolated render stacks
-- The catalog (users, roles/grants, tenants, sites, host names, cultures, settings, tokens, Data Protection keys) is separated from tenant databases; each tenant can have its own database and the default tenant stays in the catalog database.
-- Sites have per-site route patterns, tenant-scoped content types (images and registration data), per-site role grants, per-site layered settings (with protected secrets) and per-site host resolution.
-- MCP now manages tenants, sites, grants and settings, filtered by the caller's grants; API tokens can be restricted to sites.
+- The catalog (users, roles/grants, tenants, sites, host names, cultures, settings, tokens, Data Protection keys) is separated from tenant databases. The default tenant stays in the catalog database. **A tenant with its own database does not work yet** ([known issues](known-issues.md#high)).
+- Sites have per-site route patterns, tenant-scoped content types (images and registration data), per-site role grants, per-site layered settings (with protected secrets; only a system Admin sets `Smtp:*` and `PublicUrl:*`) and per-site host resolution.
+- MCP now manages tenants, sites, grants and settings, filtered by the caller's grants. A token can be restricted to sites in code only.
+- **Admin is now per site.** Existing Admins become system Admins and keep everything. An Admin you invite or appoint from now on administers the site you are on; for more, use `set_site_grants` with scope `System`. Code that checks `UserManager.IsInRoleAsync(user, "Admin")` sees system Admins only: check the request's principal instead.
 - Prerequisites: apply the additive Kernel, Catalog, Accounts, MCP and Logging migrations. Existing installations are backfilled with a default tenant, system Admins and default-tenant grants.
 
 ## 0.0.6

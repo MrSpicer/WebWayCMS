@@ -28,6 +28,19 @@ Three roles are seeded at startup:
 | `Editor` | Read access to admin UI; write access to content types that specify `WriteRoles = ["Admin", "Editor"]` (currently articles); cannot delete or access system settings |
 | `User` | Authenticated user with no admin access; reserved for future public-facing features |
 
+**A role is granted somewhere** (`SiteGrants`, `SiteGrantDTO`): on one **site**, on every site of a **tenant**, or
+**system**-wide. `SiteRoleClaimsTransformation` replaces the role claims of every request's principal, cookie or API token,
+with the roles granted for the request's site, so the checks below always mean "on this site". Work outside a request
+(scheduled publishing) goes through the same transformation in `IdentityUserPrincipalSource`.
+
+| Who | May |
+|---|---|
+| **Site Admin** (Admin granted on the site or its tenant) | administer that site, its users and its settings |
+| **System Admin** (Admin granted system-wide) | administer every site, the tenants and sites themselves, and tenant-wide and system grants |
+
+Identity's own role memberships (`AspNetUserRoles`) are global, and an **Admin membership means system Admin**. Never add one
+for a site's Admin: user management stores it only for work that belongs to no site.
+
 Role checks are enforced at two layers:
 1. **Controller level:** `[Authorize(Roles = "Admin")]` on `AdminContentController` prevents any non-admin from accessing admin routes
 2. **Handler level:** `HasWriteAccess(handler.WriteRoles)` in write actions checks the per-handler `WriteRoles` and returns 403 if the user lacks the required role
@@ -144,7 +157,7 @@ reading the mail through the smtp4dev API.
 
 1. Creates roles `Admin`, `Editor`, `User` if they do not exist
 2. Reads `AdminUser:Email` and `AdminUser:Password` from configuration (user-secrets in development)
-3. Creates the admin user with `EmailConfirmed = true` and adds it to the `Admin` role, **only when the
+3. Creates the admin user with `EmailConfirmed = true` and makes it a system Admin, **only when the
    email is not already registered**
 
 An existing account is never touched: removing its Admin role, or deleting it, is not undone at the next
@@ -539,7 +552,7 @@ anyone else and on public pages, and their forms post to an Admin-only controlle
 | `IUserAdminService` / `UserAdminService` | Data (`Services/Users`) | Identity `UserManager`/`RoleManager` + the profile rows: list (role / status filters, paging), detail, invite, update, roles, confirm, lock/unlock, sign-out-everywhere, reset 2FA, revoke tokens, remove passkeys / external logins, soft delete / restore / purge, role CRUD, `RecordLoginAsync`. One Serilog audit line per write (`User management: {Actor} {Action} {Target}`), with user ids only, never an email: after a purge nothing in it ties an id back to a person. |
 | `IUserCredentialSource` | Data (`Services/Users`) | A feature's own way for a user to sign in (`ApiTokenCredentialSource`: API tokens). `UserAdminService` shows and revokes them through it, so it names no such feature. |
 | `IUserPrincipalSource` | Core (`Users`) | Builds a user's principal for work that runs without a request (the scheduler), or null when the user may not act now. `IdentityUserPrincipalSource` answers from Identity. |
-| `UserManagementGuards` | Data | Never leave no **active** Admin (in the Admin role, not locked, not deleted); no self-destructive action (delete, lock, removing your own Admin role). |
+| `UserManagementGuards` | Data | Never leave no **active** Admin (a system Admin, not locked, not deleted); no self-destructive action (delete, lock, removing your own Admin role). |
 | `IUserManagementModel` / `UserManagementModel` | Core (`Users`) | The service plus the account emails and password re-entry; returns one user-facing message. Used by the widget controller and the MCP tools. |
 | `IUserAccountEmails` / `IUserAccountLinks` | Core | Invitation, confirmation, reset and "email changed" emails, sent through `TrySendEmailAsync` with the account id (a failed send is reported in the message and logged with the id, never thrown); links from the current request's origin. |
 | `AdminUserManagementController` | Admin | `POST /wadmin/usermanagement/…` (one action per operation, antiforgery, local `returnUrl`, TempData flash). |
@@ -567,9 +580,16 @@ future), **Unconfirmed**, **Active**. A user is shown as "Invited" while an invi
   "Use Account → Email", which keeps the old address until the new one is confirmed), and an email change is
   refused when it would take the last active Admin out of service (an unconfirmed account can't sign in).
 - **Never leave no active Admin:** lock, delete, removing the Admin role and an email change are refused when
-  the target is the only **active** Admin — in the Admin role, email **confirmed**, not locked, not deleted. An
+  the target is the only **active** system Admin — email **confirmed**, not locked, not deleted. `set_site_grants` follows
+  the same rule. A site may be left without an Admin of its own: a system Admin can always add one. An
   invited (unconfirmed) Admin can't sign in under `RequireConfirmedAccount`, so it never counts. No self lock,
   delete, purge or Admin removal either.
+- **An account is shared by every site.** A site Admin changes the account (email, profile, confirm, lock, sign-in methods,
+  tokens, delete) only of a user whose every grant is on that site; for anyone else it takes a system Admin
+  (`OutsideSiteMessage`). Otherwise a site Admin could take over the account of someone with more access.
+- **Set roles** decides which roles the user has on the current site, by granting them there. Taking away a role that comes
+  from a tenant-wide or system grant removes that grant, so it ends on the other sites too, and needs a system Admin
+  (`RolesOutsideSiteMessage`).
 - **Lock** sets `LockoutEnd` to `UserAdminService.IndefiniteLockoutEnd` (9999-01-01, not `MaxValue`, which
   `timestamptz` can't hold) and rotates the stamp. **Unlock** clears it and the failed-attempt count.
 - **Sign out everywhere**, **Lock**, **Delete** and role changes take effect when the cookie's security stamp
@@ -583,7 +603,7 @@ future), **Unconfirmed**, **Active**. A user is shown as "Invited" while an invi
   password, checked with `CheckPasswordSignInAsync(lockoutOnFailure: true)`. An Admin with no password is told to
   set one. MCP calls skip re-entry (the token authenticated the call); the guards still apply.
 - **Roles:** built-in Admin/Editor/User (`UserProfileRules.BuiltInRoles`) can't be renamed or deleted. A custom
-  role can be deleted only once it has no members.
+  role can be deleted only once it has no members on any site. Grants name their role, so renaming one renames them too.
 
 **Self-registration.** `Register` and `ExternalLogin` add new users to the **User** role
 (`UserProfileRules.DefaultRole`); a failed role assignment is surfaced as a form error instead of

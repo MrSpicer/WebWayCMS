@@ -56,20 +56,22 @@ public sealed class SiteSettingsToolset
     }
 
     [McpServerTool(Name = "set_site_setting", Destructive = false, OpenWorld = false)]
-    [Description("Stores a setting for a site (site Admin) or tenant (system Admin). Secrets are stored protected and are write-only.")]
+    [Description("Stores a setting for a site (site Admin) or tenant (system Admin). Smtp and PublicUrl settings always need a system Admin. Secrets are stored protected and are write-only.")]
     public async Task<McpDeleteResult> SetSiteSetting(
         [Description("The configuration key (must be allow-listed).")] string key,
         [Description("The value.")] string value,
-        [Description("Whether the value is a secret.")] bool isSecret = false,
+        [Description("Whether the value is a secret. Smtp:Password always is.")] bool isSecret = false,
         [Description("Site or Tenant (default Site).")] string? scope = null,
         [Description("The site or tenant id (omitted: the current one).")] Guid? scopeId = null,
         CancellationToken ct = default)
     {
         var (settingScope, target, _) = await AuthorizeAsync(scope, scopeId, write: true, ct);
+        if (SiteSettingKeys.RequiresSystemAdmin(key))
+            await CatalogMcpHelpers.RequireSystemAdminAsync(_caller, _grants, ct);
+        await CatalogMcpHelpers.CheckGuardsAsync(_guards, new CatalogOperation("set_site_setting", settingScope == SiteSettingScope.Tenant ? target : null, settingScope == SiteSettingScope.Site ? target : null), _caller, ct);
         var (success, error) = await _settings.SetAsync(settingScope, target, key, value, isSecret, ct);
         if (!success)
             throw new McpException(error ?? "The setting could not be saved.");
-        await CatalogMcpHelpers.CheckGuardsAsync(_guards, new CatalogOperation("set_site_setting", settingScope == SiteSettingScope.Tenant ? target : null, settingScope == SiteSettingScope.Site ? target : null), _caller, ct);
         return new McpDeleteResult(true);
     }
 

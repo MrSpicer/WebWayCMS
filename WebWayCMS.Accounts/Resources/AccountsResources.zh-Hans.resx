@@ -612,4 +612,10 @@
   <data name="breadcrumbs" xml:space="preserve">
     <value>导航路径</value>
   </data>
+  <data name="This user has access outside this site; only a system Admin can change their account." xml:space="preserve">
+    <value>此用户拥有此站点之外的访问权限；只有系统 Admin 才能更改其帐户。</value>
+  </data>
+  <data name="This user has roles that apply beyond this site; only a system Admin can remove them." xml:space="preserve">
+    <value>此用户拥有适用于此站点之外的角色；只有系统 Admin 才能移除这些角色。</value>
+  </data>
 </root>

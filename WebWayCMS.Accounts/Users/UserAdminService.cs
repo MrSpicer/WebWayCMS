@@ -29,6 +29,8 @@ public sealed class UserAdminService : IUserAdminService
 
     public const string NotFoundMessage = "User not found.";
     public const string DeletedMessage = "This user is deleted. Restore the user first.";
+    public const string OutsideSiteMessage = "This user has access outside this site; only a system Admin can change their account.";
+    public const string RolesOutsideSiteMessage = "This user has roles that apply beyond this site; only a system Admin can remove them.";
     public const string PurgeOutsideSiteMessage = "This user has grants outside this site; only a system Admin can delete them permanently.";
 
     private readonly AccountsDbContext _context;
@@ -88,29 +90,62 @@ public sealed class UserAdminService : IUserAdminService
         return user == null ? [] : (await _users.GetRolesAsync(user)).OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private async Task<string?> GrantRolesAsync(string userId, IReadOnlyCollection<string> roles, CancellationToken ct)
+    /// <summary>
+    /// Brings the grants that apply here to <paramref name="roles"/>. Roles are granted at the current site (tenant-wide
+    /// without one), except those a wider grant already gives. A role that is no longer wanted loses every grant that
+    /// applies here, the tenant-wide and system ones too, or the user would keep it.
+    /// </summary>
+    private async Task ReplaceGrantsAsync(string userId, IReadOnlyCollection<string> roles, CancellationToken ct)
     {
-        if (roles.Count == 0)
-            return null;
         var site = CurrentSiteId();
-        var scope = site == null ? SiteGrantScope.Tenant : SiteGrantScope.Site;
-        var scopeId = site ?? CurrentTenantId;
-        var existing = await _context.Set<SiteGrantDTO>()
-            .Where(g => g.UserId == userId && g.Scope == scope && g.ScopeId == scopeId)
+        var applying = await ApplyingToSite(_context.Set<SiteGrantDTO>().Where(g => g.UserId == userId), CurrentTenantId, site)
             .ToListAsync(ct);
-        _context.Set<SiteGrantDTO>().RemoveRange(existing);
-        foreach (var role in roles)
+        _context.Set<SiteGrantDTO>().RemoveRange(applying.Where(g => !roles.Contains(g.RoleName, StringComparer.OrdinalIgnoreCase)));
+        foreach (var role in roles.Where(r => !applying.Any(g => string.Equals(g.RoleName, r, StringComparison.OrdinalIgnoreCase))))
         {
             _context.Set<SiteGrantDTO>().Add(new SiteGrantDTO
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
                 RoleName = role,
-                Scope = scope,
-                ScopeId = scopeId
+                Scope = site == null ? SiteGrantScope.Tenant : SiteGrantScope.Site,
+                ScopeId = site ?? CurrentTenantId
             });
         }
-        return null;
+    }
+
+    /// <summary>
+    /// The roles of <paramref name="roles"/> to store as Identity role memberships. A membership is global and an Admin
+    /// membership means system Admin, so Admin is stored only by work that belongs to no site of the default tenant.
+    /// </summary>
+    private List<string> MembershipsFor(IEnumerable<string> roles)
+    {
+        var installationWide = CurrentSiteId() == null && CurrentTenantId == TenantDefaults.DefaultTenantId;
+        return roles.Where(r => installationWide || !string.Equals(r, UserProfileRules.AdminRole, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    /// <summary>
+    /// The refusal when <paramref name="actorId"/> changes the account of a user with access outside the current site.
+    /// An account is one for every site, so a site Admin who could change its email or sign-in methods could take over
+    /// what the user may do elsewhere. A system Admin may, and so may the users themselves.
+    /// </summary>
+    private async Task<string?> OutsideSiteAsync(string actorId, string userId, CancellationToken ct)
+    {
+        if (string.Equals(actorId, userId, StringComparison.Ordinal) || await IsSystemAdminAsync(actorId, ct))
+            return null;
+
+        var site = CurrentSiteId();
+        var outside = await _context.Set<SiteGrantDTO>().AsNoTracking().AnyAsync(g => g.UserId == userId
+            && !(site != null && g.Scope == SiteGrantScope.Site && g.ScopeId == site), ct);
+        return outside || await IsSystemAdminAsync(userId, ct) ? OutsideSiteMessage : null;
+    }
+
+    /// <summary><see cref="LoadLiveAsync"/> for a write to the account itself, which <see cref="OutsideSiteAsync"/> may refuse.</summary>
+    private async Task<(IdentityUser? User, UserProfileDTO? Profile, string? Error)> LoadManagedAsync(
+        string userId, string actorId, CancellationToken ct)
+    {
+        var (user, profile, error) = await LoadLiveAsync(userId, ct);
+        return (user, profile, error ?? await OutsideSiteAsync(actorId, user!.Id, ct));
     }
 
     private async Task<bool> IsSystemAdminAsync(string userId, CancellationToken ct)
@@ -228,15 +263,14 @@ public sealed class UserAdminService : IUserAdminService
 
     public async Task<IReadOnlyList<RoleSummary>> ListRolesAsync(CancellationToken ct = default)
     {
-        var counts = await _context.Set<IdentityUserRole<string>>()
-            .GroupBy(ur => ur.RoleId)
-            .Select(g => new { RoleId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.RoleId, g => g.Count, ct);
-
         var roles = await _context.Set<IdentityRole>().AsNoTracking().ToListAsync(ct);
+        var grants = ApplyingToSite(_context.Set<SiteGrantDTO>(), CurrentTenantId, CurrentSiteId());
+        var counts = new Dictionary<string, int>();
+        foreach (var role in roles.Where(r => r.Name != null))
+            counts[role.Id] = await MembersOf(role.Id, role.Name!, grants).CountAsync(ct);
         return roles
             .Where(r => r.Name != null)
-            .Select(r => new RoleSummary(r.Name!, counts.GetValueOrDefault(r.Id), UserProfileRules.IsBuiltInRole(r.Name)))
+            .Select(r => new RoleSummary(r.Name!, counts[r.Id], UserProfileRules.IsBuiltInRole(r.Name)))
             .OrderBy(r => r.IsBuiltIn ? 0 : 1)
             .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -274,12 +308,12 @@ public sealed class UserAdminService : IUserAdminService
 
         if (roles.Count > 0)
         {
-            var added = await _users.AddToRolesAsync(user, roles);
+            var added = await _users.AddToRolesAsync(user, MembershipsFor(roles));
             if (!added.Succeeded)
                 return await RolledBackAsync(added, tx, ct);
         }
 
-        await GrantRolesAsync(user.Id, roles, ct);
+        await ReplaceGrantsAsync(user.Id, roles, ct);
         var profile = new UserProfileDTO { UserId = user.Id, InvitedUtc = DateTime.UtcNow, InvitedBy = actorId };
         ApplyProfile(profile, invite.Profile);
         _context.Set<UserProfileDTO>().Add(profile);
@@ -308,7 +342,8 @@ public sealed class UserAdminService : IUserAdminService
             return UserAdminResult.Fail("Enter a valid phone number.");
 
         string? previousEmail = null;
-        if (!string.Equals(email, user!.Email, StringComparison.OrdinalIgnoreCase))
+        var emailChanges = !string.Equals(email, user!.Email, StringComparison.OrdinalIgnoreCase);
+        if (emailChanges)
         {
             // A changed email is unconfirmed, and RequireConfirmedAccount then refuses the user's sign-in: the
             // acting Admin changes their own through Account → Email (which keeps the old one until the new one
@@ -322,8 +357,11 @@ public sealed class UserAdminService : IUserAdminService
                 return UserAdminResult.Fail("Another user already has this email.");
         }
 
+        if (await OutsideSiteAsync(actorId, user.Id, ct) is { } outside)
+            return UserAdminResult.Fail(outside);
+
         await using var tx = await _context.Database.BeginTransactionAsync(ct);
-        if (!string.Equals(email, user.Email, StringComparison.OrdinalIgnoreCase))
+        if (emailChanges)
         {
             previousEmail = user.Email;
             // SetEmailAsync clears EmailConfirmed and rotates the security stamp; the username follows the email.
@@ -366,39 +404,52 @@ public sealed class UserAdminService : IUserAdminService
         if (roleError != null)
             return UserAdminResult.Fail(roleError);
 
-        var current = await EffectiveRolesAsync(user!.Id, ct);
-        var legacy = await _users.GetRolesAsync(user);
-        var toRemove = legacy.Where(r => !wanted.Contains(r, StringComparer.OrdinalIgnoreCase)).ToList();
-        var toAdd = wanted.Where(r => !legacy.Contains(r, StringComparer.OrdinalIgnoreCase)).ToList();
+        var memberships = await _users.GetRolesAsync(user!);
+        var applying = await ApplyingToSite(
+                _context.Set<SiteGrantDTO>().AsNoTracking().Where(g => g.UserId == user!.Id), CurrentTenantId, CurrentSiteId())
+            .ToListAsync(ct);
+        bool Unwanted(string role) => !wanted.Contains(role, StringComparer.OrdinalIgnoreCase);
+        var isAdmin = memberships.Concat(applying.Select(g => g.RoleName)).Contains(UserProfileRules.AdminRole, StringComparer.OrdinalIgnoreCase);
 
-        if (toRemove.Contains(UserProfileRules.AdminRole, StringComparer.OrdinalIgnoreCase)
+        if (isAdmin && Unwanted(UserProfileRules.AdminRole)
             && (UserManagementGuards.SelfAction(actorId, user!.Id, "remove the Admin role from")
                 ?? await LastActiveAdminAsync(user, profile, ct)) is { } guard)
             return UserAdminResult.Fail(guard);
 
+        // A tenant-wide or system role (an Admin membership is one) is not a site Admin's to take away.
+        var ownScope = CurrentSiteId() == null ? SiteGrantScope.Tenant : SiteGrantScope.Site;
+        var removesWider = applying.Any(g => g.Scope != ownScope && Unwanted(g.RoleName))
+            || (memberships.Contains(UserProfileRules.AdminRole, StringComparer.OrdinalIgnoreCase) && Unwanted(UserProfileRules.AdminRole));
+        if (removesWider && !await IsSystemAdminAsync(actorId, ct))
+            return UserAdminResult.Fail(RolesOutsideSiteMessage);
+
+        await using var tx = await _context.Database.BeginTransactionAsync(ct);
+        var toRemove = memberships.Where(Unwanted).ToList();
         if (toRemove.Count > 0)
         {
             var removed = await _users.RemoveFromRolesAsync(user!, toRemove);
             if (!removed.Succeeded)
-                return Fail(removed);
+                return await RolledBackAsync(removed, tx, ct);
         }
 
+        var toAdd = MembershipsFor(wanted).Where(r => !memberships.Contains(r, StringComparer.OrdinalIgnoreCase)).ToList();
         if (toAdd.Count > 0)
         {
             var added = await _users.AddToRolesAsync(user!, toAdd);
             if (!added.Succeeded)
-                return Fail(added);
+                return await RolledBackAsync(added, tx, ct);
         }
 
-        await GrantRolesAsync(user!.Id, wanted, ct);
+        await ReplaceGrantsAsync(user!.Id, wanted, ct);
         await _context.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         Audit(actorId, $"set roles [{string.Join(", ", wanted)}] on", user!);
         return UserAdminResult.Ok(user!.Id);
     }
 
     public async Task<UserAdminResult> ConfirmEmailAsync(string userId, string actorId, CancellationToken ct = default)
     {
-        var (user, _, error) = await LoadLiveAsync(userId, ct);
+        var (user, _, error) = await LoadManagedAsync(userId, actorId, ct);
         if (error != null)
             return UserAdminResult.Fail(error);
 
@@ -423,7 +474,8 @@ public sealed class UserAdminService : IUserAdminService
             return UserAdminResult.Fail(error);
 
         if ((UserManagementGuards.SelfAction(actorId, user!.Id, "lock")
-             ?? await LastActiveAdminAsync(user, profile, ct)) is { } guard)
+             ?? await LastActiveAdminAsync(user, profile, ct)
+             ?? await OutsideSiteAsync(actorId, user.Id, ct)) is { } guard)
             return UserAdminResult.Fail(guard);
 
         if (await LockOutAsync(user) is { } lockError)
@@ -435,7 +487,7 @@ public sealed class UserAdminService : IUserAdminService
 
     public async Task<UserAdminResult> UnlockAsync(string userId, string actorId, CancellationToken ct = default)
     {
-        var (user, _, error) = await LoadLiveAsync(userId, ct);
+        var (user, _, error) = await LoadManagedAsync(userId, actorId, ct);
         if (error != null)
             return UserAdminResult.Fail(error);
 
@@ -452,7 +504,7 @@ public sealed class UserAdminService : IUserAdminService
 
     public async Task<UserAdminResult> SignOutEverywhereAsync(string userId, string actorId, CancellationToken ct = default)
     {
-        var (user, _, error) = await LoadLiveAsync(userId, ct);
+        var (user, _, error) = await LoadManagedAsync(userId, actorId, ct);
         if (error != null)
             return UserAdminResult.Fail(error);
 
@@ -466,7 +518,7 @@ public sealed class UserAdminService : IUserAdminService
 
     public async Task<UserAdminResult> ResetTwoFactorAsync(string userId, string actorId, CancellationToken ct = default)
     {
-        var (user, _, error) = await LoadLiveAsync(userId, ct);
+        var (user, _, error) = await LoadManagedAsync(userId, actorId, ct);
         if (error != null)
             return UserAdminResult.Fail(error);
 
@@ -485,7 +537,7 @@ public sealed class UserAdminService : IUserAdminService
 
     public async Task<UserAdminResult> RevokeApiTokensAsync(string userId, string actorId, CancellationToken ct = default)
     {
-        var (user, _, error) = await LoadLiveAsync(userId, ct);
+        var (user, _, error) = await LoadManagedAsync(userId, actorId, ct);
         if (error != null)
             return UserAdminResult.Fail(error);
 
@@ -496,7 +548,7 @@ public sealed class UserAdminService : IUserAdminService
 
     public async Task<UserAdminResult> RemovePasskeysAsync(string userId, string actorId, CancellationToken ct = default)
     {
-        var (user, _, error) = await LoadLiveAsync(userId, ct);
+        var (user, _, error) = await LoadManagedAsync(userId, actorId, ct);
         if (error != null)
             return UserAdminResult.Fail(error);
 
@@ -515,7 +567,7 @@ public sealed class UserAdminService : IUserAdminService
     public async Task<UserAdminResult> RemoveExternalLoginAsync(
         string userId, string loginProvider, string providerKey, string actorId, CancellationToken ct = default)
     {
-        var (user, _, error) = await LoadLiveAsync(userId, ct);
+        var (user, _, error) = await LoadManagedAsync(userId, actorId, ct);
         if (error != null)
             return UserAdminResult.Fail(error);
 
@@ -540,7 +592,8 @@ public sealed class UserAdminService : IUserAdminService
             return UserAdminResult.Fail(error);
 
         if ((UserManagementGuards.SelfAction(actorId, user!.Id, "delete")
-             ?? await LastActiveAdminAsync(user, profile, ct)) is { } guard)
+             ?? await LastActiveAdminAsync(user, profile, ct)
+             ?? await OutsideSiteAsync(actorId, user.Id, ct)) is { } guard)
             return UserAdminResult.Fail(guard);
 
         if (await LockOutAsync(user) is { } lockError)
@@ -569,6 +622,8 @@ public sealed class UserAdminService : IUserAdminService
         var profile = await ProfileAsync(user.Id, ct);
         if (profile?.IsDeleted != true)
             return UserAdminResult.Fail("This user is not deleted.");
+        if (await OutsideSiteAsync(actorId, user.Id, ct) is { } outside)
+            return UserAdminResult.Fail(outside);
 
         profile.IsDeleted = false;
         profile.DeletedUtc = null;
@@ -594,13 +649,7 @@ public sealed class UserAdminService : IUserAdminService
         if (profile?.IsDeleted != true)
             return UserAdminResult.Fail("Delete the user first; only a deleted user can be deleted permanently.");
 
-        var tenant = CurrentTenantId;
-        var site = CurrentSiteId();
-        var outside = await _context.Set<SiteGrantDTO>().AsNoTracking().AnyAsync(g => g.UserId == user.Id
-            && !(g.Scope == SiteGrantScope.System
-                 || (g.Scope == SiteGrantScope.Tenant && g.ScopeId == tenant)
-                 || (site != null && g.Scope == SiteGrantScope.Site && g.ScopeId == site)), ct);
-        if (outside && !await IsSystemAdminAsync(actorId, ct))
+        if (await OutsideSiteAsync(actorId, user.Id, ct) != null)
             return UserAdminResult.Fail(PurgeOutsideSiteMessage);
 
         var deleted = await _users.DeleteAsync(user);
@@ -657,11 +706,18 @@ public sealed class UserAdminService : IUserAdminService
             return UserAdminResult.Fail($"A role named '{newName}' already exists.");
 
         var oldName = role.Name;
+        await using var tx = await _context.Database.BeginTransactionAsync(ct);
         var renamed = await _roles.SetRoleNameAsync(role, newName);
         if (renamed.Succeeded)
             renamed = await _roles.UpdateAsync(role);
         if (!renamed.Succeeded)
-            return Fail(renamed);
+            return await RolledBackAsync(renamed, tx, ct);
+
+        // Grants name their role: left behind, they would go to whoever creates a role with the old name.
+        foreach (var grant in await _context.Set<SiteGrantDTO>().Where(g => g.RoleName == oldName).ToListAsync(ct))
+            grant.RoleName = newName;
+        await _context.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
 
         _logger.Information("User management: {Actor} renamed role {Role} to {NewRole}", actorId, oldName, newName);
         return UserAdminResult.Ok();
@@ -675,7 +731,7 @@ public sealed class UserAdminService : IUserAdminService
         if (UserProfileRules.IsBuiltInRole(role.Name))
             return UserAdminResult.Fail($"'{role.Name}' is a built-in role and can't be deleted.");
 
-        var members = await _context.Set<IdentityUserRole<string>>().CountAsync(ur => ur.RoleId == role.Id, ct);
+        var members = await MembersOf(role.Id, role.Name!, _context.Set<SiteGrantDTO>()).CountAsync(ct);
         if (members > 0)
             return UserAdminResult.Fail($"'{role.Name}' still has {members} member(s). Remove them from the role first.");
 
@@ -792,7 +848,7 @@ public sealed class UserAdminService : IUserAdminService
     private async Task<string?> LastActiveAdminAsync(IdentityUser user, UserProfileDTO? profile, CancellationToken ct)
     {
         var isActiveAdmin = StatusOf(user, profile, DateTimeOffset.UtcNow) == UserStatus.Active
-            && (await IsSystemAdminAsync(user.Id, ct) || await _users.IsInRoleAsync(user, UserProfileRules.AdminRole));
+            && await IsSystemAdminAsync(user.Id, ct);
         if (!isActiveAdmin)
             return null;
 
@@ -819,6 +875,14 @@ public sealed class UserAdminService : IUserAdminService
                 where (p == null || !p.IsDeleted) && (u.LockoutEnd == null || u.LockoutEnd <= now) && u.EmailConfirmed
                 select u.Id)
             .CountAsync(ct);
+    }
+
+    /// <summary>The users with a role, by membership or by one of <paramref name="grants"/>.</summary>
+    private IQueryable<IdentityUser> MembersOf(string roleId, string roleName, IQueryable<SiteGrantDTO> grants)
+    {
+        var members = _context.Set<IdentityUserRole<string>>().Where(ur => ur.RoleId == roleId).Select(ur => ur.UserId);
+        var granted = grants.Where(g => g.RoleName == roleName).Select(g => g.UserId);
+        return _context.Set<IdentityUser>().AsNoTracking().Where(u => members.Contains(u.Id) || granted.Contains(u.Id));
     }
 
     private async Task<string?> RoleIdAsync(string role, CancellationToken ct)

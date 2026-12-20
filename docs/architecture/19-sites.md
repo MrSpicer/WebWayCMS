@@ -23,8 +23,9 @@
 Every content node and every CMS route row belongs to a **site**. One installation, with one database, runs one or more
 sites. A request belongs to the site of its **host name**; all it reads and writes is that site's. One site is the
 **default site**, which a single-site installation never has to think about. Sites are declared in content seed files;
-there is no admin screen for them, and nothing moves content between sites. Users, roles, API tokens and media files are
-shared by all sites: an administrator administers every one.
+a system Admin can also manage them over MCP ([Area 12](12-mcp-server.md)). There is no admin screen for them, and nothing
+moves content between sites. User accounts, API tokens and media files are shared by all sites, but a user's roles are granted
+per site ([Area 8](08-identity-auth.md#1-role-model)).
 
 | Piece | What it does |
 |---|---|
@@ -119,7 +120,7 @@ the admin paths either. Until then it does, as in an installation that declares 
 A kind is not access control. Whoever can reach the server can send any `Host` header, so the admin still depends on its
 sign-in. To keep the admin off a public server, deploy a rendering-only host ([Area 11](11-deployment-modes.md)).
 
-Account links in emails and MCP metadata use `PublicUrl:BaseUrl`, which is one address for the installation.
+Account links in emails and MCP metadata use `PublicUrl:BaseUrl`, which a site can set for itself (`set_site_setting`).
 
 ## 4. The Site of Other Work
 
@@ -253,9 +254,9 @@ of any item's hash, so adding it re-applies nothing.
 
 ## 10. Not Supported
 
-- Admin screens and MCP tools to create, edit and delete sites, and an operation that moves a node and its containment
-  subtree between sites.
-- A public URL per site (`PublicUrl:BaseUrl` is one address), and users or editors limited to one site.
+- Admin screens to create, edit and delete sites, and an operation that moves a node and its containment subtree between
+  sites.
+- A tenant with a database of its own: see [known issues](../known-issues.md#high).
 - Sites with different default languages.
 - Content shared between sites. Registrations exist once per site, and uploaded media files are shared as bytes while the
   image items that use them belong to a site.

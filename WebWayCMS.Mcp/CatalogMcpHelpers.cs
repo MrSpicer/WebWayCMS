@@ -24,7 +24,7 @@ internal static class CatalogMcpHelpers
             throw new McpException(ForbiddenMessage);
         var allowed = grants != null
             ? await grants.IsSystemAdminAsync(caller.User, ct)
-            : McpToolHelpersAllowsAdmin(caller.User);
+            : caller.User.HasClaim("wwc:system_admin", "true");
         if (!allowed)
             throw new McpException(ForbiddenMessage);
     }

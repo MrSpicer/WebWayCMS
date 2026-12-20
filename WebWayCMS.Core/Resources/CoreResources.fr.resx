@@ -1140,4 +1140,7 @@
   <data name="The site still has content; delete or move its items first." xml:space="preserve">
     <value>Le site contient encore du contenu ; supprimez ou déplacez d'abord ses éléments.</value>
   </data>
+  <data name="A tenant needs the connection string of its own database." xml:space="preserve">
+    <value>Un locataire a besoin de la chaîne de connexion de sa propre base de données.</value>
+  </data>
 </root>

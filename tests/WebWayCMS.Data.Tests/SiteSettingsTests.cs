@@ -215,4 +215,39 @@ public class SiteSettingsTests
         Assert.That(scope.ServiceProvider.GetRequiredService<ISiteSettings>(), Is.Not.Null);
         Assert.That(scope.ServiceProvider.GetRequiredService<ISiteOptions<SampleOptions>>(), Is.Not.Null);
     }
+
+    [Test]
+    public async Task Set_AKeyThatIsAlwaysSecret_IsProtectedWithoutBeingAsked()
+    {
+        var keys = new EphemeralDataProtectionProvider();
+        var saved = await Settings(Config(), keys).SetAsync(SiteSettingScope.Site, _site, "Smtp:Password", "hunter2", isSecret: false);
+        var unprotected = await new SiteSettings(_catalog, Config(), _tenantContext, _siteContext, null)
+            .SetAsync(SiteSettingScope.Site, _site, "Smtp:Password", "hunter2", isSecret: false);
+
+        var row = await _catalog.Set<SiteSettingDTO>().SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.Success, Is.True);
+            Assert.That(unprotected.Success, Is.False, "never stored in plain text");
+            Assert.That(row.IsSecret, Is.True);
+            Assert.That(row.Value, Does.Not.Contain("hunter2"));
+            Assert.That(Settings(Config(), keys).Get("Smtp:Password"), Is.EqualTo("hunter2"));
+        });
+    }
+
+    [TestCase("smtp:Host", true)]
+    [TestCase(" PublicUrl:BaseUrl", true)]
+    [TestCase("Robots:ExtraDisallow", false)]
+    [TestCase(null, false)]
+    public void RequiresSystemAdmin_KeysThatRouteAccountEmails(string? key, bool required)
+        => Assert.That(SiteSettingKeys.RequiresSystemAdmin(key), Is.EqualTo(required));
+
+    [Test]
+    public async Task Get_ASitesValueWins_WhicheverWasStoredFirst()
+    {
+        await Settings(Config()).SetAsync(SiteSettingScope.Site, _site, "Identity:AllowRegistration", "false", false);
+        await Settings(Config()).SetAsync(SiteSettingScope.Tenant, _tenant, "Identity:AllowRegistration", "true", false);
+
+        Assert.That(Settings(Config()).Get("Identity:AllowRegistration"), Is.EqualTo("false"));
+    }
 }

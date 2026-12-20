@@ -245,4 +245,39 @@ public class LogViewerViewComponentTests
             Assert.That(routes.Single().OwningContentType, Is.EqualTo("LogViewerWidget"));
         });
     }
+
+    [Test]
+    public async Task SiteAdmin_SeesTheEntriesOfTheCurrentSiteOnly()
+    {
+        var site = Guid.NewGuid();
+        var context = Substitute.For<WebWayCMS.Data.Services.Sites.ISiteContext>();
+        context.SiteId.Returns(site);
+        _component = new LogViewerViewComponent(_logs, context);
+        var widget = WidgetComponentHarness.Attach(_component);
+        widget.Hit("LogViewer", WidgetRenderMode.Admin, "default", "admin.default");
+        widget.Hit("LogViewer", WidgetRenderMode.AdminList, "default", "adminlist.default");
+        StoredLogEntry Of(long id, Guid? owner) => Stored(id) with { Entry = Stored(id).Entry with { SiteId = owner } };
+        var own = Of(1, site);
+        var foreign = Of(2, Guid.NewGuid());
+        _logs.GetAsync(1, Arg.Any<CancellationToken>()).Returns(own);
+        _logs.GetAsync(2, Arg.Any<CancellationToken>()).Returns(foreign);
+        async Task<StoredLogEntry?> Detail(string id)
+        {
+            MatchedRoute(_itemId, "/wadmin/logs/entry/{logid:long}", WidgetRouteTokens, id);
+            return ((LogDetailViewModel)ViewComponentHarness.Model(await _component.InvokeAsync(List()))!).Entry;
+        }
+
+        Request("/wadmin/logs");
+        await _component.InvokeAsync(List());
+        await _logs.Received(1).ListAsync(Arg.Is<LogEntryQuery>(q => q.SiteId == site), Arg.Any<CancellationToken>());
+        Assert.That(await Detail("1"), Is.SameAs(own));
+        Assert.That(await Detail("2"), Is.Null);
+        Assert.That(await Detail("3"), Is.Null);
+
+        context.SiteId.Returns((Guid?)null);
+        Assert.That(await Detail("1"), Is.Null, "no site, no entries");
+
+        ((ClaimsIdentity)_component.HttpContext.User.Identity!).AddClaim(new Claim("wwc:system_admin", "true"));
+        Assert.That(await Detail("2"), Is.SameAs(foreign), "a system Admin sees every site");
+    }
 }

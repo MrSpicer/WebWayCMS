@@ -404,4 +404,17 @@ public class UserManagementModelTests
             Assert.That((await _model.RenameRoleAsync("R", null!, Ui)).Message, Is.EqualTo("Role renamed to ''."));
         });
     }
+
+    [Test]
+    public async Task SetRolesAsync_KeepingASiteAdmin_NeedsNoPassword()
+    {
+        _service.SetRolesAsync("u1", Arg.Any<IReadOnlyCollection<string>>(), "actor", Arg.Any<CancellationToken>()).Returns(UserAdminResult.Ok("u1"));
+        _users.IsInRoleAsync(_target, "Admin").Returns(false);
+        _service.GetAsync(_target.Id, Arg.Any<CancellationToken>()).Returns(new UserDetail(
+            "u1", "t@example.com", true, null, null, null, null, ["Admin"], UserStatus.Active, false, true, false, 0, [], 0, null, 0, null, null, null));
+
+        var kept = await _model.SetRolesAsync("u1", ["Admin"], Ui with { Password = "x" });
+
+        Assert.That(kept.Success, Is.True);
+    }
 }

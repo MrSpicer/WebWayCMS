@@ -9,6 +9,8 @@ namespace WebWayCMS.Data.Services.Tenancy;
 /// <inheritdoc cref="ITenantService"/>
 public sealed class TenantService : ITenantService
 {
+    public const string ConnectionRequiredMessage = "A tenant needs the connection string of its own database.";
+
     private readonly CatalogDbContext _catalog;
     private readonly ITenantProvisioner _provisioner;
     private readonly IDataProtectionProvider? _dataProtection;
@@ -20,6 +22,9 @@ public sealed class TenantService : ITenantService
         _dataProtection = dataProtection;
     }
 
+    internal static string NoConnectionMessage(Guid tenantId)
+        => $"Tenant {tenantId} has no connection string, so its database can't be opened.";
+
     public async Task<IReadOnlyList<TenantDTO>> ListAsync(CancellationToken ct = default)
         => await _catalog.Tenants.AsNoTracking().OrderByDescending(t => t.IsDefault).ThenBy(t => t.Name).ToListAsync(ct);
 
@@ -29,18 +34,20 @@ public sealed class TenantService : ITenantService
     public async Task<TenantDTO> CreateAsync(string name, string? connectionString, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        // Without a database the tenant can't serve anything: its hosts answer 503 until it has one.
+        var hasDatabase = !string.IsNullOrWhiteSpace(connectionString);
         var tenant = new TenantDTO
         {
             Id = Guid.NewGuid(),
             Name = name.Trim(),
-            ConnectionString = string.IsNullOrWhiteSpace(connectionString)
-                ? null : TenantConnectionSecret.Protect(_dataProtection, connectionString),
-            State = TenantState.Active,
+            ConnectionString = hasDatabase ? TenantConnectionSecret.Protect(_dataProtection, connectionString!) : null,
+            State = hasDatabase ? TenantState.Active : TenantState.Unavailable,
             CreatedUtc = DateTime.UtcNow
         };
         _catalog.Tenants.Add(tenant);
         await _catalog.SaveChangesAsync(ct);
-        await _provisioner.ProvisionAsync(tenant.Id, ct);
+        if (hasDatabase)
+            await _provisioner.ProvisionAsync(tenant.Id, ct);
         return tenant;
     }
 
@@ -65,18 +72,19 @@ public sealed class TenantService : ITenantService
     {
         if (await _catalog.Tenants.AnyAsync(t => t.Id == id, ct))
             return;
+        var hasDatabase = !string.IsNullOrWhiteSpace(connectionString);
         _catalog.Tenants.Add(new TenantDTO
         {
             Id = id,
             Name = string.IsNullOrWhiteSpace(name) ? "Tenant" : name.Trim(),
             IsDefault = false,
-            ConnectionString = string.IsNullOrWhiteSpace(connectionString)
-                ? null : TenantConnectionSecret.Protect(_dataProtection, connectionString),
-            State = TenantState.Active,
+            ConnectionString = hasDatabase ? TenantConnectionSecret.Protect(_dataProtection, connectionString!) : null,
+            State = hasDatabase ? TenantState.Active : TenantState.Unavailable,
             CreatedUtc = DateTime.UtcNow
         });
         await _catalog.SaveChangesAsync(ct);
-        await _provisioner.ProvisionAsync(id, ct);
+        if (hasDatabase)
+            await _provisioner.ProvisionAsync(id, ct);
     }
 
     public async Task<(bool Success, string? ErrorMessage)> SetStateAsync(Guid id, TenantState state, CancellationToken ct = default)
@@ -86,6 +94,8 @@ public sealed class TenantService : ITenantService
             return (false, "Tenant not found.");
         if (existing.IsDefault && state != TenantState.Active)
             return (false, "The default tenant cannot be disabled.");
+        if (!existing.IsDefault && state == TenantState.Active && string.IsNullOrWhiteSpace(existing.ConnectionString))
+            return (false, ConnectionRequiredMessage);
         existing.State = state;
         await _catalog.SaveChangesAsync(ct);
         if (state == TenantState.Active)

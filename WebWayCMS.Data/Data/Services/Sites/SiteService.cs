@@ -525,5 +525,8 @@ public sealed class SiteService : ISiteService
                site.Cultures.OrderByDescending(c => c.IsDefault).ThenBy(c => c.Order).ThenBy(c => c.Culture, StringComparer.Ordinal)
                     .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order, c.IsPublic))
                     .ToList(),
-               site.TenantId);
+               site.TenantId)
+        {
+            HostnameKinds = site.Hostnames.ToDictionary(h => h.Hostname, h => h.Kind, StringComparer.Ordinal)
+        };
 }

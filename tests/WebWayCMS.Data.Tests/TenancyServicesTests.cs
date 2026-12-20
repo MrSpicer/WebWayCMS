@@ -393,4 +393,32 @@ public class TenancyServicesTests
             Assert.That(context.Model.FindEntityType(typeof(SiteDTO)), Is.Not.Null);
         });
     }
+
+    [Test]
+    public async Task TenantWithoutADatabase_NeverUsesTheMainOne()
+    {
+        using var provider = CatalogProvider(TestContexts.NewDb());
+        using var scope = provider.CreateScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        var provisioner = Substitute.For<ITenantProvisioner>();
+        var service = new TenantService(catalog, provisioner);
+        var declared = Guid.NewGuid();
+
+        var created = await service.CreateAsync("NoDb", " ");
+        await service.EnsureAsync(declared, "Declared", null);
+        var activated = await service.SetStateAsync(created.Id, TenantState.Active);
+
+        var main = Substitute.For<ITenantConnectionResolver>();
+        main.MainConnectionString.Returns("Host=main");
+        Assert.Multiple(async () =>
+        {
+            Assert.That(created.State, Is.EqualTo(TenantState.Unavailable));
+            Assert.That((await service.GetAsync(declared))!.State, Is.EqualTo(TenantState.Unavailable));
+            Assert.That(activated.ErrorMessage, Is.EqualTo(TenantService.ConnectionRequiredMessage));
+            Assert.That(() => new ScopedTenantConnectionResolver(catalog, main).Resolve(created.Id), Throws.InvalidOperationException);
+            Assert.That(async () => await new TenantConnectionResolver(provider.GetRequiredService<IServiceScopeFactory>(), provider).ResolveAsync(created.Id),
+                Throws.InvalidOperationException);
+        });
+        await provisioner.DidNotReceiveWithAnyArgs().ProvisionAsync(default, default);
+    }
 }

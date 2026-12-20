@@ -39,13 +39,15 @@ public sealed class TenantToolset
     }
 
     [McpServerTool(Name = "create_tenant", Destructive = false, OpenWorld = true)]
-    [Description("Creates a tenant with its own database (connection string; null only for a non-default tenant test) and provisions it immediately.")]
+    [Description("Creates a tenant with its own database and provisions it immediately.")]
     public async Task<McpTenantInfo> CreateTenant(
         [Description("The tenant's display name.")] string name,
-        [Description("The database connection string, or null.")] string? connectionString = null,
+        [Description("The connection string of the tenant's own database.")] string connectionString,
         CancellationToken ct = default)
     {
         await CatalogMcpHelpers.RequireSystemAdminAsync(_caller, _grants, ct);
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new McpException(TenantService.ConnectionRequiredMessage);
         await CatalogMcpHelpers.CheckGuardsAsync(_guards, new CatalogOperation("create_tenant"), _caller, ct);
         var tenant = await _tenants.CreateAsync(name, connectionString, ct);
         return new McpTenantInfo(tenant.Id, tenant.Name, tenant.IsDefault, tenant.State.ToString());

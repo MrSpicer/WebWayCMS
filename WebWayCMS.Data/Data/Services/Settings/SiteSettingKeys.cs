@@ -18,6 +18,8 @@ public static class SiteSettingKeys
 
     private static readonly string[] Prefixes = ["Csp:Directives:"];
 
+    private static readonly string[] SystemAdminPrefixes = ["Smtp:", "PublicUrl:"];
+
     /// <summary>Keys that are always treated as secrets in a seed file and protected in the database.</summary>
     private static readonly HashSet<string> Secret = new(StringComparer.OrdinalIgnoreCase) { "Smtp:Password" };
 
@@ -33,6 +35,14 @@ public static class SiteSettingKeys
         => !string.IsNullOrWhiteSpace(key)
            && (Exact.Contains(key)
                || Prefixes.Any(p => key.StartsWith(p, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>
+    /// Whether only a system Admin may change the key, for a single site too: it decides where account emails are sent or
+    /// where their links lead. Accounts are shared by every site, so whoever controls that receives the password reset of
+    /// anyone who asks for one there, a system Admin included.
+    /// </summary>
+    public static bool RequiresSystemAdmin(string? key)
+        => key != null && SystemAdminPrefixes.Any(p => key.Trim().StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
     public static bool IsSecretKey(string key) => Secret.Contains(key);
 

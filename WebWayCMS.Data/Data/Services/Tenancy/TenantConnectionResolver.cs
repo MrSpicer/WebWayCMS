@@ -47,8 +47,10 @@ public sealed class TenantConnectionResolver : ITenantConnectionResolver
         using var scope = _scopes.CreateScope();
         var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
         var tenant = await catalog.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct);
-        if (tenant == null || tenant.IsDefault || string.IsNullOrWhiteSpace(tenant.ConnectionString))
+        if (tenant == null || tenant.IsDefault)
             return MainConnectionString;
+        if (string.IsNullOrWhiteSpace(tenant.ConnectionString))
+            throw new InvalidOperationException(TenantService.NoConnectionMessage(id));
 
         var connection = TenantConnectionSecret.Unprotect(_dataProtection, tenant.ConnectionString);
         _cache[id] = connection;

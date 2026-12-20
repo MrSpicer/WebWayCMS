@@ -6,6 +6,7 @@ using ModelContextProtocol.Server;
 
 using ModelContextProtocol;
 
+using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Tenancy;
 using WebWayCMS.Data.Services.Users;
@@ -13,8 +14,8 @@ using WebWayCMS.Data.Services.Users;
 namespace WebWayCMS.Mcp;
 
 /// <summary>
-/// Read-only MCP tools for sites. Every content item and route belongs to a site; the tools act on the current site.
-/// Sites are created at boot (from the content seed's site block, or generated), never over MCP.
+/// MCP tools to list the sites the caller has a grant on and, for a system Admin, to create, change and delete them.
+/// Every content item and route belongs to a site; the other tools act on the current one.
 /// </summary>
 [McpServerToolType]
 [ExcludeFromCodeCoverage]
@@ -26,6 +27,7 @@ public sealed class SiteToolset
     private readonly ISiteGrantService? _grants;
     private readonly ISiteRegistry? _registry;
     private readonly IEnumerable<ICatalogGuard>? _guards;
+    private readonly ITenantService? _tenants;
 
     public SiteToolset(
         ISiteService sites,
@@ -33,7 +35,8 @@ public sealed class SiteToolset
         IMcpCaller? caller = null,
         ISiteGrantService? grants = null,
         ISiteRegistry? registry = null,
-        IEnumerable<ICatalogGuard>? guards = null)
+        IEnumerable<ICatalogGuard>? guards = null,
+        ITenantService? tenants = null)
     {
         _sites = sites ?? throw new ArgumentNullException(nameof(sites));
         _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
@@ -41,6 +44,7 @@ public sealed class SiteToolset
         _grants = grants;
         _registry = registry;
         _guards = guards;
+        _tenants = tenants;
     }
 
     [McpServerTool(Name = "list_sites", ReadOnly = true, OpenWorld = false)]
@@ -59,7 +63,7 @@ public sealed class SiteToolset
         return sites
             .Select(s => new McpSiteInfo(
                 s.Id, s.Name, s.IsDefault, s.Id == current, s.Hostnames, s.DefaultPageLayoutNodeId,
-                s.Cultures?.Select(c => new McpSiteCulture(c.Culture, c.IsDefault, c.IsPublic)).ToList()))
+                s.Cultures?.Select(c => new McpSiteCulture(c.Culture, c.IsDefault, c.IsPublic)).ToList(), KindNames(s)))
             .ToList();
     }
 
@@ -70,15 +74,20 @@ public sealed class SiteToolset
         string[]? hostnames = null,
         string[]? cultures = null,
         Guid? tenantId = null,
+        [Description("What each host name serves, in the same order: Public (never the admin, sign-in or MCP), Admin or Both. Omitted: a name keeps its kind, and a new one is Public when any site limits its admin to certain names, else Both.")] string[]? hostnameKinds = null,
         CancellationToken ct = default)
     {
         await CatalogMcpHelpers.RequireSystemAdminAsync(_caller, _grants, ct);
         if (string.IsNullOrWhiteSpace(name))
             throw new McpException("A site name is required.");
+        if (tenantId is { } tenant && _tenants != null && await _tenants.GetAsync(tenant, ct) == null)
+            throw new McpException($"No tenant found with id '{tenant}'.");
+        var kinds = ResolveKinds(hostnames ?? [], hostnameKinds, null);
         await CatalogMcpHelpers.CheckGuardsAsync(_guards, new CatalogOperation("create_site", tenantId), _caller, ct);
         var definition = new SiteDefinition(Guid.NewGuid(), name.Trim(), hostnames ?? [], "mcp")
         {
             TenantId = tenantId,
+            HostnameKinds = kinds,
             Cultures = (cultures ?? []).Select((c, i) => new SiteCultureDefinition(c, i == 0)).ToList()
         };
         var created = await _sites.CreateAsync(definition, ct)
@@ -93,10 +102,16 @@ public sealed class SiteToolset
         string? name = null,
         string[]? hostnames = null,
         string[]? cultures = null,
+        [Description("What each host name serves, in the same order: Public (never the admin, sign-in or MCP), Admin or Both. Omitted: a name keeps its kind, and a new one is Public when any site limits its admin to certain names, else Both.")] string[]? hostnameKinds = null,
         CancellationToken ct = default)
     {
         await CatalogMcpHelpers.RequireSystemAdminAsync(_caller, _grants, ct);
         var existing = await _sites.GetAsync(siteId, ct) ?? throw new McpException($"No site found with id '{siteId}'.");
+        if (hostnameKinds != null && hostnames == null)
+            throw new McpException("hostnameKinds needs the hostnames it describes.");
+        // The declaration below replaces the host names, so the ones that don't change are declared as they are.
+        var names = hostnames ?? existing.Hostnames;
+        var kinds = ResolveKinds(names, hostnameKinds, existing);
         await CatalogMcpHelpers.CheckGuardsAsync(_guards, new CatalogOperation("update_site", null, siteId), _caller, ct);
         if (name != null && hostnames == null && cultures == null)
         {
@@ -105,8 +120,9 @@ public sealed class SiteToolset
         }
         else
         {
-            var definition = new SiteDefinition(siteId, name, hostnames ?? [], "mcp")
+            var definition = new SiteDefinition(siteId, name, names, "mcp")
             {
+                HostnameKinds = kinds,
                 Cultures = cultures == null ? [] : cultures.Select((c, i) => new SiteCultureDefinition(c, i == 0)).ToList()
             };
             await _sites.EnsureSitesAsync([definition], ct);
@@ -128,17 +144,18 @@ public sealed class SiteToolset
     }
 
     [McpServerTool(Name = "set_site_hostnames", Destructive = false, OpenWorld = false)]
-    [Description("Replaces a site's host names (first is primary).")]
+    [Description("Replaces a site's host names (first is primary). A name that stays keeps what it serves.")]
     public async Task<McpSiteInfo> SetSiteHostnames(
         Guid siteId,
         string[] hostnames,
+        [Description("What each host name serves, in the same order: Public (never the admin, sign-in or MCP), Admin or Both. Omitted: a name keeps its kind, and a new one is Public when any site limits its admin to certain names, else Both.")] string[]? hostnameKinds = null,
         CancellationToken ct = default)
     {
         await CatalogMcpHelpers.RequireSystemAdminAsync(_caller, _grants, ct);
-        if (await _sites.GetAsync(siteId, ct) == null)
-            throw new McpException($"No site found with id '{siteId}'.");
+        var existing = await _sites.GetAsync(siteId, ct) ?? throw new McpException($"No site found with id '{siteId}'.");
+        var kinds = ResolveKinds(hostnames ?? [], hostnameKinds, existing);
         await CatalogMcpHelpers.CheckGuardsAsync(_guards, new CatalogOperation("set_site_hostnames", null, siteId), _caller, ct);
-        await _sites.EnsureSitesAsync([new SiteDefinition(siteId, null, hostnames ?? [], "mcp")], ct);
+        await _sites.EnsureSitesAsync([new SiteDefinition(siteId, null, hostnames ?? [], "mcp") { HostnameKinds = kinds }], ct);
         var updated = await _sites.GetAsync(siteId, ct) ?? throw new McpException($"No site found with id '{siteId}'.");
         return ToInfo(updated);
     }
@@ -157,5 +174,16 @@ public sealed class SiteToolset
 
     private McpSiteInfo ToInfo(SiteInfo s)
         => new(s.Id, s.Name, s.IsDefault, s.Id == _siteContext.SiteId, s.Hostnames, s.DefaultPageLayoutNodeId,
-            s.Cultures?.Select(c => new McpSiteCulture(c.Culture, c.IsDefault, c.IsPublic)).ToList());
+            s.Cultures?.Select(c => new McpSiteCulture(c.Culture, c.IsDefault, c.IsPublic)).ToList(), KindNames(s));
+
+    private static Dictionary<string, string>? KindNames(SiteInfo s)
+        => s.HostnameKinds?.ToDictionary(k => k.Key, k => k.Value.ToString());
+
+    private IReadOnlyDictionary<string, SiteHostnameKind> ResolveKinds(IReadOnlyList<string> hostnames, string[]? requested, SiteInfo? site)
+    {
+        var existing = site?.HostnameKinds ?? new Dictionary<string, SiteHostnameKind>();
+        var inUse = _registry?.UsesHostnameKinds == true || existing.Values.Any(k => k != SiteHostnameKind.Both);
+        var (kinds, error) = SiteHostnameKinds.Resolve(hostnames, requested, existing, inUse);
+        return error == null ? kinds : throw new McpException(error);
+    }
 }

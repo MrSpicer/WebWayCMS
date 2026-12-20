@@ -612,4 +612,10 @@
   <data name="breadcrumbs" xml:space="preserve">
     <value>ruta de navegación</value>
   </data>
+  <data name="This user has access outside this site; only a system Admin can change their account." xml:space="preserve">
+    <value>Este usuario tiene acceso fuera de este sitio; solo un Admin del sistema puede cambiar su cuenta.</value>
+  </data>
+  <data name="This user has roles that apply beyond this site; only a system Admin can remove them." xml:space="preserve">
+    <value>Este usuario tiene roles que se aplican más allá de este sitio; solo un Admin del sistema puede quitarlos.</value>
+  </data>
 </root>

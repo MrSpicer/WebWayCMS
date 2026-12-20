@@ -50,7 +50,8 @@ public sealed class SiteSettings : ISiteSettings
             return cached;
         var tenant = CurrentTenant();
         var site = CurrentSite();
-        var row = Rows().LastOrDefault(r => string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase)
+        // A site's value wins over its tenant's (as in Bind), whatever order the rows come in.
+        var row = Rows().OrderBy(r => r.Scope).LastOrDefault(r => string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase)
             && (r.Scope == SiteSettingScope.Tenant && r.ScopeId == tenant
                 || site != null && r.Scope == SiteSettingScope.Site && r.ScopeId == site));
         var value = row != null ? Unprotect(row) : _configuration?[key];
@@ -94,6 +95,8 @@ public sealed class SiteSettings : ISiteSettings
     {
         if (!SiteSettingKeys.IsAllowed(key))
             return (false, KeyNotAllowedMessage);
+        // A key that is always a secret is protected whether or not the caller says so.
+        isSecret |= SiteSettingKeys.IsSecretKey(key.Trim());
         if (isSecret && _protector == null)
             return (false, "Data Protection is not configured for secret settings.");
 

@@ -333,7 +333,7 @@ Serilog ──► SerilogLogEntrySink ──► ILogEntryQueue ──► LogEntr
   `EfLogEntryStore` uses only portable LINQ (no provider functions or column types). A host keeps logs elsewhere by
   registering its own `ILogEntryStore` (the default is `TryAdd`).
 - **Reading:** the MCP `list_logs` / `get_log` tools and the seeded `/wadmin/logs` page (Log Viewer widget, Admin only),
-  both through `ILogEntryStore`.
+  both through `ILogEntryStore`. A system Admin sees every entry; a site's Admin sees only those logged for that site.
 - **No pruning:** the CMS never deletes log rows; the table grows until someone deletes old rows.
 
 Config section `DatabaseLogging` (`DatabaseLoggingOptions`, `ValidateOnStart`):

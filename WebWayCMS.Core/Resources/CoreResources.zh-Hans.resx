@@ -1140,4 +1140,7 @@
   <data name="The site still has content; delete or move its items first." xml:space="preserve">
     <value>该站点仍有内容；请先删除或移动其项目。</value>
   </data>
+  <data name="A tenant needs the connection string of its own database." xml:space="preserve">
+    <value>租户需要其自己数据库的连接字符串。</value>
+  </data>
 </root>
