@@ -1,38 +1,34 @@
-using System.Diagnostics.CodeAnalysis;
-
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Caching;
 
 namespace WebWayCMS.Data.Services.Tenancy;
 
 /// <inheritdoc cref="ITenantMirror"/>
-[ExcludeFromCodeCoverage]
 public sealed class TenantMirror : ITenantMirror
 {
     private readonly IServiceScopeFactory _scopes;
     private readonly ITenantConnectionResolver _connections;
     private readonly IDataProtectionProvider _catalogProtection;
     private readonly ITenantDataProtection _tenantProtection;
-    private readonly IConfiguration? _configuration;
+    private readonly ICacheGenerationStore _cacheGeneration;
 
     public TenantMirror(
         IServiceScopeFactory scopes,
         ITenantConnectionResolver connections,
         IDataProtectionProvider catalogProtection,
         ITenantDataProtection tenantProtection,
-        IConfiguration? configuration = null)
+        ICacheGenerationStore cacheGeneration)
     {
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _catalogProtection = catalogProtection ?? throw new ArgumentNullException(nameof(catalogProtection));
         _tenantProtection = tenantProtection ?? throw new ArgumentNullException(nameof(tenantProtection));
-        _configuration = configuration;
+        _cacheGeneration = cacheGeneration ?? throw new ArgumentNullException(nameof(cacheGeneration));
     }
 
     public async Task MirrorAsync(Guid tenantId, CancellationToken ct = default)
@@ -42,67 +38,87 @@ public sealed class TenantMirror : ITenantMirror
         var connection = await _connections.ResolveAsync(tenantId, ct);
         if (string.IsNullOrWhiteSpace(connection) || connection == _connections.MainConnectionString)
             return;
-        List<SiteDTO> sites;
-        List<SiteSettingDTO> settings;
-        using (var scope = _scopes.CreateScope())
-        {
-            var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
-            sites = await catalog.Sites.AsNoTracking().Include(s => s.Hostnames).Include(s => s.Cultures)
-                .Where(s => s.TenantId == tenantId).ToListAsync(ct);
-            var ids = sites.Select(s => s.Id).ToList();
-            settings = await catalog.SiteSettings.AsNoTracking()
-                .Where(s => (s.Scope == SiteSettingScope.Tenant && s.ScopeId == tenantId)
-                    || (s.Scope == SiteSettingScope.Site && ids.Contains(s.ScopeId)))
-                .ToListAsync(ct);
-        }
 
-        var tenantProtection = await _tenantProtection.GetAsync(tenantId, connection, ct);
-        var catalogProtector = _catalogProtection.CreateProtector(Settings.SiteSettings.ProtectorPurpose);
-        var tenantProtector = tenantProtection.CreateProtector(Settings.SiteSettings.ProtectorPurpose);
-        var options = new DbContextOptionsBuilder<CatalogDbContext>().UseNpgsql(connection).Options;
-        await using var tenant = new CatalogDbContext(options);
+        // The content context of a scope opened for the tenant is the tenant's database.
+        using var tenantScope = TenantOverrideScope.Use(tenantId);
+        using var scope = _scopes.CreateScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        var tenant = scope.ServiceProvider.GetRequiredService<CmsDbContext>();
+
+        var sites = await catalog.Sites.AsNoTracking().Include(s => s.Hostnames).Include(s => s.Cultures)
+            .Where(s => s.TenantId == tenantId).ToListAsync(ct);
+        await MirrorSitesAsync(tenant, sites, ct);
+        await MirrorSettingsAsync(catalog, tenant, tenantId, connection, sites.Select(s => s.Id).ToList(), ct);
+        await tenant.SaveChangesAsync(ct);
+
+        await _cacheGeneration.BumpAsync(ct);
+    }
+
+    public async Task TryMirrorAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        if (tenantId == Guid.Empty || tenantId == TenantDefaults.DefaultTenantId)
+            return;
+        try
+        {
+            using (var scope = _scopes.CreateScope())
+            {
+                var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+                if (!await catalog.Tenants.AnyAsync(t => t.Id == tenantId && t.State == TenantState.Active, ct))
+                    return;
+            }
+            await MirrorAsync(tenantId, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            Serilog.Log.ForContext<TenantMirror>().Error(ex,
+                "The sites and settings of tenant {TenantId} could not be copied to its database; its next provisioning copies them.", tenantId);
+        }
+    }
+
+    private static async Task MirrorSitesAsync(CmsDbContext tenant, IReadOnlyList<SiteDTO> sites, CancellationToken ct)
+    {
         foreach (var site in sites)
         {
-            var existing = await tenant.Sites.Include(s => s.Hostnames).Include(s => s.Cultures)
+            var existing = await tenant.Set<SiteDTO>().Include(s => s.Hostnames).Include(s => s.Cultures)
                 .FirstOrDefaultAsync(s => s.Id == site.Id, ct);
             if (existing == null)
             {
                 existing = new SiteDTO { Id = site.Id };
-                tenant.Sites.Add(existing);
+                tenant.Set<SiteDTO>().Add(existing);
             }
             existing.TenantId = site.TenantId;
             existing.Name = site.Name;
             existing.IsDefault = site.IsDefault;
             existing.CreatedUtc = site.CreatedUtc;
             existing.DefaultPageLayoutNodeId = site.DefaultPageLayoutNodeId;
-            existing.Hostnames.Clear();
-            existing.Cultures.Clear();
-            foreach (var h in site.Hostnames)
-                existing.Hostnames.Add(new SiteHostnameDTO { Id = Guid.NewGuid(), SiteId = site.Id, Hostname = h.Hostname, IsPrimary = h.IsPrimary, Kind = h.Kind });
-            foreach (var c in site.Cultures)
-                existing.Cultures.Add(new SiteCultureDTO { Id = Guid.NewGuid(), SiteId = site.Id, Culture = c.Culture, IsDefault = c.IsDefault, IsPublic = c.IsPublic, Order = c.Order });
-        }
-        await tenant.SaveChangesAsync(ct);
 
-        var idsAll = sites.Select(s => s.Id).ToList();
-        var existingSettings = await tenant.SiteSettings
-            .Where(s => (s.Scope == SiteSettingScope.Tenant && s.ScopeId == tenantId)
-                || (s.Scope == SiteSettingScope.Site && idsAll.Contains(s.ScopeId)))
-            .ToListAsync(ct);
-        tenant.SiteSettings.RemoveRange(existingSettings);
-        foreach (var row in settings)
-        {
-            var value = row.IsSecret ? tenantProtector.Protect(catalogProtector.Unprotect(row.Value)) : row.Value;
-            tenant.SiteSettings.Add(new SiteSettingDTO
-            {
-                Id = Guid.NewGuid(), Scope = row.Scope, ScopeId = row.ScopeId, Key = row.Key, Value = value, IsSecret = row.IsSecret
-            });
+            // Added explicitly: a row with its key already set, reached only through the navigation, would be taken
+            // for an existing one.
+            tenant.Set<SiteHostnameDTO>().RemoveRange(existing.Hostnames);
+            tenant.Set<SiteCultureDTO>().RemoveRange(existing.Cultures);
+            tenant.Set<SiteHostnameDTO>().AddRange(site.Hostnames.Select(h => h with { Id = Guid.NewGuid() }));
+            tenant.Set<SiteCultureDTO>().AddRange(site.Cultures.Select(c => c with { Id = Guid.NewGuid() }));
         }
-        var stamp = await tenant.Set<CacheGenerationDTO>().FirstOrDefaultAsync(r => r.Id == 1, ct);
-        if (stamp == null)
-            tenant.Set<CacheGenerationDTO>().Add(new CacheGenerationDTO { Id = 1, Value = 1 });
-        else
-            stamp.Value++;
-        await tenant.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Copies the tenant's and its sites' settings, secrets protected with the tenant's own keys.</summary>
+    private async Task MirrorSettingsAsync(
+        CatalogDbContext catalog, CmsDbContext tenant, Guid tenantId, string connection, List<Guid> siteIds, CancellationToken ct)
+    {
+        IQueryable<SiteSettingDTO> Own(IQueryable<SiteSettingDTO> rows)
+            => rows.Where(s => (s.Scope == SiteSettingScope.Tenant && s.ScopeId == tenantId)
+                || (s.Scope == SiteSettingScope.Site && siteIds.Contains(s.ScopeId)));
+
+        var tenantProvider = await _tenantProtection.GetAsync(tenantId, connection, ct);
+        var catalogProtector = _catalogProtection.CreateProtector(Settings.SiteSettings.ProtectorPurpose);
+        var tenantProtector = tenantProvider.CreateProtector(Settings.SiteSettings.ProtectorPurpose);
+
+        var rows = await Own(catalog.SiteSettings.AsNoTracking()).ToListAsync(ct);
+        tenant.Set<SiteSettingDTO>().RemoveRange(await Own(tenant.Set<SiteSettingDTO>()).ToListAsync(ct));
+        tenant.Set<SiteSettingDTO>().AddRange(rows.Select(row => row with
+        {
+            Id = Guid.NewGuid(),
+            Value = row.IsSecret ? tenantProtector.Protect(catalogProtector.Unprotect(row.Value)) : row.Value
+        }));
     }
 }

@@ -246,7 +246,7 @@ sign-out-everywhere or role change reaches an existing session within that inter
 Auth cookies, antiforgery tokens, TempData and the Identity token providers (invitation — `InvitationTokenProvider`
 is a `DataProtectorTokenProvider` — password reset, email confirmation, email change) are all protected with the
 ASP.NET Core Data Protection key ring. `CmsDataProtectionRegistration` (both modes) persists that ring to the CMS
-database (`DataProtectionKeys`, via `PersistKeysToDbContext<CmsDbContext>`) under one application name, so:
+database (`DataProtectionKeys`, via `CmsKeyRepository`) under one application name, so:
 
 - a redeploy or container rebuild keeps everyone signed in, and emailed links stay valid;
 - the admin host and a rendering-only host (and any number of instances of either) accept each other's cookies and

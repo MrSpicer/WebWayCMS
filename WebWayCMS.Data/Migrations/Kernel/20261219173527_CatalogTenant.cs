@@ -39,15 +39,18 @@ namespace WebWayCMS.Data.Migrations.Kernel
                 table: "SiteSettings",
                 columns: new[] { "Scope", "ScopeId", "Key" },
                 unique: true);
-            // Existing sites belong to the default tenant the catalog migration just created.
+            // Existing sites belong to the default tenant the catalog migration just created. A tenant's own database has no
+            // Tenants table, so the statement is built only where there is one: PostgreSQL resolves its tables up front.
             migrationBuilder.Sql(
                 """
-                UPDATE "Sites"
-                SET "TenantId" = COALESCE(
-                    (SELECT "Id" FROM "Tenants" WHERE "IsDefault" LIMIT 1),
-                    '10000000-0000-4000-8000-000000000001')
-                WHERE "TenantId" = '00000000-0000-0000-0000-000000000000'
-                  AND to_regclass('"Tenants"') IS NOT NULL;
+                DO $$
+                BEGIN
+                    IF to_regclass('"Tenants"') IS NOT NULL THEN
+                        EXECUTE 'UPDATE "Sites" SET "TenantId" = COALESCE('
+                            || '(SELECT "Id" FROM "Tenants" WHERE "IsDefault" LIMIT 1), ''10000000-0000-4000-8000-000000000001'') '
+                            || 'WHERE "TenantId" = ''00000000-0000-0000-0000-000000000000''';
+                    END IF;
+                END $$;
                 """);
         }
 

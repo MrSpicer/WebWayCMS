@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
@@ -11,6 +12,9 @@ public sealed class SiteService : ISiteService
 {
     internal const string GeneratedSiteName = "Default site";
     internal const string UnnamedSiteName = "Site";
+    internal const string NoContentDatabaseMessage = "No content database is available to check the site.";
+    internal const string HasContentMessage = "The site still has content; delete or move its items first.";
+    internal const string UnreachableContentMessage = "The database of the site's tenant can't be read, so the site can't be checked for content.";
 
     private readonly Serilog.ILogger _logger = Serilog.Log.ForContext<SiteService>();
     private readonly DbContext _context;
@@ -18,15 +22,17 @@ public sealed class SiteService : ISiteService
     private readonly ISiteRegistry _registry;
     private readonly ISiteSettings? _siteSettings;
     private readonly Tenancy.ITenantMirror? _mirror;
+    private readonly IServiceScopeFactory? _scopes;
 
     public SiteService(DbContext context, ISiteRegistry registry, CmsDbContext? routes = null, ISiteSettings? siteSettings = null,
-        Tenancy.ITenantMirror? mirror = null)
+        Tenancy.ITenantMirror? mirror = null, IServiceScopeFactory? scopes = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _routes = routes ?? context as CmsDbContext;
         _siteSettings = siteSettings;
         _mirror = mirror;
+        _scopes = scopes;
     }
 
     private async Task ApplySettingsAsync(Guid siteId, IReadOnlyDictionary<string, string> settings, string source, CancellationToken ct)
@@ -107,8 +113,7 @@ public sealed class SiteService : ISiteService
             var defaultTenant = sites.FirstOrDefault(s => s.Id == defaultSite.Id)?.TenantId;
             if (defaultTenant is { } dt && dt != Guid.Empty) tenants.Add(dt);
             foreach (var tenant in tenants.Distinct())
-                if (tenant != Tenancy.TenantDefaults.DefaultTenantId)
-                    await _mirror.MirrorAsync(tenant, ct);
+                await _mirror.TryMirrorAsync(tenant, ct);
         }
         return defaultSite.Id;
     }
@@ -449,8 +454,8 @@ public sealed class SiteService : ISiteService
         target.IsDefault = true;
         await _context.SaveChangesAsync(ct);
         _registry.Invalidate();
-        if (_mirror != null && currentDefault.TenantId != Guid.Empty)
-            await _mirror.MirrorAsync(currentDefault.TenantId, ct);
+        if (currentDefault != null)
+            await MirrorAsync(currentDefault.TenantId, ct);
         return true;
     }
 
@@ -462,21 +467,48 @@ public sealed class SiteService : ISiteService
             return (false, "Site not found.");
         if (site.IsDefault)
             return (false, "The default site cannot be deleted; make another site the default first.");
-        if (_routes == null)
-            return (false, "No content database is available to check the site.");
-        if (await _routes.Set<ContentNode>().IgnoreQueryFilters([CmsQueryFilters.Site])
-                .AnyAsync(n => n.SiteId == siteId && !n.IsDeleted, ct))
-            return (false, "The site still has content; delete or move its items first.");
+        if (await ContentRefusalAsync(site, ct) is { } refusal)
+            return (false, refusal);
         _context.Set<SiteHostnameDTO>().RemoveRange(site.Hostnames);
         _context.Set<SiteCultureDTO>().RemoveRange(site.Cultures);
         _context.Set<SiteDTO>().Remove(site);
         await _context.SaveChangesAsync(ct);
         _registry.Invalidate();
-        if (_mirror != null && site.TenantId != Guid.Empty && site.TenantId != Tenancy.TenantDefaults.DefaultTenantId)
-            await _mirror.MirrorAsync(site.TenantId, ct);
+        await MirrorAsync(site.TenantId, ct);
         return (true, null);
     }
 
+    /// <summary>Why the site's content forbids deleting it, or null. Reads the database of the site's own tenant.</summary>
+    private async Task<string?> ContentRefusalAsync(SiteDTO site, CancellationToken ct)
+    {
+        if (_scopes == null)
+            return _routes == null ? NoContentDatabaseMessage : await HasContentAsync(_routes, site.Id, ct) ? HasContentMessage : null;
+
+        var tenantId = site.TenantId == Guid.Empty ? Tenancy.TenantDefaults.DefaultTenantId : site.TenantId;
+        // A tenant that never had a database has no content.
+        if (_context is CatalogDbContext catalog
+            && await catalog.Tenants.AnyAsync(t => t.Id == tenantId && !t.IsDefault && t.ConnectionString == null, ct))
+            return null;
+
+        try
+        {
+            using var tenant = Tenancy.TenantOverrideScope.Use(tenantId);
+            using var scope = _scopes.CreateScope();
+            return await HasContentAsync(scope.ServiceProvider.GetRequiredService<CmsDbContext>(), site.Id, ct) ? HasContentMessage : null;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            _logger.Error(ex, "The content of site {SiteId} could not be read from the database of tenant {TenantId}.", site.Id, tenantId);
+            return UnreachableContentMessage;
+        }
+    }
+
+    private static Task<bool> HasContentAsync(CmsDbContext content, Guid siteId, CancellationToken ct)
+        => content.Set<ContentNode>().IgnoreQueryFilters([CmsQueryFilters.Site])
+            .AnyAsync(n => n.SiteId == siteId && !n.IsDeleted, ct);
+
+    private Task MirrorAsync(Guid tenantId, CancellationToken ct)
+        => _mirror?.TryMirrorAsync(tenantId, ct) ?? Task.CompletedTask;
 
     public async Task<SiteInfo?> CreateAsync(SiteDefinition declaration, CancellationToken ct = default)
     {
@@ -498,8 +530,7 @@ public sealed class SiteService : ISiteService
         await SyncCulturesAsync(site, declaration.Cultures, ct);
         await ApplySettingsAsync(site.Id, declaration.Settings, declaration.Source, ct);
         _registry.Invalidate();
-        if (_mirror != null && site.TenantId != Tenancy.TenantDefaults.DefaultTenantId)
-            await _mirror.MirrorAsync(site.TenantId, ct);
+        await MirrorAsync(site.TenantId, ct);
         return await GetAsync(site.Id, ct);
     }
 
@@ -513,8 +544,7 @@ public sealed class SiteService : ISiteService
         site.Name = name.Trim();
         await _context.SaveChangesAsync(ct);
         _registry.Invalidate();
-        if (_mirror != null && site.TenantId != Tenancy.TenantDefaults.DefaultTenantId)
-            await _mirror.MirrorAsync(site.TenantId, ct);
+        await MirrorAsync(site.TenantId, ct);
         return true;
     }
 

@@ -50,7 +50,7 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
 
         var succeeded = 0;
         var failures = new List<Exception>();
-        foreach (var siteId in _sites.SiteIds)
+        foreach (var siteId in _sites.SiteIds.Where(_sites.IsTenantActive).ToList())
         {
             using var site = new SiteScope().Use(siteId);
             try

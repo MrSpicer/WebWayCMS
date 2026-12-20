@@ -294,7 +294,7 @@ Every tool works on the site of the host name the endpoint is called on, and the
 | `create_site(name, hostnames?, cultures?, tenantId?, hostnameKinds?)` | A new site |
 | `update_site(siteId, name?, hostnames?, cultures?, hostnameKinds?)` | Change what is given, keep the rest |
 | `set_site_hostnames(siteId, hostnames, hostnameKinds?)` | Replace the host names, the first one primary |
-| `set_default_site(siteId)`, `delete_site(siteId)` | Change the default site; delete a site without content |
+| `set_default_site(siteId)`, `delete_site(siteId)` | Change the default site; delete a site without content (checked in the database of the site's own tenant, and refused when that can't be read) |
 
 **`hostnameKinds`** has one kind per host name, in the same order (`SiteHostnameKinds`). Without it, a name that stays keeps
 its kind. A new name serves the admin only while no name in the installation is limited to `Public` or `Admin`; after that

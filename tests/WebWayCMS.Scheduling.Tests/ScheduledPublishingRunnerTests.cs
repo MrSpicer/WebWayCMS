@@ -306,6 +306,25 @@ public class ScheduledPublishingRunnerTests
     }
 
     [Test]
+    public async Task RunOnceAsync_ASiteOfAnInactiveTenant_IsSkipped()
+    {
+        var (active, inactive) = (Guid.NewGuid(), Guid.NewGuid());
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.SiteIds.Returns([inactive, active]);
+        sites.TenantOfSite(inactive).Returns(Guid.NewGuid());
+        var asked = new List<Guid?>();
+        _store.FindDueAsync(Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns<IReadOnlyList<ScheduledAction>>(_ =>
+        {
+            asked.Add(new SiteScope().SiteId);
+            return [];
+        });
+
+        await new ScheduledPublishingRunner(_services.GetRequiredService<IServiceScopeFactory>(), sites).RunOnceAsync();
+
+        Assert.That(asked, Is.EqualTo(new Guid?[] { active }));
+    }
+
+    [Test]
     public async Task RunOnceAsync_CountsEverySitesSuccesses()
     {
         var sites = Substitute.For<ISiteRegistry>();

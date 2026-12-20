@@ -92,7 +92,8 @@ handlers over them.
   module's)
 
 **Data Protection** (`CmsDataProtectionRegistration.ConfigureDataProtection`) — the key ring is persisted to the
-CMS database (`DataProtectionKeys`, `CmsDbContext : IDataProtectionKeyContext`) under one application name
+main database (`DataProtectionKeys`, through `CmsKeyRepository`, also during a tenant's work: the tenants' stored connection
+strings are protected with it) under one application name
 (`DataProtection:ApplicationName`, default `WebWayCMS`), so every host on the database shares cookies, antiforgery
 tokens and emailed account tokens. See [Area 8](08-identity-auth.md#data-protection-key-ring).
 
@@ -233,6 +234,12 @@ tables) stops the boot with a message, whatever `throwOnError` says, and nothing
 each context registered with `AddMigrationsContext`. The runner creates a context's history table
 (`IHistoryRepository.CreateIfNotExists`) before reading it, so a first boot on an empty database logs no failed history
 query. A failed migration stops the boot.
+
+**Tenants with a database of their own.** After the main database, the boot provisions every such tenant that is not
+disabled: it migrates the database and copies the tenant's sites and settings into it. One that fails is marked `Unavailable`:
+its hosts answer 503, the steps that run per site skip its sites, and the host starts. The same happens when a per-site step
+fails for one of its sites and `throwOnError` is on; only the default tenant's failures stop the boot. An unavailable tenant is
+tried again at the next start of any host, or by `set_tenant_state(id, "Active")`, which does not seed content.
 
 ---
 

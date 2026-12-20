@@ -1,8 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using WebWayCMS.Data.DbContexts;
 
@@ -38,7 +40,8 @@ internal static class CmsDataProtectionRegistration
             return;
         }
         services.AddDataProtection()
-            .SetApplicationName(options.ApplicationName)
-            .PersistKeysToDbContext<CmsDbContext>();
+            .SetApplicationName(options.ApplicationName);
+        services.AddOptions<KeyManagementOptions>().Configure<IServiceProvider, ILoggerFactory>(
+            (keys, provider, loggers) => keys.XmlRepository = new CmsKeyRepository(provider, loggers));
     }
 }

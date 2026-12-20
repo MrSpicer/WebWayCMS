@@ -1140,6 +1140,9 @@
   <data name="The site still has content; delete or move its items first." xml:space="preserve">
     <value>El sitio todavía tiene contenido; elimine o mueva primero sus elementos.</value>
   </data>
+  <data name="The database of the site's tenant can't be read, so the site can't be checked for content." xml:space="preserve">
+    <value>No se puede leer la base de datos del inquilino del sitio, por lo que no se puede comprobar si el sitio tiene contenido.</value>
+  </data>
   <data name="A tenant needs the connection string of its own database." xml:space="preserve">
     <value>Un inquilino necesita la cadena de conexión de su propia base de datos.</value>
   </data>

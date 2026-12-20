@@ -132,7 +132,7 @@ public sealed class SiteSettings : ISiteSettings
             if (scope == SiteSettingScope.Site)
                 tenant = await catalog.Set<SiteDTO>().Where(s => s.Id == scopeId).Select(s => (Guid?)s.TenantId).FirstOrDefaultAsync(ct);
             if (tenant is { } tid && tid != TenantDefaults.DefaultTenantId)
-                await _mirror.MirrorAsync(tid, ct);
+                await _mirror.TryMirrorAsync(tid, ct);
         }
         return (true, null);
     }

@@ -256,7 +256,8 @@ of any item's hash, so adding it re-applies nothing.
 
 - Admin screens to create, edit and delete sites, and an operation that moves a node and its containment subtree between
   sites.
-- A tenant with a database of its own: see [known issues](../known-issues.md#high).
+- A default page layout for a site of a tenant that has its own database, and the other limits of such tenants in
+  [known issues](../known-issues.md).
 - Sites with different default languages.
 - Content shared between sites. Registrations exist once per site, and uploaded media files are shared as bytes while the
   image items that use them belong to a site.

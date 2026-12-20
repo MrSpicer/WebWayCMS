@@ -228,6 +228,24 @@ public class TenancyServicesTests
     }
 
     [Test]
+    public async Task TenantService_Rename_KeepsTheStoredConnectionReadable()
+    {
+        using var provider = CatalogProvider(TestContexts.NewDb());
+        using var scope = provider.CreateScope();
+        var keys = new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
+        var service = new TenantService(scope.ServiceProvider.GetRequiredService<CatalogDbContext>(), Substitute.For<ITenantProvisioner>(), keys);
+        var id = (await service.CreateAsync("B", "Host=b")).Id;
+        async Task<string> Connection() => TenantConnectionSecret.Unprotect(keys, (await service.GetAsync(id))!.ConnectionString!);
+
+        // What update_tenant does with only a name.
+        await service.UpdateAsync((await service.GetAsync(id))! with { Name = "Renamed" });
+        Assert.That(await Connection(), Is.EqualTo("Host=b"));
+
+        await service.UpdateAsync((await service.GetAsync(id))! with { ConnectionString = "Host=moved" });
+        Assert.That(await Connection(), Is.EqualTo("Host=moved"));
+    }
+
+    [Test]
     public async Task TenantService_CreateBlankName_Throws()
     {
         using var provider = CatalogProvider(TestContexts.NewDb());
@@ -392,6 +410,41 @@ public class TenancyServicesTests
             Assert.That(context.DataProtectionKeys, Is.Not.Null);
             Assert.That(context.Model.FindEntityType(typeof(SiteDTO)), Is.Not.Null);
         });
+    }
+
+    [Test]
+    public async Task TenantService_Create_ReportsTheStateProvisioningLeft()
+    {
+        using var provider = CatalogProvider(TestContexts.NewDb());
+        using var scope = provider.CreateScope();
+        var provisioner = Substitute.For<ITenantProvisioner>();
+        provisioner.ProvisionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(async call =>
+        {
+            using var own = provider.CreateScope();
+            var catalog = own.ServiceProvider.GetRequiredService<CatalogDbContext>();
+            (await catalog.Tenants.SingleAsync(t => t.Id == call.Arg<Guid>())).State = TenantState.Unavailable;
+            await catalog.SaveChangesAsync();
+            return false;
+        });
+
+        var created = await new TenantService(scope.ServiceProvider.GetRequiredService<CatalogDbContext>(), provisioner).CreateAsync("Down", "Host=down");
+
+        Assert.That(created.State, Is.EqualTo(TenantState.Unavailable));
+    }
+
+    [Test]
+    public void IsTenantActive_OnlyAnInactiveTenantsSiteIsNot()
+    {
+        var (active, inactive, unowned, main) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var tenant = Guid.NewGuid();
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.TenantIds.Returns([tenant]);
+        sites.TenantOfSite(active).Returns(tenant);
+        sites.TenantOfSite(inactive).Returns(Guid.NewGuid());
+        sites.TenantOfSite(main).Returns(TenantDefaults.DefaultTenantId);
+
+        Assert.That(new[] { active, inactive, unowned, main }.Select(sites.IsTenantActive), Is.EqualTo(new[] { true, false, true, true }));
+        Assert.That(() => SiteRegistryExtensions.IsTenantActive(null!, main), Throws.ArgumentNullException);
     }
 
     [Test]

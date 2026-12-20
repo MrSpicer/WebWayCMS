@@ -41,8 +41,7 @@ public sealed class SiteHostMiddleware
 
         var site = _resolver.Resolve(context);
         if (!site.IsRefused && site.SiteId is { } siteId
-            && _sites?.TenantOfSite(siteId) is { } tenant
-            && !_sites.TenantIds.Contains(tenant))
+            && _sites?.IsTenantActive(siteId) == false)
         {
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             return Task.CompletedTask;

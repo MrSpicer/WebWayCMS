@@ -7,6 +7,7 @@ using Serilog;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Tenancy;
 
 namespace WebWayCMS.Startup;
@@ -19,15 +20,17 @@ internal sealed class TenantProvisioner : ITenantProvisioner
     private readonly CmsMigrationsContextCatalog _contexts;
     private readonly ITenantMirror? _mirror;
     private readonly ITenantDataProtection? _dataProtection;
+    private readonly ISiteRegistry? _sites;
     private readonly ILogger _logger = Log.ForContext<TenantProvisioner>();
 
     public TenantProvisioner(IServiceScopeFactory scopes, CmsMigrationsContextCatalog contexts,
-        ITenantMirror? mirror = null, ITenantDataProtection? dataProtection = null)
+        ITenantMirror? mirror = null, ITenantDataProtection? dataProtection = null, ISiteRegistry? sites = null)
     {
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _contexts = contexts;
         _mirror = mirror;
         _dataProtection = dataProtection;
+        _sites = sites;
     }
 
     public async Task<bool> ProvisionAsync(Guid tenantId, CancellationToken ct = default)
@@ -46,7 +49,6 @@ internal sealed class TenantProvisioner : ITenantProvisioner
                 await context.Database.MigrateAsync(ct);
             }
 
-            await MirrorSitesAsync(services, tenantId, ct);
             var catalog = services.GetRequiredService<CatalogDbContext>();
             var connection = await catalog.Tenants.Where(t => t.Id == tenantId).Select(t => t.ConnectionString).FirstOrDefaultAsync(ct);
             if (_dataProtection != null && connection is { Length: > 0 })
@@ -54,29 +56,41 @@ internal sealed class TenantProvisioner : ITenantProvisioner
                     services.GetService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(), connection), ct);
             if (_mirror != null)
                 await _mirror.MirrorAsync(tenantId, ct);
+            await SetStateAsync(tenantId, TenantState.Active, onlyFrom: TenantState.Unavailable, ct);
             _logger.Information("Provisioned tenant {TenantId}.", tenantId);
             return true;
         }
         catch (Exception ex)
         {
             _logger.Error(ex, "Provisioning tenant {TenantId} failed; marking it unavailable.", tenantId);
-            try
-            {
-                using var scope = _scopes.CreateScope();
-                var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
-                var tenant = await catalog.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId, ct);
-                if (tenant != null)
-                {
-                    tenant.State = TenantState.Unavailable;
-                    await catalog.SaveChangesAsync(ct);
-                }
-            }
-            catch (Exception markEx)
-            {
-                _logger.Error(markEx, "Could not mark tenant {TenantId} unavailable.", tenantId);
-            }
+            await MarkUnavailableAsync(tenantId, ct);
             return false;
         }
+    }
+
+    public async Task MarkUnavailableAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        try
+        {
+            await SetStateAsync(tenantId, TenantState.Unavailable, onlyFrom: TenantState.Active, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "Could not mark tenant {TenantId} unavailable.", tenantId);
+        }
+    }
+
+    /// <summary>Changes the state unless it is another one than expected: a disabled tenant stays disabled.</summary>
+    private async Task SetStateAsync(Guid tenantId, TenantState state, TenantState onlyFrom, CancellationToken ct)
+    {
+        using var scope = _scopes.CreateScope();
+        var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        var tenant = await catalog.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId && t.State == onlyFrom, ct);
+        if (tenant == null)
+            return;
+        tenant.State = state;
+        await catalog.SaveChangesAsync(ct);
+        _sites?.Invalidate();
     }
 
     public async Task ProvisionActiveAsync(CancellationToken ct = default)
@@ -88,42 +102,10 @@ internal sealed class TenantProvisioner : ITenantProvisioner
             if (catalog == null)
                 return;
             tenantIds = await catalog.Tenants.AsNoTracking()
-                .Where(t => !t.IsDefault && t.State == TenantState.Active && t.ConnectionString != null)
+                .Where(t => !t.IsDefault && t.State != TenantState.Disabled && t.ConnectionString != null)
                 .Select(t => t.Id).ToListAsync(ct);
         }
         foreach (var id in tenantIds)
             await ProvisionAsync(id, ct);
-    }
-
-    private static async Task MirrorSitesAsync(IServiceProvider services, Guid tenantId, CancellationToken ct)
-    {
-        var catalog = services.GetRequiredService<CatalogDbContext>();
-        var sites = await catalog.Sites.AsNoTracking()
-            .Include(s => s.Hostnames).Include(s => s.Cultures)
-            .Where(s => s.TenantId == tenantId)
-            .ToListAsync(ct);
-        var tenantContext = services.GetRequiredService<CmsDbContext>();
-        foreach (var site in sites)
-        {
-            var existing = await tenantContext.Set<SiteDTO>()
-                .Include(s => s.Hostnames).Include(s => s.Cultures)
-                .FirstOrDefaultAsync(s => s.Id == site.Id, ct);
-            if (existing == null)
-            {
-                existing = new SiteDTO { Id = site.Id, TenantId = site.TenantId };
-                tenantContext.Set<SiteDTO>().Add(existing);
-            }
-            existing.Name = site.Name;
-            existing.IsDefault = site.IsDefault;
-            existing.CreatedUtc = site.CreatedUtc;
-            existing.DefaultPageLayoutNodeId = site.DefaultPageLayoutNodeId;
-            existing.Hostnames.Clear();
-            existing.Cultures.Clear();
-            foreach (var h in site.Hostnames)
-                existing.Hostnames.Add(new SiteHostnameDTO { Id = h.Id, SiteId = site.Id, Hostname = h.Hostname, IsPrimary = h.IsPrimary, Kind = h.Kind });
-            foreach (var c in site.Cultures)
-                existing.Cultures.Add(new SiteCultureDTO { Id = c.Id, SiteId = site.Id, Culture = c.Culture, IsDefault = c.IsDefault, IsPublic = c.IsPublic, Order = c.Order });
-        }
-        await tenantContext.SaveChangesAsync(ct);
     }
 }

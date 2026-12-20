@@ -47,7 +47,11 @@ public sealed class TenantService : ITenantService
         _catalog.Tenants.Add(tenant);
         await _catalog.SaveChangesAsync(ct);
         if (hasDatabase)
+        {
             await _provisioner.ProvisionAsync(tenant.Id, ct);
+            // Provisioning marks a tenant it can't reach unavailable, on a context of its own.
+            await _catalog.Entry(tenant).ReloadAsync(ct);
+        }
         return tenant;
     }
 
@@ -60,10 +64,10 @@ public sealed class TenantService : ITenantService
         if (existing == null)
             return (false, "Tenant not found.");
         existing.Name = tenant.Name.Trim();
-        if (!existing.IsDefault)
-            existing.ConnectionString = string.IsNullOrWhiteSpace(tenant.ConnectionString)
-                ? existing.ConnectionString
-                : TenantConnectionSecret.Protect(_dataProtection, tenant.ConnectionString);
+        // The stored value comes back from GetAsync already protected: protecting it again would make it unreadable.
+        if (!existing.IsDefault && !string.IsNullOrWhiteSpace(tenant.ConnectionString)
+            && tenant.ConnectionString != existing.ConnectionString)
+            existing.ConnectionString = TenantConnectionSecret.Protect(_dataProtection, tenant.ConnectionString);
         await _catalog.SaveChangesAsync(ct);
         return (true, null);
     }
