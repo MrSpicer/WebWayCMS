@@ -8,6 +8,7 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Permissions;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -176,5 +177,46 @@ public class PageSetServiceTests
 
         Assert.That(result.Success, Is.True, result.ErrorMessage);
         Assert.That((await _items.GetCurrentDraftAsync(item))!.IsActive, Is.False);
+    }
+
+    [TestCase("contentzoneitems")]
+    [TestCase("pages")]
+    public async Task Restore_AFieldTheActorMayNotChange_RefusesTheWholeRevert(string refusedType)
+    {
+        var (page, item) = await LivePageWithADraftWidgetAsync();
+        var fields = Substitute.For<IContentFieldGuard>();
+        fields.RefusalAsync(default!, default, default, default!, default).ReturnsForAnyArgs((string?)null);
+        fields.RefusalAsync(refusedType, Arg.Any<Guid?>(), Arg.Any<object?>(), Arg.Any<object>(), Arg.Any<CancellationToken>())
+            .Returns("You are not allowed to change Title.");
+        var service = new PageSetService(_context, _pages, _items, _tree, _recorder, _scope, new CmsTransaction(_context), _layouts, fields: fields);
+        var state = (await service.GetCurrentStateAsync(page))!;
+        var target = (PageDTO)state.Page with { Version = state.Page.Version with { Title = "Renamed" } };
+
+        var result = await service.RestoreAsync(new PageSetRestore(
+            state, target, [], q => q, (_, historical, _) => historical, ChangeSetKind.Restore, "Back to no widgets"));
+
+        Assert.That(result, Is.EqualTo((false, (string?)"You are not allowed to change Title.")));
+        if (refusedType == "pages")
+            await fields.Received(1).RefusalAsync("pages", page, Arg.Any<object?>(), Arg.Any<object>(), Arg.Any<CancellationToken>());
+        else
+            await fields.Received(1).RefusalAsync("contentzoneitems", item, Arg.Any<object?>(), Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Restore_ALayoutsFieldTheActorMayNotChange_RefusesTheRevert()
+    {
+        var layout = await LiveLayoutAsync("Main");
+        var fields = Substitute.For<IContentFieldGuard>();
+        fields.RefusalAsync(default!, default, default, default!, default).ReturnsForAnyArgs((string?)null);
+        fields.RefusalAsync("pagelayouts", layout, Arg.Any<object?>(), Arg.Any<object>(), Arg.Any<CancellationToken>()).Returns("No.");
+        var service = new PageSetService(_context, _pages, _items, _tree, _recorder, _scope, new CmsTransaction(_context), _layouts, fields: fields);
+        var state = (await service.GetCurrentStateAsync(layout))!;
+
+        var target = (PageLayoutDTO)state.Page with { Version = state.Page.Version with { Title = "Narrow" } };
+
+        var result = await service.RestoreAsync(new PageSetRestore(
+            state, target, [], q => q, (_, historical, _) => historical, ChangeSetKind.Restore, "Renamed"));
+
+        Assert.That(result, Is.EqualTo((false, (string?)"No.")));
     }
 }

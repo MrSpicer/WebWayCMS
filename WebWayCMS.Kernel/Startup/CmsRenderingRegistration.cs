@@ -126,6 +126,8 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IPermissionCatalogue, PermissionCatalogue>();
         // The rule evaluator: both modes, since the public site checks the Everyone and Signed-in rules too.
         services.AddScoped<IPermissionService, PermissionService>();
+        services.AddScoped<IContentAncestry, ContentAncestry>();
+        services.AddScoped<IContentFieldGuard, ContentFieldGuard>();
         services.AddScoped<ContentRelationRegistry>();
 
         // Content relations: one containment filter per request (shared by every store, so each node's

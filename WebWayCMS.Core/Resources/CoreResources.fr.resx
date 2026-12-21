@@ -1068,6 +1068,9 @@
   <data name="Widgets can only be moved between zones of the same page." xml:space="preserve">
     <value>Les widgets ne peuvent être déplacés qu’entre des zones de la même page.</value>
   </data>
+  <data name="You are not allowed to change {0}." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à modifier {0}.</value>
+  </data>
   <data name="You are not allowed to create a variant of this content." xml:space="preserve">
     <value>Vous n’êtes pas autorisé à créer une variante de ce contenu.</value>
   </data>

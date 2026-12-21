@@ -46,7 +46,7 @@ public class AdminContentController : Controller
     /// <param name="observers">What modules learn from an editing screen opening; none (unit tests) shows no presence.</param>
     /// <param name="lifecycle">
     /// The content lifecycle gate whose guards decide every write action's 403; without one (unit tests) the
-    /// handler's role rule (<see cref="RoleLifecycleGuard.RolesFor"/>) is applied to the request's user directly.
+    /// handler's role rule (<see cref="RoleAccess.RolesFor"/>) is applied to the request's user directly.
     /// </param>
     public AdminContentController(
         IAdminHandlerRegistry registry,
@@ -107,7 +107,7 @@ public class AdminContentController : Controller
     {
         var allowed = _lifecycle != null
             ? (await _lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct)).Allowed
-            : RoleAccess.Allows(RoleLifecycleGuard.RolesFor(handler, action), User);
+            : RoleAccess.Allows(RoleAccess.RolesFor(handler, action), User);
 
         if (!allowed)
             Logger.Warning("Denied admin write access to {Path}", Request.Path);

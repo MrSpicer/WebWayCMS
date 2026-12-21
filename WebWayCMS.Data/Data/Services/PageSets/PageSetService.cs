@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services.PageSets;
@@ -20,7 +21,9 @@ public sealed class PageSetService : IPageSetService
     private readonly IContentStore<PageLayoutDTO>? _layoutStore;
     private readonly IContentLifecycle _lifecycle;
     private readonly IContentVariantScope _variantScope;
+    private readonly IContentFieldGuard? _fields;
 
+    /// <param name="fields">Refuses a revert that changes a field the actor may not edit; null checks no field.</param>
     /// <param name="layoutStore">The page layout store, for sets whose root is a page layout; null: pages only.</param>
     public PageSetService(
         CmsDbContext context,
@@ -32,7 +35,8 @@ public sealed class PageSetService : IPageSetService
         ICmsTransaction transaction,
         IContentStore<PageLayoutDTO>? layoutStore = null,
         IContentLifecycle? lifecycle = null,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        IContentFieldGuard? fields = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
@@ -44,6 +48,7 @@ public sealed class PageSetService : IPageSetService
         _layoutStore = layoutStore;
         _lifecycle = lifecycle ?? PassThroughContentLifecycle.Instance;
         _variantScope = variantScope ?? new ContentVariantScope();
+        _fields = fields;
     }
 
     /// <summary>The variant whose drafts are read and written.</summary>
@@ -239,6 +244,8 @@ public sealed class PageSetService : IPageSetService
             Version = RevertedVersion(current.Version, target.Version)
         };
 
+        if (await FieldRefusalAsync(current, reverted, ct) is { } refused)
+            return refused;
         var save = await _pageStore.SaveDraftAsync(reverted, current.Version.VersionNumber, ct);
         return save.Success ? null : save.ErrorMessage;
     }
@@ -251,6 +258,8 @@ public sealed class PageSetService : IPageSetService
             Version = RevertedVersion(current.Version, target.Version)
         };
 
+        if (await FieldRefusalAsync(current, reverted, ct) is { } refused)
+            return refused;
         // A layout root was loaded through the layout store, so it is registered.
         var save = await _layoutStore!.SaveDraftAsync(reverted, current.Version.VersionNumber, ct);
         return save.Success ? null : save.ErrorMessage;
@@ -342,11 +351,26 @@ public sealed class PageSetService : IPageSetService
             if (PageSetEquality.ItemsEqual(existing, reverted))
                 continue;
 
+            if (await FieldRefusalAsync(existing, reverted, ct) is { } refused)
+                return refused;
             var save = await _itemStore.SaveDraftAsync(reverted, existing.Version.VersionNumber, ct);
             if (!save.Success)
                 return save.ErrorMessage;
         }
 
         return null;
+    }
+
+    /// <summary>The field guard's refusal of turning <paramref name="current"/> into <paramref name="reverted"/>.</summary>
+    private async Task<string?> FieldRefusalAsync(IVersionedContent current, IVersionedContent reverted, CancellationToken ct)
+    {
+        if (_fields == null)
+            return null;
+        var nodeId = current.Version.NodeId;
+        var contentType = await _context.Set<ContentNode>().AsNoTracking()
+            .Where(n => n.Id == nodeId)
+            .Select(n => n.ContentTypeKey)
+            .FirstOrDefaultAsync(ct);
+        return contentType == null ? null : await _fields.RefusalAsync(contentType, nodeId, current, reverted, ct);
     }
 }

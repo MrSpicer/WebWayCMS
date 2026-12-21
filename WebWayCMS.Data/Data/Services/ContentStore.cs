@@ -756,8 +756,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         // Demote in its own SaveChanges before promoting, so the filtered unique index
         // UX_ContentVersion_PublishedVariant never sees two Published rows (EF Core does not order
         // UPDATEs within one SaveChanges). One transaction keeps a failed promotion from leaving
-        // the node with nothing live.
-        await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+        // the node with nothing live. A caller's open transaction (a user's gated action) owns the commit instead.
+        var ambient = _context.Database.CurrentTransaction != null;
+        await using var transaction = ambient ? null : await _context.Database.BeginTransactionAsync(ct);
         try
         {
             // The publish did not happen: a version that is still waiting on its schedule stays eligible
@@ -774,11 +775,13 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
                 await SaveChangesAsync(ct);
             }
 
-            await transaction.CommitAsync(ct);
+            if (transaction != null)
+                await transaction.CommitAsync(ct);
         }
         catch (DbUpdateException)
         {
-            await transaction.RollbackAsync(ct);
+            if (transaction != null)
+                await transaction.RollbackAsync(ct);
             // The rollback restores the rows but not the change tracker; the context is scoped and
             // shared, so the abandoned state flips are detached before the next SaveChanges replays them.
             _context.Entry(published).State = EntityState.Detached;

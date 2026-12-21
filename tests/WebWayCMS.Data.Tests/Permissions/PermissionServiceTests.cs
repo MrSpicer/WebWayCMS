@@ -162,12 +162,27 @@ public class PermissionServiceTests
             Assert.That(() => new PermissionService(db, null!, _actors, _sites, _tenants), Throws.ArgumentNullException);
             Assert.That(() => new PermissionService(db, _cache, null!, _sites, _tenants), Throws.ArgumentNullException);
             Assert.That(() => new PermissionService(db, _cache, _actors, null!, _tenants), Throws.ArgumentNullException);
-            Assert.That(() => new PermissionService(db, _cache, _actors, _sites, null!), Throws.ArgumentNullException);
+            Assert.That(new PermissionService(db, _cache, _actors, _sites), Is.Not.Null);
             Assert.That(() => service.CheckAsync(null!), Throws.ArgumentNullException);
             Assert.That(() => service.CheckAsync(null!, new PermissionRequest("x")), Throws.ArgumentNullException);
             Assert.That(() => service.CheckAsync(PermissionSubject.Anonymous, null!), Throws.ArgumentNullException);
             Assert.That(() => service.CheckManyAsync(null!), Throws.ArgumentNullException);
             Assert.That(() => service.IsAllowedAsync(" "), Throws.ArgumentException);
+        });
+    }
+
+    [Test]
+    public async Task CheckAsync_WithoutATenantContext_AppliesNoTenantRules()
+    {
+        await AddAsync(Rule(ContentPermissions.Edit, PermissionEffect.Allow, PermissionRuleScope.Tenant, Tenant),
+            Rule(ContentPermissions.Delete, PermissionEffect.Allow, PermissionRuleScope.Tenant, Tenant));
+        var service = new PermissionService(TestContexts.Cms(_db), _cache, _actors, _sites);
+        var subject = new PermissionSubject("u1", new HashSet<string> { "Editor" }, true, false);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await service.IsAllowedAsync(ContentPermissions.Edit), Is.False);
+            Assert.That((await service.CheckAsync(subject, new PermissionRequest(ContentPermissions.Delete))).Allowed, Is.False);
         });
     }
 }

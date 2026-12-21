@@ -18,9 +18,8 @@ registries), ContentZones and Routing (the widget and page type registries)
 ## 1. Overview
 
 Admins give roles permissions with **rules**. A rule allows or denies one permission to one role, on a target, in a scope,
-under optional conditions. The rules are stored and listed here. **Nothing checks them yet**: writes are still decided by
-`RoleLifecycleGuard` and the role checks of [Area 8](08-identity-auth.md); `IPermissionService` answers, but no caller
-asks it yet.
+under optional conditions. Every content write is checked against them (§5). Reads, the admin's own screens and named
+permissions still follow the role checks of [Area 8](08-identity-auth.md).
 
 ## 2. The catalogue
 
@@ -43,6 +42,10 @@ are not listed: an item rule names any node.
 **Default rules** (`PermissionDefaultRule`, declared with `cms.AddDefaultPermissionRule`) are system-wide role rules that
 installations start with: Admin gets `*`; Editor gets view, create, edit, publish, unpublish, restore, move and submit, and
 `admin.use`. A default rule naming a permission nothing declares stops the startup.
+
+The admin host's boot step "Default permission rules" (`PermissionDefaultsSeeder`) stores each default once, as a system
+rule, and records its key in `PermissionDefaultsApplied` (main database). A default with a ledger row is never added again,
+so one an admin changed or deleted stays as they left it; a new default (a module added later) is stored at the next boot.
 
 ## 3. Rules
 
@@ -97,3 +100,33 @@ of the rules. It checks the current actor; `CheckAsync(subject, …)` checks som
 its item rules) through the data cache (`IContentReadCache`, key `permissions:rules`), which keys by tenant and
 generation. Any rule change moves that generation (item rules through the public change detector, role rules through the
 catalog stamp), so it applies at once on every host. Inside an open transaction the rules are read from the database.
+
+## 5. Writes
+
+`PermissionLifecycleGuard` is the admin's authorization guard ([Area 20](20-content-lifecycle.md#4-guards)). It allows the
+system, and asks every other actor's rules for the content permissions of the action, on the item:
+
+| Action | Needs |
+|---|---|
+| Save | create (a new item) or edit |
+| Publish, Unpublish, Delete | themselves |
+| Restore a version | restore |
+| Delete version, Delete variant | delete |
+| Move, Reorder | move (a reorder: on the children of the parent) |
+| Create variant | create |
+| Page-history Revert | restore and publish |
+| Discard unpublished changes | edit and publish |
+
+The request carries the item's creator, its current draft's state in the variant, and its containment parents nearest first
+(`IContentAncestry`: a zone item's zone, the zone's page or container item, a page's parent page, an article's list), plus the
+page or layout a zone item belongs to. A create's creator is the actor.
+
+**Cascades.** The gate asks the guard again for each nested write of a user's action on another item, and one refusal
+refuses and rolls back the whole action ([Area 20](20-content-lifecycle.md#3-runs-one-check-per-user-action)).
+
+**Fields.** `IContentFieldGuard` (`ContentFieldGuard`) compares the old and new value of each form field of the type
+(`PermissionCatalogue.Fields`, read by name from a form, a stored row, or its version) and asks `content.edit` on each changed
+field. A refusal names the fields: "You are not allowed to change Title, Answer." It is asked by the write handler before a
+save (the current draft's form, or a new item's empty form, against the posted one) and a restore (the current draft against
+the restored version), and by the page-history revert for the page or layout and each zone item it rewrites. So the admin,
+MCP and the history screens share it. The system is never checked.

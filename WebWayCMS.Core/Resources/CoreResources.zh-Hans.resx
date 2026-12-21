@@ -1068,6 +1068,9 @@
   <data name="Widgets can only be moved between zones of the same page." xml:space="preserve">
     <value>小组件只能在同一页面的区域之间移动。</value>
   </data>
+  <data name="You are not allowed to change {0}." xml:space="preserve">
+    <value>您无权更改 {0}。</value>
+  </data>
   <data name="You are not allowed to create a variant of this content." xml:space="preserve">
     <value>您无权为此内容创建变体。</value>
   </data>

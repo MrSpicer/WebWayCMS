@@ -21,15 +21,17 @@ public sealed class PermissionService : IPermissionService
     private readonly IContentReadCache _cache;
     private readonly IContentActorContext _actors;
     private readonly ISiteContext _sites;
-    private readonly ITenantContext _tenants;
+    private readonly ITenantContext? _tenants;
 
-    public PermissionService(CmsDbContext context, IContentReadCache cache, IContentActorContext actors, ISiteContext sites, ITenantContext tenants)
+    /// <param name="tenants">The current tenant; null on a host built without the CMS's database services (no tenant rules).</param>
+    public PermissionService(
+        CmsDbContext context, IContentReadCache cache, IContentActorContext actors, ISiteContext sites, ITenantContext? tenants = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
         _actors = actors ?? throw new ArgumentNullException(nameof(actors));
         _sites = sites ?? throw new ArgumentNullException(nameof(sites));
-        _tenants = tenants ?? throw new ArgumentNullException(nameof(tenants));
+        _tenants = tenants;
     }
 
     public async Task<PermissionDecision> CheckAsync(PermissionRequest request, CancellationToken ct = default)
@@ -40,7 +42,7 @@ public sealed class PermissionService : IPermissionService
         ArgumentNullException.ThrowIfNull(subject);
         ArgumentNullException.ThrowIfNull(request);
         var rules = await RulesAsync(ct);
-        return rules.Evaluate(subject, request, _tenants.TenantId, SiteId());
+        return rules.Evaluate(subject, request, _tenants?.TenantId, SiteId());
     }
 
     public async Task<IReadOnlyList<PermissionDecision>> CheckManyAsync(IReadOnlyList<PermissionRequest> requests, CancellationToken ct = default)
@@ -53,7 +55,7 @@ public sealed class PermissionService : IPermissionService
         if (subject.IsSystemAdmin || requests.Count == 0)
             return requests.Select(r => PermissionRuleSet.Empty.Evaluate(subject, r, null, null)).ToList();
         var rules = await RulesAsync(ct);
-        var tenantId = _tenants.TenantId;
+        var tenantId = _tenants?.TenantId;
         var siteId = SiteId();
         return requests.Select(r => rules.Evaluate(subject, r, tenantId, siteId)).ToList();
     }

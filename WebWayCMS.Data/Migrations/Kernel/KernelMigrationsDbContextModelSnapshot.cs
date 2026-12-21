@@ -618,6 +618,20 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.ToTable("PageLayouts", (string)null);
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.PermissionDefaultAppliedDTO", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(700)
+                        .HasColumnType("character varying(700)");
+
+                    b.Property<DateTime>("AppliedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("PermissionDefaultsApplied", (string)null);
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.PermissionRuleDTO", b =>
                 {
                     b.Property<Guid>("Id")

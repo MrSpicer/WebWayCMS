@@ -137,7 +137,7 @@ public static class McpToolHelpers
     /// <summary>
     /// Refuses the call unless the content lifecycle guards allow the caller <paramref name="action"/> on the
     /// handler's type (the rule <c>AdminContentController</c> applies). Without a gate (unit tests) the handler's
-    /// role rule (<see cref="RoleLifecycleGuard.RolesFor"/>) is applied to the caller directly.
+    /// role rule (<see cref="RoleAccess.RolesFor"/>) is applied to the caller directly.
     /// </summary>
     public static async Task RequireAsync(
         IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, IMcpCaller caller,
@@ -146,7 +146,7 @@ public static class McpToolHelpers
         var publishing = action is ContentLifecycleAction.Publish or ContentLifecycleAction.Unpublish;
         var allowed = lifecycle != null
             ? (await lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct)).Allowed
-            : RoleAccess.Allows(RoleLifecycleGuard.RolesFor(handler, action), caller.User);
+            : RoleAccess.Allows(RoleAccess.RolesFor(handler, action), caller.User);
         if (!allowed)
             throw new McpException(publishing
                 ? $"You do not have permission to publish '{handler.ContentType}' content."

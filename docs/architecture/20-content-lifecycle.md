@@ -6,7 +6,7 @@
   `DefaultContentActorContext`, `SystemActorScope`, `IContentLifecycleGuard`, `ContentGuardDecision`,
   `IContentLifecycleHandler`, `ContentLifecycleEvent`, `ContentChange`, `ContentChangeKind`, `IContentChangeRecorder`,
   `ContentLifecycleTransactionInterceptor`
-- `WebWayCMS.Controllers.Admin.Handlers` — `RoleLifecycleGuard` (the CMS's own guard)
+- `WebWayCMS.Services.Permissions` — `PermissionLifecycleGuard` (the CMS's own guard, [Area 24](24-permissions.md))
 - `WebWayCMS.Services.ContentWriting` — `ContentWriteServices` (how a `ContentWriteHandler` receives the gate)
 - `WebWayCMS.Startup` — `HttpContentActorContext`
 
@@ -65,9 +65,15 @@ on the page as well as the item.
 - If no run is active on the current async flow, the gate asks the guards. A denial returns `denied(reason)`
   without running `work`. A guard that denies without a reason gets `ContentLifecycle.DeniedMessage(action)`
   ("You are not allowed to publish this content.").
-- If a run **is** active, the nested call **joins** it. The guards are not asked again, and its writes become
-  part of the outer event. A page publish therefore asks once, and its zone item publishes, route
-  publishes and descendant re-projections are covered by that check.
+- If a run **is** active, the nested call **joins** it, and its writes become part of the outer event. For a user, a
+  nested call on another item (or another action) asks the guards **for that item**: each item of a cascade (a page
+  publish's zone items, a delete's containment children, a move's descendants) is checked on its own. A refusal throws
+  `ContentLifecycleDeniedException`, and the outermost run refuses the whole action with that reason. The system's nested
+  calls, and a nested call repeating the run's own action on its own item, are not asked again.
+- **A user's action is all or nothing.** The outermost run of a user's action opens a transaction (unless one is open
+  already) and rolls it back when the work throws or an item was refused, even if the work swallowed the exception. In
+  a caller's transaction the refusal is returned, and the caller's failed result rolls it back. A store write that
+  needs a transaction of its own joins an open one.
 - `RunAsSystemAsync` does the same as the system actor (§5).
 - `AuthorizeAsync(operation)` asks the guards without running anything. The admin controller uses it for its
   403s, and MCP uses it for its tool errors.
@@ -127,11 +133,10 @@ services that themselves depend on the gate. They run in registration order, and
 rendering-only one, refuses every write whose actor is not the system. A host without the admin that lets users write
 registers its own with `cms.AddAuthorizationGuard<T>()`.
 
-**`RoleLifecycleGuard`** is the admin's authorization guard (admin mode only). It allows the system actor. For everyone else it applies the
-role rule of the content type's admin handler: `PublishRoles` for `Publish`/`Unpublish`, Admin for
-`Revert`/`Discard`, and `WriteRoles` for everything else. A type with no handler (e.g. `contentzoneitems`,
-`contentzones`) is Admin only. The rule is `RoleLifecycleGuard.RolesFor(handler, action)`. A controller or
-toolset built without the gate (unit tests) applies the same rule directly.
+**`PermissionLifecycleGuard`** is the admin's authorization guard (admin mode only). It allows the system actor. For everyone
+else it asks the permission rules ([Area 24](24-permissions.md#5-writes)) for the content permissions the action needs, on the
+item with its creator, draft state and containment parents. A controller or toolset built without the gate (unit tests)
+applies the handler's role rule directly (`RoleAccess.RolesFor`).
 
 ## 5. Actors and System Writes
 
@@ -152,7 +157,7 @@ Scheduled publishing ([Area 22](22-scheduled-publishing.md)) acts **as the user 
 `UserActorScope.Begin(principal)` makes `HttpContentActorContext` and `HttpContentUserContext` answer with that
 principal outside a request (the system scope still wins), so the guards decide on that user's current roles.
 
-A guard decides whether to allow the system; `RoleLifecycleGuard` always does.
+A guard decides whether to allow the system; `PermissionLifecycleGuard` always does.
 
 ## 6. Events
 
@@ -198,7 +203,7 @@ node delete. See [23-content-variants](23-content-variants.md#4-writes).
 | `ContentLifecycle` (scoped), forwarded as `IContentLifecycle` and `IContentChangeRecorder`; `HttpContentActorContext`; `ContentWriteServices` | `CmsRenderingRegistration` (both modes) |
 | `ContentLifecycleTransactionInterceptor` (singleton, an EF interceptor on `CmsDbContext`) | `CmsDatabaseRegistration` |
 | `AuthorizationLifecycleGuard` | `CmsRenderingRegistration` (both modes) |
-| `RoleLifecycleGuard`, as an `IContentAuthorizationGuard` | `AdminModule` (admin mode) |
+| `PermissionLifecycleGuard`, as an `IContentAuthorizationGuard` | `AdminModule` (admin mode) |
 | `ContentActivityLifecycleHandler` (the editors' change feed, [Area 21](21-editing-awareness.md)) | `EditingAwarenessModule` (admin mode) |
 | a host's guard / authorization guard / handler | `IWebWayCmsBuilder.AddLifecycleGuard<T>()` / `AddAuthorizationGuard<T>()` / `AddLifecycleHandler<T>()` (scoped, once per type) |
 

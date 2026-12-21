@@ -11,4 +11,8 @@ public sealed record PermissionDefaultRule(
     string Permission,
     PermissionEffect Effect = PermissionEffect.Allow,
     PermissionTargetKind TargetKind = PermissionTargetKind.Everything,
-    string? TargetKey = null);
+    string? TargetKey = null)
+{
+    /// <summary>What identifies the rule in the ledger of stored defaults: every field, without case.</summary>
+    public string Key => $"{RoleName.Trim()}|{Permission}|{Effect}|{TargetKind}|{TargetKey}".ToLowerInvariant();
+}

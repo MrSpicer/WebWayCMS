@@ -143,7 +143,7 @@ their admin screens.
 - `IAdminHandlerRegistry` → `AdminHandlerRegistry` (scoped)
 - One `IAdminCrudHandler` per kernel admin screen (`AddAdminCrudHandler<T>()`): a `…AdminHandler` over each content type's
   write handler (a content module registers its own), plus `CMSRouteModel` and `FormComponentRegistrationModel`, which edit no content type
-- `RoleLifecycleGuard` as the `IContentAuthorizationGuard`
+- `PermissionLifecycleGuard` as the `IContentAuthorizationGuard`, and the "Default permission rules" boot step
 - `AssemblyPart(WebWayCMS.Admin)` + `CompiledRazorAssemblyPart(WebWayCMS.Admin)`
 
 > `AdminHandlerRegistry` builds its map with `handlers.ToDictionary(h => h.ContentType,
