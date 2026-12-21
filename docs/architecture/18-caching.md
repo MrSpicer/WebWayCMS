@@ -91,6 +91,7 @@ Visitors only ever see published content, so the detector bumps for:
 | `CMSRouteDTO` | Added, Modified or Deleted (the live projection table). |
 | `SiteDTO`, `SiteHostnameDTO`, `SiteCultureDTO` | A site's default page layout or default flag changed; a host name or language added, changed or removed (a new or renamed site alone is not public). |
 | `ContentRelation` | Added to or removed from a version that was/is `Published` (the live variant's relations) — including when the version row itself is untouched by the save. |
+| `PermissionRuleDTO` | Added, Modified or Deleted (a rule can hide an item; the cached rules live under this generation too). |
 | `IVersionedContent` rows (DTOs) | Modified or Deleted, when the version they belong to is published as far as the tracked values show. |
 
 Never a bump: drafts (`State = Draft/InReview/Approved/Archived`), change sets, page-set snapshots,
@@ -98,7 +99,7 @@ the seed ledger, media blobs, Identity/user rows, API tokens, form-component reg
 (admin-only rendering).
 
 **The catalog.** `CatalogChangeInterceptor` is on `CatalogDbContext`: every committed save that adds, changes or removes a
-tenant, site, host name, language or setting bumps the catalog's stamp and evicts on this host at once.
+tenant, site, host name, language, setting or role permission rule bumps the catalog's stamp and evicts on this host at once.
 
 **Over-bumping is safe** (extra eviction, no staleness); **under-bumping is not**. The detector is
 deliberately conservative in that direction.

@@ -459,4 +459,31 @@ public class PublicContentChangeDetectorTests
         using var ctx = NewContext();
         Assert.That(PublicContentChangeDetector.IsPublicChange(ctx.ChangeTracker.Entries()), Is.False);
     }
+
+    [Test]
+    public void IsPublicChange_APermissionRuleAddedChangedOrRemoved_True()
+    {
+        var rule = new PermissionRuleDTO { Id = Guid.NewGuid(), RoleName = "Everyone", Permission = "content.view", NodeId = Guid.NewGuid() };
+        using (var ctx = NewContext())
+        {
+            ctx.Add(rule);
+            Assert.That(Detect(ctx), Is.True);
+            ctx.SaveChanges();
+        }
+        using (var ctx = NewContext())
+        {
+            ctx.Update(rule with { Effect = PermissionEffect.Deny });
+            Assert.That(Detect(ctx), Is.True);
+        }
+        using (var ctx = NewContext())
+        {
+            ctx.Remove(rule);
+            Assert.That(Detect(ctx), Is.True);
+        }
+        using (var ctx = NewContext())
+        {
+            ctx.Attach(rule);
+            Assert.That(Detect(ctx), Is.False);
+        }
+    }
 }

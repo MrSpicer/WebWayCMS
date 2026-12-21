@@ -52,6 +52,9 @@ public static class PublicContentChangeDetector
                 case SiteHostnameDTO or SiteCultureDTO
                     when entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted:
                     return true;
+                // A rule can hide an item or a part of it from visitors.
+                case PermissionRuleDTO when entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted:
+                    return true;
                 case ContentRelation relation
                     when entry.State is EntityState.Added or EntityState.Deleted
                         && (versionPublicInSave.GetValueOrDefault(relation.SourceVersionId)

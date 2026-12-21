@@ -124,6 +124,8 @@ internal static class CmsRenderingRegistration
         foreach (var rule in KernelPermissions.DefaultRules)
             services.AddSingleton(rule);
         services.AddScoped<IPermissionCatalogue, PermissionCatalogue>();
+        // The rule evaluator: both modes, since the public site checks the Everyone and Signed-in rules too.
+        services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<ContentRelationRegistry>();
 
         // Content relations: one containment filter per request (shared by every store, so each node's
