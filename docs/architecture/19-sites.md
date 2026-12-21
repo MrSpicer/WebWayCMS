@@ -1,4 +1,4 @@
-# Area 19: Sites
+# Area 19: Sites and Tenants
 
 **Namespaces:**
 - `WebWayCMS.Data.Models` — `SiteDTO`, `SiteHostnameDTO`, `SiteHostnameKind`; `ContentNode.SiteId`, `CMSRouteDTO.SiteId`,
@@ -6,12 +6,15 @@
 - `WebWayCMS.Data.Services.Sites` — `ISiteContext` / `HostSiteContext`, `ISiteScope` / `SiteScope`, `ISiteResolver` /
   `SiteResolver`, `SiteResolution`, `SiteOptions`, `UnknownHostMode`, `ISiteRegistry` / `SiteRegistry`, `ISiteService` /
   `SiteService`, `SiteDefinition`, `SiteDeclarations`, `SiteInfo`, `SiteHostnameInfo`, `SiteHostnames`
-- `WebWayCMS.Data.DbContexts` — `CmsQueryFilters` (the `Site` filter), `CmsDbContext.CurrentSiteId` /
+- `WebWayCMS.Data.Services.Tenancy` — `ITenantService`, `ITenantProvisioner`, `ITenantMirror`, `ITenantConnectionResolver`,
+  `ITenantDataProtection`, `ITenantSecretPolicy`, `ICatalogGuard`, `TenantOverrideScope`; `WebWayCMS.TenancyOptions`
+- `WebWayCMS.Data.Services.Settings` — `ISiteSettings` / `SiteSettings`, `SiteSettingCache`, `ISiteOptions<T>`, `SiteSettingKeys`
+- `WebWayCMS.Data.DbContexts` — `CatalogDbContext`, `CmsQueryFilters` (the `Site` filter), `CmsDbContext.CurrentSiteId` /
   `SiteFilterEnabled` / `SiteIdForNewRow`
 - `WebWayCMS.Services.ContentSeeding` — `ContentSeedSite`, `ContentSeedHostname`, `ContentSeedSiteReader`, `SeedTargets`
 - `WebWayCMS` — `SiteHostMiddleware`, `AdminPathOptions`, `CmsBootStepScope`
-- `WebWayCMS.Startup` — `CmsSiteRegistration` (DI, both modes), `CmsSiteSeeder` (the boot step), `CmsSiteBoot`
-- `WebWayCMS.Mcp` — `SiteToolset` (`list_sites`)
+- `WebWayCMS.Startup` — `CmsSiteRegistration` (DI, both modes), `CmsSiteSeeder` (the boot step), `CmsSiteBoot`, `SitePreparer`, `TenantProvisioner`, `TenantReconcileService`
+- `WebWayCMS.Mcp` — `SiteToolset`, `TenantToolset`, `SiteSettingsToolset`, `SiteGrantToolset`
 
 **Depends on:** Data (entities, `CmsDbContext`), Core (content seed sources)
 **Consumed by:** every content and route read and write, in both deployment modes
@@ -20,20 +23,22 @@
 
 ## 1. Overview
 
-Every content node and every CMS route row belongs to a **site**. One installation, with one database, runs one or more
-sites. A request belongs to the site of its **host name**; all it reads and writes is that site's. One site is the
+Every content node and every CMS route row belongs to a **site**, and every site to a **tenant**. An installation runs one or
+more sites. All of them belong to the **default tenant**, in the main database, unless a tenant with a database of its own is
+added (§10). A request belongs to the site of its **host name**; all it reads and writes is that site's. One site is the
 **default site**, which a single-site installation never has to think about. Sites are declared in content seed files;
 a system Admin can also manage them over MCP ([Area 12](12-mcp-server.md)). There is no admin screen for them, and nothing
-moves content between sites. User accounts, API tokens and media files are shared by all sites, but a user's roles are granted
-per site ([Area 8](08-identity-auth.md#1-role-model)).
+moves content between sites. User accounts and API tokens are shared by all sites, and media files by the sites of a tenant,
+but a user's roles are granted per site ([Area 8](08-identity-auth.md#1-role-model)).
 
 | Piece | What it does |
 |---|---|
-| `Sites` table (`SiteDTO`) | `Id`, `Name`, `IsDefault` (at most one; filtered unique index `UX_Sites_Default`), `CreatedUtc`, `DefaultPageLayoutNodeId` (nullable FK → `ContentNodes`, Restrict: the page layout of pages that pick none; set only by the seed). Not versioned and not a content node, since nodes point at sites. |
+| `Sites` table (`SiteDTO`) | `Id`, `Name`, `IsDefault` (at most one; filtered unique index `UX_Sites_Default`), `CreatedUtc`, `TenantId`, `DefaultPageLayoutNodeId` (nullable FK → `ContentNodes`, Restrict: the page layout of pages that pick none; set only by the seed, in the database of the site's tenant). Not versioned and not a content node, since nodes point at sites. |
 | `SiteHostnames` table (`SiteHostnameDTO`) | `SiteId`, `Hostname` (lowercase, **unique across all sites**), `IsPrimary`, `Kind` (`Both`, `Public` or `Admin`, §3). |
 | `SiteCultures` table (`SiteCultureDTO`) | `SiteId`, `Culture` (lowercase BCP 47, unique per site), `IsDefault` (one per site), `IsPublic` (default on), `Order`. The site's enabled languages. The default culture maps to the `""` variant and its URLs are bare; every other enabled public culture is a URL prefix (`/fr-ca/about`). A culture declared `"public": false` is **admin-only**: usable in the admin and `/_preview?culture=`, but its prefix is never stripped (so a prefixed request is a 404), it gets no `hreflang` links and it never serves as a fallback for another public culture. The default culture is always public. Site configuration, not content. |
-| `ContentNodes.SiteId`, `CMSRoutes.SiteId` | Required, FK → `Sites` (Restrict). |
+| `ContentNodes.SiteId`, `CMSRoutes.SiteId` | FK → `Sites` (Restrict); required on routes. |
 | `ISiteContext` | The current site and its cultures (§3). |
+| `ContentNodes.SiteId` is null | The item belongs to the whole tenant: images and the widget, page type and content type registrations (`ContentTypeScope.Tenant`). |
 | `ISiteScope` | Sets the site of work that is not a request (§4). |
 | `ISiteRegistry` | Every site, host name and culture, in memory. |
 | `Site` query filter | Scopes every read of nodes, versions, content rows and routes to the current site (§5). |
@@ -67,19 +72,28 @@ cultures alone): tags are trimmed and lowercased and invalid ones skipped; the c
 that is no longer declared keeps its flag. Changing the site's existing default
 culture is refused with a warning (the old default keeps the `""` variant; the requested tag is enabled as a prefix),
 because the `""` variant is the default culture and moving it would strand existing content and rows. Enabling a new
-culture whose tag is already the first segment of a route of that site is refused with a warning, so it can never shadow a
-live URL.
+culture whose tag is already the first segment of a route of that site (in the database of its tenant) is refused with a
+warning, so it can never shadow a live URL. It is also refused while that database can't be read.
 
 A site that is no longer declared stays, with its content and host names.
 
 The `site` blocks are read in both modes so that whichever host boots first creates the same sites.
 With seeding off (`ContentSeed:Enabled=false` or `WEBWAYCMS_SKIP_CONTENTSEED=true`) no block is read and a default site is
-generated. `WEBWAYCMS_SKIP_DEFAULTSITE=true` skips the step: for a host without a database, or one that only renders a
-database another host maintains.
+generated. `WEBWAYCMS_SKIP_DEFAULTSITE=true` skips the step, for a host without a database. A host that only renders
+databases another host maintains sets `Tenancy:Provision=false` instead ([Area 11](11-deployment-modes.md)).
+
+**A site added while the host runs** (MCP `create_site`) gets what a boot gives it at once: its registrations, its Home and
+Dashboard and every other `everySite` seed (`ISitePreparer`, under the provisioning lock). Create sites on a host that prepares
+databases: on another one the site stays empty until one that does starts.
+
+**Deleting a site** (`ISiteService.DeleteAsync`, MCP `delete_site`) is refused while it has content. Every site has at least its
+registrations and seeded pages, so that is the usual answer; `deleteContent: true` deletes all of it, history included, with the
+site's routes, seed ledger and settings. The default site can't be deleted.
 
 `SiteRegistry` is a singleton that keeps every site, host name and culture in one snapshot, so a request never queries
 them. It loads on first use, with a synchronous query (the site is read while EF evaluates the filter's parameters), and
-again after a public change on any host (with the other registries, see [Area 18](18-caching.md)) or after 60 seconds. A
+again after a change of a site or a public change on any host (with the other registries, see [Area 18](18-caching.md)) or
+after 60 seconds. A
 failed reload keeps the last good snapshot.
 
 **Upgrading a database** that predates sites: the `AddSites` migration inserts a default site under a
@@ -120,7 +134,18 @@ the admin paths either. Until then it does, as in an installation that declares 
 A kind is not access control. Whoever can reach the server can send any `Host` header, so the admin still depends on its
 sign-in. To keep the admin off a public server, deploy a rendering-only host ([Area 11](11-deployment-modes.md)).
 
-Account links in emails and MCP metadata use `PublicUrl:BaseUrl`, which a site can set for itself (`set_site_setting`).
+Account links in emails and MCP metadata use `PublicUrl:BaseUrl`, which a site can set for itself.
+
+### Settings of a site
+
+Some settings can be different per site or per tenant. They are read in layers: the site's value, else its tenant's, else the
+host's configuration. A site Admin sets them with MCP `set_site_setting`; `SiteSettingKeys` lists what can be set (public URL,
+SMTP, CSP, CKEditor key, media limits, registration, robots.txt) and what only a system Admin sets (`Smtp:*`, `PublicUrl:*`). A
+secret is stored encrypted and never shown.
+
+`SiteSettingCache` keeps each site's rows in memory until a setting changes on any host, or for 60 seconds. When the
+database can't be read, the last known rows are used. A host that has none yet answers **503** rather than run a site on the
+host's configuration, which could send its mail from another site's account.
 
 ## 4. The Site of Other Work
 
@@ -157,9 +182,9 @@ after every model extension, so host content types are covered too:
 
 | Entity | Filter |
 |---|---|
-| `ContentNode` | `SiteId == current` |
-| `ContentVersion` | `Node.SiteId == current` |
-| every `IVersionedContent` root entity (CMS and host types) | `Version.Node.SiteId == current` |
+| `ContentNode` | `SiteId == current`, or null (the whole tenant's) |
+| `ContentVersion` | the same, by its `Node` |
+| every `IVersionedContent` root entity (CMS and host types) | the same, by its `Version.Node` |
 | `CMSRouteDTO` | `SiteId == current` |
 
 The filter expression reads `CmsDbContext.SiteFilterEnabled` and `CurrentSiteId`, which EF re-binds to the
@@ -180,7 +205,7 @@ That applies to global uniqueness checks:
   (`SiteId`, `Culture`, `Pattern`), so every site has its own `/`, and the collision check sees the current site only.
 - `ContentRelations.AnyInAnotherSiteAsync`: tells a picked item of another site from a deleted one, so the form can say "the
   selected item belongs to another site".
-- `MediaLibrary`: the "blob still used by an image" checks, because the media library is shared.
+- `MediaLibrary`: the "blob still used by an image" checks, because the media library belongs to the tenant.
 
 ## 6. Writes
 
@@ -202,11 +227,11 @@ one is given, else the current site. It throws when a site context exists but no
   relations).
 - The in-memory registries hold one snapshot per site. They are all invalidated together.
 
-A public change in one site still empties every site's caches: there is one generation stamp.
+A public change in one site empties the caches of every site of its tenant: there is one generation stamp per database.
 
 ## 8. Surfaces
 
-- **MCP** `list_sites` (read-only): every site with `isDefault`, `isCurrent`, its host names and its enabled
+- **MCP** ([Area 12](12-mcp-server.md)): the site, tenant, settings and grant tools. `list_sites` answers every site with `isDefault`, `isCurrent`, its host names and its enabled
   cultures (`{ culture, isDefault, isPublic }`).
 - **Dashboard:** the Site section's heading names the request's site (`DashboardSiteSummary.SiteName`).
 - The admin shows and edits the site of the host name it is opened on. MCP works on the site of the host name it is called
@@ -252,12 +277,102 @@ ledger) and synced on every boot, so the seed owns it; `ISiteService.SetDefaultP
 counts as a public change (cache bump). A page layout that is a site's default can't be deleted. The block is not part
 of any item's hash, so adding it re-applies nothing.
 
-## 10. Not Supported
+## 10. Tenants
 
-- Admin screens to create, edit and delete sites, and an operation that moves a node and its containment subtree between
-  sites.
-- A default page layout for a site of a tenant that has its own database, and the other limits of such tenants in
-  [known issues](../known-issues.md).
+A tenant is one customer's data: its sites, content, routes and media in **a database of its own**. What belongs to the
+installation stays in the **main database**, the *catalog*: users and their grants, API tokens, tenants, sites, host names,
+languages, settings, logs and the Data Protection keys. The default tenant's content is in the main database too, so an
+installation without other tenants has one database.
+
+```
+main database                                tenant database
+  users, grants, tokens, logs                  content, routes, media, registrations
+  tenants (with their connection strings)      copy of the tenant's sites, host names,
+  sites, host names, languages, settings  ──►  languages and settings
+  Data Protection keys                         the tenant's own Data Protection keys
+  the default tenant's content
+```
+
+Create one with a `tenant` block in a seed file ([Area 15](15-content-seeding.md#3-file-format)) or with MCP `create_tenant`,
+then give it sites. There is no tool that deletes a tenant; `Disabled` turns it off. The default tenant can't be disabled.
+
+**Provisioning** (`TenantProvisioner`) creates the database when it does not exist, migrates it, gives it its key ring, copies
+the tenant's sites and settings, and prepares its sites like a boot does. It runs at every boot, when a tenant is created or
+activated, and when its connection string changes. The database user needs `CREATEDB`, unless you create the database first and
+make that user its owner.
+
+| State | Meaning |
+|---|---|
+| `Provisioning` | Created, not finished yet |
+| `Active` | Served |
+| `Unavailable` | Its database failed: its host names answer **503**, every other tenant is served as usual |
+| `Disabled` | Turned off by a system Admin: 503, and nothing retries it |
+
+**The periodic run** (`TenantReconcileService`, every `Tenancy:ReconcileInterval`) copies each active tenant's sites and settings
+again, in case a copy failed, and retries the tenants that are `Unavailable` or still `Provisioning`.
+
+**The copy** (`TenantMirror`) is what a host that sees only the tenant's database reads. Edit the catalog, never the copy. It is
+updated with every change of a site or setting and writes only what differs. The one value a tenant's database owns is a
+site's default page layout, since the layout itself is in that database.
+
+**A database that goes down while its tenant is served** does not change the tenant's state. Its cached pages are still shown,
+other requests to it fail with 500, and it is served again as soon as the database answers.
+
+### `Tenancy` settings
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Tenancy:Mode` | `Catalog` | `Isolated`: this host reads only the databases in `Tenancy:Tenants` (§11). Rendering-only hosts only |
+| `Tenancy:Provision` | `true` | Whether this host migrates, seeds and provisions. Off, it only serves; an isolated host never does |
+| `Tenancy:ReconcileInterval` | `00:05:00` | Time between periodic runs; `0` turns them off |
+| `Tenancy:MaxPoolSize` | `20` | The most connections one host opens to one tenant's database. A `Maximum Pool Size` in the connection string wins. PostgreSQL allows 100 connections by default, for all hosts and tenants on the server together |
+| `Tenancy:Served` | *(all)* | Tenant or site ids this host serves |
+| `Tenancy:Tenants` | *(none)* | Isolated mode: `TenantId`, `ConnectionString` and optionally `Sites` of each tenant |
+
+### The key ring must be encrypted
+
+The tenants' connection strings are stored encrypted, but with keys that are in the same database. So, outside Development, an
+installation with tenants needs a **certificate** for its key ring (`DataProtection:Certificates`, on every host that uses the
+main database). Without it `create_tenant` is refused, and a host that finds tenants does not start. See
+[Area 8](08-identity-auth.md#data-protection-key-ring).
+
+### In code
+
+`TenantOverrideScope.Use(tenantId)` makes the content context open that tenant's database, for work that names a tenant but no
+site. Inside a site scope the tenant follows from the site. `ICatalogGuard` (DI) is asked before every change of a tenant, site,
+grant or setting made over MCP, and can refuse it with a message.
+
+## 11. Isolated Hosts
+
+A rendering-only host with `Tenancy:Mode=Isolated` is given the databases of the tenants it serves and nothing else: not the
+main database, its connection string or its certificate. So a customer's public site can run on its own servers, and whoever
+takes over that host reaches only that customer's data.
+
+```json
+"Tenancy": {
+  "Mode": "Isolated",
+  "Tenants": [ { "TenantId": "7e4a0000-0000-4000-8000-000000000002", "ConnectionString": "Host=…;Database=customer;Username=customer;…" } ]
+}
+```
+
+- It needs no `ConnectionStrings:DefaultConnection`.
+- It never migrates or seeds. Until a host with the main database has provisioned the tenant, `/healthz/ready` answers 503.
+- It has no accounts: `/Identity` is 404, like the admin.
+- Its database log (Logging module) is written to its first tenant's database.
+- Its first tenant is its default one: a host name none of its sites declares shows that tenant's default site, unless
+  `Sites:UnknownHost=NotFound`.
+- Publishes, host names and settings arrive within one poll ([Area 18](18-caching.md)), through the tenant's database.
+- It protects cookies and form tokens with the first tenant's key ring. That ring is not encrypted by
+  `DataProtection:Certificates`: it protects only what is in the same database.
+
+Give the tenant's database a user of its own that can't connect to the main database. The TestHost's `isolated` service is a
+worked example.
+
+## 12. Not Supported
+
+- Admin screens for tenants and sites, and an operation that moves a node and its containment subtree between sites.
+- Deleting a tenant, or moving a site to another one.
+- Accounts on an isolated host.
 - Sites with different default languages.
-- Content shared between sites. Registrations exist once per site, and uploaded media files are shared as bytes while the
-  image items that use them belong to a site.
+- Content shared between sites. Registrations exist once per site, and uploaded media files are shared as bytes within a
+  tenant.

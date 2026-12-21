@@ -36,8 +36,17 @@
   <data name="Active" xml:space="preserve">
     <value>Actif</value>
   </data>
+  <data name="Another site" xml:space="preserve">
+    <value>Un autre site</value>
+  </data>
+  <data name="Change the sites of {0}" xml:space="preserve">
+    <value>Modifier les sites de {0}</value>
+  </data>
   <data name="Choose an expiry from the list." xml:space="preserve">
     <value>Choisissez une expiration dans la liste.</value>
+  </data>
+  <data name="Choose the token's sites from the list." xml:space="preserve">
+    <value>Choisissez les sites du jeton dans la liste.</value>
   </data>
   <data name="Copied" xml:space="preserve">
     <value>Copié</value>
@@ -53,6 +62,9 @@
   </data>
   <data name="Created" xml:space="preserve">
     <value>Créé</value>
+  </data>
+  <data name="Every site" xml:space="preserve">
+    <value>Tous les sites</value>
   </data>
   <data name="Every user's API tokens" xml:space="preserve">
     <value>Jetons d’API de tous les utilisateurs</value>
@@ -99,6 +111,12 @@
   <data name="Revoked" xml:space="preserve">
     <value>Révoqué</value>
   </data>
+  <data name="Save sites" xml:space="preserve">
+    <value>Enregistrer les sites</value>
+  </data>
+  <data name="Sites" xml:space="preserve">
+    <value>Sites</value>
+  </data>
   <data name="Status" xml:space="preserve">
     <value>Statut</value>
   </data>
@@ -113,6 +131,12 @@
   </data>
   <data name="The token was revoked." xml:space="preserve">
     <value>Le jeton a été révoqué.</value>
+  </data>
+  <data name="The token works only on the sites you tick. Tick none for every site you can use." xml:space="preserve">
+    <value>Le jeton fonctionne uniquement sur les sites cochés. N’en cochez aucun pour tous les sites que vous pouvez utiliser.</value>
+  </data>
+  <data name="The token's sites were saved." xml:space="preserve">
+    <value>Les sites du jeton ont été enregistrés.</value>
   </data>
   <data name="Token" xml:space="preserve">
     <value>Jeton</value>

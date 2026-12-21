@@ -37,6 +37,10 @@ internal static class CmsCachingRegistration
         services.AddSingleton<PublicContentChangeInterceptor>();
         services.AddSingleton<ICacheGenerationStore, CacheGenerationStore>();
         services.AddSingleton<ICmsCacheGeneration, CmsCacheGeneration>();
+        // An isolated host has no catalog; what changes in its tenants' copies moves their own stamps.
+        if (configuration.GetSection(TenancyOptions.SectionName).Get<TenancyOptions>() is not { IsIsolated: true })
+            services.AddSingleton<ICatalogGenerationStore, CatalogGenerationStore>();
+        services.AddSingleton<CatalogChangeInterceptor>();
 
         // AddOutputCache registers IOutputCacheStore; AddHybridCache registers HybridCache.
         services.AddOutputCache();

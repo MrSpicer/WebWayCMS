@@ -11,6 +11,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Hosting;
 
 namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
@@ -25,6 +27,8 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
         /// <summary>The expiry choices offered on the create form, in days (0 = never).</summary>
         public static readonly int[] ExpiryDayOptions = [0, 30, 90, 365];
 
+        private const string UnknownSiteMessage = "Choose the token's sites from the list.";
+
         private readonly UserManager<IdentityUser> _userManager;
         private readonly IConfiguration _configuration;
 
@@ -35,6 +39,16 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
         }
 
         public IReadOnlyList<ApiTokenDTO> Tokens { get; private set; } = [];
+
+        /// <summary>The sites the user may limit a token to: those they are an Admin of. Shown when there are several.</summary>
+        public IReadOnlyList<SiteInfo> Sites { get; private set; } = [];
+
+        /// <summary>The sites each token of <see cref="Tokens"/> is limited to; empty for every site.</summary>
+        public IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> TokenSites { get; private set; } = new Dictionary<Guid, IReadOnlyList<Guid>>();
+
+        /// <summary>The sites ticked on the form; none is every site.</summary>
+        [BindProperty]
+        public List<Guid> SiteIds { get; set; } = [];
 
         /// <summary>The plaintext of a token just created; shown once, never stored.</summary>
         public string? NewToken { get; private set; }
@@ -65,7 +79,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
             var userId = _userManager.GetUserId(User);
             if (userId == null) return NotFound();
 
-            Tokens = await tokens.ListForUserAsync(userId, ct);
+            await LoadAsync(tokens, userId, ct);
             return Page();
         }
 
@@ -86,7 +100,13 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
 
             DateTime? expires = ExpiresInDays > 0 ? DateTime.UtcNow.AddDays(ExpiresInDays) : null;
 
-            var result = await tokens.CreateAsync(userId, Name ?? string.Empty, expires, ct);
+            if (await RefusedSitesAsync([], ct))
+            {
+                ErrorMessage = UnknownSiteMessage;
+                return RedirectToPage();
+            }
+
+            var result = await tokens.CreateAsync(userId, Name ?? string.Empty, expires, SiteIds, ct);
             if (!result.Success)
             {
                 ErrorMessage = result.ErrorMessage;
@@ -102,8 +122,64 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
             NewTokenName = result.Token!.Name;
             McpJsonSnippet = BuildMcpJson(result.PlainToken!);
             Name = null;
-            Tokens = await tokens.ListForUserAsync(userId, ct);
+            await LoadAsync(tokens, userId, ct);
             return Page();
+        }
+
+        /// <summary>Replaces the sites one of the user's own tokens is limited to.</summary>
+        public async Task<IActionResult> OnPostSitesAsync(Guid id, CancellationToken ct)
+        {
+            var tokens = TokenService;
+            if (tokens == null) return NotFound();
+
+            var userId = _userManager.GetUserId(User);
+            if (userId == null) return NotFound();
+
+            // Sites the token has that the user can't choose are posted back, so saving never drops one unseen.
+            var current = await tokens.GetSiteIdsAsync(id, ct);
+            if (await RefusedSitesAsync(current, ct))
+            {
+                ErrorMessage = UnknownSiteMessage;
+                return RedirectToPage();
+            }
+
+            var (success, error) = await tokens.SetSitesAsync(id, userId, actingIsAdmin: false, SiteIds, ct);
+            if (success) StatusMessage = "The token's sites were saved.";
+            else ErrorMessage = error;
+            return RedirectToPage();
+        }
+
+        private async Task LoadAsync(IApiTokenService tokens, string userId, CancellationToken ct)
+        {
+            Tokens = await tokens.ListForUserAsync(userId, ct);
+            Sites = await AdministeredSitesAsync(ct);
+            var sites = new Dictionary<Guid, IReadOnlyList<Guid>>();
+            foreach (var token in Tokens)
+                sites[token.Id] = await tokens.GetSiteIdsAsync(token.Id, ct);
+            TokenSites = sites;
+        }
+
+        /// <summary>Whether the form names a site that is neither the user's to choose nor one of <paramref name="current"/>.</summary>
+        private async Task<bool> RefusedSitesAsync(IReadOnlyCollection<Guid> current, CancellationToken ct)
+        {
+            if (SiteIds.Count == 0) return false;
+            var allowed = (await AdministeredSitesAsync(ct)).Select(s => s.Id).Concat(current).ToHashSet();
+            return !SiteIds.TrueForAll(allowed.Contains);
+        }
+
+        private async Task<IReadOnlyList<SiteInfo>> AdministeredSitesAsync(CancellationToken ct)
+        {
+            var services = HttpContext.RequestServices;
+            if (services.GetService<ISiteService>() is not { } sites || services.GetService<ISiteGrantService>() is not { } grants)
+                return [];
+
+            var administered = new List<SiteInfo>();
+            foreach (var site in await sites.ListAsync(ct))
+            {
+                if (await grants.IsSiteAdminAsync(User, site.Id, site.TenantId, ct))
+                    administered.Add(site);
+            }
+            return administered;
         }
 
         public async Task<IActionResult> OnPostRevokeAsync(Guid id, CancellationToken ct)

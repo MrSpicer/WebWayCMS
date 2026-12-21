@@ -36,8 +36,17 @@
   <data name="Active" xml:space="preserve">
     <value>活跃</value>
   </data>
+  <data name="Another site" xml:space="preserve">
+    <value>其他站点</value>
+  </data>
+  <data name="Change the sites of {0}" xml:space="preserve">
+    <value>更改 {0} 的站点</value>
+  </data>
   <data name="Choose an expiry from the list." xml:space="preserve">
     <value>请从列表中选择过期时间。</value>
+  </data>
+  <data name="Choose the token's sites from the list." xml:space="preserve">
+    <value>请从列表中选择令牌的站点。</value>
   </data>
   <data name="Copied" xml:space="preserve">
     <value>已复制</value>
@@ -53,6 +62,9 @@
   </data>
   <data name="Created" xml:space="preserve">
     <value>创建时间</value>
+  </data>
+  <data name="Every site" xml:space="preserve">
+    <value>所有站点</value>
   </data>
   <data name="Every user's API tokens" xml:space="preserve">
     <value>所有用户的 API 令牌</value>
@@ -99,6 +111,12 @@
   <data name="Revoked" xml:space="preserve">
     <value>已撤销</value>
   </data>
+  <data name="Save sites" xml:space="preserve">
+    <value>保存站点</value>
+  </data>
+  <data name="Sites" xml:space="preserve">
+    <value>站点</value>
+  </data>
   <data name="Status" xml:space="preserve">
     <value>状态</value>
   </data>
@@ -113,6 +131,12 @@
   </data>
   <data name="The token was revoked." xml:space="preserve">
     <value>令牌已撤销。</value>
+  </data>
+  <data name="The token works only on the sites you tick. Tick none for every site you can use." xml:space="preserve">
+    <value>令牌仅在您勾选的站点上有效。不勾选任何站点则适用于您可使用的所有站点。</value>
+  </data>
+  <data name="The token's sites were saved." xml:space="preserve">
+    <value>令牌的站点已保存。</value>
   </data>
   <data name="Token" xml:space="preserve">
     <value>令牌</value>

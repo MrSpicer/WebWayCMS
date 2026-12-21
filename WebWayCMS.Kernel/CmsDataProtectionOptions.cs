@@ -6,8 +6,9 @@ namespace WebWayCMS;
 /// (<c>DataProtectionKeys</c>) under one application name, so every host on that database (admin and
 /// rendering-only, any number of instances) protects and unprotects with the same keys: auth cookies, antiforgery
 /// tokens and emailed account links (invitation, password reset, email confirmation) survive a redeploy and are
-/// valid on every host. The keys are stored unencrypted, like the framework's file-system default on Linux; a
-/// host that wants them encrypted at rest calls <c>AddDataProtection().ProtectKeysWith…()</c> itself.
+/// valid on every host. The keys are stored unencrypted, like the framework's file-system default on Linux, unless
+/// <see cref="Certificates"/> names one or the host calls <c>AddDataProtection().ProtectKeysWith…()</c> itself. A host with
+/// tenants must do either (outside development): these keys protect the tenants' connection strings in the same database.
 /// </summary>
 public sealed class CmsDataProtectionOptions
 {
@@ -31,6 +32,13 @@ public sealed class CmsDataProtectionOptions
     /// </summary>
     public bool PersistToDatabase { get; set; } = true;
 
-    /// <summary>Whether <see cref="ApplicationName"/> is set.</summary>
-    public bool IsValid() => !string.IsNullOrWhiteSpace(ApplicationName);
+    /// <summary>
+    /// The certificates (with their private keys) that encrypt the keys in the database: the first encrypts, each of them
+    /// decrypts, so a new one is put first and the old one kept until no key uses it. Every host on the database needs
+    /// them all. Empty: the keys are stored unencrypted.
+    /// </summary>
+    public List<CmsKeyCertificateOptions> Certificates { get; set; } = [];
+
+    /// <summary>Whether <see cref="ApplicationName"/> is set and every certificate names a file.</summary>
+    public bool IsValid() => !string.IsNullOrWhiteSpace(ApplicationName) && Certificates.TrueForAll(c => !string.IsNullOrWhiteSpace(c.Path));
 }

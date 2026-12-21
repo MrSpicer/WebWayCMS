@@ -26,7 +26,7 @@ public sealed class TenantConnectionResolver : ITenantConnectionResolver
             ?? string.Empty;
         _dataProtection = services.GetService<IDataProtectionProvider>();
         var tenancy = services.GetService<IOptions<WebWayCMS.TenancyOptions>>()?.Value;
-        _isolated = tenancy != null && string.Equals(tenancy.Mode, "Isolated", StringComparison.OrdinalIgnoreCase);
+        _isolated = tenancy is { IsIsolated: true };
         _served = (tenancy?.Tenants ?? []).Where(t => t.ConnectionString.Length > 0)
             .GroupBy(t => t.TenantId).ToDictionary(g => g.Key, g => g.First().ConnectionString);
         if (_isolated && _served.Count > 0)
@@ -57,6 +57,11 @@ public sealed class TenantConnectionResolver : ITenantConnectionResolver
         return connection;
     }
 
-    /// <summary>Forgets a tenant's cached connection (after an update).</summary>
-    public void Invalidate(Guid tenantId) => _cache.TryRemove(tenantId, out _);
+    public void Invalidate(Guid? tenantId = null)
+    {
+        if (tenantId is { } id)
+            _cache.TryRemove(id, out _);
+        else
+            _cache.Clear();
+    }
 }

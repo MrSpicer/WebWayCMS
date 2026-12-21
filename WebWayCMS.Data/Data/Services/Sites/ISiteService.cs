@@ -31,7 +31,7 @@ public interface ISiteService
     /// </summary>
     Task<bool> SetDefaultPageLayoutAsync(Guid siteId, Guid? pageLayoutNodeId, CancellationToken ct = default);
 
-    /// <summary>The ids of the sites whose default page layout is <paramref name="pageLayoutNodeId"/>.</summary>
+    /// <summary>The ids of the current tenant's sites whose default page layout is <paramref name="pageLayoutNodeId"/>.</summary>
     Task<IReadOnlyList<Guid>> GetSitesUsingDefaultPageLayoutAsync(Guid pageLayoutNodeId, CancellationToken ct = default);
 
     /// <summary>Makes <paramref name="siteId"/> the default site; false when it does not exist.</summary>
@@ -40,7 +40,16 @@ public interface ISiteService
     /// <summary>Deletes a non-default site that has no content nodes; refused with a reason when it still has content.</summary>
     Task<(bool Success, string? ErrorMessage)> DeleteAsync(Guid siteId, CancellationToken ct = default);
 
-    /// <summary>Creates a concrete site (not the default) from a full definition, syncing host names, cultures and settings.</summary>
+    /// <summary>
+    /// Deletes a non-default site; with <paramref name="deleteContent"/> together with everything in it, for good, else
+    /// refused with a reason when it still has content.
+    /// </summary>
+    Task<(bool Success, string? ErrorMessage)> DeleteAsync(Guid siteId, bool deleteContent, CancellationToken ct = default);
+
+    /// <summary>
+    /// Creates a concrete site (not the default) from a full definition, syncing host names, cultures and settings, and
+    /// prepares it (<see cref="ISitePreparer"/>), so it serves its Home and admin pages at once.
+    /// </summary>
     Task<SiteInfo?> CreateAsync(SiteDefinition declaration, CancellationToken ct = default);
 
     /// <summary>Renames a site; false when it does not exist or the name is blank.</summary>

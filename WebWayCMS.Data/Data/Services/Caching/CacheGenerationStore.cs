@@ -26,13 +26,16 @@ public class CacheGenerationStore : ICacheGenerationStore
     public CacheGenerationStore(IServiceScopeFactory scopeFactory)
         => _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
 
-    public Task<long> ReadAsync(CancellationToken ct = default)
+    /// <summary>The row holding this stamp.</summary>
+    protected virtual int RowId => SingleRowId;
+
+    public virtual Task<long> ReadAsync(CancellationToken ct = default)
         => new ScopeRunner(_scopeFactory).RunAsync(
             async (context, token) =>
-                (await context.Set<CacheGenerationDTO>().FirstOrDefaultAsync(r => r.Id == SingleRowId, token))?.Value ?? 0,
+                (await context.Set<CacheGenerationDTO>().FirstOrDefaultAsync(r => r.Id == RowId, token))?.Value ?? 0,
             ct);
 
-    public async Task<(bool Success, long? Value, string? ErrorMessage)> BumpAsync(CancellationToken ct = default)
+    public virtual async Task<(bool Success, long? Value, string? ErrorMessage)> BumpAsync(CancellationToken ct = default)
     {
         try
         {
@@ -64,7 +67,7 @@ public class CacheGenerationStore : ICacheGenerationStore
             await connection.OpenAsync(ct);
         await using var command = connection.CreateCommand();
         command.CommandText =
-            $"INSERT INTO \"CacheGenerations\" (\"Id\", \"Value\") VALUES ({SingleRowId}, 1) ON CONFLICT (\"Id\") DO UPDATE SET \"Value\" = \"CacheGenerations\".\"Value\" + 1 RETURNING \"Value\"";
+            $"INSERT INTO \"CacheGenerations\" (\"Id\", \"Value\") VALUES ({RowId}, 1) ON CONFLICT (\"Id\") DO UPDATE SET \"Value\" = \"CacheGenerations\".\"Value\" + 1 RETURNING \"Value\"";
         return (long)(await command.ExecuteScalarAsync(ct))!;
     }
 }

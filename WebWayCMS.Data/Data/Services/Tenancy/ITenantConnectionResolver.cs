@@ -8,4 +8,7 @@ public interface ITenantConnectionResolver
 
     /// <summary>The main (catalog and default tenant) connection string.</summary>
     string MainConnectionString { get; }
+
+    /// <summary>Forgets the known connection of <paramref name="tenantId"/>, or of every tenant when null.</summary>
+    void Invalidate(Guid? tenantId = null);
 }

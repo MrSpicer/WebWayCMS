@@ -151,6 +151,10 @@ entity configuration once — it feeds both the runtime model and the migrations
 ordering is what makes a host table's FK to `ContentVersions` resolvable. Every context has its own history table, so a
 host's migrations and the CMS's never mix.
 
+**Tenants.** A context derived from `CmsExtensionDbContext<TSelf>` is migrated in the main database and in every tenant's own
+([Area 19](19-sites.md#10-tenants)). One that is an `ICatalogDbContext`, as every `AccountsExtensionDbContext<TSelf>` is, is
+migrated in the main database only, so a content table can't have a foreign key to a table of that kind.
+
 ### Tables that hang off a user
 
 An entity configuration belongs to the content context unless it says otherwise. For a table with a foreign key to a
@@ -167,6 +171,8 @@ deleting a `ContentVersion` cascades to the host row.
 `AdminHandlerRegistry` consumes `IEnumerable<IAdminCrudHandler>`, so a host `AdminCrudModel<T>` is
 registered and served by `AdminContentController` (`/wadmin/{contentType}`) with no controller code.
 Because the MCP toolsets dispatch through the same registry, the host type is MCP-visible for free.
+An item belongs to the site it is made on. With `ContentTypeScope.Tenant` (the `scope` argument of `AddContentType`) it belongs
+to all sites of its tenant, like images do.
 The host picks a key that does not collide with the built-ins (two handlers, or two content stores, sharing a
 key throw at first resolution). `AddContentType` also registers the type in `IContentTypeRegistry`, so it gets
 a content type registration (`/wadmin/contenttypes`, named from the `AddContentType` names, else its handler's

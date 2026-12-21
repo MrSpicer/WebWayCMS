@@ -8,6 +8,9 @@ using WebWayCMS.Caching;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Settings;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Tenancy;
 using WebWayCMS.Forms;
 using WebWayCMS.Pages;
 
@@ -138,5 +141,38 @@ public class CmsCacheInvalidationTests
         await invalidation.InvalidateAsync(1);
 
         sites.Received(1).Invalidate();
+    }
+
+    [Test]
+    public async Task CatalogChanged_DropsTheSitesAndSettingsAtOnce_ThenEvicts()
+    {
+        var evicted = new TaskCompletionSource();
+        _dataCache.When(d => d.RemoveByTagAsync(HybridContentReadCache.Tag, Arg.Any<CancellationToken>())).Do(_ => evicted.TrySetResult());
+        var sites = Substitute.For<ISiteRegistry>();
+        var connections = Substitute.For<ITenantConnectionResolver>();
+        var settings = new SiteSettingCache();
+        var loads = 0;
+        void Read() => settings.Get(Guid.Empty, null, () => { loads++; return []; });
+        _ = new CmsCacheInvalidation(_generation, _outputStore, _dataCache, _routeRegistry, _widgetRegistry, _pageControllerRegistry,
+            _formComponentRegistry, sites, null, settings, connections);
+        Read();
+
+        _generation.AdvanceCatalog(1);
+        Read();
+
+        sites.Received().Invalidate();
+        connections.Received(1).Invalidate();
+        Assert.That(loads, Is.EqualTo(2));
+        await evicted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Test]
+    public void CatalogChanged_WithoutTenants_StillDropsTheRegistries()
+    {
+        New();
+
+        _generation.AdvanceCatalog(1);
+
+        _routeRegistry.Received().Invalidate();
     }
 }

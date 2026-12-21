@@ -257,10 +257,27 @@ database (`DataProtectionKeys`, via `CmsKeyRepository`) under one application na
 | `DataProtection:ApplicationName` | `string` | `WebWayCMS` | The application discriminator. Hosts that must share cookies use the same name; two sites on one database that must not trust each other's cookies use different names. Must not be empty (`ValidateOnStart`). |
 | `DataProtection:PersistToDatabase` | `bool` | `true` | When false the CMS configures nothing and the framework default (a per-machine key directory) applies, unless the host configures its own key storage. |
 
-The keys are stored **unencrypted** (the framework logs "No XML encryptor configured" at first key creation), as
-with the file-system default on Linux, so database access implies the ability to forge cookies. A host that wants
-them encrypted at rest adds `services.AddDataProtection().ProtectKeysWithCertificate(…)` (or another
-`ProtectKeysWith*`) after `AddWebWayCms*`. The table belongs to the CMS: host migration contexts
+| `DataProtection:Certificates` | list of `{ Path, Password }` | *(none)* | PKCS #12 (`.pfx`) files with an RSA private key. The first encrypts the keys, all of them decrypt. |
+
+Without a certificate the keys are stored **unencrypted** (the framework logs "No XML encryptor configured" at first key
+creation), as with the file-system default on Linux, so database access implies the ability to forge cookies.
+
+**An installation with tenants must encrypt them**, outside Development: the keys protect the tenants' connection strings, which are in the same
+database ([Area 19](19-sites.md#the-key-ring-must-be-encrypted)).
+
+```bash
+openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=WebWayCMS keys" -keyout key.pem -out cert.pem
+openssl pkcs12 -export -inkey key.pem -in cert.pem -out key-ring.pfx
+```
+
+- Put the same file on **every** host that uses the main database, before any of them starts with it. A host without it can't
+  read the keys: it rejects the others' cookies and can't open a tenant's database.
+- Keep a backup of it apart from the database backups. If it is lost, everyone signs in again and every tenant's connection string
+  and secret setting must be entered again.
+- The keys already stored are encrypted at the next boot of a host that prepares databases.
+- To replace a certificate, put the new one first and keep the old one in the list for as long as a key it encrypted is stored.
+
+A host can call `services.AddDataProtection().ProtectKeysWith…(…)` itself instead, after `AddWebWayCms*`. The table belongs to the CMS: host migration contexts
 (`CmsExtensionDbContext`) exclude it like the other CMS and Identity tables.
 
 ---
@@ -531,6 +548,9 @@ only the `/mcp` endpoint uses; see [Area 12](12-mcp-server.md). A token stops wo
 out or has an unconfirmed email (the same rule as a cookie sign-in), so an admin email change suspends it until
 the new address is confirmed.
 
+An Admin of several sites can limit a token to some of them, when creating it or later in its row (`OnPostSitesAsync`). Only
+sites they are an Admin of are offered; with none ticked it works on every site they can use. On any other site the token gets 403.
+
 ---
 
 ## 12. User Management (Users / User Roles widgets)
@@ -587,6 +607,8 @@ future), **Unconfirmed**, **Active**. A user is shown as "Invited" while an invi
 - **An account is shared by every site.** A site Admin changes the account (email, profile, confirm, lock, sign-in methods,
   tokens, delete) only of a user whose every grant is on that site; for anyone else it takes a system Admin
   (`OutsideSiteMessage`). Otherwise a site Admin could take over the account of someone with more access.
+- **The list, its role filter and the role counts** show the roles a user has on the current site. A membership counts only for a user who has no grant
+  at all (an account from before the grants).
 - **Set roles** decides which roles the user has on the current site, by granting them there. Taking away a role that comes
   from a tenant-wide or system grant removes that grant, so it ends on the other sites too, and needs a system Admin
   (`RolesOutsideSiteMessage`).

@@ -10,7 +10,7 @@
 - **Add a migration** (on the context that owns the table, see [01-data-tier](docs/architecture/01-data-tier.md#migrations)): `dotnet tool restore && dotnet ef migrations add <Name> -p WebWayCMS.Data/WebWayCMS.Data.csproj -s WebWayCMS.Data/WebWayCMS.Data.csproj -c KernelMigrationsDbContext -o Migrations/Kernel`
 - **Run all tests + coverage gate:** `./scripts/RunTests.sh` (or `dotnet test WebWayCMS.sln`)
 - **Run one project's tests:** `dotnet test tests/WebWayCMS.Core.Tests/WebWayCMS.Core.Tests.csproj`
-- **Run integration host end-to-end (dev secrets — the CKEditor key from `CKEDITOR_LICENSE_KEY` or the TestHost user-secret `CKEditor:LicenseKey` — + docker compose; builds the libraries from source via project references, polls `http://localhost:45847`; tears down any existing stack and its DB volume first, so every start is a fresh database — add `-p`/`--persist` to keep the existing volume, or `-u`/`--update` to rebuild and redeploy only the web + rendering + minimal containers of a running stack, keeping postgres/smtp4dev and the data):** `./scripts/StartIntegrationHost.sh`
+- **Run integration host end-to-end (dev secrets — the CKEditor key from `CKEDITOR_LICENSE_KEY` or the TestHost user-secret `CKEditor:LicenseKey` — + docker compose; builds the libraries from source via project references, polls `http://localhost:45847`; tears down any existing stack and its DB volume first, so every start is a fresh database — add `-p`/`--persist` to keep the existing volume, or `-u`/`--update` to rebuild and redeploy only the web + rendering + minimal + isolated containers of a running stack, keeping postgres/smtp4dev and the data):** `./scripts/StartIntegrationHost.sh`
 - **Tear down integration host (drops the DB volume; add `-p`/`--persist` to keep it):** `./scripts/TearDownIntegrationhost.sh`
 
 ## Database Migrations
@@ -54,7 +54,7 @@ put new detail there, not here** (add here only a rule that is easy to break wit
 | Media and images | [16-media-and-images](docs/architecture/16-media-and-images.md) |
 | `[ContentRelation]`, containment, delete cascade, config relations | [17-content-relations](docs/architecture/17-content-relations.md) |
 | Output/data cache, generation stamp, registries | [18-caching](docs/architecture/18-caching.md) |
-| Sites | [19-sites](docs/architecture/19-sites.md) |
+| Sites, tenants, per-site settings, isolated hosts | [19-sites](docs/architecture/19-sites.md) |
 | Guards, lifecycle events, actors | [20-content-lifecycle](docs/architecture/20-content-lifecycle.md) |
 | Presence and change notices | [21-editing-awareness](docs/architecture/21-editing-awareness.md) |
 | Scheduled publish/unpublish | [22-scheduled-publishing](docs/architecture/22-scheduled-publishing.md) |
@@ -91,6 +91,9 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 **Reads and caching**
 - Version selection lives only in `ContentQueryExtensions.AtReadContext`. Mark draft requests only through
   `PreviewConstants.MarkDraftRequest`/`MarkSnapshotRequest` (they also send `no-store`).
+- **The catalog** (users, grants, tokens, tenants, sites, settings, Data Protection keys) is in the main database only; content,
+  routes and media are in the database of the site's tenant. No foreign key or join crosses the two. Code that names a tenant but
+  no site uses `TenantOverrideScope`; a tenant's failing database must never stop the host or another tenant.
 - **Work outside a request opens an `ISiteScope`** (`Use(siteId)`, one per site, or `UseNoSite()`) before it creates its DI scope;
   without one `ISiteContext` throws. A singleton never holds a site. CMS seed files are marked `"everySite": true`.
 - The `Site` query filter scopes every read; opt out (`IgnoreQueryFilters([CmsQueryFilters.Site])`) only for checks that

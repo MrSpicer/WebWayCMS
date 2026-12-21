@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,10 +49,12 @@ public sealed class TenantMirror : ITenantMirror
 
         var sites = await catalog.Sites.AsNoTracking().Include(s => s.Hostnames).Include(s => s.Cultures)
             .Where(s => s.TenantId == tenantId).ToListAsync(ct);
-        await MirrorSitesAsync(tenant, sites, ct);
+        var changed = await MirrorSitesAsync(tenant, tenantId, sites, ct);
         await MirrorSettingsAsync(catalog, tenant, tenantId, connection, sites.Select(s => s.Id).ToList(), ct);
+        // Nothing differs in a periodic run as a rule, and then the tenant's caches stay as they are.
+        if (!changed && !tenant.ChangeTracker.HasChanges())
+            return;
         await tenant.SaveChangesAsync(ct);
-
         await _cacheGeneration.BumpAsync(ct);
     }
 
@@ -71,54 +75,110 @@ public sealed class TenantMirror : ITenantMirror
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             Serilog.Log.ForContext<TenantMirror>().Error(ex,
-                "The sites and settings of tenant {TenantId} could not be copied to its database; its next provisioning copies them.", tenantId);
+                "The sites and settings of tenant {TenantId} could not be copied to its database; the next periodic run copies them.", tenantId);
         }
     }
 
-    private static async Task MirrorSitesAsync(CmsDbContext tenant, IReadOnlyList<SiteDTO> sites, CancellationToken ct)
+    /// <summary>Copies the sites; true when it saved a part already, which the caller's change tracker no longer shows.</summary>
+    private static async Task<bool> MirrorSitesAsync(CmsDbContext tenant, Guid tenantId, IReadOnlyList<SiteDTO> sites, CancellationToken ct)
     {
+        var mirrored = await tenant.Set<SiteDTO>().Include(s => s.Hostnames).Include(s => s.Cultures)
+            .Where(s => s.TenantId == tenantId).ToListAsync(ct);
+
+        // A site the catalog no longer has: its content was removed with it (SiteService.DeleteAsync).
+        foreach (var gone in mirrored.Where(m => sites.All(s => s.Id != m.Id)))
+        {
+            tenant.Set<SiteHostnameDTO>().RemoveRange(gone.Hostnames);
+            tenant.Set<SiteCultureDTO>().RemoveRange(gone.Cultures);
+            tenant.Set<SiteDTO>().Remove(gone);
+        }
+
+        // The filtered index allows one default site, and EF can't see that one row's update frees it for another's.
+        foreach (var former in mirrored.Where(m => m.IsDefault && sites.Any(s => s.Id == m.Id && !s.IsDefault)))
+            former.IsDefault = false;
+        var changed = tenant.ChangeTracker.HasChanges();
+        await tenant.SaveChangesAsync(ct);
+
         foreach (var site in sites)
         {
-            var existing = await tenant.Set<SiteDTO>().Include(s => s.Hostnames).Include(s => s.Cultures)
-                .FirstOrDefaultAsync(s => s.Id == site.Id, ct);
+            var existing = mirrored.FirstOrDefault(m => m.Id == site.Id);
             if (existing == null)
             {
                 existing = new SiteDTO { Id = site.Id };
                 tenant.Set<SiteDTO>().Add(existing);
             }
+            // The default page layout is left alone: it is a node of this database, so it is kept here only.
             existing.TenantId = site.TenantId;
             existing.Name = site.Name;
             existing.IsDefault = site.IsDefault;
             existing.CreatedUtc = site.CreatedUtc;
-            existing.DefaultPageLayoutNodeId = site.DefaultPageLayoutNodeId;
 
-            // Added explicitly: a row with its key already set, reached only through the navigation, would be taken
-            // for an existing one.
-            tenant.Set<SiteHostnameDTO>().RemoveRange(existing.Hostnames);
-            tenant.Set<SiteCultureDTO>().RemoveRange(existing.Cultures);
-            tenant.Set<SiteHostnameDTO>().AddRange(site.Hostnames.Select(h => h with { Id = Guid.NewGuid() }));
-            tenant.Set<SiteCultureDTO>().AddRange(site.Cultures.Select(c => c with { Id = Guid.NewGuid() }));
+            // Replaced when they differ. Added explicitly: a row with its key already set, reached only through the
+            // navigation, would be taken for an existing one.
+            var hostnames = site.Hostnames.Select(h => h with { Id = Guid.Empty }).ToHashSet();
+            if (!hostnames.SetEquals(existing.Hostnames.Select(h => h with { Id = Guid.Empty })))
+            {
+                tenant.Set<SiteHostnameDTO>().RemoveRange(existing.Hostnames);
+                tenant.Set<SiteHostnameDTO>().AddRange(hostnames.Select(h => h with { Id = Guid.NewGuid() }));
+            }
+            var cultures = site.Cultures.Select(c => c with { Id = Guid.Empty }).ToHashSet();
+            if (!cultures.SetEquals(existing.Cultures.Select(c => c with { Id = Guid.Empty })))
+            {
+                tenant.Set<SiteCultureDTO>().RemoveRange(existing.Cultures);
+                tenant.Set<SiteCultureDTO>().AddRange(cultures.Select(c => c with { Id = Guid.NewGuid() }));
+            }
         }
+        return changed;
     }
 
     /// <summary>Copies the tenant's and its sites' settings, secrets protected with the tenant's own keys.</summary>
     private async Task MirrorSettingsAsync(
         CatalogDbContext catalog, CmsDbContext tenant, Guid tenantId, string connection, List<Guid> siteIds, CancellationToken ct)
     {
-        IQueryable<SiteSettingDTO> Own(IQueryable<SiteSettingDTO> rows)
-            => rows.Where(s => (s.Scope == SiteSettingScope.Tenant && s.ScopeId == tenantId)
-                || (s.Scope == SiteSettingScope.Site && siteIds.Contains(s.ScopeId)));
-
         var tenantProvider = await _tenantProtection.GetAsync(tenantId, connection, ct);
         var catalogProtector = _catalogProtection.CreateProtector(Settings.SiteSettings.ProtectorPurpose);
         var tenantProtector = tenantProvider.CreateProtector(Settings.SiteSettings.ProtectorPurpose);
 
-        var rows = await Own(catalog.SiteSettings.AsNoTracking()).ToListAsync(ct);
-        tenant.Set<SiteSettingDTO>().RemoveRange(await Own(tenant.Set<SiteSettingDTO>()).ToListAsync(ct));
-        tenant.Set<SiteSettingDTO>().AddRange(rows.Select(row => row with
+        var rows = await catalog.SiteSettings.AsNoTracking()
+            .Where(s => (s.Scope == SiteSettingScope.Tenant && s.ScopeId == tenantId)
+                || (s.Scope == SiteSettingScope.Site && siteIds.Contains(s.ScopeId)))
+            .ToListAsync(ct);
+        // Without a row in the catalog a mirrored one goes, so those of a deleted site do too.
+        var mirrored = await tenant.Set<SiteSettingDTO>().ToListAsync(ct);
+
+        foreach (var row in rows)
         {
-            Id = Guid.NewGuid(),
-            Value = row.IsSecret ? tenantProtector.Protect(catalogProtector.Unprotect(row.Value)) : row.Value
-        }));
+            var value = row.IsSecret ? catalogProtector.Unprotect(row.Value) : row.Value;
+            var existing = mirrored.FirstOrDefault(m => (m.Scope, m.ScopeId, m.Key) == (row.Scope, row.ScopeId, row.Key));
+            if (existing != null)
+            {
+                mirrored.Remove(existing);
+                // Protecting gives another text each time, so only a secret that differs is protected again.
+                if (existing.IsSecret == row.IsSecret && Read(existing, tenantProtector) == value)
+                    continue;
+                existing.IsSecret = row.IsSecret;
+                existing.Value = Stored(value, row.IsSecret);
+                continue;
+            }
+            tenant.Set<SiteSettingDTO>().Add(row with { Id = Guid.NewGuid(), Value = Stored(value, row.IsSecret) });
+        }
+        tenant.Set<SiteSettingDTO>().RemoveRange(mirrored);
+
+        string Stored(string value, bool secret) => secret ? tenantProtector.Protect(value) : value;
+    }
+
+    /// <summary>A mirrored value as it was before protection; null when the tenant's keys can't read it.</summary>
+    private static string? Read(SiteSettingDTO row, IDataProtector protector)
+    {
+        if (!row.IsSecret)
+            return row.Value;
+        try
+        {
+            return protector.Unprotect(row.Value);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
     }
 }

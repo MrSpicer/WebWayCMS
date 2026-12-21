@@ -6,6 +6,7 @@ using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Registrations;
+using WebWayCMS.Data.Services.Tenancy;
 using WebWayCMS.Forms;
 
 namespace WebWayCMS.Forms;
@@ -40,11 +41,18 @@ public sealed class FormComponentRegistry : IFormComponentRegistry
         _cache = new RegistryCache<Snapshot>(
             "form component",
             scopeFactory,
-            async (services, ct) => BuildSnapshot(await services.GetRequiredService<IFormComponentRegistrationService>().GetActiveAsync(ct)),
+            LoadAsync,
             Snapshot.Empty,
             RefreshInterval,
             snapshot => snapshot.All.Count > 0,
             time);
+    }
+
+    /// <summary>The installation's own rows: whichever tenant's request loads them, only the main database has any.</summary>
+    private static async Task<Snapshot> LoadAsync(IServiceProvider services, CancellationToken ct)
+    {
+        using var main = TenantOverrideScope.Use(TenantDefaults.DefaultTenantId);
+        return BuildSnapshot(await services.GetRequiredService<IFormComponentRegistrationService>().GetActiveAsync(ct));
     }
 
     public IReadOnlyList<FormComponentInfo> GetAll() => _cache.Get().All;

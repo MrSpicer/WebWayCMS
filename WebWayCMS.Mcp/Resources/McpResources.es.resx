@@ -36,8 +36,17 @@
   <data name="Active" xml:space="preserve">
     <value>Activo</value>
   </data>
+  <data name="Another site" xml:space="preserve">
+    <value>Otro sitio</value>
+  </data>
+  <data name="Change the sites of {0}" xml:space="preserve">
+    <value>Cambiar los sitios de {0}</value>
+  </data>
   <data name="Choose an expiry from the list." xml:space="preserve">
     <value>Elija una caducidad de la lista.</value>
+  </data>
+  <data name="Choose the token's sites from the list." xml:space="preserve">
+    <value>Elija los sitios del token en la lista.</value>
   </data>
   <data name="Copied" xml:space="preserve">
     <value>Copiado</value>
@@ -53,6 +62,9 @@
   </data>
   <data name="Created" xml:space="preserve">
     <value>Creado</value>
+  </data>
+  <data name="Every site" xml:space="preserve">
+    <value>Todos los sitios</value>
   </data>
   <data name="Every user's API tokens" xml:space="preserve">
     <value>Tokens de API de todos los usuarios</value>
@@ -99,6 +111,12 @@
   <data name="Revoked" xml:space="preserve">
     <value>Revocado</value>
   </data>
+  <data name="Save sites" xml:space="preserve">
+    <value>Guardar sitios</value>
+  </data>
+  <data name="Sites" xml:space="preserve">
+    <value>Sitios</value>
+  </data>
   <data name="Status" xml:space="preserve">
     <value>Estado</value>
   </data>
@@ -113,6 +131,12 @@
   </data>
   <data name="The token was revoked." xml:space="preserve">
     <value>Se revocó el token.</value>
+  </data>
+  <data name="The token works only on the sites you tick. Tick none for every site you can use." xml:space="preserve">
+    <value>El token solo funciona en los sitios que marque. No marque ninguno para todos los sitios que puede usar.</value>
+  </data>
+  <data name="The token's sites were saved." xml:space="preserve">
+    <value>Se guardaron los sitios del token.</value>
   </data>
   <data name="Token" xml:space="preserve">
     <value>Token</value>

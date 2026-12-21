@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Settings;
 
 namespace WebWayCMS.Data.Services.Sites;
@@ -13,6 +14,7 @@ public sealed class SiteService : ISiteService
     internal const string GeneratedSiteName = "Default site";
     internal const string UnnamedSiteName = "Site";
     internal const string NoContentDatabaseMessage = "No content database is available to check the site.";
+    internal const string DeleteContentFailedMessage = "The site's content could not be deleted.";
     internal const string HasContentMessage = "The site still has content; delete or move its items first.";
     internal const string UnreachableContentMessage = "The database of the site's tenant can't be read, so the site can't be checked for content.";
 
@@ -23,9 +25,10 @@ public sealed class SiteService : ISiteService
     private readonly ISiteSettings? _siteSettings;
     private readonly Tenancy.ITenantMirror? _mirror;
     private readonly IServiceScopeFactory? _scopes;
+    private readonly ISitePreparer? _preparer;
 
     public SiteService(DbContext context, ISiteRegistry registry, CmsDbContext? routes = null, ISiteSettings? siteSettings = null,
-        Tenancy.ITenantMirror? mirror = null, IServiceScopeFactory? scopes = null)
+        Tenancy.ITenantMirror? mirror = null, IServiceScopeFactory? scopes = null, ISitePreparer? preparer = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -33,6 +36,7 @@ public sealed class SiteService : ISiteService
         _siteSettings = siteSettings;
         _mirror = mirror;
         _scopes = scopes;
+        _preparer = preparer;
     }
 
     private async Task ApplySettingsAsync(Guid siteId, IReadOnlyDictionary<string, string> settings, string source, CancellationToken ct)
@@ -61,7 +65,8 @@ public sealed class SiteService : ISiteService
             .OrderByDescending(s => s.IsDefault)
             .ThenBy(s => s.Name)
             .ToListAsync(ct);
-        return sites.Select(ToInfo).ToList();
+        var layouts = await DefaultPageLayoutsAsync(sites, ct);
+        return sites.Select(s => ToInfo(s, layouts.GetValueOrDefault(s.Id))).ToList();
     }
 
     public async Task<SiteInfo?> GetAsync(Guid siteId, CancellationToken ct = default)
@@ -71,7 +76,7 @@ public sealed class SiteService : ISiteService
             .Include(s => s.Hostnames)
             .Include(s => s.Cultures)
             .FirstOrDefaultAsync(s => s.Id == siteId, ct);
-        return site == null ? null : ToInfo(site);
+        return site == null ? null : ToInfo(site, (await DefaultPageLayoutsAsync([site], ct)).GetValueOrDefault(siteId));
     }
 
     public async Task<Guid> EnsureSitesAsync(IReadOnlyList<SiteDefinition> declared, CancellationToken ct = default)
@@ -109,10 +114,11 @@ public sealed class SiteService : ISiteService
         _registry.Invalidate();
         if (_mirror != null)
         {
-            var tenants = sites.Select(s => s.TenantId ?? Tenancy.TenantDefaults.DefaultTenantId).ToList();
-            var defaultTenant = sites.FirstOrDefault(s => s.Id == defaultSite.Id)?.TenantId;
-            if (defaultTenant is { } dt && dt != Guid.Empty) tenants.Add(dt);
-            foreach (var tenant in tenants.Distinct())
+            // The sites' own tenants: a declaration that changes a site names no tenant.
+            var ids = sites.Select(s => s.Id).ToList();
+            var tenants = await _context.Set<SiteDTO>().AsNoTracking()
+                .Where(s => ids.Contains(s.Id)).Select(s => s.TenantId).Distinct().ToListAsync(ct);
+            foreach (var tenant in tenants)
                 await _mirror.TryMirrorAsync(tenant, ct);
         }
         return defaultSite.Id;
@@ -197,7 +203,8 @@ public sealed class SiteService : ISiteService
 
         var existing = await _context.Set<SiteCultureDTO>().Where(c => c.SiteId == site.Id).ToListAsync(ct);
         var existingByCulture = existing.ToDictionary(c => c.Culture, StringComparer.Ordinal);
-        var firstSegments = await RouteFirstSegmentsAsync(site.Id, ct);
+        // Only a language that is not enabled yet can collide with a route.
+        var firstSegments = normalized.TrueForAll(n => existingByCulture.ContainsKey(n.Culture)) ? [] : await RouteFirstSegmentsAsync(site, ct);
 
         var requestedDefault = normalized.FirstOrDefault(n => n.IsDefault).Culture ?? normalized[0].Culture;
         // The "" variant is the site's default culture, so changing which tag it maps to would leave existing default
@@ -218,6 +225,12 @@ public sealed class SiteService : ISiteService
             if (existingByCulture.ContainsKey(culture) || culture == requestedDefault)
             {
                 enabled.Add(culture);
+                continue;
+            }
+
+            if (firstSegments == null)
+            {
+                _logger.Warning("Culture '{Culture}' declared for site {SiteId} is not enabled: the site's routes can't be read, so it could hide a page.", culture, site.Id);
                 continue;
             }
 
@@ -283,46 +296,126 @@ public sealed class SiteService : ISiteService
             await _context.SaveChangesAsync(ct);
     }
 
-    /// <summary>The distinct first segments of the site's route patterns (lowercase), for the culture collision check.</summary>
-    private async Task<HashSet<string>> RouteFirstSegmentsAsync(Guid siteId, CancellationToken ct)
+    /// <summary>
+    /// The distinct first segments of the site's route patterns (lowercase), for the culture collision check; null when
+    /// the database of the site's tenant can't be read.
+    /// </summary>
+    private async Task<HashSet<string>?> RouteFirstSegmentsAsync(SiteDTO site, CancellationToken ct)
     {
-        // This runs outside any site's scope, so filter by id past the site filter.
-        var patterns = await (_routes ?? throw new InvalidOperationException("Reading route patterns needs a content context.")).Set<CMSRouteDTO>()
-            .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
-            .AsNoTracking()
-            .Where(r => r.SiteId == siteId)
-            .Select(r => r.Pattern)
-            .ToListAsync(ct);
+        if (await HasNoDatabaseAsync(site.TenantId, ct))
+            return [];
 
-        return patterns
-            .Select(p => p.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())
-            .Where(segment => !string.IsNullOrEmpty(segment))
-            .Select(segment => segment!)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            return await InTenantAsync(site.TenantId, ReadAsync, _routes
+                ?? throw new InvalidOperationException("Reading route patterns needs a content context."));
+        }
+        catch (Exception ex) when (HasOwnDatabase(site.TenantId) && !ct.IsCancellationRequested)
+        {
+            _logger.Error(ex, "The routes of site {SiteId} could not be read from the database of tenant {TenantId}.", site.Id, site.TenantId);
+            return null;
+        }
+
+        async Task<HashSet<string>?> ReadAsync(DbContext content)
+        {
+            // This runs outside any site's scope, so filter by id past the site filter.
+            var patterns = await content.Set<CMSRouteDTO>()
+                .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+                .AsNoTracking()
+                .Where(r => r.SiteId == site.Id)
+                .Select(r => r.Pattern)
+                .ToListAsync(ct);
+
+            return patterns
+                .Select(p => p.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())
+                .Where(segment => !string.IsNullOrEmpty(segment))
+                .Select(segment => segment!)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    private static bool HasOwnDatabase(Guid tenantId)
+        => tenantId != Guid.Empty && tenantId != Tenancy.TenantDefaults.DefaultTenantId;
+
+    /// <summary>Whether the site's tenant never had a database, and so has no content.</summary>
+    private async Task<bool> HasNoDatabaseAsync(Guid tenantId, CancellationToken ct)
+        => _context is CatalogDbContext catalog
+           && await catalog.Tenants.AnyAsync(t => t.Id == tenantId && !t.IsDefault && t.ConnectionString == null, ct);
+
+    /// <summary>
+    /// Runs <paramref name="run"/> on the content database of <paramref name="tenantId"/>; on <paramref name="without"/>
+    /// when no scope can be opened for it.
+    /// </summary>
+    private async Task<T> InTenantAsync<T>(Guid tenantId, Func<DbContext, Task<T>> run, DbContext without)
+    {
+        if (_scopes == null)
+            return await run(without);
+        using var tenant = Tenancy.TenantOverrideScope.Use(HasOwnDatabase(tenantId) ? tenantId : Tenancy.TenantDefaults.DefaultTenantId);
+        using var scope = _scopes.CreateScope();
+        return await run(scope.ServiceProvider.GetRequiredService<CmsDbContext>());
+    }
+
+    /// <summary>
+    /// Runs <paramref name="run"/> where the site row holding the default page layout is: the layout is a node of the
+    /// tenant's own database, so its reference is kept in the site row there, never in the catalog's.
+    /// </summary>
+    private Task<T> InSiteRowsAsync<T>(Guid tenantId, Func<DbContext, Task<T>> run)
+        => HasOwnDatabase(tenantId) ? InTenantAsync(tenantId, run, _context) : run(_context);
+
+    /// <summary>The default page layout of each site that has one. A tenant whose database can't be read is left out.</summary>
+    private async Task<Dictionary<Guid, Guid?>> DefaultPageLayoutsAsync(IReadOnlyCollection<SiteDTO> sites, CancellationToken ct)
+    {
+        var layouts = sites.Where(s => !HasOwnDatabase(s.TenantId)).ToDictionary(s => s.Id, s => s.DefaultPageLayoutNodeId);
+        foreach (var tenant in sites.Where(s => HasOwnDatabase(s.TenantId)).GroupBy(s => s.TenantId, s => s.Id))
+        {
+            var ids = tenant.ToList();
+            try
+            {
+                foreach (var row in await InSiteRowsAsync(tenant.Key, c => c.Set<SiteDTO>().AsNoTracking()
+                             .Where(s => ids.Contains(s.Id)).Select(s => new { s.Id, s.DefaultPageLayoutNodeId }).ToListAsync(ct)))
+                    layouts[row.Id] = row.DefaultPageLayoutNodeId;
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                _logger.Warning(ex, "The default page layouts of tenant {TenantId}'s sites could not be read from its database.", tenant.Key);
+            }
+        }
+        return layouts;
     }
 
     public async Task<bool> SetDefaultPageLayoutAsync(Guid siteId, Guid? pageLayoutNodeId, CancellationToken ct = default)
     {
-        var site = await _context.Set<SiteDTO>().FirstOrDefaultAsync(s => s.Id == siteId, ct);
-        if (site == null)
-            return false;
+        var tenantId = await _context.Set<SiteDTO>().AsNoTracking()
+            .Where(s => s.Id == siteId).Select(s => (Guid?)s.TenantId).FirstOrDefaultAsync(ct);
+        return tenantId is { } tenant && await InSiteRowsAsync(tenant, SetAsync);
 
-        if (site.DefaultPageLayoutNodeId != pageLayoutNodeId)
+        async Task<bool> SetAsync(DbContext sites)
         {
-            site.DefaultPageLayoutNodeId = pageLayoutNodeId;
-            await _context.SaveChangesAsync(ct);
-            _logger.Information("Site {SiteId}'s default page layout is now {PageLayoutNodeId}.", siteId, pageLayoutNodeId);
-        }
+            var site = await sites.Set<SiteDTO>().FirstOrDefaultAsync(s => s.Id == siteId, ct);
+            if (site == null)
+                return false;
 
-        return true;
+            if (site.DefaultPageLayoutNodeId != pageLayoutNodeId)
+            {
+                site.DefaultPageLayoutNodeId = pageLayoutNodeId;
+                await sites.SaveChangesAsync(ct);
+                _logger.Information("Site {SiteId}'s default page layout is now {PageLayoutNodeId}.", siteId, pageLayoutNodeId);
+            }
+
+            return true;
+        }
     }
 
     public async Task<IReadOnlyList<Guid>> GetSitesUsingDefaultPageLayoutAsync(Guid pageLayoutNodeId, CancellationToken ct = default)
-        => await _context.Set<SiteDTO>()
+    {
+        // A layout is a node of one tenant's database, the one this request reads content from, and so are the site rows
+        // that can name it.
+        return await (_routes ?? _context).Set<SiteDTO>()
             .AsNoTracking()
             .Where(s => s.DefaultPageLayoutNodeId == pageLayoutNodeId)
             .Select(s => s.Id)
             .ToListAsync(ct);
+    }
 
     private async Task<SiteDTO> CreateDefaultSiteAsync(SiteDefinition? declaration, CancellationToken ct)
     {
@@ -459,7 +552,10 @@ public sealed class SiteService : ISiteService
         return true;
     }
 
-    public async Task<(bool Success, string? ErrorMessage)> DeleteAsync(Guid siteId, CancellationToken ct = default)
+    public Task<(bool Success, string? ErrorMessage)> DeleteAsync(Guid siteId, CancellationToken ct = default)
+        => DeleteAsync(siteId, deleteContent: false, ct);
+
+    public async Task<(bool Success, string? ErrorMessage)> DeleteAsync(Guid siteId, bool deleteContent, CancellationToken ct = default)
     {
         var site = await _context.Set<SiteDTO>().Include(s => s.Hostnames).Include(s => s.Cultures)
             .FirstOrDefaultAsync(s => s.Id == siteId, ct);
@@ -467,8 +563,11 @@ public sealed class SiteService : ISiteService
             return (false, "Site not found.");
         if (site.IsDefault)
             return (false, "The default site cannot be deleted; make another site the default first.");
-        if (await ContentRefusalAsync(site, ct) is { } refusal)
+        if (await RemoveContentAsync(site, deleteContent, ct) is { } refusal)
             return (false, refusal);
+        if (_context is CatalogDbContext)
+            _context.Set<SiteSettingDTO>().RemoveRange(await _context.Set<SiteSettingDTO>()
+                .Where(s => s.Scope == SiteSettingScope.Site && s.ScopeId == siteId).ToListAsync(ct));
         _context.Set<SiteHostnameDTO>().RemoveRange(site.Hostnames);
         _context.Set<SiteCultureDTO>().RemoveRange(site.Cultures);
         _context.Set<SiteDTO>().Remove(site);
@@ -478,34 +577,73 @@ public sealed class SiteService : ISiteService
         return (true, null);
     }
 
-    /// <summary>Why the site's content forbids deleting it, or null. Reads the database of the site's own tenant.</summary>
-    private async Task<string?> ContentRefusalAsync(SiteDTO site, CancellationToken ct)
+    /// <summary>
+    /// Removes what the database of the site's own tenant still holds of the site, or says why the site can't be deleted:
+    /// content that is not deleted refuses it unless <paramref name="deleteContent"/>.
+    /// </summary>
+    private async Task<string?> RemoveContentAsync(SiteDTO site, bool deleteContent, CancellationToken ct)
     {
         if (_scopes == null)
-            return _routes == null ? NoContentDatabaseMessage : await HasContentAsync(_routes, site.Id, ct) ? HasContentMessage : null;
-
-        var tenantId = site.TenantId == Guid.Empty ? Tenancy.TenantDefaults.DefaultTenantId : site.TenantId;
-        // A tenant that never had a database has no content.
-        if (_context is CatalogDbContext catalog
-            && await catalog.Tenants.AnyAsync(t => t.Id == tenantId && !t.IsDefault && t.ConnectionString == null, ct))
+            return _routes == null ? NoContentDatabaseMessage : await RemoveAsync(_routes, null);
+        if (await HasNoDatabaseAsync(site.TenantId, ct))
             return null;
 
         try
         {
-            using var tenant = Tenancy.TenantOverrideScope.Use(tenantId);
+            using var tenant = Tenancy.TenantOverrideScope.Use(HasOwnDatabase(site.TenantId) ? site.TenantId : Tenancy.TenantDefaults.DefaultTenantId);
             using var scope = _scopes.CreateScope();
-            return await HasContentAsync(scope.ServiceProvider.GetRequiredService<CmsDbContext>(), site.Id, ct) ? HasContentMessage : null;
+            return await RemoveAsync(scope.ServiceProvider.GetRequiredService<CmsDbContext>(), scope.ServiceProvider.GetService<ContentStoreHooks>());
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            _logger.Error(ex, "The content of site {SiteId} could not be read from the database of tenant {TenantId}.", site.Id, tenantId);
-            return UnreachableContentMessage;
+            _logger.Error(ex, "The content of site {SiteId} could not be read from or removed from the database of tenant {TenantId}.", site.Id, site.TenantId);
+            return deleteContent ? DeleteContentFailedMessage : UnreachableContentMessage;
+        }
+
+        async Task<string?> RemoveAsync(CmsDbContext content, ContentStoreHooks? hooks)
+        {
+            var nodes = await content.Set<ContentNode>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+                .Where(n => n.SiteId == site.Id).ToListAsync(ct);
+            if (!deleteContent && nodes.Exists(n => !n.IsDeleted))
+                return HasContentMessage;
+            await RemoveSiteContentAsync(content, hooks, site.Id, nodes, ct);
+            return null;
         }
     }
 
-    private static Task<bool> HasContentAsync(CmsDbContext content, Guid siteId, CancellationToken ct)
-        => content.Set<ContentNode>().IgnoreQueryFilters([CmsQueryFilters.Site])
-            .AnyAsync(n => n.SiteId == siteId && !n.IsDeleted, ct);
+    /// <summary>
+    /// Removes a site's nodes for good (the database removes their versions with them), its routes and its seed ledger in
+    /// one transaction. A node that was only marked deleted, and a route, still refer to the site.
+    /// </summary>
+    private static async Task RemoveSiteContentAsync(
+        CmsDbContext content, ContentStoreHooks? hooks, Guid siteId, List<ContentNode> nodes, CancellationToken ct)
+    {
+        await using var transaction = content.Database.IsRelational() && content.Database.CurrentTransaction == null
+            ? await content.Database.BeginTransactionAsync(ct)
+            : null;
+
+        // The site row names its default page layout, which is one of the nodes.
+        var row = await content.Set<SiteDTO>().FirstOrDefaultAsync(s => s.Id == siteId, ct);
+        if (row is { DefaultPageLayoutNodeId: not null })
+        {
+            row.DefaultPageLayoutNodeId = null;
+            await content.SaveChangesAsync(ct);
+        }
+
+        // What other tables keep of these versions goes with them (e.g. the page history entries that captured them).
+        if (hooks != null)
+            await hooks.VersionsDeletingAsync(await content.Set<ContentVersion>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+                .Where(v => v.Node.SiteId == siteId).Select(v => v.Id).ToListAsync(ct), ct);
+
+        content.Set<CMSRouteDTO>().RemoveRange(await content.Set<CMSRouteDTO>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+            .Where(r => r.SiteId == siteId).ToListAsync(ct));
+        content.Set<ContentSeedRecordDTO>().RemoveRange(await content.Set<ContentSeedRecordDTO>()
+            .Where(r => r.SiteId == siteId).ToListAsync(ct));
+        content.Set<ContentNode>().RemoveRange(nodes);
+        await content.SaveChangesAsync(ct);
+        if (transaction != null)
+            await transaction.CommitAsync(ct);
+    }
 
     private Task MirrorAsync(Guid tenantId, CancellationToken ct)
         => _mirror?.TryMirrorAsync(tenantId, ct) ?? Task.CompletedTask;
@@ -531,6 +669,8 @@ public sealed class SiteService : ISiteService
         await ApplySettingsAsync(site.Id, declaration.Settings, declaration.Source, ct);
         _registry.Invalidate();
         await MirrorAsync(site.TenantId, ct);
+        if (_preparer != null)
+            await _preparer.PrepareAsync([site.Id], failsTenant: false, ct);
         return await GetAsync(site.Id, ct);
     }
 
@@ -548,10 +688,10 @@ public sealed class SiteService : ISiteService
         return true;
     }
 
-    private static SiteInfo ToInfo(SiteDTO site)
+    private static SiteInfo ToInfo(SiteDTO site, Guid? defaultPageLayoutNodeId)
         => new(site.Id, site.Name, site.IsDefault,
                site.Hostnames.OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal).Select(h => h.Hostname).ToList(),
-               site.DefaultPageLayoutNodeId,
+               defaultPageLayoutNodeId,
                site.Cultures.OrderByDescending(c => c.IsDefault).ThenBy(c => c.Order).ThenBy(c => c.Culture, StringComparer.Ordinal)
                     .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order, c.IsPublic))
                     .ToList(),

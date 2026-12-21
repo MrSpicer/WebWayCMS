@@ -81,7 +81,7 @@ One shape (a variant item adds optional `culture`/`segment` and `variantOf`):
 `nodeId` and `expectedVersionNumber` are stripped from `fields` before overlay (case-insensitively) —
 the seeder owns identity and must never let a file trigger a stale-version failure or hijack a node.
 
-Two more top-level properties say which site the document's items belong to:
+More top-level properties say which site, and which tenant, the document's items belong to:
 
 - **`site`** (`id`, optional `name`, `default`, `hostnames`, `cultures`, `defaultPageLayout`) declares a site, and the document's
   items belong to it. The boot site step creates and syncs the declared sites in **both** modes, before any content; see
@@ -91,7 +91,12 @@ Two more top-level properties say which site the document's items belong to:
 - **`everySite: true`** applies the items to each site, once per site, so each has its own copy. The CMS's own files are
   marked so. Use it in a module that ships pages every site needs.
 
-A document with neither belongs to the default site. The seeder runs once per site, and `@seed:`, `variantOf` and zone
+- **`tenant`** (`id`, `name`, `connectionString`) declares a tenant with a database of its own, created and provisioned at boot
+  before the sites ([Area 19](19-sites.md#10-tenants)). `connectionString` is the **name of a configuration key** (for example
+  `ConnectionStrings:SecondTenant`), never the connection string itself. Its value is stored encrypted when the tenant is
+  created. The `site` block names its tenant with `"tenant": "{id}"`; without it the site belongs to the default tenant.
+
+A document with neither `site` nor `everySite` belongs to the default site. The seeder runs once per site, and `@seed:`, `variantOf` and zone
 references resolve within the site being seeded: an item cannot point into another site.
 
 ## 4. Discovery Order
@@ -263,7 +268,7 @@ another module ships. A failed seed is logged and retried on the next boot; it n
 
 ## 9. `ContentSeedRecords` Ledger
 
-An unversioned entity (modelled on `CMSRouteDTO`), keyed by the site, the seed id and its variant:
+An unversioned entity (modelled on `CMSRouteDTO`), in the database of the site's tenant, keyed by the site, the seed id and its variant:
 
 - `SiteId` — the site the item was applied to; an every-site item has a row in each
 - `SeedId` (Guid) + `Culture` + `Segment` — the stable seed key and the variant it records (all empty for the default)

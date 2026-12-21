@@ -178,8 +178,9 @@ Every other path keeps `'none'` / `DENY`.
 inline `<script>` blocks. This is why the CKEditor license key reaches the browser through a
 `<meta name="ckeditor-license-key">` tag that `admin.js` reads, rather than an inline assignment.
 
-`style-src` does allow `'unsafe-inline'`, because CKEditor injects styles at runtime and views use
-inline `style` attributes.
+**Accepted limitation: `style-src` allows `'unsafe-inline'`.** CKEditor sets `style` attributes at runtime and views use inline
+ones, and a nonce can't cover attributes. What is left is that injected markup could restyle a page; it can't run a script. Every
+stored rich-text value is sanitized on the server (§1), which is what keeps such markup out.
 
 ### Merge semantics
 
@@ -322,7 +323,12 @@ regardless, so — unlike an MCP personal access token — it is not a server-si
 - [ ] Declare the site's host names in its seed file and set `Sites:UnknownHost=NotFound`, so a name someone else points at the
       server shows nothing. Behind a proxy, pass the original `Host` through (`X-Forwarded-Host` is not read). A `Public`
       host name hides the admin paths but is not access control: see [Area 19](19-sites.md#3-the-site-of-a-request)
-- [ ] Consider running the public host in rendering-only mode — see [Area 11](11-deployment-modes.md)
+- [ ] With tenants that have a database of their own: set `DataProtection:Certificates` on every host that uses the main database
+      (a host refuses to start without it), keep a copy of the certificate apart from the database backups, and give each tenant's
+      database its own user — see [Area 19](19-sites.md#10-tenants)
+- [ ] Limit an API token to the sites it is for
+- [ ] Consider running the public host in rendering-only mode, isolated when it serves one tenant — see
+      [Area 11](11-deployment-modes.md)
 
 ### Forwarded headers
 

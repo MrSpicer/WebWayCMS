@@ -1,7 +1,7 @@
 # Area 18: Caching
 
 **Namespaces:**
-- `WebWayCMS.Data.Services.Caching` — `ICmsCacheGeneration` / `CmsCacheGeneration`, `ICacheGenerationStore` / `CacheGenerationStore`, `PublicContentChangeInterceptor`, `PublicContentChangeDetector`, `IContentReadCache` / `HybridContentReadCache` / `NullContentReadCache`, `ScopeRunner`
+- `WebWayCMS.Data.Services.Caching` — `ICmsCacheGeneration` / `CmsCacheGeneration`, `ICacheGenerationStore` / `CacheGenerationStore`, `ICatalogGenerationStore` / `CatalogGenerationStore`, `CatalogChangeInterceptor`, `PublicContentChangeInterceptor`, `PublicContentChangeDetector`, `IContentReadCache` / `HybridContentReadCache` / `NullContentReadCache`, `ScopeRunner`
 - `WebWayCMS.Data.Models` — `CacheGenerationDTO`
 - `WebWayCMS.Caching` — `CacheOptions` / `CacheOptionsValidator`, `CmsPublicOutputCachePolicy`, `CmsCacheInvalidation`, `CacheGenerationMonitor`
 - `WebWayCMS.Startup` — `CmsCachingRegistration` (the one DI registration point)
@@ -20,7 +20,8 @@ Two caches, one invalidation mechanism:
 | **Output cache** (browser/CDN layer) | Anonymous `200` GET/HEAD responses on public paths | ASP.NET Core `AddOutputCache` (per-process store) | The cross-host generation stamp |
 | **Data read cache** (database layer) | Published-mode content and zone reads (`ContentStore<T>`, `IContentZoneService`) | `AddHybridCache` (`HybridCache`, per-process) | The cross-host generation stamp |
 
-The invalidation mechanism is a **single-row generation stamp in the database**
+The invalidation mechanism is a **generation stamp in the database**, one per tenant database, and a second one in the main
+database for the catalog (tenants, sites, host names, languages and settings; §5)
 (`CacheGenerations`, `CacheGenerationDTO { Id, Value }`). Every host that writes public content
 bumps it at commit (an EF interceptor); every host polls it (a background service, default 5 s).
 When a host observes a higher stamp, it evicts its own output cache by tag, its data cache by tag,
@@ -36,7 +37,7 @@ smallest correct shared invalidation channel that fits the existing infrastructu
 
 | Aspect | Choice | Why |
 |---|---|---|
-| Storage | One row, `Id = 1`, `Value bigint` | One value for the whole database; the row is created lazily by the first bump. |
+| Storage | One row, `Id = 1`, `Value bigint` (the catalog's: `Id = 2`, main database only) | One value for the whole database; the row is created lazily by the first bump. |
 | Bump statement | `INSERT … VALUES (1, 1) ON CONFLICT ("Id") DO UPDATE SET "Value" = "Value" + 1 RETURNING "Value"` | Atomic upsert: two concurrent bumps never collide on a value, so every commit moves the stamp exactly once. A missing row is created at **1**, not 0: reads of a missing row count as generation 0, so a first-ever write must still move the stamp. |
 | Execution | ADO (`GetDbConnection` + `ExecuteScalarAsync`), not `Database.SqlQuery<T>` | EF 10 refuses to compose queries over a non-`SELECT` statement (`SqlQuery` returning `IQueryable` is only composable for `SELECT`/`WITH`). The bump runs post-commit on its own connection, so the statement auto-commits. |
 | No model seed | The row has no `HasData` seed | Host migration contexts (`CmsExtensionDbContext<TSelf>`) mark the table `ExcludeFromMigrations`, but EF *still diffs seed data of excluded tables* — a `HasData` row would demand a spurious host migration on every host that contributes its own tables. |
@@ -60,6 +61,10 @@ A process-local, forward-only counter:
   its local epoch moves (so `Key` changes and `Changed` fires) and this host evicts immediately,
   without claiming a stamp value the database never issued — the next real bump from any host is
   still seen. The other hosts catch up at their TTL.
+
+- Each tenant with a database of its own has a counter (`KeyFor(tenantId)`, `CurrentFor(tenantId)`); the default tenant's is
+  `Key`/`Current`. A publish in one tenant leaves the caches of the others alone.
+- `AdvanceCatalog(observed)` moves **every** tenant's key and raises `CatalogChanged`, once per value of the catalog's stamp.
 
 ## 4. Who bumps: the interceptor and the detector
 
@@ -92,6 +97,9 @@ Never a bump: drafts (`State = Draft/InReview/Approved/Archived`), change sets, 
 the seed ledger, media blobs, Identity/user rows, API tokens, form-component registration rows
 (admin-only rendering).
 
+**The catalog.** `CatalogChangeInterceptor` is on `CatalogDbContext`: every committed save that adds, changes or removes a
+tenant, site, host name, language or setting bumps the catalog's stamp and evicts on this host at once.
+
 **Over-bumping is safe** (extra eviction, no staleness); **under-bumping is not**. The detector is
 deliberately conservative in that direction.
 
@@ -103,7 +111,11 @@ deliberately conservative in that direction.
 2. the data cache by tag `cms-content` (`HybridCache.RemoveByTagAsync`),
 3. the four in-memory registries (`ICMSRouteRegistry`, `IWidgetRegistry`, `IPageControllerRegistry`,
    `IFormComponentRegistry`) — the seeder may have rewritten them in another host,
-4. the site registry (`ISiteRegistry`): sites, host names and cultures.
+4. the site registry (`ISiteRegistry`) and the site settings (`SiteSettingCache`).
+
+For a tenant with a database of its own the tags are `cms-public:{tenantId}` and `cms-content:{tenantId}`. On `CatalogChanged` the
+registries, the settings and the tenants' connection strings are dropped **before** the evictions start, so the next request
+already sees the new sites.
 
 Each step is independent: one failing target never blocks the others, and a failure never surfaces to
 the writer — the cache TTL is the backstop.
@@ -114,8 +126,11 @@ without that, its constructor — the only place the subscription happens — ne
 advances evict nothing. (The output cache would still self-heal, because every stored response varies
 by generation value, see §6; the data cache has no such escape and would serve until its TTL.)
 
-`CacheGenerationMonitor` (a `BackgroundService`) is the **cross-host** half: it reads the stamp every
-`Caching:GenerationPollInterval` (default 5 s) and calls `Advance`. In a split deployment this is how
+`CacheGenerationMonitor` (a `BackgroundService`) is the **cross-host** half: every
+`Caching:GenerationPollInterval` (default 5 s) it reads the catalog's stamp, the main database's and that of each tenant this
+host serves, and advances the matching counter. Tenants are read side by side, and a slow one is not asked again before it has
+answered, so it holds up no other. An isolated host reads its tenants' stamps only; a change of its sites or settings moves
+them, because the copy bumps the tenant's stamp ([Area 19](19-sites.md#10-tenants)). In a split deployment this is how
 a rendering-only host learns about publishes made on the admin host — within one poll interval. A
 failing poll is logged and skipped; the TTL is the backstop, so a transient database outage must not
 stop the host from serving.
@@ -222,6 +237,7 @@ The four singleton registries (`CMSRouteRegistry` 60 s, `WidgetRegistry`, `PageC
 |---|---|---|
 | Public save commits here | Evicted within milliseconds (the bump fires `Changed` locally) | Within one poll interval (default 5 s), or at TTL |
 | Draft-only save | Not evicted (the detector ignores it) | Same |
+| A tenant, site, host name, language or setting changes | At once | Within one poll interval |
 | Bump fails (DB error at flush time) | Evicted (local epoch) | At TTL — the stamp never moved |
 | **Direct SQL write** (bypassing the interceptor) | Not evicted | Not evicted — stale until the next public write moves the stamp, or the TTL. This is by design: the stamp is the channel, and anything that writes outside the interceptor is outside the system. |
 | Database outage during a poll | Logged, skipped; serving continues | Same |

@@ -111,4 +111,31 @@ public class CmsSiteBootTests
 
         _provisioner.DidNotReceiveWithAnyArgs().MarkUnavailableAsync(default, default);
     }
+
+    [Test]
+    public void Only_RunsTheGivenSites_AndNothingOfTheInstallation()
+    {
+        var installation = false;
+        using (var subset = CmsSiteBoot.Only([BrokenOne, Healthy]))
+        {
+            Boot(throwOnError: false, BrokenOne);
+            _app.RunWithNoSite(true, _failures.Add, _ => installation = true);
+
+            Assert.That(_ran, Is.EqualTo(new Guid?[] { BrokenOne, Healthy }));
+            Assert.That((subset.Failures, installation), Is.EqualTo((1, false)));
+        }
+
+        _app.RunWithNoSite(true, _failures.Add, _ => installation = true);
+        Assert.That(installation, Is.True, "only until it is disposed");
+    }
+
+    [Test]
+    public void Only_NoneOfTheSitesExists_RunsNothing()
+    {
+        using var subset = CmsSiteBoot.Only([Guid.NewGuid()]);
+
+        Boot(throwOnError: true, null);
+
+        Assert.That(_ran, Is.Empty);
+    }
 }

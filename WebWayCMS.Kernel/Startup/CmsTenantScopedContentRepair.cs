@@ -1,8 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 
-using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 using Serilog;
 
@@ -19,7 +19,7 @@ namespace WebWayCMS.Startup;
 [ExcludeFromCodeCoverage]
 internal static class CmsTenantScopedContentRepair
 {
-    internal static WebApplication RepairTenantScopedContent(this WebApplication app, bool throwOnError = false)
+    internal static IHost RepairTenantScopedContent(this IHost app, bool throwOnError = false)
     {
         if (CmsStartupHelpers.IsSkipped("WEBWAYCMS_SKIP_MIGRATIONS"))
             return app;

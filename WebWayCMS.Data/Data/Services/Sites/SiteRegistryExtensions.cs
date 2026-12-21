@@ -16,4 +16,18 @@ public static class SiteRegistryExtensions
                || tenant == TenantDefaults.DefaultTenantId
                || sites.TenantIds.Contains(tenant);
     }
+
+    /// <summary>
+    /// The active tenants this host serves (<see cref="TenancyOptions.Served"/> names tenants and sites; empty is
+    /// everything).
+    /// </summary>
+    public static IReadOnlyList<Guid> ServedTenants(this ISiteRegistry sites, TenancyOptions tenancy)
+    {
+        ArgumentNullException.ThrowIfNull(sites);
+        ArgumentNullException.ThrowIfNull(tenancy);
+        var served = tenancy.Served.Select(s => Guid.TryParse(s, out var id) ? id : Guid.Empty).ToHashSet();
+        return served.Count == 0
+            ? sites.TenantIds
+            : sites.TenantIds.Where(t => served.Contains(t) || sites.SiteIdsOfTenant(t).Any(served.Contains)).ToList();
+    }
 }

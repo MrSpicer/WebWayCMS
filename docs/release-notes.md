@@ -3,9 +3,13 @@
 ## 0.0.7
 
 ### Multi-tenancy and isolated render stacks
-- The catalog (users, roles/grants, tenants, sites, host names, cultures, settings, tokens, Data Protection keys) is separated from tenant databases. The default tenant stays in the catalog database. A tenant's own database is created when it does not exist, so its user needs `CREATEDB`, or create the database first. A tenant whose database fails answers 503 and does not stop the host. Read the [open defects](known-issues.md) before using one.
+- The catalog (users, roles/grants, tenants, sites, host names, cultures, settings, tokens, Data Protection keys) is separated from tenant databases. The default tenant stays in the catalog database. A tenant's own database is created when it does not exist, so its user needs `CREATEDB`, or create the database first. A tenant whose database fails answers 503, does not stop the host and is retried every 5 minutes. See [Sites and Tenants](architecture/19-sites.md#10-tenants).
 - Sites have per-site route patterns, tenant-scoped content types (images and registration data), per-site role grants, per-site layered settings (with protected secrets; only a system Admin sets `Smtp:*` and `PublicUrl:*`) and per-site host resolution.
-- MCP now manages tenants, sites, grants and settings, filtered by the caller's grants. A token can be restricted to sites in code only.
+- MCP now manages tenants, sites, grants and settings, filtered by the caller's grants. An API token can be limited to sites on the account's API tokens page.
+- **A certificate is required for tenants.** Outside Development, a host refuses to start when there is a tenant with its own database and `DataProtection:Certificates` is not set. Set the same certificate on every host that uses the main database. Installations without such tenants need none.
+- **A host can leave the databases alone:** `Tenancy:Provision=false` replaces the list of `WEBWAYCMS_SKIP_*` variables on render hosts. `Tenancy:Mode=Isolated` gives a render host one tenant's database and nothing else.
+- **Readiness is stricter:** `/healthz/ready` answers 503 while the main database has pending migrations. A tenant's failing database only makes it `Degraded` (200).
+- `list_roles`, the Users list and the role filter count the roles of the current site only.
 - **Admin is now per site.** Existing Admins become system Admins and keep everything. An Admin you invite or appoint from now on administers the site you are on; for more, use `set_site_grants` with scope `System`. Code that checks `UserManager.IsInRoleAsync(user, "Admin")` sees system Admins only: check the request's principal instead.
 - Prerequisites: apply the additive Kernel, Catalog, Accounts, MCP and Logging migrations. Existing installations are backfilled with a default tenant, system Admins and default-tenant grants.
 

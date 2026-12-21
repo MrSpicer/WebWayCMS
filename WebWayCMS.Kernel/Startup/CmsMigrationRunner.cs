@@ -47,6 +47,18 @@ internal static class CmsMigrationRunner
         return app;
     }
 
+    /// <summary>
+    /// Migrates a tenant's database: every context but the catalog's, whose tables only the main database has. Runs in
+    /// the tenant's scope.
+    /// </summary>
+    internal static void MigrateTenant(IServiceProvider services)
+    {
+        var contributed = services.GetService<CmsMigrationsContextCatalog>()?.Contexts ?? [];
+        foreach (var contextType in contributed.Prepend(typeof(KernelMigrationsDbContext))
+                     .Where(c => !typeof(ICatalogDbContext).IsAssignableFrom(c)))
+            Migrate(contextType, services, Log.ForContext(typeof(CmsMigrationRunner)));
+    }
+
     private static void Migrate(Type contextType, IServiceProvider services, ILogger logger)
     {
         var context = services.GetService(contextType) as DbContext;

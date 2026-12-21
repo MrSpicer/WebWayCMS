@@ -47,10 +47,7 @@ internal static class CmsMiddlewarePipeline
         // The site comes from the host name, so it is resolved after the forwarded headers and before anything reads
         // content, and what the host name does not serve is refused before any endpoint can match.
         app.UseMiddleware<SiteHostMiddleware>();
-        var isolatedMode = string.Equals(
-            app.Configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>()?.Mode,
-            "Isolated", StringComparison.OrdinalIgnoreCase);
-        if (isolatedMode)
+        if (app.Services.GetRequiredService<IOptions<TenancyOptions>>().Value.IsIsolated)
         {
             app.Use(async (context, next) =>
             {
@@ -64,6 +61,7 @@ internal static class CmsMiddlewarePipeline
         }
 
         var hostCspOptions = app.Services.GetRequiredService<IOptions<CspOptions>>().Value;
+        var health = app.Services.GetRequiredService<IOptions<CmsHealthCheckOptions>>().Value;
 
         app.Use(async (context, next) =>
         {
@@ -73,8 +71,21 @@ internal static class CmsMiddlewarePipeline
             var isModal = context.Request.Query["modal"] == "1"
                           && context.Request.Path.StartsWithSegments("/wadmin");
             var frameable = isPreview || isModal;
-            var siteSettings = context.RequestServices.GetService<ISiteSettings>();
-            var cspOptions = siteSettings?.Bind<CspOptions>(CspOptions.SectionName) ?? hostCspOptions;
+            var cspOptions = hostCspOptions;
+            // A probe must be answered while the database, which holds the site's settings, is down.
+            if (!health.IsHealthPath(context.Request.Path.Value) && context.RequestServices.GetService<ISiteSettings>() is { } siteSettings)
+            {
+                try
+                {
+                    cspOptions = siteSettings.Bind<CspOptions>(CspOptions.SectionName);
+                }
+                catch (SiteSettingsUnavailableException ex)
+                {
+                    Log.ForContext(typeof(CmsMiddlewarePipeline)).Error(ex, "The settings of the requested site can't be read; answering 503.");
+                    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                    return;
+                }
+            }
             var cspHeaderName = CspPolicyBuilder.HeaderName(cspOptions);
             var csp = isPreview ? CspPolicyBuilder.BuildForPreview(cspOptions)
                 : isModal ? CspPolicyBuilder.BuildForModal(cspOptions)

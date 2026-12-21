@@ -1,113 +1,145 @@
-using System.Diagnostics.CodeAnalysis;
-
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Tenancy;
 
 namespace WebWayCMS.Data.Services.Sites;
 
-/// <summary>In isolated render mode: the site catalog cache built from the served tenants' mirrors (no catalog connection).</summary>
-[ExcludeFromCodeCoverage]
+/// <summary>
+/// The sites of an isolated host, read from the copies in the served tenants' own databases (it has no catalog). A
+/// tenant whose database can't be read keeps its last known sites; one never read is tried again every
+/// <see cref="RetryInterval"/>, and its sites are unknown until then.
+/// </summary>
 public sealed class IsolatedSiteRegistry : ISiteRegistry
 {
+    /// <summary>How long a change can go unseen when nothing invalidates this registry.</summary>
     public static readonly TimeSpan TimeToLive = TimeSpan.FromSeconds(60);
-    private readonly IOptions<WebWayCMS.TenancyOptions> _options;
+
+    /// <summary>How soon a tenant that could not be read is tried again.</summary>
+    public static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
+
+    private readonly IReadOnlyList<TenancyOptions.ServedTenant> _served;
+    private readonly Func<string, CatalogDbContext> _open;
     private readonly TimeProvider _time;
     private readonly object _gate = new();
+    private readonly Dictionary<Guid, IReadOnlyList<SiteDTO>> _known = new();
     private volatile Snapshot? _snapshot;
     private long _generation;
 
     private sealed record Snapshot(
-        Guid? DefaultSiteId, IReadOnlyList<Guid> SiteIds,
-        IReadOnlyDictionary<Guid, IReadOnlyList<SiteCultureInfo>> Cultures,
-        IReadOnlyDictionary<string, SiteHostnameInfo> Hostnames, bool UsesHostnameKinds,
-        Guid? DefaultTenantId, IReadOnlyList<Guid> TenantIds, IReadOnlyDictionary<Guid, Guid> TenantOfSite,
-        IReadOnlyDictionary<Guid, string> PrimaryHostnames, DateTimeOffset LoadedAt, long Generation);
+        IReadOnlyList<SiteDTO> Sites,
+        IReadOnlyDictionary<Guid, SiteDTO> ById,
+        IReadOnlyDictionary<string, SiteHostnameInfo> Hostnames,
+        IReadOnlyList<Guid> TenantIds,
+        DateTimeOffset StaleAt,
+        long Generation);
 
-    public IsolatedSiteRegistry(IOptions<WebWayCMS.TenancyOptions> options, TimeProvider? time = null)
+    public IsolatedSiteRegistry(IOptions<TenancyOptions> options)
+        : this(options, null)
     {
-        _options = options ?? throw new ArgumentNullException(nameof(options));
+    }
+
+    internal IsolatedSiteRegistry(IOptions<TenancyOptions> options, Func<string, CatalogDbContext>? open, TimeProvider? time = null)
+    {
+        var tenancy = (options ?? throw new ArgumentNullException(nameof(options))).Value;
+        _served = tenancy.Tenants;
+        _open = open ?? (connection => new CatalogDbContext(new DbContextOptionsBuilder<CatalogDbContext>()
+            .UseNpgsql(TenantConnectionPool.Limit(connection, tenancy.MaxPoolSize)).Options));
         _time = time ?? TimeProvider.System;
     }
 
-    public Guid? DefaultSiteId => Current().DefaultSiteId;
-    public IReadOnlyList<Guid> SiteIds => Current().SiteIds;
-    public bool UsesHostnameKinds => Current().UsesHostnameKinds;
-    public Guid? DefaultTenantId => Current().DefaultTenantId;
+    public Guid? DefaultSiteId => Current().Sites.Select(s => (Guid?)s.Id).FirstOrDefault();
+
+    public IReadOnlyList<Guid> SiteIds => Current().Sites.Select(s => s.Id).ToList();
+
+    public bool UsesHostnameKinds => Current().Hostnames.Values.Any(h => h.Kind != SiteHostnameKind.Both);
+
+    public Guid? DefaultTenantId => Current().Sites.Select(s => (Guid?)s.TenantId).FirstOrDefault();
+
     public IReadOnlyList<Guid> TenantIds => Current().TenantIds;
-    public Guid? TenantOfSite(Guid? siteId) => siteId is { } id && Current().TenantOfSite.TryGetValue(id, out var t) ? t : null;
-    public IReadOnlyList<Guid> SiteIdsOfTenant(Guid tenantId) => Current().SiteIds.Where(id => TenantOfSite(id) == tenantId).ToList();
-    public IReadOnlyList<SiteCultureInfo> CulturesOf(Guid? siteId) => siteId is { } id && Current().Cultures.TryGetValue(id, out var c) ? c : [];
-    public string? PrimaryHostname(Guid? siteId) => siteId is { } id && Current().PrimaryHostnames.TryGetValue(id, out var h) ? h : null;
-    public SiteHostnameInfo? FindHostname(string hostname) => Current().Hostnames.GetValueOrDefault(hostname);
+
+    public Guid? TenantOfSite(Guid? siteId) => Find(siteId)?.TenantId;
+
+    public IReadOnlyList<Guid> SiteIdsOfTenant(Guid tenantId)
+        => Current().Sites.Where(s => s.TenantId == tenantId).Select(s => s.Id).ToList();
+
+    public IReadOnlyList<SiteCultureInfo> CulturesOf(Guid? siteId)
+        => (Find(siteId)?.Cultures ?? [])
+            .OrderByDescending(c => c.IsDefault).ThenBy(c => c.Order).ThenBy(c => c.Culture, StringComparer.Ordinal)
+            .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order, c.IsPublic)).ToList();
+
+    public string? PrimaryHostname(Guid? siteId)
+        => (Find(siteId)?.Hostnames ?? [])
+            .OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal)
+            .Select(h => h.Hostname).FirstOrDefault();
+
+    public SiteHostnameInfo? FindHostname(string hostname)
+    {
+        ArgumentNullException.ThrowIfNull(hostname);
+        return Current().Hostnames.GetValueOrDefault(hostname);
+    }
+
     public void Invalidate() => Interlocked.Increment(ref _generation);
+
+    private SiteDTO? Find(Guid? siteId) => siteId is { } id ? Current().ById.GetValueOrDefault(id) : null;
 
     private Snapshot Current()
     {
-        if (_snapshot is { } existing && existing.Generation == Interlocked.Read(ref _generation)
-            && _time.GetUtcNow() - existing.LoadedAt < TimeToLive)
-            return existing;
+        if (Fresh() is { } fresh)
+            return fresh;
         lock (_gate)
-        {
-            if (_snapshot is { } fresh && fresh.Generation == Interlocked.Read(ref _generation)
-                && _time.GetUtcNow() - fresh.LoadedAt < TimeToLive)
-                return fresh;
-            try
-            {
-                return _snapshot = Load();
-            }
-            catch (Exception ex)
-            {
-                Serilog.Log.ForContext<IsolatedSiteRegistry>().Warning(ex, "Failed to load the isolated site mirrors; the last known ones are used.");
-                return _snapshot ?? Empty();
-            }
-        }
+            return Fresh() ?? (_snapshot = Load());
     }
 
-    private Snapshot Empty()
-        => new(null, [], new Dictionary<Guid, IReadOnlyList<SiteCultureInfo>>(), new Dictionary<string, SiteHostnameInfo>(),
-            false, null, [], new Dictionary<Guid, Guid>(), new Dictionary<Guid, string>(), _time.GetUtcNow(), 0);
+    private Snapshot? Fresh()
+        => _snapshot is { } snapshot
+           && snapshot.Generation == Interlocked.Read(ref _generation)
+           && _time.GetUtcNow() < snapshot.StaleAt
+            ? snapshot
+            : null;
 
     private Snapshot Load()
     {
+        // Read before the queries: a change made while they run leaves the snapshot stale on arrival.
         var generation = Interlocked.Read(ref _generation);
-        var served = _options.Value.Tenants;
-        var sites = new List<SiteDTO>();
-        var hostnames = new List<SiteHostnameDTO>();
-        var cultures = new List<SiteCultureDTO>();
-        var tenantIds = new List<Guid>();
-        foreach (var tenant in served)
+        var failed = false;
+        foreach (var tenant in _served)
         {
-            if (tenant.ConnectionString.Length == 0)
-                continue;
-            using var context = new CatalogDbContext(new DbContextOptionsBuilder<CatalogDbContext>().UseNpgsql(tenant.ConnectionString).Options);
-            var tenantSites = context.Sites.AsNoTracking().Include(s => s.Hostnames).Include(s => s.Cultures).ToList();
-            if (tenant.Sites is { Count: > 0 } allowed)
-                tenantSites = tenantSites.Where(s => allowed.Contains(s.Id)).ToList();
-            if (tenantSites.Count == 0)
-                continue;
-            tenantIds.Add(tenant.TenantId);
-            sites.AddRange(tenantSites);
-            hostnames.AddRange(tenantSites.SelectMany(s => s.Hostnames));
-            cultures.AddRange(tenantSites.SelectMany(s => s.Cultures));
-            foreach (var site in tenantSites)
-                site.TenantId = tenant.TenantId;
+            try
+            {
+                _known[tenant.TenantId] = LoadSites(tenant);
+            }
+            catch (Exception ex)
+            {
+                failed = true;
+                Serilog.Log.ForContext<IsolatedSiteRegistry>().Warning(ex,
+                    "The sites of tenant {TenantId} can't be read from its database; its last known ones are used, if any.", tenant.TenantId);
+            }
         }
-        var ordered = sites.OrderByDescending(s => s.IsDefault).ThenBy(s => s.Name).ThenBy(s => s.Id).ToList();
-        return new Snapshot(
-            ordered.Where(s => s.IsDefault).Select(s => (Guid?)s.Id).FirstOrDefault() ?? ordered.Select(s => (Guid?)s.Id).FirstOrDefault(),
-            ordered.Select(s => s.Id).ToList(),
-            cultures.GroupBy(c => c.SiteId).ToDictionary(g => g.Key, g => (IReadOnlyList<SiteCultureInfo>)g
-                .OrderByDescending(c => c.IsDefault).ThenBy(c => c.Order).Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order, c.IsPublic)).ToList()),
-            hostnames.ToDictionary(h => h.Hostname, h => new SiteHostnameInfo(h.SiteId, h.Kind), StringComparer.Ordinal),
-            hostnames.Any(h => h.Kind != SiteHostnameKind.Both),
-            ordered.Where(s => s.IsDefault).Select(s => (Guid?)s.TenantId).FirstOrDefault() ?? tenantIds.FirstOrDefault(),
-            tenantIds,
-            ordered.ToDictionary(s => s.Id, s => s.TenantId),
-            hostnames.GroupBy(h => h.SiteId).ToDictionary(g => g.Key,
-                g => g.OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal).First().Hostname),
-            _time.GetUtcNow(), generation);
+
+        var sites = _served.SelectMany(t => _known.GetValueOrDefault(t.TenantId, []))
+            .OrderByDescending(s => s.IsDefault).ThenBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.Id).ToList();
+        var hostnames = new Dictionary<string, SiteHostnameInfo>(StringComparer.Ordinal);
+        foreach (var hostname in sites.SelectMany(s => s.Hostnames))
+        {
+            if (!hostnames.TryAdd(hostname.Hostname, new SiteHostnameInfo(hostname.SiteId, hostname.Kind)))
+                Serilog.Log.ForContext<IsolatedSiteRegistry>().Warning(
+                    "Host name '{Hostname}' belongs to more than one served site; site {SiteId} does not get it.", hostname.Hostname, hostname.SiteId);
+        }
+
+        return new Snapshot(sites, sites.ToDictionary(s => s.Id), hostnames,
+            _served.Select(t => t.TenantId).Where(id => _known.GetValueOrDefault(id, []).Count > 0).ToList(),
+            _time.GetUtcNow() + (failed ? RetryInterval : TimeToLive), generation);
+    }
+
+    /// <summary>A tenant's sites, without those this host is told not to serve.</summary>
+    private List<SiteDTO> LoadSites(TenancyOptions.ServedTenant tenant)
+    {
+        using var context = _open(tenant.ConnectionString);
+        var sites = context.Sites.AsNoTracking().Include(s => s.Hostnames).Include(s => s.Cultures)
+            .Where(s => s.TenantId == tenant.TenantId).ToList();
+        return tenant.Sites is { Count: > 0 } served ? sites.Where(s => served.Contains(s.Id)).ToList() : sites;
     }
 }

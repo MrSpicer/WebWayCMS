@@ -7,10 +7,11 @@ using Serilog;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Tenancy;
 using WebWayCMS.Forms;
 using WebWayCMS.Pages;
-using WebWayCMS.Data.Services.Sites;
 
 namespace WebWayCMS.Caching;
 
@@ -19,7 +20,7 @@ namespace WebWayCMS.Caching;
 /// through <see cref="PublicContentChangeInterceptor"/>, or another host's write picked up by
 /// <see cref="CacheGenerationMonitor"/>), evict the output cache by <see cref="CmsPublicOutputCachePolicy.Tag"/>,
 /// evict the data cache by <see cref="HybridContentReadCache.Tag"/>, and drop the in-memory
-/// registries: the sites, and the four (routes, widgets, page types, form components) that the seeder may have rewritten.
+/// registries: the sites and their settings, and the four (routes, widgets, page types, form components) that the seeder may have rewritten.
 /// Each step is independent: one failing target never blocks the others, and a failure never
 /// surfaces to the writer — the cache TTL is the backstop.
 /// </summary>
@@ -33,6 +34,8 @@ public sealed class CmsCacheInvalidation
     private readonly IFormComponentRegistry _formComponentRegistry;
     private readonly ISiteRegistry? _siteRegistry;
     private readonly ISiteContext? _siteContext;
+    private readonly SiteSettingCache? _settings;
+    private readonly ITenantConnectionResolver? _connections;
     private readonly ILogger _logger = Log.ForContext<CmsCacheInvalidation>();
 
     public CmsCacheInvalidation(
@@ -44,7 +47,9 @@ public sealed class CmsCacheInvalidation
         IPageControllerRegistry pageControllerRegistry,
         IFormComponentRegistry formComponentRegistry,
         ISiteRegistry? siteRegistry = null,
-        ISiteContext? siteContext = null)
+        ISiteContext? siteContext = null,
+        SiteSettingCache? settings = null,
+        ITenantConnectionResolver? connections = null)
     {
         _outputCacheStore = outputCacheStore ?? throw new ArgumentNullException(nameof(outputCacheStore));
         _dataCache = dataCache ?? throw new ArgumentNullException(nameof(dataCache));
@@ -54,7 +59,22 @@ public sealed class CmsCacheInvalidation
         _formComponentRegistry = formComponentRegistry ?? throw new ArgumentNullException(nameof(formComponentRegistry));
         _siteRegistry = siteRegistry;
         _siteContext = siteContext;
+        _settings = settings;
+        _connections = connections;
         (generation ?? throw new ArgumentNullException(nameof(generation))).Changed += OnGenerationChanged;
+        generation.CatalogChanged += OnCatalogChanged;
+    }
+
+    /// <summary>
+    /// A tenant, site, host name, language or setting changed: every tenant's pages may show it, and their keys have
+    /// moved already, so only what is not keyed by them is dropped.
+    /// </summary>
+    private void OnCatalogChanged()
+    {
+        // The next requests must not find the old sites, so not after the evictions.
+        InvalidateRegistries("catalog");
+        _connections?.Invalidate();
+        _ = InvalidateAsync(0, null);
     }
 
     private void OnGenerationChanged(long value)
@@ -68,6 +88,9 @@ public sealed class CmsCacheInvalidation
     {
         if (_siteRegistry == null || _siteContext == null)
             return null;
+        // Work that names its tenant (a poll of its stamp, provisioning) has no site.
+        if (TenantOverrideScope.TenantId is { } named)
+            return named == _siteRegistry.DefaultTenantId || named == TenantDefaults.DefaultTenantId ? null : named;
         Guid? site;
         try
         {
@@ -107,9 +130,15 @@ public sealed class CmsCacheInvalidation
             _logger.Warning(ex, "Data cache tag eviction failed (generation {Generation})", generation);
         }
 
+        InvalidateRegistries(generation);
+    }
+
+    private void InvalidateRegistries(object generation)
+    {
         try
         {
             _siteRegistry?.Invalidate();
+            _settings?.Invalidate();
             _routeRegistry.Invalidate();
             _widgetRegistry.Invalidate();
             _pageControllerRegistry.Invalidate();

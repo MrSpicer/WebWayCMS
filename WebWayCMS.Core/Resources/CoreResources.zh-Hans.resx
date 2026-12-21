@@ -45,6 +45,9 @@
   <data name="A simple page with configurable heading and content" xml:space="preserve">
     <value>带有可配置标题和内容的简单页面</value>
   </data>
+  <data name="A tenant's database is prepared by activating it." xml:space="preserve">
+    <value>激活租户即可准备其数据库。</value>
+  </data>
   <data name="A tenant-wide item cannot be contained under a site item." xml:space="preserve">
     <value>租户范围的项不能置于站点项之下。</value>
   </data>
@@ -845,6 +848,9 @@
   </data>
   <data name="The singular name, e.g. 'Article List' (&quot;New Article List&quot; buttons, entity pickers)." xml:space="preserve">
     <value>单数名称，例如 'Article List'（“新建”按钮、实体选择器）。</value>
+  </data>
+  <data name="The site's content could not be deleted." xml:space="preserve">
+    <value>无法删除该站点的内容。</value>
   </data>
   <data name="The summary search engines show under the title (about 150–160 characters)." xml:space="preserve">
     <value>搜索引擎在标题下方显示的摘要（约 150–160 个字符）。</value>

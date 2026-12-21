@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 using Serilog;
 
@@ -26,7 +26,7 @@ internal static class CmsContentTypeRegistrationSeeder
     /// modes, since they share the database. Afterwards, content nodes whose key nothing registers are reported, and so
     /// are content zones that belong to nothing (the old name-based global zones: kept, but never rendered).
     /// </summary>
-    internal static WebApplication EnsureContentTypeRegistrationsSeeded(this WebApplication app, bool throwOnError = false)
+    internal static IHost EnsureContentTypeRegistrationsSeeded(this IHost app, bool throwOnError = false)
         => app.EnsureRegistrationsSynced(
             "content type",
             "WEBWAYCMS_SKIP_DEFAULTCONTENTTYPES",

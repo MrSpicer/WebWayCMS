@@ -9,6 +9,8 @@ using NUnit.Framework;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Users;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -70,5 +72,39 @@ public class AdminApiTokensControllerTests
         await _controller.Revoke(Guid.NewGuid(), default);
 
         Assert.That(_controller.TempData["Error"], Is.EqualTo("Token not found."));
+    }
+
+    [Test]
+    public async Task Index_NamesTheSitesTheViewerMaySee()
+    {
+        var (mine, other) = (new SiteInfo(Guid.NewGuid(), "Mine", true, [], TenantId: Guid.NewGuid()), new SiteInfo(Guid.NewGuid(), "Other", false, []));
+        var sites = Substitute.For<ISiteService>();
+        sites.ListAsync(Arg.Any<CancellationToken>()).Returns(new List<SiteInfo> { mine, other });
+        var grants = Substitute.For<ISiteGrantService>();
+        Guid? askedTenant = null;
+        grants.VisibleSiteIdsAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<Func<Guid, Guid?>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                askedTenant = call.Arg<Func<Guid, Guid?>>()(mine.Id);
+                return new List<Guid> { mine.Id };
+            });
+        _controller = new AdminApiTokensController(_tokens, sites, grants);
+        new MvcHarness().Configure(_controller, ["Admin"]);
+
+        var result = (ViewResult)await _controller.Index(default);
+
+        Assert.That(result.ViewData[AdminApiTokensController.SiteNamesKey], Is.EqualTo(new Dictionary<Guid, string> { [mine.Id] = "Mine" }));
+        Assert.That(askedTenant, Is.EqualTo(mine.TenantId));
+    }
+
+    [Test]
+    public async Task Index_WithoutSiteServices_NamesNone()
+    {
+        _controller = new AdminApiTokensController(_tokens, Substitute.For<ISiteService>());
+        new MvcHarness().Configure(_controller, ["Admin"]);
+
+        var result = (ViewResult)await _controller.Index(default);
+
+        Assert.That(result.ViewData[AdminApiTokensController.SiteNamesKey], Is.Empty);
     }
 }

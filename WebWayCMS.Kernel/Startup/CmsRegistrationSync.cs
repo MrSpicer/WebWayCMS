@@ -1,8 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 using Serilog;
 
@@ -19,8 +19,8 @@ namespace WebWayCMS.Startup;
 [ExcludeFromCodeCoverage]
 internal static class CmsRegistrationSync
 {
-    internal static WebApplication EnsureRegistrationsSynced<T>(
-        this WebApplication app,
+    internal static IHost EnsureRegistrationsSynced<T>(
+        this IHost app,
         string label,
         string skipEnvVar,
         bool throwOnError,

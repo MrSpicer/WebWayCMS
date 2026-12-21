@@ -4,6 +4,10 @@
 @{
     ViewData["Title"] = Localizer.GetString("API tokens").Value;
     ViewData["ActivePage"] = "ApiTokens";
+
+    string SiteNames(IReadOnlyList<Guid> ids) => ids.Count == 0
+        ? Localizer.GetString("Every site").Value
+        : string.Join(", ", ids.Select(id => Model.Sites.FirstOrDefault(s => s.Id == id)?.Name ?? Localizer.GetString("Another site").Value));
 }
 
 <partial name="_StatusMessage" for="StatusMessage" />
@@ -55,6 +59,19 @@
             <button type="submit" class="button is-primary">@Localizer["Create token"]</button>
         </div>
     </div>
+    @if (Model.Sites.Count > 1)
+    {
+        <fieldset class="field" data-testid="token-sites">
+            <legend class="label">@Localizer["Sites"]</legend>
+            <div class="checkboxes">
+                @foreach (var site in Model.Sites)
+                {
+                    <label class="checkbox"><input type="checkbox" name="SiteIds" value="@site.Id" /> @site.Name</label>
+                }
+            </div>
+            <p class="help">@Localizer["The token works only on the sites you tick. Tick none for every site you can use."]</p>
+        </fieldset>
+    }
 </form>
 
 @if (Model.Tokens.Count > 0)
@@ -67,6 +84,10 @@
                 <th>@Localizer["Created"]</th>
                 <th>@Localizer["Expires"]</th>
                 <th>@Localizer["Last used"]</th>
+                @if (Model.Sites.Count > 1)
+                {
+                    <th>@Localizer["Sites"]</th>
+                }
                 <th>@Localizer["Status"]</th>
                 <th></th>
             </tr>
@@ -82,6 +103,37 @@
                     <td>@token.CreatedUtc.ToLocalTime().ToString("g")</td>
                     <td>@(token.ExpiresUtc?.ToLocalTime().ToString("g") ?? Localizer.GetString("Never").Value)</td>
                     <td>@(token.LastUsedUtc?.ToLocalTime().ToString("g") ?? Localizer.GetString("Never").Value)</td>
+                    @if (Model.Sites.Count > 1)
+                    {
+                        var limitedTo = Model.TokenSites[token.Id];
+                        var others = limitedTo.Except(Model.Sites.Select(s => s.Id)).ToList();
+                        <td data-testid="token-site-list">
+                            @if (revoked)
+                            {
+                                <span>@SiteNames(limitedTo)</span>
+                            }
+                            else
+                            {
+                                <details>
+                                    <summary aria-label="@Localizer.GetString("Change the sites of {0}", token.Name)">@SiteNames(limitedTo)</summary>
+                                    <form asp-page-handler="Sites" method="post" class="mt-2">
+                                        <input type="hidden" name="id" value="@token.Id" />
+                                        @foreach (var other in others)
+                                        {
+                                            <input type="hidden" name="SiteIds" value="@other" />
+                                        }
+                                        <div class="checkboxes mb-2">
+                                            @foreach (var site in Model.Sites)
+                                            {
+                                                <label class="checkbox"><input type="checkbox" name="SiteIds" value="@site.Id" checked="@limitedTo.Contains(site.Id)" /> @site.Name</label>
+                                            }
+                                        </div>
+                                        <button type="submit" class="button is-small">@Localizer["Save sites"]</button>
+                                    </form>
+                                </details>
+                            }
+                        </td>
+                    }
                     <td>
                         @if (revoked)
                         {

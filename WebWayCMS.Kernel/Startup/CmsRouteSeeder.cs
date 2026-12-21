@@ -2,8 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
 
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 using Serilog;
 
@@ -19,7 +19,7 @@ namespace WebWayCMS.Startup;
 [ExcludeFromCodeCoverage]
 internal static class CmsRouteSeeder
 {
-    internal static WebApplication EnsureCodeBasedRoutesSeeded(this WebApplication app, bool throwOnError = false)
+    internal static IHost EnsureCodeBasedRoutesSeeded(this IHost app, bool throwOnError = false)
     {
         if (CmsStartupHelpers.IsSkipped("WEBWAYCMS_SKIP_CODEBASEDROUTES"))
         {

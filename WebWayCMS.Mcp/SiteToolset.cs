@@ -68,7 +68,7 @@ public sealed class SiteToolset
     }
 
     [McpServerTool(Name = "create_site", Destructive = false, OpenWorld = false)]
-    [Description("Creates a non-default site in a tenant with its host names and languages.")]
+    [Description("Creates a non-default site in a tenant with its host names and languages. It gets its Home and admin pages at once.")]
     public async Task<McpSiteInfo> CreateSite(
         string name,
         string[]? hostnames = null,
@@ -132,12 +132,15 @@ public sealed class SiteToolset
     }
 
     [McpServerTool(Name = "delete_site", Destructive = true, OpenWorld = false)]
-    [Description("Deletes a non-default site that has no content nodes.")]
-    public async Task<McpDeleteResult> DeleteSite(Guid siteId, CancellationToken ct = default)
+    [Description("Deletes a non-default site. Refused while the site has content, which every site has (its seeded pages), unless deleteContent is true.")]
+    public async Task<McpDeleteResult> DeleteSite(
+        Guid siteId,
+        [Description("Also deletes everything in the site, with its history. This can't be undone.")] bool deleteContent = false,
+        CancellationToken ct = default)
     {
         await CatalogMcpHelpers.RequireSystemAdminAsync(_caller, _grants, ct);
         await CatalogMcpHelpers.CheckGuardsAsync(_guards, new CatalogOperation("delete_site", null, siteId), _caller, ct);
-        var (success, error) = await _sites.DeleteAsync(siteId, ct);
+        var (success, error) = await _sites.DeleteAsync(siteId, deleteContent, ct);
         if (!success)
             throw new McpException(error ?? "The site could not be deleted.");
         return new McpDeleteResult(true);

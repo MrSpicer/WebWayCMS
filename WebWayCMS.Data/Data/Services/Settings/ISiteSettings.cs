@@ -7,7 +7,8 @@ public sealed record SiteSettingView(string Key, string? Value, bool IsSecret, b
 
 /// <summary>
 /// Layered per-site/tenant configuration: host configuration, then the tenant setting, then the site setting.
-/// Secrets are protected with Data Protection (purpose <c>WebWayCMS.SiteSettings</c>).
+/// Secrets are protected with Data Protection (purpose <c>WebWayCMS.SiteSettings</c>). When the stored settings can't be
+/// read, the last known ones apply; with none known a read throws <see cref="SiteSettingsUnavailableException"/>.
 /// </summary>
 public interface ISiteSettings
 {

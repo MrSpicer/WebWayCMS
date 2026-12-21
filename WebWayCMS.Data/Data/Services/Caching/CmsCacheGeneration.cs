@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 
+using WebWayCMS.Data.Services.Tenancy;
+
 namespace WebWayCMS.Data.Services.Caching;
 
 /// <inheritdoc />
@@ -7,6 +9,8 @@ public class CmsCacheGeneration : ICmsCacheGeneration
 {
     private long _current;
     private long _localEpoch;
+    private long _catalog;
+    private readonly object _catalogGate = new();
     private readonly ConcurrentDictionary<Guid, Bucket> _tenants = new();
 
     private sealed class Bucket
@@ -21,6 +25,8 @@ public class CmsCacheGeneration : ICmsCacheGeneration
 
     public event Action<long>? Changed;
 
+    public event Action? CatalogChanged;
+
     public void Advance(long observed) => AdvanceCore(null, observed);
 
     public void AdvanceLocal()
@@ -30,10 +36,10 @@ public class CmsCacheGeneration : ICmsCacheGeneration
     }
 
     public long CurrentFor(Guid? tenantId)
-        => tenantId is not { } id ? Current : Interlocked.Read(ref For(id).Current);
+        => Bucketed(tenantId) is not { } id ? Current : Interlocked.Read(ref For(id).Current);
 
     public string KeyFor(Guid? tenantId)
-        => tenantId is not { } id
+        => Bucketed(tenantId) is not { } id
             ? Key
             : $"{Interlocked.Read(ref For(id).Current)}.{Interlocked.Read(ref For(id).LocalEpoch)}";
 
@@ -41,7 +47,7 @@ public class CmsCacheGeneration : ICmsCacheGeneration
 
     public void AdvanceLocal(Guid? tenantId)
     {
-        if (tenantId is not { } id)
+        if (Bucketed(tenantId) is not { } id)
         {
             AdvanceLocal();
             return;
@@ -53,7 +59,7 @@ public class CmsCacheGeneration : ICmsCacheGeneration
 
     private void AdvanceCore(Guid? tenantId, long observed)
     {
-        if (tenantId is not { } id)
+        if (Bucketed(tenantId) is not { } id)
         {
             AdvanceDefault(observed);
             return;
@@ -80,6 +86,25 @@ public class CmsCacheGeneration : ICmsCacheGeneration
         }
         Changed?.Invoke(observed);
     }
+
+    public void AdvanceCatalog(long? observed)
+    {
+        lock (_catalogGate)
+        {
+            if (observed <= _catalog)
+                return;
+            _catalog = observed ?? _catalog;
+        }
+
+        // The epochs move rather than the keys' shape: a page rendered with the old sites or settings is under a dead key.
+        Interlocked.Increment(ref _localEpoch);
+        foreach (var bucket in _tenants.Values)
+            Interlocked.Increment(ref bucket.LocalEpoch);
+        CatalogChanged?.Invoke();
+    }
+
+    /// <summary>The default tenant is the default bucket, whether it is named or not.</summary>
+    private static Guid? Bucketed(Guid? tenantId) => tenantId == TenantDefaults.DefaultTenantId ? null : tenantId;
 
     private Bucket For(Guid tenantId) => _tenants.GetOrAdd(tenantId, static _ => new Bucket());
 

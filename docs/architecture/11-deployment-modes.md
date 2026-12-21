@@ -27,6 +27,9 @@ The typical reason to run rendering-only is to put a public front-end in front o
 while the editing instance lives somewhere less exposed — no admin routes, no admin assets, and no
 MCP endpoint on the public host.
 
+A rendering-only host can also be **isolated**: given one tenant's database and nothing of the rest of the installation. See
+[Area 19](19-sites.md#11-isolated-hosts).
+
 Both modes talk to the same `CmsDbContext` and the same tables. There is no separate "published"
 store; rendering-only hosts simply have no write surface.
 
@@ -61,13 +64,13 @@ failed bumps and database outages; draft-only saves and direct SQL writes do not
 Both modes persist the Data Protection key ring to the shared database under one application name
 (`DataProtection:ApplicationName`, default `WebWayCMS`), so a sign-in, an antiforgery token or an emailed
 invitation/password-reset link issued by one host is valid on every other host, and all of them survive a
-redeploy. Give two hosts different names only when they must not trust each other's cookies. See
+redeploy. A host with `DataProtection:Certificates` needs the same certificates as the others. Give two hosts different names only when they must not trust each other's cookies. See
 [08-identity-auth](08-identity-auth.md#data-protection-key-ring).
 
 ### Health endpoints
 
-Both modes map `/healthz/live` (liveness, no checks) and `/healthz/ready` (readiness: the shared database is
-reachable), anonymous and never cached; see [07-cms-bootstrap](07-cms-bootstrap.md#2-addwebwaycmsrendering--di-registration-catalog).
+Both modes map `/healthz/live` (liveness, no checks) and `/healthz/ready` (readiness: the databases are
+reachable and migrated), anonymous and never cached; see [07-cms-bootstrap](07-cms-bootstrap.md#2-addwebwaycmsrendering--di-registration-catalog).
 A rendering-only host's readiness therefore tracks the database it shares with the admin host.
 
 ---
@@ -120,18 +123,16 @@ seed's `site` blocks in both modes, so whichever host boots first creates the sa
 [Area 19](19-sites.md)), and both apply migrations. A
 rendering-only instance is therefore not read-only against the database — it will migrate the
 schema, insert registration rows and seed content on startup. If that is not what you want (for example, several
-rendering replicas behind a load balancer), set the skip variables:
+rendering replicas behind a load balancer), set
 
 ```
-WEBWAYCMS_SKIP_MIGRATIONS=true
-WEBWAYCMS_SKIP_DEFAULTSITE=true
-WEBWAYCMS_SKIP_DEFAULTCONTENTTYPES=true
-WEBWAYCMS_SKIP_DEFAULTWIDGETS=true
-WEBWAYCMS_SKIP_DEFAULTPAGECONTROLLERS=true
-WEBWAYCMS_SKIP_DEFAULTFORMCOMPONENTS=true
-WEBWAYCMS_SKIP_CODEBASEDROUTES=true
-WEBWAYCMS_SKIP_CONTENTSEED=true
+Tenancy__Provision=false
 ```
+
+The host then skips the whole sequence but the last step. `/healthz/ready` answers 503 until another host has migrated the
+databases. A module only this host has is not registered or seeded, so let a host with every content module prepare them. An
+isolated host never prepares a database, whatever this setting says. The `WEBWAYCMS_SKIP_*` variables turn off single steps
+([Area 7](07-cms-bootstrap.md#6-environment-variable-overrides)).
 
 ---
 
@@ -191,8 +192,8 @@ Use **full/admin** unless you have a specific reason not to — it is the defaul
 `AddWebWayCms`/`UseWebWayCms` points at it.
 
 Use **rendering-only** when the host is internet-facing and editing happens elsewhere. Pair it with
-the skip environment variables from §3 so the public replicas do not race each other to migrate and
-seed.
+`Tenancy:Provision=false` (§3) so the public replicas leave migrating and seeding to the admin host. Make it **isolated** when it
+serves one tenant and must not be able to reach the others.
 
 ```csharp
 // Public front-end

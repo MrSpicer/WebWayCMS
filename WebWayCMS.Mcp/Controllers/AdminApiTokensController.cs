@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Users;
 
 namespace WebWayCMS.Controllers.Admin;
 
@@ -18,17 +20,35 @@ public class AdminApiTokensController : Controller
 {
     private const string ViewPath = "~/Views/AdminApiTokens/Index.cshtml";
 
-    private readonly IApiTokenService _tokens;
+    /// <summary>The <c>ViewData</c> key of the site names (by id) the viewer may see.</summary>
+    internal const string SiteNamesKey = "SiteNames";
 
-    public AdminApiTokensController(IApiTokenService tokens)
+    private readonly IApiTokenService _tokens;
+    private readonly ISiteService? _sites;
+    private readonly ISiteGrantService? _grants;
+
+    public AdminApiTokensController(IApiTokenService tokens, ISiteService? sites = null, ISiteGrantService? grants = null)
     {
         _tokens = tokens ?? throw new ArgumentNullException(nameof(tokens));
+        _sites = sites;
+        _grants = grants;
     }
 
     [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken ct)
     {
+        ViewData[SiteNamesKey] = await SiteNamesAsync(ct);
         return View(ViewPath, await _tokens.ListAllAsync(ct));
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, string>> SiteNamesAsync(CancellationToken ct)
+    {
+        if (_sites == null || _grants == null)
+            return new Dictionary<Guid, string>();
+        var sites = await _sites.ListAsync(ct);
+        var visible = await _grants.VisibleSiteIdsAsync(
+            User, sites.Select(s => s.Id).ToList(), id => sites.First(s => s.Id == id).TenantId, ct);
+        return sites.Where(s => visible.Contains(s.Id)).ToDictionary(s => s.Id, s => s.Name);
     }
 
     [HttpPost("{id:guid}/revoke")]

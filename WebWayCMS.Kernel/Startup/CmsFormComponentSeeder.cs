@@ -2,9 +2,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
 
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 using Serilog;
 
@@ -26,7 +26,7 @@ internal static class CmsFormComponentSeeder
     /// One registration per <c>[CMSFormComponent]</c> view component. The data types, editor type alias,
     /// default-for-type flag and view component name are code-owned, kept in line on every boot. The table belongs to no site.
     /// </summary>
-    internal static WebApplication EnsureFormComponentRegistrationsSeeded(this WebApplication app, bool throwOnError = false)
+    internal static IHost EnsureFormComponentRegistrationsSeeded(this IHost app, bool throwOnError = false)
         => app.EnsureRegistrationsSynced(
             "form component",
             "WEBWAYCMS_SKIP_DEFAULTFORMCOMPONENTS",

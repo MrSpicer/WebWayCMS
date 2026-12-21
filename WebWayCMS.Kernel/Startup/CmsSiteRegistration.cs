@@ -21,10 +21,7 @@ internal static class CmsSiteRegistration
 {
     internal static void ConfigureSites(IServiceCollection services, IConfiguration configuration)
     {
-        var isolated = string.Equals(
-            configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>()?.Mode,
-            "Isolated", StringComparison.OrdinalIgnoreCase);
-        if (isolated)
+        if (configuration.GetSection(TenancyOptions.SectionName).Get<TenancyOptions>() is { IsIsolated: true })
             services.TryAddSingleton<ISiteRegistry, IsolatedSiteRegistry>();
         else
             services.TryAddSingleton<ISiteRegistry, SiteRegistry>();
@@ -41,7 +38,7 @@ internal static class CmsSiteRegistration
             Microsoft.EntityFrameworkCore.DbContext context = (Microsoft.EntityFrameworkCore.DbContext?)catalog
                 ?? cms ?? throw new InvalidOperationException("No database context is registered for sites.");
             return new SiteService(context, sp.GetRequiredService<ISiteRegistry>(), cms, sp.GetService<WebWayCMS.Data.Services.Settings.ISiteSettings>(), sp.GetService<WebWayCMS.Data.Services.Tenancy.ITenantMirror>(),
-                sp.GetRequiredService<IServiceScopeFactory>());
+                sp.GetRequiredService<IServiceScopeFactory>(), sp.GetService<ISitePreparer>());
         });
 
         services.Configure<ContentSeedOptions>(configuration.GetSection(ContentSeedOptions.SectionName));

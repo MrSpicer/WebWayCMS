@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="WebWayCMS.Kernel.Tests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
     <InternalsVisibleTo Include="WebWayCMS.Host.Tests" />
     <InternalsVisibleTo Include="WebWayCMS.Admin" />
     <InternalsVisibleTo Include="WebWayCMS.Accounts" />

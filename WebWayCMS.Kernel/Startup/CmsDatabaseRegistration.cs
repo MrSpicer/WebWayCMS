@@ -5,10 +5,12 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Tenancy;
 
 namespace WebWayCMS.Startup;
@@ -26,37 +28,38 @@ internal static class CmsDatabaseRegistration
         // makes the content writes recorded inside a transaction count (or drops them) when it ends.
         services.AddSingleton<ContentLifecycleTransactionInterceptor>();
         services.AddSingleton<ITenantConnectionResolver, TenantConnectionResolver>();
-        var tenancyConfigured = configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>();
-        var isolatedConfigured = string.Equals(tenancyConfigured?.Mode, "Isolated", StringComparison.OrdinalIgnoreCase);
-        if (isolatedConfigured)
+        var tenancy = Tenancy(configuration);
+        if (tenancy.IsIsolated)
             services.AddScoped<IScopedTenantConnectionResolver, IsolatedScopedTenantConnectionResolver>();
         else
             services.AddScoped<IScopedTenantConnectionResolver, ScopedTenantConnectionResolver>();
         services.AddSingleton<ITenantContext, TenantContext>();
         services.AddSingleton<ITenantDataProtection, TenantDataProtection>();
         services.AddSingleton<ITenantMirror, TenantMirror>();
+        services.AddSingleton<ITenantDatabase, PostgresTenantDatabase>();
         services.AddSingleton<ITenantProvisioner, TenantProvisioner>();
+        services.AddSingleton<ISitePreparer, SitePreparer>();
+        services.AddSingleton<ITenantSecretPolicy, TenantSecretPolicy>();
+        if (tenancy.PreparesDatabases)
+            services.AddHostedService<TenantReconcileService>();
         services.AddScoped<ITenantService, TenantService>();
         services.AddScoped<ICatalogGuard, AllowAllCatalogGuard>();
-        var connectionString = ConnectionString(configuration);
-        var isolated = string.Equals(
-            configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>()?.Mode,
-            "Isolated", StringComparison.OrdinalIgnoreCase);
-        if (isolated)
-            services.AddDbContext<CatalogDbContext>((sp, options) =>
-                Configure(options, sp.GetRequiredService<IScopedTenantConnectionResolver>().Resolve(
-                    sp.GetRequiredService<ITenantContext>().TenantId), CatalogDbContext.HistoryTable));
-        else
-            services.AddDbContext<CatalogDbContext>(options => Configure(options, connectionString, CatalogDbContext.HistoryTable));
-        services.AddDbContext<CmsDbContext>((sp, options) =>
+        if (tenancy.IsIsolated)
         {
-            var tenant = sp.GetRequiredService<ITenantContext>().TenantId;
-            var tenantConnection = sp.GetRequiredService<IScopedTenantConnectionResolver>().Resolve(tenant);
-            Configure(options, tenantConnection, KernelMigrationsDbContext.HistoryTable)
+            services.AddDbContext<CatalogDbContext>((sp, options) => ConfigureTenant(sp, options, CatalogDbContext.HistoryTable));
+        }
+        else
+        {
+            var connectionString = ConnectionString(configuration);
+            services.AddDbContext<CatalogDbContext>((sp, options) =>
+                Configure(options, connectionString, CatalogDbContext.HistoryTable)
+                    .AddInterceptors(sp.GetRequiredService<CatalogChangeInterceptor>()));
+        }
+        services.AddDbContext<CmsDbContext>((sp, options) =>
+            ConfigureTenant(sp, options, KernelMigrationsDbContext.HistoryTable)
                 .AddInterceptors(
                     sp.GetRequiredService<PublicContentChangeInterceptor>(),
-                    sp.GetRequiredService<ContentLifecycleTransactionInterceptor>());
-        });
+                    sp.GetRequiredService<ContentLifecycleTransactionInterceptor>()));
         AddContext<KernelMigrationsDbContext>(services, configuration, KernelMigrationsDbContext.HistoryTable);
 
         services.AddScoped<IProvisioningLock, PostgresProvisioningLock>();
@@ -76,12 +79,17 @@ internal static class CmsDatabaseRegistration
             services.AddDbContext<TContext>(options => Configure(options, connectionString, historyTable));
             return;
         }
-        services.AddDbContext<TContext>((sp, options) =>
-        {
-            var tenant = sp.GetRequiredService<ITenantContext>().TenantId;
-            var tenantConnection = sp.GetRequiredService<IScopedTenantConnectionResolver>().Resolve(tenant);
-            Configure(options, tenantConnection, historyTable);
-        });
+        services.AddDbContext<TContext>((sp, options) => ConfigureTenant(sp, options, historyTable));
+    }
+
+    /// <summary>Puts a context on the database of the current tenant, with a bounded pool when it is a tenant's own.</summary>
+    private static DbContextOptionsBuilder ConfigureTenant(IServiceProvider services, DbContextOptionsBuilder options, string historyTable)
+    {
+        var tenancy = services.GetRequiredService<IOptions<TenancyOptions>>().Value;
+        var connection = services.GetRequiredService<IScopedTenantConnectionResolver>()
+            .Resolve(services.GetRequiredService<ITenantContext>().TenantId);
+        var isMain = !tenancy.IsIsolated && connection == services.GetRequiredService<ITenantConnectionResolver>().MainConnectionString;
+        return Configure(options, isMain ? connection : TenantConnectionPool.Limit(connection, tenancy.MaxPoolSize), historyTable);
     }
 
     private static DbContextOptionsBuilder Configure(DbContextOptionsBuilder options, string connectionString, string historyTable)
@@ -96,7 +104,13 @@ internal static class CmsDatabaseRegistration
                 // differs from its own migrations.
                 RelationalEventId.PendingModelChangesWarning));
 
+    private static TenancyOptions Tenancy(IConfiguration configuration)
+        => configuration.GetSection(TenancyOptions.SectionName).Get<TenancyOptions>() ?? new TenancyOptions();
+
+    /// <summary>The main database. An isolated host is given none: its first tenant's stands in for it.</summary>
     private static string ConnectionString(IConfiguration configuration)
-        => configuration.GetConnectionString("DefaultConnection")
+        => (Tenancy(configuration) is { IsIsolated: true } isolated
+                ? isolated.Tenants[0].ConnectionString
+                : configuration.GetConnectionString("DefaultConnection"))
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 }

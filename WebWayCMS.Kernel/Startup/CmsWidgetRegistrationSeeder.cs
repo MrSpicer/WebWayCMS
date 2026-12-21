@@ -1,10 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewComponents;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 using Serilog;
 
@@ -27,7 +27,7 @@ internal static class CmsWidgetRegistrationSeeder
     /// and the configuration type (<see cref="WidgetRegistrationDTO.ConfigurationTypeName"/> with its property
     /// definitions) come from code, so they are the code-owned columns kept in line on every boot (<see cref="Sync"/>).
     /// </summary>
-    internal static WebApplication EnsureWidgetRegistrationsSeeded(this WebApplication app, bool throwOnError = false)
+    internal static IHost EnsureWidgetRegistrationsSeeded(this IHost app, bool throwOnError = false)
         => app.EnsureRegistrationsSynced(
             "widget",
             "WEBWAYCMS_SKIP_DEFAULTWIDGETS",

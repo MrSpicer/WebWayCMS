@@ -474,4 +474,112 @@ public class TenancyServicesTests
         });
         await provisioner.DidNotReceiveWithAnyArgs().ProvisionAsync(default, default);
     }
+
+    private static async Task<(CatalogDbContext Catalog, ITenantProvisioner Provisioner, ITenantConnectionResolver Connections, TenantDTO Tenant)> TenantAsync(TenantState state)
+    {
+        var catalog = new CatalogDbContext(new DbContextOptionsBuilder<CatalogDbContext>().UseInMemoryDatabase(TestContexts.NewDb()).Options);
+        var tenant = new TenantDTO { Id = Guid.NewGuid(), Name = "T", ConnectionString = "Host=old", State = state };
+        catalog.Tenants.Add(tenant);
+        await catalog.SaveChangesAsync();
+        return (catalog, Substitute.For<ITenantProvisioner>(), Substitute.For<ITenantConnectionResolver>(), tenant);
+    }
+
+    [TestCase(TenantState.Active, 1)]
+    [TestCase(TenantState.Unavailable, 1)]
+    [TestCase(TenantState.Disabled, 0)]
+    public async Task UpdateAsync_AnotherDatabase_IsProvisionedUnlessDisabled(TenantState state, int provisioned)
+    {
+        var (catalog, provisioner, connections, tenant) = await TenantAsync(state);
+        var service = new TenantService(catalog, provisioner, null, connections);
+
+        await service.UpdateAsync(tenant with { Name = "Renamed" });
+        await provisioner.DidNotReceiveWithAnyArgs().ProvisionAsync(default, default);
+        await service.UpdateAsync(tenant with { ConnectionString = "Host=new" });
+
+        connections.Received(1).Invalidate(tenant.Id);
+        await provisioner.Received(provisioned).ProvisionAsync(tenant.Id, Arg.Any<CancellationToken>());
+        Assert.That((await service.GetAsync(tenant.Id))!.ConnectionString, Is.EqualTo("Host=new"));
+        catalog.Dispose();
+    }
+
+    [Test]
+    public async Task ANewTenant_IsProvisioning_UntilTheProvisionerSaysOtherwise()
+    {
+        var (catalog, provisioner, _, _) = await TenantAsync(TenantState.Active);
+        var service = new TenantService(catalog, provisioner);
+        var declared = Guid.NewGuid();
+
+        var created = await service.CreateAsync("New", "Host=new");
+        await service.EnsureAsync(declared, "Declared", "Host=declared");
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(created.State, Is.EqualTo(TenantState.Provisioning));
+            Assert.That((await service.GetAsync(declared))!.State, Is.EqualTo(TenantState.Provisioning));
+            Assert.That((await service.SetStateAsync(created.Id, TenantState.Provisioning)).Success, Is.False);
+        });
+        catalog.Dispose();
+    }
+
+    [Test]
+    public async Task ARefusedSecret_IsNeverStored()
+    {
+        var (catalog, provisioner, _, tenant) = await TenantAsync(TenantState.Active);
+        var policy = Substitute.For<ITenantSecretPolicy>();
+        policy.When(p => p.ThrowIfRefused()).Do(_ => throw new InvalidOperationException("no certificate"));
+        var service = new TenantService(catalog, provisioner, secrets: policy);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => service.CreateAsync("New", "Host=new"), Throws.InvalidOperationException);
+            Assert.That(() => service.EnsureAsync(Guid.NewGuid(), "Declared", "Host=declared"), Throws.InvalidOperationException);
+            Assert.That(() => service.UpdateAsync(tenant with { ConnectionString = "Host=new" }), Throws.InvalidOperationException);
+        });
+        Assert.That((await service.UpdateAsync(tenant with { Name = "Renamed" })).Success, Is.True);
+        Assert.That(await catalog.Tenants.AsNoTracking().Select(t => t.ConnectionString).ToListAsync(), Is.EqualTo(new[] { "Host=old" }));
+        catalog.Dispose();
+    }
+
+    [Test]
+    public async Task ConnectionResolver_Invalidated_ReadsTheConnectionAgain()
+    {
+        var (db, id) = (TestContexts.NewDb(), Guid.NewGuid());
+        using var provider = CatalogProvider(db);
+        async Task ConnectAsync(string connection)
+        {
+            using var scope = provider.CreateScope();
+            var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+            var tenant = await catalog.Tenants.FirstOrDefaultAsync(t => t.Id == id) ?? catalog.Tenants.Add(new TenantDTO { Id = id, Name = "T" }).Entity;
+            tenant.ConnectionString = connection;
+            await catalog.SaveChangesAsync();
+        }
+        var resolver = new TenantConnectionResolver(provider.GetRequiredService<IServiceScopeFactory>(), provider);
+        await ConnectAsync("Host=1");
+        await resolver.ResolveAsync(id);
+
+        await ConnectAsync("Host=2");
+        var cached = await resolver.ResolveAsync(id);
+        resolver.Invalidate();
+
+        Assert.That((cached, await resolver.ResolveAsync(id)), Is.EqualTo(("Host=1", "Host=2")));
+    }
+
+    [Test]
+    public void ServedTenants_AreAllUnlessTheHostNamesSome()
+    {
+        var (a, b, siteOfB) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.TenantIds.Returns([a, b]);
+        sites.SiteIdsOfTenant(a).Returns([]);
+        sites.SiteIdsOfTenant(b).Returns([siteOfB]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sites.ServedTenants(new TenancyOptions()), Is.EqualTo(new[] { a, b }));
+            Assert.That(sites.ServedTenants(new TenancyOptions { Served = [a.ToString(), "nonsense"] }), Is.EqualTo(new[] { a }));
+            Assert.That(sites.ServedTenants(new TenancyOptions { Served = [siteOfB.ToString()] }), Is.EqualTo(new[] { b }));
+            Assert.That(() => ((ISiteRegistry)null!).ServedTenants(new TenancyOptions()), Throws.ArgumentNullException);
+            Assert.That(() => sites.ServedTenants(null!), Throws.ArgumentNullException);
+        });
+    }
 }

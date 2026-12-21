@@ -33,4 +33,16 @@ public interface ICmsCacheGeneration
 
     /// <summary>Moves only <paramref name="tenantId"/>'s local epoch.</summary>
     void AdvanceLocal(Guid? tenantId);
+
+    /// <summary>
+    /// Raised after the catalog changed (a tenant, site, host name, language or setting). Every tenant's key has moved by
+    /// then. Subscribers must not throw.
+    /// </summary>
+    event Action? CatalogChanged;
+
+    /// <summary>
+    /// Moves every tenant's key when the catalog's stamp <paramref name="observed"/> is newer than the last one seen;
+    /// always for null, a change whose stamp could not be written.
+    /// </summary>
+    void AdvanceCatalog(long? observed);
 }

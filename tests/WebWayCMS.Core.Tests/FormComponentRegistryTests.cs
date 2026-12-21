@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Tenancy;
 using WebWayCMS.Forms;
 
 namespace WebWayCMS.Core.Tests;
@@ -701,5 +702,25 @@ public class FormComponentRegistryTests
             Assert.That(noType, Is.Null);
         });
         await _service.Received(1).GetActiveAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task ATenantsRequestLoadingFirst_ReadsTheMainDatabase()
+    {
+        Guid? asked = null;
+        _service.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            asked = TenantOverrideScope.TenantId;
+            return Task.FromResult(new List<FormComponentRegistrationDTO> { CreateDto("TextBox") });
+        });
+        var tenant = Guid.NewGuid();
+
+        using (TenantOverrideScope.Use(tenant))
+        {
+            Assert.That(await _registry.GetAllAsync(), Has.Count.EqualTo(1));
+            Assert.That(TenantOverrideScope.TenantId, Is.EqualTo(tenant));
+        }
+
+        Assert.That(asked, Is.EqualTo(TenantDefaults.DefaultTenantId), "the rows exist only there");
     }
 }

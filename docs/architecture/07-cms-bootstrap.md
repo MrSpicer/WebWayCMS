@@ -95,20 +95,28 @@ handlers over them.
 main database (`DataProtectionKeys`, through `CmsKeyRepository`, also during a tenant's work: the tenants' stored connection
 strings are protected with it) under one application name
 (`DataProtection:ApplicationName`, default `WebWayCMS`), so every host on the database shares cookies, antiforgery
-tokens and emailed account tokens. See [Area 8](08-identity-auth.md#data-protection-key-ring).
+tokens and emailed account tokens. `DataProtection:Certificates` encrypts the keys. See [Area 8](08-identity-auth.md#data-protection-key-ring).
 
 **Health checks** (`CmsHealthCheckRegistration.ConfigureHealthChecks`) — `AddHealthChecks()` with a
-`database` check (`AddDbContextCheck<CmsDbContext>`, tag `ready`); the endpoints are mapped by
+`database` check (`CmsDatabaseHealthCheck`, tag `ready`); the endpoints are mapped by
 `MapCmsEndpoints` (§8). Config section `HealthChecks` (`CmsHealthCheckOptions`, `ValidateOnStart`):
 
 | Key | Default | Description |
 |---|---|---|
 | `HealthChecks:Enabled` | `true` | Map the two endpoints. |
 | `HealthChecks:LivePath` | `/healthz/live` | Liveness: answers `Healthy` (200) whenever the process serves requests; runs no checks. |
-| `HealthChecks:ReadyPath` | `/healthz/ready` | Readiness: runs the `ready` checks (the CMS database is reachable); `Healthy` 200 or `Unhealthy` 503. |
+| `HealthChecks:ReadyPath` | `/healthz/ready` | Readiness: runs the `ready` checks; `Healthy` or `Degraded` 200, `Unhealthy` 503. |
+
+| `database` answers | When |
+|---|---|
+| `Unhealthy` | The main database can't be reached or has pending migrations; or there are tenants and the key ring is not encrypted; or, on an isolated host, none of its tenants' databases can be served |
+| `Degraded` | A tenant's own database can't be reached or has pending migrations. The host still serves the others, so it stays in the load balancer |
+
+A database that takes longer than 5 seconds to answer counts as unreachable.
 
 Both are anonymous, plain text with no exception details, `Cache-Control: no-store`, and excluded from the output
-cache. Migrations and seeding run before the host listens, so any answer also means startup finished: point a
+cache. Migrations and seeding run before the host listens, so any answer also means startup finished (a host with
+`Tenancy:Provision=false` does neither, and is ready once another host has migrated): point a
 container/orchestrator readiness probe at `ReadyPath` and a liveness probe at `LivePath` (a liveness probe on the
 database would restart every instance during a database outage).
 
@@ -158,7 +166,7 @@ their admin screens.
 ## 4. `UseWebWayCms*` — Startup Task Sequence
 
 ```
-1. ApplyCmsPendingMigrations
+1. ApplyCmsPendingMigrations, ProtectStoredKeys, the tenants' databases (§5)
 2. EnsureSites
 3. boot steps: BeforeRegistrations
 4. EnsureContentTypeRegistrationsSeeded
@@ -171,6 +179,8 @@ their admin screens.
 11. boot steps: AfterContent
 12. ConfigureCmsPipeline
 ```
+
+A host with `Tenancy:Provision=false` or `Tenancy:Mode=Isolated` runs step 12 only ([Area 11](11-deployment-modes.md)).
 
 `UseWebWayCms(app)` simply calls `UseWebWayCmsAdmin(app)`.
 
@@ -235,11 +245,17 @@ each context registered with `AddMigrationsContext`. The runner creates a contex
 (`IHistoryRepository.CreateIfNotExists`) before reading it, so a first boot on an empty database logs no failed history
 query. A failed migration stops the boot.
 
+**The key ring.** `ProtectStoredKeys` encrypts the keys that were stored before `DataProtection:Certificates` was set. When there
+are tenants and still no certificate, it stops the boot outside Development ([Area 19](19-sites.md#the-key-ring-must-be-encrypted)).
+
 **Tenants with a database of their own.** After the main database, the boot provisions every such tenant that is not
-disabled: it migrates the database and copies the tenant's sites and settings into it. One that fails is marked `Unavailable`:
+disabled: it creates and migrates the database and copies the tenant's sites and settings into it. One that fails is marked `Unavailable`:
 its hosts answer 503, the steps that run per site skip its sites, and the host starts. The same happens when a per-site step
 fails for one of its sites and `throwOnError` is on; only the default tenant's failures stop the boot. An unavailable tenant is
-tried again at the next start of any host, or by `set_tenant_state(id, "Active")`, which does not seed content.
+tried again every `Tenancy:ReconcileInterval` (5 minutes), at the next start of a host, or at once by
+`set_tenant_state(id, "Active")` or a new connection string. When it succeeds, its sites are prepared with steps 3 to 11
+(`SitePreparer`), and so is a site created while the host runs. So a boot step that runs per site can also run later, for some sites
+only; one that runs with `CmsBootStepScope.NoSite` runs at boot only.
 
 ---
 
@@ -254,8 +270,10 @@ tried again at the next start of any host, or by `set_tenant_state(id, "Active")
 | `WEBWAYCMS_SKIP_DEFAULTPAGECONTROLLERS=true` | Skip seeding page-type registrations from `[PageController]` |
 | `WEBWAYCMS_SKIP_DEFAULTFORMCOMPONENTS=true` | Skip seeding form component registrations from `[CMSFormComponent]` |
 | `WEBWAYCMS_SKIP_CODEBASEDROUTES=true` | Skip seeding routes from `[CmsRoute]` |
-| `WEBWAYCMS_SKIP_DEFAULTSITE=true` | Skip creating and syncing the sites (hosts with no database, e.g. tests, or that only render a database another host maintains) |
+| `WEBWAYCMS_SKIP_DEFAULTSITE=true` | Skip creating and syncing the sites (hosts with no database, e.g. tests) |
 | `WEBWAYCMS_SKIP_CONTENTSEED=true` | Skip JSON content seeding, including the CMS's own pages |
+
+To make a host prepare nothing at all, set `Tenancy:Provision=false` instead of all of them.
 
 All comparisons are case-insensitive. These variables are read at startup, not cached.
 

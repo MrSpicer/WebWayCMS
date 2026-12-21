@@ -7,16 +7,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 
-using WebWayCMS.Data.DbContexts;
-
 namespace WebWayCMS.Startup;
 
 [ExcludeFromCodeCoverage]
 internal static class CmsHealthCheckRegistration
 {
     /// <summary>
-    /// Registers the health checks (both modes): the readiness check opens a connection to the CMS database
-    /// (<c>AddDbContextCheck</c>, tagged <see cref="CmsHealthCheckOptions.ReadyTag"/>). See
+    /// Registers the health checks (both modes): the readiness check
+    /// (<see cref="CmsDatabaseHealthCheck"/>, tagged <see cref="CmsHealthCheckOptions.ReadyTag"/>) asks the databases. See
     /// <see cref="CmsHealthCheckOptions"/>. An invalid section fails startup (<c>ValidateOnStart</c>).
     /// </summary>
     internal static void ConfigureHealthChecks(IServiceCollection services, IConfiguration configuration)
@@ -28,7 +26,7 @@ internal static class CmsHealthCheckRegistration
             .ValidateOnStart();
 
         services.AddHealthChecks()
-            .AddDbContextCheck<CmsDbContext>("database", tags: [CmsHealthCheckOptions.ReadyTag]);
+            .AddCheck<CmsDatabaseHealthCheck>("database", tags: [CmsHealthCheckOptions.ReadyTag]);
     }
 
     /// <summary>

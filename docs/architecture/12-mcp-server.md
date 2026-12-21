@@ -66,6 +66,10 @@ so the versions an agent writes carry the user's id in `CreatedBy`, and a role c
 effect on the next call. Admins see and revoke every user's tokens at `/wadmin/apitokens`
 (`AdminApiTokensController`, navbar **Advanced → API Tokens**).
 
+**A token can be limited to sites** (`ApiTokenSites`): its user picks them on the same page, when creating it or later. The
+endpoint answers 403 on a host name of any other site. `/wadmin/apitokens` shows each token's sites. There is no MCP tool for
+tokens, on purpose: an agent must not be able to widen the token it was given or make itself another.
+
 - **Storage.** `ApiTokenService` issues `wwc_` + 32 random bytes (base64url) and stores only the lowercase hex
   SHA-256 (`ApiTokens.TokenHash`, unique) plus a 12-character display `Prefix`; no slow hash is needed for a
   high-entropy secret, and validation is one indexed lookup. A token can expire (`ExpiresUtc`; the Manage page
@@ -291,18 +295,30 @@ Every tool works on the site of the host name the endpoint is called on, and the
 | Tool | Purpose |
 |---|---|
 | `list_sites()` | The default site first: id, name, `isDefault`, `isCurrent` (the site every other tool reads and writes), host names, primary first, and what each serves (`ReadOnly`) |
-| `create_site(name, hostnames?, cultures?, tenantId?, hostnameKinds?)` | A new site |
+| `create_site(name, hostnames?, cultures?, tenantId?, hostnameKinds?)` | A new site, with its registrations, Home and Dashboard. In a tenant that is not active it gets them once the tenant is |
 | `update_site(siteId, name?, hostnames?, cultures?, hostnameKinds?)` | Change what is given, keep the rest |
 | `set_site_hostnames(siteId, hostnames, hostnameKinds?)` | Replace the host names, the first one primary |
-| `set_default_site(siteId)`, `delete_site(siteId)` | Change the default site; delete a site without content (checked in the database of the site's own tenant, and refused when that can't be read) |
+| `set_default_site(siteId)` | Change the default site |
+| `delete_site(siteId, deleteContent?)` | Delete a site. Refused while it has content, which every site has (its seeded pages), unless `deleteContent` is true: then all of it goes, history included, and can't be brought back. Refused when the tenant's database can't be read |
 
 **`hostnameKinds`** has one kind per host name, in the same order (`SiteHostnameKinds`). Without it, a name that stays keeps
 its kind. A new name serves the admin only while no name in the installation is limited to `Public` or `Admin`; after that
 it starts as `Public`. So changing the names never opens the admin on a public one.
 
+**`TenantToolset`** — tenants with a database of their own ([Area 19](19-sites.md#10-tenants)). System Admins only.
+
+| Tool | Purpose |
+|---|---|
+| `list_tenants()` | Id, name, `isDefault` and state (`ReadOnly`) |
+| `create_tenant(name, connectionString)` | Creates and prepares the database at once, and answers with the state it ended in: `Unavailable` when the database failed. Refused while the key ring is not encrypted (outside Development) |
+| `update_tenant(id, name?, connectionString?)` | A new connection string is provisioned at once, unless the tenant is disabled. No data is copied from the old database |
+| `set_tenant_state(id, state)` | `Active` provisions it again; `Unavailable`; `Disabled` |
+
+A connection string is never returned.
+
 The other catalog tools: `SiteGrantToolset` (`list_site_grants`, `set_site_grants`: a site Admin for grants on their site, else
 a system Admin), `SiteSettingsToolset` (`get_site_settings`, `set_site_setting`: a site Admin on their site, a system Admin for a
-tenant and for every `Smtp:*` and `PublicUrl:*` key, which decide who receives account emails) and `TenantToolset` (`list_tenants`, `create_tenant`, `update_tenant`, `set_tenant_state`: system Admins). A secret
+tenant and for every `Smtp:*` and `PublicUrl:*` key, which decide who receives account emails). A secret
 setting is encrypted and never returned; `Smtp:Password` always is one. Every `ICatalogGuard` is asked before anything is
 written.
 

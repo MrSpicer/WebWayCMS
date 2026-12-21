@@ -206,4 +206,97 @@ public class TenantMirrorTests
             Assert.That(() => new TenantMirror(scopes, _connections, _catalogKeys, protection, null!), Throws.ArgumentNullException);
         });
     }
+
+    [Test]
+    public async Task MirrorAsync_NothingChanged_WritesNothingAndKeepsTheCaches()
+    {
+        await AddSiteAsync();
+        var secret = _catalogKeys.CreateProtector(SiteSettings.ProtectorPurpose).Protect("hunter2");
+        await CatalogAsync(c => c.SiteSettings.AddRange(
+            new SiteSettingDTO { Id = Guid.NewGuid(), Scope = SiteSettingScope.Site, ScopeId = Site, Key = "Smtp:Password", Value = secret, IsSecret = true },
+            new SiteSettingDTO { Id = Guid.NewGuid(), Scope = SiteSettingScope.Site, ScopeId = Site, Key = "Smtp:Host", Value = "h" }));
+        await Mirror().MirrorAsync(Tenant);
+        var stored = Settings();
+        _generation.ClearReceivedCalls();
+
+        await Mirror().MirrorAsync(Tenant);
+
+        await _generation.DidNotReceiveWithAnyArgs().BumpAsync(default);
+        Assert.That(Settings(), Is.EqualTo(stored));
+    }
+
+    private List<SiteSettingDTO> Settings()
+    {
+        using var tenant = TenantDatabase();
+        return tenant.Set<SiteSettingDTO>().AsNoTracking().OrderBy(s => s.Key).ToList();
+    }
+
+    [Test]
+    public async Task MirrorAsync_SecretsThatDifferOrCantBeRead_AreProtectedAgain()
+    {
+        await AddSiteAsync();
+        string Protected(string value) => _catalogKeys.CreateProtector(SiteSettings.ProtectorPurpose).Protect(value);
+        await CatalogAsync(c => c.SiteSettings.AddRange(
+            new SiteSettingDTO { Id = Guid.NewGuid(), Scope = SiteSettingScope.Site, ScopeId = Site, Key = "Smtp:Password", Value = Protected("old"), IsSecret = true },
+            new SiteSettingDTO { Id = Guid.NewGuid(), Scope = SiteSettingScope.Site, ScopeId = Site, Key = "Smtp:User", Value = Protected("user"), IsSecret = true },
+            new SiteSettingDTO { Id = Guid.NewGuid(), Scope = SiteSettingScope.Site, ScopeId = Site, Key = "Smtp:Host", Value = "gone" }));
+        await Mirror().MirrorAsync(Tenant);
+        await CatalogAsync(c =>
+        {
+            c.SiteSettings.Single(s => s.Key == "Smtp:Password").Value = Protected("new");
+            c.SiteSettings.Remove(c.SiteSettings.Single(s => s.Key == "Smtp:Host"));
+        });
+        await using (var tenant = TenantDatabase())
+        {
+            tenant.Set<SiteSettingDTO>().Single(s => s.Key == "Smtp:User").Value = "of another key ring";
+            await tenant.SaveChangesAsync();
+        }
+
+        await Mirror().MirrorAsync(Tenant);
+
+        var protector = _tenantKeys.CreateProtector(SiteSettings.ProtectorPurpose);
+        Assert.That(Settings().Select(s => (s.Key, protector.Unprotect(s.Value))), Is.EqualTo(new[] { ("Smtp:Password", "new"), ("Smtp:User", "user") }));
+    }
+
+    [Test]
+    public async Task MirrorAsync_ADeletedSite_IsRemoved_AndTheDefaultMoves()
+    {
+        var (second, layout) = (Guid.NewGuid(), Guid.NewGuid());
+        await AddSiteAsync();
+        await CatalogAsync(c =>
+        {
+            c.Sites.Single(s => s.Id == Site).IsDefault = true;
+            c.Sites.Add(new SiteDTO { Id = second, TenantId = Tenant, Name = "C" });
+        });
+        await Mirror().MirrorAsync(Tenant);
+        await using (var tenant = TenantDatabase())
+        {
+            tenant.Set<SiteDTO>().Single(s => s.Id == second).DefaultPageLayoutNodeId = layout;
+            await tenant.SaveChangesAsync();
+        }
+
+        await CatalogAsync(c =>
+        {
+            c.Sites.Single(s => s.Id == Site).IsDefault = false;
+            c.Sites.Single(s => s.Id == second).IsDefault = true;
+        });
+        await Mirror().MirrorAsync(Tenant);
+        await using (var tenant = TenantDatabase())
+        {
+            Assert.That(tenant.Set<SiteDTO>().Single(s => s.IsDefault).Id, Is.EqualTo(second));
+            Assert.That(tenant.Set<SiteDTO>().Single(s => s.IsDefault).DefaultPageLayoutNodeId, Is.EqualTo(layout), "the tenant's own choice is kept");
+        }
+
+        _generation.ClearReceivedCalls();
+        await CatalogAsync(c => c.Sites.Remove(c.Sites.Include(s => s.Hostnames).Include(s => s.Cultures).Single(s => s.Id == Site)));
+        await Mirror().MirrorAsync(Tenant);
+
+        await using var after = TenantDatabase();
+        Assert.Multiple(() =>
+        {
+            Assert.That(after.Set<SiteDTO>().Select(s => s.Id), Is.EqualTo(new[] { second }));
+            Assert.That(after.Set<SiteHostnameDTO>().Any() || after.Set<SiteCultureDTO>().Any(), Is.False);
+        });
+        await _generation.Received(1).BumpAsync(Arg.Any<CancellationToken>());
+    }
 }

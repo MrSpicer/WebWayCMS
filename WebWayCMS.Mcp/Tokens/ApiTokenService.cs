@@ -158,7 +158,8 @@ public sealed class ApiTokenService : IApiTokenService
                 select new { Token = t, Email = u == null ? null : u.Email })
             .ToListAsync(ct);
 
-        return rows.Select(r => new ApiTokenListItem(r.Token, r.Email)).ToList();
+        var sites = (await _context.Set<ApiTokenSiteDTO>().AsNoTracking().ToListAsync(ct)).ToLookup(s => s.TokenId, s => s.SiteId);
+        return rows.Select(r => new ApiTokenListItem(r.Token, r.Email) { SiteIds = sites[r.Token.Id].ToList() }).ToList();
     }
 
     public async Task<(bool Success, string? ErrorMessage)> RevokeAsync(

@@ -31,10 +31,6 @@ public interface IApiTokenService
     /// <summary>Every user's tokens with the owner's email, newest first.</summary>
     Task<IReadOnlyList<ApiTokenListItem>> ListAllAsync(CancellationToken ct = default);
 
-    /// <summary>
-    /// Revokes a token. The owner may revoke their own; <paramref name="actingIsAdmin"/> may revoke any.
-    /// Revoking an already-revoked token succeeds without changing it.
-    /// </summary>
     /// <summary>The site ids a token is restricted to; empty means unrestricted.</summary>
     Task<IReadOnlyList<Guid>> GetSiteIdsAsync(Guid tokenId, CancellationToken ct = default);
 
@@ -45,6 +41,10 @@ public interface IApiTokenService
     /// <summary>Whether a token may be used on <paramref name="siteId"/>: true when unrestricted or the site is listed.</summary>
     Task<bool> IsAllowedOnSiteAsync(Guid tokenId, Guid? siteId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Revokes a token. The owner may revoke their own; <paramref name="actingIsAdmin"/> may revoke any.
+    /// Revoking an already-revoked token succeeds without changing it.
+    /// </summary>
     Task<(bool Success, string? ErrorMessage)> RevokeAsync(
         Guid tokenId, string actingUserId, bool actingIsAdmin, CancellationToken ct = default);
 

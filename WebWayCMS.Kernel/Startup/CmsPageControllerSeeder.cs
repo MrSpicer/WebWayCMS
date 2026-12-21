@@ -1,8 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 using Serilog;
 
@@ -24,7 +24,7 @@ internal static class CmsPageControllerSeeder
     /// One registration per <c>[PageController]</c> controller. The configuration type and its property
     /// definitions are code-owned, kept in line on every boot.
     /// </summary>
-    internal static WebApplication EnsurePageControllerRegistrationsSeeded(this WebApplication app, bool throwOnError = false)
+    internal static IHost EnsurePageControllerRegistrationsSeeded(this IHost app, bool throwOnError = false)
         => app.EnsureRegistrationsSynced(
             "page controller",
             "WEBWAYCMS_SKIP_DEFAULTPAGECONTROLLERS",

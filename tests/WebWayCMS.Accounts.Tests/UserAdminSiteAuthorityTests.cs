@@ -253,4 +253,29 @@ public class UserAdminSiteAuthorityTests
             Assert.That((await _service.DeleteRoleAsync("Authors", _systemAdmin)).ErrorMessage, Does.Contain("1 member(s)"));
         });
     }
+
+    [Test]
+    public async Task RoleCountsAndFilter_AreThoseOfThisSite()
+    {
+        // The membership is what other sites' grants leave behind; here the user is only an Editor.
+        var user = await UserAsync("u@example.com", ("Admin", SiteGrantScope.Site, OtherSite), ("Editor", SiteGrantScope.Site, Site));
+        var account = (await _users.FindByIdAsync(user))!;
+        await _users.AddToRolesAsync(account, ["Admin", "Editor"]);
+        // An account from before the grants has only its membership.
+        var legacy = await UserAsync("legacy@example.com");
+        await _users.AddToRoleAsync((await _users.FindByIdAsync(legacy))!, "Editor");
+
+        var roles = await _service.ListRolesAsync();
+        var admins = await _service.ListAsync(new UserListQuery { Role = "Admin" });
+        var editors = await _service.ListAsync(new UserListQuery { Role = "Editor" });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(roles.Single(r => r.Name == "Admin").MemberCount, Is.EqualTo(2));
+            Assert.That(roles.Single(r => r.Name == "Editor").MemberCount, Is.EqualTo(2));
+            Assert.That(admins.Items.Select(u => u.UserId), Is.EquivalentTo(new[] { _systemAdmin, _siteAdmin }));
+            Assert.That(editors.Items.Select(u => u.UserId), Is.EquivalentTo(new[] { user, legacy }));
+            Assert.That(editors.Items.Single(u => u.UserId == user).Roles, Is.EqualTo(new[] { "Editor" }));
+        });
+    }
 }

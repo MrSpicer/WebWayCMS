@@ -49,12 +49,12 @@ public sealed class TenantToolset
         if (string.IsNullOrWhiteSpace(connectionString))
             throw new McpException(TenantService.ConnectionRequiredMessage);
         await CatalogMcpHelpers.CheckGuardsAsync(_guards, new CatalogOperation("create_tenant"), _caller, ct);
-        var tenant = await _tenants.CreateAsync(name, connectionString, ct);
+        var tenant = await StoringSecretsAsync(() => _tenants.CreateAsync(name, connectionString, ct));
         return new McpTenantInfo(tenant.Id, tenant.Name, tenant.IsDefault, tenant.State.ToString());
     }
 
     [McpServerTool(Name = "update_tenant", Destructive = false, OpenWorld = true)]
-    [Description("Updates a tenant's name and/or connection string.")]
+    [Description("Updates a tenant's name and/or connection string. Another database is provisioned immediately, unless the tenant is disabled.")]
     public async Task<McpTenantInfo> UpdateTenant(
         [Description("The tenant id.")] Guid id,
         [Description("New name (omitted keeps it).")] string? name = null,
@@ -65,11 +65,24 @@ public sealed class TenantToolset
         await CatalogMcpHelpers.CheckGuardsAsync(_guards, new CatalogOperation("update_tenant", id), _caller, ct);
         var existing = await _tenants.GetAsync(id, ct) ?? throw new McpException($"No tenant found with id '{id}'.");
         var update = existing with { Name = name ?? existing.Name, ConnectionString = connectionString ?? existing.ConnectionString };
-        var (success, error) = await _tenants.UpdateAsync(update, ct);
+        var (success, error) = await StoringSecretsAsync(() => _tenants.UpdateAsync(update, ct));
         if (!success)
             throw new McpException(error ?? "The tenant could not be updated.");
-        var saved = await _tenants.GetAsync(id, ct)!;
+        var saved = await _tenants.GetAsync(id, ct) ?? throw new McpException($"No tenant found with id '{id}'.");
         return new McpTenantInfo(saved.Id, saved.Name, saved.IsDefault, saved.State.ToString());
+    }
+
+    /// <summary>Shows the caller why the installation may not store a connection string (<see cref="ITenantSecretPolicy"/>).</summary>
+    private static async Task<T> StoringSecretsAsync<T>(Func<Task<T>> run)
+    {
+        try
+        {
+            return await run();
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new McpException(ex.Message);
+        }
     }
 
     [McpServerTool(Name = "set_tenant_state", Destructive = true, OpenWorld = false)]

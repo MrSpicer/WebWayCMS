@@ -102,4 +102,17 @@ public class TenantTokenTests
     {
         public Guid? SiteId => site;
     }
+
+    [Test]
+    public async Task ListAll_CarriesEachTokensSites()
+    {
+        var site = Guid.NewGuid();
+        await Service().CreateAsync(UserId, "Limited", null, [site]);
+        await Service().CreateAsync(UserId, "Open", null);
+
+        var all = await Service().ListAllAsync();
+
+        Assert.That(all.Single(t => t.Token.Name == "Limited").SiteIds, Is.EqualTo(new[] { site }));
+        Assert.That(all.Single(t => t.Token.Name == "Open").SiteIds, Is.Empty);
+    }
 }

@@ -91,8 +91,9 @@ consume the whole thing as a NuGet package.
   cache, invalidated across hosts through a generation stamp in the shared database.
 - **Two deployment modes from one codebase** — full admin, or a rendering-only mode for a public
   front end with no admin surface.
-- **Multi-site groundwork** — every content node and route belongs to a site; one default site is
-  served today.
+- **Multi-site and multi-tenant** — several sites by host name, each with its own content, languages, settings and
+  user roles; a tenant can have a database of its own, and a public host that can reach only that database. Managed
+  through seed files and MCP.
 - **MCP server** — exposes the entire admin CRUD surface to AI agents generically (no per-type tool
   code), so any content type you add is automatically usable by an AI agent; callers authenticate
   with per-user personal access tokens and act with that user's roles.
@@ -130,7 +131,7 @@ consume the whole thing as a NuGet package.
 | **Scheduled publishing** | Yes — publish/unpublish dates on every content type | Yes | Yes | Yes | Yes |
 | **Localization / multilingual content** | Yes — per-language versions, publish state, slugs and URLs, with fallback; admin UI in 4 languages | Yes | Yes | Yes | Yes |
 | **User role-based permissions** | Partial — write/publish roles per content type (Admin, Editor); granular permissions coming soon* | Yes | Yes | Yes | Yes |
-| **Multi-site / multi-tenant** | Coming later* (content and routes already belong to a site; one default site served today; see [docs/architecture/19-sites.md](docs/architecture/19-sites.md)) | Yes | Yes | Yes | Yes |
+| **Multi-site / multi-tenant** | Yes — sites by host name, a database per tenant, isolated render hosts; managed through seed files and MCP, no admin screens yet (see [docs/architecture/19-sites.md](docs/architecture/19-sites.md)) | Yes | Yes | Yes | Yes |
 | **Headless** | Coming soon* | Yes | Yes (native for XM Cloud) | Yes (Content Delivery API) | Yes |
 | **Content approval/workflow engine** | Coming later* (lifecycle guards and events exist as the hook) | Yes, configurable | Yes, configurable | Yes, configurable | Yes, configurable |
 | **Personalization / A-B testing** | Coming later* (segment variants exist as the hook; a host supplies the segments and the rule that picks one per visitor) | Yes, first-class | Yes, first-class | Limited, via marketplace packages | Yes, first-class |

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace WebWayCMS.Data.Services.Settings;
 
@@ -7,6 +8,7 @@ public static class SiteSettingsServiceCollectionExtensions
 {
     public static IServiceCollection AddSiteSettings(this IServiceCollection services)
     {
+        services.TryAddSingleton<SiteSettingCache>();
         services.AddScoped<ISiteSettings>(sp => new SiteSettings(
             (Microsoft.EntityFrameworkCore.DbContext?)sp.GetService<WebWayCMS.Data.DbContexts.CatalogDbContext>()
                 ?? sp.GetService<WebWayCMS.Data.DbContexts.CmsDbContext>(),
@@ -14,7 +16,8 @@ public static class SiteSettingsServiceCollectionExtensions
             sp.GetService<WebWayCMS.Data.Services.Tenancy.ITenantContext>(),
             sp.GetService<WebWayCMS.Data.Services.Sites.ISiteContext>(),
             sp.GetService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(),
-            sp.GetService<WebWayCMS.Data.Services.Tenancy.ITenantMirror>()));
+            sp.GetService<WebWayCMS.Data.Services.Tenancy.ITenantMirror>(),
+            sp.GetRequiredService<SiteSettingCache>()));
         return services;
     }
 

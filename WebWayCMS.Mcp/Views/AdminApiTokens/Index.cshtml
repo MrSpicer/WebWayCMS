@@ -1,3 +1,4 @@
+@using WebWayCMS.Controllers.Admin
 @using WebWayCMS.Data.Services
 @model IReadOnlyList<ApiTokenListItem>
 
@@ -5,6 +6,7 @@
     Layout = "~/Views/Shared/_LayoutAdmin.cshtml";
     ViewData["Title"] = Localizer.GetString("API Tokens").Value;
     var now = DateTime.UtcNow;
+    var siteNames = (IReadOnlyDictionary<Guid, string>)ViewData[AdminApiTokensController.SiteNamesKey]!;
     var header = new AdminPageHeaderModel(Localizer.GetString("API Tokens").Value)
     {
         Actions = @<a href="/Identity/Account/Manage/ApiTokens" class="button is-primary is-small">
@@ -38,6 +40,7 @@
                         <th scope="col" class="is-hidden-mobile">@Localizer["Created"]</th>
                         <th scope="col">@Localizer["Expires"]</th>
                         <th scope="col">@Localizer["Last used"]</th>
+                        <th scope="col">@Localizer["Sites"]</th>
                         <th scope="col">@Localizer["Status"]</th>
                         <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
                     </tr>
@@ -55,6 +58,9 @@
                             <td class="is-hidden-mobile">@token.CreatedUtc.ToString("yyyy-MM-dd HH:mm")</td>
                             <td>@(token.ExpiresUtc?.ToString("yyyy-MM-dd HH:mm") ?? Localizer.GetString("Never").Value)</td>
                             <td>@(token.LastUsedUtc?.ToString("yyyy-MM-dd HH:mm") ?? Localizer.GetString("Never").Value)</td>
+                            <td>@(item.SiteIds.Count == 0
+                                    ? Localizer.GetString("Every site").Value
+                                    : string.Join(", ", item.SiteIds.Select(id => siteNames.GetValueOrDefault(id) ?? Localizer.GetString("Another site").Value)))</td>
                             <td>
                                 @if (revoked)
                                 {

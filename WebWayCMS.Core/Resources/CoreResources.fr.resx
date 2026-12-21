@@ -45,6 +45,9 @@
   <data name="A simple page with configurable heading and content" xml:space="preserve">
     <value>Une page simple avec un titre et un contenu configurables</value>
   </data>
+  <data name="A tenant's database is prepared by activating it." xml:space="preserve">
+    <value>La base de données d’un locataire est préparée en l’activant.</value>
+  </data>
   <data name="A tenant-wide item cannot be contained under a site item." xml:space="preserve">
     <value>Un élément partagé par le locataire ne peut pas être contenu sous un élément de site.</value>
   </data>
@@ -845,6 +848,9 @@
   </data>
   <data name="The singular name, e.g. 'Article List' (&quot;New Article List&quot; buttons, entity pickers)." xml:space="preserve">
     <value>Le nom au singulier, p. ex. 'Article List' (boutons « Nouveau », sélecteurs d’éléments).</value>
+  </data>
+  <data name="The site's content could not be deleted." xml:space="preserve">
+    <value>Le contenu du site n’a pas pu être supprimé.</value>
   </data>
   <data name="The summary search engines show under the title (about 150–160 characters)." xml:space="preserve">
     <value>Le résumé que les moteurs de recherche affichent sous le titre (environ 150 à 160 caractères).</value>

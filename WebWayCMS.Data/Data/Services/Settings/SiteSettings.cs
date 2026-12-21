@@ -23,9 +23,10 @@ public sealed class SiteSettings : ISiteSettings
     private readonly ISiteContext? _siteContext;
     private readonly IDataProtector? _protector;
     private readonly Tenancy.ITenantMirror? _mirror;
+    private readonly SiteSettingCache? _cache;
     private readonly Dictionary<string, string?> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, object> _bound = new(StringComparer.Ordinal);
-    private List<SiteSettingDTO>? _rows;
+    private IReadOnlyList<SiteSettingDTO>? _rows;
 
     public SiteSettings(
         DbContext? catalog,
@@ -33,7 +34,8 @@ public sealed class SiteSettings : ISiteSettings
         ITenantContext? tenantContext = null,
         ISiteContext? siteContext = null,
         IDataProtectionProvider? dataProtection = null,
-        Tenancy.ITenantMirror? mirror = null)
+        Tenancy.ITenantMirror? mirror = null,
+        SiteSettingCache? cache = null)
     {
         _catalog = catalog;
         _configuration = configuration;
@@ -41,6 +43,7 @@ public sealed class SiteSettings : ISiteSettings
         _siteContext = siteContext;
         _protector = dataProtection?.CreateProtector(ProtectorPurpose);
         _mirror = mirror;
+        _cache = cache;
     }
 
     public string? Get(string key)
@@ -123,6 +126,7 @@ public sealed class SiteSettings : ISiteSettings
             existing.Key = key.Trim();
         }
         await catalog.SaveChangesAsync(ct);
+        _cache?.Invalidate();
         _rows = null;
         _values.Clear();
         _bound.Clear();
@@ -156,26 +160,28 @@ public sealed class SiteSettings : ISiteSettings
         }).ToList();
     }
 
-    private List<SiteSettingDTO> Rows()
+    /// <summary>The stored settings of the current site and its tenant, read once per request.</summary>
+    private IReadOnlyList<SiteSettingDTO> Rows()
     {
         if (_rows != null)
             return _rows;
-        var tenant = CurrentTenant();
-        var site = CurrentSite();
         if (_catalog == null)
             return _rows = [];
+        var tenant = CurrentTenant();
+        var site = CurrentSite();
         try
         {
-            _rows = _catalog.Set<SiteSettingDTO>().AsNoTracking()
-                .Where(r => r.Scope == SiteSettingScope.Tenant && r.ScopeId == tenant
-                    || site != null && r.Scope == SiteSettingScope.Site && r.ScopeId == site)
-                .ToList();
+            return _rows = _cache?.Get(tenant, site, Load) ?? Load();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _rows = [];
+            throw new SiteSettingsUnavailableException(ex);
         }
-        return _rows;
+
+        IReadOnlyList<SiteSettingDTO> Load() => _catalog.Set<SiteSettingDTO>().AsNoTracking()
+            .Where(r => r.Scope == SiteSettingScope.Tenant && r.ScopeId == tenant
+                || site != null && r.Scope == SiteSettingScope.Site && r.ScopeId == site)
+            .ToList();
     }
 
     private Guid CurrentTenant() => _tenantContext?.TenantId ?? TenantDefaults.DefaultTenantId;

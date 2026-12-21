@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 using Serilog;
 
@@ -12,7 +12,7 @@ namespace WebWayCMS.Startup;
 [ExcludeFromCodeCoverage]
 internal static class CmsContentSeedRunner
 {
-    internal static WebApplication EnsureJsonContentSeeded(this WebApplication app, bool throwOnError = false)
+    internal static IHost EnsureJsonContentSeeded(this IHost app, bool throwOnError = false)
     {
         if (CmsStartupHelpers.IsSkipped("WEBWAYCMS_SKIP_CONTENTSEED"))
         {

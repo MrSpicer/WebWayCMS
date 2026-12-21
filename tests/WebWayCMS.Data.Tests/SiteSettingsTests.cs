@@ -185,12 +185,13 @@ public class SiteSettingsTests
     }
 
     [Test]
-    public void Rows_QueryFailure_FallsBackToHostConfiguration()
+    public void Rows_QueryFailure_ThrowsSiteSettingsUnavailable()
     {
         var disposed = CatalogFor(TestContexts.NewDb());
         disposed.Dispose();
         var settings = new SiteSettings(disposed, Config(("Smtp:Host", "host")), _tenantContext, null);
-        Assert.That(settings.Get("Smtp:Host"), Is.EqualTo("host"));
+        // Never the host's value: it could send one site's mail through another's account.
+        Assert.That(() => settings.Get("Smtp:Host"), Throws.InstanceOf<SiteSettingsUnavailableException>());
     }
 
     [Test]

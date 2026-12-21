@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Security.Cryptography.X509Certificates;
 
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
@@ -7,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using WebWayCMS.Data.DbContexts;
+using WebWayCMS.Data.Services.Tenancy;
 
 namespace WebWayCMS.Startup;
 
@@ -23,7 +25,9 @@ internal static class CmsDataProtectionRegistration
         var section = configuration.GetSection(CmsDataProtectionOptions.SectionName);
         services.AddOptions<CmsDataProtectionOptions>()
             .Bind(section)
-            .Validate(o => o.IsValid(), $"'{CmsDataProtectionOptions.SectionName}:ApplicationName' must not be empty.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.ApplicationName), $"'{CmsDataProtectionOptions.SectionName}:ApplicationName' must not be empty.")
+            .Validate(o => o.Certificates.TrueForAll(c => !string.IsNullOrWhiteSpace(c.Path)),
+                $"'{CmsDataProtectionOptions.SectionName}:Certificates' entries need a Path.")
             .ValidateOnStart();
 
         var options = section.Get<CmsDataProtectionOptions>() ?? new CmsDataProtectionOptions();
@@ -31,16 +35,22 @@ internal static class CmsDataProtectionRegistration
             return;
 
         var tenancy = configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>();
-        if (tenancy != null && string.Equals(tenancy.Mode, "Isolated", StringComparison.OrdinalIgnoreCase)
-            && tenancy.Tenants.FirstOrDefault(t => t.ConnectionString.Length > 0) is { } served)
+        if (tenancy is { IsIsolated: true })
         {
             services.AddDataProtection()
-                .SetApplicationName($"WebWayCMS:{served.TenantId}")
+                .SetApplicationName(TenantDataProtection.ApplicationName(tenancy.Tenants[0].TenantId))
                 .PersistKeysToDbContext<CatalogDbContext>();
             return;
         }
-        services.AddDataProtection()
+        var dataProtection = services.AddDataProtection()
             .SetApplicationName(options.ApplicationName);
+        if (options.Certificates.Count > 0)
+        {
+            // The first protects new keys; the others still read the keys they protected before it.
+            var certificates = options.Certificates
+                .Select(c => X509CertificateLoader.LoadPkcs12FromFile(c.Path, c.Password)).ToArray();
+            dataProtection.ProtectKeysWithCertificate(certificates[0]).UnprotectKeysWithAnyCertificate(certificates);
+        }
         services.AddOptions<KeyManagementOptions>().Configure<IServiceProvider, ILoggerFactory>(
             (keys, provider, loggers) => keys.XmlRepository = new CmsKeyRepository(provider, loggers));
     }

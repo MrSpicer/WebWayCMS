@@ -188,7 +188,8 @@ public sealed class UserAdminService : IUserAdminService
             var roleName = role?.Name ?? query.Role;
             var members = _context.Set<IdentityUserRole<string>>().Where(ur => ur.RoleId == roleId).Select(ur => ur.UserId);
             var granted = ApplyingToSite(_context.Set<SiteGrantDTO>().Where(g => g.RoleName == roleName), tenant, site).Select(g => g.UserId);
-            rows = rows.Where(r => members.Contains(r.User.Id) || granted.Contains(r.User.Id));
+            // A membership counts only where no grant applies, as on the user's own screen: it may come from another site.
+            rows = rows.Where(r => granted.Contains(r.User.Id) || (members.Contains(r.User.Id) && !applicable.Contains(r.User.Id)));
         }
 
         rows = query.Status switch
@@ -267,7 +268,7 @@ public sealed class UserAdminService : IUserAdminService
         var grants = ApplyingToSite(_context.Set<SiteGrantDTO>(), CurrentTenantId, CurrentSiteId());
         var counts = new Dictionary<string, int>();
         foreach (var role in roles.Where(r => r.Name != null))
-            counts[role.Id] = await MembersOf(role.Id, role.Name!, grants).CountAsync(ct);
+            counts[role.Id] = await MembersHere(role.Id, role.Name!, grants).CountAsync(ct);
         return roles
             .Where(r => r.Name != null)
             .Select(r => new RoleSummary(r.Name!, counts[r.Id], UserProfileRules.IsBuiltInRole(r.Name)))
@@ -877,7 +878,17 @@ public sealed class UserAdminService : IUserAdminService
             .CountAsync(ct);
     }
 
-    /// <summary>The users with a role, by membership or by one of <paramref name="grants"/>.</summary>
+    /// <summary>The users with a role here: by a grant, or by a membership when they have no grant at all.</summary>
+    private IQueryable<IdentityUser> MembersHere(string roleId, string roleName, IQueryable<SiteGrantDTO> applying)
+    {
+        var members = _context.Set<IdentityUserRole<string>>().Where(ur => ur.RoleId == roleId).Select(ur => ur.UserId);
+        var granted = applying.Where(g => g.RoleName == roleName).Select(g => g.UserId);
+        var anyGrant = _context.Set<SiteGrantDTO>().Select(g => g.UserId);
+        return _context.Set<IdentityUser>().AsNoTracking().Where(u => granted.Contains(u.Id)
+            || (members.Contains(u.Id) && !anyGrant.Contains(u.Id)));
+    }
+
+    /// <summary>The users with a role anywhere.</summary>
     private IQueryable<IdentityUser> MembersOf(string roleId, string roleName, IQueryable<SiteGrantDTO> grants)
     {
         var members = _context.Set<IdentityUserRole<string>>().Where(ur => ur.RoleId == roleId).Select(ur => ur.UserId);
@@ -908,7 +919,8 @@ public sealed class UserAdminService : IUserAdminService
                 .Where(g => userIds.Contains(g.UserId)), tenant, site)
             .Select(g => new { g.UserId, Name = g.RoleName }).ToListAsync(ct);
 
-        return pairs.Select(p => (p.UserId, Name: p.Name!)).Concat(granted.Select(g => (g.UserId, g.Name)))
+        var byGrant = granted.Select(g => g.UserId).ToHashSet();
+        return pairs.Where(p => !byGrant.Contains(p.UserId)).Select(p => (p.UserId, Name: p.Name!)).Concat(granted.Select(g => (g.UserId, g.Name)))
             .GroupBy(p => p.UserId)
             .ToDictionary(
                 g => g.Key,
