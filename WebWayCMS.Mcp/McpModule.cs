@@ -32,6 +32,7 @@ public sealed class McpModule : IWebWayCmsModule
         ArgumentNullException.ThrowIfNull(cms);
         var services = cms.Services;
         cms.AddApplicationAssembly(typeof(McpModule).Assembly);
+        McpPermissions.Declare(cms);
         cms.AddMigrationsContext<ApiTokensMigrationsDbContext>(ApiTokensMigrationsDbContext.HistoryTable);
 
         // Personal access tokens (Identity → Manage → API tokens, /wadmin/apitokens, the /mcp scheme). Deleting a user

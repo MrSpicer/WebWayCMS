@@ -8,6 +8,7 @@ using Serilog;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Tenancy;
 
@@ -41,6 +42,7 @@ public sealed class UserAdminService : IUserAdminService
     private readonly IReadOnlyList<IUserCredentialSource> _credentials;
     private readonly ITenantContext? _tenantContext;
     private readonly ISiteContext? _siteContext;
+    private readonly IPermissionRuleService? _permissionRules;
 
     public UserAdminService(
         AccountsDbContext context,
@@ -48,7 +50,8 @@ public sealed class UserAdminService : IUserAdminService
         RoleManager<IdentityRole> roles,
         IEnumerable<IUserCredentialSource> credentials,
         ITenantContext? tenantContext = null,
-        ISiteContext? siteContext = null)
+        ISiteContext? siteContext = null,
+        IPermissionRuleService? permissionRules = null)
     {
         ArgumentNullException.ThrowIfNull(credentials);
         _credentials = credentials.ToList();
@@ -57,6 +60,7 @@ public sealed class UserAdminService : IUserAdminService
         _roles = roles ?? throw new ArgumentNullException(nameof(roles));
         _tenantContext = tenantContext;
         _siteContext = siteContext;
+        _permissionRules = permissionRules;
     }
 
     private Guid CurrentTenantId => _tenantContext?.TenantId ?? TenantDefaults.DefaultTenantId;
@@ -719,6 +723,9 @@ public sealed class UserAdminService : IUserAdminService
             grant.RoleName = newName;
         await _context.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        // The rules follow the role; a tenant database that can't be reached is logged by the rule service.
+        if (_permissionRules != null)
+            await _permissionRules.RenameRoleAsync(oldName!, newName, ct);
 
         _logger.Information("User management: {Actor} renamed role {Role} to {NewRole}", actorId, oldName, newName);
         return UserAdminResult.Ok();
@@ -739,6 +746,8 @@ public sealed class UserAdminService : IUserAdminService
         var deleted = await _roles.DeleteAsync(role);
         if (!deleted.Succeeded)
             return Fail(deleted);
+        if (_permissionRules != null)
+            await _permissionRules.DeleteRoleAsync(role.Name!, ct);
 
         _logger.Information("User management: {Actor} deleted role {Role}", actorId, role.Name);
         return UserAdminResult.Ok();
@@ -992,6 +1001,8 @@ public sealed class UserAdminService : IUserAdminService
     {
         if (name.Length == 0)
             return "Enter a role name.";
+        if (PermissionHolders.IsReserved(name))
+            return PermissionRuleService.ReservedMessage(name);
         return name.Length > UserProfileRules.MaxRoleNameLength
             ? $"A role name can be at most {UserProfileRules.MaxRoleNameLength} characters."
             : null;

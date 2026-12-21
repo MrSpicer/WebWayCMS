@@ -59,6 +59,7 @@ put new detail there, not here** (add here only a rule that is easy to break wit
 | Presence and change notices | [21-editing-awareness](docs/architecture/21-editing-awareness.md) |
 | Scheduled publish/unpublish | [22-scheduled-publishing](docs/architecture/22-scheduled-publishing.md) |
 | Languages, segments, per-culture routes, admin culture | [23-content-variants](docs/architecture/23-content-variants.md) |
+| Permissions, rules, the permission catalogue | [24-permissions](docs/architecture/24-permissions.md) |
 | Open defects | [known-issues](docs/known-issues.md) |
 | What a host must change per version | [release-notes](docs/release-notes.md) |
 

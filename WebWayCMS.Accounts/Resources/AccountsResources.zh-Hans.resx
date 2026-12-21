@@ -21,6 +21,9 @@
   <data name="'{0}' is a built-in role and can't be renamed." xml:space="preserve">
     <value>“{0}”是内置角色，无法重命名。</value>
   </data>
+  <data name="'{0}' is reserved for rules that apply to more than one role." xml:space="preserve">
+    <value>“{0}”保留用于适用于多个角色的规则。</value>
+  </data>
   <data name="'{0}' still has {1} member(s). Remove them from the role first." xml:space="preserve">
     <value>“{0}”仍有 {1} 个成员。请先将他们从该角色中移除。</value>
   </data>

@@ -40,6 +40,7 @@ public sealed class AdminModule : IWebWayCmsModule
         ArgumentNullException.ThrowIfNull(cms);
         var services = cms.Services;
         cms.AddApplicationAssembly(typeof(AdminModule).Assembly);
+        AdminPermissions.Declare(cms);
         services.AddSingleton(new CmsScriptTexts(AdminScriptTexts.Keys));
         services.Configure<RouteOptions>(o =>
         {

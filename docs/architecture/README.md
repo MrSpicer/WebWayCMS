@@ -218,6 +218,10 @@ The admin host publishes a current draft when its publication date arrives and t
 ### [Area 23: Content Variants](23-content-variants.md)
 One item can have a variant per language (culture) and segment, each with its own versions, drafts and publish state. Reads fall back along a culture chain that always ends in the default variant; routes are per culture behind a URL prefix; the admin, MCP and seed files all select the variant they write.
 
+### [Area 24: Permissions](24-permissions.md)
+The catalogue of permissions (content actions on targets, and named permissions each module declares) and the rules that
+allow or deny them to roles, by site, tenant or everywhere, on a type, field, widget, page type or item.
+
 ---
 
 ## Dependency Direction Guide

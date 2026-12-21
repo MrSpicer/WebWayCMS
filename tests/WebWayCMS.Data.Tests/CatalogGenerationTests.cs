@@ -170,4 +170,16 @@ public class CatalogGenerationTests
 
         Assert.That(generation.Key, Is.Not.EqualTo(before));
     }
+
+    [Test]
+    public async Task APermissionRuleChange_MovesTheStamp()
+    {
+        await using var catalog = Catalog();
+        catalog.Add(new PermissionRuleDTO { Id = Guid.NewGuid(), RoleName = "Editor", Permission = "content.edit" });
+
+        await catalog.SaveChangesAsync();
+
+        await _store.Received(1).BumpAsync(Arg.Any<CancellationToken>());
+        Assert.That(_changes, Is.EqualTo(1));
+    }
 }

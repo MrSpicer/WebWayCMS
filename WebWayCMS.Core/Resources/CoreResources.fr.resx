@@ -33,6 +33,9 @@
   <data name="/about or /blog/{slug}" xml:space="preserve">
     <value>/a-propos ou /blog/{slug}</value>
   </data>
+  <data name="A field rule's key is &quot;{contentType}/{field}&quot;." xml:space="preserve">
+    <value>La clé d’une règle de champ est « {contentType}/{field} ».</value>
+  </data>
   <data name="A fixed pattern" xml:space="preserve">
     <value>Un modèle fixe</value>
   </data>
@@ -42,8 +45,32 @@
   <data name="A page with this slug already exists at this location." xml:space="preserve">
     <value>Une page avec ce slug existe déjà à cet emplacement.</value>
   </data>
+  <data name="A role needs a name of at most 256 characters." xml:space="preserve">
+    <value>Un rôle doit avoir un nom de 256 caractères au plus.</value>
+  </data>
+  <data name="A rule has a value outside its allowed range." xml:space="preserve">
+    <value>Une règle a une valeur hors de sa plage autorisée.</value>
+  </data>
+  <data name="A rule needs a permission key of at most 128 characters, without spaces." xml:space="preserve">
+    <value>Une règle doit avoir une clé d’autorisation de 128 caractères au plus, sans espaces.</value>
+  </data>
+  <data name="A rule needs a role name of at most 256 characters." xml:space="preserve">
+    <value>Une règle doit nommer un rôle de 256 caractères au plus.</value>
+  </data>
+  <data name="A rule on a content type, field, widget or page type needs its key, of at most 200 characters." xml:space="preserve">
+    <value>Une règle sur un type de contenu, un champ, un widget ou un type de page a besoin de sa clé, de 200 caractères au plus.</value>
+  </data>
+  <data name="A rule on everything or on an item has no target key." xml:space="preserve">
+    <value>Une règle sur tout ou sur un élément n’a pas de clé de cible.</value>
+  </data>
+  <data name="A rule's culture is at most 32 characters, and its segment at most 64." xml:space="preserve">
+    <value>La culture d’une règle fait 32 caractères au plus, et son segment 64 au plus.</value>
+  </data>
   <data name="A simple page with configurable heading and content" xml:space="preserve">
     <value>Une page simple avec un titre et un contenu configurables</value>
+  </data>
+  <data name="A system rule has no scope id; a tenant or site rule needs one." xml:space="preserve">
+    <value>Une règle système n’a pas d’identifiant de portée ; une règle de locataire ou de site en a besoin d’un.</value>
   </data>
   <data name="A tenant's database is prepared by activating it." xml:space="preserve">
     <value>La base de données d’un locataire est préparée en l’activant.</value>
@@ -80,6 +107,9 @@
   </data>
   <data name="An error occurred while saving the page layout." xml:space="preserve">
     <value>Une erreur s’est produite lors de l’enregistrement de la mise en page.</value>
+  </data>
+  <data name="An item rule needs the item's id, and only an item rule has one." xml:space="preserve">
+    <value>Une règle d’élément a besoin de l’identifiant de l’élément, et seule une règle d’élément en a un.</value>
   </data>
   <data name="An item with this id already exists." xml:space="preserve">
     <value>Un élément avec cet ID existe déjà.</value>
@@ -516,6 +546,9 @@
   <data name="Not translated" xml:space="preserve">
     <value>Non traduit</value>
   </data>
+  <data name="Only an item rule says which items it covers." xml:space="preserve">
+    <value>Seule une règle d’élément indique les éléments qu’elle couvre.</value>
+  </data>
   <data name="Optional EditorType shorthand this component answers to." xml:space="preserve">
     <value>Raccourci EditorType facultatif auquel ce composant répond.</value>
   </data>
@@ -816,6 +849,9 @@
   <data name="The item had no version in any other language or segment, so the item itself was deleted." xml:space="preserve">
     <value>L’élément n’avait de version dans aucune autre langue ni aucun autre segment ; l’élément lui-même a donc été supprimé.</value>
   </data>
+  <data name="The item rules of this role could not be changed in the database of: {0}." xml:space="preserve">
+    <value>Les règles d’élément de ce rôle n’ont pas pu être modifiées dans la base de données de : {0}.</value>
+  </data>
   <data name="The layout this page renders in. Leave empty to use the site's default page layout." xml:space="preserve">
     <value>La mise en page dans laquelle s’affiche cette page. Laissez vide pour utiliser la mise en page par défaut du site.</value>
   </data>
@@ -893,6 +929,9 @@
   </data>
   <data name="There is no current site: the default site has not been created yet." xml:space="preserve">
     <value>Il n’y a pas de site actuel : le site par défaut n’a pas encore été créé.</value>
+  </data>
+  <data name="There is no permission rule with that id." xml:space="preserve">
+    <value>Aucune règle d’autorisation n’a cet identifiant.</value>
   </data>
   <data name="This history entry belongs to different content; nothing was reverted." xml:space="preserve">
     <value>Cette entrée d’historique appartient à un autre contenu ; rien n’a été rétabli.</value>

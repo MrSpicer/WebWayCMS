@@ -22,6 +22,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
@@ -38,6 +39,7 @@ using WebWayCMS.Pages;
 using WebWayCMS.Routing;
 using WebWayCMS.Services.ContentSeeding;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.TagHelpers;
@@ -116,6 +118,12 @@ internal static class CmsRenderingRegistration
         // What every write handler is built from, and the registry the seeder, scheduler and relations write through.
         services.AddScoped<ContentWriteServices>();
         services.AddScoped<IContentWriteHandlerRegistry, ContentWriteHandlerRegistry>();
+        // The permissions the kernel, the modules and the host declare (modules add theirs with AddPermission).
+        foreach (var permission in KernelPermissions.Definitions)
+            services.AddSingleton(permission);
+        foreach (var rule in KernelPermissions.DefaultRules)
+            services.AddSingleton(rule);
+        services.AddScoped<IPermissionCatalogue, PermissionCatalogue>();
         services.AddScoped<ContentRelationRegistry>();
 
         // Content relations: one containment filter per request (shared by every store, so each node's

@@ -17,6 +17,7 @@ using Serilog.Events;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
 
 namespace WebWayCMS.Data.Tests;
@@ -1083,5 +1084,33 @@ public class UserAdminServiceTests
             Assert.That(UserAdminService.NameOf(null, " ", null, "id"), Is.EqualTo("id"));
             Assert.That(UserAdminService.NameOf(new UserProfileDTO { LastName = "Solo" }, "e@x.com", null, "id"), Is.EqualTo("Solo"));
         });
+    }
+
+    private UserAdminService WithRules(IPermissionRuleService rules)
+        => new(_context, _users, _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), Credentials, null, null, rules);
+
+    [Test]
+    public async Task CreateRoleAsync_AReservedHolderName_IsRefused()
+    {
+        Assert.Multiple(async () =>
+        {
+            Assert.That((await _service.CreateRoleAsync(" Everyone ", _actorId)).ErrorMessage,
+                Is.EqualTo("'Everyone' is reserved for rules that apply to more than one role."));
+            Assert.That((await _service.CreateRoleAsync("signed-in users", _actorId)).Success, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task RenameAndDeleteRole_TakeTheRolesPermissionRulesAlong()
+    {
+        var rules = Substitute.For<IPermissionRuleService>();
+        var service = WithRules(rules);
+        await service.CreateRoleAsync("Authors", _actorId);
+
+        Assert.That((await service.RenameRoleAsync("Authors", "Writers", _actorId)).Success, Is.True);
+        Assert.That((await service.DeleteRoleAsync("Writers", _actorId)).Success, Is.True);
+
+        await rules.Received(1).RenameRoleAsync("Authors", "Writers", Arg.Any<CancellationToken>());
+        await rules.Received(1).DeleteRoleAsync("Writers", Arg.Any<CancellationToken>());
     }
 }

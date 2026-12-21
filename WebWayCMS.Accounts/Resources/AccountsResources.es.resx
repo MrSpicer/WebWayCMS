@@ -21,6 +21,9 @@
   <data name="'{0}' is a built-in role and can't be renamed." xml:space="preserve">
     <value>«{0}» es un rol integrado y no se puede cambiar de nombre.</value>
   </data>
+  <data name="'{0}' is reserved for rules that apply to more than one role." xml:space="preserve">
+    <value>«{0}» está reservado para las reglas que se aplican a más de un rol.</value>
+  </data>
   <data name="'{0}' still has {1} member(s). Remove them from the role first." xml:space="preserve">
     <value>«{0}» todavía tiene {1} miembro(s). Quítelos del rol primero.</value>
   </data>

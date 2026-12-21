@@ -103,6 +103,10 @@ default), and is logged otherwise. Make it idempotent: it runs at every start.
 | `AfterRouting` | the endpoint is known; rate limiting and authorization have not run |
 | `Endpoints` | after the CMS's own endpoints are mapped (a literal route wins over the catch-all whatever the order) |
 
+A module declares its named permissions with `cms.AddPermission(key, displayName, module)` and the rules installations
+start with with `cms.AddDefaultPermissionRule(…)` ([Area 24](24-permissions.md)). A permission's key is stored in rules: never
+change it.
+
 A module can also add to what the store does with a version ([store hooks](20-content-lifecycle.md#store-hooks)), hear
 about page changes (`IPageSetChangeHandler`, [Area 1](01-data-tier.md)), add markup to the shared admin screens
 ([admin slots](09-cms-presentation.md#admin-slots)), and point a relation at a type that may be missing

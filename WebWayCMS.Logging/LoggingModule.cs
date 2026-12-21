@@ -25,6 +25,7 @@ public sealed class LoggingModule : IWebWayCmsModule
         ArgumentNullException.ThrowIfNull(cms);
         var services = cms.Services;
         cms.AddApplicationAssembly(typeof(LoggingModule).Assembly);
+        LoggingPermissions.Declare(cms);
         cms.AddMigrationsContext<LoggingDbContext>(LoggingDbContext.HistoryTable);
         // TryAdd, so a host's own store wins.
         services.TryAddScoped<ILogEntryStore, EfLogEntryStore>();
