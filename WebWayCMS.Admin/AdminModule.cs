@@ -51,8 +51,13 @@ public sealed class AdminModule : IWebWayCmsModule
         // The selected-culture cookie sets the request culture and write variant before routing, so the Dashboard and
         // the admin editors load the selected culture (an unknown/disabled tag falls back to default).
         services.AddCmsPipelineStep(CmsPipelinePosition.BeforeRouting, app => app.UseMiddleware<AdminCultureMiddleware>());
-        // The handlers' role rule, asked by the content lifecycle gate before every content action.
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<WebWayCMS.Data.Services.Lifecycle.IContentAuthorizationGuard, RoleLifecycleGuard>());
+        // A signed-in user's safe requests list only the content they may view.
+        services.AddCmsPipelineStep(CmsPipelinePosition.BeforeRouting, app => app.UseMiddleware<ContentReadFilterMiddleware>());
+        // The declared default permission rules, stored once each; never by a rendering-only host.
+        services.AddCmsBootStep(CmsBootPosition.BeforeRegistrations, "Default permission rules",
+            WebWayCMS.Data.Services.Permissions.PermissionDefaultsSeeder.RunAsync, CmsBootStepScope.NoSite);
+        // The permission rules, asked by the content lifecycle gate before every content action.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<WebWayCMS.Data.Services.Lifecycle.IContentAuthorizationGuard, WebWayCMS.Services.Permissions.PermissionLifecycleGuard>());
         // The constraint's key set, read once instead of building every handler per /wadmin/* request.
         services.AddSingleton<AdminContentTypeKeys>();
         // A CMS route at /wadmin/{registered content type} would be shadowed by AdminContentController.

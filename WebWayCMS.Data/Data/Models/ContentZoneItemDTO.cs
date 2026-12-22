@@ -8,7 +8,7 @@ namespace WebWayCMS.Data.Models;
 /// Database entity representing an item within a content zone.
 /// Each item references a view component to render with specific properties.
 /// </summary>
-public record ContentZoneItemDTO : IVersionedContent
+public record ContentZoneItemDTO : IVersionedContent, IComponentContent
 {
     public Guid VersionId { get; set; }
     public ContentVersion Version { get; set; } = new();
@@ -47,4 +47,8 @@ public record ContentZoneItemDTO : IVersionedContent
 
     /// <summary>Whether this item is active and should be rendered.</summary>
     public bool IsActive { get; set; } = true;
+
+    PermissionTargetKind IComponentContent.ComponentKind => PermissionTargetKind.Widget;
+
+    string IComponentContent.ComponentKey => ComponentName;
 }

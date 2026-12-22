@@ -1,15 +1,16 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Attributes;
 using WebWayCMS.Controllers;
+using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Services.Permissions;
 
 namespace WebWayCMS.Controllers;
 
 /// <summary>
 /// A generic page controller for rendering admin-only content pages.
 /// </summary>
-[Authorize(Roles = "Admin")]
+[RequirePermission(KernelPermissions.UseAdmin)]
 [PageController(
     DisplayName = "Generic Admin Page",
     Description = "A simple admin-only page with configurable heading and content",

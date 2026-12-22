@@ -15,13 +15,13 @@
         .GetAsync(Model.ArticleLists.Select(l => l.NodeId).ToList());
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Article Lists").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Article List").Value }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Article Lists").Value) { NewUrl = newUrl, NewContentType = "articlelists", NewLabel = Localizer.GetString("New Article List").Value }' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (Model.Paging.Total == 0)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-list", Localizer.GetString("No article lists yet").Value) { Subtitle = Localizer.GetString("Create your first article list to get started.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Article List").Value }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-list", Localizer.GetString("No article lists yet").Value) { Subtitle = Localizer.GetString("Create your first article list to get started.").Value, CreateContentType = "articlelists", CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Article List").Value }' />
         }
         else
         {

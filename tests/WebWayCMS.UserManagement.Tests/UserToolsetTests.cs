@@ -6,7 +6,9 @@ using NSubstitute;
 
 using NUnit.Framework;
 
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
+using WebWayCMS.Tests.Shared;
 using WebWayCMS.Users;
 
 namespace WebWayCMS.Mcp.Tests;
@@ -34,7 +36,7 @@ public class UserToolsetTests
     {
         _users = Substitute.For<IUserAdminService>();
         _model = Substitute.For<IUserManagementModel>();
-        _tools = new UserToolset(_users, _model, new AdminWithId());
+        _tools = new UserToolset(_users, _model, new AdminWithId(), new RolePermissions());
     }
 
     private static UserDetail Detail(string email = "a@example.com") => new(
@@ -92,9 +94,9 @@ public class UserToolsetTests
     }
 
     [Test]
-    public async Task Reads_RequireAdmin()
+    public async Task Tools_RequireTheirPermission()
     {
-        var tools = new UserToolset(_users, _model, TestCaller.Editor);
+        var tools = new UserToolset(_users, _model, TestCaller.Editor, new RolePermissions());
 
         Assert.Multiple(() =>
         {
@@ -217,7 +219,7 @@ public class UserToolsetTests
     [Test]
     public async Task Actor_WithoutNameIdentifier_UsesEmptyId()
     {
-        var tools = new UserToolset(_users, _model, TestCaller.Admin);
+        var tools = new UserToolset(_users, _model, TestCaller.Admin, new RolePermissions());
         _model.LockAsync("u1", Arg.Any<UserActor>(), Arg.Any<CancellationToken>()).Returns(Ok);
 
         await tools.LockUser("u1");

@@ -24,6 +24,8 @@ internal sealed class ContentZoneRegistryHandler : IAdminRegistryHandler
         _viewDiscoveryService = viewDiscoveryService;
     }
 
+    public string ItemContentType => ZoneItemComponentDescriber.ItemContentType;
+
     public async Task<IActionResult> GetAllAsync(CancellationToken ct = default)
     {
         var components = (await _registry.GetAllComponentsAsync(ct)).Select(c => new

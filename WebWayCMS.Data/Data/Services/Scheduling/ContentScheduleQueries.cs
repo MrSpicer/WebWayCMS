@@ -41,7 +41,7 @@ public static class ContentScheduleQueries
     {
         ArgumentNullException.ThrowIfNull(version);
         return version.IsCurrentDraft
-            && version.State == ContentVersionState.Draft
+            && ContentVersionStates.IsPending(version.State)
             && version.PublishedUtc == null
             && version.PublishStartUtc is { } start
             && start > version.CreatedUtc
@@ -53,7 +53,9 @@ public static class ContentScheduleQueries
         => $"Scheduled: goes live at {startUtc.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC.";
 
     private static IQueryable<ContentVersion> ScheduledStarts(this IQueryable<ContentVersion> q)
-        => q.Where(v => v.IsCurrentDraft && !v.Node.IsDeleted).Where(v => v.State == ContentVersionState.Draft
+        => q.Where(v => v.IsCurrentDraft && !v.Node.IsDeleted).Where(v => (v.State == ContentVersionState.Draft
+                                         || v.State == ContentVersionState.InReview
+                                         || v.State == ContentVersionState.Approved)
                                      && v.PublishedUtc == null
                                      && v.PublishStartUtc != null
                                      && v.PublishStartUtc > v.CreatedUtc);

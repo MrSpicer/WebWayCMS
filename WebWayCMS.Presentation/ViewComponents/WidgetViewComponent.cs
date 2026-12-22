@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Forms;
 using WebWayCMS.Models;
 using WebWayCMS.Services;
@@ -159,6 +160,14 @@ public abstract class WidgetViewComponent : ViewComponent
     /// "not found" state in the zone editor.
     /// </summary>
     protected WidgetRenderMode RenderModeFor(WidgetConfiguration? config) => GetContextMode(config);
+
+    /// <summary>
+    /// Whether the request's user holds the named <paramref name="permission"/> on the current site (the permission rules);
+    /// false on a host without them.
+    /// </summary>
+    protected async Task<bool> IsAllowedAsync(string permission)
+        => HttpContext.RequestServices.GetService<IPermissionService>() is { } permissions
+           && (await permissions.CheckAsync(PermissionSubject.From(HttpContext.User), new PermissionRequest(permission), HttpContext.RequestAborted)).Allowed;
 
     /// <summary>
     /// True when the request matched a route owned by this zone item (one it registered through

@@ -41,6 +41,7 @@ public sealed class MediaModule : IWebWayCmsModule
         services.AddSiteOptions<MediaOptions>(MediaOptions.SectionName);
         services.TryAddScoped<IMediaBlobStore, MediaBlobStore>();
         services.AddScoped<IMediaLibrary, MediaLibrary>();
+        services.AddScoped<IMediaAccess, MediaAccess>();
         services.AddScoped<IMediaSummarySource>(sp => sp.GetRequiredService<IMediaLibrary>());
         services.AddScoped<ISocialImageSource, ImageSocialImageSource>();
         // Lets a seed file ship an image beside it via an @media:{path} token.

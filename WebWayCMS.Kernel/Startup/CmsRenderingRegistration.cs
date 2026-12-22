@@ -13,15 +13,18 @@ using Microsoft.Extensions.Options;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers;
 using WebWayCMS.Controllers.Admin.Handlers;
-using WebWayCMS.Data.Services.Hooks;
-using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.Review;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
@@ -36,9 +39,10 @@ using WebWayCMS.Models.PageControllerRegistration;
 using WebWayCMS.Models.WidgetRegistration;
 using WebWayCMS.Pages;
 using WebWayCMS.Routing;
+using WebWayCMS.Services;
 using WebWayCMS.Services.ContentSeeding;
 using WebWayCMS.Services.ContentWriting;
-using WebWayCMS.Services;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.TagHelpers;
 using WebWayCMS.ViewComponents;
@@ -57,7 +61,6 @@ internal static class CmsRenderingRegistration
         bool isAdminHost = false)
     {
         services.AddHttpContextAccessor();
-        services.AddSingleton<UserService>();
 
         // View discovery caches each component's scan for the instance's lifetime and now runs on
         // every widget render. Outside Development views are compiled and fixed, so one shared
@@ -113,9 +116,34 @@ internal static class CmsRenderingRegistration
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentLifecycleGuard, AuthorizationLifecycleGuard>());
         services.AddScoped<IContentLifecycle>(sp => sp.GetRequiredService<ContentLifecycle>());
         services.AddScoped<IContentChangeRecorder>(sp => sp.GetRequiredService<ContentLifecycle>());
+        // Changes to roles, users' roles, permission rules and limited tokens: one event per scope, to the access handlers.
+        services.TryAddScoped<IAccessChangeRecorder, AccessChangeRecorder>();
         // What every write handler is built from, and the registry the seeder, scheduler and relations write through.
         services.AddScoped<ContentWriteServices>();
         services.AddScoped<IContentWriteHandlerRegistry, ContentWriteHandlerRegistry>();
+        // The permissions the kernel, the modules and the host declare (modules add theirs with AddPermission).
+        foreach (var permission in KernelPermissions.Definitions)
+            services.AddSingleton(permission);
+        foreach (var rule in KernelPermissions.DefaultRules)
+            services.AddSingleton(rule);
+        services.AddScoped<IPermissionCatalogue, PermissionCatalogue>();
+        // The rule evaluator: both modes, since the public site checks the Everyone and Signed-in rules too.
+        services.AddScoped<IPermissionService, PermissionService>();
+        services.AddScoped<IContentAncestry, ContentAncestry>();
+        services.AddScoped<IItemPermissions, ItemPermissions>();
+        services.AddScoped<IContentPermissionFilters, ContentPermissionFilters>();
+        // Which types need approval (a site setting), and the page draft a widget edit opens on such a type.
+        services.AddScoped<IContentReviewPolicy>(sp => new ContentReviewPolicy(sp.GetService<ISiteSettings>()));
+        services.AddScoped<IContentDraftOpener, WebWayCMS.Services.Review.ContentDraftOpener>();
+        services.AddScoped<IContentReviewLookup, ContentReviewLookup>();
+        services.AddScoped<IContentFieldGuard, ContentFieldGuard>();
+        services.AddScoped<IContentFieldAccess, ContentFieldAccess>();
+        // The components the permission rules can name: a zone item's widget, a page's page type.
+        services.AddScoped<IContentComponentDescriber, ZoneItemComponentDescriber>();
+        services.AddScoped<IContentComponentDescriber, PageComponentDescriber>();
+        // [RequirePermission(key)] in place of role checks: its policies, met by the permission rules.
+        services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+        services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PermissionAuthorizationHandler>();
         services.AddScoped<ContentRelationRegistry>();
 
         // Content relations: one containment filter per request (shared by every store, so each node's
@@ -186,7 +214,8 @@ internal static class CmsRenderingRegistration
             sp.GetRequiredService<InvariantFieldMap>(),
             sp.GetRequiredService<ContentStoreHooks>(),
             sp.GetRequiredService<IContentTypeRegistry>(),
-            scope));
+            scope,
+            sp.GetService<IContentPermissionFilters>()));
     }
 
     private static void AddRoutingServices(IServiceCollection services)

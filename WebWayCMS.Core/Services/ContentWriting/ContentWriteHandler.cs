@@ -5,9 +5,10 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Attributes;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
-using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Data.Slugs;
@@ -15,6 +16,7 @@ using WebWayCMS.Forms;
 using WebWayCMS.Models;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Security;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Services.ContentWriting;
@@ -48,6 +50,8 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     private readonly IContentRelations? _relations;
     private readonly InvariantFieldMap _invariants;
     private readonly ISiteContext? _sites;
+    private readonly IContentFieldGuard? _fields;
+    private readonly IContentFieldAccess? _fieldAccess;
 
     protected ContentWriteHandler(ContentWriteServices services)
     {
@@ -61,6 +65,8 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
         _invariants = services.Invariants;
         _sites = services.Sites;
         _hooks = services.Hooks;
+        _fields = services.Fields;
+        _fieldAccess = services.FieldAccess;
     }
 
     /// <summary>The ambient write variant (the admin's language/segment), for derived models that read per variant.</summary>
@@ -85,7 +91,18 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     /// </summary>
     protected Task<AdminSaveResult> RunGatedAsync(
         ContentLifecycleAction action, Guid? nodeId, Func<CancellationToken, Task<AdminSaveResult>> work, CancellationToken ct)
-        => _lifecycle.RunAsync(new ContentOperation(action, ContentType, nodeId), work, reason => new AdminSaveResult(false, reason), ct);
+        => RunGatedAsync(new ContentOperation(action, ContentType, nodeId), work, ct);
+
+    /// <summary>Runs <paramref name="work"/> as <paramref name="operation"/> through the lifecycle gate.</summary>
+    private Task<AdminSaveResult> RunGatedAsync(
+        ContentOperation operation, Func<CancellationToken, Task<AdminSaveResult>> work, CancellationToken ct)
+        => _lifecycle.RunAsync(operation, work, reason => new AdminSaveResult(false, reason), ct);
+
+    /// <summary>
+    /// The component a saved form gives its item (a page's page type), so the permission rules can name it
+    /// (<see cref="ContentOperation.ComponentKey"/>); null for a type whose items have none.
+    /// </summary>
+    protected virtual string? ComponentKeyOf(object model) => null;
 
     /// <summary>The relation validator, for derived models that save relations outside the upsert view model (config JSON).</summary>
     protected IRelationBinder RelationBinder => _relationBinder;
@@ -118,7 +135,9 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     {
         ArgumentNullException.ThrowIfNull(model);
         var nodeId = model is BaseContentViewModel { NodeId: { } id } && id != Guid.Empty ? id : (Guid?)null;
-        return RunGatedAsync(ContentLifecycleAction.Save, nodeId, c => SaveUpsertGatedAsync(model, c), ct);
+        return RunGatedAsync(
+            new ContentOperation(ContentLifecycleAction.Save, ContentType, nodeId, ComponentKey: ComponentKeyOf(model)),
+            c => SaveUpsertGatedAsync(model, c), ct);
     }
 
     private async Task<AdminSaveResult> SaveUpsertGatedAsync(object model, CancellationToken ct)
@@ -139,8 +158,33 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
         if (validation != null)
             return validation;
 
+        if (await FieldRefusalAsync(model, ct) is { } refused)
+            return refused;
+
         using var _ = _changeSetScope.Begin(ChangeSetKind.Save, null, null);
         return await SaveUpsertCoreAsync(model, ct);
+    }
+
+    /// <summary>
+    /// The refusal of a save that changes a field the actor may not edit: the model against the item's current draft (a new
+    /// item's empty form).
+    /// </summary>
+    private async Task<AdminSaveResult?> FieldRefusalAsync(object model, CancellationToken ct)
+    {
+        if (_fields == null && _fieldAccess == null)
+            return null;
+        var nodeId = model is BaseContentViewModel { NodeId: { } id } && id != Guid.Empty ? id : (Guid?)null;
+        var before = nodeId == null
+            ? CreateEmptyUpsertViewModel()
+            : await GetUpsertViewModelAsync(nodeId, QueryCollection.Empty, ct);
+        // The settings the actor may not view were never sent to them: the save keeps their stored values.
+        if (_fieldAccess != null && nodeId is { } existing && before != null)
+            await _fieldAccess.KeepHiddenSettingsAsync(ContentType, existing, before, model, ct);
+        if (_fields == null)
+            return null;
+        return await _fields.RefusalAsync(ContentType, nodeId, before, model, ct) is { } refusal
+            ? new AdminSaveResult(false, refusal)
+            : null;
     }
 
     /// <summary>Starts a variant through the store (also the MCP <c>create_variant</c> and the seeder's seam).</summary>
@@ -209,7 +253,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
                     group.Key.Culture,
                     group.Key.Segment,
                     group.Any(v => v.Version.State == ContentVersionState.Published),
-                    current?.State == ContentVersionState.Draft,
+                    current != null && ContentVersionStates.IsPending(current.State),
                     current?.VersionNumber);
             })
             .OrderByDescending(v => v.IsDefault)
@@ -645,7 +689,8 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
         => RunGatedAsync(ContentLifecycleAction.Publish, nodeId, async c =>
         {
             var draft = (await Store.GetCurrentDraftAsync(nodeId, c))?.Version;
-            return draft is { State: ContentVersionState.Draft } && await _hooks.CheckPublishAsync(draft, c) is { IsDeferred: true } deferred
+            return draft != null && ContentVersionStates.IsPending(draft.State)
+                && await _hooks.CheckPublishAsync(draft, c) is { IsDeferred: true } deferred
                 ? new AdminSaveResult(true, deferred.Message, NodeId: nodeId)
                 : await PublishCoreAsync(nodeId, c);
         }, ct);
@@ -653,6 +698,27 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     /// <summary>Puts the item's current draft live; runs inside the gate.</summary>
     protected virtual async Task<AdminSaveResult> PublishCoreAsync(Guid nodeId, CancellationToken ct = default)
         => AdminSaveResult.FromWrite(await Store.PublishAsync(nodeId, ct));
+
+    /// <summary>Submits, approves or rejects the item's current draft through the lifecycle gate.</summary>
+    public Task<AdminSaveResult> ReviewAsync(Guid nodeId, ContentLifecycleAction action, string? reason = null, CancellationToken ct = default)
+    {
+        if (action is not (ContentLifecycleAction.Submit or ContentLifecycleAction.Approve or ContentLifecycleAction.Reject))
+            throw new ArgumentOutOfRangeException(nameof(action), action, "Not a review action.");
+        return RunGatedAsync(action, nodeId, async c => AdminSaveResult.FromWrite(await Store.ReviewAsync(nodeId, action, reason, c)), ct);
+    }
+
+    public async Task OpenDraftForReviewAsync(Guid nodeId, string note, CancellationToken ct = default)
+    {
+        var current = await Store.GetCurrentDraftAsync(nodeId, ct);
+        if (current == null || current.Version.State == ContentVersionState.Draft)
+            return;
+        using (ChangeSetScope.UseChangeNote(note))
+        {
+            var saved = await Store.SaveDraftAsync(current, current.Version.VersionNumber, ct);
+            if (!saved.Success)
+                throw new InvalidOperationException(saved.ErrorMessage);
+        }
+    }
 
     /// <summary>Unpublishes the item through the lifecycle gate (see <see cref="UnpublishCoreAsync"/>).</summary>
     public Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)
@@ -686,6 +752,14 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
                     currentNumber = (await Store.GetCurrentDraftAsync(historical.Version.NodeId, c))?.Version.VersionNumber;
                 if (currentNumber != expectedVersionNumber.Value)
                     return new AdminSaveResult(false, ContentStore<TDto>.StaleVersionMessage);
+            }
+            if (_fields != null && historical != null)
+            {
+                // A restore changes every field back: those the actor may not edit must already hold the restored values.
+                using var variant = _variantScope.Use(new ContentVariant(historical.Version.Culture, historical.Version.Segment));
+                var current = await Store.GetCurrentDraftAsync(historical.Version.NodeId, c);
+                if (await _fields.RefusalAsync(ContentType, historical.Version.NodeId, current, historical, c) is { } refusal)
+                    return new AdminSaveResult(false, refusal);
             }
             return await RestoreVersionCoreAsync(versionId, c);
         }, ct);

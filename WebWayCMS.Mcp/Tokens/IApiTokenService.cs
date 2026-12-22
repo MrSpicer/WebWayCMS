@@ -20,6 +20,15 @@ public interface IApiTokenService
         string userId, string name, DateTime? expiresUtc, IReadOnlyCollection<Guid>? siteIds, CancellationToken ct = default);
 
     /// <summary>
+    /// Issues a token optionally restricted to listed sites, and limited to <paramref name="permissions"/> (null is full access:
+    /// everything its user may do; a token always may use MCP itself). A list with no permission, a key holding a space or a
+    /// list longer than <see cref="ApiTokenRules.MaxPermissionsLength"/> is refused.
+    /// </summary>
+    Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateAsync(
+        string userId, string name, DateTime? expiresUtc, IReadOnlyCollection<Guid>? siteIds, IReadOnlyCollection<string>? permissions,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// The token row for <paramref name="plainToken"/> when it is known, not revoked and not expired;
     /// otherwise null. Records the use (at most once per minute).
     /// </summary>

@@ -8,6 +8,10 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 
+using WebWayCMS.Data.Services.Permissions;
+
+using WebWayCMS.Tests.Shared;
+
 namespace WebWayCMS.Data.Tests;
 
 [TestFixture]
@@ -49,6 +53,38 @@ public class ApiTokenServiceTests
         Assert.That(() => new ApiTokenService(null!), Throws.ArgumentNullException);
 
     // --- CreateAsync ---
+
+    [Test]
+    public async Task CreateAsync_WithPermissions_StoresTheList_NullIsFullAccess()
+    {
+        var limited = await NewService().CreateAsync(UserId, "Limited", null, null, [" content.view ", "CONTENT.view", "", "logs.view"]);
+        var full = await NewService().CreateAsync(UserId, "Full", null, null, null);
+        var plain = await NewService().CreateAsync(UserId, "Plain", null);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(limited.Success, Is.True);
+            Assert.That((await StoredAsync(limited.Token!.Id)).Permissions, Is.EqualTo("content.view logs.view"));
+            Assert.That((await StoredAsync(full.Token!.Id)).Permissions, Is.Null);
+            Assert.That((await StoredAsync(plain.Token!.Id)).Permissions, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task CreateAsync_APermissionListThatCanNotBeStored_IsRefused()
+    {
+        var none = await NewService().CreateAsync(UserId, "None", null, null, [" "]);
+        var spaced = await NewService().CreateAsync(UserId, "Spaced", null, null, ["content view"]);
+        var longList = await NewService().CreateAsync(UserId, "Long", null, null,
+            Enumerable.Range(0, 400).Select(i => $"permission.{i:D4}").ToList());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((none.Success, none.ErrorMessage), Is.EqualTo((false, (string?)ApiTokenService.NoPermissionMessage)));
+            Assert.That((spaced.Success, spaced.ErrorMessage), Is.EqualTo((false, (string?)ApiTokenService.BadPermissionsMessage)));
+            Assert.That((longList.Success, longList.ErrorMessage), Is.EqualTo((false, (string?)ApiTokenService.BadPermissionsMessage)));
+        });
+    }
 
     [Test]
     public async Task CreateAsync_IssuesAPrefixedToken_AndStoresOnlyItsHash()
@@ -448,5 +484,29 @@ public class ApiTokenServiceTests
             Assert.That(weak.ErrorMessage, Does.Contain($"at least {ApiTokenRules.MinSeedTokenLength}"));
             Assert.That(empty.ErrorMessage, Does.Contain("at least"));
         });
+    }
+
+    [Test]
+    public async Task LimitedTokens_CreatedAndRevoked_AreRecorded_FullAccessOnesAreNot()
+    {
+        var changes = new ListAccessChangeRecorder();
+        ApiTokenService Service() => new(TestContexts.Accounts(_db), changes);
+        var limited = (await Service().CreateAsync(UserId, "Read", null, null, ["content.view"])).Token!;
+        var full = (await Service().CreateAsync(UserId, "Full", null)).Token!;
+        var holder = (await Service().CreateAsync(UserId, "CI", null, null, ["content.edit"])).Token!;
+        await Service().RevokeAsync(limited.Id, UserId, false);
+        await Service().RevokeAsync(limited.Id, UserId, false);
+        await Service().RevokeAsync(full.Id, UserId, false);
+        await Service().UpsertSeedTokenAsync(UserId, "Integration host", SeedPlain);
+        await Service().UpsertSeedTokenAsync(UserId, "CI", SeedPlain);
+
+        Assert.That(changes.Changes.Select(c => (c.Kind, c.TokenId, c.UserId, string.Join(",", c.TokenPermissions!))), Is.EqualTo(new[]
+        {
+            (AccessChangeKind.TokenCreated, (Guid?)limited.Id, (string?)UserId, "content.view"),
+            (AccessChangeKind.TokenCreated, holder.Id, UserId, "content.edit"),
+            (AccessChangeKind.TokenRevoked, limited.Id, UserId, "content.view"),
+            (AccessChangeKind.TokenRevoked, holder.Id, UserId, "content.edit"),
+        }));
+        Assert.That(() => ApiTokenRules.RecordRevoked(changes, null!), Throws.ArgumentNullException);
     }
 }

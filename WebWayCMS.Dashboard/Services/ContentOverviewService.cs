@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services.ContentTypes;
@@ -13,10 +14,23 @@ public sealed class ContentOverviewService : IContentOverviewService
     private const int VariantOverFetch = 4;
 
     private readonly CmsDbContext _context;
+    private readonly IContentPermissionFilters? _filters;
 
-    public ContentOverviewService(CmsDbContext context)
+    /// <param name="filters">Counts and lists only the items the user may view; none (unit tests) counts everything.</param>
+    public ContentOverviewService(CmsDbContext context, IContentPermissionFilters? filters = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _filters = filters;
+    }
+
+    /// <summary>The current drafts the user may view (<paramref name="drafts"/> narrowed when reads are filtered).</summary>
+    private async Task<IQueryable<ContentVersion>> VisibleAsync(
+        IQueryable<ContentVersion> drafts, IReadOnlyCollection<string>? contentTypes, CancellationToken ct)
+    {
+        if (_filters == null)
+            return drafts;
+        var types = contentTypes ?? await _context.Set<ContentNode>().AsNoTracking().Select(n => n.ContentTypeKey).Distinct().ToListAsync(ct);
+        return await _filters.ReadPredicateAsync(types, ct) is { } visible ? drafts.Where(visible) : drafts;
     }
 
     public async Task<IReadOnlyDictionary<string, ContentTypeCounts>> GetCountsByTypeAsync(CancellationToken ct = default)
@@ -25,9 +39,10 @@ public sealed class ContentOverviewService : IContentOverviewService
         // (a draft-only translation of a live page) would otherwise read as the item's.
         var versions = _context.Set<ContentVersion>()
             .Where(v => v.Culture == string.Empty && v.Segment == string.Empty);
+        var visible = await VisibleAsync(versions.Where(v => v.IsCurrentDraft), null, ct);
         var rows = await _context.Set<ContentNode>()
             .AsNoTracking()
-            .Where(n => !n.IsDeleted && versions.Any(v => v.NodeId == n.Id && v.IsCurrentDraft))
+            .Where(n => !n.IsDeleted && visible.Any(v => v.NodeId == n.Id))
             .Select(n => new
             {
                 n.ContentTypeKey,
@@ -57,12 +72,13 @@ public sealed class ContentOverviewService : IContentOverviewService
         // with none counts as not translated (the default variant's items, the "n not translated" tag).
         var own = _context.Set<ContentVersion>()
             .Where(v => v.Culture == variant.Culture && v.Segment == variant.Segment);
+        var visibleOwn = await VisibleAsync(own.Where(v => v.IsCurrentDraft), null, ct);
+        var visibleDefault = await VisibleAsync(_context.Set<ContentVersion>()
+            .Where(v => v.IsCurrentDraft && v.Culture == string.Empty && v.Segment == string.Empty), null, ct);
         var rows = await _context.Set<ContentNode>()
             .AsNoTracking()
             .Where(n => !n.IsDeleted
-                && (own.Any(v => v.NodeId == n.Id && v.IsCurrentDraft)
-                    || _context.Set<ContentVersion>().Any(v =>
-                        v.NodeId == n.Id && v.IsCurrentDraft && v.Culture == string.Empty && v.Segment == string.Empty)))
+                && (visibleOwn.Any(v => v.NodeId == n.Id) || visibleDefault.Any(v => v.NodeId == n.Id)))
             .Select(n => new
             {
                 n.ContentTypeKey,
@@ -108,9 +124,10 @@ public sealed class ContentOverviewService : IContentOverviewService
 
         var keys = contentTypeKeys.Select(k => k.ToLowerInvariant()).Distinct().ToList();
         var versions = _context.Set<ContentVersion>();
-        var rows = await versions
+        var drafts = await VisibleAsync(versions.Where(v => v.IsCurrentDraft), keys, ct);
+        var rows = await drafts
             .AsNoTracking()
-            .Where(v => v.IsCurrentDraft && !v.Node.IsDeleted && keys.Contains(v.Node.ContentTypeKey.ToLower()))
+            .Where(v => !v.Node.IsDeleted && keys.Contains(v.Node.ContentTypeKey.ToLower()))
             .OrderByDescending(v => v.CreatedUtc)
             .ThenBy(v => v.Id)
             .Take(take * VariantOverFetch)
@@ -131,22 +148,36 @@ public sealed class ContentOverviewService : IContentOverviewService
         return rows.DistinctBy(r => r.NodeId).Take(take).ToList();
     }
 
-    public async Task<IReadOnlyList<RecentContentItem>> GetRecentlyChangedInVariantAsync(
+    public Task<IReadOnlyList<RecentContentItem>> GetRecentlyChangedInVariantAsync(
         ContentVariant variant, IReadOnlyCollection<string> contentTypeKeys, int take, CancellationToken ct = default)
+        // The variant's own current drafts only: in a translation, Recent Changes cover that language's edits.
+        => VariantDraftsAsync(variant, contentTypeKeys, take, inReview: false, ct);
+
+    public Task<IReadOnlyList<RecentContentItem>> GetInReviewAsync(
+        ContentVariant variant, IReadOnlyCollection<string> contentTypeKeys, int take, CancellationToken ct = default)
+        => VariantDraftsAsync(variant, contentTypeKeys, take, inReview: true, ct);
+
+    /// <summary>
+    /// The variant's current drafts of the types, newest first, or only those in review, the longest waiting first. Each
+    /// node has at most one current draft per variant, so no per-item dedupe is needed.
+    /// </summary>
+    private async Task<IReadOnlyList<RecentContentItem>> VariantDraftsAsync(
+        ContentVariant variant, IReadOnlyCollection<string> contentTypeKeys, int take, bool inReview, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(contentTypeKeys);
         if (take <= 0 || contentTypeKeys.Count == 0)
             return [];
 
-        // The variant's own current drafts only: in a translation, Recent Changes cover that language's edits.
-        // Each node has at most one current draft per variant, so no per-item dedupe is needed.
         var keys = contentTypeKeys.Select(k => k.ToLowerInvariant()).Distinct().ToList();
         var versions = _context.Set<ContentVersion>();
-        return await versions
+        var drafts = (await VisibleAsync(versions.Where(v => v.IsCurrentDraft), keys, ct))
             .AsNoTracking()
             .Where(v => v.Culture == variant.Culture && v.Segment == variant.Segment
-                && v.IsCurrentDraft && !v.Node.IsDeleted && keys.Contains(v.Node.ContentTypeKey.ToLower()))
-            .OrderByDescending(v => v.CreatedUtc)
+                && !v.Node.IsDeleted && keys.Contains(v.Node.ContentTypeKey.ToLower()));
+        var ordered = inReview
+            ? drafts.Where(v => v.State == ContentVersionState.InReview).OrderBy(v => v.CreatedUtc)
+            : drafts.OrderByDescending(v => v.CreatedUtc);
+        return await ordered
             .ThenBy(v => v.Id)
             .Take(take)
             .Select(v => new RecentContentItem(

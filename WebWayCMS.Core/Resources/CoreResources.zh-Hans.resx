@@ -33,6 +33,9 @@
   <data name="/about or /blog/{slug}" xml:space="preserve">
     <value>/about 或 /blog/{slug}</value>
   </data>
+  <data name="A field rule's key is &quot;{contentType}/{field}&quot;." xml:space="preserve">
+    <value>字段规则的键为“{contentType}/{field}”。</value>
+  </data>
   <data name="A fixed pattern" xml:space="preserve">
     <value>固定模式</value>
   </data>
@@ -42,8 +45,32 @@
   <data name="A page with this slug already exists at this location." xml:space="preserve">
     <value>此位置已存在使用此别名的页面。</value>
   </data>
+  <data name="A role needs a name of at most 256 characters." xml:space="preserve">
+    <value>角色名称最多 256 个字符。</value>
+  </data>
+  <data name="A rule has a value outside its allowed range." xml:space="preserve">
+    <value>规则中有超出允许范围的值。</value>
+  </data>
+  <data name="A rule needs a permission key of at most 128 characters, without spaces." xml:space="preserve">
+    <value>规则需要一个最多 128 个字符且不含空格的权限键。</value>
+  </data>
+  <data name="A rule needs a role name of at most 256 characters." xml:space="preserve">
+    <value>规则需要一个最多 256 个字符的角色名称。</value>
+  </data>
+  <data name="A rule on a content type, field, widget or page type needs its key, of at most 200 characters." xml:space="preserve">
+    <value>针对内容类型、字段、小部件或页面类型的规则需要其键，最多 200 个字符。</value>
+  </data>
+  <data name="A rule on everything or on an item has no target key." xml:space="preserve">
+    <value>针对全部内容或某个项目的规则没有目标键。</value>
+  </data>
+  <data name="A rule's culture is at most 32 characters, and its segment at most 64." xml:space="preserve">
+    <value>规则的区域性最多 32 个字符，其细分最多 64 个字符。</value>
+  </data>
   <data name="A simple page with configurable heading and content" xml:space="preserve">
     <value>带有可配置标题和内容的简单页面</value>
+  </data>
+  <data name="A system rule has no scope id; a tenant or site rule needs one." xml:space="preserve">
+    <value>系统规则没有范围 ID；租户或站点规则需要一个。</value>
   </data>
   <data name="A tenant's database is prepared by activating it." xml:space="preserve">
     <value>激活租户即可准备其数据库。</value>
@@ -80,6 +107,9 @@
   </data>
   <data name="An error occurred while saving the page layout." xml:space="preserve">
     <value>保存页面布局时出错。</value>
+  </data>
+  <data name="An item rule needs the item's id, and only an item rule has one." xml:space="preserve">
+    <value>项目规则需要项目的 ID，并且只有项目规则才有。</value>
   </data>
   <data name="An item with this id already exists." xml:space="preserve">
     <value>已存在具有此 ID 的项目。</value>
@@ -516,6 +546,9 @@
   <data name="Not translated" xml:space="preserve">
     <value>未翻译</value>
   </data>
+  <data name="Only an item rule says which items it covers." xml:space="preserve">
+    <value>只有项目规则才会说明它覆盖哪些项目。</value>
+  </data>
   <data name="Optional EditorType shorthand this component answers to." xml:space="preserve">
     <value>此组件响应的可选 EditorType 简写。</value>
   </data>
@@ -816,6 +849,9 @@
   <data name="The item had no version in any other language or segment, so the item itself was deleted." xml:space="preserve">
     <value>该项目在其他语言或细分中都没有版本，因此已删除项目本身。</value>
   </data>
+  <data name="The item rules of this role could not be changed in the database of: {0}." xml:space="preserve">
+    <value>无法在以下数据库中更改此角色的项目规则：{0}。</value>
+  </data>
   <data name="The layout this page renders in. Leave empty to use the site's default page layout." xml:space="preserve">
     <value>此页面所使用的布局。留空则使用站点的默认页面布局。</value>
   </data>
@@ -893,6 +929,9 @@
   </data>
   <data name="There is no current site: the default site has not been created yet." xml:space="preserve">
     <value>没有当前站点：尚未创建默认站点。</value>
+  </data>
+  <data name="There is no permission rule with that id." xml:space="preserve">
+    <value>没有具有该 ID 的权限规则。</value>
   </data>
   <data name="This history entry belongs to different content; nothing was reverted." xml:space="preserve">
     <value>此历史记录属于其他内容；未进行任何还原。</value>
@@ -1029,6 +1068,9 @@
   <data name="Widgets can only be moved between zones of the same page." xml:space="preserve">
     <value>小组件只能在同一页面的区域之间移动。</value>
   </data>
+  <data name="You are not allowed to change {0}." xml:space="preserve">
+    <value>您无权更改 {0}。</value>
+  </data>
   <data name="You are not allowed to create a variant of this content." xml:space="preserve">
     <value>您无权为此内容创建变体。</value>
   </data>
@@ -1151,5 +1193,29 @@
   </data>
   <data name="A tenant needs the connection string of its own database." xml:space="preserve">
     <value>租户需要其自己数据库的连接字符串。</value>
+  </data>
+  <data name="Only a draft can be submitted for approval." xml:space="preserve">
+    <value>只有草稿可以提交审批。</value>
+  </data>
+  <data name="Only a draft in review or an approved draft can be rejected." xml:space="preserve">
+    <value>只有审阅中或已批准的草稿可以被驳回。</value>
+  </data>
+  <data name="Only a draft or a draft in review can be approved." xml:space="preserve">
+    <value>只有草稿或审阅中的草稿可以被批准。</value>
+  </data>
+  <data name="Review is not supported." xml:space="preserve">
+    <value>不支持审阅。</value>
+  </data>
+  <data name="This draft must be approved before it is published." xml:space="preserve">
+    <value>此草稿必须先获批准才能发布。</value>
+  </data>
+  <data name="You are not allowed to submit this content." xml:space="preserve">
+    <value>您无权提交此内容。</value>
+  </data>
+  <data name="You are not allowed to approve this content." xml:space="preserve">
+    <value>您无权批准此内容。</value>
+  </data>
+  <data name="You are not allowed to reject this content." xml:space="preserve">
+    <value>您无权驳回此内容。</value>
   </data>
 </root>

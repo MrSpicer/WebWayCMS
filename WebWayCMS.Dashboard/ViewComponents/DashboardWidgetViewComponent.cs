@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Models.Dashboard;
 
 namespace WebWayCMS.ViewComponents;
@@ -35,7 +36,7 @@ public abstract class DashboardWidgetViewComponent : WidgetViewComponent
         if (mode == WidgetRenderMode.Edit)
             return ModeView(widgetConfig, (object?)null);
 
-        if (mode != WidgetRenderMode.Admin || !HttpContext.User.IsInRole(UserProfileRules.AdminRole))
+        if (mode != WidgetRenderMode.Admin || !await IsAllowedAsync(KernelPermissions.UseAdmin))
             return Content(string.Empty);
 
         var dashboard = HttpContext.RequestServices.GetService<IDashboardModel>();

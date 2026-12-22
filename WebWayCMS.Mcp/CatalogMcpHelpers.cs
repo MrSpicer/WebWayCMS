@@ -1,10 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 
-using System.Security.Claims;
-
 using ModelContextProtocol;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Tenancy;
 using WebWayCMS.Data.Services.Users;
 
@@ -24,7 +23,7 @@ internal static class CatalogMcpHelpers
             throw new McpException(ForbiddenMessage);
         var allowed = grants != null
             ? await grants.IsSystemAdminAsync(caller.User, ct)
-            : caller.User.HasClaim("wwc:system_admin", "true");
+            : PermissionSubject.From(caller.User).HasAllRights;
         if (!allowed)
             throw new McpException(ForbiddenMessage);
     }
@@ -36,7 +35,7 @@ internal static class CatalogMcpHelpers
             throw new McpException(SiteForbiddenMessage);
         var allowed = grants != null
             ? await grants.IsSiteAdminAsync(caller.User, siteId, tenantId, ct)
-            : McpToolHelpersAllowsAdmin(caller.User);
+            : PermissionSubject.From(caller.User).HasAllRights;
         if (!allowed)
             throw new McpException(SiteForbiddenMessage);
     }
@@ -53,8 +52,6 @@ internal static class CatalogMcpHelpers
                 throw new McpException(decision.Message ?? "The catalog change was refused.");
         }
     }
-
-    private static bool McpToolHelpersAllowsAdmin(ClaimsPrincipal user) => user.IsInRole("Admin");
 
     public static bool TryParseState(string? value, out TenantState state)
         => Enum.TryParse(value, ignoreCase: true, out state) && Enum.IsDefined(state);

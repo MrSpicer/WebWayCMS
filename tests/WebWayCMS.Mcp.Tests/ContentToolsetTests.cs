@@ -10,6 +10,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Core.Tests.Lifecycle;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.Relations;
@@ -36,10 +37,9 @@ public class ContentToolsetTests
         _handler = Substitute.For<IAdminCrudHandler>();
         _handler.ContentType.Returns("contentblocks");
         _handler.DisplayName.Returns("Content Block");
-        _handler.AdminOnly();
         _registry.GetHandler(Arg.Any<string>()).Returns((IAdminCrudHandler?)null);
         _registry.GetHandler("contentblocks").Returns(_handler);
-        _tools = new ContentToolset(_registry, new[] { _handler }, TestCaller.Admin);
+        _tools = new ContentToolset(_registry, new[] { _handler }, TestCaller.Admin, lifecycle: new RoleGate(() => TestCaller.Admin.User));
     }
 
     [Test]
@@ -61,7 +61,7 @@ public class ContentToolsetTests
         child.CreateEmptyUpsertViewModel().Returns(_ => new ContainedNote());
         _handler.CreateEmptyUpsertViewModel().Returns(_ => new FakeUpsertViewModel());
         _registry.All.Returns([_handler, child]);
-        _tools = new ContentToolset(_registry, new[] { _handler }, TestCaller.Admin, new ContentRelationRegistry(new WriteRegistryOver(_registry)));
+        _tools = new ContentToolset(_registry, new[] { _handler }, TestCaller.Admin, new ContentRelationRegistry(new WriteRegistryOver(_registry)), lifecycle: new RoleGate(() => TestCaller.Admin.User));
         _handler.RegistryHandler.Returns(Substitute.For<IAdminRegistryHandler>());
         _handler.SupportsVersionHistory.Returns(true);
         _handler.SupportsPublishing.Returns(true);
@@ -381,7 +381,7 @@ public class ContentToolsetTests
         FakeUpsertViewModel? saved = null;
         _handler.SaveUpsertAsync(Arg.Do<object>(o => saved = (FakeUpsertViewModel)o), Arg.Any<CancellationToken>())
             .Returns(new AdminSaveResult(true));
-        var tools = new ContentToolset(_registry, new[] { _handler }, TestCaller.Admin, variantScope: scope);
+        var tools = new ContentToolset(_registry, new[] { _handler }, TestCaller.Admin, variantScope: scope, lifecycle: new RoleGate(() => TestCaller.Admin.User));
 
         await tools.UpdateContent("contentblocks", Guid.NewGuid(), Json("{\"title\":\"traduit\"}"), culture: "fr-ca");
 

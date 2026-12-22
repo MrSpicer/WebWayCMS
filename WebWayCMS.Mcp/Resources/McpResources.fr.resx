@@ -159,4 +159,85 @@
   <data name="e.g. Claude Code on my laptop" xml:space="preserve">
     <value>p. ex. Claude Code sur mon portable</value>
   </data>
+  <data name="View" xml:space="preserve">
+    <value>Voir</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>Créer</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Modifier</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="Publish" xml:space="preserve">
+    <value>Publier</value>
+  </data>
+  <data name="Unpublish" xml:space="preserve">
+    <value>Dépublier</value>
+  </data>
+  <data name="Restore a version" xml:space="preserve">
+    <value>Restaurer une version</value>
+  </data>
+  <data name="Move and reorder" xml:space="preserve">
+    <value>Déplacer et réordonner</value>
+  </data>
+  <data name="Submit for approval" xml:space="preserve">
+    <value>Soumettre pour approbation</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>Approuver</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>Rejeter</value>
+  </data>
+  <data name="Approve own changes" xml:space="preserve">
+    <value>Approuver ses propres modifications</value>
+  </data>
+  <data name="Manage users" xml:space="preserve">
+    <value>Gérer les utilisateurs</value>
+  </data>
+  <data name="Manage roles and permissions" xml:space="preserve">
+    <value>Gérer les rôles et les autorisations</value>
+  </data>
+  <data name="View logs" xml:space="preserve">
+    <value>Voir les journaux</value>
+  </data>
+  <data name="Use MCP" xml:space="preserve">
+    <value>Utiliser MCP</value>
+  </data>
+  <data name="Manage settings" xml:space="preserve">
+    <value>Gérer les paramètres</value>
+  </data>
+  <data name="Use the admin" xml:space="preserve">
+    <value>Utiliser l'administration</value>
+  </data>
+  <data name="Permissions" xml:space="preserve">
+    <value>Autorisations</value>
+  </data>
+  <data name="Access" xml:space="preserve">
+    <value>Accès</value>
+  </data>
+  <data name="Full access" xml:space="preserve">
+    <value>Accès complet</value>
+  </data>
+  <data name="Read only" xml:space="preserve">
+    <value>Lecture seule</value>
+  </data>
+  <data name="Only the permissions below" xml:space="preserve">
+    <value>Uniquement les autorisations ci-dessous</value>
+  </data>
+  <data name="A token can do at most what you can. Read only lets it view content; a token limited to some permissions is refused everything else, including site and tenant administration." xml:space="preserve">
+    <value>Un jeton ne peut pas faire plus que vous. Lecture seule lui permet de voir le contenu ; un jeton limité à certaines autorisations se voit refuser tout le reste, y compris l'administration des sites et des locataires.</value>
+  </data>
+  <data name="Choose at least one permission for the token." xml:space="preserve">
+    <value>Choisissez au moins une autorisation pour le jeton.</value>
+  </data>
+  <data name="Choose the token's permissions from the list." xml:space="preserve">
+    <value>Choisissez les autorisations du jeton dans la liste.</value>
+  </data>
+  <data name="The token's permissions are not valid." xml:space="preserve">
+    <value>Les autorisations du jeton ne sont pas valides.</value>
+  </data>
 </root>

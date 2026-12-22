@@ -76,8 +76,6 @@ public class ContentBlockModelTests
             Assert.That(_admin.UpsertViewPath, Does.Contain("ContentBlockUpsert.cshtml"));
             Assert.That(_model.SupportsVersionHistory, Is.True);
             Assert.That(_model.SupportsPublishing, Is.True);
-            Assert.That(_admin.WriteRoles, Is.Null);
-            Assert.That(_admin.PublishRoles, Is.Null);
             Assert.That(_admin.HasSecondaryApiList, Is.False);
             Assert.That(_admin.RegistryHandler, Is.Null);
         });

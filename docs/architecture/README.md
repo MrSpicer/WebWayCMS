@@ -171,7 +171,7 @@ Single `AdminContentController` (in `WebWayCMS.Admin`) handles all content type 
 The composition root. `AddWebWayCmsRendering` registers the EF contexts, all services, registries, domain models, the in-house `IMapper`, and MVC application parts; `AddWebWayCmsAdmin` layers the admin surface and MCP on top. `UseWebWayCmsRendering`/`UseWebWayCmsAdmin` migrate the database, ensure the default site, sync the registrations (widgets, page types, form components, content types) and code-based routes, and — admin only — seed roles, the admin user and the JSON content seed (every CMS page), then configure the middleware pipeline and map endpoints.
 
 ### [Area 8: Identity & Authentication](08-identity-auth.md)
-Three roles: `Admin` (full access), `Editor` (content write access on permitted types), `User` (authenticated, no admin access). `UserService` singleton provides `IsUserAdmin`/`IsUserAuthor` for view-layer role checks. Admin user is seeded from `AdminUser:Email`/`AdminUser:Password` secrets at startup. Password policy requires 12+ characters with digits, upper, lower, and non-alphanumeric characters, backed by account lockout, hardened auth cookies, and per-IP rate limiting on the auth endpoints.
+Three seeded roles, `Admin`, `Editor` and `User`, whose rights are permission rules ([Area 24](24-permissions.md)): no code checks a role by name. Admin user is seeded from `AdminUser:Email`/`AdminUser:Password` secrets at startup. Password policy requires 12+ characters with digits, upper, lower, and non-alphanumeric characters, backed by account lockout, hardened auth cookies, and per-IP rate limiting on the auth endpoints.
 
 ### [Area 9: CMS View Components & Presentation](09-cms-presentation.md)
 CMS ships pre-compiled Razor views via `CompiledRazorAssemblyPart`. The kernel has `LayoutViewComponent` (11 column/layout variants) and `RichTextViewComponent`; each module ships its own widgets with their views. Admin layout partials are in the Admin package's `Views/Shared/`. `IViewDiscoveryService` scans the filesystem to populate `ViewPicker` dropdowns and available controller view lists. Web project views override CMS views by path precedence.
@@ -207,7 +207,7 @@ Anonymous public output caching and a Published-mode data read cache (both per-p
 Every content node and CMS route row belongs to a site (`Sites`, with host names in `SiteHostnames`). A named EF query filter scopes every content and route read to the current site, and new rows are stamped with it. A request belongs to the site of its host name; other work opens an `ISiteScope`. Sites are declared in content seed `site` blocks and created at boot in both modes; with none declared there is one default site. A host name can serve the public site only, or the admin too.
 
 ### [Area 20: Content Lifecycle Gate](20-content-lifecycle.md)
-Every content change runs through one gate (`IContentLifecycle`): registered guards may refuse it first (the shipped `RoleLifecycleGuard` is the admin role rule), and registered handlers get one event per action after the outermost commit. The CMS's own writes (seeder, registration sync, zone creation) run as the system actor; a write that skips the gate is logged. The seam for permissions, workflow, webhooks, audit and search.
+Every content change runs through one gate (`IContentLifecycle`): registered guards may refuse it first (the shipped `PermissionLifecycleGuard` applies the permission rules, item by item through a cascade), and registered handlers get one event per action after the outermost commit. The CMS's own writes (seeder, registration sync, zone creation) run as the system actor; a write that skips the gate is logged. The seam for permissions, workflow, webhooks, audit and search.
 
 ### [Area 21: Concurrent Editing Awareness](21-editing-awareness.md)
 Advisory presence and change notices on the admin edit screens (the generic edit form, the page and layout zone editors, the single-zone editor) and list rows. A heartbeat every 15 s records the open screen (`EditorPresence`) and answers who else edits the item or its page, plus what changed since the screen loaded. The changes come from a lifecycle handler that records every user's committed change (`ContentActivity`), MCP included. Admin mode only; never blocks a save.
@@ -217,6 +217,10 @@ The admin host publishes a current draft when its publication date arrives and t
 
 ### [Area 23: Content Variants](23-content-variants.md)
 One item can have a variant per language (culture) and segment, each with its own versions, drafts and publish state. Reads fall back along a culture chain that always ends in the default variant; routes are per culture behind a URL prefix; the admin, MCP and seed files all select the variant they write.
+
+### [Area 24: Permissions](24-permissions.md)
+The catalogue of permissions (content actions on targets, and named permissions each module declares) and the rules that
+allow or deny them to roles, by site, tenant or everywhere, on a type, field, widget, page type or item.
 
 ---
 

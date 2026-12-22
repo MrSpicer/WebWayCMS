@@ -21,6 +21,9 @@
   <data name="'{0}' is a built-in role and can't be renamed." xml:space="preserve">
     <value>« {0} » est un rôle intégré et ne peut pas être renommé.</value>
   </data>
+  <data name="'{0}' is reserved for rules that apply to more than one role." xml:space="preserve">
+    <value>« {0} » est réservé aux règles qui s’appliquent à plusieurs rôles.</value>
+  </data>
   <data name="'{0}' still has {1} member(s). Remove them from the role first." xml:space="preserve">
     <value>« {0} » compte encore {1} membre(s). Retirez-les d’abord du rôle.</value>
   </data>
@@ -617,5 +620,44 @@
   </data>
   <data name="This user has roles that apply beyond this site; only a system Admin can remove them." xml:space="preserve">
     <value>Cet utilisateur a des rôles qui s'appliquent au-delà de ce site ; seul un Admin système peut les retirer.</value>
+  </data>
+  <data name="'{0}' can't sign in (locked out, deleted or not confirmed), so they hold no rights." xml:space="preserve">
+    <value>« {0} » ne peut pas se connecter (verrouillé, supprimé ou non confirmé) et n'a donc aucun droit.</value>
+  </data>
+  <data name="A matrix cell is a rule on everything, a content type, a field, a widget or a page type." xml:space="preserve">
+    <value>Une cellule de la matrice est une règle sur tout, un type de contenu, un champ, un widget ou un type de page.</value>
+  </data>
+  <data name="Choose a role or a user to explain." xml:space="preserve">
+    <value>Choisissez un rôle ou un utilisateur à expliquer.</value>
+  </data>
+  <data name="No user has the email '{0}'." xml:space="preserve">
+    <value>Aucun utilisateur n'a l'e-mail « {0} ».</value>
+  </data>
+  <data name="Only a system Admin may change global rules." xml:space="preserve">
+    <value>Seul un administrateur système peut modifier les règles globales.</value>
+  </data>
+  <data name="Only an Admin of the whole tenant may change its rules." xml:space="preserve">
+    <value>Seul un administrateur de tout le locataire peut modifier ses règles.</value>
+  </data>
+  <data name="The rules of another site are changed on that site." xml:space="preserve">
+    <value>Les règles d'un autre site se modifient sur ce site.</value>
+  </data>
+  <data name="There is no item with that id." xml:space="preserve">
+    <value>Aucun élément n'a cet identifiant.</value>
+  </data>
+  <data name="There is no role named '{0}'." xml:space="preserve">
+    <value>Aucun rôle ne s'appelle « {0} ».</value>
+  </data>
+  <data name="There is no such rule." xml:space="preserve">
+    <value>Cette règle n'existe pas.</value>
+  </data>
+  <data name="You are not allowed to manage roles and permissions." xml:space="preserve">
+    <value>Vous n'êtes pas autorisé à gérer les rôles et les autorisations.</value>
+  </data>
+  <data name="You can't grant '{0}' there: you don't hold it yourself." xml:space="preserve">
+    <value>Vous ne pouvez pas accorder « {0} » ici : vous ne le détenez pas vous-même.</value>
+  </data>
+  <data name="You can't widen the rights of '{0}': it applies to you." xml:space="preserve">
+    <value>Vous ne pouvez pas étendre les droits de « {0} » : ils s'appliquent à vous.</value>
   </data>
 </root>

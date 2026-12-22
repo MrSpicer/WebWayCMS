@@ -4,10 +4,12 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 using WebWayCMS.Controllers.Admin.Handlers;
-using WebWayCMS.Models.Shared;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Mcp;
@@ -25,12 +27,19 @@ public sealed class VersionToolset
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
     private readonly IEnumerable<IContentVariantAxis>? _variantAxes;
+    private readonly IItemPermissions? _items;
+    private readonly IContentFieldAccess? _fields;
 
+    /// <param name="items">Refuses reads of items the caller may not view; none (unit tests) refuses none.</param>
+    /// <param name="fields">Empties the fields the caller may not view; none (unit tests) empties none.</param>
     public VersionToolset(
         IAdminHandlerRegistry registry, IMcpCaller caller, IContentLifecycle? lifecycle = null,
         IContentVariantScope? variantScope = null, ISiteContext? siteContext = null,
-        IEnumerable<IContentVariantAxis>? variantAxes = null)
+        IEnumerable<IContentVariantAxis>? variantAxes = null,
+        IItemPermissions? items = null, IContentFieldAccess? fields = null)
     {
+        _items = items;
+        _fields = fields;
         _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
@@ -52,6 +61,7 @@ public sealed class VersionToolset
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = ResolveVersioned(contentType);
+        await McpToolHelpers.RequireViewAsync(_caller, _items, contentType, nodeId, ct);
         var vm = await handler.GetVersionHistoryViewModelAsync(nodeId, ct);
         if (vm == null)
             throw new McpException($"No version history found for nodeId '{nodeId}'.");
@@ -71,10 +81,11 @@ public sealed class VersionToolset
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = ResolveVersioned(contentType);
+        var node = await McpToolHelpers.RequireVersionViewAsync(_caller, _items, versionId, ct);
         var vm = await handler.GetRestoreVersionViewModelAsync(versionId, ct);
         if (vm == null)
             throw new McpException($"No version found with id '{versionId}'.");
-        return vm;
+        return await McpToolHelpers.HideFieldsAsync(_fields, handler.ContentType, node, vm, ct);
     }
 
     [McpServerTool(Name = "restore_version", Destructive = false, OpenWorld = false)]

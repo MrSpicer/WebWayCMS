@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <ProjectReference Include="..\..\WebWayCMS.Core\WebWayCMS.Core.csproj" />
     <ProjectReference Include="..\..\WebWayCMS.Admin\WebWayCMS.Admin.csproj" />
   </ItemGroup>

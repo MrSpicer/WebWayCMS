@@ -16,12 +16,10 @@ public class CrudModelDefaultsTests
     {
         var store = Substitute.For<IContentStore<ContentBlockDTO>>();
         var writes = new MinimalCrudModel(store, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()));
-        var admin = new MinimalAdminCrudModel(writes, store);
 
         Assert.Multiple(() =>
         {
             Assert.That(writes.SupportsPublishing, Is.True);
-            Assert.That(admin.PublishRoles, Is.EqualTo(admin.WriteRoles));
         });
     }
 }

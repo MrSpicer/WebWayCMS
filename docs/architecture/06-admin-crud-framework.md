@@ -5,10 +5,10 @@
 - `WebWayCMS.Controllers.Admin.Handlers` — `IAdminCrudHandler`, `RelatedChild`, `IAdminHandlerRegistry`, `IAdminRegistryHandler`, `AdminSaveResult` (contracts, in **`WebWayCMS.Core`**); `AdminHandlerRegistry` (implementation, in **`WebWayCMS.Admin`**)
 - `WebWayCMS.Controllers.Api` — `ContentZoneApiController` (in **`WebWayCMS.Admin`**)
 
-**Depends on:** Content Domain Models (resolves handlers), Content Zone Component Framework (zone controller uses `IWidgetRegistry`), Identity (`[Authorize]`), Form Generation Metadata (tag helper in views)
+**Depends on:** Content Domain Models (resolves handlers), Content Zone Component Framework (zone controller uses `IWidgetRegistry`), Identity and Permissions (`[RequirePermission]`, the lifecycle gate), Form Generation Metadata (tag helper in views)
 
 > **Versioning (Node/Version model):** the version routes are keyed on `nodeId`, and `IAdminCrudHandler`
-> exposes `SupportsPublishing`, `PublishRoles`, `PublishAsync`, `UnpublishAsync` and one-step
+> exposes `SupportsPublishing`, `PublishAsync`, `UnpublishAsync` and one-step
 > `RestoreVersionAsync`, behind the routes `POST publish|unpublish/{nodeId}`,
 > `POST versions/{nodeId}/restore/{id}` and `GET preview/{nodeId}`. See [01-data-tier](01-data-tier.md).
 **Consumed by:** The MCP toolsets, which dispatch through the same `IAdminHandlerRegistry`. Otherwise a leaf layer
@@ -37,7 +37,7 @@ calls) adds a `ContentTypeDescriptor` (key, CLR type, optional starting names); 
 sync keeps one versioned **`ContentTypeRegistrations`** row per key (`ContentTypeRegistrationDTO`: code-owned
 `ContentTypeKey`/`ClrTypeName`, admin-edited `DisplayName`, `PluralDisplayName`, `Description`, `Category`,
 `IconClass`, `Order`; no `IsActive` — a registration is metadata only and never changes whether a type works).
-`ContentTypeRegistrationModel` (key `contenttypes`, Admin only, navbar Advanced → Content Types) edits, publishes
+`ContentTypeRegistrationModel` (key `contenttypes`, navbar Advanced → Content Types) edits, publishes
 and restores them; create and delete are refused (admin and MCP), and a row whose key is no longer registered is
 flagged "Orphaned". The **published** registration's names (`IContentTypeRegistrationService`, read once per
 request; `ContentTypeRegistrationNames.DisplayNameOr/PluralDisplayNameOr` with the caller's fallback) label the
@@ -48,9 +48,9 @@ its own `IDashboardModel` method, Core `Models/Dashboard`; see
 [widget-system.md → Dashboard widgets](../widget-system.md#dashboard-widgets)): a stat card per
 registered type (`IContentTypeRegistry`, so host and store-only types too) with its registration's plural name,
 `IconClass` (blank → `fas fa-cube`) and `Order`, counts from `IContentOverviewService` (total / live / draft only /
-changes pending, deleted nodes left out), a **Content** section that matches the navbar's Content dropdown and a
+changes pending, deleted nodes and items the user may not view left out), a **Content** section that matches the navbar's Content dropdown and a
 **System** section for the rest (the Advanced set is one list, `AdminNavigationGroups`, shared with the navbar),
-recent changes and Create New / Manage links of the Content types, and the routes, users and media
+recent changes (of items the user may view) and Create New / Manage links of the Content types, and the routes, users and media
 summaries.
 
 **The same registry backs the MCP server.** `WebWayCMS.Mcp`'s toolsets resolve
@@ -74,7 +74,6 @@ public interface IAdminCrudHandler
     string ContentType { get; }      // URL segment, e.g. "contentblocks"
     string DisplayName { get; }      // Human-readable, e.g. "Content Block"
     bool IsContentType => true;      // false for admin surfaces over other tables (cmsroutes, formcomponents)
-    string[]? WriteRoles { get; }    // null = Admin only; ["Admin","Editor"] to allow editors
     string IndexViewPath { get; }    // Absolute Razor view path for the list view
     string UpsertViewPath { get; }   // Absolute Razor view path for create/edit form
 
@@ -94,7 +93,6 @@ public interface IAdminCrudHandler
     bool SupportsPublishing => true;
     bool DeleteRemovesItem => false;   // true for zone items: a delete in a translation removes it there
     bool SupportsPreview => false;
-    string[]? PublishRoles => WriteRoles;
     Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default);
     Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default);
     Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, CancellationToken ct = default);
@@ -159,7 +157,7 @@ which fills any relation property named in the query), and, for an ordered relat
 buttons (`relation-children.js`, copied by `CopyViewScripts`) that post the whole order to
 `POST /wadmin/{childType}/relations/{relationName}/{parentNodeId}/reorder`.
 
-**Content zone items** are the top-level handler `ContentZoneItemModel` (`contentzoneitems`, Admin-only,
+**Content zone items** are the top-level handler `ContentZoneItemModel` (`contentzoneitems`,
 `SupportsPublishing = false`: items go live with their page or page layout; screens in `ContentZoneItemAdminHandler`). Its
 `ContentZoneNodeId` is the ordered `Zone` containment, hidden on the form and `ShowInParentAdmin = false` (the
 zone editor is their editor). Every write delegates to `ContentZoneModel` / `IContentZoneService`, so page-draft
@@ -179,6 +177,7 @@ Optional extension point for handlers that need to expose a registry as JSON end
 ```csharp
 public interface IAdminRegistryHandler
 {
+    string? ItemContentType => null; // the type whose items use an entry as their component ("contentzoneitems", "pages")
     Task<IActionResult> GetAllAsync(CancellationToken ct = default);                    // GET /wadmin/{contentType}/registry
     Task<IActionResult> GetPropertiesAsync(string name, CancellationToken ct = default); // GET /wadmin/{contentType}/registry/{name}/properties
     // POST /wadmin/{contentType}/registry/{name}/form; the default answers 404 (no form endpoint)
@@ -187,6 +186,9 @@ public interface IAdminRegistryHandler
         bool inheritByDefault = false, CancellationToken ct = default);
 }
 ```
+
+When `ItemContentType` is set, the form endpoint takes `?itemId=` (the item being edited) and leaves out the settings the
+user may not view and locks those they may not edit ([Area 24 §8](24-permissions.md#8-components)).
 
 The handlers read their registry through its async getters, so a cold or invalidated registry loads
 without blocking a request thread (see [Area 18 → In-memory registries](18-caching.md#in-memory-registries)).
@@ -210,7 +212,7 @@ Constructed from all `IAdminCrudHandler` instances resolved from DI at the start
 
 ## 6. `AdminContentController` Route Map
 
-All routes are prefixed with `/wadmin` and require `[Authorize(Roles = "Admin")]`.
+All routes are prefixed with `/wadmin` and require `admin.use` (`[RequirePermission(KernelPermissions.UseAdmin)]`).
 
 **Top-level CRUD:**
 
@@ -219,7 +221,7 @@ All routes are prefixed with `/wadmin` and require `[Authorize(Roles = "Admin")]
 | GET | `/wadmin/{contentType}` | `Index` — list view |
 | GET | `/wadmin/{contentType}/create` | `Create` — empty create form |
 | GET | `/wadmin/{contentType}/edit/{id:guid}` | `Edit` — populated edit form |
-| POST | `/wadmin/{contentType}/edit/{id:guid?}` | `EditPost` — save (create or update); an optional local `returnUrl` form field is where it redirects. `submitAction=publish` (the form's **Save and Publish**, offered for new and live items alike) then publishes, gated on `PublishRoles`: a caller without them keeps the saved draft with an error flash (`PublishDeniedMessage`). The footer is the shared `_UpsertPublishActions` partial (Save as Draft, Save and Publish, Unpublish when live); each view keeps its own Cancel |
+| POST | `/wadmin/{contentType}/edit/{id:guid?}` | `EditPost` — save (create or update); an optional local `returnUrl` form field is where it redirects. `submitAction=publish` (the form's **Save and Publish**, offered for new and live items alike) then publishes, if the gate allows it: a caller who may not keeps the saved draft with an error flash (`PublishDeniedMessage`, or `ApprovalPendingMessage` for a draft that must be approved first). `submitAction=submit` (**Save and Submit**) then sends the draft for approval (`SubmitDeniedMessage` when refused). The footer is the shared `_UpsertPublishActions` partial (Save as Draft, Save and Submit, Save and Publish, Approve, Reject, Unpublish when live; the review actions as `ContentReviewActions` offers them); each view keeps its own Cancel |
 | POST | `/wadmin/{contentType}/delete/{id:guid}` | `Delete` — delete (a page takes its subtree); optional local `returnUrl` |
 | POST | `/wadmin/{contentType}/relations/{relationName}/{parentNodeId:guid}/reorder` | `ReorderRelated` — the children panel's reorder (JSON body: `List<Guid>`; 400 with the reason) |
 
@@ -250,7 +252,8 @@ All routes are prefixed with `/wadmin` and require `[Authorize(Roles = "Admin")]
 
 | Method | Route | Action |
 |--------|-------|--------|
-| POST | `/wadmin/{contentType}/publish/{nodeId:guid}` | `Publish` — optional `returnUrl` form field: redirects back there when it is a local URL, else to the index |
+| POST | `/wadmin/{contentType}/publish/{nodeId:guid}` | `Publish` — optional `returnUrl` form field: redirects back there when it is a local URL, else to the index. A draft that must be approved first is refused with a flash, not a 403 |
+| POST | `/wadmin/{contentType}/review/{nodeId:guid}` | `Review` — `reviewAction` = `submit` / `approve` / `reject` (400 otherwise), optional `reason` (kept in the draft's change note on a reject) and `returnUrl`; 403 when the gate refuses ([Area 24](24-permissions.md#10-review)) |
 | POST | `/wadmin/{contentType}/unpublish/{nodeId:guid}` | `Unpublish` — same `returnUrl` handling |
 | GET | `/wadmin/{contentType}/preview/{nodeId:guid}` | `Preview` — redirects to `/_preview/{nodeId}` (no cookie; the route transformer marks that request as a draft read) (gated on `SupportsPreview`) |
 
@@ -261,6 +264,9 @@ for [Area 21](21-editing-awareness.md) before the form loads (`AdminEditingScree
 `EditingAwarenessViewModel`). `_LayoutAdmin` then renders the banner region that `editing-awareness.js` fills with
 "Jane is also editing this" and "Bob saved this … reload before saving". `AdminEditingController`
 (`POST /wadmin/editing/heartbeat|leave|active`) serves it. The zone editors below do the same.
+
+An item's permission rules live on `AdminContentPermissionsController` (`GET /wadmin/{contentType}/permissions/{nodeId}`, `POST …/add`
+and `…/remove`; `roles.manage` and view on the item), see [Area 24](24-permissions.md#11-permission-screens).
 
 The page-history screens live on their own controller, `AdminPageHistoryController`
 (`/wadmin/contentzones/page/{pageNodeId}/history…`) — see
@@ -361,13 +367,20 @@ Adding or removing an item also calls `IRouteRegistrationService.TryRegisterWidg
 
 ## 10. Authorization
 
-- All admin routes require `[Authorize(Roles = "Admin")]` at the controller level
-- Write operations (POST edit, POST delete) additionally check `handler.WriteRoles`:
-  - `null` → only users in `Admin` role may write
-  - `["Admin", "Editor"]` → users in either role may write
-  - Returns `Forbid()` (403) if the check fails
-
-`UserService.IsUserAdmin` and `IsUserAuthor` are available in views for conditional rendering (e.g., showing/hiding edit buttons). See [Area 8](08-identity-auth.md).
+- Every admin controller requires the named permission `admin.use` (`[RequirePermission(KernelPermissions.UseAdmin)]`); a
+  screen for one module's data requires that module's permission instead (`users.manage` for user management)
+- Every write action asks the content lifecycle gate (`IContentLifecycle.AuthorizeAsync`) whether the user may do that
+  action on the item, which the permission rules decide ([Area 24](24-permissions.md) §5); a refusal is `Forbid()` (403).
+  Without a gate (unit tests) every write is refused
+- "New …" on a children panel, in the reference picker, in a list's page header (`AdminPageHeaderModel.NewContentType`) and
+  empty state (`EmptyStateModel.CreateContentType`) shows only to who may create the target type (`ContentCreateAccess`);
+  the create form itself answers 403 to anyone else
+- Reads ([Area 24](24-permissions.md) §6–7): a signed-in user's GET requests list, page and count only the items they may
+  view (`ContentReadFilterMiddleware`); an item's form, version history and historical version answer 404 for an item they
+  may not view; a type that is not content (CMS routes, form components) needs `content.view` on the type (403). A row's
+  Publish/Unpublish toggle and Delete show only to who holds that permission on the item (`AdminRowRights`)
+- Fields (`IContentFieldAccess`): a field the user may not view is left out of the form and keeps its stored value when the
+  form is saved; one they may view but not edit renders locked
 
 ---
 
@@ -435,7 +448,7 @@ styled by `WebWayCMS.Accounts/Styles/admin/_admin-list.scss` (compiled into `adm
   `_RowMenu` carries `data-editing-node="{id}"`, which `editing-awareness.js` uses to add a "Jane editing" tag to the
   title cell while someone has the item (or, for a page, its zone editor) open ([Area 21](21-editing-awareness.md)).
   Then a `⋯` Bulma `dropdown is-right admin-row-menu` with a `[data-row-menu-trigger]` button holds the rest (Preview,
-  Settings, Version history, …), with Delete (`data-delete-trigger`) — and, for a page with pending changes, Unpublish —
+  Settings, Version history, Permissions for a user holding `roles.manage`, …), with Delete (`data-delete-trigger`) — and, for a page with pending changes, Unpublish —
   after a `dropdown-divider`. `admin.js` wires every row menu: one open at
   a time, outside click / Escape to close, arrow keys between items, and an upward flip near the viewport bottom.
 - Wrap the table in `div.table-container.admin-list-container` (overflow visible so menus aren't clipped) with

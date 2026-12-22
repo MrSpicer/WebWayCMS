@@ -1,11 +1,12 @@
 using System.Security.Claims;
 
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using WebWayCMS.Accounts;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Users;
+using WebWayCMS.Services.Permissions;
 
 namespace WebWayCMS.Controllers.Admin;
 
@@ -13,7 +14,7 @@ namespace WebWayCMS.Controllers.Admin;
 /// Every user's MCP personal access tokens, for an Admin to audit and revoke. Users issue and revoke
 /// their own on Identity → Manage → API tokens.
 /// </summary>
-[Authorize(Roles = "Admin")]
+[RequirePermission(AccountsPermissions.ManageUsers)]
 [Route("wadmin/apitokens")]
 [AdminHostOnly]
 public class AdminApiTokensController : Controller

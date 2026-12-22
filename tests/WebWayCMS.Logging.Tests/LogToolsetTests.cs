@@ -7,7 +7,9 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Services.Logging;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Mcp;
+using WebWayCMS.Tests.Shared;
 
 namespace WebWayCMS.Mcp.Tests;
 
@@ -23,7 +25,7 @@ public class LogToolsetTests
     public void SetUp()
     {
         _logs = Substitute.For<ILogEntryStore>();
-        _tools = new LogToolset(_logs, TestCaller.Admin);
+        _tools = new LogToolset(_logs, TestCaller.Admin, permissions: new RolePermissions());
     }
 
     private static StoredLogEntry Stored(long id, string? exception = null) => new(id, new CmsLogEntry(
@@ -122,9 +124,9 @@ public class LogToolsetTests
         Assert.That(async () => await _tools.GetLog(404), Throws.TypeOf<McpException>().With.Message.Contains("404"));
 
     [Test]
-    public void Tools_RequireAdmin()
+    public void Tools_RequireTheLogsPermission()
     {
-        var tools = new LogToolset(_logs, TestCaller.Editor);
+        var tools = new LogToolset(_logs, TestCaller.Editor, permissions: new RolePermissions());
         Assert.Multiple(() =>
         {
             Assert.That(async () => await tools.ListLogs(), Throws.TypeOf<McpException>());

@@ -1,9 +1,8 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-using WebWayCMS.Admin.Slots;
 using WebWayCMS.Admin.Partials;
+using WebWayCMS.Admin.Slots;
 using WebWayCMS.Admin.Variants;
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
@@ -11,17 +10,19 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
-using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Services.WidgetInheritance;
 using WebWayCMS.TagHelpers;
 
 namespace WebWayCMS.Controllers.Admin;
 
-[Authorize(Roles = "Admin")]
+[RequirePermission(KernelPermissions.UseAdmin)]
 [Route("wadmin")]
 public class AdminContentController : Controller
 {
@@ -33,6 +34,17 @@ public class AdminContentController : Controller
     /// <summary>The flash when a Save and Publish saved the draft but the caller lacks the type's publish roles.</summary>
     public const string PublishDeniedMessage = "Saved as a draft; you are not allowed to publish this content.";
 
+    /// <summary>The flash when a Save and Publish saved the draft of a type whose drafts are approved before they are published.</summary>
+    public const string ApprovalPendingMessage = "Saved as a draft; it must be approved before it is published.";
+
+    /// <summary>The flash when a Save and Submit saved the draft but the caller may not submit it.</summary>
+    public const string SubmitDeniedMessage = "Saved as a draft; you are not allowed to submit this content for approval.";
+
+    /// <summary>The flashes of the review actions that succeeded.</summary>
+    public const string SubmittedMessage = "Submitted for approval.";
+    public const string ApprovedMessage = "Approved.";
+    public const string RejectedMessage = "Sent back to draft.";
+
     private readonly IAdminHandlerRegistry _registry;
     private readonly IWidgetRegistry _widgetRegistry;
     private readonly ContentRelationRegistry _relations;
@@ -42,12 +54,18 @@ public class AdminContentController : Controller
     private readonly IReadOnlyList<IAdminScreenObserver> _observers;
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
+    private readonly IItemPermissions? _items;
+    private readonly IPermissionService? _permissions;
+    private readonly IContentFieldAccess? _fields;
 
     /// <param name="observers">What modules learn from an editing screen opening; none (unit tests) shows no presence.</param>
     /// <param name="lifecycle">
-    /// The content lifecycle gate whose guards decide every write action's 403; without one (unit tests) the
-    /// handler's role rule (<see cref="RoleLifecycleGuard.RolesFor"/>) is applied to the request's user directly.
+    /// The content lifecycle gate whose guards decide every write action's 403; without one (unit tests) every write
+    /// is refused, as the gate refuses one with no guard.
     /// </param>
+    /// <param name="items">Decides who may view an item's form and history; none (unit tests) checks no item.</param>
+    /// <param name="permissions">Decides who may view a type that is not content; none (unit tests) checks no type.</param>
+    /// <param name="fields">Hides or locks the form fields the user may not view or edit; none (unit tests) shows them all.</param>
     public AdminContentController(
         IAdminHandlerRegistry registry,
         IWidgetRegistry widgetRegistry,
@@ -57,8 +75,14 @@ public class AdminContentController : Controller
         IContentLifecycle? lifecycle = null,
         IEnumerable<IAdminScreenObserver>? observers = null,
         IContentVariantScope? variantScope = null,
-        ISiteContext? siteContext = null)
+        ISiteContext? siteContext = null,
+        IItemPermissions? items = null,
+        IPermissionService? permissions = null,
+        IContentFieldAccess? fields = null)
     {
+        _items = items;
+        _permissions = permissions;
+        _fields = fields;
         _variantScope = variantScope;
         _siteContext = siteContext;
         _inheritOptions = inheritOptions;
@@ -104,14 +128,74 @@ public class AdminContentController : Controller
         => await IsAllowedAsync(handler, action, nodeId, ct) ? null : Forbid();
 
     private async Task<bool> IsAllowedAsync(IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, CancellationToken ct)
-    {
-        var allowed = _lifecycle != null
-            ? (await _lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct)).Allowed
-            : RoleAccess.Allows(RoleLifecycleGuard.RolesFor(handler, action), User);
+        => (await DecideAsync(handler, action, nodeId, ct)).Allowed;
 
-        if (!allowed)
+    /// <summary>Whether the user may do <paramref name="action"/>, and the guard's reason when not.</summary>
+    private async Task<(bool Allowed, string? Reason)> DecideAsync(
+        IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, CancellationToken ct)
+    {
+        var decision = _lifecycle == null
+            ? null
+            : await _lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct);
+        if (decision is not { Allowed: true })
             Logger.Warning("Denied admin write access to {Path}", Request.Path);
-        return allowed;
+        return (decision?.Allowed == true, decision?.Reason);
+    }
+
+    /// <summary>
+    /// The read checks. A type that is not content (CMS routes, form components) needs View on the type: 403. An item's
+    /// form or history needs View on the item: 404, so an item the user may not see stays unknown. A content type's lists
+    /// need neither: they show only what the user may view (<see cref="IContentPermissionFilters"/>).
+    /// </summary>
+    private async Task<IActionResult?> ReadGuardAsync(IAdminCrudHandler handler, Guid? nodeId, CancellationToken ct)
+    {
+        if (!handler.IsContentType)
+            return _permissions == null
+                   || (await _permissions.CheckAsync(new PermissionRequest(ContentPermissions.View) { ContentType = handler.ContentType }, ct)).Allowed
+                ? null
+                : Forbid();
+        return nodeId is not { } id || _items == null || await _items.AllowsAsync(User, ContentPermissions.View, id, null, ct)
+            ? null
+            : NotFound();
+    }
+
+    /// <summary>
+    /// The fields of <paramref name="vm"/> the user may not view (not rendered, so never sent) and may not edit (rendered
+    /// locked, posting their stored values back unchanged).
+    /// </summary>
+    private async Task ApplyFieldAccessAsync(IAdminCrudHandler handler, Guid? id, object vm, CancellationToken ct)
+    {
+        if (_fields == null || !handler.IsContentType)
+            return;
+        var node = id is { } n && n != Guid.Empty ? n : (Guid?)null;
+        var access = await _fields.ForFormAsync(handler.ContentType, node, vm.GetType(), ct);
+        // The settings of the item's component (a page's page type) it may not view never reach the page either.
+        await _fields.HideSettingsAsync(handler.ContentType, node, vm, ct);
+        if (access.Hidden.Count > 0)
+            ViewData[FormFieldsTagHelper.ExcludedPropertiesViewDataKey] = access.Hidden;
+        if (access.ReadOnly.Count > 0)
+            ViewData[FormFieldsTagHelper.LockedPropertiesViewDataKey] =
+                (ViewData[FormFieldsTagHelper.LockedPropertiesViewDataKey] as IReadOnlyCollection<string> ?? []).Concat(access.ReadOnly).ToList();
+    }
+
+    /// <summary>
+    /// Puts the stored values of the fields the user may not view back into a posted form: they were never sent, so the
+    /// save keeps them instead of clearing them.
+    /// </summary>
+    private async Task KeepHiddenFieldsAsync(IAdminCrudHandler handler, Guid? id, object model, CancellationToken ct)
+    {
+        if (_fields == null || !handler.IsContentType || id is not { } nodeId || nodeId == Guid.Empty)
+            return;
+        var access = await _fields.ForFormAsync(handler.ContentType, nodeId, model.GetType(), ct);
+        if (access.Hidden.Count == 0 || await handler.GetUpsertViewModelAsync(nodeId, Request.Query, ct) is not { } stored
+            || stored.GetType() != model.GetType())
+            return;
+        foreach (var name in access.Hidden)
+        {
+            var property = model.GetType().GetProperty(name)!;
+            if (property.CanWrite)
+                property.SetValue(model, property.GetValue(stored));
+        }
     }
 
     // ─── Top-level CRUD ───────────────────────────────────────────────────────
@@ -120,6 +204,7 @@ public class AdminContentController : Controller
     public async Task<IActionResult> Index(string contentType, CancellationToken ct)
     {
         if (Guard(contentType, out var handler) is { } denied) return denied;
+        if (await ReadGuardAsync(handler, null, ct) is { } refused) return refused;
 
         var vm = await handler.GetIndexViewModelAsync(Request.Query, ct);
         return View(handler.IndexViewPath, vm);
@@ -130,10 +215,16 @@ public class AdminContentController : Controller
     public async Task<IActionResult> Create(string contentType, CancellationToken ct)
     {
         if (Guard(contentType, out var handler) is { } denied) return denied;
+        if (await ReadGuardAsync(handler, null, ct) is { } refused) return refused;
+        // The form is offered only to who may create (the check its save makes); without a gate (unit tests) it is
+        // shown, and the save refused.
+        if (_lifecycle != null && await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Save, null, ct) is { } forbidden)
+            return forbidden;
 
         var vm = await handler.GetUpsertViewModelAsync(null, Request.Query, ct) ?? handler.CreateEmptyUpsertViewModel();
         // A parent's "New {child}" link names the parent by its relation property (e.g. ?ArticleListId=…).
         RelationPreselect.Apply(vm, Request.Query);
+        await ApplyFieldAccessAsync(handler, null, vm, ct);
         SetCreatingInVariantNotice(handler);
         if (AdminModal.IsModalRequest(Request))
             ViewData[AdminModal.ViewDataKey] = true;
@@ -144,6 +235,7 @@ public class AdminContentController : Controller
     public async Task<IActionResult> Edit(string contentType, Guid id, CancellationToken ct)
     {
         if (Guard(contentType, out var handler) is { } denied) return denied;
+        if (await ReadGuardAsync(handler, id, ct) is { } refused) return refused;
 
         var isModal = AdminModal.IsModalRequest(Request);
         // Before the form loads, so a change racing the load is reported rather than missed.
@@ -163,6 +255,7 @@ public class AdminContentController : Controller
 
         if (vm == null) return NotFound();
         await LockDefaultOwnedFieldsAsync(handler, id, vm, ct);
+        await ApplyFieldAccessAsync(handler, id, vm, ct);
         if (isModal)
             ViewData[AdminModal.ViewDataKey] = true;
         else
@@ -323,7 +416,7 @@ public class AdminContentController : Controller
                 RelationName = declaration.Name,
                 ParentNodeId = parentNodeId,
                 Ordered = declaration.Attribute.Ordered,
-                CanWrite = RoleAccess.Allows(child.WriteRoles, User),
+                CanWrite = await ContentCreateAccess.AllowsAsync(_lifecycle, child.ContentType, ct),
                 Culture = _variantScope?.Current.Culture ?? string.Empty,
                 Segment = _variantScope?.Current.Segment ?? string.Empty,
                 // The chain read, so a child not translated into the selected variant shows its fallback, marked.
@@ -363,6 +456,7 @@ public class AdminContentController : Controller
 
         var model = handler.CreateEmptyUpsertViewModel();
         await TryUpdateModelAsync(model, model.GetType(), prefix: "");
+        await KeepHiddenFieldsAsync(handler, id, model, ct);
 
         var isModal = AdminModal.IsModalRequest(Request);
         if (!ModelState.IsValid)
@@ -379,15 +473,31 @@ public class AdminContentController : Controller
 
         // Publishing applies to the modal path too: the picker's Publish button must go live, not
         // strand the new item as a draft behind the early JSON return below. "Save and Publish" posts this for a
-        // live item too. The publish is gated on PublishRoles like the Publish action; a caller who may write but
+        // live item too. The publish is checked like the Publish action; a caller who may write but
         // not publish keeps the saved draft rather than losing the edit to a 403.
+        // "Save and Submit": the saved draft goes up for approval; one who may not submit keeps the saved draft.
+        if (string.Equals(submitAction, "submit", StringComparison.OrdinalIgnoreCase)
+            && handler.SupportsPublishing
+            && result.NodeId.HasValue)
+        {
+            if (!await IsAllowedAsync(handler, ContentLifecycleAction.Submit, result.NodeId, ct))
+                TempData.FlashError(SubmitDeniedMessage);
+            else if (await handler.ReviewAsync(result.NodeId.Value, ContentLifecycleAction.Submit, ct: ct) is { Success: false } submitted)
+                TempData.FlashError(submitted.ErrorMessage);
+            else
+                TempData.FlashSuccess(SubmittedMessage);
+        }
+
         if (string.Equals(submitAction, "publish", StringComparison.OrdinalIgnoreCase)
             && handler.SupportsPublishing
             && result.NodeId.HasValue)
         {
-            if (!await IsAllowedAsync(handler, ContentLifecycleAction.Publish, result.NodeId, ct))
+            var publish = await DecideAsync(handler, ContentLifecycleAction.Publish, result.NodeId, ct);
+            if (!publish.Allowed)
             {
-                TempData.FlashError(PublishDeniedMessage);
+                TempData.FlashError(publish.Reason == PermissionLifecycleGuard.ApprovalRequiredMessage
+                    ? ApprovalPendingMessage
+                    : PublishDeniedMessage);
             }
             else
             {
@@ -421,6 +531,7 @@ public class AdminContentController : Controller
     private async Task<IActionResult> ModalOrViewAsync(IAdminCrudHandler handler, object model, Guid? id, bool isModal, CancellationToken ct)
     {
         await LockDefaultOwnedFieldsAsync(handler, id, model, ct);
+        await ApplyFieldAccessAsync(handler, id, model, ct);
         if (!isModal)
         {
             if (id is { } nodeId && nodeId != Guid.Empty)
@@ -476,13 +587,56 @@ public class AdminContentController : Controller
     public async Task<IActionResult> Publish(string contentType, Guid nodeId, [FromForm] string? returnUrl, CancellationToken ct)
     {
         if (Guard(contentType, out var handler, supports: h => h.SupportsPublishing) is { } denied) return denied;
-        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Publish, nodeId, ct) is { } forbidden) return forbidden;
+        var publish = await DecideAsync(handler, ContentLifecycleAction.Publish, nodeId, ct);
+        if (!publish.Allowed)
+        {
+            // A draft that still needs approval is no forbidden page: the user is told why.
+            if (publish.Reason != PermissionLifecycleGuard.ApprovalRequiredMessage)
+                return Forbid();
+            TempData.FlashError(publish.Reason);
+            return RedirectToLocalOrIndex(contentType, returnUrl);
+        }
 
         var result = await handler.PublishAsync(nodeId, ct);
         if (!result.Success)
             TempData.FlashError(result.ErrorMessage);
         else if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
             TempData.FlashSuccess(result.ErrorMessage);
+
+        return RedirectToLocalOrIndex(contentType, returnUrl);
+    }
+
+    /// <summary>
+    /// Submits, approves or rejects the item's current draft (<paramref name="reviewAction"/>: submit, approve or reject); a
+    /// rejection's <paramref name="reason"/> is kept in the draft's change note.
+    /// </summary>
+    [HttpPost("{contentType:admincontenttype}/review/{nodeId:guid}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Review(
+        string contentType, Guid nodeId, [FromForm] string? reviewAction, [FromForm] string? reason, [FromForm] string? returnUrl,
+        CancellationToken ct)
+    {
+        if (Guard(contentType, out var handler, supports: h => h.SupportsPublishing) is { } denied) return denied;
+        ContentLifecycleAction? action = reviewAction?.ToLowerInvariant() switch
+        {
+            "submit" => ContentLifecycleAction.Submit,
+            "approve" => ContentLifecycleAction.Approve,
+            "reject" => ContentLifecycleAction.Reject,
+            _ => null,
+        };
+        if (action is not { } review) return BadRequest();
+        if (await ForbidUnlessAllowedAsync(handler, review, nodeId, ct) is { } forbidden) return forbidden;
+
+        var result = await handler.ReviewAsync(nodeId, review, reason, ct);
+        if (!result.Success)
+            TempData.FlashError(result.ErrorMessage);
+        else
+            TempData.FlashSuccess(review switch
+            {
+                ContentLifecycleAction.Submit => SubmittedMessage,
+                ContentLifecycleAction.Approve => ApprovedMessage,
+                _ => RejectedMessage,
+            });
 
         return RedirectToLocalOrIndex(contentType, returnUrl);
     }
@@ -523,10 +677,9 @@ public class AdminContentController : Controller
     }
 
     /// <summary>
-    /// Gates the draft preview on the content type, then redirects to <c>/_preview/{nodeId}</c>. Sets no
-    /// cookie: the route transformer marks that one request as a draft read, so drafts never leak site-wide.
-    /// Only Admins reach this action (the controller requires the Admin role), but the transformer itself
-    /// also admits Editors, so an Editor can preview via the <c>/_preview/{nodeId}</c> URL directly.
+    /// Redirects to <c>/_preview/{nodeId}</c> for a type that supports preview. Sets no cookie: the route transformer
+    /// marks that one request as a draft read, so drafts never leak site-wide, and checks that the user may view the
+    /// page's draft.
     /// </summary>
     [HttpGet("{contentType:admincontenttype}/preview/{nodeId:guid}")]
     public async Task<IActionResult> Preview(
@@ -554,6 +707,7 @@ public class AdminContentController : Controller
     public async Task<IActionResult> ApiList(string contentType, CancellationToken ct, [FromQuery] Guid? excludeSubtreeOf = null)
     {
         if (Guard(contentType, out var handler) is { } denied) return denied;
+        if (await ReadGuardAsync(handler, null, ct) is { } refused) return refused;
 
         var items = excludeSubtreeOf is { } nodeId && nodeId != Guid.Empty
             ? await handler.GetApiListExcludingSubtreeAsync(nodeId, ct)
@@ -565,6 +719,7 @@ public class AdminContentController : Controller
     public async Task<IActionResult> SecondaryApiList(string contentType, string key, CancellationToken ct)
     {
         if (Guard(contentType, out var handler, supports: h => h.HasSecondaryApiList) is { } denied) return denied;
+        if (await ReadGuardAsync(handler, null, ct) is { } refused) return refused;
 
         var items = await handler.GetSecondaryApiListAsync(key, ct);
         return Json(items);
@@ -608,16 +763,36 @@ public class AdminContentController : Controller
 
         // ?itemId= (editing an item) or ?zoneId= (adding to a zone) places the form in the zone tree: its relation
         // fields may then offer "inherit from parent" choices from what the item's ancestors render.
+        IActionResult form;
         if (_inheritOptions != null && (itemId is { } i && i != Guid.Empty || zoneId is { } z && z != Guid.Empty))
         {
             var options = await _inheritOptions.GetOptionsAsync(name, itemId, zoneId, ct);
             // Adding (no item yet): a widget dropped into a parent's zone shows the parent's related content by
             // default, so its relation fields start in inherit mode.
             var adding = itemId is not { } existing || existing == Guid.Empty;
-            return await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, options, inheritByDefault: adding, ct: ct);
+            form = await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, options, inheritByDefault: adding, ct: ct);
         }
+        else
+            form = await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, ct: ct);
+        await ApplySettingsAccessAsync(handler.RegistryHandler, name, itemId, form, ct);
+        return form;
+    }
 
-        return await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, ct: ct);
+    /// <summary>
+    /// A component's settings form (a widget's, a page type's) for the item <paramref name="itemId"/> (none: a new one): the
+    /// settings the user may not view are left out, those they may not edit render locked.
+    /// </summary>
+    private async Task ApplySettingsAccessAsync(
+        IAdminRegistryHandler registry, string name, Guid? itemId, IActionResult form, CancellationToken ct)
+    {
+        if (_fields == null || form is not PartialViewResult { ViewData: { } viewData }
+            || registry.ItemContentType is not { Length: > 0 } itemType)
+            return;
+        var access = await _fields.ForSettingsAsync(itemType, itemId is { } id && id != Guid.Empty ? id : null, name, ct);
+        if (access.Hidden.Count > 0)
+            viewData[FormFieldsTagHelper.ExcludedPropertiesViewDataKey] = access.Hidden;
+        if (access.ReadOnly.Count > 0)
+            viewData[FormFieldsTagHelper.LockedPropertiesViewDataKey] = access.ReadOnly;
     }
 
     // ─── Widget metadata form ─────────────────────────────────────────────────
@@ -654,6 +829,7 @@ public class AdminContentController : Controller
     public async Task<IActionResult> VersionHistory(string contentType, Guid nodeId, string? returnUrl, CancellationToken ct)
     {
         if (Guard(contentType, out var handler, supports: h => h.SupportsVersionHistory) is { } denied) return denied;
+        if (await ReadGuardAsync(handler, nodeId, ct) is { } refused) return refused;
 
         var vm = await handler.GetVersionHistoryViewModelAsync(nodeId, ct);
         if (vm == null) return NotFound();
@@ -677,6 +853,8 @@ public class AdminContentController : Controller
     public async Task<IActionResult> VersionRestoreEdit(string contentType, Guid nodeId, Guid id, CancellationToken ct)
     {
         if (Guard(contentType, out var handler, supports: h => h.SupportsVersionHistory) is { } denied) return denied;
+        // The version's own item and state decide, whatever node the URL names.
+        if (_items != null && !await _items.AllowsVersionAsync(User, ContentPermissions.View, id, ct)) return NotFound();
 
         var vm = await handler.GetRestoreVersionViewModelAsync(id, ct);
         if (vm == null) return NotFound();

@@ -60,15 +60,20 @@ There is no shared key: every caller uses its own **personal access token** (§3
 ## 3. Security Model
 
 **Every call acts as a real user.** A caller sends `Authorization: Bearer <token>` with a **personal access
-token** its user issued on **Identity → Manage → API tokens** (`ApiTokens.cshtml`, Admins only; the plaintext is
+token** its user issued on **Identity → Manage → API tokens** (`ApiTokens.cshtml`, for who holds `mcp.use`; the plaintext is
 shown once, with a ready-to-paste `.mcp.json`). The token acts as that user with the user's **current** roles,
 so the versions an agent writes carry the user's id in `CreatedBy`, and a role change, lockout or revoke takes
-effect on the next call. Admins see and revoke every user's tokens at `/wadmin/apitokens`
+effect on the next call. Who holds `users.manage` sees and revokes every user's tokens at `/wadmin/apitokens`
 (`AdminApiTokensController`, navbar **Advanced → API Tokens**).
 
 **A token can be limited to sites** (`ApiTokenSites`): its user picks them on the same page, when creating it or later. The
 endpoint answers 403 on a host name of any other site. `/wadmin/apitokens` shows each token's sites. There is no MCP tool for
 tokens, on purpose: an agent must not be able to widen the token it was given or make itself another.
+
+**A token can be limited to permissions** (`ApiTokens.Permissions`): **Full access** (the user's rights), **Read only**
+(`content.view`) or a list the user picks when creating it. Every check then needs both the user's rights and the token's
+list, and a limited token is never an Admin, so the catalogue tools (sites, tenants, settings) refuse it too
+([Area 24 §12](24-permissions.md#12-tokens-mcp-and-seeding)). Both token pages show each token's access.
 
 - **Storage.** `ApiTokenService` issues `wwc_` + 32 random bytes (base64url) and stores only the lowercase hex
   SHA-256 (`ApiTokens.TokenHash`, unique) plus a 12-character display `Prefix`; no slow hash is needed for a
@@ -81,18 +86,26 @@ tokens, on purpose: an agent must not be able to widen the token it was given or
   Deleting a user cascades to their tokens.
 - **Authentication.** `McpTokenAuthenticationHandler` (scheme `McpToken`) validates the token, loads the user
   (refusing a locked-out one) and builds the principal with `IUserClaimsPrincipalFactory<IdentityUser>`, so
-  `HttpContentUserContext` finds the `NameIdentifier` claim; a `wwc:token_id` claim names the token. The scheme
+  `HttpContentUserContext` finds the `NameIdentifier` claim; a `wwc:token_id` claim names the token, and a limited token's
+`wwc:token_permissions` claim its permissions. The scheme
   is **never a default**: only the `/mcp` endpoint's policy names it, so a browser cookie can't authenticate MCP
   (no CSRF surface) and a token can't authenticate the admin UI.
-- **Authorization.** The endpoint policy requires the `McpToken` scheme and the **Admin** role, mirroring the
-  Admin-only admin UI. Each write tool also applies its content type's `WriteRoles` (publish/unpublish:
-  `PublishRoles`) through `RoleAccess.Allows`, the same rule `AdminContentController` uses (null ⇒ Admin; child
-  tools check the **child** type; the page-history writes require Admin like `AdminPageHistoryController`), so a
-  future relaxation of the UI gate carries over. A refused tool call is an `McpException`.
+- **Authorization.** The endpoint policy requires the `McpToken` scheme and the named permission `mcp.use` on the
+  request's site ([Area 24](24-permissions.md); Admins hold it through their `*` rule). Each write tool then asks the
+  content lifecycle gate for its action, the same check `AdminContentController` makes (child tools ask about the
+  **child** type); the page-history tools need `content.restore` on the page, the log tools `logs.view`, the user tools
+  `users.manage` (role tools `roles.manage`). Without a gate or the permission rules a tool is refused. A refused tool
+  call is an `McpException`.
+- **Reads** ([Area 24](24-permissions.md) §6–7). Each read-only tool runs inside the read filter (`McpReadToolFilter`, a
+  call-tool filter after the authorization filters), so `list_content` and the child lists list and count only the items the
+  caller may view. `get_content`, `get_content_state`, `list_versions`, `get_version` and their child tools answer "No …
+  found" for an item or version the caller may not view, and empty the form fields they may not view and leave out the
+  settings of the item's widget or page type they may not view (§8 there). A type that is not content (CMS routes, form
+  components) needs `content.view` on the type.
 - **Spec-shaped responses.** The CMS is an MCP/OAuth **resource server** that verifies tokens it issues in the
   admin, not through an OAuth flow (the 2026-07-28 spec / SDK 2.x model, where token issuing is an authorization
   server's job). A missing token gets `401` with `WWW-Authenticate: Bearer resource_metadata="…"`, a bad one adds
-  `error="invalid_token"`, and a non-Admin gets `403` with `error="insufficient_scope"`. The SDK's
+  `error="invalid_token"`, and a user without `mcp.use` gets `403` with `error="insufficient_scope"`. The SDK's
   `AddMcp()` serves the RFC 9728 document at `/.well-known/oauth-protected-resource` (resource = the MCP URL,
   `authorization_servers` empty). Replacing the token check with JWT bearer from an external IdP later leaves the
   tools untouched.
@@ -154,12 +167,12 @@ A client that sends an `Mcp-Session-Id` header gets `400: Mcp-Session-Id header 
 stateless mode`; reconnecting without the header fixes it.
 
 The tools carry accurate annotation hints for MCP clients: the 16 pure-read tools are `ReadOnly`, the
-recoverable writes (`create_*`/`reorder_children`/`move_child`/`restore_*`/`revert_page_to_entry`) are marked non-destructive, and the
+recoverable writes (`create_*`/`reorder_children`/`move_child`/`restore_*`/`revert_page_to_entry`/`review_content`) are marked non-destructive, and the
 overwriting or irreversible `update_*`/`delete_*`/`publish_content`/`unpublish_content` tools keep the
 `Destructive` default (with `publish_content` additionally `Idempotent`).
 
 **Pipeline** — `MapWebWayCmsMcp(app)` no-ops when disabled; otherwise `app.MapMcp(options.Path)`
-with `RequireAuthorization` on a policy of the `McpToken` scheme + the Admin role.
+with `RequireAuthorization` on a policy of the `McpToken` scheme + `mcp.use` + the token's sites.
 
 Both extension classes and `McpTokenAuthenticationHandler` are `[ExcludeFromCodeCoverage]` — they are
 SDK/transport wiring validated by running the app. The toolset logic (role checks included), the caller, the
@@ -183,6 +196,7 @@ throttle and `ApiTokenService` are unit-tested to the 100% gate.
 | `delete_content` | Delete an item, with everything it contains (an article list's articles; a page's whole subtree of child pages with their zones and routes): returns `{ deleted, deletedDescendants }` (zones and zone items are not counted); a delete the relation engine refuses (the item is still referenced) throws with the reason. With a non-default `culture`/`segment` it deletes **only that translation** (the item's other languages are kept; a content zone item is removed in that variant instead). |
 | `publish_content` | Publish the current draft of an item (gated on `SupportsPublishing`; refused when its `publicationEndDate` has passed; a draft waiting on a future `publicationDate` is scheduled instead: success with "Scheduled: goes live at …") |
 | `unpublish_content` | Unpublish the published version of an item |
+| `review_content(contentType, nodeId, action, reason?)` | Review the current draft: `submit` (Draft → InReview), `approve` (→ Approved), `reject` (→ Draft, the reason kept in its change note). Needs that action's permission (approving one's own change also `content.approve-own`). A type listed in the `Review:ApprovalTypes` site setting is published only from an approved draft; `publish_content` says so ([Area 24](24-permissions.md#10-review)) |
 | `get_content_state` | Report an item's published/draft/current-version state |
 | `list_registry` | The type's registry list, where it exposes one |
 | `get_registry_properties` | Form property definitions for a registry entry |
@@ -193,7 +207,8 @@ DTO-level restore), `delete_version`. `delete_version` and `delete_child_version
 part of a page history entry (delete the entry first).
 
 **`PageHistoryToolset`** — a page's page-set history (an entry after every change to the page or its zone
-items and after every publish; see [04 → History in the Zone Editor](04-content-zone-framework.md#8b-history-in-the-zone-editor)):
+items and after every publish; see [04 → History in the Zone Editor](04-content-zone-framework.md#8b-history-in-the-zone-editor)).
+Every tool needs `content.restore` on the page:
 
 | Tool | Purpose |
 |---|---|
@@ -203,7 +218,8 @@ items and after every publish; see [04 → History in the Zone Editor](04-conten
 | `delete_page_history_entry(pageNodeId, entryId)` | Delete the entry record (its versions are kept) |
 
 **`UserToolset`** — user and role management, everything the Users / User Roles widgets do (see
-[08 → User Management](08-identity-auth.md#12-user-management-users--user-roles-widgets)). Admin only, acting as
+[08 → User Management](08-identity-auth.md#12-user-management-users--user-roles-widgets)). `users.manage` (role tools:
+`roles.manage`), acting as
 the token's user. Destructive tools take no password (the token authenticated the call), but the safety rules
 still apply: never leave no active Admin, no self-destructive actions. A refusal is an `McpException` with the
 reason. Status values are strings (`active`, `unconfirmed`, `locked`, `deleted`).
@@ -220,6 +236,7 @@ reason. Status values are strings (`active`, `unconfirmed`, `locked`, `deleted`)
 | `lock_user`, `unlock_user`, `sign_out_user_everywhere`, `reset_user_2fa`, `revoke_user_api_tokens`, `remove_user_passkeys`, `remove_user_external_login` | Account security |
 | `delete_user`, `restore_user`, `purge_user` | Soft delete, undo, permanent delete of a soft-deleted user |
 | `create_role`, `rename_role`, `delete_role` | Custom roles (built-ins are fixed; a role with members can't be deleted) |
+| `list_permissions`, `list_permission_rules`, `set_permission_rule`, `remove_permission_rule`, `explain_permission` | The permission catalogue and rules, as the permission screens edit them (`roles.manage`; [Area 24 §12](24-permissions.md#12-tokens-mcp-and-seeding)) |
 
 **`ChildContentToolset`** — generic over **containment** (a child is ordinary content of its own type,
 placed under a parent by a `[ContentRelation(Kind = Containment)]`; there is no child-handler contract):
@@ -266,14 +283,14 @@ create **drafts** that go live only when the page is published (`publish_content
 publishes the page and every pending zone item under it; `publish_content("pagelayouts", nodeId)` does the same
 for a page layout's zones). Every zone belongs to a page, a page layout or a container item.
 
-The `publish_*`/`unpublish_*`/`restore_*` tools act as the token's user and need that type's publish/write
-role (§3), so an Admin's agent can publish. The tool annotations reflect the same line: the read tools (`list_*`/`get_*`/`describe_content_type`/
+The `publish_*`/`unpublish_*`/`restore_*` tools act as the token's user and need what the admin would need for that
+action (§3), so an agent can publish what its user may publish. The tool annotations reflect the same line: the read tools (`list_*`/`get_*`/`describe_content_type`/
 `get_content_state`) are flagged `ReadOnly`; `create_*`/`reorder_children`/`move_child`/`restore_*` are flagged
 non-destructive; and `update_*`, `delete_*`, `publish_content`, and `unpublish_content` keep the
 `Destructive` default, with `publish_content` additionally `Idempotent`.
 
 **`LogToolset`** — the application log the CMS keeps in its `ILogEntryStore` (what `/wadmin/logs` shows; see
-[07 → Database logging](07-cms-bootstrap.md#database-logging)). Admin only, read-only. Only levels at or above
+[07 → Database logging](07-cms-bootstrap.md#database-logging)). `logs.view`, read-only. Only levels at or above
 `DatabaseLogging:MinimumLevel` (Warning by default) are stored.
 
 | Tool | Purpose |
@@ -281,7 +298,7 @@ non-destructive; and `update_*`, `delete_*`, `publish_content`, and `unpublish_c
 | `list_logs(minLevel?, fromUtc?, toUtc?, text?, category?, skip?, take?)` | Entries newest first: time, level, message, template, category, request path, trace id, host, and the exception cut to 4 KB (`exceptionTruncated`). `text` matches message, exception and category; `category` only the category; times are ISO 8601 (no offset = UTC). Paged: `take` default 50, max 200; returns `total` (`ReadOnly`) |
 | `get_log(id)` | One entry with its whole exception and every property (`ReadOnly`) |
 
-**`EditingToolset`** — concurrent editing awareness ([Area 21](21-editing-awareness.md)). Admin only, read-only.
+**`EditingToolset`** — concurrent editing awareness ([Area 21](21-editing-awareness.md)). Read-only.
 An agent's own writes need nothing: the change feed records them (`via: Mcp`), and the open editors show "… via MCP".
 
 | Tool | Purpose |

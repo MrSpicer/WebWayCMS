@@ -59,6 +59,7 @@ put new detail there, not here** (add here only a rule that is easy to break wit
 | Presence and change notices | [21-editing-awareness](docs/architecture/21-editing-awareness.md) |
 | Scheduled publish/unpublish | [22-scheduled-publishing](docs/architecture/22-scheduled-publishing.md) |
 | Languages, segments, per-culture routes, admin culture | [23-content-variants](docs/architecture/23-content-variants.md) |
+| Permissions, rules, the permission catalogue | [24-permissions](docs/architecture/24-permissions.md) |
 | Open defects | [known-issues](docs/known-issues.md) |
 | What a host must change per version | [release-notes](docs/release-notes.md) |
 
@@ -122,6 +123,12 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
   through it) and an admin handler (`AdminCrudModel<T>`, which only delegates writes to it). MCP dispatches through the same
   `IAdminCrudHandler`s as the admin UI: no per-type tool code. Rendering reads through `I…Reader`s, never a write handler.
 - With no `IContentAuthorizationGuard` registered (a host without the admin), the gate refuses every non-system write.
+- Never check a role by name (`IsInRole`, `[Authorize(Roles = …)]`, `RequireRole`): require a named or content permission
+  ([24-permissions](docs/architecture/24-permissions.md) §6); a role's rights are default rules. `NoHardCodedRoleChecksTests` fails otherwise.
+- Code that changes roles, a user's roles, permission rules or a limited API token records an `AccessChange` on
+  `IAccessChangeRecorder` after it commits, so add-ons are told ([24-permissions](docs/architecture/24-permissions.md) §13).
+- Lists and counts are narrowed to what the user may view only inside `IContentPermissionFilters.Use()` (admin GETs, read-only
+  MCP tools); a read by id never is, so a screen or tool that shows one item checks `content.view` on it (404 if refused).
 - CMS pages are entries in the owning module's `ContentSeed/*.contentseed.json` (Home in the kernel, `/wadmin` in Admin),
   never a seeder class or startup step. The seed owns `/` and `/wadmin`. A seed item's id never changes, even when it moves
   to another module: the ledger is keyed by it.
@@ -167,7 +174,7 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - Fallible operations return `(bool Success, string? ErrorMessage)` tuples
 - Async methods include `CancellationToken ct = default`
 - Logging: `Serilog.Log.ForContext<ClassName>()`
-- Controller routing: attribute-based with `[Authorize]`, `[ValidateAntiForgeryToken]`
+- Controller routing: attribute-based with `[RequirePermission(key)]` (or `[Authorize]`), `[ValidateAntiForgeryToken]`
 - Test naming: `MethodName_Scenario_ExpectedBehavior`, NUnit constraint model (`Assert.That(...)`)
 - Import order: System > Microsoft > Third-party > Project
 - Configuration form fields use `[FormProperty]` attribute with `EditorType` enum
@@ -188,7 +195,7 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
   before the layout's scripts (the zone editor's) loads with `defer`.
 - **Admin screens are built from shared partials** in `WebWayCMS.Admin/Views/Shared` (models are records in
   `WebWayCMS.Admin/Models/Partials`, namespace `WebWayCMS.Admin.Partials`): `_AdminPageHeader` (crumbs, title,
-  node id/subtitle, "New …", actions), `_EmptyState`, `_RowPublishToggle`, `_RowMenu` (⋯ menu: extra items,
+  node id/subtitle, "New …", actions, the item's Permissions link), `_EmptyState`, `_RowPublishToggle`, `_RowMenu` (⋯ menu: extra items,
   Version history, Delete via the shared modal) and `_UpsertForm` (validation summary, `returnUrl` round trip via
   `AdminReturnUrl.Resolve`, `<form-fields>`, `_UpsertPublishActions` or Save, Cancel). Extra markup goes in as
   Razor templates (`ItemsBefore = @<a …>…</a>`). Flash messages use `TempData.FlashSuccess/FlashError/Flash`

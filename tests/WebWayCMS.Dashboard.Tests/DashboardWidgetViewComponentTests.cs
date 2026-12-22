@@ -11,7 +11,9 @@ using NUnit.Framework;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Models.Dashboard;
+using WebWayCMS.Tests.Shared;
 using WebWayCMS.ViewComponents;
 
 namespace WebWayCMS.Presentation.Tests;
@@ -25,6 +27,7 @@ public class DashboardWidgetViewComponentTests
         [new DashboardContentTypeCard("pages", "Pages", "fas fa-file", "/wadmin/pages", ContentTypeCounts.Empty)];
     private static readonly IReadOnlyList<DashboardContentTypeCard> SystemTypes =
         [new DashboardContentTypeCard("widgets", "Widgets", "fas fa-cube", "/wadmin/widgets", ContentTypeCounts.Empty)];
+    private static readonly IReadOnlyList<DashboardRecentItem> AwaitingReview = [];
     private static readonly DashboardSiteSummary Site = new(3, new DashboardUserSummary(1, 0, 0), new MediaLibrarySummary(0, 0), null);
 
     private IDashboardModel _dashboard = null!;
@@ -38,6 +41,7 @@ public class DashboardWidgetViewComponentTests
         _dashboard.GetContentTypesAsync(Arg.Any<CancellationToken>()).Returns(ContentTypes);
         _dashboard.GetSystemTypesAsync(Arg.Any<CancellationToken>()).Returns(SystemTypes);
         _dashboard.GetSiteSummaryAsync(Arg.Any<CancellationToken>()).Returns(Site);
+        _dashboard.GetAwaitingReviewAsync(Arg.Any<CancellationToken>()).Returns(AwaitingReview);
     }
 
     public static IEnumerable<TestCaseData> Widgets()
@@ -47,12 +51,14 @@ public class DashboardWidgetViewComponentTests
         yield return new TestCaseData(new DashboardContentTypesViewComponent(), "DashboardContentTypes", ContentTypes).SetName("ContentTypes");
         yield return new TestCaseData(new DashboardSystemTypesViewComponent(), "DashboardSystemTypes", SystemTypes).SetName("SystemTypes");
         yield return new TestCaseData(new DashboardSiteSummaryViewComponent(), "DashboardSiteSummary", Site).SetName("SiteSummary");
+        yield return new TestCaseData(new DashboardAwaitingReviewViewComponent(), "DashboardAwaitingReview", AwaitingReview).SetName("AwaitingReview");
     }
 
     private void Attach(ViewComponent component, string name, string path = "/wadmin", string role = "Admin", bool withModel = true)
     {
         var widget = WidgetComponentHarness.Attach(component, services =>
         {
+            services.AddSingleton<IPermissionService>(new RolePermissions());
             if (withModel)
                 services.AddSingleton(_dashboard);
         });

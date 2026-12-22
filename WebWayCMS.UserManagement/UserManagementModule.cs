@@ -31,5 +31,6 @@ public sealed class UserManagementModule : IWebWayCmsModule
         services.AddScoped<UsersViewComponent>();
         services.AddScoped<IRoutableViewComponent>(sp => sp.GetRequiredService<UsersViewComponent>());
         services.AddMcpToolset<UserToolset>();
+        services.AddMcpToolset<PermissionToolset>();
     }
 }

@@ -1,7 +1,9 @@
 @* The "⋯" actions menu of an admin list row: optional items, Version history, a divider, then Delete (opens the
-   shared delete modal, _DeleteConfirmModal + admin.js). *@
+   shared delete modal, _DeleteConfirmModal + admin.js) when the user may delete the item. *@
 @using Microsoft.Extensions.DependencyInjection
 @using WebWayCMS.Admin.Variants
+@using WebWayCMS.Controllers.Admin.Handlers
+@using WebWayCMS.Data.Services.Permissions
 @using WebWayCMS.Data.Services.Sites
 @using WebWayCMS.Data.Services.Variants
 @model WebWayCMS.Admin.Partials.RowMenuModel
@@ -10,6 +12,10 @@
     var segment = string.IsNullOrEmpty(Model.Segment) ? null : Model.Segment;
     var deleteUrl = Url.Action("Delete", "AdminContent", new { contentType = Model.ContentType, id = Model.Id, returnUrl = Model.DeleteReturnUrl });
     var deleteName = Model.DeleteName ?? Model.Title;
+    var offersDelete = await AdminRowRights.AllowsAsync(Context.RequestServices, Model.ContentType, ContentPermissions.Delete, Model.Id);
+    var permissionsUrl = Model.ShowHistory && Guid.TryParse(Model.Id, out var itemId)
+        ? await ItemPermissionsLink.UrlAsync(Context, Url, itemId, Model.ContentType)
+        : null;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
     string? deleteMessage = null;
     if (variant != ContentVariant.Default && !Model.DeleteRemovesItem)
@@ -40,12 +46,21 @@
                     <span>@Localizer["Version history"]</span>
                 </a>
             }
+            @if (permissionsUrl != null)
+            {
+                <a href="@permissionsUrl" class="dropdown-item" role="menuitem">
+                    <span class="icon"><i class="fas fa-user-lock" aria-hidden="true"></i></span>
+                    <span>@Localizer["Permissions"]</span>
+                </a>
+            }
             @Model.ItemsAfter?.Invoke(null)
             @if (Model.HasItemsAboveDivider)
             {
                 <hr class="dropdown-divider" />
             }
             @Model.DangerItems?.Invoke(null)
+            @if (offersDelete)
+            {
             <button type="button" class="dropdown-item is-danger" role="menuitem"
                     data-delete-trigger
                     data-delete-name="@deleteName"
@@ -57,6 +72,7 @@
                 <span class="icon"><i class="fas fa-trash" aria-hidden="true"></i></span>
                 <span>@Localizer["Delete"]</span>
             </button>
+            }
         </div>
     </div>
 </div>

@@ -31,7 +31,6 @@ public class McpLifecycleEnforcementTests
         handler.SupportsVersionHistory.Returns(true);
         handler.SupportsPublishing.Returns(true);
         handler.CreateEmptyUpsertViewModel().Returns(_ => emptyModel());
-        handler.AdminOnly();
         return handler;
     }
 

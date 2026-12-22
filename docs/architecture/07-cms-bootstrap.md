@@ -61,7 +61,7 @@ the host's callback runs; `RegisterCatalogs()` follows, so both reach every seed
 | Registration | Lifetime |
 |---|---|
 | `IHttpContextAccessor` | — |
-| `UserService` | singleton |
+| `IAuthorizationPolicyProvider` → `PermissionPolicyProvider`, `IAuthorizationHandler` → `PermissionAuthorizationHandler` (`[RequirePermission]`, [Area 24](24-permissions.md)) | singleton / scoped |
 | `IViewDiscoveryService` → `ViewDiscoveryService` | scoped |
 | `IWidgetRegistry` → `WidgetRegistry` | **singleton** |
 | `IPageControllerRegistry` → `PageControllerRegistry` | **singleton** |
@@ -143,7 +143,7 @@ their admin screens.
 - `IAdminHandlerRegistry` → `AdminHandlerRegistry` (scoped)
 - One `IAdminCrudHandler` per kernel admin screen (`AddAdminCrudHandler<T>()`): a `…AdminHandler` over each content type's
   write handler (a content module registers its own), plus `CMSRouteModel` and `FormComponentRegistrationModel`, which edit no content type
-- `RoleLifecycleGuard` as the `IContentAuthorizationGuard`
+- `PermissionLifecycleGuard` as the `IContentAuthorizationGuard`, and the "Default permission rules" boot step
 - `AssemblyPart(WebWayCMS.Admin)` + `CompiledRazorAssemblyPart(WebWayCMS.Admin)`
 
 > `AdminHandlerRegistry` builds its map with `handlers.ToDictionary(h => h.ContentType,
@@ -357,8 +357,9 @@ Serilog ──► SerilogLogEntrySink ──► ILogEntryQueue ──► LogEntr
 - **`ILogEntryStore`** (`WriteAsync`, `ListAsync(LogEntryQuery)`, `GetAsync(id)`) is the storage seam;
   `EfLogEntryStore` uses only portable LINQ (no provider functions or column types). A host keeps logs elsewhere by
   registering its own `ILogEntryStore` (the default is `TryAdd`).
-- **Reading:** the MCP `list_logs` / `get_log` tools and the seeded `/wadmin/logs` page (Log Viewer widget, Admin only),
-  both through `ILogEntryStore`. A system Admin sees every entry; a site's Admin sees only those logged for that site.
+- **Reading:** the MCP `list_logs` / `get_log` tools and the seeded `/wadmin/logs` page (Log Viewer widget), both
+  through `ILogEntryStore`, for who holds `logs.view`. A system Admin sees every entry; anyone else only those logged for
+  the current site.
 - **No pruning:** the CMS never deletes log rows; the table grows until someone deletes old rows.
 
 Config section `DatabaseLogging` (`DatabaseLoggingOptions`, `ValidateOnStart`):

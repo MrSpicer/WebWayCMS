@@ -8,10 +8,12 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
-using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Mcp;
@@ -33,7 +35,13 @@ public sealed class ContentToolset
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
     private readonly IEnumerable<IContentVariantAxis>? _variantAxes;
+    private readonly IItemPermissions? _items;
+    private readonly IContentFieldAccess? _fields;
+    private readonly IPermissionService? _permissions;
 
+    /// <param name="items">Refuses reads of items the caller may not view; none (unit tests) refuses none.</param>
+    /// <param name="fields">Empties the fields the caller may not view; none (unit tests) empties none.</param>
+    /// <param name="permissions">Refuses reads of a type that is not content the caller may not view; none (unit tests) refuses none.</param>
     public ContentToolset(
         IAdminHandlerRegistry registry,
         IEnumerable<IAdminCrudHandler> handlers,
@@ -44,8 +52,14 @@ public sealed class ContentToolset
         IContentLifecycle? lifecycle = null,
         IContentVariantScope? variantScope = null,
         ISiteContext? siteContext = null,
-        IEnumerable<IContentVariantAxis>? variantAxes = null)
+        IEnumerable<IContentVariantAxis>? variantAxes = null,
+        IItemPermissions? items = null,
+        IContentFieldAccess? fields = null,
+        IPermissionService? permissions = null)
     {
+        _permissions = permissions;
+        _items = items;
+        _fields = fields;
         _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _handlers = handlers ?? throw new ArgumentNullException(nameof(handlers));
@@ -149,6 +163,8 @@ public sealed class ContentToolset
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        if (!handler.IsContentType)
+            await McpToolHelpers.RequireTypeViewAsync(_caller, _permissions, handler.ContentType, ct);
         return await handler.GetApiListPageAsync(skip, take, ct);
     }
 
@@ -186,10 +202,14 @@ public sealed class ContentToolset
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        if (handler.IsContentType)
+            await McpToolHelpers.RequireViewAsync(_caller, _items, contentType, id, ct);
+        else
+            await McpToolHelpers.RequireTypeViewAsync(_caller, _permissions, handler.ContentType, ct);
         var vm = await handler.GetUpsertViewModelAsync(id, McpToolHelpers.EmptyQuery, ct);
         if (vm == null)
             throw new McpException($"No '{contentType}' item found with id '{id}'.");
-        return vm;
+        return handler.IsContentType ? await McpToolHelpers.HideFieldsAsync(_fields, handler.ContentType, id, vm, ct) : vm;
     }
 
     [McpServerTool(Name = "create_content", Destructive = false, OpenWorld = false)]
@@ -289,6 +309,32 @@ public sealed class ContentToolset
         return await handler.UnpublishAsync(nodeId, ct);
     }
 
+    [McpServerTool(Name = "review_content", Idempotent = false, Destructive = false, OpenWorld = false)]
+    [Description("Moves a content item's current draft through review: \"submit\" sends a draft for approval, \"approve\" approves a draft (in review or not), \"reject\" sends a draft in review or approved back to draft, with an optional reason kept in its change note. A type the site lists in the Review:ApprovalTypes setting is published only from an approved draft. It acts as your token's user and needs that action's permission (approving your own change also needs content.approve-own).")]
+    public async Task<AdminSaveResult> ReviewContent(
+        [Description("The content type.")] string contentType,
+        [Description("The node id of the item.")] Guid nodeId,
+        [Description("\"submit\", \"approve\" or \"reject\".")] string action,
+        [Description("Optional: why a draft is rejected; kept in its change note.")] string? reason = null,
+        [Description("Optional: the variant culture; the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
+        CancellationToken ct = default)
+    {
+        var review = action?.Trim().ToLowerInvariant() switch
+        {
+            "submit" => ContentLifecycleAction.Submit,
+            "approve" => ContentLifecycleAction.Approve,
+            "reject" => ContentLifecycleAction.Reject,
+            _ => throw new McpException($"Unknown review action '{action}': use submit, approve or reject."),
+        };
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
+        var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        await McpToolHelpers.RequireAsync(handler, review, nodeId, _caller, _lifecycle, ct);
+        if (!handler.SupportsPublishing)
+            throw new McpException($"Content type '{contentType}' does not support review.");
+        return await handler.ReviewAsync(nodeId, review, reason, ct);
+    }
+
     [McpServerTool(Name = "get_content_state", ReadOnly = true, OpenWorld = false)]
     [Description("Gets the current draft/published state of a content item as { isPublished, hasDraft, currentVersionNumber, variants }. The state is for the selected variant (culture/segment when given, else the default), and variants lists every variant the item has: { culture, segment, isDefault, isPublished, hasDraft, currentVersionNumber }.")]
     public async Task<object> GetContentState(
@@ -301,6 +347,7 @@ public sealed class ContentToolset
         var selected = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope);
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        await McpToolHelpers.RequireViewAsync(_caller, _items, contentType, nodeId, ct);
         var variants = await handler.GetVariantsAsync(nodeId, ct);
 
         // The state is the selected variant's, not the newest version of any variant. A handler that does not report
@@ -323,7 +370,7 @@ public sealed class ContentToolset
         return new
         {
             isPublished = vm.Versions.Any(v => v.IsPublished),
-            hasDraft = vm.Versions.Any(v => v.State == WebWayCMS.Data.Models.ContentVersionState.Draft && v.IsLatest),
+            hasDraft = vm.Versions.Any(v => WebWayCMS.Data.Models.ContentVersionStates.IsPending(v.State) && v.IsLatest),
             currentVersionNumber = vm.Versions.FirstOrDefault(v => v.IsLatest)?.Version,
             variants,
         };

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 using Serilog;
@@ -51,6 +52,9 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ByContext.AddOrUpdate(context, this);
     }
 
+    /// <summary>Whether a gated action is in progress on this async flow (its reads must see every item).</summary>
+    internal static bool IsRunning => CurrentRun.Value is { Completed: false };
+
     /// <summary>The gate recording <paramref name="context"/>'s writes, if one was created for it.</summary>
     internal static ContentLifecycle? For(DbContext? context)
         => context is CmsDbContext cms && ByContext.TryGetValue(cms, out var lifecycle) ? lifecycle : null;
@@ -74,8 +78,11 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ArgumentNullException.ThrowIfNull(work);
         ArgumentNullException.ThrowIfNull(denied);
 
-        if (CurrentRun.Value is { Completed: false })
+        if (CurrentRun.Value is { Completed: false } current)
+        {
+            await CheckNestedAsync(operation, current, ct);
             return await work(ct);
+        }
 
         var request = ContentLifecycleRequest.For(WithVariant(operation), _actors.Current);
         var decision = await CheckAsync(request, ct);
@@ -87,7 +94,18 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         CurrentRun.Value = run;
         try
         {
-            return await work(ct);
+            // A user's action is all or nothing: one refused item of a cascade rolls back what the action wrote. In a
+            // caller's transaction the refusal is returned, and the caller's failed result rolls it back.
+            if (request.Actor.IsSystem || _context.HasOpenTransaction)
+            {
+                var result = await work(ct);
+                return run.Refusal is { } reason ? denied(reason) : result;
+            }
+            return await InTransactionAsync(run, work, denied, ct);
+        }
+        catch (ContentLifecycleDeniedException refused)
+        {
+            return denied(run.Refusal ?? refused.Message);
         }
         finally
         {
@@ -96,6 +114,61 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
             if (run.Changes.Count > 0)
                 await DispatchAsync(new ContentLifecycleEvent(request, run.Changes.ToList(), DateTime.UtcNow));
         }
+    }
+
+    /// <summary>
+    /// A write nested in a user's action is checked on its own item too (each item of a cascade); a refusal stops the whole
+    /// action. The system's writes, and the action's own item and action again, are not asked twice.
+    /// </summary>
+    private async Task CheckNestedAsync(ContentOperation operation, LifecycleRun run, CancellationToken ct)
+    {
+        var actor = _actors.Current;
+        if (actor.IsSystem)
+            return;
+        var request = ContentLifecycleRequest.For(WithVariant(operation), actor);
+        if (request.Action == run.Request.Action
+            && request.NodeId == run.Request.NodeId
+            && string.Equals(request.ContentTypeKey, run.Request.ContentTypeKey, StringComparison.Ordinal))
+            return;
+        var decision = await CheckAsync(request, ct);
+        if (decision.Allowed)
+            return;
+        // Kept on the run as well, so a caller that swallows the exception still gets the action refused and rolled back.
+        run.Refusal ??= decision.Reason ?? DeniedMessage(operation.Action);
+        throw new ContentLifecycleDeniedException(run.Refusal);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> in a transaction of the gate's own: committed, or rolled back when it throws or an item
+    /// of the action was refused.
+    /// </summary>
+    private async Task<T> InTransactionAsync<T>(LifecycleRun run, Func<CancellationToken, Task<T>> work, Func<string, T> denied, CancellationToken ct)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+        T result;
+        try
+        {
+            result = await work(ct);
+        }
+        catch
+        {
+            await RollbackAsync(transaction);
+            throw;
+        }
+        if (run.Refusal is { } reason)
+        {
+            await RollbackAsync(transaction);
+            return denied(reason);
+        }
+        await transaction.CommitAsync(ct);
+        return result;
+    }
+
+    private async Task RollbackAsync(IDbContextTransaction transaction)
+    {
+        await transaction.RollbackAsync(CancellationToken.None);
+        // The rollback restores the rows, not the change tracker: a later save must not replay the abandoned changes.
+        _context.ChangeTracker.Clear();
     }
 
     public async Task<T> RunAsSystemAsync<T>(
@@ -147,6 +220,9 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ContentLifecycleAction.Revert => "revert",
         ContentLifecycleAction.CreateVariant => "create a variant of",
         ContentLifecycleAction.DeleteVariant => "delete a variant of",
+        ContentLifecycleAction.Submit => "submit",
+        ContentLifecycleAction.Approve => "approve",
+        ContentLifecycleAction.Reject => "reject",
         _ => "discard changes to"
     };
 
@@ -204,6 +280,9 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ContentChangeKind.Restored => ContentLifecycleAction.Restore,
         ContentChangeKind.Deleted => ContentLifecycleAction.Delete,
         ContentChangeKind.VersionDeleted => ContentLifecycleAction.DeleteVersion,
+        ContentChangeKind.Submitted => ContentLifecycleAction.Submit,
+        ContentChangeKind.Approved => ContentLifecycleAction.Approve,
+        ContentChangeKind.Rejected => ContentLifecycleAction.Reject,
         _ => ContentLifecycleAction.Save
     };
 
@@ -239,6 +318,9 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         public List<ContentChange> Changes { get; } = [];
 
         public bool Completed { get; set; }
+
+        /// <summary>Why an item of the action was refused; the action is then refused as a whole.</summary>
+        public string? Refusal { get; set; }
     }
 
     /// <summary>A recorded write, the action it was written in (if any) and the actor of the moment.</summary>

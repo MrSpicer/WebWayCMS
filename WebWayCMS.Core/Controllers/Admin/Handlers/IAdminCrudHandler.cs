@@ -18,17 +18,8 @@ public interface IAdminCrudHandler : IContentWriteHandler
     /// </summary>
     bool IsCultureNeutral => false;
 
-    /// <summary>
-    /// Roles allowed for write operations (Edit POST, Delete).
-    /// null = Admin only. Provide ["Admin","Editor"] to also allow editors.
-    /// </summary>
-    string[]? WriteRoles { get; }
-
     /// <summary>Whether this content type can be previewed (renders its current draft).</summary>
     bool SupportsPreview => false;
-
-    /// <summary>Roles allowed to publish/unpublish. Defaults to <see cref="WriteRoles"/>.</summary>
-    string[]? PublishRoles => WriteRoles;
 
     /// <summary>Absolute Razor view path, e.g. "~/Views/AdminContentBlock/ContentBlocks.cshtml".</summary>
     string IndexViewPath { get; }

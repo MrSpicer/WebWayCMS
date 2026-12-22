@@ -1,8 +1,20 @@
+@using Microsoft.Extensions.DependencyInjection
 @using WebWayCMS.Models.Page
+@using WebWayCMS.Pages
+@using WebWayCMS.Services.Permissions
+@using WebWayCMS.ViewComponents.Forms
 @model PageUpsertViewModel
 
 @{
     var isEdit = Model?.NodeId != null && Model.NodeId != Guid.Empty;
+    // The page type picker offers only the page types the user may use (a create of the page type).
+    if (Context.RequestServices.GetService<IContentFieldAccess>() is { } access
+        && Context.RequestServices.GetService<IPageControllerRegistry>() is { } pageTypes)
+    {
+        ViewData[FormPageControllerPicker.UsableViewDataKey] = await access.UsableComponentsAsync(
+            PageComponentDescriber.PageContentType, Model?.ParentNodeId,
+            (await pageTypes.GetAllControllersAsync()).Select(p => p.Name).ToList());
+    }
     ViewData["Title"] = isEdit ? Localizer.GetString("Edit Page").Value : Localizer.GetString("Create Page").Value;
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {

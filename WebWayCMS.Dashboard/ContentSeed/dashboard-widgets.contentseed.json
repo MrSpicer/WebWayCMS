@@ -54,6 +54,19 @@
       }
     },
     {
+      "id": "c5ed0000-0000-4000-8000-000000000011",
+      "contentType": "contentzoneitems",
+      "zone": {
+        "item": "@seed:c5ed0000-0000-4000-8000-000000000009",
+        "slot": "Main"
+      },
+      "fields": {
+        "componentName": "DashboardAwaitingReview",
+        "componentPropertiesJson": "{}",
+        "isActive": true
+      }
+    },
+    {
       "id": "c5ed0000-0000-4000-8000-00000000000c",
       "contentType": "contentzoneitems",
       "zone": {

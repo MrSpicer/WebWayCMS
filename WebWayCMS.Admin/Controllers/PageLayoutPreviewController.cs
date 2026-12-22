@@ -1,8 +1,9 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Pages;
+using WebWayCMS.Services.Permissions;
 
 namespace WebWayCMS.Controllers;
 
@@ -13,7 +14,7 @@ namespace WebWayCMS.Controllers;
 /// <see cref="PreviewConstants.LayoutPreviewItemKey"/>; there is no route to it otherwise. Its name is
 /// <see cref="PreviewConstants.LayoutPreviewController"/>.
 /// </summary>
-[Authorize(Roles = UserProfileRules.AdminRole + "," + UserProfileRules.EditorRole)]
+[RequirePermission(KernelPermissions.UseAdmin)]
 public sealed class PageLayoutPreviewController : Controller
 {
     public IActionResult Index()

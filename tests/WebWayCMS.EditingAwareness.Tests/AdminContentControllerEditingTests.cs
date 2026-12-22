@@ -10,6 +10,7 @@ using WebWayCMS.Admin.Partials;
 using WebWayCMS.Admin.Slots;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Core.Tests.Lifecycle;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Models.Editing;
 using WebWayCMS.Services.Relations;
@@ -20,6 +21,7 @@ namespace WebWayCMS.Core.Tests.Editing;
 public class AdminContentControllerEditingTests
 {
     private MvcHarness _harness = null!;
+    private RoleGate _gate = null!;
     private IAdminHandlerRegistry _registry = null!;
     private IAdminCrudHandler _handler = null!;
     private IEditingAwarenessModel _editing = null!;
@@ -30,11 +32,11 @@ public class AdminContentControllerEditingTests
     public void SetUp()
     {
         _harness = new MvcHarness();
+        _gate = new RoleGate(() => _harness.User);
         _registry = Substitute.For<IAdminHandlerRegistry>();
         _handler = Substitute.For<IAdminCrudHandler>();
         _handler.UpsertViewPath.Returns("~/Upsert.cshtml");
         _handler.CreateEmptyUpsertViewModel().Returns(_ => new FakeUpsert());
-        _handler.WriteRoles.Returns((string[]?)null);
         _handler.RegistryHandler.Returns((IAdminRegistryHandler?)null);
         _handler.ContentType.Returns("ct");
         _handler.GetUpsertViewModelAsync(Arg.Any<Guid?>(), Arg.Any<IQueryCollection>(), Arg.Any<CancellationToken>())
@@ -51,7 +53,7 @@ public class AdminContentControllerEditingTests
             .Returns(c => new EditingScreen("ct", c.ArgAt<Guid>(1), null, EditorScreen.Form, 20));
 
         _controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(_registry)),
-            observers: [new EditingScreenObserver(_editing)]);
+            observers: [new EditingScreenObserver(_editing)], lifecycle: _gate);
         _harness.Configure(_controller, ["Admin"]);
     }
 

@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.WebUtilities;
 
+using WebWayCMS.Accounts.Permissions;
+using WebWayCMS.Data.Models;
+
 using WebWayCMS.Data.Services.Users;
 
 namespace WebWayCMS.Models.Users;
@@ -36,4 +39,39 @@ public static class UserManagementRoutes
         var path = string.IsNullOrEmpty(listUrl) ? "/" : listUrl;
         return QueryHelpers.AddQueryString(path, query);
     }
+
+    /// <summary>A role's permission matrix on the roles page <paramref name="listUrl"/>: one tab at one scope.</summary>
+    public static string RolePermissionsUrl(
+        string listUrl, string role, PermissionMatrixTab tab = PermissionMatrixTab.ContentTypes,
+        PermissionRuleScope scope = PermissionRuleScope.Site)
+    {
+        var query = new Dictionary<string, string?> { ["role"] = role };
+        if (tab != PermissionMatrixTab.ContentTypes)
+            query["tab"] = tab.ToString().ToLowerInvariant();
+        if (scope != PermissionRuleScope.Site)
+            query["scope"] = ScopeName(scope);
+        return QueryHelpers.AddQueryString(string.IsNullOrEmpty(listUrl) ? "/" : listUrl, query);
+    }
+
+    /// <summary>The matrix tab a <c>tab</c> query value names; Content types for anything else.</summary>
+    public static PermissionMatrixTab ParseTab(string? value)
+        => Enum.TryParse<PermissionMatrixTab>(value, ignoreCase: true, out var tab) && Enum.IsDefined(tab) && !int.TryParse(value, out _)
+            ? tab
+            : PermissionMatrixTab.ContentTypes;
+
+    /// <summary>The scope a <c>scope</c> query value names (<c>site</c>, <c>tenant</c>, <c>global</c>); the site for anything else.</summary>
+    public static PermissionRuleScope ParseScope(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "tenant" => PermissionRuleScope.Tenant,
+        "global" => PermissionRuleScope.System,
+        _ => PermissionRuleScope.Site,
+    };
+
+    /// <summary>The query value of a scope: <c>site</c>, <c>tenant</c> or <c>global</c>.</summary>
+    public static string ScopeName(PermissionRuleScope scope) => scope switch
+    {
+        PermissionRuleScope.System => "global",
+        PermissionRuleScope.Tenant => "tenant",
+        _ => "site",
+    };
 }

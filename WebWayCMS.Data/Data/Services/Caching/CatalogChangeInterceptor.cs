@@ -54,7 +54,7 @@ public sealed class CatalogChangeInterceptor : SaveChangesInterceptor
         Pending.Remove(context);
         if (context.ChangeTracker.Entries().Any(e =>
                 e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
-                && e.Entity is TenantDTO or SiteDTO or SiteHostnameDTO or SiteCultureDTO or SiteSettingDTO))
+                && e.Entity is TenantDTO or SiteDTO or SiteHostnameDTO or SiteCultureDTO or SiteSettingDTO or PermissionRuleDTO))
             Pending.Add(context, context);
     }
 

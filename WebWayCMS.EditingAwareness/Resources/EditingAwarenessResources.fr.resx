@@ -189,4 +189,40 @@
   <data name="{0}{1} {2}." xml:space="preserve">
     <value>{0}{1} {2}.</value>
   </data>
+  <data name="You{0} sent this for approval" xml:space="preserve">
+    <value>Vous{0} avez soumis ceci pour approbation</value>
+  </data>
+  <data name="{0} sent this for approval" xml:space="preserve">
+    <value>{0} a soumis ceci pour approbation</value>
+  </data>
+  <data name="You{0} sent something on this page for approval" xml:space="preserve">
+    <value>Vous{0} avez soumis un élément de cette page pour approbation</value>
+  </data>
+  <data name="{0} sent something on this page for approval" xml:space="preserve">
+    <value>{0} a soumis un élément de cette page pour approbation</value>
+  </data>
+  <data name="You{0} approved this" xml:space="preserve">
+    <value>Vous{0} avez approuvé ceci</value>
+  </data>
+  <data name="{0} approved this" xml:space="preserve">
+    <value>{0} a approuvé ceci</value>
+  </data>
+  <data name="You{0} approved something on this page" xml:space="preserve">
+    <value>Vous{0} avez approuvé un élément de cette page</value>
+  </data>
+  <data name="{0} approved something on this page" xml:space="preserve">
+    <value>{0} a approuvé un élément de cette page</value>
+  </data>
+  <data name="You{0} sent this back to draft" xml:space="preserve">
+    <value>Vous{0} avez renvoyé ceci en brouillon</value>
+  </data>
+  <data name="{0} sent this back to draft" xml:space="preserve">
+    <value>{0} a renvoyé ceci en brouillon</value>
+  </data>
+  <data name="You{0} sent something on this page back to draft" xml:space="preserve">
+    <value>Vous{0} avez renvoyé un élément de cette page en brouillon</value>
+  </data>
+  <data name="{0} sent something on this page back to draft" xml:space="preserve">
+    <value>{0} a renvoyé un élément de cette page en brouillon</value>
+  </data>
 </root>

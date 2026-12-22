@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Lifecycle;
 
 namespace WebWayCMS.Data.Services;
 
@@ -99,6 +100,9 @@ public interface IContentStore<T> where T : class, IVersionedContent
     Task<ContentWriteResult> CreateWithNodeIdAsync(T entity, Guid nodeId, CancellationToken ct = default);
     Task<ContentWriteResult> PublishAsync(Guid nodeId, CancellationToken ct = default);
     Task<ContentWriteResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default);
+    // moves the current draft between Draft, InReview and Approved (Submit, Approve, Reject; a reject's reason is added to
+    // its change note); fails when the draft is not in a state the action starts from
+    Task<ContentWriteResult> ReviewAsync(Guid nodeId, ContentLifecycleAction action, string? reason = null, CancellationToken ct = default);
     Task<ContentWriteResult> RevertPublishAsync(Guid nodeId, Guid publishedVersionId, Guid displacedVersionId, CancellationToken ct = default);
     Task<ContentWriteResult> RestoreAsync(Guid versionId, CancellationToken ct = default);
 

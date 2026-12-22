@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Tenancy;
 
@@ -44,6 +45,9 @@ internal static class CmsDatabaseRegistration
             services.AddHostedService<TenantReconcileService>();
         services.AddScoped<ITenantService, TenantService>();
         services.AddScoped<ICatalogGuard, AllowAllCatalogGuard>();
+        services.AddScoped<IPermissionRuleService, PermissionRuleService>();
+        // The declared default rules, stored once each by the admin host's boot (the ledger keeps a deleted default away).
+        services.AddScoped<PermissionDefaultsSeeder>();
         if (tenancy.IsIsolated)
         {
             services.AddDbContext<CatalogDbContext>((sp, options) => ConfigureTenant(sp, options, CatalogDbContext.HistoryTable));

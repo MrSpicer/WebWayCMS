@@ -13,12 +13,21 @@ public sealed record AdminPageHeaderModel(string Title)
     /// <summary>Shown after the title as a code subtitle (edit screens show the item's node id).</summary>
     public Guid? NodeId { get; init; }
 
+    /// <summary>
+    /// Whether the header links to the item's Permissions screen when it shows a <see cref="NodeId"/> on a content type's
+    /// screen and the user may manage roles (off on the Permissions screen itself).
+    /// </summary>
+    public bool ShowPermissionsLink { get; init; } = true;
+
     /// <summary>A plain-text subtitle after the title (e.g. a description).</summary>
     public string? Subtitle { get; init; }
 
     /// <summary>A primary "New …" button, rendered when both the URL and the label are set.</summary>
     public string? NewUrl { get; init; }
     public string? NewLabel { get; init; }
+
+    /// <summary>The content type "New …" creates: when set, the button shows only to who may create one.</summary>
+    public string? NewContentType { get; init; }
 
     /// <summary><c>container is-fluid</c> (list screens) or a plain <c>container</c> (edit screens).</summary>
     public bool Fluid { get; init; } = true;

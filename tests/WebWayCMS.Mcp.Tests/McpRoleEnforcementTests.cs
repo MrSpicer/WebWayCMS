@@ -7,13 +7,14 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Core.Tests.Lifecycle;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Mcp.Tests;
 
 /// <summary>
-/// Every MCP write and publish tool applies its content type's roles to the token's user, the rule
-/// <c>AdminContentController</c> applies (a null role list means Admin only).
+/// Every MCP write and publish tool asks the lifecycle gate about the token's user before the handler runs, the rule
+/// <c>AdminContentController</c> applies; here the gate decides by role (Admin only unless a test opens a type).
 /// </summary>
 [TestFixture]
 public class McpRoleEnforcementTests
@@ -24,6 +25,8 @@ public class McpRoleEnforcementTests
     private IAdminCrudHandler _blocks = null!;
     private IAdminCrudHandler _lists = null!;
     private IAdminCrudHandler _items = null!;
+    private IMcpCaller _caller = TestCaller.Anonymous;
+    private RoleGate _gate = null!;
 
     private static IAdminCrudHandler Handler(string contentType, Func<object> emptyModel)
     {
@@ -32,7 +35,6 @@ public class McpRoleEnforcementTests
         handler.SupportsVersionHistory.Returns(true);
         handler.SupportsPublishing.Returns(true);
         handler.CreateEmptyUpsertViewModel().Returns(_ => emptyModel());
-        handler.AdminOnly();
         return handler;
     }
 
@@ -47,13 +49,15 @@ public class McpRoleEnforcementTests
         foreach (var handler in new[] { _blocks, _lists, _items })
             _registry.GetHandler(handler.ContentType).Returns(handler);
         _registry.All.Returns([_blocks, _lists, _items]);
+        _gate = new RoleGate(() => _caller.User);
     }
 
-    private ContentToolset Content(IMcpCaller caller) => new(_registry, [_blocks], caller);
+    private ContentToolset Content(IMcpCaller caller) => new(_registry, [_blocks], _caller = caller, lifecycle: _gate);
 
-    private VersionToolset Versions(IMcpCaller caller) => new(_registry, caller);
+    private VersionToolset Versions(IMcpCaller caller) => new(_registry, _caller = caller, _gate);
 
-    private ChildContentToolset Children(IMcpCaller caller) => new(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), caller);
+    private ChildContentToolset Children(IMcpCaller caller)
+        => new(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), _caller = caller, _gate);
 
     private static void AssertDenied(Func<Task> call, string expectedFragment) =>
         Assert.That(call, Throws.TypeOf<McpException>().With.Message.Contains(expectedFragment));
@@ -89,8 +93,7 @@ public class McpRoleEnforcementTests
     [Test]
     public async Task ContentWrites_UserInADeclaredRole_Proceed()
     {
-        _blocks.WriteRoles.Returns(["Admin", "Editor"]);
-        _blocks.PublishRoles.Returns(["Editor"]);
+        _gate.Allow("contentblocks", ["Admin", "Editor"], ["Editor"]);
         var tools = Content(TestCaller.Editor);
 
         await tools.CreateContent("contentblocks", Fields);
@@ -101,10 +104,9 @@ public class McpRoleEnforcementTests
     }
 
     [Test]
-    public void Publish_UsesPublishRoles_NotWriteRoles()
+    public void Publish_IsAskedAsAPublish_NotAWrite()
     {
-        _blocks.WriteRoles.Returns(["Editor"]);
-        _blocks.PublishRoles.Returns(["Admin"]);
+        _gate.Allow("contentblocks", ["Editor"], ["Admin"]);
         var tools = Content(TestCaller.Editor);
 
         AssertDenied(() => tools.PublishContent("contentblocks", Guid.NewGuid()), "permission to publish");
@@ -125,10 +127,10 @@ public class McpRoleEnforcementTests
     }
 
     [Test]
-    public void ChildWrites_CheckTheChildTypesRoles()
+    public void ChildWrites_AskAboutTheChildType()
     {
         // The parent is open to Editors; the child type is Admin-only, and that is what counts.
-        _lists.WriteRoles.Returns(["Editor"]);
+        _gate.Allow("lists", ["Editor"]);
         var tools = Children(TestCaller.Editor);
         var parent = Guid.NewGuid();
 
@@ -153,7 +155,7 @@ public class McpRoleEnforcementTests
     [Test]
     public async Task ChildWrites_UserInTheChildTypesRole_Proceed()
     {
-        _items.WriteRoles.Returns(["Editor"]);
+        _gate.Allow("items", ["Editor"]);
         _items.ReorderRelatedAsync(default!, default, default!, default).ReturnsForAnyArgs((true, (string?)null));
         var tools = Children(TestCaller.Editor);
 

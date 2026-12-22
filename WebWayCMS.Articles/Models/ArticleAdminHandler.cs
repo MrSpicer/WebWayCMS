@@ -28,8 +28,6 @@ public sealed class ArticleAdminHandler : AdminCrudModel<ArticleDTO>
     /// <summary>The query-string key the admin index reads its list filter from (a new article preselects its list with <c>?ArticleListId=</c>).</summary>
     public const string ListQueryKey = "list";
 
-    public override string[]? WriteRoles => UserProfileRules.AdminOrEditor;
-
     public override string IndexViewPath => "~/Views/AdminArticle/Articles.cshtml";
 
     public override string UpsertViewPath => "~/Views/AdminArticle/Upsert.cshtml";

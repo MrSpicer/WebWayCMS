@@ -1,0 +1,57 @@
+@model IReadOnlyList<WebWayCMS.Models.Dashboard.DashboardRecentItem>
+@* The Dashboard's Awaiting Review card: the drafts in review that the user may approve, the longest waiting first. Nothing
+   when none waits, so a site that uses no approval shows no empty card. *@
+@if (Model.Any())
+{
+<div class="card mt-4" data-testid="dashboard-awaiting-review">
+    <div class="card-header">
+        <p class="card-header-title">@Localizer["Awaiting Review"]</p>
+    </div>
+    <div class="card-content p-0">
+            <div class="table-container">
+                <table class="table is-fullwidth is-striped">
+                    <thead>
+                        <tr>
+                            <th>@Localizer["Title"]</th>
+                            <th>@Localizer["Type"]</th>
+                            <th>@Localizer["Change"]</th>
+                            <th>@Localizer["Modified"]</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>
+                                    @(string.IsNullOrWhiteSpace(item.Title) ? Localizer.GetString("(untitled)").Value : item.Title)
+                                    @if (item.IsLive)
+                                    {
+                                        <span class="tag is-success is-light ml-1">@Localizer["Live"]</span>
+                                    }
+                                </td>
+                                <td>@Localizer.Name(item.TypeName)</td>
+                                <td>
+                                    @if (string.IsNullOrWhiteSpace(item.ChangeNote))
+                                    {
+                                        <span class="has-text-grey-light is-italic">—</span>
+                                    }
+                                    else
+                                    {
+                                        @Localizer.GetString(item.ChangeNote)
+                                    }
+                                </td>
+                                <td>@item.ChangedUtc.ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentUICulture)</td>
+                                <td>
+                                    <div class="buttons are-small">
+                                        <a href="@item.EditHref" class="button is-light">@Localizer["Review"]</a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+    </div>
+</div>
+}

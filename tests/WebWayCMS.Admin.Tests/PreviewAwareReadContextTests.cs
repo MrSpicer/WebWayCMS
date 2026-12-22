@@ -163,15 +163,6 @@ public class PreviewAwareReadContextTests
     }
 
     [Test]
-    public void PreviewAwareReadContext_NonEditorWithDraftRequestFlag_ReturnsPublished()
-    {
-        var ctx = Context(Principal("Guest"));
-        ctx.Items[PreviewConstants.DraftRequestItemKey] = true;
-
-        Assert.That(new PreviewAwareReadContext(Accessor(ctx)).Mode, Is.EqualTo(ContentReadMode.Published));
-    }
-
-    [Test]
     public void PreviewAwareReadContext_EditorWithDraftRequestFlag_ReturnsDraft()
     {
         var ctx = Context(Principal("Editor"));
@@ -194,21 +185,6 @@ public class PreviewAwareReadContextTests
         {
             Assert.That(context.Mode, Is.EqualTo(ContentReadMode.Snapshot));
             Assert.That(context.Snapshot, Is.SameAs(snapshot));
-        });
-    }
-
-    [Test]
-    public void PreviewAwareReadContext_EditorWithSnapshot_DoesNotReadIt()
-    {
-        var ctx = Context(Principal("Editor"));
-        ctx.Items[PreviewConstants.SnapshotRequestItemKey] = new ContentReadSnapshot([], []);
-
-        var context = new PreviewAwareReadContext(Accessor(ctx));
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(context.Mode, Is.EqualTo(ContentReadMode.Published));
-            Assert.That(context.Snapshot, Is.Null);
         });
     }
 

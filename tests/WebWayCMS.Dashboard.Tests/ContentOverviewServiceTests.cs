@@ -267,4 +267,45 @@ public class ContentOverviewServiceTests
             Assert.That(() => service.GetRecentlyChangedInVariantAsync(variant, null!, 1), Throws.ArgumentNullException);
         });
     }
+
+    [Test]
+    public async Task GetInReviewAsync_ListsTheVariantsDraftsInReview_LongestWaitingFirst()
+    {
+        var older = Node("pages");
+        var newer = Node("Articles");
+        var approved = Node("pages");
+        var french = Node("pages");
+        var deleted = Node("pages", isDeleted: true);
+        await SeedAsync(
+            Version(older, 1, ContentVersionState.Published, false, T0),
+            Version(older, 2, ContentVersionState.InReview, true, T0.AddHours(1), note: "Fixed"),
+            Version(newer, 1, ContentVersionState.InReview, true, T0.AddHours(2)),
+            Version(approved, 1, ContentVersionState.Approved, true, T0.AddHours(3)),
+            Version(french, 1, ContentVersionState.InReview, true, T0, culture: "fr"),
+            Version(deleted, 1, ContentVersionState.InReview, true, T0));
+        var service = new ContentOverviewService(NewContext());
+
+        var waiting = await service.GetInReviewAsync(ContentVariant.Default, ["pages", "articles"], 10);
+        var one = await service.GetInReviewAsync(ContentVariant.Default, ["pages", "articles"], 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(waiting.Select(r => r.NodeId), Is.EqualTo(new[] { older.Id, newer.Id }));
+            Assert.That(waiting[0], Is.EqualTo(new RecentContentItem(
+                older.Id, "pages", "pages 2", "Fixed", ContentVersionState.InReview, T0.AddHours(1), true)));
+            Assert.That(one.Select(r => r.NodeId), Is.EqualTo(new[] { older.Id }));
+        });
+    }
+
+    [Test]
+    public async Task GetInReviewAsync_NoKeysOrNothingToTake_IsEmpty()
+    {
+        var service = new ContentOverviewService(NewContext());
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await service.GetInReviewAsync(ContentVariant.Default, [], 10), Is.Empty);
+            Assert.That(await service.GetInReviewAsync(ContentVariant.Default, ["pages"], 0), Is.Empty);
+        });
+    }
 }

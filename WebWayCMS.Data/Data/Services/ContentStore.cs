@@ -5,9 +5,10 @@ using Microsoft.EntityFrameworkCore;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Caching;
-using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Hooks;
+using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
@@ -45,6 +46,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     private readonly ContentStoreHooks _hooks;
     private readonly IContentTypeRegistry? _contentTypes;
     private readonly ContentTypeScope _contentTypeScope;
+    private readonly IContentPermissionFilters? _readFilters;
 
     /// <param name="visibility">
     /// The request's shared containment filter; when omitted the store uses its own (same rule, its own memo).
@@ -60,6 +62,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     /// The installed content types, so a save keeps a relation to a type that is not installed
     /// (<see cref="KeepUninstalledTargetsAsync"/>); null clears it like any other.
     /// </param>
+    /// <param name="readFilters">Narrows list, picker and count reads to what the user may view; null filters nothing.</param>
     public ContentStore(
         CmsDbContext context,
         IContentReadContext readContext,
@@ -74,7 +77,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         InvariantFieldMap? invariants = null,
         ContentStoreHooks? hooks = null,
         IContentTypeRegistry? contentTypes = null,
-        ContentTypeScope scope = ContentTypeScope.Site)
+        ContentTypeScope scope = ContentTypeScope.Site,
+        IContentPermissionFilters? readFilters = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _readContext = readContext ?? throw new ArgumentNullException(nameof(readContext));
@@ -90,6 +94,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         _hooks = hooks ?? ContentStoreHooks.None;
         _contentTypes = contentTypes;
         _contentTypeScope = scope;
+        _readFilters = readFilters;
 
         _set = _context.Set<T>();
         _versions = _context.Set<ContentVersion>();
@@ -105,56 +110,66 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     // deterministic read context: Draft is per request, Snapshot is governed) — never in Draft or
     // Snapshot, and never for admin reads.
 
-    public Task<T?> GetAsync(Guid nodeId, CancellationToken ct = default)
-        => PublishedCachedAsync(
+    public async Task<T?> GetAsync(Guid nodeId, CancellationToken ct = default)
+        => await PublicAsync(await PublishedCachedAsync(
             $"get:{nodeId}",
             async token => await _visibility.FilterVisibleAsync(
                 await OverlayInvariantsAsync(await _set.AsNoTracking()
                     .AtReadContext(_readContext)
                     .FirstOrDefaultAsync(e => e.Version.NodeId == nodeId, token), token), token),
-            ct);
+            ct), ct);
 
-    public Task<List<T>> GetAllAsync(CancellationToken ct = default)
-        => PublishedCachedAsync(
+    public async Task<List<T>> GetAllAsync(CancellationToken ct = default)
+        => await PublicAsync(await PublishedCachedAsync(
             "all",
             async token => await _visibility.FilterVisibleAsync(
                 await OverlayInvariantsAsync(await _set.AsNoTracking()
                     .AtReadContext(_readContext)
                     .OrderByDescending(e => e.Version.CreatedUtc)
                     .ToListAsync(token), token), token),
-            ct);
+            ct), ct);
 
-    public Task<T?> GetBySlugAsync(string slug, CancellationToken ct = default)
+    public async Task<T?> GetBySlugAsync(string slug, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(slug))
-            return Task.FromResult<T?>(null);
+            return null;
         // Slugs are unique only between current drafts, so several versions in this read context can share
         // one: filter every candidate, or a hidden first match would hide a visible one.
-        return PublishedCachedAsync(
+        return (await PublicAsync(await PublishedCachedAsync(
             $"slug:{slug}",
-            async token => (await _visibility.FilterVisibleAsync(
+            async token => await _visibility.FilterVisibleAsync(
                 await OverlayInvariantsAsync(await _set.AsNoTracking()
                     .AtReadContext(_readContext)
                     .Where(e => e.Version.Slug == slug)
                     .OrderByDescending(e => e.Version.CreatedUtc)
-                    .ToListAsync(token), token), token)).FirstOrDefault(),
-            ct);
+                    .ToListAsync(token), token), token),
+            ct), ct)).FirstOrDefault();
     }
 
     public async Task<List<T>> FindAsync(Expression<Func<T, bool>> predicate, CancellationToken ct = default)
-        => await _visibility.FilterVisibleAsync(
+        => await PublicAsync(await _visibility.FilterVisibleAsync(
             await OverlayInvariantsAsync(await _set.AsNoTracking()
                 .AtReadContext(_readContext)
                 .Where(predicate)
                 .OrderByDescending(e => e.Version.CreatedUtc)
-                .ToListAsync(ct), ct), ct);
+                .ToListAsync(ct), ct), ct), ct);
 
-    public Task<List<T>> FindRelatedAsync(string name, Guid targetNodeId, CancellationToken ct = default)
-        => PublishedCachedAsync(
+    public async Task<List<T>> FindRelatedAsync(string name, Guid targetNodeId, CancellationToken ct = default)
+        => await PublicAsync(await PublishedCachedAsync(
             $"related:{name}:{targetNodeId}",
             async token => await _visibility.FilterVisibleAsync(
                 await OverlayInvariantsAsync(await RelatedQuery(name, targetNodeId).ToListAsync(token), token), token),
-            ct);
+            ct), ct);
+
+    /// <summary>
+    /// What the visitor may view of a read-context read, when the public site's reads are checked
+    /// (<see cref="IContentPermissionFilters.UsePublic"/>): after the shared cache, never inside it.
+    /// </summary>
+    private async Task<List<T>> PublicAsync(List<T> items, CancellationToken ct)
+        => _readFilters is { IsPublic: true } ? await _readFilters.VisibleAsync(_contentTypeKey, items, ct) : items;
+
+    private async Task<T?> PublicAsync(T? item, CancellationToken ct)
+        => item == null ? null : (await PublicAsync([item], ct)).FirstOrDefault();
 
     /// <summary>
     /// The query behind <see cref="FindRelatedAsync"/>. The item returned is the read-context version, so a
@@ -219,25 +234,25 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     }
 
     public async Task<List<T>> GetAllCurrentDraftsAsync(CancellationToken ct = default)
-        => await OverlayInvariantsAsync(await CurrentDrafts()
+        => await OverlayInvariantsAsync(await (await ListedAsync(CurrentDrafts(), ct))
                .OrderByDescending(e => e.Version.CreatedUtc)
                .ToListAsync(ct), ContentReadMode.Draft, null, ct);
 
     public async Task<List<T>> FindCurrentDraftsAsync(Expression<Func<T, bool>> predicate, CancellationToken ct = default)
-        => await OverlayInvariantsAsync(await CurrentDrafts()
+        => await OverlayInvariantsAsync(await (await ListedAsync(CurrentDrafts(), ct))
                .Where(predicate)
                .OrderByDescending(e => e.Version.CreatedUtc)
                .ToListAsync(ct), ContentReadMode.Draft, null, ct);
 
     public async Task<List<T>> FindCurrentDraftsRelatedAsync(string name, Guid targetNodeId, CancellationToken ct = default)
-        => await OverlayInvariantsAsync(await CurrentDrafts()
+        => await OverlayInvariantsAsync(await (await ListedAsync(CurrentDrafts(), ct))
                .Where(DraftRelatesTo(name, targetNodeId))
                .OrderBy(DraftOrdinalOf(name, targetNodeId))
                .ThenByDescending(e => e.Version.CreatedUtc)
                .ToListAsync(ct), ContentReadMode.Draft, null, ct);
 
     public async Task<List<T>> FindCurrentDraftsWithoutRelationAsync(string name, CancellationToken ct = default)
-        => await OverlayInvariantsAsync(await CurrentDrafts()
+        => await OverlayInvariantsAsync(await (await ListedAsync(CurrentDrafts(), ct))
                .Where(DraftLacks(name))
                .OrderByDescending(e => e.Version.CreatedUtc)
                .ToListAsync(ct), ContentReadMode.Draft, null, ct);
@@ -263,7 +278,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     {
         if (targetNodeIds.Count == 0)
             return [];
-        return await OverlayInvariantsAsync(await CurrentDrafts()
+        return await OverlayInvariantsAsync(await (await ListedAsync(CurrentDrafts(), ct))
                .Where(DraftRelatesTo(name, targetNodeIds))
                .OrderByDescending(e => e.Version.CreatedUtc)
                .ToListAsync(ct), ContentReadMode.Draft, null, ct);
@@ -275,8 +290,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (chain.IsSingleEntry)
             return await GetAllCurrentDraftsAsync(ct);
 
-        return await OverlayInvariantsAsync(await _set.AsNoTracking()
-               .CurrentDraftsIn(chain)
+        return await OverlayInvariantsAsync(await (await ListedAsync(_set.AsNoTracking().CurrentDraftsIn(chain), ct))
                .OrderByDescending(e => e.Version.CreatedUtc)
                .ToListAsync(ct), ContentReadMode.Draft, null, ct);
     }
@@ -302,8 +316,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (chain.IsSingleEntry)
             return await FindCurrentDraftsRelatedToAnyAsync(name, targetNodeIds, ct);
 
-        return await OverlayInvariantsAsync(await _set.AsNoTracking()
-               .CurrentDraftsIn(chain)
+        return await OverlayInvariantsAsync(await (await ListedAsync(_set.AsNoTracking().CurrentDraftsIn(chain), ct))
                .Where(DraftRelatesTo(name, targetNodeIds))
                .OrderByDescending(e => e.Version.CreatedUtc)
                .ToListAsync(ct), ContentReadMode.Draft, null, ct);
@@ -327,8 +340,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (chain.IsSingleEntry)
             return await FindCurrentDraftsRelatedAsync(name, targetNodeId, ct);
 
-        return await OverlayInvariantsAsync(await _set.AsNoTracking()
-               .CurrentDraftsIn(chain)
+        return await OverlayInvariantsAsync(await (await ListedAsync(_set.AsNoTracking().CurrentDraftsIn(chain), ct))
                .Where(DraftRelatesTo(name, targetNodeId))
                .OrderBy(DraftOrdinalOf(name, targetNodeId))
                .ThenByDescending(e => e.Version.CreatedUtc)
@@ -357,6 +369,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         IQueryable<T> query, Func<IQueryable<T>, IOrderedQueryable<T>> order, int skip, int take, CancellationToken ct)
     {
         (skip, take) = ContentPaging.Normalize(skip, take);
+        query = await ListedAsync(query, ct);
         var total = await query.CountAsync(ct);
         var items = total <= skip
             ? []
@@ -368,7 +381,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     public async Task<Dictionary<Guid, int>> CountCurrentDraftsByRelationAsync(string name, CancellationToken ct = default)
     {
         if (!UsesVariantRelationRule(name))
-            return await CurrentDrafts()
+            return await (await ListedAsync(CurrentDrafts(), ct))
                 .SelectMany(e => e.Version.Relations)
                 .Where(r => r.Name == name)
                 .GroupBy(r => r.TargetNodeId)
@@ -378,7 +391,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         // A translation's rows the default variant owns come from the node's default current draft (a variant-only
         // node keeps its own), the rule of HasVariantRelation; counted in memory, one row set per node.
         var invariant = IsInvariantRelation(name);
-        var own = await CurrentDrafts()
+        var own = await (await ListedAsync(CurrentDrafts(), ct))
             .Select(e => new
             {
                 e.Version.NodeId,
@@ -417,8 +430,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         // One draft per node (the best variant of the chain that has one), so the count matches what the
         // chain-read list shows — the same variant-relation rule per row set as the plain count.
         if (!UsesVariantRelationRule(name))
-            return await _set.AsNoTracking()
-                .CurrentDraftsIn(chain)
+            return await (await ListedAsync(_set.AsNoTracking().CurrentDraftsIn(chain), ct))
                 .SelectMany(e => e.Version.Relations)
                 .Where(r => r.Name == name)
                 .GroupBy(r => r.TargetNodeId)
@@ -426,8 +438,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
                 .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
         var invariant = IsInvariantRelation(name);
-        var own = await _set.AsNoTracking()
-            .CurrentDraftsIn(chain)
+        var own = await (await ListedAsync(_set.AsNoTracking().CurrentDraftsIn(chain), ct))
             .Select(e => new
             {
                 e.Version.NodeId,
@@ -456,13 +467,25 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             .ToDictionary(g => g.Key, g => g.Count());
     }
 
-    public Task<Dictionary<TKey, int>> CountCurrentDraftsByAsync<TKey>(
+    public async Task<Dictionary<TKey, int>> CountCurrentDraftsByAsync<TKey>(
         Expression<Func<T, TKey>> keySelector, CancellationToken ct = default)
         where TKey : notnull
-        => CurrentDrafts()
+        => await (await ListedAsync(CurrentDrafts(), ct))
                .GroupBy(keySelector)
                .Select(g => new { g.Key, Count = g.Count() })
                .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+
+    /// <summary>
+    /// <paramref name="query"/> narrowed to the items the current user may view, when reads are filtered
+    /// (<see cref="IContentPermissionFilters.Use"/>): the admin's lists, pickers and counts, never a write or a read by id.
+    /// </summary>
+    private async Task<IQueryable<T>> ListedAsync(IQueryable<T> query, CancellationToken ct)
+    {
+        if (_readFilters == null)
+            return query;
+        var predicate = (await _readFilters.ForReadsAsync(_contentTypeKey, ct)).PredicateFor<T>();
+        return predicate == null ? query : query.Where(predicate);
+    }
 
     /// <summary>The current draft of every live node in the ambient write variant.</summary>
     private IQueryable<T> CurrentDrafts() => CurrentDrafts(Variant);
@@ -692,6 +715,47 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             DisplacedVersionId: otherPublished.Select(v => v.Id).FirstOrDefault());
     }
 
+    /// <summary>Only a draft can be sent for approval.</summary>
+    public const string NotSubmittableMessage = "Only a draft can be submitted for approval.";
+
+    /// <summary>Only a draft or a draft in review can be approved.</summary>
+    public const string NotApprovableMessage = "Only a draft or a draft in review can be approved.";
+
+    /// <summary>Only a draft in review or approved can be sent back.</summary>
+    public const string NotRejectableMessage = "Only a draft in review or an approved draft can be rejected.";
+
+    public async Task<ContentWriteResult> ReviewAsync(Guid nodeId, ContentLifecycleAction action, string? reason = null, CancellationToken ct = default)
+    {
+        var (from, to, kind, refusal) = action switch
+        {
+            ContentLifecycleAction.Submit => (new[] { ContentVersionState.Draft }, ContentVersionState.InReview, ContentChangeKind.Submitted, NotSubmittableMessage),
+            ContentLifecycleAction.Approve => ([ContentVersionState.Draft, ContentVersionState.InReview], ContentVersionState.Approved, ContentChangeKind.Approved, NotApprovableMessage),
+            ContentLifecycleAction.Reject => ([ContentVersionState.InReview, ContentVersionState.Approved], ContentVersionState.Draft, ContentChangeKind.Rejected, NotRejectableMessage),
+            _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Not a review action."),
+        };
+        using var _ = EnsureScope(ChangeSetKind.Save, nodeId);
+
+        // The state of the current draft changes in place, as a publish's does: the content stays the version it was.
+        var currentDraft = await FindCurrentDraftAsync(nodeId, ct);
+        if (currentDraft == null)
+            return new ContentWriteResult(false, NotFoundMessage);
+        if (!from.Contains(currentDraft.State))
+            return new ContentWriteResult(false, refusal);
+
+        currentDraft.State = to;
+        if (action == ContentLifecycleAction.Reject && !string.IsNullOrWhiteSpace(reason))
+        {
+            var note = $"Rejected: {reason.Trim()}";
+            if (!string.IsNullOrWhiteSpace(currentDraft.ChangeNote))
+                note = $"{currentDraft.ChangeNote} — {note}";
+            currentDraft.ChangeNote = note;
+        }
+        currentDraft.ChangeSetId = _changeSetScope.Current;
+        await SaveChangesAsync(ct);
+        await RecordAsync(nodeId, currentDraft.Id, kind, ct);
+        return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+    }
+
     public async Task<ContentWriteResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)
     {
         using var _ = EnsureScope(ChangeSetKind.Unpublish, nodeId);
@@ -701,7 +765,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (currentDraft == null)
             return new ContentWriteResult(false, NotFoundMessage);
 
-        if (currentDraft.State == ContentVersionState.Draft)
+        if (ContentVersionStates.IsPending(currentDraft.State))
         {
             var published = await _versions
                 .InVariant(Variant)
@@ -756,8 +820,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         // Demote in its own SaveChanges before promoting, so the filtered unique index
         // UX_ContentVersion_PublishedVariant never sees two Published rows (EF Core does not order
         // UPDATEs within one SaveChanges). One transaction keeps a failed promotion from leaving
-        // the node with nothing live.
-        await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+        // the node with nothing live. A caller's open transaction (a user's gated action) owns the commit instead.
+        var ambient = _context.Database.CurrentTransaction != null;
+        await using var transaction = ambient ? null : await _context.Database.BeginTransactionAsync(ct);
         try
         {
             // The publish did not happen: a version that is still waiting on its schedule stays eligible
@@ -774,11 +839,13 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
                 await SaveChangesAsync(ct);
             }
 
-            await transaction.CommitAsync(ct);
+            if (transaction != null)
+                await transaction.CommitAsync(ct);
         }
         catch (DbUpdateException)
         {
-            await transaction.RollbackAsync(ct);
+            if (transaction != null)
+                await transaction.RollbackAsync(ct);
             // The rollback restores the rows but not the change tracker; the context is scoped and
             // shared, so the abandoned state flips are detached before the next SaveChanges replays them.
             _context.Entry(published).State = EntityState.Detached;

@@ -167,21 +167,26 @@ public class ContentLifecycleTests
         Assert.That(harness.Events, Is.Empty);
     }
 
-    [Test]
-    public async Task RunAsync_Nested_JoinsTheOuterRun_WithoutAskingTheGuardsAgain()
+    [TestCase(false, 2, TestName = "RunAsync_Nested_JoinsTheOuterRun_AndAUsersNestedWriteIsCheckedOnItsOwn")]
+    [TestCase(true, 1, TestName = "RunAsync_Nested_JoinsTheOuterRun_WithoutAskingTheGuardsAgain_ForTheSystem")]
+    public async Task RunAsync_Nested_JoinsTheOuterRun(bool asSystem, int checks)
     {
         var guard = Guard(ContentGuardDecision.Allow);
         var harness = NewHarness([guard]);
         var inner = LifecycleHarness.Change();
 
-        await harness.Lifecycle.RunAsync(SavePage, async c =>
+        Func<CancellationToken, Task<int>> work = async c =>
             await harness.Lifecycle.RunAsync(new ContentOperation(ContentLifecycleAction.Publish, "routes"), async c2 =>
             {
                 await harness.Lifecycle.RecordAsync(inner, c2);
                 return 1;
-            }, _ => 0, c), _ => 0);
+            }, _ => 0, c);
+        if (asSystem)
+            await harness.Lifecycle.RunAsSystemAsync(SavePage, work, _ => 0);
+        else
+            await harness.Lifecycle.RunAsync(SavePage, work, _ => 0);
 
-        await guard.Received(1).CheckAsync(Arg.Any<ContentLifecycleRequest>(), Arg.Any<CancellationToken>());
+        await guard.Received(checks).CheckAsync(Arg.Any<ContentLifecycleRequest>(), Arg.Any<CancellationToken>());
         Assert.Multiple(() =>
         {
             Assert.That(harness.Events, Has.Count.EqualTo(1));
@@ -342,6 +347,9 @@ public class ContentLifecycleTests
     [TestCase(ContentChangeKind.Restored, ContentLifecycleAction.Restore)]
     [TestCase(ContentChangeKind.Deleted, ContentLifecycleAction.Delete)]
     [TestCase(ContentChangeKind.VersionDeleted, ContentLifecycleAction.DeleteVersion)]
+    [TestCase(ContentChangeKind.Submitted, ContentLifecycleAction.Submit)]
+    [TestCase(ContentChangeKind.Approved, ContentLifecycleAction.Approve)]
+    [TestCase(ContentChangeKind.Rejected, ContentLifecycleAction.Reject)]
     public async Task RecordAsync_OutsideAnyRun_IsDispatchedUngated_AsTheMatchingAction(
         ContentChangeKind kind, ContentLifecycleAction action)
     {
@@ -384,6 +392,9 @@ public class ContentLifecycleTests
     [TestCase(ContentLifecycleAction.Discard, "discard changes to")]
     [TestCase(ContentLifecycleAction.CreateVariant, "create a variant of")]
     [TestCase(ContentLifecycleAction.DeleteVariant, "delete a variant of")]
+    [TestCase(ContentLifecycleAction.Submit, "submit")]
+    [TestCase(ContentLifecycleAction.Approve, "approve")]
+    [TestCase(ContentLifecycleAction.Reject, "reject")]
     public void DeniedMessage_NamesTheAction(ContentLifecycleAction action, string verb)
         => Assert.That(ContentLifecycle.DeniedMessage(action), Is.EqualTo($"You are not allowed to {verb} this content."));
 

@@ -299,4 +299,41 @@ public class TenantMirrorTests
         });
         await _generation.Received(1).BumpAsync(Arg.Any<CancellationToken>());
     }
+
+    [Test]
+    public async Task MirrorAsync_CopiesTheRoleRulesThatApplyToTheTenant_AndKeepsItsItemRules()
+    {
+        await AddSiteAsync();
+        PermissionRuleDTO Rule(PermissionRuleScope scope, Guid? scopeId) => new()
+        {
+            Id = Guid.NewGuid(), RoleName = "Editor", Permission = "content.edit", Scope = scope, ScopeId = scopeId,
+        };
+        var system = Rule(PermissionRuleScope.System, null);
+        var tenant = Rule(PermissionRuleScope.Tenant, Tenant);
+        var site = Rule(PermissionRuleScope.Site, Site);
+        var otherTenant = Rule(PermissionRuleScope.Tenant, Guid.NewGuid());
+        var otherSite = Rule(PermissionRuleScope.Site, Guid.NewGuid());
+        var catalogItem = Rule(PermissionRuleScope.System, null) with { TargetKind = PermissionTargetKind.Item, NodeId = Guid.NewGuid() };
+        await CatalogAsync(c => c.PermissionRules.AddRange(system, tenant, site, otherTenant, otherSite, catalogItem));
+        var stale = Rule(PermissionRuleScope.System, null);
+        var ownItem = Rule(PermissionRuleScope.System, null) with { TargetKind = PermissionTargetKind.Item, NodeId = Guid.NewGuid() };
+        await using (var db = TenantDatabase())
+        {
+            db.Set<PermissionRuleDTO>().AddRange(system with { Effect = PermissionEffect.Deny }, stale, ownItem);
+            await db.SaveChangesAsync();
+        }
+
+        await Mirror().MirrorAsync(Tenant);
+        _bumpedTenant = null;
+        await Mirror().MirrorAsync(Tenant);
+
+        await using var tenantDb = TenantDatabase();
+        var rows = await tenantDb.Set<PermissionRuleDTO>().ToListAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows.Select(r => r.Id), Is.EquivalentTo(new[] { system.Id, tenant.Id, site.Id, ownItem.Id }));
+            Assert.That(rows.Single(r => r.Id == system.Id).Effect, Is.EqualTo(PermissionEffect.Allow));
+            Assert.That(_bumpedTenant, Is.Null, "a second copy changes nothing");
+        });
+    }
 }

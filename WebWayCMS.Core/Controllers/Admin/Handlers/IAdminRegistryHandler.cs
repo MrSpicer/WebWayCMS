@@ -11,6 +11,12 @@ namespace WebWayCMS.Controllers.Admin.Handlers;
 /// </summary>
 public interface IAdminRegistryHandler
 {
+    /// <summary>
+    /// The content type whose items use these entries as their component (zone items for widgets, pages for page types),
+    /// so an entry's form shows only the settings the user may view; null when the entries are no component.
+    /// </summary>
+    string? ItemContentType => null;
+
     /// <summary>GET /wadmin/{contentType}/registry — returns all registered entries.</summary>
     Task<IActionResult> GetAllAsync(CancellationToken ct = default);
 

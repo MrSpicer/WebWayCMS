@@ -1,10 +1,38 @@
 @* Upsert form footer actions shared by every admin edit screen: Save as Draft, Save and Publish (always offered,
    so a live item can be edited and republished in one step; posts submitAction=publish to the Edit action), and
-   Unpublish when the item is live (the same form posted to the Unpublish action). Cancel stays in the view. *@
+   Unpublish when the item is live (the same form posted to the Unpublish action). For a type that needs approval, or a
+   draft in review, the review actions the user may take: Save and Submit (submitAction=submit), and Approve / Reject
+   (the form posted to the Review action, without its fields; Reject takes an optional reason), and no Save and Publish
+   until the draft may be published. Cancel stays in the view. *@
+@using WebWayCMS.Controllers.Admin.Handlers
 @model (string ContentType, Guid? NodeId, bool IsPublished)
+@{
+    var review = await ContentReviewActions.ForAsync(Context.RequestServices, Model.ContentType, Model.NodeId, Context.RequestAborted);
+}
 
 <button type="submit" class="button is-primary mr-3">@Localizer["Save as Draft"]</button>
-<button type="submit" class="button is-success mr-3" name="submitAction" value="publish">@Localizer["Save and Publish"]</button>
+@if (review.Submit)
+{
+    <button type="submit" class="button is-info mr-3" name="submitAction" value="submit">@Localizer["Save and Submit"]</button>
+}
+@if (!review.HidePublish)
+{
+    <button type="submit" class="button is-success mr-3" name="submitAction" value="publish">@Localizer["Save and Publish"]</button>
+}
+@if (review.Approve)
+{
+    <button type="submit" class="button is-link mr-3" formnovalidate name="reviewAction" value="approve"
+            asp-controller="AdminContent" asp-action="Review"
+            asp-route-contentType="@Model.ContentType" asp-route-nodeId="@Model.NodeId">@Localizer["Approve"]</button>
+}
+@if (review.Reject)
+{
+    <input type="text" class="input is-small mr-2 admin-review-reason" name="reason" maxlength="500"
+           placeholder="@Localizer["Reason (optional)"]" aria-label="@Localizer["Reason for rejecting"]" />
+    <button type="submit" class="button is-danger is-light mr-3" formnovalidate name="reviewAction" value="reject"
+            asp-controller="AdminContent" asp-action="Review"
+            asp-route-contentType="@Model.ContentType" asp-route-nodeId="@Model.NodeId">@Localizer["Reject"]</button>
+}
 @if (Model.IsPublished && Model.NodeId.HasValue)
 {
     <button type="submit" class="button is-warning mr-3"

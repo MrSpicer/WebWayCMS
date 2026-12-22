@@ -94,7 +94,6 @@ subclass implements. This single choke point is what makes stored rich text safe
 
 | Property/Method | Default |
 |-----------------|---------|
-| `WriteRoles` | `null` (Admin only) |
 | `HasSecondaryApiList` / `GetSecondaryApiListAsync` | `false` / empty |
 | `RegistryHandler` | `null` |
 | `GetApiListAsync` / `GetApiListPageAsync` | The current drafts from `Store`, titled by `PickerTitle` |
@@ -127,7 +126,7 @@ Subclasses override what they need; everything else inherits the sensible defaul
 
 ### `ArticleModel`
 
-- **ContentType:** `"articles"`, **DisplayName:** `"Article"`, `WriteRoles = ["Admin", "Editor"]`
+- **ContentType:** `"articles"`, **DisplayName:** `"Article"`
 - **Admin handler:** `ArticleAdminHandler`
 - **List membership:** `ArticleUpsertViewModel.ArticleListId` is `[ContentRelation("articlelists", Kind = Containment, Required = true)]` (relation name `ArticleModel.ListRelation`), which implies the `EntityPicker`; the mapper stores it on the version and the relation binder rejects an empty or unknown list. The save path itself rejects a slug another article's current draft already uses
 - **Admin index** honours `?list={nodeId}` (`ListQueryKey`) through the query-aware `IAdminCrudHandler.GetIndexViewModelAsync` overload; its **New Article** link preselects the same list with `?ArticleListId=` (the controller's generic `RelationPreselect`)
@@ -151,7 +150,7 @@ Subclasses override what they need; everything else inherits the sensible defaul
 
 ### `ContentZoneItemModel`
 
-- **ContentType:** `"contentzoneitems"` — **DisplayName:** `"Content Zone Item"`; Admin only; `SupportsPublishing = false` (items go live with their page or page layout)
+- **ContentType:** `"contentzoneitems"` — **DisplayName:** `"Content Zone Item"`; `SupportsPublishing = false` (items go live with their page or page layout)
 - Its upsert view model's `ContentZoneNodeId` is the ordered `Zone` containment (hidden, `ShowInParentAdmin = false`); create places the item last in that zone, an update never moves it
 - `DeleteAsync` **removes** the item (an inactive version); `MoveRelatedAsync`/`ReorderRelatedAsync` are the zone service's move/reorder; restore is one step (content, metadata, active state, zone and position); a version in page history cannot be deleted; a container's history is the combined timeline
 - Index (`/wadmin/contentzoneitems`, navbar Advanced): every item's current draft, removed ones included (tagged

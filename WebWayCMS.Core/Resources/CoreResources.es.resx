@@ -33,6 +33,9 @@
   <data name="/about or /blog/{slug}" xml:space="preserve">
     <value>/acerca-de o /blog/{slug}</value>
   </data>
+  <data name="A field rule's key is &quot;{contentType}/{field}&quot;." xml:space="preserve">
+    <value>La clave de una regla de campo es «{contentType}/{field}».</value>
+  </data>
   <data name="A fixed pattern" xml:space="preserve">
     <value>Un patrón fijo</value>
   </data>
@@ -42,8 +45,32 @@
   <data name="A page with this slug already exists at this location." xml:space="preserve">
     <value>Ya existe una página con este slug en esta ubicación.</value>
   </data>
+  <data name="A role needs a name of at most 256 characters." xml:space="preserve">
+    <value>Un rol necesita un nombre de 256 caracteres como máximo.</value>
+  </data>
+  <data name="A rule has a value outside its allowed range." xml:space="preserve">
+    <value>Una regla tiene un valor fuera de su rango permitido.</value>
+  </data>
+  <data name="A rule needs a permission key of at most 128 characters, without spaces." xml:space="preserve">
+    <value>Una regla necesita una clave de permiso de 128 caracteres como máximo, sin espacios.</value>
+  </data>
+  <data name="A rule needs a role name of at most 256 characters." xml:space="preserve">
+    <value>Una regla necesita un nombre de rol de 256 caracteres como máximo.</value>
+  </data>
+  <data name="A rule on a content type, field, widget or page type needs its key, of at most 200 characters." xml:space="preserve">
+    <value>Una regla sobre un tipo de contenido, campo, widget o tipo de página necesita su clave, de 200 caracteres como máximo.</value>
+  </data>
+  <data name="A rule on everything or on an item has no target key." xml:space="preserve">
+    <value>Una regla sobre todo o sobre un elemento no tiene clave de destino.</value>
+  </data>
+  <data name="A rule's culture is at most 32 characters, and its segment at most 64." xml:space="preserve">
+    <value>La cultura de una regla tiene como máximo 32 caracteres y su segmento como máximo 64.</value>
+  </data>
   <data name="A simple page with configurable heading and content" xml:space="preserve">
     <value>Una página sencilla con encabezado y contenido configurables</value>
+  </data>
+  <data name="A system rule has no scope id; a tenant or site rule needs one." xml:space="preserve">
+    <value>Una regla del sistema no tiene id de ámbito; una regla de inquilino o de sitio necesita uno.</value>
   </data>
   <data name="A tenant's database is prepared by activating it." xml:space="preserve">
     <value>La base de datos de un inquilino se prepara al activarlo.</value>
@@ -80,6 +107,9 @@
   </data>
   <data name="An error occurred while saving the page layout." xml:space="preserve">
     <value>Se produjo un error al guardar el diseño de página.</value>
+  </data>
+  <data name="An item rule needs the item's id, and only an item rule has one." xml:space="preserve">
+    <value>Una regla de elemento necesita el id del elemento, y solo una regla de elemento lo tiene.</value>
   </data>
   <data name="An item with this id already exists." xml:space="preserve">
     <value>Ya existe un elemento con este id.</value>
@@ -516,6 +546,9 @@
   <data name="Not translated" xml:space="preserve">
     <value>Sin traducir</value>
   </data>
+  <data name="Only an item rule says which items it covers." xml:space="preserve">
+    <value>Solo una regla de elemento indica qué elementos cubre.</value>
+  </data>
   <data name="Optional EditorType shorthand this component answers to." xml:space="preserve">
     <value>Abreviatura de EditorType opcional a la que responde este componente.</value>
   </data>
@@ -816,6 +849,9 @@
   <data name="The item had no version in any other language or segment, so the item itself was deleted." xml:space="preserve">
     <value>El elemento no tenía versión en ningún otro idioma ni segmento, así que se eliminó el propio elemento.</value>
   </data>
+  <data name="The item rules of this role could not be changed in the database of: {0}." xml:space="preserve">
+    <value>No se pudieron cambiar las reglas de elemento de este rol en la base de datos de: {0}.</value>
+  </data>
   <data name="The layout this page renders in. Leave empty to use the site's default page layout." xml:space="preserve">
     <value>El diseño en el que se muestra esta página. Déjelo vacío para usar el diseño de página predeterminado del sitio.</value>
   </data>
@@ -893,6 +929,9 @@
   </data>
   <data name="There is no current site: the default site has not been created yet." xml:space="preserve">
     <value>No hay un sitio actual: todavía no se ha creado el sitio predeterminado.</value>
+  </data>
+  <data name="There is no permission rule with that id." xml:space="preserve">
+    <value>No hay ninguna regla de permiso con ese id.</value>
   </data>
   <data name="This history entry belongs to different content; nothing was reverted." xml:space="preserve">
     <value>Esta entrada del historial pertenece a otro contenido; no se revirtió nada.</value>
@@ -1029,6 +1068,9 @@
   <data name="Widgets can only be moved between zones of the same page." xml:space="preserve">
     <value>Los widgets solo se pueden mover entre zonas de la misma página.</value>
   </data>
+  <data name="You are not allowed to change {0}." xml:space="preserve">
+    <value>No tiene permiso para modificar {0}.</value>
+  </data>
   <data name="You are not allowed to create a variant of this content." xml:space="preserve">
     <value>No tiene permiso para crear una variante de este contenido.</value>
   </data>
@@ -1151,5 +1193,29 @@
   </data>
   <data name="A tenant needs the connection string of its own database." xml:space="preserve">
     <value>Un inquilino necesita la cadena de conexión de su propia base de datos.</value>
+  </data>
+  <data name="Only a draft can be submitted for approval." xml:space="preserve">
+    <value>Solo se puede enviar a aprobación un borrador.</value>
+  </data>
+  <data name="Only a draft in review or an approved draft can be rejected." xml:space="preserve">
+    <value>Solo se puede rechazar un borrador en revisión o aprobado.</value>
+  </data>
+  <data name="Only a draft or a draft in review can be approved." xml:space="preserve">
+    <value>Solo se puede aprobar un borrador, esté en revisión o no.</value>
+  </data>
+  <data name="Review is not supported." xml:space="preserve">
+    <value>La revisión no está disponible.</value>
+  </data>
+  <data name="This draft must be approved before it is published." xml:space="preserve">
+    <value>Este borrador debe aprobarse antes de publicarse.</value>
+  </data>
+  <data name="You are not allowed to submit this content." xml:space="preserve">
+    <value>No tiene permiso para enviar este contenido a aprobación.</value>
+  </data>
+  <data name="You are not allowed to approve this content." xml:space="preserve">
+    <value>No tiene permiso para aprobar este contenido.</value>
+  </data>
+  <data name="You are not allowed to reject this content." xml:space="preserve">
+    <value>No tiene permiso para rechazar este contenido.</value>
   </data>
 </root>

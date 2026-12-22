@@ -31,11 +31,18 @@ public sealed class MediaController : Controller
     private readonly Serilog.ILogger _logger = Serilog.Log.ForContext<MediaController>();
     private readonly IMediaLibrary _mediaLibrary;
 
+    private readonly IMediaAccess? _access;
+
     internal const string CacheControlValue = "public, max-age=31536000, immutable";
 
-    public MediaController(IMediaLibrary mediaLibrary)
+    /// <summary>A file only some visitors may see is kept out of every cache, the browser's included.</summary>
+    internal const string PrivateCacheControlValue = "private, no-store";
+
+    /// <param name="access">Who is served a file the images use; null serves every file publicly.</param>
+    public MediaController(IMediaLibrary mediaLibrary, IMediaAccess? access = null)
     {
         _mediaLibrary = mediaLibrary ?? throw new ArgumentNullException(nameof(mediaLibrary));
+        _access = access;
     }
 
     /// <summary>
@@ -52,13 +59,18 @@ public sealed class MediaController : Controller
         if (blob == null)
             return NotFound();
 
+        // Before the ETag check: a 304 must not tell a visitor who may not see the file that it exists.
+        var access = _access == null ? MediaAccessLevel.Public : await _access.CheckAsync(blob.Hash, ct);
+        if (access == MediaAccessLevel.Refused)
+            return NotFound();
+
         var etag = $"\"{blob.Hash}\"";
 
         // Content-addressed, so a matching ETag is proof the client's copy is current.
         var ifNoneMatch = Request.Headers.IfNoneMatch;
         if (ifNoneMatch.Count > 0 && ifNoneMatch.Any(v => v == etag || v == "*"))
         {
-            ApplyCacheHeaders(etag);
+            ApplyCacheHeaders(etag, access);
             return StatusCode(StatusCodes.Status304NotModified);
         }
 
@@ -71,13 +83,13 @@ public sealed class MediaController : Controller
             return NotFound();
         }
 
-        ApplyCacheHeaders(etag);
+        ApplyCacheHeaders(etag, access);
         return File(bytes, blob.ContentType);
     }
 
-    private void ApplyCacheHeaders(string etag)
+    private void ApplyCacheHeaders(string etag, MediaAccessLevel access)
     {
-        Response.Headers[HeaderNames.CacheControl] = CacheControlValue;
+        Response.Headers[HeaderNames.CacheControl] = access == MediaAccessLevel.Public ? CacheControlValue : PrivateCacheControlValue;
         Response.Headers[HeaderNames.ETag] = etag;
     }
 }

@@ -5,5 +5,5 @@ namespace WebWayCMS.Accounts.Navigation;
 /// </summary>
 /// <param name="Page">The page's name, without path (<c>ApiTokens</c>).</param>
 /// <param name="Text">The English text; its translation comes from any package's resource.</param>
-/// <param name="Role">Only members of this role see it; everyone when null.</param>
-public sealed record AccountNavLink(string Page, string Text, string? Role = null);
+/// <param name="Permission">Only users this named permission is allowed to on the current site see it; everyone when null.</param>
+public sealed record AccountNavLink(string Page, string Text, string? Permission = null);

@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace WebWayCMS.Services.ContentSeeding;
 
 /// <summary>
@@ -30,4 +33,11 @@ public sealed class ContentSeedDocument
     public bool EverySite { get; set; }
 
     public List<ContentSeedItem>? Items { get; set; } = new();
+
+    /// <summary>
+    /// The document's other top-level properties, each applied by the <see cref="IContentSeedBlockHandler"/> of that name
+    /// (a property starting with <c>$</c>, such as <c>$schema</c>, is ignored).
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Blocks { get; set; }
 }

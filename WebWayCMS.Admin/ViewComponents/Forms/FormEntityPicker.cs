@@ -19,9 +19,6 @@ public sealed class FormEntityPicker : FormFieldViewComponentBase
     /// <summary>ViewData key carrying the target content type key for the reference modal.</summary>
     public const string ContentTypeViewDataKey = "EntityPicker:ContentType";
 
-    /// <summary>ViewData key carrying whether the current user may create/edit the target type.</summary>
-    public const string CanWriteViewDataKey = "EntityPicker:CanWrite";
-
     /// <summary>ViewData key carrying the target type's singular name ("New {name}"), or null when unknown.</summary>
     public const string TypeNameViewDataKey = "EntityPicker:TypeName";
 
@@ -36,8 +33,6 @@ public sealed class FormEntityPicker : FormFieldViewComponentBase
         ViewData[ContentTypeViewDataKey] = EntityPickerEndpoint.ResolveContentType(field.EntityType, registry);
 
         var handler = EntityPickerEndpoint.ResolveHandler(field.EntityType, registry);
-        var canWrite = handler != null && RoleAccess.Allows(handler.WriteRoles, HttpContext.User);
-        ViewData[CanWriteViewDataKey] = canWrite;
 
         // The names admins gave the target type (its published registration), else its handler's name.
         if (handler != null)

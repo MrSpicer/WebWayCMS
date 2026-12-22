@@ -29,7 +29,7 @@ public sealed class ContentZoneItemUpsertViewModel
     public string ComponentName { get; init; } = string.Empty;
 
     [FormProperty(Label = "Component Properties (JSON)", EditorType = EditorType.TextArea, Order = 2, FormComponent = "TextArea")]
-    public string ComponentPropertiesJson { get; init; } = string.Empty;
+    public string ComponentPropertiesJson { get; set; } = string.Empty;
 
     [FormProperty(Label = "Metadata (JSON)", EditorType = EditorType.TextArea, Order = 3, FormComponent = "TextArea")]
     public string? MetadataJson { get; init; }

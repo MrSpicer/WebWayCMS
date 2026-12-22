@@ -1,6 +1,7 @@
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Data.Services.Variants;
@@ -34,6 +35,7 @@ public sealed class DashboardModel : IDashboardModel
     private readonly ISiteService? _sites;
     private readonly ISiteContext? _siteContext;
     private readonly IContentVariantScope? _variantScope;
+    private readonly IContentLifecycle? _lifecycle;
     private Task<IReadOnlyList<TypeEntry>>? _types;
 
     public DashboardModel(
@@ -46,7 +48,8 @@ public sealed class DashboardModel : IDashboardModel
         IMediaSummarySource? media = null,
         ISiteService? sites = null,
         ISiteContext? siteContext = null,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        IContentLifecycle? lifecycle = null)
     {
         _contentTypes = contentTypes ?? throw new ArgumentNullException(nameof(contentTypes));
         _registrations = registrations ?? throw new ArgumentNullException(nameof(registrations));
@@ -58,6 +61,7 @@ public sealed class DashboardModel : IDashboardModel
         _sites = sites;
         _siteContext = siteContext;
         _variantScope = variantScope;
+        _lifecycle = lifecycle;
     }
 
     /// <summary>
@@ -94,6 +98,33 @@ public sealed class DashboardModel : IDashboardModel
             })
             .ToList();
         return new DashboardRecentChanges(recent, CreateLinks(content).FirstOrDefault());
+    }
+
+    /// <summary>How many in-review drafts the Awaiting Review widget weighs (it shows those the user may approve).</summary>
+    public const int ReviewCandidateCount = 50;
+
+    public async Task<IReadOnlyList<DashboardRecentItem>> GetAwaitingReviewAsync(CancellationToken ct = default)
+    {
+        if (_lifecycle == null)
+            return [];
+        var content = Content(await TypesAsync(ct));
+        var contentByKey = content.ToDictionary(t => t.Card.Key, StringComparer.OrdinalIgnoreCase);
+        var variant = Variant;
+        var items = new List<DashboardRecentItem>();
+        foreach (var row in await _overview.GetInReviewAsync(variant, contentByKey.Keys, ReviewCandidateCount, ct))
+        {
+            // The gate decides, so an author without "approve own changes" does not see their own submission.
+            var operation = new ContentOperation(ContentLifecycleAction.Approve, row.ContentTypeKey, row.NodeId);
+            if (!(await _lifecycle.AuthorizeAsync(operation, ct)).Allowed)
+                continue;
+            var type = contentByKey[row.ContentTypeKey];
+            items.Add(new DashboardRecentItem(
+                row.Title, type.SingularName, row.ChangeNote, row.State, row.ChangedUtc, row.IsLive,
+                EditHref(type.Card.Key, row, variant), row.Culture, row.Segment));
+            if (items.Count == RecentCount)
+                break;
+        }
+        return items;
     }
 
     /// <summary>

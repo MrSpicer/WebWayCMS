@@ -25,5 +25,14 @@ public enum ContentChangeKind
     Deleted = 6,
 
     /// <summary>One historical version was deleted.</summary>
-    VersionDeleted = 7
+    VersionDeleted = 7,
+
+    /// <summary>The current draft was sent for approval.</summary>
+    Submitted = 8,
+
+    /// <summary>The current draft was approved.</summary>
+    Approved = 9,
+
+    /// <summary>The current draft was sent back to Draft.</summary>
+    Rejected = 10
 }

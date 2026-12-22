@@ -167,7 +167,8 @@ additionally special-cases `"Default"`, but that is its own choice, not a framew
 At startup the CMS scans `Assembly.GetEntryAssembly()` (the Web project) along with its own
 assemblies and seeds a `PageControllerRegistrations` row for each `[PageController]` it has not
 seen before. The new page type then appears in the admin page-creation UI under the `Category`
-specified in the attribute.
+specified in the attribute, for the users who may create pages of it; its settings can carry permission rules too
+([Area 24 §8](architecture/24-permissions.md#8-components)).
 
 > Seeding adds new page types and re-syncs `ConfigurationTypeName` and `PropertyDefinitionsJson` on
 > existing rows. Display metadata (DisplayName, Description, Category, Icon, Order) is never

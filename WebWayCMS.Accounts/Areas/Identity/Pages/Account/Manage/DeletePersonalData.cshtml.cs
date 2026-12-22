@@ -11,6 +11,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
 
+using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
 
 namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
@@ -21,17 +23,20 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
         private readonly SignInManager<IdentityUser> _signInManager;
         private readonly ILogger<DeletePersonalDataModel> _logger;
         private readonly IUserAdminService _userAdmin;
+        private readonly IAccessChangeRecorder _changes;
 
         public DeletePersonalDataModel(
             UserManager<IdentityUser> userManager,
             SignInManager<IdentityUser> signInManager,
             ILogger<DeletePersonalDataModel> logger,
-            IUserAdminService userAdmin)
+            IUserAdminService userAdmin,
+            IAccessChangeRecorder changes = null)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _logger = logger;
             _userAdmin = userAdmin ?? throw new ArgumentNullException(nameof(userAdmin));
+            _changes = changes;
         }
 
         /// <summary>
@@ -104,12 +109,15 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
                 return Page();
             }
 
+            var roles = await _userAdmin.ListRolesEverywhereAsync(user.Id);
             var result = await _userManager.DeleteAsync(user);
             var userId = await _userManager.GetUserIdAsync(user);
             if (!result.Succeeded)
             {
                 throw new InvalidOperationException($"Unexpected error occurred deleting user.");
             }
+            if (roles.Count > 0)
+                _changes?.Record(AccessChange.UserRoles(userId, PermissionRuleScope.System, null, roles, []));
 
             await _signInManager.SignOutAsync();
 

@@ -7,7 +7,9 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 using WebWayCMS.Data.Services.Logging;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Logging;
 
 namespace WebWayCMS.Mcp;
 
@@ -24,12 +26,14 @@ public sealed class LogToolset
     private readonly ILogEntryStore _logs;
     private readonly IMcpCaller _caller;
     private readonly ISiteContext? _siteContext;
+    private readonly IPermissionService? _permissions;
 
-    public LogToolset(ILogEntryStore logs, IMcpCaller caller, ISiteContext? siteContext = null)
+    public LogToolset(ILogEntryStore logs, IMcpCaller caller, ISiteContext? siteContext = null, IPermissionService? permissions = null)
     {
         _logs = logs ?? throw new ArgumentNullException(nameof(logs));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
         _siteContext = siteContext;
+        _permissions = permissions;
     }
 
     private bool IsSystemAdmin => _caller.User!.HasClaim("wwc:system_admin", "true");
@@ -46,7 +50,7 @@ public sealed class LogToolset
         [Description("How many to return (default 50, max 200).")] int take = LogEntryQuery.DefaultTake,
         CancellationToken ct = default)
     {
-        McpToolHelpers.RequireAdmin(_caller);
+        await McpToolHelpers.RequirePermissionAsync(_caller, _permissions, LoggingPermissions.View, ct);
         var query = new LogEntryQuery
         {
             MinimumLevel = ParseLevel(minLevel),
@@ -75,7 +79,7 @@ public sealed class LogToolset
         [Description("The entry's id (from list_logs).")] long id,
         CancellationToken ct = default)
     {
-        McpToolHelpers.RequireAdmin(_caller);
+        await McpToolHelpers.RequirePermissionAsync(_caller, _permissions, LoggingPermissions.View, ct);
         var entry = await _logs.GetAsync(id, ct) ?? throw new McpException($"No log entry found with id {id}.");
         if (_siteContext != null && !IsSystemAdmin
             && (_siteContext.SiteId is not { } site || entry.Entry.SiteId != site))

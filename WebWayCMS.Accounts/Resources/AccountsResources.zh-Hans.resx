@@ -21,6 +21,9 @@
   <data name="'{0}' is a built-in role and can't be renamed." xml:space="preserve">
     <value>“{0}”是内置角色，无法重命名。</value>
   </data>
+  <data name="'{0}' is reserved for rules that apply to more than one role." xml:space="preserve">
+    <value>“{0}”保留用于适用于多个角色的规则。</value>
+  </data>
   <data name="'{0}' still has {1} member(s). Remove them from the role first." xml:space="preserve">
     <value>“{0}”仍有 {1} 个成员。请先将他们从该角色中移除。</value>
   </data>
@@ -617,5 +620,44 @@
   </data>
   <data name="This user has roles that apply beyond this site; only a system Admin can remove them." xml:space="preserve">
     <value>此用户拥有适用于此站点之外的角色；只有系统 Admin 才能移除这些角色。</value>
+  </data>
+  <data name="'{0}' can't sign in (locked out, deleted or not confirmed), so they hold no rights." xml:space="preserve">
+    <value>“{0}”无法登录（已锁定、已删除或未确认），因此没有任何权限。</value>
+  </data>
+  <data name="A matrix cell is a rule on everything, a content type, a field, a widget or a page type." xml:space="preserve">
+    <value>矩阵单元格是作用于全部、某个内容类型、字段、小部件或页面类型的规则。</value>
+  </data>
+  <data name="Choose a role or a user to explain." xml:space="preserve">
+    <value>请选择要说明的角色或用户。</value>
+  </data>
+  <data name="No user has the email '{0}'." xml:space="preserve">
+    <value>没有用户使用电子邮件“{0}”。</value>
+  </data>
+  <data name="Only a system Admin may change global rules." xml:space="preserve">
+    <value>只有系统管理员可以更改全局规则。</value>
+  </data>
+  <data name="Only an Admin of the whole tenant may change its rules." xml:space="preserve">
+    <value>只有整个租户的管理员可以更改其规则。</value>
+  </data>
+  <data name="The rules of another site are changed on that site." xml:space="preserve">
+    <value>其他站点的规则需在该站点上更改。</value>
+  </data>
+  <data name="There is no item with that id." xml:space="preserve">
+    <value>没有具有该 ID 的项目。</value>
+  </data>
+  <data name="There is no role named '{0}'." xml:space="preserve">
+    <value>没有名为“{0}”的角色。</value>
+  </data>
+  <data name="There is no such rule." xml:space="preserve">
+    <value>该规则不存在。</value>
+  </data>
+  <data name="You are not allowed to manage roles and permissions." xml:space="preserve">
+    <value>您无权管理角色和权限。</value>
+  </data>
+  <data name="You can't grant '{0}' there: you don't hold it yourself." xml:space="preserve">
+    <value>您不能在此授予“{0}”：您自己并不拥有该权限。</value>
+  </data>
+  <data name="You can't widen the rights of '{0}': it applies to you." xml:space="preserve">
+    <value>您不能扩大“{0}”的权限：它适用于您自己。</value>
   </data>
 </root>

@@ -17,6 +17,9 @@ internal sealed class MvcHarness
 {
     public ServiceProvider Services { get; }
 
+    /// <summary>The user of the context built last (what a <c>RoleGate</c> decides for).</summary>
+    public ClaimsPrincipal? User { get; private set; }
+
     public MvcHarness()
     {
         var services = new ServiceCollection();
@@ -32,7 +35,7 @@ internal sealed class MvcHarness
         var identity = new ClaimsIdentity(
             roles.Select(r => new Claim(ClaimTypes.Role, r)),
             authenticationType: "Test");
-        context.User = new ClaimsPrincipal(identity);
+        context.User = User = new ClaimsPrincipal(identity);
         if (query != null)
             context.Request.Query = query;
         return context;

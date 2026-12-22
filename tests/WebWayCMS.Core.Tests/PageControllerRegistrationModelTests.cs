@@ -90,7 +90,6 @@ public class PageControllerRegistrationModelTests
             Assert.That(_admin.IndexViewPath, Does.Contain("Index.cshtml"));
             Assert.That(_admin.UpsertViewPath, Does.Contain("PageControllerRegistrationUpsert.cshtml"));
             Assert.That(_model.SupportsVersionHistory, Is.True);
-            Assert.That(_admin.WriteRoles, Is.Null);
             Assert.That(_admin.HasSecondaryApiList, Is.False);
             Assert.That(_admin.RegistryHandler, Is.Null);
             Assert.That(_admin.IsCultureNeutral, Is.True);

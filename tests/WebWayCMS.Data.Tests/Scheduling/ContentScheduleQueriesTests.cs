@@ -35,6 +35,26 @@ public class ContentScheduleQueriesTests
             Assert.That(ContentScheduleQueries.IsPendingStart(Waiting(), Now.AddHours(1)), Is.False);
         });
 
+    [TestCase(ContentVersionState.InReview)]
+    [TestCase(ContentVersionState.Approved)]
+    public void IsPendingStart_ADraftInReviewOrApproved_IsPending(ContentVersionState state)
+        => Assert.That(ContentScheduleQueries.IsPendingStart(Waiting() with { State = state }, Now), Is.True);
+
+    [Test]
+    public void ScheduledStarts_IncludeDraftsInReviewAndApproved_ButNoArchivedVersion()
+    {
+        ContentVersion Start(ContentVersionState state) => new()
+        {
+            Id = Guid.NewGuid(), Node = new ContentNode(), IsCurrentDraft = true, State = state,
+            CreatedUtc = Now.AddHours(-3), PublishStartUtc = Now.AddHours(1),
+        };
+        var inReview = Start(ContentVersionState.InReview);
+        var approved = Start(ContentVersionState.Approved);
+        var versions = new[] { inReview, approved, Start(ContentVersionState.Archived) }.AsQueryable();
+
+        Assert.That(versions.PendingStarts(Now), Is.EquivalentTo(new[] { inReview, approved }));
+    }
+
     [Test]
     public void ScheduledPublishMessage_NamesTheUtcTime()
         => Assert.That(ContentScheduleQueries.ScheduledPublishMessage(Now.AddMinutes(5)),

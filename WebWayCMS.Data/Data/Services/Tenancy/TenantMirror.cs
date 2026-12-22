@@ -51,6 +51,7 @@ public sealed class TenantMirror : ITenantMirror
             .Where(s => s.TenantId == tenantId).ToListAsync(ct);
         var changed = await MirrorSitesAsync(tenant, tenantId, sites, ct);
         await MirrorSettingsAsync(catalog, tenant, tenantId, connection, sites.Select(s => s.Id).ToList(), ct);
+        await MirrorPermissionRulesAsync(catalog, tenant, tenantId, sites.Select(s => s.Id).ToList(), ct);
         // Nothing differs in a periodic run as a rule, and then the tenant's caches stay as they are.
         if (!changed && !tenant.ChangeTracker.HasChanges())
             return;
@@ -165,6 +166,35 @@ public sealed class TenantMirror : ITenantMirror
         tenant.Set<SiteSettingDTO>().RemoveRange(mirrored);
 
         string Stored(string value, bool secret) => secret ? tenantProtector.Protect(value) : value;
+    }
+
+    /// <summary>
+    /// Copies the role rules that apply to the tenant: system rules, its own and its sites'. Item rules belong to this
+    /// database and are left alone.
+    /// </summary>
+    private static async Task MirrorPermissionRulesAsync(
+        CatalogDbContext catalog, CmsDbContext tenant, Guid tenantId, List<Guid> siteIds, CancellationToken ct)
+    {
+        var rows = await catalog.PermissionRules.AsNoTracking()
+            .Where(r => r.NodeId == null
+                && (r.Scope == PermissionRuleScope.System
+                    || (r.Scope == PermissionRuleScope.Tenant && r.ScopeId == tenantId)
+                    || (r.Scope == PermissionRuleScope.Site && r.ScopeId != null && siteIds.Contains(r.ScopeId.Value))))
+            .ToListAsync(ct);
+        var mirrored = await tenant.Set<PermissionRuleDTO>().Where(r => r.NodeId == null).ToListAsync(ct);
+        foreach (var row in rows)
+        {
+            var existing = mirrored.FirstOrDefault(m => m.Id == row.Id);
+            if (existing == null)
+            {
+                tenant.Set<PermissionRuleDTO>().Add(row);
+                continue;
+            }
+            mirrored.Remove(existing);
+            if (existing != row)
+                tenant.Entry(existing).CurrentValues.SetValues(row);
+        }
+        tenant.Set<PermissionRuleDTO>().RemoveRange(mirrored);
     }
 
     /// <summary>A mirrored value as it was before protection; null when the tenant's keys can't read it.</summary>

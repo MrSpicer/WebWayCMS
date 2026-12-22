@@ -5,6 +5,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Models.PageHistory;
 
 namespace WebWayCMS.Mcp.Tests;
@@ -19,7 +20,10 @@ public class PageHistoryToolsetTests
     public void SetUp()
     {
         _model = Substitute.For<IPageHistoryModel>();
-        _tools = new PageHistoryToolset(_model, TestCaller.Admin);
+        // Every history tool asks for restore on the page; here it is allowed.
+        var items = Substitute.For<IItemPermissions>();
+        items.AllowsAsync(default, default!, default, default, default).ReturnsForAnyArgs(true);
+        _tools = new PageHistoryToolset(_model, TestCaller.Admin, items: items);
     }
 
     [Test]

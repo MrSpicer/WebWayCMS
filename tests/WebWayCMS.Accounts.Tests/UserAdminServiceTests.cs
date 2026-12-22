@@ -17,7 +17,10 @@ using Serilog.Events;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
+
+using WebWayCMS.Tests.Shared;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -740,6 +743,57 @@ public class UserAdminServiceTests
     // ----- soft delete / restore / purge -------------------------------------------------------------------
 
     [Test]
+    public async Task EveryCommittedAccessChange_IsRecorded()
+    {
+        var changes = new ListAccessChangeRecorder();
+        var roles = _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        var service = new UserAdminService(_context, _users, roles, Credentials, changes: changes);
+        _context.Set<SiteGrantDTO>().Add(new SiteGrantDTO
+        {
+            Id = Guid.NewGuid(), UserId = _actorId, RoleName = "Editor", Scope = SiteGrantScope.Tenant, ScopeId = Guid.NewGuid(),
+        });
+        await _context.SaveChangesAsync();
+
+        await service.CreateRoleAsync("Writers", _actorId);
+        await service.RenameRoleAsync("Writers", "Authors", _actorId);
+        await service.DeleteRoleAsync("Authors", _actorId);
+        var invited = (await service.InviteAsync(new UserInvite("w@example.com", new UserProfileInput(null, null, null), ["Editor"]), _actorId)).UserId!;
+        await service.InviteAsync(new UserInvite("none@example.com", new UserProfileInput(null, null, null), []), _actorId);
+        await service.SetRolesAsync(invited, ["Editor"], _actorId);
+        await service.SetRolesAsync(invited, ["User"], _actorId);
+        await service.SoftDeleteAsync(invited, _actorId);
+        await service.RestoreAsync(invited, _actorId);
+        await service.SoftDeleteAsync(invited, _actorId);
+        await service.PurgeAsync(invited, _actorId);
+        var bare = (await service.InviteAsync(new UserInvite("bare@example.com", new UserProfileInput(null, null, null), []), _actorId)).UserId!;
+        await service.SoftDeleteAsync(bare, _actorId);
+        await service.RestoreAsync(bare, _actorId);
+        await service.SoftDeleteAsync(bare, _actorId);
+        await service.PurgeAsync(bare, _actorId);
+
+        var tenant = (PermissionRuleScope?)PermissionRuleScope.Tenant;
+        var system = (PermissionRuleScope?)PermissionRuleScope.System;
+        Assert.That(changes.Changes.Select(c => (c.Kind, c.RoleName ?? c.UserId, c.NewRoleName, c.Scope,
+                string.Join(",", c.RolesBefore ?? []), string.Join(",", c.RolesAfter ?? []))), Is.EqualTo(new[]
+        {
+            (AccessChangeKind.RoleCreated, "Writers", (string?)null, (PermissionRuleScope?)null, "", ""),
+            (AccessChangeKind.RoleRenamed, "Writers", "Authors", null, "", ""),
+            (AccessChangeKind.RoleDeleted, "Authors", null, null, "", ""),
+            (AccessChangeKind.UserRolesChanged, invited, null, tenant, "", "Editor"),
+            (AccessChangeKind.UserRolesChanged, invited, null, tenant, "Editor", "User"),
+            (AccessChangeKind.UserRolesChanged, invited, null, system, "User", ""),
+            (AccessChangeKind.UserRolesChanged, invited, null, system, "", "User"),
+            (AccessChangeKind.UserRolesChanged, invited, null, system, "User", ""),
+            (AccessChangeKind.UserRolesChanged, invited, null, system, "User", ""),
+        }));
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await service.ListRolesEverywhereAsync(_actorId), Is.EquivalentTo(new[] { UserProfileRules.AdminRole, "Editor" }));
+            Assert.That(await service.ListRolesEverywhereAsync("nobody"), Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task SoftDeleteAsync_FlagsLocksAndRevokes_RestoreUndoes()
     {
         var user = await CreateUserAsync("sd@example.com");
@@ -1039,6 +1093,20 @@ public class UserAdminServiceTests
     // ----- display names ---------------------------------------------------------------------------------
 
     [Test]
+    public async Task FindIdByEmailAsync_FindsTheUser_ElseNull()
+    {
+        var bob = await CreateUserAsync("bob@example.com");
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await _service.FindIdByEmailAsync(" BOB@example.com "), Is.EqualTo(bob.Id));
+            Assert.That(await _service.FindIdByEmailAsync("nobody@example.com"), Is.Null);
+            Assert.That(await _service.FindIdByEmailAsync(" "), Is.Null);
+            Assert.That(await _service.FindIdByEmailAsync(null), Is.Null);
+        });
+    }
+
+    [Test]
     public void GetDisplayNamesAsync_NullIds_Throws() =>
         Assert.That(() => _service.GetDisplayNamesAsync(null!), Throws.ArgumentNullException);
 
@@ -1083,5 +1151,33 @@ public class UserAdminServiceTests
             Assert.That(UserAdminService.NameOf(null, " ", null, "id"), Is.EqualTo("id"));
             Assert.That(UserAdminService.NameOf(new UserProfileDTO { LastName = "Solo" }, "e@x.com", null, "id"), Is.EqualTo("Solo"));
         });
+    }
+
+    private UserAdminService WithRules(IPermissionRuleService rules)
+        => new(_context, _users, _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), Credentials, null, null, rules);
+
+    [Test]
+    public async Task CreateRoleAsync_AReservedHolderName_IsRefused()
+    {
+        Assert.Multiple(async () =>
+        {
+            Assert.That((await _service.CreateRoleAsync(" Everyone ", _actorId)).ErrorMessage,
+                Is.EqualTo("'Everyone' is reserved for rules that apply to more than one role."));
+            Assert.That((await _service.CreateRoleAsync("signed-in users", _actorId)).Success, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task RenameAndDeleteRole_TakeTheRolesPermissionRulesAlong()
+    {
+        var rules = Substitute.For<IPermissionRuleService>();
+        var service = WithRules(rules);
+        await service.CreateRoleAsync("Authors", _actorId);
+
+        Assert.That((await service.RenameRoleAsync("Authors", "Writers", _actorId)).Success, Is.True);
+        Assert.That((await service.DeleteRoleAsync("Writers", _actorId)).Success, Is.True);
+
+        await rules.Received(1).RenameRoleAsync("Authors", "Writers", Arg.Any<CancellationToken>());
+        await rules.Received(1).DeleteRoleAsync("Writers", Arg.Any<CancellationToken>());
     }
 }

@@ -16,7 +16,7 @@
     var header = new AdminPageHeaderModel(filtered ? Localizer.GetString("{0} — Articles", listTitle).Value : Localizer.GetString("Articles").Value)
     {
         Crumbs = [new AdminCrumb(Localizer.GetString("Article Lists").Value, Url.Action("Index", "AdminContent", new { contentType = "articlelists" })!)],
-        NewUrl = newUrl,
+        NewUrl = newUrl, NewContentType = "articles",
         NewLabel = Localizer.GetString("New Article").Value,
         Below = @<form method="get" asp-controller="AdminContent" asp-action="Index" asp-route-contentType="articles" class="mt-3">
             <div class="field has-addons">
@@ -51,7 +51,7 @@
 
         @if (Model.Paging.Total == 0)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-newspaper", Localizer.GetString("No articles yet").Value) { Subtitle = filtered ? Localizer.GetString("Create the first article in this list.").Value : Localizer.GetString("Create your first article.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Article").Value }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-newspaper", Localizer.GetString("No articles yet").Value) { Subtitle = filtered ? Localizer.GetString("Create the first article in this list.").Value : Localizer.GetString("Create your first article.").Value, CreateContentType = "articles", CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Article").Value }' />
         }
         else
         {

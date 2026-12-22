@@ -1,6 +1,8 @@
 @using WebWayCMS.Controllers.Admin
 @using WebWayCMS.Data.Services
+@using WebWayCMS.Services.Permissions
 @model IReadOnlyList<ApiTokenListItem>
+@inject IPermissionCatalogue Catalogue
 
 @{
     Layout = "~/Views/Shared/_LayoutAdmin.cshtml";
@@ -40,6 +42,7 @@
                         <th scope="col" class="is-hidden-mobile">@Localizer["Created"]</th>
                         <th scope="col">@Localizer["Expires"]</th>
                         <th scope="col">@Localizer["Last used"]</th>
+                        <th scope="col">@Localizer["Access"]</th>
                         <th scope="col">@Localizer["Sites"]</th>
                         <th scope="col">@Localizer["Status"]</th>
                         <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
@@ -58,6 +61,7 @@
                             <td class="is-hidden-mobile">@token.CreatedUtc.ToString("yyyy-MM-dd HH:mm")</td>
                             <td>@(token.ExpiresUtc?.ToString("yyyy-MM-dd HH:mm") ?? Localizer.GetString("Never").Value)</td>
                             <td>@(token.LastUsedUtc?.ToString("yyyy-MM-dd HH:mm") ?? Localizer.GetString("Never").Value)</td>
+                            <td data-testid="token-access">@ApiTokenAccess.Describe(token, Catalogue.Permissions, text => Localizer.GetString(text).Value)</td>
                             <td>@(item.SiteIds.Count == 0
                                     ? Localizer.GetString("Every site").Value
                                     : string.Join(", ", item.SiteIds.Select(id => siteNames.GetValueOrDefault(id) ?? Localizer.GetString("Another site").Value)))</td>

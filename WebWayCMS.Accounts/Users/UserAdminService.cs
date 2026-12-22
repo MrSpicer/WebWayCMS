@@ -8,6 +8,7 @@ using Serilog;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Tenancy;
 
@@ -41,6 +42,8 @@ public sealed class UserAdminService : IUserAdminService
     private readonly IReadOnlyList<IUserCredentialSource> _credentials;
     private readonly ITenantContext? _tenantContext;
     private readonly ISiteContext? _siteContext;
+    private readonly IPermissionRuleService? _permissionRules;
+    private readonly IAccessChangeRecorder? _changes;
 
     public UserAdminService(
         AccountsDbContext context,
@@ -48,7 +51,9 @@ public sealed class UserAdminService : IUserAdminService
         RoleManager<IdentityRole> roles,
         IEnumerable<IUserCredentialSource> credentials,
         ITenantContext? tenantContext = null,
-        ISiteContext? siteContext = null)
+        ISiteContext? siteContext = null,
+        IPermissionRuleService? permissionRules = null,
+        IAccessChangeRecorder? changes = null)
     {
         ArgumentNullException.ThrowIfNull(credentials);
         _credentials = credentials.ToList();
@@ -57,9 +62,28 @@ public sealed class UserAdminService : IUserAdminService
         _roles = roles ?? throw new ArgumentNullException(nameof(roles));
         _tenantContext = tenantContext;
         _siteContext = siteContext;
+        _permissionRules = permissionRules;
+        _changes = changes;
     }
 
     private Guid CurrentTenantId => _tenantContext?.TenantId ?? TenantDefaults.DefaultTenantId;
+
+    /// <summary>Where a role change made now applies: the current site, else the current tenant.</summary>
+    private (PermissionRuleScope Scope, Guid ScopeId) OwnScope()
+        => CurrentSiteId() is { } site ? (PermissionRuleScope.Site, site) : (PermissionRuleScope.Tenant, CurrentTenantId);
+
+    /// <summary>Every role <paramref name="user"/> holds anywhere: memberships and grants of every scope.</summary>
+    private async Task<List<string>> AllRolesAsync(IdentityUser user, CancellationToken ct)
+        => (await _users.GetRolesAsync(user))
+            .Concat(await _context.Set<SiteGrantDTO>().AsNoTracking().Where(g => g.UserId == user.Id).Select(g => g.RoleName).ToListAsync(ct))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Records that <paramref name="user"/>'s roles everywhere went from <paramref name="before"/> to <paramref name="after"/>.</summary>
+    private void RecordEverywhere(IdentityUser user, IReadOnlyCollection<string> before, IReadOnlyCollection<string> after)
+    {
+        if (before.Count + after.Count > 0)
+            _changes?.Record(AccessChange.UserRoles(user.Id, PermissionRuleScope.System, null, before, after));
+    }
 
     private Guid? CurrentSiteId()
     {
@@ -320,6 +344,11 @@ public sealed class UserAdminService : IUserAdminService
         _context.Set<UserProfileDTO>().Add(profile);
         await _context.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        if (roles.Count > 0)
+        {
+            var (scope, scopeId) = OwnScope();
+            _changes?.Record(AccessChange.UserRoles(user.Id, scope, scopeId, [], roles));
+        }
 
         Audit(actorId, "invited", user);
         return UserAdminResult.Ok(user.Id);
@@ -444,6 +473,12 @@ public sealed class UserAdminService : IUserAdminService
         await ReplaceGrantsAsync(user!.Id, wanted, ct);
         await _context.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        var before = memberships.Concat(applying.Select(g => g.RoleName)).ToList();
+        if (!AccessChange.SameRoles(before, wanted))
+        {
+            var (scope, scopeId) = OwnScope();
+            _changes?.Record(AccessChange.UserRoles(user.Id, scope, scopeId, before, wanted));
+        }
         Audit(actorId, $"set roles [{string.Join(", ", wanted)}] on", user!);
         return UserAdminResult.Ok(user!.Id);
     }
@@ -600,6 +635,7 @@ public sealed class UserAdminService : IUserAdminService
         if (await LockOutAsync(user) is { } lockError)
             return lockError;
 
+        var roles = await AllRolesAsync(user, ct);
         if (profile == null)
         {
             profile = new UserProfileDTO { UserId = user.Id };
@@ -609,6 +645,8 @@ public sealed class UserAdminService : IUserAdminService
         profile.DeletedUtc = DateTime.UtcNow;
         profile.DeletedBy = actorId;
         await _context.SaveChangesAsync(ct);
+        // A deleted user holds no roles while deleted; they are kept for a restore.
+        RecordEverywhere(user, roles, []);
         await RevokeTokensAsync(user.Id, ct);
 
         Audit(actorId, "deleted", user);
@@ -631,6 +669,7 @@ public sealed class UserAdminService : IUserAdminService
         profile.DeletedBy = null;
         await _context.SaveChangesAsync(ct);
 
+        RecordEverywhere(user, [], await AllRolesAsync(user, ct));
         var unlocked = await _users.SetLockoutEndDateAsync(user, null);
         if (!unlocked.Succeeded)
             return Fail(unlocked);
@@ -653,13 +692,18 @@ public sealed class UserAdminService : IUserAdminService
         if (await OutsideSiteAsync(actorId, user.Id, ct) != null)
             return UserAdminResult.Fail(PurgeOutsideSiteMessage);
 
+        var roles = await AllRolesAsync(user, ct);
         var deleted = await _users.DeleteAsync(user);
         if (!deleted.Succeeded)
             return Fail(deleted);
+        RecordEverywhere(user, roles, []);
 
         Audit(actorId, "permanently deleted", user);
         return UserAdminResult.Ok(user.Id);
     }
+
+    public async Task<IReadOnlyList<string>> ListRolesEverywhereAsync(string userId, CancellationToken ct = default)
+        => await FindUserAsync(userId) is { } user ? await AllRolesAsync(user, ct) : [];
 
     public async Task<UserAdminResult> CanSelfDeleteAsync(string userId, CancellationToken ct = default)
     {
@@ -687,6 +731,7 @@ public sealed class UserAdminService : IUserAdminService
         if (!created.Succeeded)
             return Fail(created);
 
+        _changes?.Record(AccessChange.RoleCreated(name));
         _logger.Information("User management: {Actor} created role {Role}", actorId, name);
         return UserAdminResult.Ok();
     }
@@ -719,6 +764,10 @@ public sealed class UserAdminService : IUserAdminService
             grant.RoleName = newName;
         await _context.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        _changes?.Record(AccessChange.RoleRenamed(oldName!, newName));
+        // The rules follow the role; a tenant database that can't be reached is logged by the rule service.
+        if (_permissionRules != null)
+            await _permissionRules.RenameRoleAsync(oldName!, newName, ct);
 
         _logger.Information("User management: {Actor} renamed role {Role} to {NewRole}", actorId, oldName, newName);
         return UserAdminResult.Ok();
@@ -739,6 +788,9 @@ public sealed class UserAdminService : IUserAdminService
         var deleted = await _roles.DeleteAsync(role);
         if (!deleted.Succeeded)
             return Fail(deleted);
+        _changes?.Record(AccessChange.RoleDeleted(role.Name!));
+        if (_permissionRules != null)
+            await _permissionRules.DeleteRoleAsync(role.Name!, ct);
 
         _logger.Information("User management: {Actor} deleted role {Role}", actorId, role.Name);
         return UserAdminResult.Ok();
@@ -769,6 +821,9 @@ public sealed class UserAdminService : IUserAdminService
     public async Task<bool> IsDeletedAsync(string userId, CancellationToken ct = default) =>
         !string.IsNullOrWhiteSpace(userId)
         && await _context.Set<UserProfileDTO>().AsNoTracking().AnyAsync(p => p.UserId == userId && p.IsDeleted, ct);
+
+    public async Task<string?> FindIdByEmailAsync(string? email, CancellationToken ct = default)
+        => string.IsNullOrWhiteSpace(email) ? null : (await _users.FindByEmailAsync(email.Trim()))?.Id;
 
     public async Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(
         IReadOnlyCollection<string> userIds, CancellationToken ct = default)
@@ -992,6 +1047,8 @@ public sealed class UserAdminService : IUserAdminService
     {
         if (name.Length == 0)
             return "Enter a role name.";
+        if (PermissionHolders.IsReserved(name))
+            return PermissionRuleService.ReservedMessage(name);
         return name.Length > UserProfileRules.MaxRoleNameLength
             ? $"A role name can be at most {UserProfileRules.MaxRoleNameLength} characters."
             : null;

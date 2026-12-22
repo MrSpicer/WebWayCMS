@@ -1,11 +1,12 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Admin.Variants;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Services.Permissions;
 
 namespace WebWayCMS.Controllers.Admin;
 
@@ -14,7 +15,7 @@ namespace WebWayCMS.Controllers.Admin;
 /// only a local return URL is followed. On an item's own screen the redirect lands on its version history in the new
 /// culture (a culture-neutral screen has no translations, so it stays put); lists drop the segment. The selected culture is kept in a browser cookie for the admin surfaces.
 /// </summary>
-[Authorize(Roles = "Admin")]
+[RequirePermission(KernelPermissions.UseAdmin)]
 [Route("wadmin/culture")]
 public class AdminCultureController : Controller
 {

@@ -63,7 +63,6 @@ public class InterfaceDefaultsTests
         Assert.Multiple(async () =>
         {
             Assert.That(handler.SupportsPublishing, Is.True);
-            Assert.That(handler.PublishRoles, Is.Null);
             Assert.That((await handler.PublishAsync(Guid.NewGuid())).Success, Is.False);
             Assert.That((await handler.PublishAsync(Guid.NewGuid())).ErrorMessage, Is.EqualTo("Publishing is not supported."));
             Assert.That((await handler.UnpublishAsync(Guid.NewGuid())).Success, Is.False);
@@ -155,6 +154,14 @@ public class InterfaceDefaultsTests
         var result = await handler.RestoreVersionAsync(Guid.NewGuid(), 3);
 
         Assert.That(result.ErrorMessage, Is.EqualTo("Restoring versions is not supported."));
+    }
+
+    [Test]
+    public void IAdminRegistryHandler_DefaultItemContentType_IsNone()
+    {
+        IAdminRegistryHandler handler = new MinimalRegistryHandler();
+
+        Assert.That(handler.ItemContentType, Is.Null);
     }
 
     [Test]

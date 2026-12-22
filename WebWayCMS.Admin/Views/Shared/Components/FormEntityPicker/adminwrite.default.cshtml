@@ -1,10 +1,14 @@
 @model WebWayCMS.Forms.FormFieldContext
 @using System.Collections
 @using System.Text.Json
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Controllers.Admin.Handlers
+@using WebWayCMS.Data.Services.Lifecycle
 @{
     var endpoint = ViewData[WebWayCMS.ViewComponents.Forms.FormEntityPicker.EndpointViewDataKey] as string;
     var contentType = ViewData[WebWayCMS.ViewComponents.Forms.FormEntityPicker.ContentTypeViewDataKey] as string;
-    var canWrite = ViewData[WebWayCMS.ViewComponents.Forms.FormEntityPicker.CanWriteViewDataKey] as bool? == true;
+    // "New"/"Edit" only for who may create the target type (the lifecycle guards).
+    var canWrite = await ContentCreateAccess.AllowsAsync(Context.RequestServices.GetService<IContentLifecycle>(), contentType, Context.RequestAborted);
     var typeName = ViewData[WebWayCMS.ViewComponents.Forms.FormEntityPicker.TypeNameViewDataKey] as string;
     var typePlural = ViewData[WebWayCMS.ViewComponents.Forms.FormEntityPicker.TypePluralViewDataKey] as string;
     var newLabel = string.IsNullOrWhiteSpace(typeName) ? Localizer.GetString("New").Value : Localizer.GetString("New {0}", Localizer.Name(typeName)).Value;

@@ -5,6 +5,10 @@ using NUnit.Framework;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Users;
 
+using WebWayCMS.Data.Services.Permissions;
+
+using WebWayCMS.Tests.Shared;
+
 namespace WebWayCMS.Data.Tests;
 
 [TestFixture]
@@ -36,5 +40,19 @@ public class ApiTokenCredentialSourceTests
         Assert.That(before, Is.EqualTo(2));
         Assert.That(await source.CountActiveAsync("u1"), Is.Zero);
         Assert.That(await source.CountActiveAsync("u2"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task RevokeAllAsync_RecordsTheLimitedTokens()
+    {
+        await using var context = TestContexts.Accounts(TestContexts.NewDb());
+        var limited = Token("u1") with { Permissions = "content.view" };
+        context.Set<ApiTokenDTO>().AddRange(limited, Token("u1"));
+        await context.SaveChangesAsync();
+        var changes = new ListAccessChangeRecorder();
+
+        await new ApiTokenCredentialSource(context, changes).RevokeAllAsync("u1");
+
+        Assert.That(changes.Changes.Select(c => (c.Kind, c.TokenId)), Is.EqualTo(new[] { (AccessChangeKind.TokenRevoked, (Guid?)limited.Id) }));
     }
 }

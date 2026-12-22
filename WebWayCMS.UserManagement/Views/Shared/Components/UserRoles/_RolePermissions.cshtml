@@ -1,0 +1,287 @@
+@model WebWayCMS.Models.Users.RolePermissionsViewModel
+@using WebWayCMS.Accounts.Permissions
+@using WebWayCMS.Data.Services.Permissions
+@using WebWayCMS.Models.Users
+@*
+    A role's permission matrix: the scope selector, the tabs, the grid (each cell Inherit / Allow / Deny at the chosen scope,
+    with what the role would get without it in grey), the role's conditional rules with a form to add one, and the Explain box.
+*@
+@{
+    var matrix = Model.Matrix;
+    var role = matrix.RoleName;
+    var scopeName = UserManagementRoutes.ScopeName(matrix.Scope);
+    var canEdit = matrix.Scopes.Contains(matrix.Scope);
+    var tabs = new (PermissionMatrixTab Tab, string Label)[]
+    {
+        (PermissionMatrixTab.ContentTypes, "Content types"), (PermissionMatrixTab.Widgets, "Widgets"),
+        (PermissionMatrixTab.PageTypes, "Page types"), (PermissionMatrixTab.Fields, "Fields"),
+        (PermissionMatrixTab.Named, "Named permissions"),
+    };
+    var scopeLabels = new Dictionary<PermissionRuleScope, string>
+    {
+        [PermissionRuleScope.Site] = "This site", [PermissionRuleScope.Tenant] = "Whole tenant", [PermissionRuleScope.System] = "Global",
+    };
+    // What a rule can name here: the tab's permissions (a named permission's row is its own) and its targets.
+    var named = matrix.Tab == PermissionMatrixTab.Named;
+    var permissionChoices = named
+        ? matrix.Rows.Select(r => (Key: r.Cells[0].Permission, Name: r.DisplayName)).ToList()
+        : matrix.Columns.Select(c => (Key: c.Permission, Name: c.DisplayName)).ToList();
+    var targetChoices = named
+        ? new List<(string Value, string Name)> { (PermissionCellValues.Target(PermissionTargetKind.Everything, null), "Everything") }
+        : matrix.Rows.Select(r => (Value: PermissionCellValues.Target(r.Kind, r.Key), Name: r.Group != null ? $"{r.Group} › {r.DisplayName}" : r.DisplayName)).ToList();
+    var permissionName = permissionChoices.GroupBy(p => p.Key).ToDictionary(g => g.Key, g => g.First().Name);
+}
+
+<section class="mb-5" data-testid="role-permissions" data-role="@role">
+    <nav class="breadcrumb is-small mb-2" aria-label="breadcrumbs">
+        <ul><li><a href="@Model.ListUrl">@Localizer["Roles"]</a></li></ul>
+    </nav>
+    <h2 class="title is-5">@Localizer["Permissions of {0}", Localizer.GetString(role).Value]</h2>
+
+    <div class="tabs is-small is-toggle mb-2" data-testid="scope-selector">
+        <ul>
+            @foreach (var scope in matrix.Scopes)
+            {
+                <li class="@(scope == matrix.Scope ? "is-active" : null)">
+                    <a href="@UserManagementRoutes.RolePermissionsUrl(Model.ListUrl, role, matrix.Tab, scope)" data-scope="@UserManagementRoutes.ScopeName(scope)">@Localizer.GetString(scopeLabels[scope])</a>
+                </li>
+            }
+        </ul>
+    </div>
+    <div class="tabs is-small mb-3" data-testid="matrix-tabs">
+        <ul>
+            @foreach (var (tab, label) in tabs)
+            {
+                <li class="@(tab == matrix.Tab ? "is-active" : null)">
+                    <a href="@UserManagementRoutes.RolePermissionsUrl(Model.ListUrl, role, tab, matrix.Scope)">@Localizer.GetString(label)</a>
+                </li>
+            }
+        </ul>
+    </div>
+
+    <p class="help mb-3">@Localizer["Each cell sets a rule at this scope: Allow, Deny, or Inherit (no rule). In grey: what the role gets without the cell's rule, from wider targets and scopes."]</p>
+
+    @if (matrix.Rows.Count == 0)
+    {
+        <p class="has-text-grey mb-4">@Localizer["There is nothing to set on this tab."]</p>
+    }
+    else
+    {
+        <form method="post" action="@UserManagementRoutes.Action("roles/permissions")" data-testid="matrix-form">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="role" value="@role" />
+            <input type="hidden" name="scope" value="@scopeName" />
+            <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
+            <div class="table-container admin-list-container mb-3">
+                <table class="table is-fullwidth is-narrow admin-list-table admin-permission-matrix" data-testid="matrix">
+                    <caption class="is-sr-only">@Localizer["Permissions of {0}", Localizer.GetString(role).Value]</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">@Localizer["Target"]</th>
+                            @foreach (var column in matrix.Columns)
+                            {
+                                <th scope="col">@Localizer.GetString(column.DisplayName)</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ string? group = null; }
+                        @foreach (var row in matrix.Rows)
+                        {
+                            if (row.Group != null && row.Group != group)
+                            {
+                                group = row.Group;
+                                <tr class="admin-permission-group"><th colspan="@(matrix.Columns.Count + 1)" scope="colgroup">@Localizer.GetString(group)</th></tr>
+                            }
+                            <tr data-testid="matrix-row" data-target="@PermissionCellValues.Target(row.Kind, row.Key)">
+                                <th scope="row">@Localizer.GetString(row.DisplayName)</th>
+                                @foreach (var cell in row.Cells)
+                                {
+                                    var current = PermissionCellValues.Cell(cell.Permission, row.Kind, row.Key, cell.Effect);
+                                    var label = Localizer.GetString("{0}: {1}", row.DisplayName, permissionName.TryGetValue(cell.Permission, out var p) ? p : cell.Permission).Value;
+                                    <td data-permission="@cell.Permission">
+                                        <input type="hidden" name="was" value="@current" />
+                                        <div class="select is-small">
+                                            <select name="cells" aria-label="@label" disabled="@(!canEdit)">
+                                                <option value="@PermissionCellValues.Cell(cell.Permission, row.Kind, row.Key, null)">@Localizer["Inherit"]</option>
+                                                <option value="@PermissionCellValues.Cell(cell.Permission, row.Kind, row.Key, PermissionEffect.Allow)" selected="@(cell.Effect == PermissionEffect.Allow)">@Localizer["Allow"]</option>
+                                                <option value="@PermissionCellValues.Cell(cell.Permission, row.Kind, row.Key, PermissionEffect.Deny)" selected="@(cell.Effect == PermissionEffect.Deny)">@Localizer["Deny"]</option>
+                                            </select>
+                                        </div>
+                                        <span class="is-block is-size-7 has-text-grey" data-inherited="@(cell.InheritedAllowed ? "allow" : "deny")">@(cell.InheritedAllowed ? Localizer["inherits Allow"] : Localizer["inherits Deny"])</span>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (canEdit)
+            {
+                <button type="submit" class="button is-primary is-small mb-5">@Localizer["Save changes"]</button>
+            }
+        </form>
+    }
+
+    <h3 class="title is-6">@Localizer["Rules with conditions"]</h3>
+    @if (matrix.ConditionalRules.Count == 0)
+    {
+        <p class="has-text-grey mb-3" data-testid="conditional-empty">@Localizer["This role has no rules with conditions."]</p>
+    }
+    else
+    {
+        <div class="table-container admin-list-container mb-3">
+            <table class="table is-fullwidth is-hoverable admin-list-table" data-testid="conditional-rules">
+                <caption class="is-sr-only">@Localizer["Rules with conditions"]</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@Localizer["Permission"]</th>
+                        <th scope="col">@Localizer["Target"]</th>
+                        <th scope="col">@Localizer["Rule"]</th>
+                        <th scope="col">@Localizer["Conditions"]</th>
+                        <th scope="col">@Localizer["Scope"]</th>
+                        <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var rule in matrix.ConditionalRules)
+                    {
+                        <tr data-testid="conditional-rule">
+                            <td>@rule.Permission</td>
+                            <td>@(rule.TargetKey ?? Localizer.GetString("Everything").Value)</td>
+                            <td><partial name="_PermissionEffectTag" model="rule.Effect" /></td>
+                            <td><partial name="_PermissionRuleConditions" model="rule" /></td>
+                            <td>@Localizer.GetString(scopeLabels[rule.Scope])</td>
+                            <td class="admin-actions-col">
+                                <form method="post" action="@UserManagementRoutes.Action("roles/rules/remove")">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="ruleId" value="@rule.Id" />
+                                    <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
+                                    <button type="submit" class="button is-small is-danger is-light">@Localizer["Remove"]</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (canEdit && matrix.Rows.Count > 0)
+    {
+        <form method="post" action="@UserManagementRoutes.Action("roles/rules/add")" class="box" data-testid="conditional-add">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="role" value="@role" />
+            <input type="hidden" name="scope" value="@scopeName" />
+            <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
+            <h4 class="title is-6">@Localizer["Add a rule with conditions"]</h4>
+            <div class="field is-grouped is-grouped-multiline">
+                <div class="control">
+                    <label class="label is-small" for="cond-permission">@Localizer["Permission"]</label>
+                    <div class="select is-small">
+                        <select id="cond-permission" name="permission">
+                            @foreach (var (key, name) in permissionChoices)
+                            {
+                                <option value="@key">@Localizer.GetString(name)</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="control">
+                    <label class="label is-small" for="cond-target">@Localizer["Target"]</label>
+                    <div class="select is-small">
+                        <select id="cond-target" name="target">
+                            @foreach (var (value, name) in targetChoices)
+                            {
+                                <option value="@value">@Localizer.GetString(name)</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="control">
+                    <label class="label is-small" for="cond-effect">@Localizer["Rule"]</label>
+                    <div class="select is-small">
+                        <select id="cond-effect" name="effect">
+                            <option value="@PermissionEffect.Allow">@Localizer["Allow"]</option>
+                            <option value="@PermissionEffect.Deny">@Localizer["Deny"]</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="control">
+                    <span class="label is-small">&nbsp;</span>
+                    <label class="checkbox is-size-7"><input type="checkbox" name="ownContentOnly" value="true" /> @Localizer["Only content they created"]</label>
+                </div>
+                <div class="control">
+                    <label class="label is-small" for="cond-culture">@Localizer["Language"]</label>
+                    <input class="input is-small" id="cond-culture" name="culture" maxlength="@PermissionRuleDTO.CultureMaxLength" placeholder="fr" />
+                </div>
+                <div class="control">
+                    <label class="label is-small" for="cond-segment">@Localizer["Segment"]</label>
+                    <input class="input is-small" id="cond-segment" name="segment" maxlength="@PermissionRuleDTO.SegmentMaxLength" />
+                </div>
+                <div class="control">
+                    <label class="label is-small" for="cond-state">@Localizer["Version state"]</label>
+                    <div class="select is-small">
+                        <select id="cond-state" name="state">
+                            <option value="">@Localizer["Any"]</option>
+                            @foreach (var state in new[] { ContentVersionState.Draft, ContentVersionState.InReview, ContentVersionState.Approved, ContentVersionState.Published })
+                            {
+                                <option value="@state">@Localizer.GetString(state.ToString())</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="control">
+                    <span class="label is-small">&nbsp;</span>
+                    <button type="submit" class="button is-primary is-small">@Localizer["Add rule"]</button>
+                </div>
+            </div>
+        </form>
+    }
+
+    @if (matrix.Rows.Count > 0)
+    {
+        <form method="get" action="@Model.ListUrl" class="box" data-testid="explain">
+            <input type="hidden" name="role" value="@role" />
+            <input type="hidden" name="tab" value="@matrix.Tab.ToString().ToLowerInvariant()" />
+            <input type="hidden" name="scope" value="@scopeName" />
+            <h3 class="title is-6">@Localizer["Explain"]</h3>
+            <p class="help mb-2">@Localizer["Whether this role, or a user you name, may use a permission on a target, and which rule decides it."]</p>
+            <div class="field is-grouped is-grouped-multiline">
+                <div class="control">
+                    <label class="label is-small" for="explain-user">@Localizer["User's email (else this role)"]</label>
+                    <input class="input is-small" type="email" id="explain-user" name="explainUser" value="@Model.ExplainUser" />
+                </div>
+                <div class="control">
+                    <label class="label is-small" for="explain-permission">@Localizer["Permission"]</label>
+                    <div class="select is-small">
+                        <select id="explain-permission" name="explainPermission">
+                            @foreach (var (key, name) in permissionChoices.Where(p => p.Key != ContentPermissions.All))
+                            {
+                                <option value="@key" selected="@(key == Model.ExplainPermission)">@Localizer.GetString(name)</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="control">
+                    <label class="label is-small" for="explain-target">@Localizer["Target"]</label>
+                    <div class="select is-small">
+                        <select id="explain-target" name="explainTarget">
+                            @foreach (var (value, name) in targetChoices)
+                            {
+                                <option value="@value" selected="@(value == Model.ExplainTarget)">@Localizer.GetString(name)</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="control">
+                    <span class="label is-small">&nbsp;</span>
+                    <button type="submit" class="button is-small">@Localizer["Explain"]</button>
+                </div>
+            </div>
+            @if (Model.Explanation != null)
+            {
+                <partial name="_PermissionExplanation" model="Model.Explanation" />
+            }
+        </form>
+    }
+</section>

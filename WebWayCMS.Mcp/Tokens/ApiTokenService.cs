@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 
 namespace WebWayCMS.Data.Services;
 
@@ -24,25 +25,47 @@ public sealed class ApiTokenService : IApiTokenService
     public const string RevokedSeedTokenMessage =
         "That seed token was revoked and stays revoked. Remove it from configuration or configure a new token.";
 
-    private readonly AccountsDbContext _context;
+    /// <summary>A limited token that names no permission.</summary>
+    public const string NoPermissionMessage = "Choose at least one permission for the token.";
 
-    public ApiTokenService(AccountsDbContext context)
+    /// <summary>A permission list that can't be stored.</summary>
+    public const string BadPermissionsMessage = "The token's permissions are not valid.";
+
+    private readonly AccountsDbContext _context;
+    private readonly IAccessChangeRecorder? _changes;
+
+    public ApiTokenService(AccountsDbContext context, IAccessChangeRecorder? changes = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _changes = changes;
     }
 
     public Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateAsync(
         string userId, string name, DateTime? expiresUtc, CancellationToken ct = default)
-        => CreateCoreAsync(userId, name, expiresUtc, null, ct);
+        => CreateCoreAsync(userId, name, expiresUtc, null, null, ct);
 
     public Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateAsync(
         string userId, string name, DateTime? expiresUtc, IReadOnlyCollection<Guid>? siteIds, CancellationToken ct = default)
-        => CreateCoreAsync(userId, name, expiresUtc, siteIds, ct);
+        => CreateCoreAsync(userId, name, expiresUtc, siteIds, null, ct);
+
+    public Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateAsync(
+        string userId, string name, DateTime? expiresUtc, IReadOnlyCollection<Guid>? siteIds, IReadOnlyCollection<string>? permissions,
+        CancellationToken ct = default)
+        => CreateCoreAsync(userId, name, expiresUtc, siteIds, permissions, ct);
 
     private async Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateCoreAsync(
-        string userId, string name, DateTime? expiresUtc, IReadOnlyCollection<Guid>? siteIds, CancellationToken ct)
+        string userId, string name, DateTime? expiresUtc, IReadOnlyCollection<Guid>? siteIds, IReadOnlyCollection<string>? permissions,
+        CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(userId)) return (false, "A user is required.", null, null);
+
+        var stored = ApiTokenRules.FormatPermissions(permissions);
+        if (stored != null)
+        {
+            if (stored.Length == 0) return (false, NoPermissionMessage, null, null);
+            if (permissions!.Any(p => p.Trim().Any(char.IsWhiteSpace)) || stored.Length > ApiTokenRules.MaxPermissionsLength)
+                return (false, BadPermissionsMessage, null, null);
+        }
 
         var nameError = ValidateName(name);
         if (nameError != null) return (false, nameError, null, null);
@@ -74,6 +97,7 @@ public sealed class ApiTokenService : IApiTokenService
             Prefix = DisplayPrefix(plain),
             CreatedUtc = now,
             ExpiresUtc = expiresUtc,
+            Permissions = stored,
         };
 
         _context.Set<ApiTokenDTO>().Add(token);
@@ -93,6 +117,8 @@ public sealed class ApiTokenService : IApiTokenService
             return (false, NameTakenMessage(name), null, null);
         }
 
+        if (ApiTokenRules.ParsePermissions(stored) is { } limit)
+            _changes?.Record(AccessChange.TokenCreated(token.Id, userId, limit));
         return (true, null, plain, token);
     }
 
@@ -174,6 +200,7 @@ public sealed class ApiTokenService : IApiTokenService
         {
             token.RevokedUtc = DateTime.UtcNow;
             await _context.SaveChangesAsync(ct);
+            ApiTokenRules.RecordRevoked(_changes, token);
         }
 
         return (true, null);
@@ -217,6 +244,7 @@ public sealed class ApiTokenService : IApiTokenService
             {
                 foreach (var holder in holders) holder.RevokedUtc = DateTime.UtcNow;
                 await _context.SaveChangesAsync(ct);
+                foreach (var holder in holders) ApiTokenRules.RecordRevoked(_changes, holder);
             }
         }
 

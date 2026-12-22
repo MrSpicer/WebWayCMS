@@ -9,8 +9,9 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Models;
-using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Pages;
@@ -25,6 +26,7 @@ public class CMSRouteTransformerTests
     private IPageControllerRegistry _registry = null!;
     private IContentStore<PageDTO> _pageStore = null!;
     private IPageSetSnapshotSource _pageHistory = null!;
+    private IItemPermissions _items = null!;
     private CMSRouteTransformer _transformer = null!;
 
     private static readonly CmsDeploymentOptions AdminMode = new() { IsAdminMode = true };
@@ -36,7 +38,14 @@ public class CMSRouteTransformerTests
         _registry = RegistrySubstitutes.PageControllers();
         _pageStore = Substitute.For<IContentStore<PageDTO>>();
         _pageHistory = Substitute.For<IPageSetSnapshotSource>();
-        _transformer = new CMSRouteTransformer(_routeService, _registry, _pageStore, AdminMode, snapshots: _pageHistory);
+        // The permission rules as the defaults set them: Admins may view and restore every page, Editors may view drafts.
+        _items = Substitute.For<IItemPermissions>();
+        _items.AllowsAsync(default, default!, default, default, default).ReturnsForAnyArgs(ci =>
+        {
+            var user = ci.ArgAt<ClaimsPrincipal?>(0);
+            return user != null && (user.IsInRole("Admin") || (ci.ArgAt<string>(1) == ContentPermissions.View && user.IsInRole("Editor")));
+        });
+        _transformer = new CMSRouteTransformer(_routeService, _registry, _pageStore, AdminMode, snapshots: _pageHistory, items: _items);
     }
 
     private static HttpContext CreateHttpContext(string path = "/test")
@@ -832,6 +841,37 @@ public class CMSRouteTransformerTests
     }
 
     [Test]
+    public async Task TransformAsync_Previews_WithoutThePermissionRules_AreNotFound()
+    {
+        var nodeId = Guid.NewGuid();
+        _pageStore.GetCurrentDraftAsync(nodeId, Arg.Any<CancellationToken>()).Returns(new PageDTO { ControllerName = "MyPage", ConfigurationJson = "{}" });
+        _registry.GetByName("MyPage").Returns(new PageControllerInfo { Name = "MyPage" });
+        var (entryId, _, _) = WireHistoryEntry(nodeId);
+        var bare = new CMSRouteTransformer(_routeService, _registry, _pageStore, AdminMode, snapshots: _pageHistory);
+        var draft = CreatePreviewHttpContext($"/_preview/{nodeId}", "Admin");
+        var history = CreatePreviewHttpContext($"/_preview/{nodeId}/history/{entryId}", "Admin");
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await bare.TransformAsync(draft, new RouteValueDictionary()), Is.Null);
+            Assert.That(draft.Items.ContainsKey(PreviewConstants.DraftRequestItemKey), Is.False);
+            Assert.That(await bare.TransformAsync(history, new RouteValueDictionary()), Is.Null);
+            Assert.That(history.Items.ContainsKey(PreviewConstants.SnapshotRequestItemKey), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task TransformAsync_HistoryPreview_EditorWithoutRestore_IsNotFound()
+    {
+        var pageNodeId = Guid.NewGuid();
+        var (entryId, _, _) = WireHistoryEntry(pageNodeId);
+        var context = CreatePreviewHttpContext($"/_preview/{pageNodeId}/history/{entryId}", "Editor");
+
+        Assert.That(await _transformer.TransformAsync(context, new RouteValueDictionary()), Is.Null);
+        await _items.Received().AllowsAsync(context.User, ContentPermissions.Restore, pageNodeId, null, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task TransformAsync_Preview_WithConfiguration_SetsConfig()
     {
         var nodeId = Guid.NewGuid();
@@ -897,7 +937,7 @@ public class CMSRouteTransformerTests
     [Test]
     public async Task TransformAsync_Preview_RenderingOnlyMode_ReturnsNull()
     {
-        var transformer = new CMSRouteTransformer(_routeService, _registry, _pageStore, new CmsDeploymentOptions { IsAdminMode = false }, snapshots: _pageHistory);
+        var transformer = new CMSRouteTransformer(_routeService, _registry, _pageStore, new CmsDeploymentOptions { IsAdminMode = false }, snapshots: _pageHistory, items: _items);
         var nodeId = Guid.NewGuid();
         var context = CreatePreviewHttpContext($"/_preview/{nodeId}", "Admin");
 
@@ -911,7 +951,7 @@ public class CMSRouteTransformerTests
     [Test]
     public async Task TransformAsync_Preview_AdminModeExplicit_Resolves()
     {
-        var transformer = new CMSRouteTransformer(_routeService, _registry, _pageStore, new CmsDeploymentOptions { IsAdminMode = true }, snapshots: _pageHistory);
+        var transformer = new CMSRouteTransformer(_routeService, _registry, _pageStore, new CmsDeploymentOptions { IsAdminMode = true }, snapshots: _pageHistory, items: _items);
         var nodeId = Guid.NewGuid();
         var context = CreatePreviewHttpContext($"/_preview/{nodeId}", "Admin");
         _pageStore.GetCurrentDraftAsync(nodeId, Arg.Any<CancellationToken>())
@@ -1054,7 +1094,7 @@ public class CMSRouteTransformerTests
         var (entryId, _, _) = WireHistoryEntry(pageNodeId);
         var context = CreatePreviewHttpContext($"/_preview/{pageNodeId}/history/{entryId}", "Admin");
 
-        var result = await new CMSRouteTransformer(_routeService, _registry, _pageStore, AdminMode).TransformAsync(context, new RouteValueDictionary());
+        var result = await new CMSRouteTransformer(_routeService, _registry, _pageStore, AdminMode, items: _items).TransformAsync(context, new RouteValueDictionary());
 
         Assert.That(result, Is.Null);
         Assert.That(context.Items.ContainsKey(CMSRouteTransformer.PageDataItemKey), Is.False);
@@ -1158,7 +1198,7 @@ public class CMSRouteTransformerTests
     [Test]
     public async Task TransformAsync_HistoryPreview_RenderingOnlyMode_ReturnsNull()
     {
-        var transformer = new CMSRouteTransformer(_routeService, _registry, _pageStore, new CmsDeploymentOptions { IsAdminMode = false }, snapshots: _pageHistory);
+        var transformer = new CMSRouteTransformer(_routeService, _registry, _pageStore, new CmsDeploymentOptions { IsAdminMode = false }, snapshots: _pageHistory, items: _items);
         var pageNodeId = Guid.NewGuid();
         var (entryId, _, _) = WireHistoryEntry(pageNodeId);
         var context = CreatePreviewHttpContext($"/_preview/{pageNodeId}/history/{entryId}", "Admin");
@@ -1226,7 +1266,7 @@ public class CMSRouteTransformerTests
     // ─── page layout previews ─────────────────────────────────────────────────
 
     private CMSRouteTransformer LayoutAwareTransformer(IContentStore<PageLayoutDTO> layouts)
-        => new(_routeService, _registry, _pageStore, AdminMode, layoutStore: layouts, snapshots: _pageHistory);
+        => new(_routeService, _registry, _pageStore, AdminMode, layoutStore: layouts, snapshots: _pageHistory, items: _items);
 
     private static PageLayoutDTO Layout(Guid nodeId)
         => new() { VersionId = Guid.NewGuid(), ViewName = "_Layout", Version = new ContentVersion { NodeId = nodeId } };
@@ -1318,7 +1358,7 @@ public class CMSRouteTransformerTests
         var site = Substitute.For<ISiteContext>();
         site.Cultures.Returns(cultures.ToList());
         return new CMSRouteTransformer(_routeService, _registry, _pageStore, AdminMode, snapshots: _pageHistory,
-            siteContext: site);
+            siteContext: site, items: _items);
     }
 
     private static SiteCultureInfo[] EnAndFr()

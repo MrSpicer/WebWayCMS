@@ -77,7 +77,9 @@ public static class McpServiceCollectionExtensions
                 // tool call resolving from the per-HTTP-request scope keeps DbContext lifetimes short.
                 o.SessionMode = HttpServerSessionMode.Stateless;
             })
-            .AddAuthorizationFilters();
+            .AddAuthorizationFilters()
+            // Read-only tools see only what their caller may view.
+            .WithRequestFilters(filters => filters.AddCallToolFilter(McpReadToolFilter.Apply));
 
         return services;
     }

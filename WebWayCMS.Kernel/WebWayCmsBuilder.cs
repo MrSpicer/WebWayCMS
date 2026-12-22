@@ -10,6 +10,7 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Mapping;
 using WebWayCMS.Startup;
 
@@ -132,6 +133,12 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
     public IWebWayCmsBuilder AddLifecycleHandler<THandler>() where THandler : class, IContentLifecycleHandler
     {
         Services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentLifecycleHandler, THandler>());
+        return this;
+    }
+
+    public IWebWayCmsBuilder AddAccessChangeHandler<THandler>() where THandler : class, IAccessChangeHandler
+    {
+        Services.TryAddEnumerable(ServiceDescriptor.Scoped<IAccessChangeHandler, THandler>());
         return this;
     }
 

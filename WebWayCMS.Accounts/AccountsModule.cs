@@ -22,6 +22,7 @@ public sealed class AccountsModule : IWebWayCmsModule
         ArgumentNullException.ThrowIfNull(cms);
         var services = cms.Services;
         cms.AddApplicationAssembly(typeof(AccountsModule).Assembly);
+        AccountsPermissions.Declare(cms);
         cms.AddMigrationsContext<AccountsDbContext>(AccountsDbContext.HistoryTable);
         CmsIdentityRegistration.ConfigureAuthorization(services, cms.Configuration);
         CmsIdentityRegistration.ConfigureRateLimiting(services, cms.Configuration);

@@ -16,6 +16,12 @@ public interface IDashboardModel
     /// </summary>
     Task<DashboardRecentChanges> GetRecentChangesAsync(bool everyLanguage = false, CancellationToken ct = default);
 
+    /// <summary>
+    /// The Awaiting Review widget: the drafts in review of the Content-section types, in the selected variant, that the user
+    /// may approve, the longest waiting first.
+    /// </summary>
+    Task<IReadOnlyList<DashboardRecentItem>> GetAwaitingReviewAsync(CancellationToken ct = default);
+
     /// <summary>The Content widget: a card per Content-section type (the navbar's Content dropdown).</summary>
     Task<IReadOnlyList<DashboardContentTypeCard>> GetContentTypesAsync(CancellationToken ct = default);
 

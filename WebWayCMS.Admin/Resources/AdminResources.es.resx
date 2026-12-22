@@ -1086,4 +1086,199 @@
   <data name="This widget is not installed on this site. Visitors do not see it." xml:space="preserve">
     <value>Este widget no está instalado en este sitio. Los visitantes no lo ven.</value>
   </data>
+  <data name="Approved." xml:space="preserve">
+    <value>Aprobado.</value>
+  </data>
+  <data name="Saved as a draft; it must be approved before it is published." xml:space="preserve">
+    <value>Guardado como borrador; debe aprobarse antes de publicarse.</value>
+  </data>
+  <data name="Saved as a draft; you are not allowed to submit this content for approval." xml:space="preserve">
+    <value>Guardado como borrador; no tiene permiso para enviar este contenido a aprobación.</value>
+  </data>
+  <data name="Sent back to draft." xml:space="preserve">
+    <value>Devuelto a borrador.</value>
+  </data>
+  <data name="Submitted for approval." xml:space="preserve">
+    <value>Enviado a aprobación.</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>Aprobar</value>
+  </data>
+  <data name="In review" xml:space="preserve">
+    <value>En revisión</value>
+  </data>
+  <data name="Reason (optional)" xml:space="preserve">
+    <value>Motivo (opcional)</value>
+  </data>
+  <data name="Reason for rejecting" xml:space="preserve">
+    <value>Motivo del rechazo</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>Rechazar</value>
+  </data>
+  <data name="Save and Submit" xml:space="preserve">
+    <value>Guardar y enviar</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>Crear</value>
+  </data>
+  <data name="Restore a version" xml:space="preserve">
+    <value>Restaurar una versión</value>
+  </data>
+  <data name="Move and reorder" xml:space="preserve">
+    <value>Mover y reordenar</value>
+  </data>
+  <data name="Submit for approval" xml:space="preserve">
+    <value>Enviar para aprobación</value>
+  </data>
+  <data name="Approve own changes" xml:space="preserve">
+    <value>Aprobar sus propios cambios</value>
+  </data>
+  <data name="All permissions" xml:space="preserve">
+    <value>Todos los permisos</value>
+  </data>
+  <data name="Signed-in users" xml:space="preserve">
+    <value>Usuarios con sesión iniciada</value>
+  </data>
+  <data name="Everyone" xml:space="preserve">
+    <value>Todos</value>
+  </data>
+  <data name="Allow" xml:space="preserve">
+    <value>Permitir</value>
+  </data>
+  <data name="Deny" xml:space="preserve">
+    <value>Denegar</value>
+  </data>
+  <data name="Permission" xml:space="preserve">
+    <value>Permiso</value>
+  </data>
+  <data name="Permissions" xml:space="preserve">
+    <value>Permisos</value>
+  </data>
+  <data name="Rule" xml:space="preserve">
+    <value>Regla</value>
+  </data>
+  <data name="Conditions" xml:space="preserve">
+    <value>Condiciones</value>
+  </data>
+  <data name="Explain" xml:space="preserve">
+    <value>Explicar</value>
+  </data>
+  <data name="Add rule" xml:space="preserve">
+    <value>Añadir regla</value>
+  </data>
+  <data name="Only content they created" xml:space="preserve">
+    <value>Solo el contenido que crearon</value>
+  </data>
+  <data name="(a user)" xml:space="preserve">
+    <value>(un usuario)</value>
+  </data>
+  <data name="A system Admin may do everything." xml:space="preserve">
+    <value>Un administrador del sistema puede hacerlo todo.</value>
+  </data>
+  <data name="Add a rule" xml:space="preserve">
+    <value>Añadir una regla</value>
+  </data>
+  <data name="Allowed." xml:space="preserve">
+    <value>Permitido.</value>
+  </data>
+  <data name="Applies to" xml:space="preserve">
+    <value>Se aplica a</value>
+  </data>
+  <data name="Decided by a Deny rule for {0} on {1} ({2})." xml:space="preserve">
+    <value>Decidido por una regla Denegar para {0} en {1} ({2}).</value>
+  </data>
+  <data name="Decided by an Allow rule for {0} on {1} ({2})." xml:space="preserve">
+    <value>Decidido por una regla Permitir para {0} en {1} ({2}).</value>
+  </data>
+  <data name="Denied." xml:space="preserve">
+    <value>Denegado.</value>
+  </data>
+  <data name="Language: {0}" xml:space="preserve">
+    <value>Idioma: {0}</value>
+  </data>
+  <data name="No rule applies, and published content may be viewed by anyone." xml:space="preserve">
+    <value>No se aplica ninguna regla, y cualquiera puede ver el contenido publicado.</value>
+  </data>
+  <data name="No rule applies, so it is denied." xml:space="preserve">
+    <value>No se aplica ninguna regla, así que se deniega.</value>
+  </data>
+  <data name="No rules are set on this item: it follows the rules of its parents and its content type." xml:space="preserve">
+    <value>No hay reglas en este elemento: sigue las reglas de sus padres y de su tipo de contenido.</value>
+  </data>
+  <data name="Only the items below" xml:space="preserve">
+    <value>Solo los elementos de debajo</value>
+  </data>
+  <data name="Own content only" xml:space="preserve">
+    <value>Solo contenido propio</value>
+  </data>
+  <data name="Permissions — {0}" xml:space="preserve">
+    <value>Permisos — {0}</value>
+  </data>
+  <data name="Role" xml:space="preserve">
+    <value>Rol</value>
+  </data>
+  <data name="Rules on this item" xml:space="preserve">
+    <value>Reglas de este elemento</value>
+  </data>
+  <data name="Rules set here apply to this item and, unless a rule says otherwise, to the items below it. A rule on an item beats a rule on its content type; a rule on a nearer item beats one on a parent." xml:space="preserve">
+    <value>Las reglas definidas aquí se aplican a este elemento y, salvo que una regla diga lo contrario, a los elementos de debajo. Una regla en un elemento prevalece sobre una regla en su tipo de contenido; una regla en un elemento más cercano prevalece sobre la de un padre.</value>
+  </data>
+  <data name="Segment: {0}" xml:space="preserve">
+    <value>Segmento: {0}</value>
+  </data>
+  <data name="State: {0}" xml:space="preserve">
+    <value>Estado: {0}</value>
+  </data>
+  <data name="The system may do everything." xml:space="preserve">
+    <value>El sistema puede hacerlo todo.</value>
+  </data>
+  <data name="This item and the items below" xml:space="preserve">
+    <value>Este elemento y los de debajo</value>
+  </data>
+  <data name="This item only" xml:space="preserve">
+    <value>Solo este elemento</value>
+  </data>
+  <data name="User's email" xml:space="preserve">
+    <value>Correo del usuario</value>
+  </data>
+  <data name="Who may do what on this item, and which rule decides it. Choose a role, or give a user's email." xml:space="preserve">
+    <value>Quién puede hacer qué en este elemento y qué regla lo decide. Elija un rol o indique el correo de un usuario.</value>
+  </data>
+  <data name="a parent item" xml:space="preserve">
+    <value>un elemento padre</value>
+  </data>
+  <data name="everything" xml:space="preserve">
+    <value>todo</value>
+  </data>
+  <data name="global" xml:space="preserve">
+    <value>global</value>
+  </data>
+  <data name="tenant" xml:space="preserve">
+    <value>inquilino</value>
+  </data>
+  <data name="site" xml:space="preserve">
+    <value>sitio</value>
+  </data>
+  <data name="the content type {0}" xml:space="preserve">
+    <value>el tipo de contenido {0}</value>
+  </data>
+  <data name="the field {0}" xml:space="preserve">
+    <value>el campo {0}</value>
+  </data>
+  <data name="the page type {0}" xml:space="preserve">
+    <value>el tipo de página {0}</value>
+  </data>
+  <data name="the parent item &quot;{0}&quot;" xml:space="preserve">
+    <value>el elemento padre «{0}»</value>
+  </data>
+  <data name="the widget {0}" xml:space="preserve">
+    <value>el widget {0}</value>
+  </data>
+  <data name="Rule added." xml:space="preserve">
+    <value>Regla añadida.</value>
+  </data>
+  <data name="Rule removed." xml:space="preserve">
+    <value>Regla eliminada.</value>
+  </data>
 </root>

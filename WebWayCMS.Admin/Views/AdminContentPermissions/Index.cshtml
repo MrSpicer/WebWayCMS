@@ -1,0 +1,172 @@
+@using WebWayCMS.Data.Services.Permissions
+@using WebWayCMS.Models.Permissions
+@model ItemPermissionsViewModel
+@* An item's Permissions screen: its rules (each with a Remove form), a form to add one, and the Explain box. *@
+@{
+    ViewData["Title"] = Localizer.GetString("Permissions — {0}", Model.Title).Value;
+    var header = new AdminPageHeaderModel(Localizer.GetString("Permissions").Value)
+    {
+        Crumbs =
+        [
+            new AdminCrumb(Localizer.GetString("Back to listing").Value, Url.Action("Index", "AdminContent", new { contentType = Model.ContentType })),
+            new AdminCrumb(Model.Title.Length > 0 ? Model.Title : Localizer.GetString("Edit").Value,
+                Url.Action("Edit", "AdminContent", new { contentType = Model.ContentType, id = Model.NodeId })),
+        ],
+        NodeId = Model.NodeId,
+        ShowPermissionsLink = false,
+    };
+    var permissions = new List<(string Key, string Name)> { (ContentPermissions.All, "All permissions") };
+    permissions.AddRange(ContentPermissions.Definitions.Select(d => (d.Key, d.DisplayName)));
+    var nameOf = permissions.ToDictionary(p => p.Key, p => p.Name);
+}
+
+<partial name="_AdminPageHeader" model="header" />
+
+<div class="container is-fluid admin-page-body" data-testid="item-permissions">
+    <p class="mb-4">@Localizer["Rules set here apply to this item and, unless a rule says otherwise, to the items below it. A rule on an item beats a rule on its content type; a rule on a nearer item beats one on a parent."]</p>
+
+    @if (Model.Rules.Count == 0)
+    {
+        <p class="has-text-grey mb-4" data-testid="item-rules-empty">@Localizer["No rules are set on this item: it follows the rules of its parents and its content type."]</p>
+    }
+    else
+    {
+        <div class="table-container admin-list-container mb-4">
+            <table class="table is-fullwidth is-hoverable admin-list-table" data-testid="item-rules">
+                <caption class="is-sr-only">@Localizer["Rules on this item"]</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@Localizer["Role"]</th>
+                        <th scope="col">@Localizer["Permission"]</th>
+                        <th scope="col">@Localizer["Rule"]</th>
+                        <th scope="col">@Localizer["Applies to"]</th>
+                        <th scope="col">@Localizer["Conditions"]</th>
+                        <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var rule in Model.Rules)
+                    {
+                        <tr data-testid="item-rule">
+                            <td>@Localizer.GetString(rule.RoleName)</td>
+                            <td>@Localizer.GetString(nameOf.TryGetValue(rule.Permission, out var name) ? name : rule.Permission)</td>
+                            <td><partial name="_PermissionEffectTag" model="rule.Effect" /></td>
+                            <td>@(rule.Coverage switch
+                                {
+                                    PermissionItemCoverage.Item => Localizer["This item only"],
+                                    PermissionItemCoverage.Descendants => Localizer["Only the items below"],
+                                    _ => Localizer["This item and the items below"],
+                                })</td>
+                            <td><partial name="_PermissionRuleConditions" model="rule" /></td>
+                            <td class="admin-actions-col">
+                                <form method="post" action="@Url.Action("Remove", new { contentType = Model.ContentType, nodeId = Model.NodeId })">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="ruleId" value="@rule.Id" />
+                                    <button type="submit" class="button is-small is-danger is-light">@Localizer["Remove"]</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <form method="post" action="@Url.Action("Add", new { contentType = Model.ContentType, nodeId = Model.NodeId })" class="box" data-testid="item-rule-add">
+        @Html.AntiForgeryToken()
+        <h2 class="title is-6">@Localizer["Add a rule"]</h2>
+        <div class="field is-grouped is-grouped-multiline">
+            <div class="control">
+                <label class="label is-small" for="rule-role">@Localizer["Role"]</label>
+                <div class="select is-small">
+                    <select id="rule-role" name="roleName">
+                        @foreach (var holder in Model.Holders)
+                        {
+                            <option value="@holder">@Localizer.GetString(holder)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="control">
+                <label class="label is-small" for="rule-permission">@Localizer["Permission"]</label>
+                <div class="select is-small">
+                    <select id="rule-permission" name="permission">
+                        @foreach (var (key, label) in permissions)
+                        {
+                            <option value="@key">@Localizer.GetString(label)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="control">
+                <label class="label is-small" for="rule-effect">@Localizer["Rule"]</label>
+                <div class="select is-small">
+                    <select id="rule-effect" name="effect">
+                        <option value="@PermissionEffect.Allow">@Localizer["Allow"]</option>
+                        <option value="@PermissionEffect.Deny">@Localizer["Deny"]</option>
+                    </select>
+                </div>
+            </div>
+            <div class="control">
+                <label class="label is-small" for="rule-coverage">@Localizer["Applies to"]</label>
+                <div class="select is-small">
+                    <select id="rule-coverage" name="coverage">
+                        <option value="@PermissionItemCoverage.ItemAndDescendants">@Localizer["This item and the items below"]</option>
+                        <option value="@PermissionItemCoverage.Item">@Localizer["This item only"]</option>
+                        <option value="@PermissionItemCoverage.Descendants">@Localizer["Only the items below"]</option>
+                    </select>
+                </div>
+            </div>
+            <div class="control">
+                <span class="label is-small">&nbsp;</span>
+                <label class="checkbox is-size-7"><input type="checkbox" name="ownContentOnly" value="true" /> @Localizer["Only content they created"]</label>
+            </div>
+            <div class="control">
+                <span class="label is-small">&nbsp;</span>
+                <button type="submit" class="button is-primary is-small">@Localizer["Add rule"]</button>
+            </div>
+        </div>
+    </form>
+
+    <form method="get" class="box" data-testid="explain">
+        <h2 class="title is-6">@Localizer["Explain"]</h2>
+        <p class="help mb-2">@Localizer["Who may do what on this item, and which rule decides it. Choose a role, or give a user's email."]</p>
+        <div class="field is-grouped is-grouped-multiline">
+            <div class="control">
+                <label class="label is-small" for="explain-role">@Localizer["Role"]</label>
+                <div class="select is-small">
+                    <select id="explain-role" name="explainRole">
+                        <option value="">@Localizer["(a user)"]</option>
+                        @foreach (var holder in Model.Holders)
+                        {
+                            <option value="@holder" selected="@(holder == Model.ExplainRole)">@Localizer.GetString(holder)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="control">
+                <label class="label is-small" for="explain-user">@Localizer["User's email"]</label>
+                <input class="input is-small" type="email" id="explain-user" name="explainUser" value="@Model.ExplainUser" />
+            </div>
+            <div class="control">
+                <label class="label is-small" for="explain-permission">@Localizer["Permission"]</label>
+                <div class="select is-small">
+                    <select id="explain-permission" name="explainPermission">
+                        @foreach (var definition in ContentPermissions.Definitions)
+                        {
+                            <option value="@definition.Key" selected="@(definition.Key == Model.ExplainPermission)">@Localizer.GetString(definition.DisplayName)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="control">
+                <span class="label is-small">&nbsp;</span>
+                <button type="submit" class="button is-small">@Localizer["Explain"]</button>
+            </div>
+        </div>
+        @if (Model.Explanation != null)
+        {
+            <partial name="_PermissionExplanation" model="Model.Explanation" />
+        }
+    </form>
+</div>

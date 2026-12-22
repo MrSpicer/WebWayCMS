@@ -119,6 +119,10 @@ internal static class CmsMiddlewarePipeline
         if (app.Services.GetRequiredService<IOptions<CacheOptions>>().Value.Enabled)
             app.UseOutputCache();
 
+        // After the output cache (a hit is an anonymous page, already checked) and before routing, where the CMS route
+        // transformer reads the page: the public site's reads are narrowed to what the visitor may view.
+        app.UseMiddleware<PublicContentReadMiddleware>();
+
         app.UseRouting();
 
         // After routing, so the CMS route transformer has recorded the request culture it found in a URL prefix

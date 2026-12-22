@@ -75,3 +75,30 @@ table thead th {
 .validation-summary-valid {
   display: none;
 }
+
+/* =============================================================
+   Review: the optional reason beside an edit form's Reject button
+   ============================================================= */
+.admin-review-reason {
+  width: 14rem;
+  max-width: 100%;
+}
+
+// A role's permission matrix: one select per cell, the target names kept in view while scrolling sideways.
+.admin-permission-matrix {
+  th[scope="row"] {
+    position: sticky;
+    left: 0;
+    background: var(--admin-surface);
+    white-space: nowrap;
+  }
+
+  td {
+    vertical-align: top;
+  }
+
+  .admin-permission-group th {
+    background: var(--admin-surface-raised);
+    font-weight: 600;
+  }
+}

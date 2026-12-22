@@ -6,7 +6,7 @@ using WebWayCMS.Data.Models;
 
 namespace WebWayCMS.Data.DbContexts;
 
-/// <summary>The catalog: tenants, sites, host names, cultures, settings and the Data Protection key ring. Always on the
+/// <summary>The catalog: tenants, sites, host names, cultures, settings, role permission rules (and which default rules were stored) and the Data Protection key ring. Always on the
 /// main database. Migrates only the <see cref="TenantDTO"/> table; the kernel stream creates the other kernel tables.</summary>
 public sealed class CatalogDbContext : DbContext, IDataProtectionKeyContext
 {
@@ -22,6 +22,8 @@ public sealed class CatalogDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<SiteHostnameDTO> SiteHostnames => Set<SiteHostnameDTO>();
     public DbSet<SiteCultureDTO> SiteCultures => Set<SiteCultureDTO>();
     public DbSet<SiteSettingDTO> SiteSettings => Set<SiteSettingDTO>();
+    public DbSet<PermissionRuleDTO> PermissionRules => Set<PermissionRuleDTO>();
+    public DbSet<PermissionDefaultAppliedDTO> PermissionDefaultsApplied => Set<PermissionDefaultAppliedDTO>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -31,6 +33,8 @@ public sealed class CatalogDbContext : DbContext, IDataProtectionKeyContext
         modelBuilder.ApplyConfiguration(new SiteHostnameDTOEntityConfiguration());
         modelBuilder.ApplyConfiguration(new SiteCultureDTOEntityConfiguration());
         modelBuilder.ApplyConfiguration(new SiteSettingDTOEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new PermissionRuleDTOEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new PermissionDefaultAppliedDTOEntityConfiguration());
         modelBuilder.Entity<SiteDTO>(entity =>
         {
             entity.HasKey(e => e.Id);

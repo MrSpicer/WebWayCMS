@@ -58,6 +58,9 @@ public interface IUserAdminService
     /// </summary>
     Task<UserAdminResult> CanSelfDeleteAsync(string userId, CancellationToken ct = default);
 
+    /// <summary>Every role the user holds anywhere (memberships and grants of every scope); empty for an unknown user.</summary>
+    Task<IReadOnlyList<string>> ListRolesEverywhereAsync(string userId, CancellationToken ct = default);
+
     Task<UserAdminResult> CreateRoleAsync(string name, string actorId, CancellationToken ct = default);
 
     Task<UserAdminResult> RenameRoleAsync(string name, string newName, string actorId, CancellationToken ct = default);
@@ -79,4 +82,7 @@ public interface IUserAdminService
     /// first and last name, else the email, else the user name. Unknown ids are left out.
     /// </summary>
     Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(IReadOnlyCollection<string> userIds, CancellationToken ct = default);
+
+    /// <summary>The id of the user with <paramref name="email"/>; null when none has it.</summary>
+    Task<string?> FindIdByEmailAsync(string? email, CancellationToken ct = default);
 }

@@ -43,6 +43,7 @@ the rest of the registration; their effects are recorded in plain catalogs that 
 | `AddContentSeedAssembly(Assembly)` | registers an assembly whose embedded `*.contentseed.json` resources are applied at startup (admin mode only) |
 | `AddModule<TModule>()` / `AddModule(IWebWayCmsModule)` | configures a [module](#modules) once per module type |
 | `AddLifecycleGuard<TGuard>()` / `AddLifecycleHandler<THandler>()` | registers a content lifecycle guard (may refuse a content action) or handler (told after commit), scoped, once per type; see [Area 20](20-content-lifecycle.md) |
+| `AddAccessChangeHandler<THandler>()` | registers a handler told after each action that changed roles, users' roles, permission rules or limited API tokens, scoped, once per type; see [Area 24 §13](24-permissions.md#13-access-change-events) |
 | `AddBootStep(CmsBootPosition, string name, Func<IServiceProvider, CancellationToken, Task>, CmsBootStepScope)` | runs work at [startup](#startup-and-pipeline-steps) |
 | `AddPipelineStep(CmsPipelinePosition, Action<WebApplication>)` | adds middleware or endpoints to the [request pipeline](#startup-and-pipeline-steps) |
 | `HostKind` | which kind of host is being built (`CmsHostKinds.Admin` or `Rendering`) |
@@ -74,6 +75,9 @@ package. `AddWebWayCmsRendering` (and so every `AddWebWayCms*` overload with a c
   cycle, stops the startup with a message naming the modules.
 - A module typically calls `AddApplicationAssembly` for its own assembly, so its widgets, page types, form components
   and routes are seeded and its views are MVC parts.
+- A module can seed more than content items through the content seed files: it registers an `IContentSeedBlockHandler` for a
+  top-level block of its own ([Area 15 §12](15-content-seeding.md#12-other-top-level-blocks-icontentseedblockhandler); Accounts
+  does so for `permissions`).
 
 Every CMS feature outside the kernel ships this way (`ArticlesModule`, `AdminModule`, …; see the
 [library map](README.md#library-structure)). A module offers MCP tools with `AddMcpToolset<T>()` from
@@ -102,6 +106,10 @@ default), and is logged otherwise. Make it idempotent: it runs at every start.
 | `BeforeRouting` | the user is known; the output cache and routing have not run |
 | `AfterRouting` | the endpoint is known; rate limiting and authorization have not run |
 | `Endpoints` | after the CMS's own endpoints are mapped (a literal route wins over the catch-all whatever the order) |
+
+A module declares its named permissions with `cms.AddPermission(key, displayName, module)` and the rules installations
+start with with `cms.AddDefaultPermissionRule(…)` ([Area 24](24-permissions.md)). A permission's key is stored in rules: never
+change it.
 
 A module can also add to what the store does with a version ([store hooks](20-content-lifecycle.md#store-hooks)), hear
 about page changes (`IPageSetChangeHandler`, [Area 1](01-data-tier.md)), add markup to the shared admin screens

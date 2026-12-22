@@ -91,8 +91,9 @@ its draft (a route row only exists after Publish). When the path matches `/_prev
    options are a required constructor dependency, so a host that never registered them fails closed);
    a rendering-only host has no admin pipeline around the mixed draft/published render, so the path
    resolves to 404 there
-2. **Authorize** — `httpContext.User` must be authenticated and in `Admin` or `Editor`, otherwise
-   `return null!` (404, no information leak)
+2. **Authorize** — `httpContext.User` must be allowed `content.view` on the node's draft
+   (`IItemPermissions`, [Area 24](24-permissions.md)), otherwise `return null!` (404, no information leak); a host
+   without the permission rules previews nothing
 3. **Load the draft** — `IContentStore<PageDTO>.GetCurrentDraftAsync(nodeId)` (draft, not
    read-context aware)
 4. **Resolve the controller** — `IPageControllerRegistry.GetByNameAsync(page.ControllerName)`, then
@@ -114,7 +115,7 @@ sets no cookie. Draft reads are scoped to that one request: there is no site-wid
 link clicked inside a preview leads to the published site. Any response whose request carries the draft
 mark is sent `Cache-Control: no-store` (`MarkDraftRequest` sets both, so the transformer, the page zone
 editor and the single-zone editor can never mark one without the other) — the only
-gate on draft content is the per-request role check, so a cached draft response could otherwise be
+gate on draft content is the per-request permission check, so a cached draft response could otherwise be
 replayed later without it. `/_preview` responses are the only ones that may be framed (same origin
 only) — the admin page zone editor shows the draft preview in an iframe tab.
 
@@ -123,8 +124,8 @@ only) — the admin page zone editor shows the draft preview in an iframe tab.
 Renders a page as one page-history entry (`PageSetSnapshot`) captured it, for the admin page-history
 screens' Preview frame. Same shape as the draft preview, with three differences:
 
-1. **Admin role only** (admin mode, authenticated, `Admin` — not `Editor`, since the history screens
-   are Admin-only); the entry must exist and belong to `pageNodeId`, else 404. A host
+1. **Restore permission only** (admin mode, signed in, allowed `content.restore` on the page — what the history
+   screens need); the entry must exist and belong to `pageNodeId`, else 404. A host
    with no `IPageSetSnapshotSource` answers 404 for every entry
 2. **The page is the captured version** — `IContentStore<PageDTO>.GetVersionAsync(entry.PageVersionId)`
 3. **Snapshot read, not draft read** — `PreviewConstants.MarkSnapshotRequest(httpContext,
@@ -304,6 +305,7 @@ The transformer populates these keys for the dispatched controller:
 | `"CMS:PageData"` | `PageDTO` | The owning page record. Absent for code-based routes |
 | `"CMS:PageConfig"` | `object` (typed to `TConfig`) | Deserialized from the page record's `ConfigurationJson` column; falls back to `Activator.CreateInstance(ConfigurationType)` on parse failure or when no page data is loaded |
 | `"CMS:RouteData"` | `CMSRouteDTO` | The matched route row |
+| `"CMS:RefusedPage"` | `bool` | Set (with no match) when the route's page exists but the visitor may not view it; `PublicContentReadMiddleware` then asks an anonymous visitor to sign in ([Area 24](24-permissions.md#9-the-public-site)) |
 
 `CMS:PageData` is also read by `ContentZoneViewComponent` to scope content zones to the current
 page. Any controller or view component that needs the current page should read from
@@ -639,7 +641,7 @@ This is unrelated to
 - The controller of the seeded home page at `/`
 
 **`GenericAdminPageController`** — `[PageController(DisplayName = "Generic Admin Page", Order = 1)]`
-- Lives in `WebWayCMS.Admin`; carries `[Authorize(Roles = "Admin")]`
+- Lives in `WebWayCMS.Admin`; carries `[RequirePermission(KernelPermissions.UseAdmin)]` (`admin.use`)
 - The controller of the seeded `/wadmin` page, whose `ViewName` is `"Dashboard"`
 
 Both are seeded into `PageControllerRegistrations` on first startup.

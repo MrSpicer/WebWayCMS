@@ -140,7 +140,8 @@ Account links in emails and MCP metadata use `PublicUrl:BaseUrl`, which a site c
 
 Some settings can be different per site or per tenant. They are read in layers: the site's value, else its tenant's, else the
 host's configuration. A site Admin sets them with MCP `set_site_setting`; `SiteSettingKeys` lists what can be set (public URL,
-SMTP, CSP, CKEditor key, media limits, registration, robots.txt) and what only a system Admin sets (`Smtp:*`, `PublicUrl:*`). A
+SMTP, CSP, CKEditor key, media limits, registration, robots.txt, the types that need approval: `Review:ApprovalTypes`,
+[Area 24](24-permissions.md#10-review)) and what only a system Admin sets (`Smtp:*`, `PublicUrl:*`). A
 secret is stored encrypted and never shown.
 
 `SiteSettingCache` keeps each site's rows in memory until a setting changes on any host, or for 60 seconds. When the
@@ -281,7 +282,7 @@ of any item's hash, so adding it re-applies nothing.
 
 A tenant is one customer's data: its sites, content, routes and media in **a database of its own**. What belongs to the
 installation stays in the **main database**, the *catalog*: users and their grants, API tokens, tenants, sites, host names,
-languages, settings, logs and the Data Protection keys. The default tenant's content is in the main database too, so an
+languages, settings, role permission rules, logs and the Data Protection keys. The default tenant's content is in the main database too, so an
 installation without other tenants has one database.
 
 ```
@@ -311,7 +312,8 @@ make that user its owner.
 **The periodic run** (`TenantReconcileService`, every `Tenancy:ReconcileInterval`) copies each active tenant's sites and settings
 again, in case a copy failed, and retries the tenants that are `Unavailable` or still `Provisioning`.
 
-**The copy** (`TenantMirror`) is what a host that sees only the tenant's database reads. Edit the catalog, never the copy. It is
+**The copy** (`TenantMirror`) is what a host that sees only the tenant's database reads: sites, host names, languages,
+settings and the role permission rules that apply to the tenant. Edit the catalog, never the copy. It is
 updated with every change of a site or setting and writes only what differs. The one value a tenant's database owns is a
 site's default page layout, since the layout itself is in that database.
 

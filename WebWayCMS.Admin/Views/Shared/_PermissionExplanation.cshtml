@@ -1,0 +1,57 @@
+@* The answer of an Explain box: allowed or denied, and why (the deciding rule, its target and scope). *@
+@using WebWayCMS.Accounts.Permissions
+@using WebWayCMS.Data.Services.Permissions
+@model PermissionExplanation
+<div class="notification is-light mt-3 mb-0 @(Model.ErrorMessage != null ? "is-warning" : Model.Decision!.Allowed ? "is-success" : "is-danger")" data-testid="explanation"
+     data-allowed="@(Model.Decision?.Allowed == true ? "true" : "false")">
+    @if (Model.ErrorMessage != null)
+    {
+        @Localizer.GetString(Model.ErrorMessage)
+    }
+    else
+    {
+        var decision = Model.Decision!;
+        <strong>@(decision.Allowed ? Localizer["Allowed."] : Localizer["Denied."])</strong>
+        @switch (decision.Reason)
+        {
+            case PermissionDecisionReason.SystemAdmin:
+                @Localizer["A system Admin may do everything."]
+                break;
+            case PermissionDecisionReason.System:
+                @Localizer["The system may do everything."]
+                break;
+            case PermissionDecisionReason.PublishedIsPublic:
+                @Localizer["No rule applies, and published content may be viewed by anyone."]
+                break;
+            case PermissionDecisionReason.NoRule:
+                @Localizer["No rule applies, so it is denied."]
+                break;
+            default:
+                var rule = Model.Rule!;
+                var target = rule.TargetKind switch
+                {
+                    PermissionTargetKind.Everything => Localizer.GetString("everything").Value,
+                    PermissionTargetKind.ContentType => Localizer.GetString("the content type {0}", rule.TargetKey!).Value,
+                    PermissionTargetKind.Field => Localizer.GetString("the field {0}", rule.TargetKey!).Value,
+                    PermissionTargetKind.Widget => Localizer.GetString("the widget {0}", rule.TargetKey!).Value,
+                    PermissionTargetKind.PageType => Localizer.GetString("the page type {0}", rule.TargetKey!).Value,
+                    _ => Model.RuleOnParent
+                        ? Model.RuleItem is { } parent ? Localizer.GetString("the parent item \"{0}\"", parent.Title).Value : Localizer.GetString("a parent item").Value
+                        : Localizer.GetString("this item").Value,
+                };
+                var scope = rule.Scope switch
+                {
+                    PermissionRuleScope.System => Localizer.GetString("global").Value,
+                    PermissionRuleScope.Tenant => Localizer.GetString("tenant").Value,
+                    _ => Localizer.GetString("site").Value,
+                };
+                @(rule.Effect == PermissionEffect.Deny
+                    ? Localizer["Decided by a Deny rule for {0} on {1} ({2}).", Localizer.GetString(rule.RoleName).Value, target, scope]
+                    : Localizer["Decided by an Allow rule for {0} on {1} ({2}).", Localizer.GetString(rule.RoleName).Value, target, scope])
+                <span class="is-size-7 has-text-grey">
+                    <partial name="_PermissionRuleConditions" model="rule" />
+                </span>
+                break;
+        }
+    }
+</div>

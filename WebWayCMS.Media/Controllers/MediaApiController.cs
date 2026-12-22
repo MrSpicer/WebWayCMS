@@ -1,12 +1,13 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Media;
 using WebWayCMS.Security;
+using WebWayCMS.Services.Permissions;
 
 namespace WebWayCMS.Controllers.Api;
 
@@ -19,7 +20,7 @@ namespace WebWayCMS.Controllers.Api;
 /// </remarks>
 [ApiController]
 [Route("api/media")]
-[Authorize(Roles = "Admin")]
+[RequirePermission(KernelPermissions.UseAdmin)]
 [AdminHostOnly]
 public class MediaApiController : ControllerBase
 {

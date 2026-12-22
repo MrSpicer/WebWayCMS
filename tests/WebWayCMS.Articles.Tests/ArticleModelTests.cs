@@ -141,7 +141,6 @@ public class ArticleModelTests
         {
             Assert.That(handler.ContentType, Is.EqualTo("articles"));
             Assert.That(handler.DisplayName, Is.EqualTo("Article"));
-            Assert.That(handler.WriteRoles, Is.EqualTo(new[] { "Admin", "Editor" }));
             Assert.That(handler.IndexViewPath, Is.EqualTo("~/Views/AdminArticle/Articles.cshtml"));
             Assert.That(handler.UpsertViewPath, Is.EqualTo("~/Views/AdminArticle/Upsert.cshtml"));
             Assert.That(handler.SupportsPublishing, Is.True);

@@ -7,13 +7,13 @@
     var newUrl = Url.Action("Create", "AdminContent", new { contentType = "formcomponents" })!;
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Form Components").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Form Component").Value }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Form Components").Value) { NewUrl = newUrl, NewContentType = "formcomponents", NewLabel = Localizer.GetString("New Form Component").Value }' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (!Model.Registrations.Any())
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-sliders-h", Localizer.GetString("No form component registrations").Value) { Subtitle = Localizer.GetString("Register field editors to make them available in admin forms.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Form Component").Value }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-sliders-h", Localizer.GetString("No form component registrations").Value) { Subtitle = Localizer.GetString("Register field editors to make them available in admin forms.").Value, CreateContentType = "formcomponents", CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Form Component").Value }' />
         }
         else
         {

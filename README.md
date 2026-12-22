@@ -86,7 +86,10 @@ consume the whole thing as a NuGet package.
 - **Widget render modes** — public, admin, and zone-editor views per widget, so the site is styled
   independently of the admin; list-capable widgets and widgets that register their own URL routes.
 - **User management** — invite, lock, soft-delete and restore users and manage roles from the admin
-  (and over MCP); per content type write and publish roles (Admin, Editor).
+  (and over MCP).
+- **Granular permissions** — Allow and Deny rules per role on content types, fields, widgets, page types and single
+  items (with their descendants), at site, tenant or global scope, edited in a matrix that explains each result; applied
+  to the admin, MCP and the public site alike. Drafts can need approval before they are published.
 - **Caching** — anonymous output caching, fingerprinted static assets and a published-content read
   cache, invalidated across hosts through a generation stamp in the shared database.
 - **Two deployment modes from one codebase** — full admin, or a rendering-only mode for a public
@@ -96,7 +99,8 @@ consume the whole thing as a NuGet package.
   through seed files and MCP.
 - **MCP server** — exposes the entire admin CRUD surface to AI agents generically (no per-type tool
   code), so any content type you add is automatically usable by an AI agent; callers authenticate
-  with per-user personal access tokens and act with that user's roles.
+  with per-user personal access tokens, which act with that user's rights and can be limited further (read only, or a
+  list of permissions).
 - **Operations** — database-backed log with a `/wadmin/logs` viewer, liveness/readiness health
   endpoints, and Data Protection keys in the database so sign-ins and emailed links work on every host.
 - **Security defaults baked in** — configurable Content-Security-Policy, server-side rich-text
@@ -130,10 +134,10 @@ consume the whole thing as a NuGet package.
 | **Output caching** | Yes — output cache + published-content read cache, invalidated across hosts | Yes | Yes | Yes | Yes |
 | **Scheduled publishing** | Yes — publish/unpublish dates on every content type | Yes | Yes | Yes | Yes |
 | **Localization / multilingual content** | Yes — per-language versions, publish state, slugs and URLs, with fallback; admin UI in 4 languages | Yes | Yes | Yes | Yes |
-| **User role-based permissions** | Partial — write/publish roles per content type (Admin, Editor); granular permissions coming soon* | Yes | Yes | Yes | Yes |
+| **User role-based permissions** | Yes — Allow/Deny rules per role on content types, fields, widgets, page types and items, per site, tenant or globally | Yes | Yes | Yes | Yes |
 | **Multi-site / multi-tenant** | Yes — sites by host name, a database per tenant, isolated render hosts; managed through seed files and MCP, no admin screens yet (see [docs/architecture/19-sites.md](docs/architecture/19-sites.md)) | Yes | Yes | Yes | Yes |
 | **Headless** | Coming soon* | Yes | Yes (native for XM Cloud) | Yes (Content Delivery API) | Yes |
-| **Content approval/workflow engine** | Coming later* (lifecycle guards and events exist as the hook) | Yes, configurable | Yes, configurable | Yes, configurable | Yes, configurable |
+| **Content approval/workflow engine** | Partial — submit, approve and reject per content type; a configurable workflow engine coming later* (lifecycle guards and events exist as the hook) | Yes, configurable | Yes, configurable | Yes, configurable | Yes, configurable |
 | **Personalization / A-B testing** | Coming later* (segment variants exist as the hook; a host supplies the segments and the rule that picks one per visitor) | Yes, first-class | Yes, first-class | Limited, via marketplace packages | Yes, first-class |
 
 *maybe
@@ -196,8 +200,9 @@ CMS code. Directives you don't list keep the CMS default; set one to an empty st
 The CMS can expose its admin feature set to AI agents over the Model Context Protocol. It is
 **off by default**; enable it from the `"Mcp"` section. Each Admin then creates a **personal access
 token** on their account's **API tokens** page (Identity → Manage) and sends it as
-`Authorization: Bearer <token>`. A token acts as its user with that user's current roles (only Admins
-may use MCP), and Admins can revoke any token at `/wadmin/apitokens`.
+`Authorization: Bearer <token>`. A token acts as its user with that user's current rights (MCP needs the `mcp.use`
+permission, which only Admins have by default), can be limited to read only or to a list of permissions, and Admins can
+revoke any token at `/wadmin/apitokens`.
 
 ```jsonc
 "Mcp": {

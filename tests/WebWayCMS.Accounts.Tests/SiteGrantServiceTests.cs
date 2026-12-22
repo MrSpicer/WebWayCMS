@@ -8,7 +8,9 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
+using WebWayCMS.Tests.Shared;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -72,6 +74,47 @@ public class SiteGrantServiceTests
         Assert.That(await _service.IsSiteAdminAsync(Caller(_userId), _site, _tenant), Is.True);
         await Grant(SiteGrantScope.System, null);
         Assert.That(await _service.IsSystemAdminAsync(Caller(_userId)), Is.True);
+    }
+
+    [Test]
+    public async Task IsTenantAdminAsync_NeedsATenantOrSystemAdminGrant()
+    {
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await _service.IsTenantAdminAsync(null, _tenant), Is.False);
+            Assert.That(await _service.IsTenantAdminAsync(Caller(_userId), _tenant), Is.False);
+        });
+
+        await Grant(SiteGrantScope.Site, _site);
+        await Grant(SiteGrantScope.Tenant, _tenant, "Editor");
+        await Grant(SiteGrantScope.Tenant, Guid.NewGuid());
+        Assert.That(await _service.IsTenantAdminAsync(Caller(_userId), _tenant), Is.False);
+
+        await Grant(SiteGrantScope.Tenant, _tenant);
+        Assert.That(await _service.IsTenantAdminAsync(Caller(_userId), _tenant), Is.True);
+
+        _context.Set<SiteGrantDTO>().RemoveRange(_context.Set<SiteGrantDTO>());
+        await _context.SaveChangesAsync();
+        await Grant(SiteGrantScope.System, null);
+        Assert.That(await _service.IsTenantAdminAsync(Caller(_userId), Guid.NewGuid()), Is.True);
+    }
+
+    [Test]
+    public async Task AdminChecks_ALimitedToken_IsNeverAnAdmin()
+    {
+        await Grant(SiteGrantScope.System, null);
+        var limited = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, _userId), new Claim(PermissionSubject.TokenPermissionsClaim, "users.manage mcp.use")], "Bearer"));
+        var all = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, _userId), new Claim(PermissionSubject.TokenPermissionsClaim, "* mcp.use")], "Bearer"));
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await _service.IsSystemAdminAsync(limited), Is.False);
+            Assert.That(await _service.IsSiteAdminAsync(limited, _site, _tenant), Is.False);
+            Assert.That(await _service.IsTenantAdminAsync(limited, _tenant), Is.False);
+            Assert.That(await _service.IsSystemAdminAsync(all), Is.True, "a token holding * is not limited");
+        });
     }
 
     [Test]
@@ -149,5 +192,29 @@ public class SiteGrantServiceTests
             Assert.That(await _service.IsSystemAdminAsync(Caller(_userId)), Is.False);
             Assert.That(await _service.IsSystemAdminAsync(Caller("other")), Is.True);
         });
+    }
+
+    [Test]
+    public async Task SetGrantsAsync_RecordsTheUsersRolesAtTheScope_WhenTheyChange()
+    {
+        var editor = new IdentityRole("Editor") { NormalizedName = "EDITOR" };
+        _context.Set<IdentityRole>().Add(editor);
+        _context.Set<IdentityUserRole<string>>().Add(new IdentityUserRole<string> { UserId = _userId, RoleId = editor.Id });
+        await _context.SaveChangesAsync();
+        var changes = new ListAccessChangeRecorder();
+        var service = new SiteGrantService(_context, changes);
+
+        await service.SetGrantsAsync(_userId, ["Admin"], SiteGrantScope.Site, _site);
+        await service.SetGrantsAsync(_userId, ["admin"], SiteGrantScope.Site, _site);
+        await service.SetGrantsAsync(_userId, ["Admin"], SiteGrantScope.Tenant, _tenant);
+        await service.SetGrantsAsync(_userId, ["Admin"], SiteGrantScope.System, null);
+
+        Assert.That(changes.Changes.Select(c => (c.Kind, c.UserId, c.Scope, c.ScopeId, string.Join(",", c.RolesBefore!), string.Join(",", c.RolesAfter!))),
+            Is.EqualTo(new[]
+            {
+                (AccessChangeKind.UserRolesChanged, (string?)_userId, (PermissionRuleScope?)PermissionRuleScope.Site, (Guid?)_site, "", "Admin"),
+                (AccessChangeKind.UserRolesChanged, _userId, PermissionRuleScope.Tenant, _tenant, "", "Admin"),
+                (AccessChangeKind.UserRolesChanged, _userId, PermissionRuleScope.System, null, "Editor", "Admin,Editor"),
+            }));
     }
 }

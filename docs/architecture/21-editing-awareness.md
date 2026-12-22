@@ -115,7 +115,8 @@ MCP writes therefore need no extra code. They are recorded with `Via = Mcp` and 
   `EditingAwarenessViewModel`. `EditingScreenObserver`, an [`IAdminScreenObserver`](09-cms-presentation.md#admin-slots),
   calls it for `AdminContentController.Edit`, the failed-save re-render of `EditPost`
   (which keeps the cursor the form posted back in `__wwEditingCursor`), and `ZoneEdit` / `PageZones` / `LayoutZones`.
-- **`BeatAsync(user, request)`**:
+- **`BeatAsync(user, request)`** answers nothing (null) for an item the user may not view
+  ([Area 24 §7](24-permissions.md#7-reads)). Otherwise it:
   1. Records presence.
   2. Lists the other live sessions in the screen's **group**: its item, plus its root. A page's form, its zone
      editor, and the single-zone editors of its zones therefore see each other. Entries are grouped per user and
@@ -129,14 +130,17 @@ MCP writes therefore need no extra code. They are recorded with `Via = Mcp` and 
   4. Returns the new cursor and the server clock.
 
   **`makesStale`** is true for `Created`, `Edited`, `Restored`, `PublishReverted` and `Deleted`. `Published`,
-  `Unpublished` and `VersionDeleted` are informational.
+  `Unpublished`, `VersionDeleted`, `Submitted`, `Approved` and `Rejected` are informational (a review action changes no
+  content).
 - **`ListActiveForNodesAsync(user, ids)`** serves the list rows, at most 200 ids. An editor counts for its item and for
   its root, so a page row shows the people in its zone editor.
 - **`ListActiveAsync(node?)`** serves MCP.
 
+Both lists leave out the items the user may not view (`IContentPermissionFilters.AllowedAsync`).
+
 ## 5. Endpoints and Client
 
-`AdminEditingController` (`/wadmin/editing`) is Admin-only and uses antiforgery. It answers 404 while
+`AdminEditingController` (`/wadmin/editing`) needs `admin.use` and uses antiforgery. It answers 404 while
 `EditingAwareness:Enabled` is false, and on a rendering-only host (whose MVC parts include the controller, but which
 registers no editing model):
 

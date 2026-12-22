@@ -8,6 +8,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Pages;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.WidgetInheritance;
 using WebWayCMS.ViewComponents.SlotDiscovery;
 
@@ -194,7 +195,7 @@ public class ContentZoneViewComponent : ViewComponent
                     renderLog.ItemRendered(item.Id);
             }
 
-            ViewData["ComponentsByCategory"] = await _registry.GetComponentsByCategoryAsync(ct);
+            ViewData["ComponentsByCategory"] = await UsableComponentsAsync(vm.Id, ct);
             return View("Edit", vm);
         }
 
@@ -202,6 +203,24 @@ public class ContentZoneViewComponent : ViewComponent
             return Content(string.Empty);
 
         return View(vm);
+    }
+
+    /// <summary>
+    /// The widgets the editor offers for the zone: those the user may add to it (a create of the widget,
+    /// <see cref="IContentFieldAccess.UsableComponentsAsync"/>); every widget without the permission services.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<WidgetRegistrationInfo>>> UsableComponentsAsync(Guid zoneNodeId, CancellationToken ct)
+    {
+        var byCategory = await _registry.GetComponentsByCategoryAsync(ct);
+        if (HttpContext.RequestServices?.GetService<IContentFieldAccess>() is not { } access)
+            return byCategory;
+        var usable = await access.UsableComponentsAsync(
+            ZoneItemComponentDescriber.ItemContentType, zoneNodeId == Guid.Empty ? null : zoneNodeId,
+            byCategory.Values.SelectMany(c => c).Select(w => w.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), ct);
+        return byCategory
+            .Select(c => (c.Key, Widgets: (IReadOnlyList<WidgetRegistrationInfo>)c.Value.Where(w => usable.Contains(w.Name)).ToList()))
+            .Where(c => c.Widgets.Count > 0)
+            .ToDictionary(c => c.Key, c => c.Widgets);
     }
 
     /// <summary>Marks the items whose widget this host does not have: invoking an unknown view component throws.</summary>

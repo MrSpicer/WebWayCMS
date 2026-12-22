@@ -7,13 +7,13 @@
     var newUrl = Url.Action("Create", "AdminContent", new { contentType = "cmsroutes" })!;
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("CMS Routes").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Route").Value }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("CMS Routes").Value) { NewUrl = newUrl, NewContentType = "cmsroutes", NewLabel = Localizer.GetString("New Route").Value }' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (!Model.Routes.Any())
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-route", Localizer.GetString("No routes yet").Value) { Subtitle = Localizer.GetString("Create routes to map URL patterns to controllers.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Route").Value }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-route", Localizer.GetString("No routes yet").Value) { Subtitle = Localizer.GetString("Create routes to map URL patterns to controllers.").Value, CreateContentType = "cmsroutes", CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Route").Value }' />
         }
         else
         {

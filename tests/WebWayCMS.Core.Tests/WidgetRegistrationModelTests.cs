@@ -97,7 +97,6 @@ public class WidgetRegistrationModelTests
             Assert.That(_admin.IndexViewPath, Does.Contain("Index.cshtml"));
             Assert.That(_admin.UpsertViewPath, Does.Contain("WidgetRegistrationUpsert.cshtml"));
             Assert.That(_model.SupportsVersionHistory, Is.True);
-            Assert.That(_admin.WriteRoles, Is.Null);
             Assert.That(_admin.HasSecondaryApiList, Is.False);
             Assert.That(_admin.RegistryHandler, Is.Not.Null);
             Assert.That(_admin.IsCultureNeutral, Is.True);

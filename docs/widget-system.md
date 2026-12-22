@@ -50,15 +50,18 @@ wrappers, so a Layout sits flush on an admin page.
 ### Dashboard widgets
 
 The `/wadmin` Dashboard is a seeded `GenericAdminPage` (default `Index` view) whose `Main` zone holds a Rich Text header,
-a `OneThirdTwoThird` Layout with **Quick Actions** (`DashboardQuickActions`) and **Recent Changes**
-(`DashboardRecentChanges`), then **Content** (`DashboardContentTypes`), **Site** (`DashboardSiteSummary`) and **System**
-(`DashboardSystemTypes`). The five widgets (category "Dashboard") derive from
+a `OneThirdTwoThird` Layout with **Quick Actions** (`DashboardQuickActions`), **Recent Changes**
+(`DashboardRecentChanges`) and **Awaiting Review** (`DashboardAwaitingReview`), then **Content** (`DashboardContentTypes`),
+**Site** (`DashboardSiteSummary`) and **System** (`DashboardSystemTypes`). The six widgets (category "Dashboard") derive from
 `DashboardWidgetViewComponent`: each loads one `IDashboardModel` method (the described content types are memoized per
 request), ships only `admin.default` and `edit.default` (a description card), and renders nothing on a public page, for
 anyone but an Admin, or on a rendering-only host (no `IDashboardModel` there). They can be rearranged, removed or added
 to any admin page in the zone editor like any widget. Recent Changes is the one with a configuration
 (`DashboardRecentChangesConfiguration`): its `IncludeEveryLanguage` checkbox (default off) widens the list from the
-selected culture's changes to every language's, each row named with its language and linking there.
+selected culture's changes to every language's, each row named with its language and linking there. Awaiting Review lists
+the selected culture's drafts in review that the user may approve (the gate decides, so approving one's own change needs
+`content.approve-own`), longest waiting first, and renders nothing when none waits
+([Area 24](architecture/24-permissions.md#10-review)).
 
 **Removing a package from a host that used it** leaves its `WidgetRegistrations` rows and zone items in the database.
 Public pages skip a widget that is not installed, and the zone editor shows the item with a notice so that it can be
@@ -251,7 +254,7 @@ widget (`SupportsList = true`):
 
 ### Built-in Log Viewer widget
 
-**`LogViewerViewComponent`** (category **System**, `SupportsList = true`, routable, read-only, Admin only) shows the
+**`LogViewerViewComponent`** (category **System**, `SupportsList = true`, routable, read-only, for who holds `logs.view`) shows the
 database log through `ILogEntryStore` (see [07 → Database logging](architecture/07-cms-bootstrap.md#database-logging)).
 The `WebWayCMS.Logging` package ships it and seeds it in List mode on `/wadmin/logs`. **List** renders the entry table (newest first; `?level=` minimum
 level, `?from=`/`?to=` UTC times, `?q=` text over message, exception and category; `?skip=` paging; page size from
@@ -261,9 +264,9 @@ properties) with the `admin.*` view; **Single** renders only the entry on its ow
 
 ### Built-in user-management widgets: Users and User Roles
 
-Two Admin-only widgets (category **Users**) manage accounts from an admin page. The CMS seeds the Users widget
+Two widgets (category **Users**; Users needs `users.manage`, User Roles `roles.manage`) manage accounts from an admin page. The CMS seeds the Users widget
 on `/wadmin/users` and the User Roles widget on `/wadmin/roles`. Only `admin.*`, `adminlist.*` and `edit.*` views ship (in `WebWayCMS.UserManagement`), so on a public page
-they render nothing, even for an Admin, and they render nothing for a non-Admin anywhere. A host can add
+they render nothing, even for an Admin, and they render nothing anywhere for a user without their permission. A host can add
 `view.*` views to opt in. Their forms post to `/wadmin/usermanagement/…` (`AdminUserManagementController`). See
 [08 → User Management](architecture/08-identity-auth.md#12-user-management-users--user-roles-widgets).
 
@@ -274,8 +277,9 @@ they render nothing, even for an Admin, and they render nothing for a non-Admin 
     a Single-mode copy of its configuration). It yields on another item's widget route.
   - **Single** shows the route's user, else the configured `UserId`, else nothing.
   - Like Article, a List and a Single on one page would claim the same route.
-- **`UserRolesViewComponent`** (no configuration) lists roles with member counts and creates, renames and
-  deletes custom roles. It steps aside on a widget route (e.g. the Users management screen on the same page).
+- **`UserRolesViewComponent`** (no configuration) lists roles with member counts and creates, renames, copies and
+  deletes custom roles. With `?role={name}` it shows that role's permission matrix
+  ([Area 24](architecture/24-permissions.md#11-permission-screens)). It steps aside on a widget route (e.g. the Users management screen on the same page).
 
 ---
 

@@ -4,9 +4,9 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
-using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.PageSets;
 
 namespace WebWayCMS.Data.Tests.Lifecycle;
 
@@ -72,7 +72,7 @@ public class ContentZoneServiceLifecycleTests
         await _service.AddItemAsync(_zone, NewItem());
 
         Assert.That(_lifecycle.Runs.First().Operation,
-            Is.EqualTo(new ContentOperation(ContentLifecycleAction.Save, "contentzoneitems", null, _page)));
+            Is.EqualTo(new ContentOperation(ContentLifecycleAction.Save, "contentzoneitems", null, _page, ComponentKey: "ContentBlock")));
     }
 
     [Test]
@@ -97,7 +97,7 @@ public class ContentZoneServiceLifecycleTests
         Assert.Multiple(() =>
         {
             Assert.That(updated, Is.False);
-            Assert.That(Only(), Is.EqualTo(new ContentOperation(ContentLifecycleAction.Save, "contentzoneitems", itemNodeId, _page)));
+            Assert.That(Only(), Is.EqualTo(new ContentOperation(ContentLifecycleAction.Save, "contentzoneitems", itemNodeId, _page, ComponentKey: "ContentBlock")));
         });
     }
 

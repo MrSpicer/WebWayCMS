@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
+using WebWayCMS.Services.Permissions;
+
 namespace WebWayCMS.Mcp;
 
 /// <summary>
@@ -17,8 +19,8 @@ public static class McpApplicationBuilderExtensions
     /// <summary>
     /// Maps the MCP server at the configured path when enabled. Every request must authenticate with a
     /// personal access token (<see cref="McpTokenAuthenticationHandler"/>, the only scheme the policy
-    /// accepts) whose user is an Admin, mirroring the Admin-only admin UI; each write tool also checks
-    /// its content type's roles. No-ops when <see cref="McpOptions.Enabled"/> is false.
+    /// accepts) whose user may use MCP (<see cref="McpPermissions.Use"/>) on the token's site; each tool also checks its
+    /// own permissions. No-ops when <see cref="McpOptions.Enabled"/> is false.
     /// </summary>
     public static WebApplication MapWebWayCmsMcp(this WebApplication app)
     {
@@ -28,8 +30,7 @@ public static class McpApplicationBuilderExtensions
 
         var policy = new AuthorizationPolicyBuilder(McpTokenAuthenticationHandler.SchemeName)
             .RequireAuthenticatedUser()
-            .RequireRole(PreviewConstants.AdminRole)
-            .AddRequirements(new McpTokenSiteRequirement())
+            .AddRequirements(new PermissionRequirement(McpPermissions.Use), new McpTokenSiteRequirement())
             .Build();
 
         app.MapMcp(options.Path).RequireAuthorization(policy);

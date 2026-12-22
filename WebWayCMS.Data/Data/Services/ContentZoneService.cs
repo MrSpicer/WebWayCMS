@@ -5,6 +5,8 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.Review;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
@@ -38,6 +40,8 @@ public sealed class ContentZoneService : IContentZoneService
     private readonly ICmsTransaction _transaction;
     private readonly IContentLifecycle _lifecycle;
     private readonly IContentVariantScope _variantScope;
+    private readonly IContentPermissionFilters? _readFilters;
+    private readonly IContentDraftOpener? _draftOpener;
 
     /// <summary>The content type key of zone items (the lifecycle gate's key for item writes).</summary>
     internal const string ItemTypeKey = "contentzoneitems";
@@ -55,6 +59,8 @@ public sealed class ContentZoneService : IContentZoneService
     /// <param name="lifecycle">
     /// The content lifecycle gate every public write runs through; null (unit tests) runs them ungated.
     /// </param>
+    /// <param name="readFilters">Narrows the public site's item reads to what the visitor may view; null filters nothing.</param>
+    /// <param name="draftOpener">Puts a page whose widgets changed back up for approval; null when nothing needs approval.</param>
     public ContentZoneService(
         CmsDbContext context,
         IContentStore<ContentZoneDTO> zoneStore,
@@ -66,8 +72,12 @@ public sealed class ContentZoneService : IContentZoneService
         IPageSetRecorder recorder,
         IContentReadCache? readCache = null,
         IContentLifecycle? lifecycle = null,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        IContentPermissionFilters? readFilters = null,
+        IContentDraftOpener? draftOpener = null)
     {
+        _readFilters = readFilters;
+        _draftOpener = draftOpener;
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _zoneStore = zoneStore ?? throw new ArgumentNullException(nameof(zoneStore));
         _itemStore = itemStore ?? throw new ArgumentNullException(nameof(itemStore));
@@ -93,8 +103,9 @@ public sealed class ContentZoneService : IContentZoneService
 
     // ─── item resolution ──────────────────────────────────────────────────────
 
-    public Task<List<ContentZoneItemDTO>> GetItemsAsync(Guid zoneNodeId, CancellationToken ct = default)
-        => PublishedCachedAsync(
+    public async Task<List<ContentZoneItemDTO>> GetItemsAsync(Guid zoneNodeId, CancellationToken ct = default)
+    {
+        var items = await PublishedCachedAsync(
             $"items:{zoneNodeId}",
             async token => await _context.Set<ContentZoneItemDTO>()
                 .AsNoTracking()
@@ -104,6 +115,9 @@ public sealed class ContentZoneService : IContentZoneService
                 .OrderBy(ZoneRelations.ZoneOrdinal)
                 .ToListAsync(token),
             ct);
+        // The public site shows the widgets the visitor may view, decided after the shared cache.
+        return _readFilters is { IsPublic: true } ? await _readFilters.VisibleAsync(ItemTypeKey, items, ct) : items;
+    }
 
     // ─── zone reads ───────────────────────────────────────────────────────────
 
@@ -404,7 +418,12 @@ public sealed class ContentZoneService : IContentZoneService
     private async Task RecordAsync(Guid zoneNodeId, string note, CancellationToken ct)
     {
         foreach (var pageNodeId in await _tree.GetPagesForZoneAsync(zoneNodeId, ct))
+        {
+            // Before the history entry, so it holds the page's new draft.
+            if (_draftOpener != null)
+                await _draftOpener.OpenAsync(pageNodeId, note, ct);
             await _recorder.RecordDraftAsync(pageNodeId, note, ct);
+        }
     }
 
     private async Task<string> ZoneNameAsync(Guid zoneNodeId, CancellationToken ct)
@@ -462,7 +481,8 @@ public sealed class ContentZoneService : IContentZoneService
         if (item == null) throw new ArgumentNullException(nameof(item));
 
         return await _lifecycle.RunAsync(
-            new ContentOperation(ContentLifecycleAction.Save, ItemTypeKey, null, await GetParentPageNodeForZoneAsync(zoneNodeId, ct)),
+            new ContentOperation(ContentLifecycleAction.Save, ItemTypeKey, null, await GetParentPageNodeForZoneAsync(zoneNodeId, ct),
+                ComponentKey: item.ComponentName),
             c => AddItemCoreAsync(zoneNodeId, item, c),
             reason => throw new InvalidOperationException(reason), ct);
     }
@@ -593,8 +613,10 @@ public sealed class ContentZoneService : IContentZoneService
         if (nodeId == Guid.Empty)
             return false;
 
+        // The widget it names: a container's view change (another widget) needs a create of that widget too.
+        var operation = await ItemOperationAsync(ContentLifecycleAction.Save, nodeId, ct);
         return await _lifecycle.RunAsync(
-            await ItemOperationAsync(ContentLifecycleAction.Save, nodeId, ct),
+            string.IsNullOrEmpty(item.ComponentName) ? operation : operation with { ComponentKey = item.ComponentName },
             c => UpdateItemGatedAsync(item, nodeId, expectedVersionNumber, remap, c),
             _ => false, ct);
     }

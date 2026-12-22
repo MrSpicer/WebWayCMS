@@ -1,18 +1,21 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.PageHistory;
+using WebWayCMS.Services.Permissions;
 
 namespace WebWayCMS.Controllers.Admin;
 
 /// <summary>
 /// The page editor's page-set history: every publish of a page with all of its zone items, which an
-/// admin can inspect, compare with the current drafts, preview, revert to (as drafts) or delete.
+/// admin can inspect, compare with the current drafts, preview, revert to (as drafts) or delete. Every action needs
+/// <see cref="ContentPermissions.Restore"/> on the page (or page layout).
 /// </summary>
-[Authorize(Roles = "Admin")]
+[RequirePermission(KernelPermissions.UseAdmin)]
 [Route("wadmin/contentzones/page/{pageNodeId:guid}/history")]
 [AdminHostOnly]
 public class AdminPageHistoryController : Controller
@@ -22,12 +25,31 @@ public class AdminPageHistoryController : Controller
     private readonly IPageHistoryModel _model;
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
+    private readonly IItemPermissions? _items;
 
-    public AdminPageHistoryController(IPageHistoryModel model, IContentVariantScope? variantScope = null, ISiteContext? siteContext = null)
+    /// <param name="items">Decides the restore check; without it (a host with no permission rules) every action is refused.</param>
+    public AdminPageHistoryController(
+        IPageHistoryModel model, IContentVariantScope? variantScope = null, ISiteContext? siteContext = null, IItemPermissions? items = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _variantScope = variantScope;
         _siteContext = siteContext;
+        _items = items;
+    }
+
+    /// <summary>403 unless the user may restore the page whose history is asked for.</summary>
+    public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(next);
+        if (context.ActionArguments.TryGetValue("pageNodeId", out var value) && value is Guid pageNodeId
+            && _items != null
+            && await _items.AllowsAsync(User, ContentPermissions.Restore, pageNodeId, ct: HttpContext.RequestAborted))
+        {
+            await next();
+            return;
+        }
+        context.Result = Forbid();
     }
 
     [HttpGet("")]

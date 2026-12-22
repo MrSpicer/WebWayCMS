@@ -2,6 +2,7 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Mvc;
 
+using WebWayCMS.Accounts;
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
@@ -55,8 +56,8 @@ public class UsersViewComponent : WidgetViewComponent, IRoutableViewComponent
         if (mode == WidgetRenderMode.Edit)
             return ModeView(config, config);
 
-        // Admin pages only, and Admins only: nothing renders on a public page or for anyone else.
-        if (mode is WidgetRenderMode.View or WidgetRenderMode.List || !HttpContext.User.IsInRole(UserProfileRules.AdminRole))
+        // Admin pages only, and only for who may manage users: nothing renders on a public page or for anyone else.
+        if (mode is WidgetRenderMode.View or WidgetRenderMode.List || !await IsAllowedAsync(AccountsPermissions.ManageUsers))
             return Content(string.Empty);
 
         var ct = HttpContext.RequestAborted;

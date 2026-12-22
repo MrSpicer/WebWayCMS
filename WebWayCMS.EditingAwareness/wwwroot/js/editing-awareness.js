@@ -38,6 +38,9 @@
         Unpublished: { item: [T('You{0} took this offline'), T('{0} took this offline')], page: [T('You{0} took something on this page offline'), T('{0} took something on this page offline')] },
         VersionDeleted: { item: [T('You{0} deleted an old version of this'), T('{0} deleted an old version of this')], page: [T('You{0} deleted an old version of something on this page'), T('{0} deleted an old version of something on this page')] },
         PublishReverted: { item: [T('You{0} changed this'), T('{0} changed this')], page: [T('You{0} changed something on this page'), T('{0} changed something on this page')] },
+        Submitted: { item: [T('You{0} sent this for approval'), T('{0} sent this for approval')], page: [T('You{0} sent something on this page for approval'), T('{0} sent something on this page for approval')] },
+        Approved: { item: [T('You{0} approved this'), T('{0} approved this')], page: [T('You{0} approved something on this page'), T('{0} approved something on this page')] },
+        Rejected: { item: [T('You{0} sent this back to draft'), T('{0} sent this back to draft')], page: [T('You{0} sent something on this page back to draft'), T('{0} sent something on this page back to draft')] },
         Saved: { item: [T('You{0} saved this'), T('{0} saved this')], page: [T('You{0} saved something on this page'), T('{0} saved something on this page')] }
     };
 

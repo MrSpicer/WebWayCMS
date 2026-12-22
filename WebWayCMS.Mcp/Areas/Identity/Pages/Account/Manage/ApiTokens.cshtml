@@ -1,5 +1,6 @@
 @page
 @using WebWayCMS.Data.Models
+@using WebWayCMS.Data.Services
 @model ApiTokensModel
 @{
     ViewData["Title"] = Localizer.GetString("API tokens").Value;
@@ -59,6 +60,24 @@
             <button type="submit" class="button is-primary">@Localizer["Create token"]</button>
         </div>
     </div>
+    <fieldset class="field" data-testid="token-access">
+        <legend class="label">@Localizer["Access"]</legend>
+        <div class="radios">
+            <label class="radio"><input type="radio" name="Access" value="@ApiTokensModel.FullAccess" checked /> @Localizer["Full access"]</label>
+            <label class="radio"><input type="radio" name="Access" value="@ApiTokensModel.ReadOnlyAccess" /> @Localizer["Read only"]</label>
+            <label class="radio"><input type="radio" name="Access" value="@ApiTokensModel.CustomAccess" /> @Localizer["Only the permissions below"]</label>
+        </div>
+        <details class="mt-2" data-testid="token-permissions">
+            <summary>@Localizer["Permissions"]</summary>
+            <div class="checkboxes mt-2">
+                @foreach (var permission in Model.Choices)
+                {
+                    <label class="checkbox"><input type="checkbox" name="Permissions" value="@permission.Key" /> @Localizer.GetString(permission.DisplayName)</label>
+                }
+            </div>
+        </details>
+        <p class="help">@Localizer["A token can do at most what you can. Read only lets it view content; a token limited to some permissions is refused everything else, including site and tenant administration."]</p>
+    </fieldset>
     @if (Model.Sites.Count > 1)
     {
         <fieldset class="field" data-testid="token-sites">
@@ -84,6 +103,7 @@
                 <th>@Localizer["Created"]</th>
                 <th>@Localizer["Expires"]</th>
                 <th>@Localizer["Last used"]</th>
+                <th>@Localizer["Access"]</th>
                 @if (Model.Sites.Count > 1)
                 {
                     <th>@Localizer["Sites"]</th>
@@ -103,6 +123,7 @@
                     <td>@token.CreatedUtc.ToLocalTime().ToString("g")</td>
                     <td>@(token.ExpiresUtc?.ToLocalTime().ToString("g") ?? Localizer.GetString("Never").Value)</td>
                     <td>@(token.LastUsedUtc?.ToLocalTime().ToString("g") ?? Localizer.GetString("Never").Value)</td>
+                    <td data-testid="token-access-list">@ApiTokenAccess.Describe(token, Model.Choices, text => Localizer.GetString(text).Value)</td>
                     @if (Model.Sites.Count > 1)
                     {
                         var limitedTo = Model.TokenSites[token.Id];

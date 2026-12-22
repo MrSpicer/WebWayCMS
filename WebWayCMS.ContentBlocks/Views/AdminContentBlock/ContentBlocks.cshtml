@@ -16,13 +16,13 @@
         .GetAsync(Model.ContentBlocks.Select(b => b.NodeId).ToList());
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Content Blocks").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Content Block").Value }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Content Blocks").Value) { NewUrl = newUrl, NewContentType = "contentblocks", NewLabel = Localizer.GetString("New Content Block").Value }' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (Model.Paging.Total == 0)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-cube", Localizer.GetString("No content blocks yet").Value) { Subtitle = Localizer.GetString("Create reusable content blocks to embed across your site.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Content Block").Value }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-cube", Localizer.GetString("No content blocks yet").Value) { Subtitle = Localizer.GetString("Create reusable content blocks to embed across your site.").Value, CreateContentType = "contentblocks", CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Content Block").Value }' />
         }
         else
         {
