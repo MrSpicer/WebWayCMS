@@ -6,6 +6,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Logging;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Interfaces;
+using WebWayCMS.Logging;
 using WebWayCMS.ViewComponents;
 using WebWayCMS.Widgets.Configuration;
 using WebWayCMS.Widgets.Models;
@@ -63,8 +64,8 @@ public class LogViewerViewComponent : WidgetViewComponent, IRoutableViewComponen
         if (mode == WidgetRenderMode.Edit)
             return ModeView(config, config);
 
-        // Admin pages only, and Admins only: nothing renders on a public page or for anyone else.
-        if (mode is WidgetRenderMode.View or WidgetRenderMode.List || !HttpContext.User.IsInRole(UserProfileRules.AdminRole))
+        // Admin pages only, and only for who may view logs: nothing renders on a public page or for anyone else.
+        if (mode is WidgetRenderMode.View or WidgetRenderMode.List || !await IsAllowedAsync(LoggingPermissions.View))
             return Content(string.Empty);
 
         var ct = HttpContext.RequestAborted;

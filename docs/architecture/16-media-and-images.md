@@ -106,7 +106,7 @@ never matched for dispatch.)
 
 ## 6. Upload
 
-`MediaApiController` (`/api/media`, `[Authorize(Roles = "Admin")]`) is deliberately thin — all real
+`MediaApiController` (`/api/media`, needs `admin.use`) is deliberately thin — all real
 logic sits in `ImageValidator` and `MediaLibrary`, which live in coverage-gated projects.
 
 | Route | Purpose |

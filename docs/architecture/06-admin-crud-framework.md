@@ -5,10 +5,10 @@
 - `WebWayCMS.Controllers.Admin.Handlers` — `IAdminCrudHandler`, `RelatedChild`, `IAdminHandlerRegistry`, `IAdminRegistryHandler`, `AdminSaveResult` (contracts, in **`WebWayCMS.Core`**); `AdminHandlerRegistry` (implementation, in **`WebWayCMS.Admin`**)
 - `WebWayCMS.Controllers.Api` — `ContentZoneApiController` (in **`WebWayCMS.Admin`**)
 
-**Depends on:** Content Domain Models (resolves handlers), Content Zone Component Framework (zone controller uses `IWidgetRegistry`), Identity (`[Authorize]`), Form Generation Metadata (tag helper in views)
+**Depends on:** Content Domain Models (resolves handlers), Content Zone Component Framework (zone controller uses `IWidgetRegistry`), Identity and Permissions (`[RequirePermission]`, the lifecycle gate), Form Generation Metadata (tag helper in views)
 
 > **Versioning (Node/Version model):** the version routes are keyed on `nodeId`, and `IAdminCrudHandler`
-> exposes `SupportsPublishing`, `PublishRoles`, `PublishAsync`, `UnpublishAsync` and one-step
+> exposes `SupportsPublishing`, `PublishAsync`, `UnpublishAsync` and one-step
 > `RestoreVersionAsync`, behind the routes `POST publish|unpublish/{nodeId}`,
 > `POST versions/{nodeId}/restore/{id}` and `GET preview/{nodeId}`. See [01-data-tier](01-data-tier.md).
 **Consumed by:** The MCP toolsets, which dispatch through the same `IAdminHandlerRegistry`. Otherwise a leaf layer
@@ -37,7 +37,7 @@ calls) adds a `ContentTypeDescriptor` (key, CLR type, optional starting names); 
 sync keeps one versioned **`ContentTypeRegistrations`** row per key (`ContentTypeRegistrationDTO`: code-owned
 `ContentTypeKey`/`ClrTypeName`, admin-edited `DisplayName`, `PluralDisplayName`, `Description`, `Category`,
 `IconClass`, `Order`; no `IsActive` — a registration is metadata only and never changes whether a type works).
-`ContentTypeRegistrationModel` (key `contenttypes`, Admin only, navbar Advanced → Content Types) edits, publishes
+`ContentTypeRegistrationModel` (key `contenttypes`, navbar Advanced → Content Types) edits, publishes
 and restores them; create and delete are refused (admin and MCP), and a row whose key is no longer registered is
 flagged "Orphaned". The **published** registration's names (`IContentTypeRegistrationService`, read once per
 request; `ContentTypeRegistrationNames.DisplayNameOr/PluralDisplayNameOr` with the caller's fallback) label the
@@ -74,7 +74,6 @@ public interface IAdminCrudHandler
     string ContentType { get; }      // URL segment, e.g. "contentblocks"
     string DisplayName { get; }      // Human-readable, e.g. "Content Block"
     bool IsContentType => true;      // false for admin surfaces over other tables (cmsroutes, formcomponents)
-    string[]? WriteRoles { get; }    // null = Admin only; ["Admin","Editor"] to allow editors
     string IndexViewPath { get; }    // Absolute Razor view path for the list view
     string UpsertViewPath { get; }   // Absolute Razor view path for create/edit form
 
@@ -94,7 +93,6 @@ public interface IAdminCrudHandler
     bool SupportsPublishing => true;
     bool DeleteRemovesItem => false;   // true for zone items: a delete in a translation removes it there
     bool SupportsPreview => false;
-    string[]? PublishRoles => WriteRoles;
     Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default);
     Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default);
     Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, CancellationToken ct = default);
@@ -159,7 +157,7 @@ which fills any relation property named in the query), and, for an ordered relat
 buttons (`relation-children.js`, copied by `CopyViewScripts`) that post the whole order to
 `POST /wadmin/{childType}/relations/{relationName}/{parentNodeId}/reorder`.
 
-**Content zone items** are the top-level handler `ContentZoneItemModel` (`contentzoneitems`, Admin-only,
+**Content zone items** are the top-level handler `ContentZoneItemModel` (`contentzoneitems`,
 `SupportsPublishing = false`: items go live with their page or page layout; screens in `ContentZoneItemAdminHandler`). Its
 `ContentZoneNodeId` is the ordered `Zone` containment, hidden on the form and `ShowInParentAdmin = false` (the
 zone editor is their editor). Every write delegates to `ContentZoneModel` / `IContentZoneService`, so page-draft
@@ -210,7 +208,7 @@ Constructed from all `IAdminCrudHandler` instances resolved from DI at the start
 
 ## 6. `AdminContentController` Route Map
 
-All routes are prefixed with `/wadmin` and require `[Authorize(Roles = "Admin")]`.
+All routes are prefixed with `/wadmin` and require `admin.use` (`[RequirePermission(KernelPermissions.UseAdmin)]`).
 
 **Top-level CRUD:**
 
@@ -361,13 +359,13 @@ Adding or removing an item also calls `IRouteRegistrationService.TryRegisterWidg
 
 ## 10. Authorization
 
-- All admin routes require `[Authorize(Roles = "Admin")]` at the controller level
-- Write operations (POST edit, POST delete) additionally check `handler.WriteRoles`:
-  - `null` → only users in `Admin` role may write
-  - `["Admin", "Editor"]` → users in either role may write
-  - Returns `Forbid()` (403) if the check fails
-
-`UserService.IsUserAdmin` and `IsUserAuthor` are available in views for conditional rendering (e.g., showing/hiding edit buttons). See [Area 8](08-identity-auth.md).
+- Every admin controller requires the named permission `admin.use` (`[RequirePermission(KernelPermissions.UseAdmin)]`); a
+  screen for one module's data requires that module's permission instead (`users.manage` for user management)
+- Every write action asks the content lifecycle gate (`IContentLifecycle.AuthorizeAsync`) whether the user may do that
+  action on the item, which the permission rules decide ([Area 24](24-permissions.md) §5); a refusal is `Forbid()` (403).
+  Without a gate (unit tests) every write is refused
+- "New …" on a children panel and in the reference picker shows only to who may create the target type
+  (`ContentCreateAccess`)
 
 ---
 

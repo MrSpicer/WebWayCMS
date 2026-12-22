@@ -4,6 +4,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.PageHistory;
@@ -23,10 +24,12 @@ public sealed class PageHistoryToolset
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
     private readonly IEnumerable<IContentVariantAxis>? _variantAxes;
+    private readonly IItemPermissions? _items;
 
     public PageHistoryToolset(IPageHistoryModel model, IMcpCaller caller, IContentVariantScope? variantScope = null,
-        ISiteContext? siteContext = null, IEnumerable<IContentVariantAxis>? variantAxes = null)
+        ISiteContext? siteContext = null, IEnumerable<IContentVariantAxis>? variantAxes = null, IItemPermissions? items = null)
     {
+        _items = items;
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
         _variantScope = variantScope;
@@ -45,6 +48,7 @@ public sealed class PageHistoryToolset
         CancellationToken ct = default)
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
+        await RequireRestoreAsync(pageNodeId, ct);
         return await _model.GetIndexAsync(pageNodeId, skip, take, ct)
            ?? throw new McpException($"No page or page layout found with nodeId '{pageNodeId}'.");
     }
@@ -60,6 +64,7 @@ public sealed class PageHistoryToolset
         CancellationToken ct = default)
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
+        await RequireRestoreAsync(pageNodeId, ct);
         object? vm = compareWithCurrent
             ? await _model.GetCompareAsync(pageNodeId, entryId, ct)
             : await _model.GetEntryAsync(pageNodeId, entryId, ct);
@@ -77,8 +82,7 @@ public sealed class PageHistoryToolset
         CancellationToken ct = default)
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        // AdminPageHistoryController is Admin-only.
-        McpToolHelpers.RequireAdmin(_caller);
+        await RequireRestoreAsync(pageNodeId, ct);
         var (success, error) = await _model.RevertAsync(pageNodeId, entryId, stateToken, ct);
         if (!success)
             throw new McpException(error!);
@@ -95,9 +99,13 @@ public sealed class PageHistoryToolset
         CancellationToken ct = default)
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        McpToolHelpers.RequireAdmin(_caller);
+        await RequireRestoreAsync(pageNodeId, ct);
         if (!await _model.DeleteAsync(pageNodeId, entryId, ct))
             throw new McpException($"No history entry '{entryId}' found for page '{pageNodeId}'.");
         return new McpDeleteResult(true);
     }
+
+    /// <summary>Page history is for whoever may restore the page (as on the admin's history screens).</summary>
+    private Task RequireRestoreAsync(Guid pageNodeId, CancellationToken ct)
+        => McpToolHelpers.RequireOnItemAsync(_caller, _items, ContentPermissions.Restore, pageNodeId, ct);
 }

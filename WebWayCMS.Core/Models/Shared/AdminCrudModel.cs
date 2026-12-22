@@ -41,9 +41,7 @@ public abstract class AdminCrudModel<TDto> : IAdminCrudHandler
     // ─── admin screens ──────────────────────────────────────────────────────
 
     public virtual bool IsCultureNeutral => false;
-    public virtual string[]? WriteRoles => null;
     public virtual bool SupportsPreview => false;
-    public virtual string[]? PublishRoles => WriteRoles;
 
     public abstract string IndexViewPath { get; }
     public abstract string UpsertViewPath { get; }

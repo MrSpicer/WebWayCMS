@@ -251,7 +251,7 @@ widget (`SupportsList = true`):
 
 ### Built-in Log Viewer widget
 
-**`LogViewerViewComponent`** (category **System**, `SupportsList = true`, routable, read-only, Admin only) shows the
+**`LogViewerViewComponent`** (category **System**, `SupportsList = true`, routable, read-only, for who holds `logs.view`) shows the
 database log through `ILogEntryStore` (see [07 → Database logging](architecture/07-cms-bootstrap.md#database-logging)).
 The `WebWayCMS.Logging` package ships it and seeds it in List mode on `/wadmin/logs`. **List** renders the entry table (newest first; `?level=` minimum
 level, `?from=`/`?to=` UTC times, `?q=` text over message, exception and category; `?skip=` paging; page size from
@@ -261,9 +261,9 @@ properties) with the `admin.*` view; **Single** renders only the entry on its ow
 
 ### Built-in user-management widgets: Users and User Roles
 
-Two Admin-only widgets (category **Users**) manage accounts from an admin page. The CMS seeds the Users widget
+Two widgets (category **Users**; Users needs `users.manage`, User Roles `roles.manage`) manage accounts from an admin page. The CMS seeds the Users widget
 on `/wadmin/users` and the User Roles widget on `/wadmin/roles`. Only `admin.*`, `adminlist.*` and `edit.*` views ship (in `WebWayCMS.UserManagement`), so on a public page
-they render nothing, even for an Admin, and they render nothing for a non-Admin anywhere. A host can add
+they render nothing, even for an Admin, and they render nothing anywhere for a user without their permission. A host can add
 `view.*` views to opt in. Their forms post to `/wadmin/usermanagement/…` (`AdminUserManagementController`). See
 [08 → User Management](architecture/08-identity-auth.md#12-user-management-users--user-roles-widgets).
 

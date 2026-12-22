@@ -9,6 +9,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Core.Tests.Lifecycle;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Shared;
@@ -34,7 +35,6 @@ public class ChildContentToolsetTests
         handler.ContentType.Returns(contentType);
         handler.SupportsVersionHistory.Returns(true);
         handler.CreateEmptyUpsertViewModel().Returns(_ => emptyModel());
-        handler.AdminOnly();
         return handler;
     }
 
@@ -50,7 +50,7 @@ public class ChildContentToolsetTests
         foreach (var handler in new[] { _lists, _items, _blocks, _notes })
             _registry.GetHandler(handler.ContentType).Returns(handler);
         _registry.All.Returns([_lists, _items, _blocks, _notes]);
-        _tools = new ChildContentToolset(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Admin);
+        _tools = new ChildContentToolset(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Admin, lifecycle: new RoleGate(() => TestCaller.Admin.User));
     }
 
     [Test]
@@ -305,7 +305,7 @@ public class ChildContentToolsetTests
         _items.SaveUpsertAsync(Arg.Do<object>(o => saved = o), Arg.Any<CancellationToken>())
             .Returns(new AdminSaveResult(true));
         var tools = new ChildContentToolset(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Admin,
-            variantScope: scope);
+            variantScope: scope, lifecycle: new RoleGate(() => TestCaller.Admin.User));
 
         await tools.UpdateChild("items", Guid.NewGuid(), Json("{\"title\":\"traduit\"}"), culture: "fr-ca");
 

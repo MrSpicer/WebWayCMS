@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Core.Tests.Lifecycle;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests;
@@ -15,6 +16,7 @@ namespace WebWayCMS.Core.Tests;
 public class AdminContentControllerPublishRedirectTests
 {
     private MvcHarness _harness = null!;
+    private RoleGate _gate = null!;
     private IAdminCrudHandler _handler = null!;
     private AdminContentController _controller = null!;
 
@@ -22,14 +24,14 @@ public class AdminContentControllerPublishRedirectTests
     public void SetUp()
     {
         _harness = new MvcHarness();
+        _gate = new RoleGate(() => _harness.User);
         var registry = Substitute.For<IAdminHandlerRegistry>();
         _handler = Substitute.For<IAdminCrudHandler>();
         _handler.SupportsPublishing.Returns(true);
-        _handler.PublishRoles.Returns((string[]?)null);
         _handler.PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true));
         _handler.UnpublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true));
         registry.GetHandler("pages").Returns(_handler);
-        _controller = new AdminContentController(registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(registry)));
+        _controller = new AdminContentController(registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(registry)), lifecycle: _gate);
         _harness.Configure(_controller, new[] { "Admin" });
         _controller.Url = new Microsoft.AspNetCore.Mvc.Routing.UrlHelper(_controller.ControllerContext);
     }

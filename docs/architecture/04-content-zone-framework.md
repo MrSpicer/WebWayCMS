@@ -370,7 +370,7 @@ every publish records a **Published** one (what went live); an entry identical t
 skipped (see [01 → PageSetSnapshot](01-data-tier.md)). **Discard changes** returns the page to what is live
 as new versions and is itself recorded, so it can be undone; it is offered only on a published page with
 changes. "Pending changes" compares content, so drafts equal to what is live are not pending. The page zone editor toolbar's **History** button opens
-`AdminPageHistoryController` (`/wadmin/contentzones/page/{pageNodeId}/history`, Admin only):
+`AdminPageHistoryController` (`/wadmin/contentzones/page/{pageNodeId}/history`, every action needs `content.restore` on the page):
 
 | Route | Screen |
 |---|---|

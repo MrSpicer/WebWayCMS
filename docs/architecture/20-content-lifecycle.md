@@ -136,7 +136,7 @@ registers its own with `cms.AddAuthorizationGuard<T>()`.
 **`PermissionLifecycleGuard`** is the admin's authorization guard (admin mode only). It allows the system actor. For everyone
 else it asks the permission rules ([Area 24](24-permissions.md#5-writes)) for the content permissions the action needs, on the
 item with its creator, draft state and containment parents. A controller or toolset built without the gate (unit tests)
-applies the handler's role rule directly (`RoleAccess.RolesFor`).
+refuses every write.
 
 ## 5. Actors and System Writes
 

@@ -2,6 +2,7 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ViewComponents;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using NSubstitute;
@@ -12,7 +13,9 @@ using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Logging;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Interfaces;
+using WebWayCMS.Tests.Shared;
 using WebWayCMS.Widgets.Configuration;
 using WebWayCMS.Widgets.Models;
 using WebWayCMS.Widgets.ViewComponents;
@@ -35,7 +38,7 @@ public class LogViewerViewComponentTests
         _logs = Substitute.For<ILogEntryStore>();
         _logs.ListAsync(Arg.Any<LogEntryQuery>(), Arg.Any<CancellationToken>()).Returns(_page);
         _component = new LogViewerViewComponent(_logs);
-        var widget = WidgetComponentHarness.Attach(_component);
+        var widget = WidgetComponentHarness.Attach(_component, services => services.AddSingleton<IPermissionService>(new RolePermissions()));
         widget.Hit("LogViewer", WidgetRenderMode.Admin, "default", "admin.default");
         widget.Hit("LogViewer", WidgetRenderMode.AdminList, "default", "adminlist.default");
         widget.Hit("LogViewer", WidgetRenderMode.Edit, "default", "edit.default");
@@ -253,7 +256,7 @@ public class LogViewerViewComponentTests
         var context = Substitute.For<WebWayCMS.Data.Services.Sites.ISiteContext>();
         context.SiteId.Returns(site);
         _component = new LogViewerViewComponent(_logs, context);
-        var widget = WidgetComponentHarness.Attach(_component);
+        var widget = WidgetComponentHarness.Attach(_component, services => services.AddSingleton<IPermissionService>(new RolePermissions()));
         widget.Hit("LogViewer", WidgetRenderMode.Admin, "default", "admin.default");
         widget.Hit("LogViewer", WidgetRenderMode.AdminList, "default", "adminlist.default");
         StoredLogEntry Of(long id, Guid? owner) => Stored(id) with { Entry = Stored(id).Entry with { SiteId = owner } };

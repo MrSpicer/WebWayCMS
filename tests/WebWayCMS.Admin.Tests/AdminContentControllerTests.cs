@@ -8,6 +8,7 @@ using WebWayCMS.Admin.Partials;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Core.Tests.Lifecycle;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
@@ -21,6 +22,7 @@ namespace WebWayCMS.Core.Tests;
 public class AdminContentControllerTests
 {
     private MvcHarness _harness = null!;
+    private RoleGate _gate = null!;
     private IAdminHandlerRegistry _registry = null!;
     private IWidgetRegistry _widgetRegistry = null!;
     private IAdminCrudHandler _handler = null!;
@@ -32,6 +34,7 @@ public class AdminContentControllerTests
     public void SetUp()
     {
         _harness = new MvcHarness();
+        _gate = new RoleGate(() => _harness.User);
         _registry = Substitute.For<IAdminHandlerRegistry>();
         _widgetRegistry = RegistrySubstitutes.Widgets();
         _handler = Substitute.For<IAdminCrudHandler>();
@@ -41,7 +44,6 @@ public class AdminContentControllerTests
         _handler.IndexViewPath.Returns("~/Index.cshtml");
         _handler.UpsertViewPath.Returns("~/Upsert.cshtml");
         _handler.CreateEmptyUpsertViewModel().Returns(_ => new FakeUpsert());
-        _handler.WriteRoles.Returns((string[]?)null);
         // NSubstitute recursively mocks interface returns; force the "not found" / "absent" defaults.
         _handler.RegistryHandler.Returns((IAdminRegistryHandler?)null);
         _registry.GetHandler(Arg.Any<string>()).Returns((IAdminCrudHandler?)null);
@@ -50,7 +52,7 @@ public class AdminContentControllerTests
         _handler.ContentType.Returns("ct");
         _registry.All.Returns([_handler]);
 
-        _controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)));
+        _controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), lifecycle: _gate);
         _harness.Configure(_controller, new[] { "Admin" });
     }
 
@@ -81,7 +83,7 @@ public class AdminContentControllerTests
     private AdminContentController ControllerWithVariant(ContentVariantScope scope, ISiteContext? site)
     {
         var controller = new AdminContentController(
-            _registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), observers: [], variantScope: scope, siteContext: site);
+            _registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), observers: [], variantScope: scope, siteContext: site, lifecycle: _gate);
         _harness.Configure(controller, new[] { "Admin" });
         controller.ControllerContext.HttpContext.Request.Path = "/wadmin/ct/create";
         return controller;
@@ -306,7 +308,7 @@ public class AdminContentControllerTests
     [Test]
     public async Task EditPost_WithExplicitWriteRoles_AllowsEditor()
     {
-        _handler.WriteRoles.Returns(new[] { "Admin", "Editor" });
+        _gate.Allow("ct", ["Admin", "Editor"]);
         _handler.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true));
         AsRoles("Editor");
 
@@ -317,7 +319,7 @@ public class AdminContentControllerTests
     public async Task Delete_InATranslation_DeletesOnlyThatVariant()
     {
         var scope = new ContentVariantScope();
-        var controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), variantScope: scope);
+        var controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), variantScope: scope, lifecycle: _gate);
         _harness.Configure(controller, ["Admin"]);
         var id = Guid.NewGuid();
         _handler.DeleteVariantAsync(id, "fr", string.Empty, Arg.Any<CancellationToken>())
@@ -351,7 +353,7 @@ public class AdminContentControllerTests
     public async Task Delete_InATranslation_OnAHandlerThatRemoves_RemovesTheItemThere()
     {
         var scope = new ContentVariantScope();
-        var controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), variantScope: scope);
+        var controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), variantScope: scope, lifecycle: _gate);
         _harness.Configure(controller, ["Admin"]);
         var id = Guid.NewGuid();
         _handler.DeleteRemovesItem.Returns(true);
@@ -570,11 +572,11 @@ public class AdminContentControllerTests
         hidden.CreateEmptyUpsertViewModel().Returns(_ => new FakeHiddenChildUpsert());
         _child.ContentType.Returns("kids");
         _child.DisplayName.Returns("Kid");
-        _child.WriteRoles.Returns(new[] { "Editor" });
+        _gate.Allow("kids", ["Editor"]);
         _child.CreateEmptyUpsertViewModel().Returns(_ => new FakeChildUpsert());
         _registry.GetHandler("kids").Returns(_child);
         _registry.All.Returns([_handler, _child, hidden]);
-        _controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)));
+        _controller = new AdminContentController(_registry, _widgetRegistry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), lifecycle: _gate);
         _harness.Configure(_controller, new[] { "Admin" });
     }
 
@@ -612,7 +614,7 @@ public class AdminContentControllerTests
     public async Task Edit_ChildTypeWithoutHandlerOrAdminOnlyWrites_HandledPerViewer()
     {
         WireChildren();
-        _child.WriteRoles.Returns((string[]?)null);
+        _gate.Allow("kids", ["Admin"]);
         AsRoles("Editor");
         _handler.GetUpsertViewModelAsync(Arg.Any<Guid?>(), Arg.Any<Microsoft.AspNetCore.Http.IQueryCollection>(), Arg.Any<CancellationToken>())
             .Returns(new FakeUpsert());

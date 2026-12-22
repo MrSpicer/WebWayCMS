@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
@@ -29,6 +30,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     private readonly ISiteContext? _siteContext;
 
     private readonly CmsDeploymentOptions _deploymentOptions;
+    private readonly IItemPermissions? _items;
 
     public CMSRouteTransformer(
         ICMSRouteService routeService,
@@ -37,7 +39,8 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         CmsDeploymentOptions deploymentOptions,
         IContentStore<PageLayoutDTO>? layoutStore = null,
         ISiteContext? siteContext = null,
-        IPageSetSnapshotSource? snapshots = null)
+        IPageSetSnapshotSource? snapshots = null,
+        IItemPermissions? items = null)
     {
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -51,6 +54,8 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         _siteContext = siteContext;
         // Optional: without it (no page history installed) a history preview URL is not found.
         _snapshots = snapshots;
+        // Optional: without the permission rules nobody previews a draft or a history entry.
+        _items = items;
     }
 
     public override async ValueTask<RouteValueDictionary> TransformAsync(
@@ -263,7 +268,9 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         if (user?.Identity?.IsAuthenticated != true)
             return null;
 
-        if (!user.IsInRole(PreviewConstants.AdminRole) && !user.IsInRole(PreviewConstants.EditorRole))
+        // A draft is shown to whoever may view the page's (or layout's) draft.
+        if (_items == null
+            || !await _items.AllowsAsync(user, ContentPermissions.View, nodeId, ContentVersionState.Draft, httpContext.RequestAborted))
             return null;
 
         var page = await _pageStore.GetCurrentDraftAsync(nodeId);
@@ -341,7 +348,9 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
             return null;
 
         var user = httpContext.User;
-        if (user?.Identity?.IsAuthenticated != true || !user.IsInRole(PreviewConstants.AdminRole))
+        // Page history is for whoever may restore the page.
+        if (user?.Identity?.IsAuthenticated != true || _items == null
+            || !await _items.AllowsAsync(user, ContentPermissions.Restore, pageNodeId, ct: ct))
             return null;
 
         var entry = await _snapshots.FindAsync(entryId, ct);

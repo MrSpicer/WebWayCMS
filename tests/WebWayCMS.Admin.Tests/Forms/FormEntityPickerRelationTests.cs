@@ -33,11 +33,10 @@ public class FormEntityPickerRelationTests
         ElementId = "FaqId"
     };
 
-    private static (FormEntityPicker Picker, IAdminCrudHandler Handler) Create(string[]? writeRoles)
+    private static (FormEntityPicker Picker, IAdminCrudHandler Handler) Create()
     {
         var handler = Substitute.For<IAdminCrudHandler>();
         handler.ContentType.Returns("faqs");
-        handler.WriteRoles.Returns(writeRoles);
 
         var registry = Substitute.For<IAdminHandlerRegistry>();
         registry.GetHandler("faqs").Returns(handler);
@@ -58,9 +57,9 @@ public class FormEntityPickerRelationTests
     }
 
     [Test]
-    public void Invoke_AdminWithNoWriteRoles_CanWriteAndExposesTheContentType()
+    public void Invoke_KnownTarget_ExposesTheContentTypeAndEndpoint()
     {
-        var (picker, _) = Create(writeRoles: null);
+        var (picker, _) = Create();
         As(picker, "Admin");
 
         picker.Invoke(Context());
@@ -68,32 +67,12 @@ public class FormEntityPickerRelationTests
         Assert.Multiple(() =>
         {
             Assert.That(picker.ViewData[FormEntityPicker.ContentTypeViewDataKey], Is.EqualTo("faqs"));
-            Assert.That(picker.ViewData[FormEntityPicker.CanWriteViewDataKey], Is.True);
             Assert.That(picker.ViewData[FormEntityPicker.EndpointViewDataKey], Is.EqualTo("/wadmin/faqs/api/list"));
         });
     }
 
     [Test]
-    public void Invoke_ExplicitWriteRoles_RequireAMatchingRole()
-    {
-        var (picker, _) = Create(["Editor"]);
-        As(picker, "Admin");
-        picker.Invoke(Context());
-        var adminCanWrite = picker.ViewData[FormEntityPicker.CanWriteViewDataKey];
-
-        As(picker, "Editor");
-        picker.Invoke(Context());
-        var editorCanWrite = picker.ViewData[FormEntityPicker.CanWriteViewDataKey];
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(adminCanWrite, Is.False);
-            Assert.That(editorCanWrite, Is.True);
-        });
-    }
-
-    [Test]
-    public void Invoke_UnknownTarget_CannotWriteAndHasNoContentType()
+    public void Invoke_UnknownTarget_HasNoContentType()
     {
         var picker = new FormEntityPicker();
         FormComponentHarness.Attach(picker);
@@ -104,14 +83,13 @@ public class FormEntityPickerRelationTests
         Assert.Multiple(() =>
         {
             Assert.That(picker.ViewData[FormEntityPicker.ContentTypeViewDataKey], Is.Null);
-            Assert.That(picker.ViewData[FormEntityPicker.CanWriteViewDataKey], Is.False);
         });
     }
 
     [Test]
     public void Invoke_ManyField_UsesTheSamePicker()
     {
-        var (picker, _) = Create(writeRoles: null);
+        var (picker, _) = Create();
         As(picker, "Admin");
 
         var context = Context(many: true);

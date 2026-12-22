@@ -159,7 +159,6 @@ public class ContentZoneModelTests
             Assert.That(_model.DisplayName, Is.EqualTo("Content Zone"));
             Assert.That(_admin.IndexViewPath, Does.Contain("ContentZones.cshtml"));
             Assert.That(_admin.UpsertViewPath, Does.Contain("ContentZoneUpsert.cshtml"));
-            Assert.That(_admin.WriteRoles, Is.Null);
             Assert.That(_admin.HasSecondaryApiList, Is.False);
             Assert.That(_admin.RegistryHandler, Is.Not.Null);
             Assert.That(_admin.IsCultureNeutral, Is.True);
@@ -554,7 +553,6 @@ public class ContentZoneModelTests
         {
             Assert.That(child.ContentType, Is.EqualTo("contentzoneitems"));
             Assert.That(child.DisplayName, Is.EqualTo("Content Zone Item"));
-            Assert.That(child.WriteRoles, Is.Null);
             Assert.That(child.SupportsPublishing, Is.False);
             Assert.That(child.DeleteRemovesItem, Is.True);
             Assert.That(child.IndexViewPath, Does.Contain("ContentZoneItems.cshtml"));

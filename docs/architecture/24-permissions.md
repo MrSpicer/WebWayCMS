@@ -5,21 +5,23 @@
   `PermissionItemCoverage`
 - `WebWayCMS.Data.Services.Permissions` — `IPermissionService` / `PermissionService`, `PermissionRuleSet`, `PermissionRequest`,
   `PermissionSubject`, `PermissionDecision`, `IPermissionRuleService` / `PermissionRuleService`, `PermissionDefinition`,
-  `PermissionKind`, `PermissionDefaultRule`, `ContentPermissions`, `KernelPermissions`, `PermissionHolders`
-- `WebWayCMS.Services.Permissions` — `IPermissionCatalogue` / `PermissionCatalogue`, `PermissionTarget`
+  `PermissionKind`, `PermissionDefaultRule`, `ContentPermissions`, `KernelPermissions`, `PermissionHolders`,
+  `IItemPermissions` / `ItemPermissions`
+- `WebWayCMS.Services.Permissions` — `IPermissionCatalogue` / `PermissionCatalogue`, `PermissionTarget`,
+  `RequirePermissionAttribute`, `PermissionPolicyProvider`, `PermissionRequirement`, `PermissionAuthorizationHandler`
 - `WebWayCMS` — `CmsPermissionBuilderExtensions` (`AddPermission`, `AddDefaultPermissionRule`)
 
 **Depends on:** Data (the catalog and content contexts, `TenantMirror`), Core (the content type and write handler
 registries), ContentZones and Routing (the widget and page type registries)
-**Consumed by:** Accounts (role rename and delete), every module that declares permissions
+**Consumed by:** Accounts (role rename and delete), every module that declares or checks permissions
 
 ---
 
 ## 1. Overview
 
 Admins give roles permissions with **rules**. A rule allows or denies one permission to one role, on a target, in a scope,
-under optional conditions. Every content write is checked against them (§5). Reads, the admin's own screens and named
-permissions still follow the role checks of [Area 8](08-identity-auth.md).
+under optional conditions. Every content write is checked against them (§5), and so is every screen, tool and preview (§6):
+no code checks a role by name.
 
 ## 2. The catalogue
 
@@ -30,7 +32,7 @@ permissions still follow the role checks of [Area 8](08-identity-auth.md).
 | Kind | Keys | Declared by |
 |---|---|---|
 | Content actions (`ContentPermissions`) | `content.view`, `.create`, `.edit`, `.delete`, `.publish`, `.unpublish`, `.restore`, `.move`, `.submit`, `.approve`, `.reject`, `.approve-own` | the kernel |
-| Named | `settings.manage` (kernel), `users.manage` and `roles.manage` (Accounts), `admin.use` (Admin), `mcp.use` (Mcp), `logs.view` (Logging) | each module, with `cms.AddPermission(key, displayName, module)` |
+| Named | `settings.manage` and `admin.use` (kernel), `users.manage` and `roles.manage` (Accounts), `mcp.use` (Mcp), `logs.view` (Logging) | the kernel (`KernelPermissions`); each module, with `cms.AddPermission(key, displayName, module)` |
 
 A rule may also name `*`, every permission. Two declarations of one key (case-insensitive) stop the startup, and so does a
 module declaring a content action.
@@ -130,3 +132,27 @@ field. A refusal names the fields: "You are not allowed to change Title, Answer.
 save (the current draft's form, or a new item's empty form, against the posted one) and a restore (the current draft against
 the restored version), and by the page-history revert for the page or layout and each zone item it rewrites. So the admin,
 MCP and the history screens share it. The system is never checked.
+
+## 6. Screens, tools and previews
+
+| What | Needs |
+|---|---|
+| Every admin controller and `/wadmin` page (`GenericAdminPageController`), the zone editor and its API, media, editing presence, page layout preview | `admin.use` |
+| User management (`AdminUserManagementController`, the Users widget, the user MCP tools), every user's API tokens (`/wadmin/apitokens`) | `users.manage` |
+| The User Roles widget, the role MCP tools | `roles.manage` |
+| The Log Viewer widget, `list_logs`/`get_log` | `logs.view` |
+| The MCP endpoint, the account's own API tokens page and its menu link | `mcp.use` |
+| The Dashboard widgets | `admin.use` |
+| A draft preview (`/_preview/{node}`) | `content.view` on that page or layout's draft |
+| Page history: its screens, its preview frame, its MCP tools | `content.restore` on the page or layout |
+| "New …" on a children panel or in the reference picker | a create of the target type, asked of the lifecycle gate (`ContentCreateAccess`) |
+
+The ways to check: `[RequirePermission(key)]` on a controller, action or Razor page (a signed-in user holding the
+permission on the request's site; `PermissionPolicyProvider` builds the policy `wwc.permission:{key}` and
+`PermissionAuthorizationHandler` asks `IPermissionService`); `WidgetViewComponent.IsAllowedAsync(key)` in a widget;
+`IItemPermissions.AllowsAsync(user, permission, nodeId)` for one existing item (its type, creator, state and parents looked up,
+false for an unknown item); `McpToolHelpers.RequirePermissionAsync`/`RequireOnItemAsync` in a tool. A host without the
+permission rules refuses all of them.
+
+`NoHardCodedRoleChecksTests` (Host tests) fails on `IsInRole`, `[Authorize(Roles = …)]` or `RequireRole` anywhere in a CMS
+package. A host's own code may check what it likes.

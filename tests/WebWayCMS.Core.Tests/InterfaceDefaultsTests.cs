@@ -63,7 +63,6 @@ public class InterfaceDefaultsTests
         Assert.Multiple(async () =>
         {
             Assert.That(handler.SupportsPublishing, Is.True);
-            Assert.That(handler.PublishRoles, Is.Null);
             Assert.That((await handler.PublishAsync(Guid.NewGuid())).Success, Is.False);
             Assert.That((await handler.PublishAsync(Guid.NewGuid())).ErrorMessage, Is.EqualTo("Publishing is not supported."));
             Assert.That((await handler.UnpublishAsync(Guid.NewGuid())).Success, Is.False);

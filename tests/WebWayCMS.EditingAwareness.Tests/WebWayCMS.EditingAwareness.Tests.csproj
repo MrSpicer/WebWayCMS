@@ -17,6 +17,7 @@
     <Compile Include="..\WebWayCMS.Core.Tests\WriteRegistryOver.cs" Link="Shared\WriteRegistryOver.cs" />
     <Compile Include="..\WebWayCMS.Core.Tests\FakeUpsert.cs" Link="Shared\FakeUpsert.cs" />
     <Compile Include="..\WebWayCMS.Core.Tests\MvcHarness.cs" Link="Shared\MvcHarness.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Lifecycle\RoleGate.cs" Link="Shared\RoleGate.cs" />
     <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
     <Compile Include="..\WebWayCMS.Data.Tests\InTransactionCmsDbContext.cs" Link="Shared\InTransactionCmsDbContext.cs" />
     <Compile Include="..\WebWayCMS.Data.Tests\ModuleModelExtension.cs" Link="Shared\ModuleModelExtension.cs" />

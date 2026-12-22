@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Admin.Slots;
@@ -7,16 +6,18 @@ using WebWayCMS.Admin.Variants;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.PageLayout;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Controllers.Admin;
 
-[Authorize(Roles = "Admin")]
+[RequirePermission(KernelPermissions.UseAdmin)]
 [Route("wadmin/contentzones")]
 public class AdminContentZoneController : Controller
 {

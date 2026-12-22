@@ -9,6 +9,7 @@ using NUnit.Framework;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Admin.Partials;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Core.Tests.Lifecycle;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
@@ -25,6 +26,7 @@ public class AdminContentControllerVariantTests
     private static readonly ContentVariant Fr = new("fr", string.Empty);
 
     private MvcHarness _harness = null!;
+    private RoleGate _gate = null!;
     private IAdminHandlerRegistry _registry = null!;
     private IAdminCrudHandler _handler = null!;
     private ContentVariantScope _scope = null!;
@@ -38,12 +40,12 @@ public class AdminContentControllerVariantTests
     public void SetUp()
     {
         _harness = new MvcHarness();
+        _gate = new RoleGate(() => _harness.User);
         _registry = Substitute.For<IAdminHandlerRegistry>();
         _handler = Substitute.For<IAdminCrudHandler>();
         _handler.ContentType.Returns("ct");
         _handler.UpsertViewPath.Returns("~/Upsert.cshtml");
         _handler.CreateEmptyUpsertViewModel().Returns(_ => new VariantStartUpsert());
-        _handler.WriteRoles.Returns((string[]?)null);
         _handler.RegistryHandler.Returns((IAdminRegistryHandler?)null);
         _handler.SupportsVersionHistory.Returns(true);
         _registry.GetHandler(Arg.Any<string>()).Returns((IAdminCrudHandler?)null);
@@ -70,7 +72,7 @@ public class AdminContentControllerVariantTests
             .Returns(_ => _scope.Current == ContentVariant.Default ? [] : new[] { "Code" });
 
         _controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(_registry)),
-            variantScope: _scope);
+            variantScope: _scope, lifecycle: _gate);
     }
 
     private async Task<(VariantStartUpsert Model, VariantStartingContentModel? Picker, ViewResult View)> EditInFrenchAsync(string? from = null)
@@ -206,7 +208,7 @@ public class AdminContentControllerVariantTests
         var site = Substitute.For<ISiteContext>();
         site.Cultures.Returns([new SiteCultureInfo("en-us", true, 0), new SiteCultureInfo("fr-ca", false, 1)]);
         var controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(_registry)),
-            variantScope: _scope, siteContext: site);
+            variantScope: _scope, siteContext: site, lifecycle: _gate);
         _harness.Configure(controller, ["Admin"]);
         controller.Url = new Microsoft.AspNetCore.Mvc.Routing.UrlHelper(controller.ControllerContext);
         controller.HttpContext.Request.ContentType = "application/x-www-form-urlencoded";
@@ -216,7 +218,6 @@ public class AdminContentControllerVariantTests
         });
         controller.HttpContext.Request.Headers.Cookie = $"{AdminCultureSelection.CookieName}=fr-ca";
         _handler.SupportsPublishing.Returns(true);
-        _handler.PublishRoles.Returns((string[]?)null);
         _handler.PublishAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(true));
 
         var result = (LocalRedirectResult)await controller.Publish(

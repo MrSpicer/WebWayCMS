@@ -2,7 +2,6 @@
 
 using System.Text.Json;
 
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -14,14 +13,16 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Hosting;
+using WebWayCMS.Mcp;
+using WebWayCMS.Services.Permissions;
 
 namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
 {
     /// <summary>
-    /// Lets an Admin issue and revoke their own MCP personal access tokens. Admin-only because the MCP
-    /// endpoint accepts only Admins; 404 on a rendering-only host, which has no token service (and no MCP).
+    /// Lets a user who may use MCP issue and revoke their own MCP personal access tokens; 404 on a rendering-only host,
+    /// which has no token service (and no MCP).
     /// </summary>
-    [Authorize(Roles = PreviewConstants.AdminRole)]
+    [RequirePermission(McpPermissions.Use)]
     public class ApiTokensModel : PageModel
     {
         /// <summary>The expiry choices offered on the create form, in days (0 = never).</summary>

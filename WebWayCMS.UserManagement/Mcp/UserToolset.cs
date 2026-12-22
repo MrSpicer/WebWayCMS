@@ -4,6 +4,8 @@ using System.Security.Claims;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
+using WebWayCMS.Accounts;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Users;
 
@@ -21,12 +23,14 @@ public sealed class UserToolset
     private readonly IUserAdminService _users;
     private readonly IUserManagementModel _model;
     private readonly IMcpCaller _caller;
+    private readonly IPermissionService? _permissions;
 
-    public UserToolset(IUserAdminService users, IUserManagementModel model, IMcpCaller caller)
+    public UserToolset(IUserAdminService users, IUserManagementModel model, IMcpCaller caller, IPermissionService? permissions = null)
     {
         _users = users ?? throw new ArgumentNullException(nameof(users));
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
+        _permissions = permissions;
     }
 
     // ----- reads -------------------------------------------------------------------------------------------
@@ -40,7 +44,7 @@ public sealed class UserToolset
         [Description("How many to return (default 25, max 200).")] int take = UserListQuery.DefaultTake,
         CancellationToken ct = default)
     {
-        McpToolHelpers.RequireAdmin(_caller);
+        await McpToolHelpers.RequirePermissionAsync(_caller, _permissions, AccountsPermissions.ManageUsers, ct);
         return await _users.ListAsync(new UserListQuery(role, ParseStatus(status), skip, take), ct);
     }
 
@@ -50,7 +54,7 @@ public sealed class UserToolset
         [Description("The user's id (from list_users).")] string userId,
         CancellationToken ct = default)
     {
-        McpToolHelpers.RequireAdmin(_caller);
+        await McpToolHelpers.RequirePermissionAsync(_caller, _permissions, AccountsPermissions.ManageUsers, ct);
         return await _users.GetAsync(userId, ct) ?? throw new McpException($"No user found with id '{userId}'.");
     }
 
@@ -58,7 +62,7 @@ public sealed class UserToolset
     [Description("Lists roles with their member counts. Built-in roles (Admin, Editor, User) can't be renamed or deleted.")]
     public async Task<IReadOnlyList<RoleSummary>> ListRoles(CancellationToken ct = default)
     {
-        McpToolHelpers.RequireAdmin(_caller);
+        await McpToolHelpers.RequirePermissionAsync(_caller, _permissions, AccountsPermissions.ManageRoles, ct);
         return await _users.ListRolesAsync(ct);
     }
 
@@ -74,7 +78,7 @@ public sealed class UserToolset
         [Description("Last name.")] string? lastName = null,
         CancellationToken ct = default)
         => Done(await _model.InviteAsync(
-            new UserInvite(email, new UserProfileInput(displayName, firstName, lastName), roles ?? []), Actor(), ct));
+            new UserInvite(email, new UserProfileInput(displayName, firstName, lastName), roles ?? []), await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "update_user", Destructive = false, OpenWorld = true)]
     [Description("Updates a user's email, phone or profile names. Omitted fields keep their value; an empty string clears a phone or name. A new email also becomes the username and must be confirmed: a confirmation is sent to it and the old address is notified.")]
@@ -87,7 +91,7 @@ public sealed class UserToolset
         [Description("Last name (empty clears it).")] string? lastName = null,
         CancellationToken ct = default)
     {
-        var actor = Actor();
+        var actor = await ActorAsync(AccountsPermissions.ManageUsers, ct);
         var current = await _users.GetAsync(userId, ct) ?? throw new McpException($"No user found with id '{userId}'.");
         var update = new UserUpdate(
             email ?? current.Email,
@@ -102,57 +106,57 @@ public sealed class UserToolset
         [Description("The user's id.")] string userId,
         [Description("The complete list of roles the user should have.")] string[] roles,
         CancellationToken ct = default)
-        => Done(await _model.SetRolesAsync(userId, roles ?? [], Actor(), ct));
+        => Done(await _model.SetRolesAsync(userId, roles ?? [], await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "send_password_reset", Destructive = false, OpenWorld = true)]
     [Description("Emails the user a password reset link (the same email as Forgot password). For a user who hasn't accepted an invitation yet, use resend_invitation.")]
     public async Task<McpUserActionResult> SendPasswordReset([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.SendPasswordResetAsync(userId, Actor(), ct));
+        => Done(await _model.SendPasswordResetAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "send_confirmation_email", Destructive = false, OpenWorld = true)]
     [Description("Emails the user a new email confirmation link (only while the email is unconfirmed).")]
     public async Task<McpUserActionResult> SendConfirmationEmail([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.SendConfirmationAsync(userId, Actor(), ct));
+        => Done(await _model.SendConfirmationAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "resend_invitation", Destructive = false, OpenWorld = true)]
     [Description("Emails a new invitation link to a user who hasn't accepted their invitation yet.")]
     public async Task<McpUserActionResult> ResendInvitation([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.ResendInvitationAsync(userId, Actor(), ct));
+        => Done(await _model.ResendInvitationAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "confirm_user_email", Destructive = false, OpenWorld = false)]
     [Description("Marks the user's email as confirmed without sending an email.")]
     public async Task<McpUserActionResult> ConfirmUserEmail([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.ConfirmEmailAsync(userId, Actor(), ct));
+        => Done(await _model.ConfirmEmailAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "lock_user", Destructive = false, OpenWorld = false)]
     [Description("Locks the account until it is unlocked (the user can't sign in) and ends its sessions at their next check. Refused for your own account or the last active Admin.")]
     public async Task<McpUserActionResult> LockUser([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.LockAsync(userId, Actor(), ct));
+        => Done(await _model.LockAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "unlock_user", Destructive = false, OpenWorld = false)]
     [Description("Clears any lockout (an Admin's lock or one from failed sign-in attempts) and the failed-attempt count.")]
     public async Task<McpUserActionResult> UnlockUser([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.UnlockAsync(userId, Actor(), ct));
+        => Done(await _model.UnlockAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "sign_out_user_everywhere", Destructive = false, OpenWorld = false)]
     [Description("Invalidates every session of the user (they are signed out when their session is next validated).")]
     public async Task<McpUserActionResult> SignOutUserEverywhere([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.SignOutEverywhereAsync(userId, Actor(), ct));
+        => Done(await _model.SignOutEverywhereAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "reset_user_2fa", Destructive = true, OpenWorld = false)]
     [Description("Turns off the user's two-factor authentication and discards their authenticator key and recovery codes.")]
     public async Task<McpUserActionResult> ResetUserTwoFactor([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.ResetTwoFactorAsync(userId, Actor(), ct));
+        => Done(await _model.ResetTwoFactorAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "revoke_user_api_tokens", Destructive = true, OpenWorld = false)]
     [Description("Revokes every API token the user holds.")]
     public async Task<McpUserActionResult> RevokeUserApiTokens([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.RevokeApiTokensAsync(userId, Actor(), ct));
+        => Done(await _model.RevokeApiTokensAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "remove_user_passkeys", Destructive = true, OpenWorld = false)]
     [Description("Removes every passkey registered to the user.")]
     public async Task<McpUserActionResult> RemoveUserPasskeys([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.RemovePasskeysAsync(userId, Actor(), ct));
+        => Done(await _model.RemovePasskeysAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "remove_user_external_login", Destructive = true, OpenWorld = false)]
     [Description("Unlinks one external login (e.g. GitHub) from the user; get_user lists them.")]
@@ -161,29 +165,29 @@ public sealed class UserToolset
         [Description("The login's provider (loginProvider from get_user).")] string loginProvider,
         [Description("The login's provider key (providerKey from get_user).")] string providerKey,
         CancellationToken ct = default)
-        => Done(await _model.RemoveExternalLoginAsync(userId, loginProvider, providerKey, Actor(), ct));
+        => Done(await _model.RemoveExternalLoginAsync(userId, loginProvider, providerKey, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "delete_user", Destructive = true, OpenWorld = false)]
     [Description("Deletes a user softly: locked, hidden from list_users, API tokens revoked; restore_user brings it back and purge_user removes it for good. Refused for your own account or the last active Admin.")]
     public async Task<McpUserActionResult> DeleteUser([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.DeleteAsync(userId, Actor(), ct));
+        => Done(await _model.DeleteAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "restore_user", Destructive = false, OpenWorld = false)]
     [Description("Restores a deleted user and unlocks the account.")]
     public async Task<McpUserActionResult> RestoreUser([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.RestoreAsync(userId, Actor(), ct));
+        => Done(await _model.RestoreAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     [McpServerTool(Name = "purge_user", Destructive = true, OpenWorld = false)]
     [Description("Permanently deletes a user that delete_user already deleted: the account, roles, logins, passkeys, API tokens and profile. Frees the email. Cannot be undone.")]
     public async Task<McpUserActionResult> PurgeUser([Description("The user's id.")] string userId, CancellationToken ct = default)
-        => Done(await _model.PurgeAsync(userId, Actor(), ct));
+        => Done(await _model.PurgeAsync(userId, await ActorAsync(AccountsPermissions.ManageUsers, ct), ct));
 
     // ----- roles -------------------------------------------------------------------------------------------
 
     [McpServerTool(Name = "create_role", Destructive = false, OpenWorld = false)]
     [Description("Creates a custom role.")]
     public async Task<McpUserActionResult> CreateRole([Description("The role's name.")] string name, CancellationToken ct = default)
-        => Done(await _model.CreateRoleAsync(name, Actor(), ct));
+        => Done(await _model.CreateRoleAsync(name, await ActorAsync(AccountsPermissions.ManageRoles, ct), ct));
 
     [McpServerTool(Name = "rename_role", Destructive = false, OpenWorld = false)]
     [Description("Renames a custom role (members keep it). Built-in roles can't be renamed.")]
@@ -191,17 +195,20 @@ public sealed class UserToolset
         [Description("The role's current name.")] string name,
         [Description("The new name.")] string newName,
         CancellationToken ct = default)
-        => Done(await _model.RenameRoleAsync(name, newName, Actor(), ct));
+        => Done(await _model.RenameRoleAsync(name, newName, await ActorAsync(AccountsPermissions.ManageRoles, ct), ct));
 
     [McpServerTool(Name = "delete_role", Destructive = true, OpenWorld = false)]
     [Description("Deletes a custom role that has no members. Built-in roles can't be deleted.")]
     public async Task<McpUserActionResult> DeleteRole([Description("The role's name.")] string name, CancellationToken ct = default)
-        => Done(await _model.DeleteRoleAsync(name, Actor(), ct));
+        => Done(await _model.DeleteRoleAsync(name, await ActorAsync(AccountsPermissions.ManageRoles, ct), ct));
 
-    /// <summary>The calling Admin, acting without password re-entry (the token authenticated the call).</summary>
-    private UserActor Actor()
+    /// <summary>
+    /// The caller, once it holds <paramref name="permission"/>, acting without password re-entry (the token authenticated
+    /// the call).
+    /// </summary>
+    private async Task<UserActor> ActorAsync(string permission, CancellationToken ct)
     {
-        McpToolHelpers.RequireAdmin(_caller);
+        await McpToolHelpers.RequirePermissionAsync(_caller, _permissions, permission, ct);
         return new UserActor(_caller.User!.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty, RequirePassword: false);
     }
 

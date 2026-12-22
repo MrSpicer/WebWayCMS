@@ -1,9 +1,15 @@
 @using Microsoft.Extensions.DependencyInjection
 @using WebWayCMS.Accounts.Navigation
+@using WebWayCMS.Data.Services.Permissions
 @inject SignInManager<IdentityUser> SignInManager
 @{
     var hasExternalLogins = (await SignInManager.GetExternalAuthenticationSchemesAsync()).Any();
-    var moduleLinks = Context.RequestServices.GetServices<AccountNavLink>().Where(l => l.Role == null || User.IsInRole(l.Role)).ToList();
+    var permissions = Context.RequestServices.GetService<IPermissionService>();
+    var moduleLinks = new List<AccountNavLink>();
+    foreach (var link in Context.RequestServices.GetServices<AccountNavLink>())
+        if (link.Permission == null
+            || (permissions != null && (await permissions.CheckAsync(PermissionSubject.From(User), new PermissionRequest(link.Permission))).Allowed))
+            moduleLinks.Add(link);
 }
 <aside class="menu">
     <ul class="menu-list">

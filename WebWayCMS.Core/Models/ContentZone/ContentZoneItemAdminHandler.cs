@@ -26,8 +26,6 @@ public sealed class ContentZoneItemAdminHandler : AdminCrudModel<ContentZoneItem
         _zones = zones ?? throw new ArgumentNullException(nameof(zones));
     }
 
-    public override string[]? WriteRoles => null;
-
     public override string IndexViewPath => "~/Views/AdminContentZone/ContentZoneItems.cshtml";
 
     public override string UpsertViewPath => "~/Views/AdminContentZone/ContentZoneItemUpsert.cshtml";

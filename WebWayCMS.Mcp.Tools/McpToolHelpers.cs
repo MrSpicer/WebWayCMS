@@ -13,6 +13,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Forms;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.Variants;
@@ -136,8 +137,8 @@ public static class McpToolHelpers
 
     /// <summary>
     /// Refuses the call unless the content lifecycle guards allow the caller <paramref name="action"/> on the
-    /// handler's type (the rule <c>AdminContentController</c> applies). Without a gate (unit tests) the handler's
-    /// role rule (<see cref="RoleAccess.RolesFor"/>) is applied to the caller directly.
+    /// handler's type (the rule <c>AdminContentController</c> applies). Without a gate (unit tests) it refuses, as the
+    /// gate refuses with no guard.
     /// </summary>
     public static async Task RequireAsync(
         IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, IMcpCaller caller,
@@ -145,19 +146,30 @@ public static class McpToolHelpers
     {
         var publishing = action is ContentLifecycleAction.Publish or ContentLifecycleAction.Unpublish;
         var allowed = lifecycle != null
-            ? (await lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct)).Allowed
-            : RoleAccess.Allows(RoleAccess.RolesFor(handler, action), caller.User);
+                      && (await lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct)).Allowed;
         if (!allowed)
             throw new McpException(publishing
                 ? $"You do not have permission to publish '{handler.ContentType}' content."
                 : $"You do not have permission to change '{handler.ContentType}' content.");
     }
 
-    /// <summary>Refuses the call unless the caller is an Admin (tools whose admin screen is Admin-only).</summary>
-    public static void RequireAdmin(IMcpCaller caller)
+    /// <summary>Refuses the call unless the caller holds the named <paramref name="permission"/> on the current site.</summary>
+    public static async Task RequirePermissionAsync(
+        IMcpCaller caller, IPermissionService? permissions, string permission, CancellationToken ct = default)
     {
-        if (!RoleAccess.Allows(null, caller.User))
-            throw new McpException("This action requires the Admin role.");
+        ArgumentNullException.ThrowIfNull(caller);
+        if (permissions == null
+            || !(await permissions.CheckAsync(PermissionSubject.From(caller.User), new PermissionRequest(permission), ct)).Allowed)
+            throw new McpException($"This action requires the '{permission}' permission.");
+    }
+
+    /// <summary>Refuses the call unless the caller holds the content <paramref name="permission"/> on <paramref name="nodeId"/>.</summary>
+    public static async Task RequireOnItemAsync(
+        IMcpCaller caller, IItemPermissions? items, string permission, Guid nodeId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        if (items == null || !await items.AllowsAsync(caller.User, permission, nodeId, ct: ct))
+            throw new McpException($"This action requires the '{permission}' permission on '{nodeId}'.");
     }
 
     /// <summary>

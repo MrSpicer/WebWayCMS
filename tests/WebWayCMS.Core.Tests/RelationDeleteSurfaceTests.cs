@@ -56,14 +56,15 @@ public class RelationDeleteSurfaceTests
     {
         var handler = Substitute.For<IAdminCrudHandler>();
         handler.ContentType.Returns("ct");
-        handler.WriteRoles.Returns((string[]?)null);
         handler.TryDeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns((false, (string?)"'Logo' is used by 1 item(s): 'Home'.", 0), (false, (string?)null, 0), (true, (string?)null, 2), (true, (string?)null, 0));
         var registry = Substitute.For<IAdminHandlerRegistry>();
         registry.GetHandler("ct").Returns(handler);
         registry.All.Returns([handler]);
-        var controller = new Controllers.Admin.AdminContentController(registry, Substitute.For<ContentZones.IWidgetRegistry>(), new ContentRelationRegistry(new WriteRegistryOver(registry)));
-        new MvcHarness().Configure(controller, ["Admin"]);
+        var harness = new MvcHarness();
+        var controller = new Controllers.Admin.AdminContentController(registry, Substitute.For<ContentZones.IWidgetRegistry>(),
+            new ContentRelationRegistry(new WriteRegistryOver(registry)), lifecycle: new Lifecycle.RoleGate(() => harness.User));
+        harness.Configure(controller, ["Admin"]);
 
         await controller.Delete("ct", Guid.NewGuid(), null, default);
         var refused = controller.TempData["Error"];

@@ -9,6 +9,7 @@
   <!-- Shared fixtures. -->
   <ItemGroup>
     <Compile Include="..\WebWayCMS.Core.Tests\MvcHarness.cs" Link="Shared\MvcHarness.cs" />
+    <Compile Include="..\Shared\RolePermissions.cs" Link="Shared\RolePermissions.cs" />
     <Compile Include="..\WebWayCMS.Presentation.Tests\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />
     <Compile Include="..\WebWayCMS.Mcp.Tests\TestCaller.cs" Link="Shared\TestCaller.cs" />
     <Compile Include="..\WebWayCMS.Presentation.Tests\ViewComponentHarness.cs" Link="Shared\ViewComponentHarness.cs" />

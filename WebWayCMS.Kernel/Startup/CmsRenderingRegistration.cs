@@ -59,7 +59,6 @@ internal static class CmsRenderingRegistration
         bool isAdminHost = false)
     {
         services.AddHttpContextAccessor();
-        services.AddSingleton<UserService>();
 
         // View discovery caches each component's scan for the instance's lifetime and now runs on
         // every widget render. Outside Development views are compiled and fixed, so one shared
@@ -127,7 +126,11 @@ internal static class CmsRenderingRegistration
         // The rule evaluator: both modes, since the public site checks the Everyone and Signed-in rules too.
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IContentAncestry, ContentAncestry>();
+        services.AddScoped<IItemPermissions, ItemPermissions>();
         services.AddScoped<IContentFieldGuard, ContentFieldGuard>();
+        // [RequirePermission(key)] in place of role checks: its policies, met by the permission rules.
+        services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+        services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PermissionAuthorizationHandler>();
         services.AddScoped<ContentRelationRegistry>();
 
         // Content relations: one containment filter per request (shared by every store, so each node's

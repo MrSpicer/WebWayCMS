@@ -1,11 +1,12 @@
 using System.Security.Claims;
 
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using WebWayCMS.Accounts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Models.Users;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Users;
 
 namespace WebWayCMS.Controllers.Admin;
@@ -16,7 +17,7 @@ namespace WebWayCMS.Controllers.Admin;
 /// (<c>returnUrl</c>, local URLs only; else the seeded Users or Roles page). Deleting, purging and granting
 /// Admin take the acting Admin's <c>CurrentPassword</c>.
 /// </summary>
-[Authorize(Roles = UserProfileRules.AdminRole)]
+[RequirePermission(AccountsPermissions.ManageUsers)]
 [Route(UserManagementRoutes.ActionBase)]
 public class AdminUserManagementController : Controller
 {

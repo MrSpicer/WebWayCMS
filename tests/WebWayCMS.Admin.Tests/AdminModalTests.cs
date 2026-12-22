@@ -9,6 +9,7 @@ using WebWayCMS.Admin.Partials;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Core.Tests.Lifecycle;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -21,6 +22,7 @@ public class AdminModalTests
     }
 
     private MvcHarness _harness = null!;
+    private RoleGate _gate = null!;
     private IAdminHandlerRegistry _registry = null!;
     private IAdminCrudHandler _handler = null!;
     private AdminContentController _controller = null!;
@@ -29,19 +31,18 @@ public class AdminModalTests
     public void SetUp()
     {
         _harness = new MvcHarness();
+        _gate = new RoleGate(() => _harness.User);
         _registry = Substitute.For<IAdminHandlerRegistry>();
         _handler = Substitute.For<IAdminCrudHandler>();
         _handler.ContentType.Returns("notes");
         _handler.IndexViewPath.Returns("~/Index.cshtml");
         _handler.UpsertViewPath.Returns("~/Upsert.cshtml");
         _handler.CreateEmptyUpsertViewModel().Returns(_ => new ModalModel());
-        _handler.WriteRoles.Returns((string[]?)null);
-        _handler.PublishRoles.Returns((string[]?)null);
         _handler.RegistryHandler.Returns((IAdminRegistryHandler?)null);
         _registry.GetHandler("notes").Returns(_handler);
 
         _registry.All.Returns([_handler]);
-        _controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new WebWayCMS.Services.Relations.ContentRelationRegistry(new WriteRegistryOver(_registry)));
+        _controller = new AdminContentController(_registry, RegistrySubstitutes.Widgets(), new WebWayCMS.Services.Relations.ContentRelationRegistry(new WriteRegistryOver(_registry)), lifecycle: _gate);
         _harness.Configure(_controller, new[] { "Admin" }, Query(modal: true));
     }
 

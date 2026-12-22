@@ -2,6 +2,7 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ViewComponents;
+using Microsoft.Extensions.DependencyInjection;
 
 using NSubstitute;
 
@@ -9,8 +10,10 @@ using NUnit.Framework;
 
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Models.Users;
+using WebWayCMS.Tests.Shared;
 using WebWayCMS.ViewComponents;
 
 namespace WebWayCMS.Presentation.Tests;
@@ -27,7 +30,7 @@ public class UserRolesViewComponentTests
         _users = Substitute.For<IUserAdminService>();
         _users.ListRolesAsync(Arg.Any<CancellationToken>()).Returns([new RoleSummary("Authors", 2, false)]);
         _component = new UserRolesViewComponent(_users);
-        var widget = WidgetComponentHarness.Attach(_component);
+        var widget = WidgetComponentHarness.Attach(_component, services => services.AddSingleton<IPermissionService>(new RolePermissions()));
         widget.Hit("UserRoles", WidgetRenderMode.Admin, "default", "admin.default");
         widget.Hit("UserRoles", WidgetRenderMode.Edit, "default", "edit.default");
         Request("/wadmin/users", "Admin");

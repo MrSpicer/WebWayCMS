@@ -21,7 +21,6 @@ public sealed class FormComponentRegistrationModel : IAdminCrudHandler
     public string DisplayName => "Form Component Registration";
     public bool IsContentType => false;
     public bool IsCultureNeutral => true;
-    public string[]? WriteRoles => null;
     public bool SupportsPublishing => false;
     public bool SupportsVersionHistory => false;
     public string IndexViewPath => "~/Views/FormComponentRegistration/Index.cshtml";
@@ -99,7 +98,6 @@ public sealed class FormComponentRegistrationModel : IAdminCrudHandler
         => Task.FromResult(Enumerable.Empty<object>());
 
     public IAdminRegistryHandler? RegistryHandler => _registryHandler;
-
 
     private static FormComponentRegistrationUpsertViewModel ToViewModel(FormComponentRegistrationDTO dto)
         => new()

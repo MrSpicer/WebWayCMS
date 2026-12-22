@@ -136,7 +136,7 @@ MCP writes therefore need no extra code. They are recorded with `Via = Mcp` and 
 
 ## 5. Endpoints and Client
 
-`AdminEditingController` (`/wadmin/editing`) is Admin-only and uses antiforgery. It answers 404 while
+`AdminEditingController` (`/wadmin/editing`) needs `admin.use` and uses antiforgery. It answers 404 while
 `EditingAwareness:Enabled` is false, and on a rendering-only host (whose MVC parts include the controller, but which
 registers no editing model):
 

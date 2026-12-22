@@ -1,9 +1,10 @@
 using System.Security.Claims;
 
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Models.Editing;
+using WebWayCMS.Services.Permissions;
 
 namespace WebWayCMS.Controllers.Admin;
 
@@ -13,7 +14,7 @@ namespace WebWayCMS.Controllers.Admin;
 /// editing" lookup. Every action answers 404 while the feature is off, and on a rendering-only host (whose
 /// application parts include this controller but which registers no editing model).
 /// </summary>
-[Authorize(Roles = "Admin")]
+[RequirePermission(KernelPermissions.UseAdmin)]
 [Route("wadmin/editing")]
 public class AdminEditingController : Controller
 {

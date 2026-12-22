@@ -2,7 +2,6 @@
 
 **Namespaces:**
 - `WebWayCMS.Data.DbContexts` — `AccountsDbContext`
-- `WebWayCMS.Services` — `UserService` (in `WebWayCMS.Core`)
 - `WebWayCMS.Identity` — `SmtpEmailSender`, `SmtpOptions`, and `GoogleAuthOptions`, `MicrosoftAuthOptions`, `GitHubAuthOptions`, each in its own sign-in package
 - `WebWayCMS.Areas.Identity` — scaffolded ASP.NET Identity Razor Pages
 - `WebWayCMS` — `AuthRateLimiting`; `WebWayCMS.Startup` — `CmsIdentityRegistration`, `CmsIdentitySeeder`, `CmsPasskeyEndpoints`
@@ -11,7 +10,7 @@ All in the `WebWayCMS.Accounts` package unless noted. A host without it has no s
 authentication scheme.
 
 **Depends on:** ASP.NET Identity, EF Core (`AccountsDbContext`), ASP.NET Core rate limiting
-**Consumed by:** All admin controllers (`[Authorize(Roles = "Admin")]`), `UserService` consumed in views and admin write checks, `CmsIdentitySeeder` for seeding
+**Consumed by:** The permission rules ([Area 24](24-permissions.md)), which read the request's role claims; `CmsIdentitySeeder` for seeding
 
 > Roles and the admin user are seeded only by `UseWebWayCmsAdmin`. A rendering-only host with the Accounts package still has
 > Identity wired up (login, cookies, lockout, rate limiting) but seeds no roles and no admin user.
@@ -20,13 +19,14 @@ authentication scheme.
 
 ## 1. Role Model
 
-Three roles are seeded at startup:
+Three roles are seeded at startup. What a role may do is not built in: it is the permission rules that name it
+([Area 24](24-permissions.md)), and the CMS starts with these default rules:
 
-| Role | Capabilities |
+| Role | Starts with |
 |------|-------------|
-| `Admin` | Full access to all admin routes; write access to all content types; access to destructive operations (delete, version delete) |
-| `Editor` | Read access to admin UI; write access to content types that specify `WriteRoles = ["Admin", "Editor"]` (currently articles); cannot delete or access system settings |
-| `User` | Authenticated user with no admin access; reserved for future public-facing features |
+| `Admin` | Every permission (`*`) |
+| `Editor` | `admin.use`, and view, create, edit, publish, unpublish, restore, move and submit on every content type; not delete, approve or the named permissions for users, roles, logs and MCP |
+| `User` | Nothing beyond what `Everyone` and `Signed-in users` hold (viewing published content) |
 
 **A role is granted somewhere** (`SiteGrants`, `SiteGrantDTO`): on one **site**, on every site of a **tenant**, or
 **system**-wide. `SiteRoleClaimsTransformation` replaces the role claims of every request's principal, cookie or API token,
@@ -41,36 +41,21 @@ with the roles granted for the request's site, so the checks below always mean "
 Identity's own role memberships (`AspNetUserRoles`) are global, and an **Admin membership means system Admin**. Never add one
 for a site's Admin: user management stores it only for work that belongs to no site.
 
-Role checks are enforced at two layers:
-1. **Controller level:** `[Authorize(Roles = "Admin")]` on `AdminContentController` prevents any non-admin from accessing admin routes
-2. **Handler level:** `HasWriteAccess(handler.WriteRoles)` in write actions checks the per-handler `WriteRoles` and returns 403 if the user lacks the required role
+No code checks a role by name (a test fails on `IsInRole`, `[Authorize(Roles = …)]` or `RequireRole` in a CMS package):
+a screen or tool requires a permission, and the rules decide who holds it on the request's site.
 
 ---
 
-## 2. `UserService`
+## 2. Checking permissions
 
-`UserService` is a **singleton** that wraps `IHttpContextAccessor` for role checking.
+- A controller, action or Razor page: `[RequirePermission("users.manage")]` (a signed-in user holding the permission on the
+  current site; `PermissionPolicyProvider` builds the policy, `PermissionAuthorizationHandler` asks `IPermissionService`).
+- A view component or other code: `IPermissionService.CheckAsync(PermissionSubject.From(user), new PermissionRequest(key))`;
+  widgets use `WidgetViewComponent.IsAllowedAsync(key)`.
+- One content item: `IItemPermissions.AllowsAsync(user, permission, nodeId)` (looks up its type, creator, state and parents).
+- A content write: the lifecycle gate, which every write already runs through.
 
-```csharp
-public class UserService
-{
-    public bool IsUserAdmin =>
-        _httpContextAccessor.HttpContext?.User?.Identity?.IsAuthenticated == true &&
-        _httpContextAccessor.HttpContext.User.IsInRole("Admin");
-
-    public bool IsUserAuthor =>
-        _httpContextAccessor.HttpContext?.User?.Identity?.IsAuthenticated == true &&
-        (_httpContextAccessor.HttpContext.User.IsInRole("Admin") ||
-         _httpContextAccessor.HttpContext.User.IsInRole("Editor"));
-}
-```
-
-**When to use:**
-- In Razor views, to conditionally show/hide admin controls (e.g., edit buttons, zone edit overlays)
-- In `ContentZoneViewComponent` to determine whether to render `editMode` controls
-- Do not use for authorization enforcement — use `[Authorize]` and `HasWriteAccess` in controllers
-
-**Injection:** Inject `UserService` directly (it is a singleton, not an interface, by convention for this simple helper).
+See [Area 24](24-permissions.md).
 
 ---
 
@@ -538,9 +523,9 @@ host to pin the expected RP domain; it is left unset for development (host-heade
 
 ## 11. MCP Personal Access Tokens
 
-`Manage/ApiTokens.cshtml` (not scaffolded; a WebWayCMS page in the same area) lets an **Admin** issue and
-revoke their own MCP tokens. It is `[Authorize(Roles = "Admin")]` because the MCP endpoint accepts only Admins,
-and it 404s (its `_ManageNav` link hidden) on a rendering-only host, where `IApiTokenService` is not registered.
+`Manage/ApiTokens.cshtml` (not scaffolded; a WebWayCMS page in the same area) lets a user who holds `mcp.use`
+issue and revoke their own MCP tokens. It requires that permission (`[RequirePermission(McpPermissions.Use)]`), as the MCP
+endpoint does, and so does its `_ManageNav` link (`AccountNavLink.Permission`); it 404s (its `_ManageNav` link hidden) on a rendering-only host, where `IApiTokenService` is not registered.
 A new token's plaintext is rendered straight from the create POST (never through TempData) with copy buttons
 (`wwwroot/js/api-tokens.js`) and a ready-to-paste `.mcp.json`. Tokens live in the `ApiTokens` table (hash only,
 FK to `AspNetUsers` with cascade delete). The token itself authenticates through the `McpToken` scheme, which
@@ -558,8 +543,8 @@ sites they are an Admin of are offered; with none ticked it works on every site 
 Admins list and manage users through two content-zone widgets on admin pages. The CMS seeds a ready-made
 **Users** page at `/wadmin/users` (navbar "Users", the Users widget) and a **Roles** page at `/wadmin/roles`
 (navbar "Roles", the User Roles widget), as entries in the module's JSON seed file
-(`user-pages.contentseed.json` in `WebWayCMS.UserManagement`, see [Area 15](15-content-seeding.md) §11). Every action is Admin only: the widgets render nothing for
-anyone else and on public pages, and their forms post to an Admin-only controller.
+(`user-pages.contentseed.json` in `WebWayCMS.UserManagement`, see [Area 15](15-content-seeding.md) §11). The Users widget and its controller need
+`users.manage`, the User Roles widget `roles.manage`: they render nothing for anyone else and on public pages.
 
 **Storage.** The user type stays `IdentityUser`. CMS data about a user lives 1:1 in **`UserProfiles`**
 (`UserProfileDTO`: `DisplayName`, `FirstName`, `LastName`, `LastLoginUtc`, `IsDeleted`/`DeletedUtc`/`DeletedBy`,

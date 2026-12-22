@@ -18,7 +18,7 @@ namespace WebWayCMS.Models.PageLayout;
 /// The <c>pagelayouts</c> content type: an MVC layout file (<see cref="PageLayoutDTO.ViewName"/>) plus the zones its
 /// layout zones render. A layout is edited in the zone editor like a page: its zone items are drafts until the layout
 /// is published (<see cref="PublishLayoutAsync"/> cascades to them), and every change is a page-history entry. Its
-/// zones' routable widgets register no widget routes (a layout has no URL). Admin only (no <c>WriteRoles</c>).
+/// zones' routable widgets register no widget routes (a layout has no URL).
 /// </summary>
 public sealed class PageLayoutModel : ContentWriteHandler<PageLayoutDTO>, IPageLayoutModel
 {

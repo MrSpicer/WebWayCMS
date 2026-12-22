@@ -43,7 +43,7 @@ public sealed class McpModule : IWebWayCmsModule
 
         services.AddScoped<IApiTokenService, ApiTokenService>();
         // Only Admins may use MCP.
-        services.AddSingleton(new AccountNavLink("ApiTokens", "API tokens", PreviewConstants.AdminRole));
+        services.AddSingleton(new AccountNavLink("ApiTokens", "API tokens", McpPermissions.Use));
         services.AddSingleton(new AdminNavLink("/wadmin/apitokens", "API Tokens"));
         services.AddSingleton(new CmsScriptTexts(McpScriptTexts.Keys));
 

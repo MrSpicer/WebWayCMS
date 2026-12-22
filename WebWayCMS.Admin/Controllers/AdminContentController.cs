@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,19 +8,21 @@ using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.Services.WidgetInheritance;
 using WebWayCMS.TagHelpers;
 
 namespace WebWayCMS.Controllers.Admin;
 
-[Authorize(Roles = "Admin")]
+[RequirePermission(KernelPermissions.UseAdmin)]
 [Route("wadmin")]
 public class AdminContentController : Controller
 {
@@ -45,8 +46,8 @@ public class AdminContentController : Controller
 
     /// <param name="observers">What modules learn from an editing screen opening; none (unit tests) shows no presence.</param>
     /// <param name="lifecycle">
-    /// The content lifecycle gate whose guards decide every write action's 403; without one (unit tests) the
-    /// handler's role rule (<see cref="RoleAccess.RolesFor"/>) is applied to the request's user directly.
+    /// The content lifecycle gate whose guards decide every write action's 403; without one (unit tests) every write
+    /// is refused, as the gate refuses one with no guard.
     /// </param>
     public AdminContentController(
         IAdminHandlerRegistry registry,
@@ -106,8 +107,7 @@ public class AdminContentController : Controller
     private async Task<bool> IsAllowedAsync(IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, CancellationToken ct)
     {
         var allowed = _lifecycle != null
-            ? (await _lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct)).Allowed
-            : RoleAccess.Allows(RoleAccess.RolesFor(handler, action), User);
+                      && (await _lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct)).Allowed;
 
         if (!allowed)
             Logger.Warning("Denied admin write access to {Path}", Request.Path);
@@ -323,7 +323,7 @@ public class AdminContentController : Controller
                 RelationName = declaration.Name,
                 ParentNodeId = parentNodeId,
                 Ordered = declaration.Attribute.Ordered,
-                CanWrite = RoleAccess.Allows(child.WriteRoles, User),
+                CanWrite = await ContentCreateAccess.AllowsAsync(_lifecycle, child.ContentType, ct),
                 Culture = _variantScope?.Current.Culture ?? string.Empty,
                 Segment = _variantScope?.Current.Segment ?? string.Empty,
                 // The chain read, so a child not translated into the selected variant shows its fallback, marked.
@@ -379,7 +379,7 @@ public class AdminContentController : Controller
 
         // Publishing applies to the modal path too: the picker's Publish button must go live, not
         // strand the new item as a draft behind the early JSON return below. "Save and Publish" posts this for a
-        // live item too. The publish is gated on PublishRoles like the Publish action; a caller who may write but
+        // live item too. The publish is checked like the Publish action; a caller who may write but
         // not publish keeps the saved draft rather than losing the edit to a 403.
         if (string.Equals(submitAction, "publish", StringComparison.OrdinalIgnoreCase)
             && handler.SupportsPublishing

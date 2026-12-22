@@ -27,10 +27,10 @@ public class PermissionDeclarationTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(KernelPermissions.Definitions.Single().Key, Is.EqualTo(KernelPermissions.ManageSettings));
+            Assert.That(KernelPermissions.Definitions.Select(d => d.Key), Is.EqualTo(new[] { KernelPermissions.ManageSettings, KernelPermissions.UseAdmin }));
             Assert.That(KernelPermissions.DefaultRules, Has.One.EqualTo(new PermissionDefaultRule(UserProfileRules.AdminRole, ContentPermissions.All)));
             var editor = KernelPermissions.DefaultRules.Where(r => r.RoleName == UserProfileRules.EditorRole).Select(r => r.Permission).ToList();
-            Assert.That(editor, Does.Contain(ContentPermissions.Publish).And.Contain(ContentPermissions.Create));
+            Assert.That(editor, Does.Contain(ContentPermissions.Publish).And.Contain(ContentPermissions.Create).And.Contain(KernelPermissions.UseAdmin));
             Assert.That(editor, Does.Not.Contain(ContentPermissions.Delete).And.Not.Contain(ContentPermissions.Approve));
             Assert.That(KernelPermissions.DefaultRules.All(r => r.Effect == PermissionEffect.Allow && r.TargetKind == PermissionTargetKind.Everything && r.TargetKey == null));
         });

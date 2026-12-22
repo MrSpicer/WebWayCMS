@@ -8,6 +8,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.Services.Logging;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Tests.Shared;
 
 namespace WebWayCMS.Logging.Tests;
 
@@ -41,7 +42,7 @@ public class LogSiteFilterTests
             .Returns(call => { seen = call.Arg<LogEntryQuery>(); return new LogEntryPage([], 0); });
         var siteContext = Substitute.For<ISiteContext>();
         siteContext.SiteId.Returns(site);
-        var tools = new WebWayCMS.Mcp.LogToolset(store, new Caller(Principal(false)), siteContext);
+        var tools = new WebWayCMS.Mcp.LogToolset(store, new Caller(Principal(false)), siteContext, new RolePermissions());
 
         await tools.ListLogs(ct: default);
 
@@ -62,14 +63,14 @@ public class LogSiteFilterTests
             .Returns(call => { seen = call.Arg<LogEntryQuery>(); return new LogEntryPage([], 0); });
         var site = Guid.NewGuid();
         store.GetAsync(1, Arg.Any<CancellationToken>()).Returns(Entry(1, Guid.NewGuid()));
-        var system = new WebWayCMS.Mcp.LogToolset(store, new Caller(Principal(true)), Substitute.For<ISiteContext>());
+        var system = new WebWayCMS.Mcp.LogToolset(store, new Caller(Principal(true)), Substitute.For<ISiteContext>(), new RolePermissions());
         await system.ListLogs(ct: default);
         Assert.That(seen!.SiteId, Is.Null);
         Assert.That((await system.GetLog(1)).Id, Is.EqualTo(1));
 
         var noSite = Substitute.For<ISiteContext>();
         noSite.SiteId.Returns((Guid?)null);
-        var restricted = new WebWayCMS.Mcp.LogToolset(store, new Caller(Principal(false)), noSite);
+        var restricted = new WebWayCMS.Mcp.LogToolset(store, new Caller(Principal(false)), noSite, new RolePermissions());
         Assert.Multiple(async () =>
         {
             Assert.That(async () => await restricted.ListLogs(ct: default), Throws.InstanceOf<ModelContextProtocol.McpException>());

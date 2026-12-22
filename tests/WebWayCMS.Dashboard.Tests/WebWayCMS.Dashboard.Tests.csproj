@@ -10,6 +10,7 @@
   <!-- Shared fixtures. -->
   <ItemGroup>
     <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
+    <Compile Include="..\Shared\RolePermissions.cs" Link="Shared\RolePermissions.cs" />
     <Compile Include="..\WebWayCMS.Presentation.Tests\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />
     <Compile Include="..\WebWayCMS.Data.Tests\InTransactionCmsDbContext.cs" Link="Shared\InTransactionCmsDbContext.cs" />
     <Compile Include="..\WebWayCMS.Data.Tests\ModuleModelExtension.cs" Link="Shared\ModuleModelExtension.cs" />

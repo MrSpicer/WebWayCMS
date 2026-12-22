@@ -147,7 +147,7 @@ pages are Razor Pages in `WebWayCMS.Accounts`.
 | `AdminContentController` | `[Route("wadmin")]` — the generic CRUD dispatcher for every content type |
 | `AdminContentZoneController` | `[Route("wadmin/contentzones")]` — the inline zone editor |
 | `ContentZoneApiController` | `[Route("api/contentzones")]` — JSON API for inline zone editing |
-| `GenericAdminPageController` | `[PageController]` page type behind `[Authorize(Roles = "Admin")]` |
+| `GenericAdminPageController` | `[PageController]` page type behind `[RequirePermission(KernelPermissions.UseAdmin)]` (`admin.use`) |
 
 **Handlers** — `AdminHandlerRegistry` (the implementation only; the interfaces and `AdminCrudModel<T>` are in
 `WebWayCMS.Core`, so a content module has its admin handlers without depending on this package).

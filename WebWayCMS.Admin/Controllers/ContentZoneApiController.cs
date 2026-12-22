@@ -1,14 +1,15 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services;
 using WebWayCMS.Services.Relations;
 
@@ -20,7 +21,7 @@ namespace WebWayCMS.Controllers.Api;
 /// </summary>
 [ApiController]
 [Route("api/contentzones")]
-[Authorize(Roles = "Admin")]
+[RequirePermission(KernelPermissions.UseAdmin)]
 public class ContentZoneApiController : ControllerBase
 {
     private static readonly Serilog.ILogger Logger = Serilog.Log.ForContext<ContentZoneApiController>();

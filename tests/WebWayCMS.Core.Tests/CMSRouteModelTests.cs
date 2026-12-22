@@ -64,12 +64,6 @@ public class CMSRouteModelTests
     }
 
     [Test]
-    public void WriteRoles_IsNull()
-    {
-        Assert.That(_model.WriteRoles, Is.Null);
-    }
-
-    [Test]
     public void RegistryHandlerAndChildHandler_AreNull()
     {
         Assert.Multiple(() =>

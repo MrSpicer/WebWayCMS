@@ -20,7 +20,6 @@ public sealed class CMSRouteModel : ICMSRouteModel, IAdminCrudHandler
     public string DisplayName => "CMS Route";
     public bool IsContentType => false;
     public bool IsCultureNeutral => true;
-    public string[]? WriteRoles => null;
     public bool SupportsPublishing => false;
     public bool SupportsVersionHistory => false;
     public string IndexViewPath => "~/Views/AdminCMSRoute/CMSRoutes.cshtml";

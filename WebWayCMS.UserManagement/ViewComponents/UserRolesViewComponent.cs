@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
+using WebWayCMS.Accounts;
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
@@ -36,7 +37,7 @@ public class UserRolesViewComponent : WidgetViewComponent
         if (mode == WidgetRenderMode.Edit)
             return ModeView((WidgetConfiguration?)null, new UserRolesViewModel());
 
-        if (mode is not (WidgetRenderMode.Admin or WidgetRenderMode.AdminList) || !HttpContext.User.IsInRole(UserProfileRules.AdminRole))
+        if (mode is not (WidgetRenderMode.Admin or WidgetRenderMode.AdminList) || !await IsAllowedAsync(AccountsPermissions.ManageRoles))
             return Content(string.Empty);
 
         // A widget route (e.g. the Users widget's edit/{userId} management screen) takes the page over.

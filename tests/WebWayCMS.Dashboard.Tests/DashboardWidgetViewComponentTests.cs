@@ -11,7 +11,9 @@ using NUnit.Framework;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Models.Dashboard;
+using WebWayCMS.Tests.Shared;
 using WebWayCMS.ViewComponents;
 
 namespace WebWayCMS.Presentation.Tests;
@@ -53,6 +55,7 @@ public class DashboardWidgetViewComponentTests
     {
         var widget = WidgetComponentHarness.Attach(component, services =>
         {
+            services.AddSingleton<IPermissionService>(new RolePermissions());
             if (withModel)
                 services.AddSingleton(_dashboard);
         });

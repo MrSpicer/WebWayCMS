@@ -63,7 +63,6 @@ public class RouteModelTests
             Assert.That(_model.ContentType, Is.EqualTo("routes"));
             Assert.That(_model.DisplayName, Is.EqualTo("Route"));
             Assert.That(_model.SupportsPublishing, Is.False);
-            Assert.That(_admin.WriteRoles, Is.EquivalentTo(new[] { "Admin", "Editor" }));
         });
     }
 

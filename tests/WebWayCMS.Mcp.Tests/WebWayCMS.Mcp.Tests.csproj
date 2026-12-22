@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\ModuleScriptTextsTests.cs" Link="Shared\ModuleScriptTextsTests.cs" />
     <Compile Include="..\Shared\ModuleMigrationsTests.cs" Link="Shared\ModuleMigrationsTests.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Lifecycle\RoleGate.cs" Link="Shared\RoleGate.cs" />
     <Compile Include="..\WebWayCMS.Accounts.Tests\TestContexts.Accounts.cs" Link="Shared\TestContexts.Accounts.cs" />
     <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
     <Compile Include="..\WebWayCMS.Data.Tests\InTransactionCmsDbContext.cs" Link="Shared\InTransactionCmsDbContext.cs" />

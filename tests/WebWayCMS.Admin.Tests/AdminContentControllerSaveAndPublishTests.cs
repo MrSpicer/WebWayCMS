@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Core.Tests.Lifecycle;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests;
@@ -21,6 +22,7 @@ public class AdminContentControllerSaveAndPublishTests
     }
 
     private MvcHarness _harness = null!;
+    private RoleGate _gate = null!;
     private IAdminCrudHandler _handler = null!;
     private AdminContentController _controller = null!;
     private readonly Guid _nodeId = Guid.NewGuid();
@@ -29,14 +31,15 @@ public class AdminContentControllerSaveAndPublishTests
     public void SetUp()
     {
         _harness = new MvcHarness();
+        _gate = new RoleGate(() => _harness.User);
         var registry = Substitute.For<IAdminHandlerRegistry>();
         _handler = Substitute.For<IAdminCrudHandler>();
         _handler.ContentType.Returns("ct");
         _handler.UpsertViewPath.Returns("~/Upsert.cshtml");
         _handler.CreateEmptyUpsertViewModel().Returns(_ => new Upsert());
         _handler.RegistryHandler.Returns((IAdminRegistryHandler?)null);
-        _handler.WriteRoles.Returns(["Admin", "Editor"]);
-        _handler.PublishRoles.Returns((string[]?)null);
+        // Editors may write but not publish.
+        _gate.Allow("ct", ["Admin", "Editor"], ["Admin"]);
         _handler.SupportsPublishing.Returns(true);
         _handler.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>())
             .Returns(new AdminSaveResult(true, NodeId: _nodeId));
@@ -44,7 +47,7 @@ public class AdminContentControllerSaveAndPublishTests
         registry.GetHandler("ct").Returns(_handler);
         registry.All.Returns([_handler]);
 
-        _controller = new AdminContentController(registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(registry)));
+        _controller = new AdminContentController(registry, RegistrySubstitutes.Widgets(), new ContentRelationRegistry(new WriteRegistryOver(registry)), lifecycle: _gate);
     }
 
     [Test]

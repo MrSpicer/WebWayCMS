@@ -5,6 +5,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Core.Tests.Lifecycle;
 using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Mcp.Tests;
@@ -23,10 +24,9 @@ public class VersionToolsetTests
         _handler = Substitute.For<IAdminCrudHandler>();
         _handler.ContentType.Returns("contentblocks");
         _handler.SupportsVersionHistory.Returns(true);
-        _handler.AdminOnly();
         _registry.GetHandler(Arg.Any<string>()).Returns((IAdminCrudHandler?)null);
         _registry.GetHandler("contentblocks").Returns(_handler);
-        _tools = new VersionToolset(_registry, TestCaller.Admin);
+        _tools = new VersionToolset(_registry, TestCaller.Admin, lifecycle: new RoleGate(() => TestCaller.Admin.User));
     }
 
     [Test]

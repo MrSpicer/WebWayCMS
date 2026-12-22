@@ -19,8 +19,6 @@ public sealed class RouteAdminHandler : AdminCrudModel<RouteDTO>
     {
     }
 
-    public override string[]? WriteRoles => UserProfileRules.AdminOrEditor;
-
     public override string IndexViewPath => "~/Views/AdminRoute/Routes.cshtml";
 
     public override string UpsertViewPath => "~/Views/AdminRoute/RouteUpsert.cshtml";

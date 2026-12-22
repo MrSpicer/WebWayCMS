@@ -10,6 +10,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Data.Models;
@@ -313,13 +314,50 @@ public class McpToolHelpersTests
         => Assert.That(McpToolHelpers.EmptyQuery, Is.Empty);
 
     [Test]
-    public void RequireAdmin_RefusesEveryoneElse()
+    public void RequirePermissionAsync_AllowsOnlyWhatTheRulesAllow()
     {
+        var permissions = Substitute.For<IPermissionService>();
+        permissions.CheckAsync(Arg.Any<PermissionSubject>(), Arg.Is<PermissionRequest>(r => r.Permission == "logs.view"), Arg.Any<CancellationToken>())
+            .Returns(new PermissionDecision(true, PermissionDecisionReason.Rule));
+        permissions.CheckAsync(Arg.Any<PermissionSubject>(), Arg.Is<PermissionRequest>(r => r.Permission == "users.manage"), Arg.Any<CancellationToken>())
+            .Returns(new PermissionDecision(false, PermissionDecisionReason.NoRule));
+
         Assert.Multiple(() =>
         {
-            Assert.That(() => McpToolHelpers.RequireAdmin(TestCaller.Admin), Throws.Nothing);
-            Assert.That(() => McpToolHelpers.RequireAdmin(TestCaller.Editor), Throws.TypeOf<McpException>());
+            Assert.That(() => McpToolHelpers.RequirePermissionAsync(TestCaller.Editor, permissions, "logs.view"), Throws.Nothing);
+            Assert.That(() => McpToolHelpers.RequirePermissionAsync(TestCaller.Editor, permissions, "users.manage"),
+                Throws.TypeOf<McpException>().With.Message.EqualTo("This action requires the 'users.manage' permission."));
+            Assert.That(() => McpToolHelpers.RequirePermissionAsync(TestCaller.Admin, null, "logs.view"), Throws.TypeOf<McpException>());
+            Assert.That(() => McpToolHelpers.RequirePermissionAsync(null!, permissions, "logs.view"), Throws.ArgumentNullException);
         });
+    }
+
+    [Test]
+    public void RequireOnItemAsync_AllowsOnlyWhatTheRulesAllowOnTheItem()
+    {
+        var allowed = Guid.NewGuid();
+        var denied = Guid.NewGuid();
+        var items = Substitute.For<IItemPermissions>();
+        items.AllowsAsync(TestCaller.Editor.User, "content.restore", allowed, null, Arg.Any<CancellationToken>()).Returns(true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => McpToolHelpers.RequireOnItemAsync(TestCaller.Editor, items, "content.restore", allowed), Throws.Nothing);
+            Assert.That(() => McpToolHelpers.RequireOnItemAsync(TestCaller.Editor, items, "content.restore", denied),
+                Throws.TypeOf<McpException>().With.Message.EqualTo($"This action requires the 'content.restore' permission on '{denied}'."));
+            Assert.That(() => McpToolHelpers.RequireOnItemAsync(TestCaller.Admin, null, "content.restore", allowed), Throws.TypeOf<McpException>());
+            Assert.That(() => McpToolHelpers.RequireOnItemAsync(null!, items, "content.restore", allowed), Throws.ArgumentNullException);
+        });
+    }
+
+    [Test]
+    public void RequireAsync_WithoutAGate_RefusesEveryone()
+    {
+        var handler = Substitute.For<IAdminCrudHandler>();
+        handler.ContentType.Returns("ct");
+
+        Assert.That(() => McpToolHelpers.RequireAsync(handler, Data.Services.Lifecycle.ContentLifecycleAction.Save, null, TestCaller.Admin, null),
+            Throws.TypeOf<McpException>().With.Message.EqualTo("You do not have permission to change 'ct' content."));
     }
 
     [Test]

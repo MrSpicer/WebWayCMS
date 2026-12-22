@@ -28,6 +28,7 @@
     <Compile Include="..\WebWayCMS.Core.Tests\HandlerRegistryStub.cs" Link="Shared\HandlerRegistryStub.cs" />
     <Compile Include="..\WebWayCMS.Core.Tests\Lifecycle\CapturingContentLifecycle.cs" Link="Shared\CapturingContentLifecycle.cs" />
     <Compile Include="..\WebWayCMS.Core.Tests\MvcHarness.cs" Link="Shared\MvcHarness.cs" />
+    <Compile Include="..\WebWayCMS.Core.Tests\Lifecycle\RoleGate.cs" Link="Shared\RoleGate.cs" />
   </ItemGroup>
   <!-- Sample content types: modules' own source files, so the project still references only its source project. -->
   <ItemGroup>

@@ -46,8 +46,6 @@ public sealed class ContentZoneAdminHandler : AdminCrudModel<ContentZoneDTO>
 
     public override bool IsCultureNeutral => true;
 
-    public override string[]? WriteRoles => null;
-
     public override string IndexViewPath => "~/Views/AdminContentZone/ContentZones.cshtml";
 
     public override string UpsertViewPath => "~/Views/AdminContentZone/ContentZoneUpsert.cshtml";
