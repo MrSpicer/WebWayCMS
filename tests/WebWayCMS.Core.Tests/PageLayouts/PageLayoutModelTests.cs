@@ -4,17 +4,18 @@ using NSubstitute;
 
 using NUnit.Framework;
 
+using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.PageSets;
-using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.PageLayout;
-using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests.PageLayouts;
 
@@ -286,19 +287,31 @@ public class PageLayoutModelTests
     }
 
     [Test]
-    public async Task TryDeleteAsync_OtherLayout_DeletesItsZonesThenItself()
+    public async Task DeleteSelf_DeletesItsZonesThenItself()
     {
+        // The permanent delete a purge runs.
         var nodeId = Guid.NewGuid();
         _store.DeleteAsync(nodeId, false, Arg.Any<CancellationToken>()).Returns(true);
 
-        var result = await _model.TryDeleteAsync(nodeId);
-
-        Assert.That(result.Success, Is.True);
+        Assert.That(await ((IContentDeleter)_model).DeleteSelfAsync(nodeId), Is.True);
         Received.InOrder(() =>
         {
             _zones.DeletePageZonesAsync(nodeId, Arg.Any<CancellationToken>());
             _store.DeleteAsync(nodeId, false, Arg.Any<CancellationToken>());
         });
+    }
+
+    [Test]
+    public async Task TryDeleteAsync_OtherLayout_MovesToTheRecycleBin()
+    {
+        // Its zones are members of the same bin entry: nothing is removed until a purge.
+        var nodeId = Guid.NewGuid();
+
+        var result = await _model.TryDeleteAsync(nodeId);
+
+        Assert.That(result.Success, Is.True);
+        await _zones.DidNotReceive().DeletePageZonesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _store.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Test]

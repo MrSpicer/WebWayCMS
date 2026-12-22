@@ -293,13 +293,20 @@ public class InvariantWriteGuardTests
     public async Task DeleteVariantAsync_LastRemainingVariant_RunsTheNodeDeleteInstead()
     {
         // The item's only versions are fr drafts: deleting the fr variant deletes the item, through the normal
-        // node delete (so the relation engine's checks and cascade apply), not the variant-only store delete.
+        // node delete (so the relation engine's checks and cascade apply, and it goes to the recycle bin), not the
+        // variant-only store delete.
         var frDto = DefaultDto();
         frDto.Version.Culture = "fr";
         frDto.Version.State = ContentVersionState.Draft;
         _store.GetAllVersionsAsync(_nodeId, Arg.Any<CancellationToken>()).Returns([frDto]);
-        _store.DeleteAsync(_nodeId, false, Arg.Any<CancellationToken>()).Returns(true);
-        var model = Model();
+        var deletes = Substitute.For<IContentDeleteService>();
+        deletes.MoveToBinAsync(_nodeId, Arg.Any<CancellationToken>()).Returns((true, (string?)null, 0));
+        var model = new FixtureInvariantModel(_store, _mapper, new ContentWriteServices(
+            Substitute.For<IChangeSetScope>(),
+            TestSupport.AcceptingBinder(),
+            deletes,
+            variantScope: _scope,
+            invariants: new InvariantFieldMap([typeof(FixtureInvariantDTO)])));
 
         var deleted = await model.DeleteVariantAsync(_nodeId, "fr", string.Empty);
 
@@ -307,7 +314,7 @@ public class InvariantWriteGuardTests
         {
             Assert.That(deleted.Success, Is.True);
             Assert.That(deleted.ErrorMessage, Does.Contain("no version in any other language"));
-            Assert.That(() => _store.Received(1).DeleteAsync(_nodeId, false, Arg.Any<CancellationToken>()), Throws.Nothing);
+            Assert.That(() => deletes.Received(1).MoveToBinAsync(_nodeId, Arg.Any<CancellationToken>()), Throws.Nothing);
             Assert.That(() => _store.DidNotReceive().DeleteVariantAsync(Arg.Any<Guid>(), Arg.Any<ContentVariant>(), Arg.Any<CancellationToken>()), Throws.Nothing);
         });
     }
@@ -320,7 +327,7 @@ public class InvariantWriteGuardTests
         frDto.Version.State = ContentVersionState.Draft;
         _store.GetAllVersionsAsync(_nodeId, Arg.Any<CancellationToken>()).Returns([frDto]);
         var deletes = Substitute.For<IContentDeleteService>();
-        deletes.DeleteAsync(Arg.Any<Guid>(), Arg.Any<Func<Guid, CancellationToken, Task<bool>>>(), Arg.Any<CancellationToken>())
+        deletes.MoveToBinAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns((false, "It is still referenced.", 0));
         var model = new FixtureInvariantModel(_store, _mapper, new ContentWriteServices(
             Substitute.For<IChangeSetScope>(),

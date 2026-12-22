@@ -104,6 +104,9 @@ public sealed class WidgetRegistrationModel : ContentWriteHandler<WidgetRegistra
         return result;
     }
 
+    /// <summary>Startup recreates registrations from code: a delete removes one for good.</summary>
+    public override bool UsesRecycleBin => false;
+
     protected override async Task<bool> DeleteSelfAsync(Guid id, CancellationToken ct = default)
     {
         var result = await base.DeleteSelfAsync(id, ct);

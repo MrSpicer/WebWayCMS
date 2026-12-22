@@ -93,6 +93,9 @@ public sealed class ContentTypeRegistrationModel : ContentWriteHandler<ContentTy
     protected override Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteCoreAsync(Guid id, CancellationToken ct = default)
         => Task.FromResult<(bool, string?, int)>((false, DeleteRefusedMessage, 0));
 
+    /// <summary>Startup recreates registrations from code: a delete removes one for good.</summary>
+    public override bool UsesRecycleBin => false;
+
     protected override Task<bool> DeleteSelfAsync(Guid id, CancellationToken ct = default)
         => Task.FromResult(false);
 

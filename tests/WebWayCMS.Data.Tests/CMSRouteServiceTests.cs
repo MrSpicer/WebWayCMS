@@ -830,6 +830,28 @@ public class CMSRouteServiceTests
     }
 
     [Test]
+    public async Task DeleteByNodesAsync_RemovesTheRowsTheNodesOwnOrProject()
+    {
+        var page = Guid.NewGuid();
+        var routeItem = Guid.NewGuid();
+        await SeedAsync(
+            RouteRow("/page", owningContentNodeId: page),
+            RouteRow("/projected", routeNodeId: routeItem),
+            RouteRow("/kept", owningContentNodeId: Guid.NewGuid()),
+            RouteRow("/manual"));
+
+        var deleted = await NewService().DeleteByNodesAsync([page, routeItem]);
+
+        var remaining = await NewService().GetAllRoutesAsync();
+        Assert.Multiple(async () =>
+        {
+            Assert.That(deleted, Is.EqualTo(2));
+            Assert.That(remaining.Select(r => r.Pattern), Is.EquivalentTo(new[] { "/kept", "/manual" }));
+            Assert.That(await NewService().DeleteByNodesAsync([]), Is.Zero);
+        });
+    }
+
+    [Test]
     public async Task GetByOwningContentAsync_ReturnsRoutes()
     {
         var owningNodeId = Guid.NewGuid();

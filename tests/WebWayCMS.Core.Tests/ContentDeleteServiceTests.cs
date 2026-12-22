@@ -10,6 +10,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.RecycleBin;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
@@ -526,5 +527,111 @@ public class ContentDeleteServiceTests
         _owned[page] = [Guid.NewGuid()];
 
         Assert.That((await Service().DeleteAsync(page, Self())).Success, Is.False);
+    }
+
+    // ─── Recycle bin ─────────────────────────────────────────────────────────
+
+    private IRecycleBinStore Bin(bool moved = true)
+    {
+        var bin = Substitute.For<IRecycleBinStore>();
+        bin.MoveAsync(Arg.Any<IReadOnlyList<RecycleBinMember>>(), Arg.Any<CancellationToken>())
+            .Returns(c => moved ? new RecycleBinEntryDTO { NodeId = c.Arg<IReadOnlyList<RecycleBinMember>>()[0].NodeId } : null);
+        _services.AddSingleton(bin);
+        return bin;
+    }
+
+    [Test]
+    public async Task MoveToBinAsync_TakesTheDeleteSet_WithDepths_AsOneEntry_InATransaction()
+    {
+        var topic = Node("faqtopics", "Topic");
+        var faq = Node("faqs", "A");
+        var note = Node("notes", "Note under A");
+        var route = Node("routes", "Owned route");
+        Child(topic, faq);
+        Child(faq, note);
+        _owned[faq] = [route];
+        var bin = Bin();
+
+        var result = await Service().MoveToBinAsync(topic);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result, Is.EqualTo((true, (string?)null, 2)));
+            await bin.Received(1).MoveAsync(
+                Arg.Is<IReadOnlyList<RecycleBinMember>>(m => m.SequenceEqual(new[]
+                {
+                    new RecycleBinMember(topic, 0), new RecycleBinMember(faq, 1), new RecycleBinMember(note, 2), new RecycleBinMember(route, 2),
+                })),
+                Arg.Any<CancellationToken>());
+            await _transaction.Received(1).RunAsync(Arg.Any<Func<CancellationToken, Task<bool>>>(), Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Test]
+    public async Task MoveToBinAsync_RestrictedReference_IsRefused_AndNothingMoves()
+    {
+        var target = Node("faqs", "Answer");
+        var other = Node("faqs", "Other");
+        Refer(target, other, "RelatedFaqIds", RelationKind.Reference);
+        var bin = Bin();
+
+        var result = await Service().MoveToBinAsync(target);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result, Is.EqualTo((false, (string?)"'Answer' is used by 1 item(s): 'Other'.", 0)));
+            await bin.DidNotReceive().MoveAsync(Arg.Any<IReadOnlyList<RecycleBinMember>>(), Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Test]
+    public async Task MoveToBinAsync_DetachedReference_IsSavedWithoutIt_ThenMoves()
+    {
+        var handler = DetachSetup(out var target, out _, out var model);
+        var kept = model.RelatedFaqIds[1];
+        var bin = Bin();
+
+        var result = await Service().MoveToBinAsync(target);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result.Success, Is.True);
+            Assert.That(model.RelatedFaqIds, Is.EqualTo(new[] { kept }));
+            await handler.Received(1).SaveUpsertAsync(model, Arg.Any<CancellationToken>());
+            await bin.Received(1).MoveAsync(Arg.Any<IReadOnlyList<RecycleBinMember>>(), Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Test]
+    public async Task MoveToBinAsync_DetachFails_RollsBack_WithoutMoving()
+    {
+        var handler = DetachSetup(out var target, out _, out _);
+        handler.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>()).Returns(new AdminSaveResult(false, "stale"));
+        var bin = Bin();
+
+        var result = await Service().MoveToBinAsync(target);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result, Is.EqualTo((false, (string?)"stale", 0)));
+            await bin.DidNotReceive().MoveAsync(Arg.Any<IReadOnlyList<RecycleBinMember>>(), Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Test]
+    public async Task MoveToBinAsync_ItemIsGone_Fails()
+    {
+        var node = Node("pages", "Home");
+        Bin(moved: false);
+
+        Assert.That(await Service().MoveToBinAsync(node), Is.EqualTo((false, (string?)"'Home' could not be deleted.", 0)));
+    }
+
+    [Test]
+    public void MoveToBinAsync_NoBinStore_Throws()
+    {
+        var node = Node("pages", "Home");
+
+        Assert.That(async () => await Service().MoveToBinAsync(node), Throws.InvalidOperationException);
     }
 }

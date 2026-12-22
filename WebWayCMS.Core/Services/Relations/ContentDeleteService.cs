@@ -7,6 +7,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.RecycleBin;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Page;
@@ -51,34 +52,10 @@ public sealed class ContentDeleteService : IContentDeleteService
         ArgumentNullException.ThrowIfNull(deleteSelf);
 
         var deleters = Deleters();
-        var contentTypes = _services.GetService<IContentTypeRegistry>();
-        bool IsInstalled(string typeKey)
-            => contentTypes == null || contentTypes.Get(typeKey) != null || deleters.ContainsKey(typeKey);
-
-        var (order, descendantIds) = await CollectAsync(nodeId, IsInstalled, ct);
-        var deleting = order.ToHashSet();
-        var nodes = await _relations.GetNodesAsync(order, ct);
-        var descendants = descendantIds.Count(id => !IsZoneStructure(nodes.GetValueOrDefault(id)?.ContentTypeKey));
-
-        // References into the set from outside it: Restrict blocks the whole delete, Detach is undone below.
-        var registry = _services.GetService<ContentRelationRegistry>();
-        var detaches = new List<(RelationReferrer Referrer, Guid Target)>();
-        foreach (var target in order)
-        {
-            var outside = (await _relations.GetLiveReferrersAsync(target, ct: ct))
-                .Where(r => r.Kind != RelationKind.Containment && !deleting.Contains(r.SourceNodeId) && IsInstalled(r.ContentTypeKey))
-                .ToList();
-            var blocking = outside
-                .Where(r => r.Kind == RelationKind.Owned
-                         || (registry?.GetPolicy(r.ContentTypeKey, r.Name) ?? RelationDeletePolicy.Restrict) == RelationDeletePolicy.Restrict)
-                .ToList();
-            if (blocking.Count > 0)
-            {
-                var names = string.Join(", ", blocking.Select(r => $"'{r.Title}'").Distinct());
-                return (false, $"'{TitleOf(target, nodes)}' is used by {blocking.Count} item(s): {names}.", 0);
-            }
-            detaches.AddRange(outside.Where(r => r.OnCurrentDraft).Select(r => (r, target)));
-        }
+        var (plan, refusal) = await PlanAsync(nodeId, deleters, ct);
+        if (plan == null)
+            return (false, refusal, 0);
+        var (order, _, nodes, detaches, descendants) = plan;
 
         // Nothing goes with it and nothing points at it: the model's own delete, unwrapped (it may run
         // its own transaction).
@@ -95,11 +72,8 @@ public sealed class ContentDeleteService : IContentDeleteService
         string? error = null;
         var deleted = await _transaction.RunAsync(async token =>
         {
-            foreach (var (referrer, target) in detaches)
-            {
-                error = await DetachAsync(referrer, target, TitleOf(target, nodes), token);
-                if (error != null) return false;
-            }
+            error = await DetachAllAsync(detaches, nodes, token);
+            if (error != null) return false;
 
             // Breadth-first order lists every parent before its children, so reversed it deletes the
             // deepest first; the node itself goes last.
@@ -125,6 +99,93 @@ public sealed class ContentDeleteService : IContentDeleteService
         return (true, null, descendants);
     }
 
+    public async Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> MoveToBinAsync(
+        Guid nodeId, CancellationToken ct = default)
+    {
+        var (plan, refusal) = await PlanAsync(nodeId, Deleters(), ct);
+        if (plan == null)
+            return (false, refusal, 0);
+        var (order, depths, nodes, detaches, descendants) = plan;
+
+        var bin = _services.GetService<IRecycleBinStore>()
+            ?? throw new InvalidOperationException("No recycle bin store is registered.");
+        string? error = null;
+        var moved = await _transaction.RunAsync(async token =>
+        {
+            error = await DetachAllAsync(detaches, nodes, token);
+            if (error != null) return false;
+
+            var entry = await bin.MoveAsync(order.Select(id => new RecycleBinMember(id, depths[id])).ToList(), token);
+            error = entry == null ? $"'{TitleOf(nodeId, nodes)}' could not be deleted." : null;
+            return entry != null;
+        }, ct);
+
+        if (!moved)
+        {
+            _logger.Warning("Move of {NodeId} to the recycle bin was rolled back: {Error}", nodeId, error);
+            return (false, error, 0);
+        }
+        return (true, null, descendants);
+    }
+
+    /// <summary>What a delete of <paramref name="nodeId"/> takes and must detach, or why it is refused.</summary>
+    private async Task<(DeletePlan? Plan, string? Refusal)> PlanAsync(
+        Guid nodeId, IReadOnlyDictionary<string, IContentDeleter> deleters, CancellationToken ct)
+    {
+        var contentTypes = _services.GetService<IContentTypeRegistry>();
+        bool IsInstalled(string typeKey)
+            => contentTypes == null || contentTypes.Get(typeKey) != null || deleters.ContainsKey(typeKey);
+
+        var (order, descendantIds, depths) = await CollectAsync(nodeId, IsInstalled, ct);
+        var deleting = order.ToHashSet();
+        var nodes = await _relations.GetNodesAsync(order, ct);
+        var descendants = descendantIds.Count(id => !IsZoneStructure(nodes.GetValueOrDefault(id)?.ContentTypeKey));
+
+        // References into the set from outside it: Restrict blocks the whole delete, Detach is undone by the delete.
+        var registry = _services.GetService<ContentRelationRegistry>();
+        var detaches = new List<(RelationReferrer Referrer, Guid Target)>();
+        foreach (var target in order)
+        {
+            var outside = (await _relations.GetLiveReferrersAsync(target, ct: ct))
+                .Where(r => r.Kind != RelationKind.Containment && !deleting.Contains(r.SourceNodeId) && IsInstalled(r.ContentTypeKey))
+                .ToList();
+            var blocking = outside
+                .Where(r => r.Kind == RelationKind.Owned
+                         || (registry?.GetPolicy(r.ContentTypeKey, r.Name) ?? RelationDeletePolicy.Restrict) == RelationDeletePolicy.Restrict)
+                .ToList();
+            if (blocking.Count > 0)
+            {
+                var names = string.Join(", ", blocking.Select(r => $"'{r.Title}'").Distinct());
+                return (null, $"'{TitleOf(target, nodes)}' is used by {blocking.Count} item(s): {names}.");
+            }
+            detaches.AddRange(outside.Where(r => r.OnCurrentDraft).Select(r => (r, target)));
+        }
+        return (new DeletePlan(order, depths, nodes, detaches, descendants), null);
+    }
+
+    /// <summary>Removes each outside reference to the deleted set from its referrer; the first failure, else null.</summary>
+    private async Task<string?> DetachAllAsync(
+        IReadOnlyList<(RelationReferrer Referrer, Guid Target)> detaches, IReadOnlyDictionary<Guid, RelationNode> nodes, CancellationToken ct)
+    {
+        foreach (var (referrer, target) in detaches)
+        {
+            if (await DetachAsync(referrer, target, TitleOf(target, nodes), ct) is { } error)
+                return error;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// A delete's set in breadth-first order (the node first) with each member's depth, the nodes, the outside references
+    /// it detaches, and how many containment descendants it counts.
+    /// </summary>
+    private sealed record DeletePlan(
+        List<Guid> Order,
+        Dictionary<Guid, int> Depths,
+        IReadOnlyDictionary<Guid, RelationNode> Nodes,
+        List<(RelationReferrer Referrer, Guid Target)> Detaches,
+        int Descendants);
+
     /// <summary>
     /// Zones and zone items are a page's (or container's) structure, not content of their own: they go
     /// with their owner but are not counted, so a page delete reports the child pages it took.
@@ -140,19 +201,22 @@ public sealed class ContentDeleteService : IContentDeleteService
     /// owned targets of every node in the set, plus the containment descendants on their own. Items whose type
     /// <paramref name="isInstalled"/> is false for are left out, with everything below them.
     /// </summary>
-    private async Task<(List<Guid> Order, List<Guid> Descendants)> CollectAsync(
+    private async Task<(List<Guid> Order, List<Guid> Descendants, Dictionary<Guid, int> Depths)> CollectAsync(
         Guid nodeId, Func<string, bool> isInstalled, CancellationToken ct)
     {
         var order = new List<Guid> { nodeId };
+        var depths = new Dictionary<Guid, int> { [nodeId] = 0 };
         var seen = new HashSet<Guid> { nodeId };
         var descendants = new List<Guid>();
         for (var i = 0; i < order.Count; i++)
         {
+            var depth = depths[order[i]] + 1;
             foreach (var child in await _relations.GetLiveChildrenAsync(order[i], ct))
             {
                 if (isInstalled(child.ContentTypeKey) && seen.Add(child.SourceNodeId))
                 {
                     order.Add(child.SourceNodeId);
+                    depths[child.SourceNodeId] = depth;
                     descendants.Add(child.SourceNodeId);
                 }
             }
@@ -160,9 +224,13 @@ public sealed class ContentDeleteService : IContentDeleteService
             if (ownedTargets.Count == 0)
                 continue;
             var ownedNodes = await _relations.GetNodesAsync(ownedTargets, ct);
-            order.AddRange(ownedTargets.Where(id => !ownedNodes.TryGetValue(id, out var node) || isInstalled(node.ContentTypeKey)));
+            foreach (var id in ownedTargets.Where(id => !ownedNodes.TryGetValue(id, out var node) || isInstalled(node.ContentTypeKey)))
+            {
+                order.Add(id);
+                depths[id] = depth;
+            }
         }
-        return (order, descendants);
+        return (order, descendants, depths);
     }
 
     /// <summary>Saves a new draft of the referrer without its relation to <paramref name="target"/>.</summary>

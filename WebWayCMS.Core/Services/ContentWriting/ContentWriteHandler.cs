@@ -451,10 +451,17 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     /// <summary>
     /// Deletes the item through the relation engine: its containment descendants and owned targets go
     /// with it in one transaction, and a reference to it from elsewhere blocks the delete or is removed,
-    /// per the referrer's declaration. The item itself is deleted by <see cref="DeleteSelfAsync"/>.
+    /// per the referrer's declaration. It moves to the recycle bin whole, or, for a type that does not use the bin
+    /// (<see cref="UsesRecycleBin"/>), each item is deleted for good by its <see cref="DeleteSelfAsync"/>.
     /// </summary>
     protected virtual Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteCoreAsync(Guid id, CancellationToken ct = default)
-        => _deletes.DeleteAsync(id, DeleteSelfAsync, ct);
+        => UsesRecycleBin ? _deletes.MoveToBinAsync(id, ct) : _deletes.DeleteAsync(id, DeleteSelfAsync, ct);
+
+    /// <summary>
+    /// Whether a delete moves the item to the recycle bin (the default) or removes it for good: false for the registries
+    /// that startup recreates from code.
+    /// </summary>
+    public virtual bool UsesRecycleBin => true;
 
     /// <summary>
     /// Hard-deletes this one item (and anything only it owns outside the relation engine). The default

@@ -38,6 +38,12 @@ public interface ICMSRouteService
     Task<bool> DeleteByRouteNodeAsync(Guid routeNodeId, CancellationToken ct = default);
 
     /// <summary>
+    /// Removes every row the nodes own (<see cref="CMSRouteDTO.OwningContentNodeId"/>, any culture) or project
+    /// (<see cref="CMSRouteDTO.RouteNodeId"/>): the routes of items moved to the recycle bin. Returns how many went.
+    /// </summary>
+    Task<int> DeleteByNodesAsync(IReadOnlyCollection<Guid> nodeIds, CancellationToken ct = default);
+
+    /// <summary>
     /// Removes every row owned by any of <paramref name="owningContentNodeIds"/> in one query (and one save
     /// when there is something to remove); returns how many rows went.
     /// </summary>

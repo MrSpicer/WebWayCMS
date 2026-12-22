@@ -23,6 +23,7 @@ using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.RecycleBin;
 using WebWayCMS.Data.Services.Review;
 using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Data.Services.Variants;
@@ -157,6 +158,8 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IRelationBinder, RelationBinder>();
         services.AddSingleton<WebWayCMS.Forms.IRelationTargets, InstalledRelationTargets>();
         services.AddScoped<IContentDeleteService, ContentDeleteService>();
+        // A delete moves the item to the recycle bin, through the same cascade.
+        services.AddScoped<IRecycleBinStore, RecycleBinStore>();
         // Zones and their items are containment children of pages and container items; items' write handler only
         // removes, so the cascade gets their deleter explicitly (zones' is ContentZoneModel).
         services.AddScoped<IContentDeleter, ZoneItemDeleter>();
