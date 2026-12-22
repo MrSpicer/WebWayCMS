@@ -2,11 +2,17 @@
    "New …" button and actions. *@
 @using Microsoft.Extensions.DependencyInjection
 @using WebWayCMS.Data.Services.Variants
+@using WebWayCMS.Controllers.Admin.Handlers
+@using WebWayCMS.Data.Services.Lifecycle
 @model WebWayCMS.Admin.Partials.AdminPageHeaderModel
 
 @{
     // The culture this screen works in (empty for the site's default, so nothing shows on a one-culture site).
     var headerCulture = Context.RequestServices.GetService<IContentVariantScope>()?.Current.Culture ?? string.Empty;
+    // "New …" follows the user's right to create the type, when the view names it.
+    var offersNew = !string.IsNullOrEmpty(Model.NewUrl) && !string.IsNullOrEmpty(Model.NewLabel)
+        && (Model.NewContentType == null
+            || await ContentCreateAccess.AllowsAsync(Context.RequestServices.GetService<IContentLifecycle>(), Model.NewContentType));
 }
 
 <div class="admin-page-header">
@@ -37,7 +43,7 @@
                     <p class="subtitle is-7 has-text-grey">@Model.Subtitle</p>
                 }
             </div>
-            @if (!string.IsNullOrEmpty(Model.NewUrl) && !string.IsNullOrEmpty(Model.NewLabel))
+            @if (offersNew)
             {
                 <a href="@Model.NewUrl" class="button is-primary is-small">
                     <span class="icon"><i class="fas fa-plus" aria-hidden="true"></i></span>

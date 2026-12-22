@@ -16,13 +16,13 @@
         .GetAsync(Model.Images.Select(i => i.NodeId).ToList());
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Images").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Image").Value }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Images").Value) { NewUrl = newUrl, NewContentType = "images", NewLabel = Localizer.GetString("New Image").Value }' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (Model.Paging.Total == 0)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-image", Localizer.GetString("No images yet").Value) { Subtitle = Localizer.GetString("Upload images to use across your site.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Image").Value }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-image", Localizer.GetString("No images yet").Value) { Subtitle = Localizer.GetString("Upload images to use across your site.").Value, CreateContentType = "images", CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Image").Value }' />
         }
         else
         {

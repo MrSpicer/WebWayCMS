@@ -20,6 +20,9 @@ public sealed record AdminPageHeaderModel(string Title)
     public string? NewUrl { get; init; }
     public string? NewLabel { get; init; }
 
+    /// <summary>The content type "New …" creates: when set, the button shows only to who may create one.</summary>
+    public string? NewContentType { get; init; }
+
     /// <summary><c>container is-fluid</c> (list screens) or a plain <c>container</c> (edit screens).</summary>
     public bool Fluid { get; init; } = true;
 

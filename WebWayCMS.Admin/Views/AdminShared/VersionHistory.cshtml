@@ -1,5 +1,7 @@
 @using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Controllers.Admin.Handlers
 @using WebWayCMS.Data.Models
+@using WebWayCMS.Data.Services.Permissions
 @using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.Shared
 
@@ -8,6 +10,9 @@
 @{
     ViewData["Title"] = Localizer.GetString("Version History — {0}", Model.ItemTitle).Value;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+    // Restore and Delete show only to who may use them on the item (each is still checked when posted).
+    var canRestore = await AdminRowRights.AllowsAsync(Context.RequestServices, Model.ContentType, ContentPermissions.Restore, Model.NodeId.ToString());
+    var canDelete = await AdminRowRights.AllowsAsync(Context.RequestServices, Model.ContentType, ContentPermissions.Delete, Model.NodeId.ToString());
     var header = new AdminPageHeaderModel(Localizer.GetString("Version History").Value)
     {
         Crumbs = [new AdminCrumb(Model.ReturnUrl != null ? Localizer.GetString("Back").Value : Localizer.GetString("Back to listing").Value, Model.BackUrl)],
@@ -101,7 +106,7 @@
                                 <div class="buttons are-small">
                                     @* One-step restore: the version comes back as a new draft (a zone item also returns to
                                        its old zone and position; on a page it goes live when the page is published). *@
-                                    @if (!v.IsLatest)
+                                    @if (!v.IsLatest && canRestore)
                                     {
                                         <form asp-controller="AdminContent"
                                               asp-action="RestoreVersion"
@@ -120,6 +125,9 @@
                                             }
                                             <button type="submit" class="button is-small">@Localizer["Restore"]</button>
                                         </form>
+                                    }
+                                    @if (!v.IsLatest && canDelete)
+                                    {
                                         <button type="button" class="button is-small is-danger is-light"
                                                 data-delete-trigger
                                                 data-delete-name="@deleteName"

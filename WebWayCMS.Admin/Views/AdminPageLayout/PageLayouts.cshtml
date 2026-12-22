@@ -16,13 +16,13 @@
         .GetAsync(Model.PageLayouts.Select(l => l.NodeId).ToList());
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Page Layouts").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Page Layout").Value }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Page Layouts").Value) { NewUrl = newUrl, NewContentType = "pagelayouts", NewLabel = Localizer.GetString("New Page Layout").Value }' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (Model.Paging.Total == 0)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-columns", Localizer.GetString("No page layouts yet").Value) { Subtitle = Localizer.GetString("A page layout names an MVC layout file and holds the content of its layout zones.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Page Layout").Value }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-columns", Localizer.GetString("No page layouts yet").Value) { Subtitle = Localizer.GetString("A page layout names an MVC layout file and holds the content of its layout zones.").Value, CreateContentType = "pagelayouts", CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Page Layout").Value }' />
         }
         else
         {

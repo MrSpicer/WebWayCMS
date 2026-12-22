@@ -15,8 +15,6 @@ public sealed class PermissionService : IPermissionService
     /// <summary>The data cache key of the current tenant's rules (the cache adds the tenant and its generation).</summary>
     public const string CacheKey = "permissions:rules";
 
-    private static readonly PermissionDecision SystemDecision = new(true, PermissionDecisionReason.System);
-
     private readonly CmsDbContext _context;
     private readonly IContentReadCache _cache;
     private readonly IContentActorContext _actors;
@@ -48,16 +46,21 @@ public sealed class PermissionService : IPermissionService
     public async Task<IReadOnlyList<PermissionDecision>> CheckManyAsync(IReadOnlyList<PermissionRequest> requests, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(requests);
+        if (requests.Count == 0)
+            return [];
+        var evaluator = await EvaluatorAsync(ct);
+        return requests.Select(evaluator.Decide).ToList();
+    }
+
+    public async Task<PermissionEvaluator> EvaluatorAsync(CancellationToken ct = default)
+    {
         var actor = _actors.Current;
         if (actor.IsSystem)
-            return requests.Select(_ => SystemDecision).ToList();
+            return new PermissionEvaluator(null, PermissionRuleSet.Empty, null, null);
         var subject = PermissionSubject.From(actor.Principal);
-        if (subject.IsSystemAdmin || requests.Count == 0)
-            return requests.Select(r => PermissionRuleSet.Empty.Evaluate(subject, r, null, null)).ToList();
-        var rules = await RulesAsync(ct);
-        var tenantId = _tenants?.TenantId;
-        var siteId = SiteId();
-        return requests.Select(r => rules.Evaluate(subject, r, tenantId, siteId)).ToList();
+        return subject.IsSystemAdmin
+            ? new PermissionEvaluator(subject, PermissionRuleSet.Empty, null, null)
+            : new PermissionEvaluator(subject, await RulesAsync(ct), _tenants?.TenantId, SiteId());
     }
 
     public async Task<bool> IsAllowedAsync(string permission, CancellationToken ct = default)

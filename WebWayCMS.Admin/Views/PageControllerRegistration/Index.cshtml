@@ -7,13 +7,13 @@
     var newUrl = Url.Action("Create", "AdminContent", new { contentType = "pagetypes" })!;
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Page Types").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Page Type").Value }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Page Types").Value) { NewUrl = newUrl, NewContentType = "pagetypes", NewLabel = Localizer.GetString("New Page Type").Value }' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (!Model.Registrations.Any())
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-file-code", Localizer.GetString("No page type registrations").Value) { Subtitle = Localizer.GetString("Register page controllers to make them available as page types.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Page Type").Value }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-file-code", Localizer.GetString("No page type registrations").Value) { Subtitle = Localizer.GetString("Register page controllers to make them available as page types.").Value, CreateContentType = "pagetypes", CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Page Type").Value }' />
         }
         else
         {

@@ -43,4 +43,20 @@ public sealed class ItemPermissions : IItemPermissions
         }, ct);
         return decision.Allowed;
     }
+
+    public async Task<bool> AllowsVersionAsync(ClaimsPrincipal? user, string permission, Guid versionId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(permission);
+        var version = await _context.Set<ContentVersion>().AsNoTracking()
+            .Where(v => v.Id == versionId)
+            .Select(v => new { v.NodeId, v.State })
+            .FirstOrDefaultAsync(ct);
+        return version != null && await AllowsAsync(user, permission, version.NodeId, version.State, ct);
+    }
+
+    public async Task<Guid?> NodeOfVersionAsync(Guid versionId, CancellationToken ct = default)
+        => await _context.Set<ContentVersion>().AsNoTracking()
+            .Where(v => v.Id == versionId)
+            .Select(v => (Guid?)v.NodeId)
+            .FirstOrDefaultAsync(ct);
 }

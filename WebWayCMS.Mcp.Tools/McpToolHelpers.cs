@@ -10,12 +10,13 @@ using ModelContextProtocol;
 using WebWayCMS.Attributes;
 using WebWayCMS.Content;
 using WebWayCMS.Controllers.Admin.Handlers;
-using WebWayCMS.Forms;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Forms;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Mcp;
@@ -163,6 +164,20 @@ public static class McpToolHelpers
             throw new McpException($"This action requires the '{permission}' permission.");
     }
 
+    /// <summary>
+    /// Refuses a read of a type that is not content (CMS routes, form components) unless the caller may view the type.
+    /// Without the service (unit tests) every read is allowed.
+    /// </summary>
+    public static async Task RequireTypeViewAsync(
+        IMcpCaller caller, IPermissionService? permissions, string contentType, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        if (permissions != null
+            && !(await permissions.CheckAsync(PermissionSubject.From(caller.User),
+                new PermissionRequest(ContentPermissions.View) { ContentType = contentType }, ct)).Allowed)
+            throw new McpException($"This action requires the '{ContentPermissions.View}' permission on '{contentType}'.");
+    }
+
     /// <summary>Refuses the call unless the caller holds the content <paramref name="permission"/> on <paramref name="nodeId"/>.</summary>
     public static async Task RequireOnItemAsync(
         IMcpCaller caller, IItemPermissions? items, string permission, Guid nodeId, CancellationToken ct = default)
@@ -170,6 +185,53 @@ public static class McpToolHelpers
         ArgumentNullException.ThrowIfNull(caller);
         if (items == null || !await items.AllowsAsync(caller.User, permission, nodeId, ct: ct))
             throw new McpException($"This action requires the '{permission}' permission on '{nodeId}'.");
+    }
+
+    /// <summary>
+    /// Refuses a read of <paramref name="nodeId"/> the caller may not view, as if the item did not exist (the message a
+    /// missing item gives). Without the service (unit tests) every read is allowed.
+    /// </summary>
+    public static async Task RequireViewAsync(
+        IMcpCaller caller, IItemPermissions? items, string contentType, Guid nodeId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        if (items != null && !await items.AllowsAsync(caller.User, ContentPermissions.View, nodeId, ct: ct))
+            throw new McpException($"No '{contentType}' item found with id '{nodeId}'.");
+    }
+
+    /// <summary>
+    /// Refuses a read of the version <paramref name="versionId"/> the caller may not view, as if it did not exist; else
+    /// the version's item (null without the service, in unit tests, where every read is allowed).
+    /// </summary>
+    public static async Task<Guid?> RequireVersionViewAsync(
+        IMcpCaller caller, IItemPermissions? items, Guid versionId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        if (items == null)
+            return null;
+        if (!await items.AllowsVersionAsync(caller.User, ContentPermissions.View, versionId, ct))
+            throw new McpException($"No version found with id '{versionId}'.");
+        return await items.NodeOfVersionAsync(versionId, ct);
+    }
+
+    /// <summary>
+    /// <paramref name="form"/> with the fields the caller may not view emptied (their type's default), so a read never
+    /// sends them. Without the service (unit tests) it is returned as it is.
+    /// </summary>
+    public static async Task<object> HideFieldsAsync(
+        IContentFieldAccess? fields, string contentType, Guid? nodeId, object form, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        if (fields == null)
+            return form;
+        var access = await fields.ForFormAsync(contentType, nodeId, form.GetType(), ct);
+        foreach (var name in access.Hidden)
+        {
+            var property = form.GetType().GetProperty(name)!;
+            if (property.CanWrite)
+                property.SetValue(form, property.PropertyType.IsValueType ? Activator.CreateInstance(property.PropertyType) : null);
+        }
+        return form;
     }
 
     /// <summary>

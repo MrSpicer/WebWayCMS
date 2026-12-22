@@ -25,7 +25,7 @@ Three roles are seeded at startup. What a role may do is not built in: it is the
 | Role | Starts with |
 |------|-------------|
 | `Admin` | Every permission (`*`) |
-| `Editor` | `admin.use`, and view, create, edit, publish, unpublish, restore, move and submit on every content type; not delete, approve or the named permissions for users, roles, logs and MCP |
+| `Editor` | `admin.use`, and view, create, edit, publish, unpublish, restore, move and submit on every content type except the registry types (content types, widgets, page types, form components, CMS routes), which are denied; not delete, approve or the named permissions for users, roles, logs and MCP |
 | `User` | Nothing beyond what `Everyone` and `Signed-in users` hold (viewing published content) |
 
 **A role is granted somewhere** (`SiteGrants`, `SiteGrantDTO`): on one **site**, on every site of a **tenant**, or

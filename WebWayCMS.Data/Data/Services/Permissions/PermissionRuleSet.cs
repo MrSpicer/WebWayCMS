@@ -56,6 +56,19 @@ public sealed class PermissionRuleSet
             : new PermissionDecision(false, PermissionDecisionReason.NoRule);
     }
 
+    /// <summary>
+    /// The item rules that could apply to <paramref name="subject"/> for <paramref name="permission"/>: theirs, for it or
+    /// for <c>*</c>. Their scope and conditions are not checked; <see cref="Evaluate"/> does that per item.
+    /// </summary>
+    public IReadOnlyList<PermissionRuleDTO> ItemRulesFor(PermissionSubject subject, string permission)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        return _itemRules.SelectMany(g => g)
+            .Where(r => (r.Permission == ContentPermissions.All || string.Equals(r.Permission, permission, StringComparison.OrdinalIgnoreCase))
+                && HolderRank(r, subject) >= 0)
+            .ToList();
+    }
+
     /// <summary>The rules of each target, from the most specific to everything.</summary>
     private IEnumerable<IEnumerable<PermissionRuleDTO>> Levels(PermissionRequest request)
     {

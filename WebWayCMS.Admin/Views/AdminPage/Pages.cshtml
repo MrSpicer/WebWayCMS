@@ -1,5 +1,7 @@
 @using Microsoft.Extensions.DependencyInjection
 @using WebWayCMS.Admin.Partials
+@using WebWayCMS.Controllers.Admin.Handlers
+@using WebWayCMS.Data.Services.Lifecycle
 @using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.Page
 
@@ -8,6 +10,7 @@
 @{
     ViewData["Title"] = Localizer.GetString("Pages").Value;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+    canCreatePage = await ContentCreateAccess.AllowsAsync(Context.RequestServices.GetService<IContentLifecycle>(), "pages");
     var newUrl = Url.Action("Create", "AdminContent", new
     {
         contentType = "pages",
@@ -15,7 +18,7 @@
     })!;
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Pages").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Page").Value }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Pages").Value) { NewUrl = newUrl, NewContentType = "pages", NewLabel = Localizer.GetString("New Page").Value }' />
 
 @{
     var translations = await Context.RequestServices.GetRequiredService<IContentVariantLookup>()
@@ -26,7 +29,7 @@
 
         @if (Model.Paging.Total == 0)
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-file-alt", Localizer.GetString("No pages yet").Value) { Subtitle = Localizer.GetString("Create your first page to get started.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Page").Value }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-file-alt", Localizer.GetString("No pages yet").Value) { Subtitle = Localizer.GetString("Create your first page to get started.").Value, CreateContentType = "pages", CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Page").Value }' />
         }
         else
         {
@@ -52,6 +55,9 @@
 </div>
 
 @functions {
+    // Whether the rows offer "Add page here" (the user may create pages); set once above.
+    private bool canCreatePage;
+
     static IEnumerable<PageTreeNode> Flatten(IEnumerable<PageTreeNode> nodes)
     {
         foreach (var node in nodes)
@@ -98,11 +104,14 @@
                             else
                             {
                                 <span class="admin-list-sub admin-list-path">@node.Path</span>
+                                @if (canCreatePage)
+                                {
                                 <a asp-controller="AdminContent" asp-action="Create" asp-route-contentType="pages" asp-route-parentRoute="@node.Path" asp-route-segment="@segment"
                                     class="is-size-7">
                                     <span class="icon is-small"><i class="fas fa-plus" aria-hidden="true"></i></span>
                                     @Localizer["Add page here"]
                                 </a>
+                                }
                             }
                         </div>
                     </div>

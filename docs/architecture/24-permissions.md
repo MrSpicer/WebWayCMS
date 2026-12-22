@@ -6,9 +6,11 @@
 - `WebWayCMS.Data.Services.Permissions` — `IPermissionService` / `PermissionService`, `PermissionRuleSet`, `PermissionRequest`,
   `PermissionSubject`, `PermissionDecision`, `IPermissionRuleService` / `PermissionRuleService`, `PermissionDefinition`,
   `PermissionKind`, `PermissionDefaultRule`, `ContentPermissions`, `KernelPermissions`, `PermissionHolders`,
-  `IItemPermissions` / `ItemPermissions`
+  `IItemPermissions` / `ItemPermissions`, `PermissionEvaluator`, `IContentPermissionFilters` / `ContentPermissionFilters`,
+  `ContentPermissionFilter`, `ContentPermissionGrant`
 - `WebWayCMS.Services.Permissions` — `IPermissionCatalogue` / `PermissionCatalogue`, `PermissionTarget`,
-  `RequirePermissionAttribute`, `PermissionPolicyProvider`, `PermissionRequirement`, `PermissionAuthorizationHandler`
+  `RequirePermissionAttribute`, `PermissionPolicyProvider`, `PermissionRequirement`, `PermissionAuthorizationHandler`,
+  `IContentFieldAccess` / `ContentFieldAccess`, `ContentFormFieldAccess`
 - `WebWayCMS` — `CmsPermissionBuilderExtensions` (`AddPermission`, `AddDefaultPermissionRule`)
 
 **Depends on:** Data (the catalog and content contexts, `TenantMirror`), Core (the content type and write handler
@@ -20,8 +22,8 @@ registries), ContentZones and Routing (the widget and page type registries)
 ## 1. Overview
 
 Admins give roles permissions with **rules**. A rule allows or denies one permission to one role, on a target, in a scope,
-under optional conditions. Every content write is checked against them (§5), and so is every screen, tool and preview (§6):
-no code checks a role by name.
+under optional conditions. Every content write is checked against them (§5), and so is every screen, tool and preview (§6),
+and the admin and MCP show only the content a user may view (§7): no code checks a role by name.
 
 ## 2. The catalogue
 
@@ -43,7 +45,8 @@ are not listed: an item rule names any node.
 
 **Default rules** (`PermissionDefaultRule`, declared with `cms.AddDefaultPermissionRule`) are system-wide role rules that
 installations start with: Admin gets `*`; Editor gets view, create, edit, publish, unpublish, restore, move and submit, and
-`admin.use`. A default rule naming a permission nothing declares stops the startup.
+`admin.use`, and is denied every content permission on the registry types (`KernelPermissions.RegistryContentTypes`: content
+types, widgets, page types, form components, CMS routes), so an Editor neither sees nor changes them until an admin allows it. A default rule naming a permission nothing declares stops the startup.
 
 The admin host's boot step "Default permission rules" (`PermissionDefaultsSeeder`) stores each default once, as a system
 rule, and records its key in `PermissionDefaultsApplied` (main database). A default with a ledger row is never added again,
@@ -79,7 +82,8 @@ the database of its item. A change of a role rule moves the catalog stamp ([Area
 `IPermissionService` (scoped, both modes) answers a `PermissionRequest` (a permission, plus what is known: the content type,
 the item and its parents, a field, a widget or page type, the variant, the version state, the item's creator) with a
 `PermissionDecision`: allowed or not, why, and the rule that decided. `CheckManyAsync` answers many requests from one read
-of the rules. It checks the current actor; `CheckAsync(subject, …)` checks someone else.
+of the rules. It checks the current actor; `CheckAsync(subject, …)` checks someone else. `EvaluatorAsync` gives the current
+actor's subject, rules, tenant and site as one `PermissionEvaluator`, for code that decides many requests in memory (§7).
 
 - **The system** (seeder, scheduler, registrations) is always allowed and reads no rules.
 - **A system Admin** (the `wwc:system_admin` claim) is never checked. Admins of a tenant or site get `*` from the default
@@ -145,7 +149,11 @@ MCP and the history screens share it. The system is never checked.
 | The Dashboard widgets | `admin.use` |
 | A draft preview (`/_preview/{node}`) | `content.view` on that page or layout's draft |
 | Page history: its screens, its preview frame, its MCP tools | `content.restore` on the page or layout |
-| "New …" on a children panel or in the reference picker | a create of the target type, asked of the lifecycle gate (`ContentCreateAccess`) |
+| "New …" on a children panel, in the reference picker, a list's page header or empty state | a create of the target type, asked of the lifecycle gate (`ContentCreateAccess`) |
+| The admin's create form | a create of the type: 403 |
+| An item's edit form, version history and historical version; `get_content`, `get_content_state`, `list_versions`, `get_version` and their child tools | `content.view` on the item (a version: on its item, in its state): 404, as if it did not exist |
+| A type that is not content (CMS routes, form components): its list, form and picker lists; `list_content`, `get_content` | `content.view` on the type: 403 |
+| A list row's Publish/Unpublish toggle and its Delete; a version history's Restore and Delete | that permission on the item (`AdminRowRights`); the action is still checked when posted |
 
 The ways to check: `[RequirePermission(key)]` on a controller, action or Razor page (a signed-in user holding the
 permission on the request's site; `PermissionPolicyProvider` builds the policy `wwc.permission:{key}` and
@@ -156,3 +164,37 @@ permission rules refuses all of them.
 
 `NoHardCodedRoleChecksTests` (Host tests) fails on `IsInRole`, `[Authorize(Roles = …)]` or `RequireRole` anywhere in a CMS
 package. A host's own code may check what it likes.
+
+## 7. Reads
+
+**Lists.** `IContentPermissionFilters` (scoped, both modes) narrows what a user's reads list and count to the items they may
+view. It filters only inside `Use()`, which the admin opens for a signed-in user's GET and HEAD requests
+(`ContentReadFilterMiddleware`) and MCP for each read-only tool (`McpReadToolFilter`); a write, its cascades and anything else
+(the public site, the seeder, the scheduler) see every item. Inside a gated action (`ContentLifecycle.IsRunning`) nothing is
+filtered either.
+
+`ContentStore` applies the filter to its lists, pages, chains and counts (`GetCurrentDraftsPageAsync`, `GetAllCurrentDraftsAsync`,
+`FindCurrentDraftsAsync`, `CountCurrentDraftsByAsync`, …), so the admin's lists, pickers, children panels and MCP's
+`list_content` show only what the user may view, and their totals count only that. A read of one item by id is not filtered:
+the screens and tools that show one item check it (§6).
+
+**How a filter is built.** Once per request, type, permission and variant (`ForAsync`), from the rules in memory
+(`PermissionEvaluator`): for each version state, whether the user's role rules allow the permission on the type for any item,
+for their own items only (the item's creator), or for others' only. That becomes one query predicate on the version's state
+and creator (`ContentPermissionFilter`). Item rules can't be decided that way: the items they touch (their node, and its
+descendants of the type for a rule that covers them) are described in one batch (`IContentAncestry.DescribeManyAsync`) and
+decided exactly, and the predicate lists them as allowed or refused. A system admin and the system get no filter.
+
+`AllowsAsync(type, permission, nodeId)` decides one item from the same filter (the row buttons), looking up its state and
+creator only when they matter; `AllowedAsync(permission, nodeIds)` decides items of any type (editing presence);
+`ReadPredicateAsync(types)` gives one predicate over several types (the Dashboard).
+
+**Elsewhere.** Editing presence ([Area 21](21-editing-awareness.md)) records and shows editors only on items the user may view.
+The Dashboard's counts and Recent Changes count only them. Navigation (the RouteNavigation widget, the admin navbar) is not
+filtered.
+
+**Fields.** `IContentFieldAccess.ForFormAsync(type, nodeId, formType)` (Core, scoped) asks `content.view` and `content.edit`
+on each field of a form (`PermissionCatalogue.Fields`) for the item, or for a new item as the user's own. A field the user may
+not view is not rendered (the admin's edit and create forms) and is emptied in what MCP's read tools return; when the admin
+form is posted, its stored value is put back, so the save keeps it. A field they may view but not edit is rendered locked, and
+the save's field guard (§5) refuses a change to it.

@@ -16,6 +16,9 @@ public interface IPermissionService
     /// <summary>The decisions for the current actor, one per request, in order, from one read of the rules.</summary>
     Task<IReadOnlyList<PermissionDecision>> CheckManyAsync(IReadOnlyList<PermissionRequest> requests, CancellationToken ct = default);
 
+    /// <summary>The rules read once for the current actor on the current site, to decide many requests in memory.</summary>
+    Task<PermissionEvaluator> EvaluatorAsync(CancellationToken ct = default);
+
     /// <summary>Whether the current actor may use <paramref name="permission"/>, a named permission, on the current site.</summary>
     Task<bool> IsAllowedAsync(string permission, CancellationToken ct = default);
 }

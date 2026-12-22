@@ -13,15 +13,15 @@ using Microsoft.Extensions.Options;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers;
 using WebWayCMS.Controllers.Admin.Handlers;
-using WebWayCMS.Data.Services.Hooks;
-using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
@@ -37,10 +37,10 @@ using WebWayCMS.Models.PageControllerRegistration;
 using WebWayCMS.Models.WidgetRegistration;
 using WebWayCMS.Pages;
 using WebWayCMS.Routing;
+using WebWayCMS.Services;
 using WebWayCMS.Services.ContentSeeding;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Permissions;
-using WebWayCMS.Services;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.TagHelpers;
 using WebWayCMS.ViewComponents;
@@ -127,7 +127,9 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IContentAncestry, ContentAncestry>();
         services.AddScoped<IItemPermissions, ItemPermissions>();
+        services.AddScoped<IContentPermissionFilters, ContentPermissionFilters>();
         services.AddScoped<IContentFieldGuard, ContentFieldGuard>();
+        services.AddScoped<IContentFieldAccess, ContentFieldAccess>();
         // [RequirePermission(key)] in place of role checks: its policies, met by the permission rules.
         services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PermissionAuthorizationHandler>();
@@ -201,7 +203,8 @@ internal static class CmsRenderingRegistration
             sp.GetRequiredService<InvariantFieldMap>(),
             sp.GetRequiredService<ContentStoreHooks>(),
             sp.GetRequiredService<IContentTypeRegistry>(),
-            scope));
+            scope,
+            sp.GetService<IContentPermissionFilters>()));
     }
 
     private static void AddRoutingServices(IServiceCollection services)

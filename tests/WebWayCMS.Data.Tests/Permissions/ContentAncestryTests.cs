@@ -102,6 +102,73 @@ public class ContentAncestryTests
     }
 
     [Test]
+    public async Task DescribeManyAsync_ReadsEveryKnownItemTogether_AndLeavesOutUnknownOnes()
+    {
+        var page = Node();
+        var zone = Node(parents: page);
+        var item = Node(state: ContentVersionState.Published, parents: zone);
+        var unknown = Guid.NewGuid();
+
+        var facts = await Ancestry().DescribeManyAsync([item, zone, item, unknown], ContentVariant.Default);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(facts.Keys, Is.EquivalentTo(new[] { item, zone }));
+            Assert.That(facts[item].Ancestors, Is.EqualTo(new[] { zone, page }));
+            Assert.That(facts[item].State, Is.EqualTo(ContentVersionState.Published));
+            Assert.That(facts[zone].Ancestors, Is.EqualTo(new[] { page }));
+            Assert.That(facts[zone].CreatedBy, Is.EqualTo(_creator.ToString()));
+        });
+    }
+
+    [Test]
+    public async Task DescribeManyAsync_NoKnownItem_IsEmpty()
+        => Assert.That(await Ancestry().DescribeManyAsync([Guid.NewGuid()], ContentVariant.Default), Is.Empty);
+
+    [Test]
+    public async Task DescendantsAsync_ReadsEveryLevelOnce_ThroughCurrentDraftsOnly()
+    {
+        var root = Node();
+        var child = Node(parents: root);
+        var grandchild = Node(parents: child);
+        var other = Node();
+        var otherChild = Node(parents: other);
+        // A translation's parent counts too; the old version's parent (added by Node) never does.
+        var translated = Node(drafts: [("fr", [root])]);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await Ancestry().DescendantsAsync([root]), Is.EquivalentTo(new[] { child, grandchild, translated }));
+            Assert.That(await Ancestry().DescendantsAsync([root, child, other]), Is.EquivalentTo(new[] { grandchild, translated, otherChild }));
+            Assert.That(await Ancestry().DescendantsAsync([]), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task DescendantsAsync_StopsAtACycle_AndAtTheMaximumDepth()
+    {
+        var first = Guid.NewGuid();
+        var second = Node(parents: first);
+        Node(first, parents: second);
+        var chain = new List<Guid> { Node() };
+        for (var i = 0; i < ContentAncestry.MaxDepth + 2; i++)
+            chain.Add(Node(parents: chain[^1]));
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await Ancestry().DescendantsAsync([first]), Is.EqualTo(new[] { second }));
+            Assert.That(await Ancestry().DescendantsAsync([chain[0]]), Has.Count.EqualTo(ContentAncestry.MaxDepth));
+        });
+    }
+
+    [Test]
+    public void ManyReads_Null_Throw()
+    {
+        Assert.That(() => Ancestry().DescribeManyAsync(null!, ContentVariant.Default), Throws.ArgumentNullException);
+        Assert.That(() => Ancestry().DescendantsAsync(null!), Throws.ArgumentNullException);
+    }
+
+    [Test]
     public void Constructor_Null_Throws()
         => Assert.That(() => new ContentAncestry(null!), Throws.ArgumentNullException);
 }

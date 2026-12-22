@@ -99,6 +99,53 @@ public class ItemPermissionsTests
         Assert.That(_asked, Is.Null);
     }
 
+    private Guid Archived(Guid nodeId)
+    {
+        using var db = TestContexts.Cms(_db);
+        var version = new ContentVersion { Id = Guid.NewGuid(), NodeId = nodeId, State = ContentVersionState.Archived };
+        db.Add(version);
+        db.SaveChanges();
+        return version.Id;
+    }
+
+    [Test]
+    public async Task AllowsVersionAsync_AsksAboutTheVersionsItemInItsState()
+    {
+        var page = Page();
+        var version = Archived(page);
+
+        var allowed = await Items().AllowsVersionAsync(Editor, ContentPermissions.View, version);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(allowed, Is.True);
+            Assert.That(_asked!.NodeId, Is.EqualTo(page));
+            Assert.That(_asked.State, Is.EqualTo(ContentVersionState.Archived));
+            Assert.That(_asked.Permission, Is.EqualTo(ContentPermissions.View));
+        });
+    }
+
+    [Test]
+    public async Task AllowsVersionAsync_AnUnknownVersion_IsNotAllowed()
+    {
+        Assert.That(await Items().AllowsVersionAsync(Editor, ContentPermissions.View, Guid.NewGuid()), Is.False);
+        Assert.That(_asked, Is.Null);
+        Assert.That(() => Items().AllowsVersionAsync(Editor, " ", Guid.NewGuid()), Throws.ArgumentException);
+    }
+
+    [Test]
+    public async Task NodeOfVersionAsync_TheVersionsItem_OrNull()
+    {
+        var page = Page();
+        var version = Archived(page);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await Items().NodeOfVersionAsync(version), Is.EqualTo(page));
+            Assert.That(await Items().NodeOfVersionAsync(Guid.NewGuid()), Is.Null);
+        });
+    }
+
     [Test]
     public void AllowsAsync_NoPermission_Throws()
         => Assert.That(() => Items().AllowsAsync(Editor, " ", Guid.NewGuid()), Throws.InstanceOf<ArgumentException>());

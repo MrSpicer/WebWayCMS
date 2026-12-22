@@ -12,4 +12,13 @@ public interface IItemPermissions
     /// variant, its version in <paramref name="state"/> (the item's current draft's state when null); false for an unknown item.
     /// </summary>
     Task<bool> AllowsAsync(ClaimsPrincipal? user, string permission, Guid nodeId, ContentVersionState? state = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether <paramref name="user"/> may use <paramref name="permission"/> on the item of the version
+    /// <paramref name="versionId"/>, in that version's state; false for an unknown version.
+    /// </summary>
+    Task<bool> AllowsVersionAsync(ClaimsPrincipal? user, string permission, Guid versionId, CancellationToken ct = default);
+
+    /// <summary>The item the version <paramref name="versionId"/> belongs to; null for an unknown version.</summary>
+    Task<Guid?> NodeOfVersionAsync(Guid versionId, CancellationToken ct = default);
 }

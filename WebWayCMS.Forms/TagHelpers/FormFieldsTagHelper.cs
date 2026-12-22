@@ -91,6 +91,9 @@ public class FormFieldsTagHelper : TagHelper
     /// <summary>ViewData key: trusted HTML shown under every locked field (e.g. an "Edit in the default language" link).</summary>
     public const string LockedHelpHtmlViewDataKey = "DynamicForm:LockedHelpHtml";
 
+    /// <summary>ViewData key: the property names not rendered at all (an <see cref="IReadOnlyCollection{T}"/> of names).</summary>
+    public const string ExcludedPropertiesViewDataKey = "DynamicForm:ExcludedProperties";
+
     public override async Task ProcessAsync(TagHelperContext context, TagHelperOutput output)
     {
         output.TagName = null;
@@ -104,7 +107,7 @@ public class FormFieldsTagHelper : TagHelper
         // DynamicConfigurationForm.Render); fields that do not apply are not rendered at all, so
         // the JSON-bound serializer leaves their stored values untouched.
         var displayMode = DisplayMode ?? ViewContext.ViewData["DynamicForm:DisplayMode"] as WidgetDisplayMode?;
-        var excluded = ViewContext.ViewData["DynamicForm:ExcludedProperties"] as IReadOnlyCollection<string>
+        var excluded = ViewContext.ViewData[ExcludedPropertiesViewDataKey] as IReadOnlyCollection<string>
             ?? Array.Empty<string>();
         // Nor is a relation to a type no installed module provides: there is nothing to pick, and the store keeps its value.
         var targets = ViewContext.HttpContext.RequestServices.GetService<IRelationTargets>();

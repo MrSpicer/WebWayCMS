@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Editing;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
 
 namespace WebWayCMS.Models.Editing;
@@ -43,6 +44,7 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
     private readonly IUserAdminService _users;
     private readonly EditingAwarenessOptions _options;
     private readonly TimeProvider _time;
+    private readonly IContentPermissionFilters? _filters;
 
     public EditingAwarenessModel(
         IEditorPresenceStore presence,
@@ -50,8 +52,10 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
         IContentRootResolver roots,
         IUserAdminService users,
         IOptions<EditingAwarenessOptions> options,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        IContentPermissionFilters? filters = null)
     {
+        _filters = filters;
         _presence = presence ?? throw new ArgumentNullException(nameof(presence));
         _activity = activity ?? throw new ArgumentNullException(nameof(activity));
         _roots = roots ?? throw new ArgumentNullException(nameof(roots));
@@ -84,6 +88,9 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
         ArgumentNullException.ThrowIfNull(request);
         if (!request.IsValid())
             throw new ArgumentException("The heartbeat is incomplete.", nameof(request));
+        // Only a screen on an item the user may view shows who else is there and what changed.
+        if ((await ViewableAsync([request.NodeId], ct)).Count == 0)
+            return null;
 
         var now = _time.GetUtcNow().UtcDateTime;
         var beat = new EditorPresenceBeat(request.SessionId, userId, request.NodeId, request.RootNodeId,
@@ -137,7 +144,8 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
         ArgumentNullException.ThrowIfNull(nodeIds);
-        var ids = nodeIds.Where(id => id != Guid.Empty).Distinct().Take(MaxListNodes).ToHashSet();
+        var asked = nodeIds.Where(id => id != Guid.Empty).Distinct().Take(MaxListNodes).ToList();
+        var ids = (await ViewableAsync(asked, ct)).ToHashSet();
         if (ids.Count == 0)
             return new Dictionary<Guid, IReadOnlyList<EditingPresenceEntry>>();
 
@@ -151,13 +159,19 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
 
     public async Task<IReadOnlyList<EditingSession>> ListActiveAsync(Guid? nodeId, CancellationToken ct = default)
     {
-        var active = await _presence.ListActiveAsync(nodeId is { } id ? [id] : null, Since(), ct);
+        var rows = await _presence.ListActiveAsync(nodeId is { } id ? [id] : null, Since(), ct);
+        var viewable = await ViewableAsync(rows.Select(p => p.NodeId).ToList(), ct);
+        var active = rows.Where(p => viewable.Contains(p.NodeId)).ToList();
         var names = await NamesAsync(active.Select(p => p.UserId), ct);
         return active
             .Select(p => new EditingSession(p.UserId, NameFor(names, p.UserId), p.ContentTypeKey, p.NodeId, p.RootNodeId,
                 p.Screen.ToString(), p.StartedUtc, p.LastSeenUtc, p.Culture, p.Segment))
             .ToList();
     }
+
+    /// <summary>The items of <paramref name="nodeIds"/> the current user may view; all of them without the filters (unit tests).</summary>
+    private async Task<IReadOnlySet<Guid>> ViewableAsync(IReadOnlyCollection<Guid> nodeIds, CancellationToken ct)
+        => _filters == null ? nodeIds.ToHashSet() : await _filters.AllowedAsync(ContentPermissions.View, nodeIds, ct);
 
     private DateTime Since() => _time.GetUtcNow().UtcDateTime - _options.PresenceExpiry;
 

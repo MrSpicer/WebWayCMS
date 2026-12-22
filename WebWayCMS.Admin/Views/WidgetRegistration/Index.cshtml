@@ -8,13 +8,13 @@
     var newUrl = Url.Action("Create", "AdminContent", new { contentType = "widgets" })!;
 }
 
-<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Widgets").Value) { NewUrl = newUrl, NewLabel = Localizer.GetString("New Widget").Value }' />
+<partial name="_AdminPageHeader" model='new AdminPageHeaderModel(Localizer.GetString("Widgets").Value) { NewUrl = newUrl, NewContentType = "widgets", NewLabel = Localizer.GetString("New Widget").Value }' />
 
 <div class="container is-fluid admin-page-body">
 
         @if (!Model.Registrations.Any())
         {
-            <partial name="_EmptyState" model='new EmptyStateModel("fa-puzzle-piece", Localizer.GetString("No widget registrations").Value) { Subtitle = Localizer.GetString("Register ViewComponents to make them available in content zones.").Value, CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Widget").Value }' />
+            <partial name="_EmptyState" model='new EmptyStateModel("fa-puzzle-piece", Localizer.GetString("No widget registrations").Value) { Subtitle = Localizer.GetString("Register ViewComponents to make them available in content zones.").Value, CreateContentType = "widgets", CreateUrl = newUrl, CreateLabel = Localizer.GetString("New Widget").Value }' />
         }
         else
         {

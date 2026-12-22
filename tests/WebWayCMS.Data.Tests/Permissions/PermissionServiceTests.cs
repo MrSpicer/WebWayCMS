@@ -152,6 +152,33 @@ public class PermissionServiceTests
     }
 
     [Test]
+    public async Task EvaluatorAsync_TheSystemAndASystemAdmin_AreUnrestricted_AUserGetsTheRules()
+    {
+        await AddAsync(Rule(ContentPermissions.Edit, PermissionEffect.Allow, PermissionRuleScope.Site, Site));
+
+        _actors.Current.Returns(ContentActor.System);
+        var system = await Service().EvaluatorAsync();
+        _actors.Current.Returns(Actor(new Claim(PermissionSubject.SystemAdminClaim, "true")));
+        var admin = await Service().EvaluatorAsync();
+        _actors.Current.Returns(Actor(new Claim(ClaimTypes.Role, "Editor")));
+        var user = await Service().EvaluatorAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(system.Subject, Is.Null);
+            Assert.That(system.IsUnrestricted, Is.True);
+            Assert.That(system.Decide(new PermissionRequest(ContentPermissions.Delete)).Reason, Is.EqualTo(PermissionDecisionReason.System));
+            Assert.That(admin.IsUnrestricted, Is.True);
+            Assert.That(admin.Decide(new PermissionRequest(ContentPermissions.Delete)).Reason, Is.EqualTo(PermissionDecisionReason.SystemAdmin));
+            Assert.That(user.IsUnrestricted, Is.False);
+            Assert.That(user.SiteId, Is.EqualTo(Site));
+            Assert.That(user.TenantId, Is.EqualTo(Tenant));
+            Assert.That(user.Decide(new PermissionRequest(ContentPermissions.Edit)).Allowed, Is.True);
+            Assert.That(user.Decide(new PermissionRequest(ContentPermissions.Delete)).Allowed, Is.False);
+        });
+    }
+
+    [Test]
     public void NullArguments_Throw()
     {
         var db = TestContexts.Cms(_db);

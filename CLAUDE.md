@@ -125,6 +125,8 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - With no `IContentAuthorizationGuard` registered (a host without the admin), the gate refuses every non-system write.
 - Never check a role by name (`IsInRole`, `[Authorize(Roles = …)]`, `RequireRole`): require a named or content permission
   ([24-permissions](docs/architecture/24-permissions.md) §6); a role's rights are default rules. `NoHardCodedRoleChecksTests` fails otherwise.
+- Lists and counts are narrowed to what the user may view only inside `IContentPermissionFilters.Use()` (admin GETs, read-only
+  MCP tools); a read by id never is, so a screen or tool that shows one item checks `content.view` on it (404 if refused).
 - CMS pages are entries in the owning module's `ContentSeed/*.contentseed.json` (Home in the kernel, `/wadmin` in Admin),
   never a seeder class or startup step. The seed owns `/` and `/wadmin`. A seed item's id never changes, even when it moves
   to another module: the ledger is keyed by it.

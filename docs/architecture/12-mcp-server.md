@@ -90,6 +90,11 @@ tokens, on purpose: an agent must not be able to widen the token it was given or
   **child** type); the page-history tools need `content.restore` on the page, the log tools `logs.view`, the user tools
   `users.manage` (role tools `roles.manage`). Without a gate or the permission rules a tool is refused. A refused tool
   call is an `McpException`.
+- **Reads** ([Area 24](24-permissions.md) §6–7). Each read-only tool runs inside the read filter (`McpReadToolFilter`, a
+  call-tool filter after the authorization filters), so `list_content` and the child lists list and count only the items the
+  caller may view. `get_content`, `get_content_state`, `list_versions`, `get_version` and their child tools answer "No …
+  found" for an item or version the caller may not view, and empty the form fields they may not view. A type that is not
+  content (CMS routes, form components) needs `content.view` on the type.
 - **Spec-shaped responses.** The CMS is an MCP/OAuth **resource server** that verifies tokens it issues in the
   admin, not through an OAuth flow (the 2026-07-28 spec / SDK 2.x model, where token issuing is an authorization
   server's job). A missing token gets `401` with `WWW-Authenticate: Bearer resource_metadata="…"`, a bad one adds

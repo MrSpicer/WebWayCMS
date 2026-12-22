@@ -52,6 +52,9 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ByContext.AddOrUpdate(context, this);
     }
 
+    /// <summary>Whether a gated action is in progress on this async flow (its reads must see every item).</summary>
+    internal static bool IsRunning => CurrentRun.Value is { Completed: false };
+
     /// <summary>The gate recording <paramref name="context"/>'s writes, if one was created for it.</summary>
     internal static ContentLifecycle? For(DbContext? context)
         => context is CmsDbContext cms && ByContext.TryGetValue(cms, out var lifecycle) ? lifecycle : null;

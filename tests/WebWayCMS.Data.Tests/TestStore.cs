@@ -1,10 +1,11 @@
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
-using WebWayCMS.Data.Services.ContentTypes;
-using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests;
@@ -23,7 +24,8 @@ internal static class TestStore
         IContentReadContext? readContext = null,
         ContentStoreHooks? hooks = null,
         IContentTypeRegistry? contentTypes = null,
-        ContentTypeScope scope = ContentTypeScope.Site) where T : class, IVersionedContent
+        ContentTypeScope scope = ContentTypeScope.Site,
+        IContentPermissionFilters? readFilters = null) where T : class, IVersionedContent
         => new(
             ctx,
             readContext ?? new TestReadContext(mode),
@@ -37,5 +39,6 @@ internal static class TestStore
             invariants: invariants,
             hooks: hooks,
             contentTypes: contentTypes,
-            scope: scope);
+            scope: scope,
+            readFilters: readFilters);
 }

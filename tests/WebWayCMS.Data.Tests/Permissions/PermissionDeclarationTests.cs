@@ -32,7 +32,11 @@ public class PermissionDeclarationTests
             var editor = KernelPermissions.DefaultRules.Where(r => r.RoleName == UserProfileRules.EditorRole).Select(r => r.Permission).ToList();
             Assert.That(editor, Does.Contain(ContentPermissions.Publish).And.Contain(ContentPermissions.Create).And.Contain(KernelPermissions.UseAdmin));
             Assert.That(editor, Does.Not.Contain(ContentPermissions.Delete).And.Not.Contain(ContentPermissions.Approve));
-            Assert.That(KernelPermissions.DefaultRules.All(r => r.Effect == PermissionEffect.Allow && r.TargetKind == PermissionTargetKind.Everything && r.TargetKey == null));
+            Assert.That(KernelPermissions.DefaultRules.Where(r => r.Effect == PermissionEffect.Allow)
+                .All(r => r.TargetKind == PermissionTargetKind.Everything && r.TargetKey == null));
+            Assert.That(KernelPermissions.DefaultRules.Where(r => r.Effect == PermissionEffect.Deny), Is.EqualTo(
+                new[] { "contenttypes", "widgets", "pagetypes", "formcomponents", "cmsroutes" }.Select(type => new PermissionDefaultRule(
+                    UserProfileRules.EditorRole, ContentPermissions.All, PermissionEffect.Deny, PermissionTargetKind.ContentType, type))));
         });
     }
 

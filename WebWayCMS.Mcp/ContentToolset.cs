@@ -8,10 +8,12 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
-using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Mcp;
@@ -33,7 +35,13 @@ public sealed class ContentToolset
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
     private readonly IEnumerable<IContentVariantAxis>? _variantAxes;
+    private readonly IItemPermissions? _items;
+    private readonly IContentFieldAccess? _fields;
+    private readonly IPermissionService? _permissions;
 
+    /// <param name="items">Refuses reads of items the caller may not view; none (unit tests) refuses none.</param>
+    /// <param name="fields">Empties the fields the caller may not view; none (unit tests) empties none.</param>
+    /// <param name="permissions">Refuses reads of a type that is not content the caller may not view; none (unit tests) refuses none.</param>
     public ContentToolset(
         IAdminHandlerRegistry registry,
         IEnumerable<IAdminCrudHandler> handlers,
@@ -44,8 +52,14 @@ public sealed class ContentToolset
         IContentLifecycle? lifecycle = null,
         IContentVariantScope? variantScope = null,
         ISiteContext? siteContext = null,
-        IEnumerable<IContentVariantAxis>? variantAxes = null)
+        IEnumerable<IContentVariantAxis>? variantAxes = null,
+        IItemPermissions? items = null,
+        IContentFieldAccess? fields = null,
+        IPermissionService? permissions = null)
     {
+        _permissions = permissions;
+        _items = items;
+        _fields = fields;
         _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _handlers = handlers ?? throw new ArgumentNullException(nameof(handlers));
@@ -149,6 +163,8 @@ public sealed class ContentToolset
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        if (!handler.IsContentType)
+            await McpToolHelpers.RequireTypeViewAsync(_caller, _permissions, handler.ContentType, ct);
         return await handler.GetApiListPageAsync(skip, take, ct);
     }
 
@@ -186,10 +202,14 @@ public sealed class ContentToolset
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        if (handler.IsContentType)
+            await McpToolHelpers.RequireViewAsync(_caller, _items, contentType, id, ct);
+        else
+            await McpToolHelpers.RequireTypeViewAsync(_caller, _permissions, handler.ContentType, ct);
         var vm = await handler.GetUpsertViewModelAsync(id, McpToolHelpers.EmptyQuery, ct);
         if (vm == null)
             throw new McpException($"No '{contentType}' item found with id '{id}'.");
-        return vm;
+        return handler.IsContentType ? await McpToolHelpers.HideFieldsAsync(_fields, handler.ContentType, id, vm, ct) : vm;
     }
 
     [McpServerTool(Name = "create_content", Destructive = false, OpenWorld = false)]
@@ -301,6 +321,7 @@ public sealed class ContentToolset
         var selected = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope);
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        await McpToolHelpers.RequireViewAsync(_caller, _items, contentType, nodeId, ct);
         var variants = await handler.GetVariantsAsync(nodeId, ct);
 
         // The state is the selected variant's, not the newest version of any variant. A handler that does not report

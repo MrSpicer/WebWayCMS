@@ -48,9 +48,9 @@ its own `IDashboardModel` method, Core `Models/Dashboard`; see
 [widget-system.md → Dashboard widgets](../widget-system.md#dashboard-widgets)): a stat card per
 registered type (`IContentTypeRegistry`, so host and store-only types too) with its registration's plural name,
 `IconClass` (blank → `fas fa-cube`) and `Order`, counts from `IContentOverviewService` (total / live / draft only /
-changes pending, deleted nodes left out), a **Content** section that matches the navbar's Content dropdown and a
+changes pending, deleted nodes and items the user may not view left out), a **Content** section that matches the navbar's Content dropdown and a
 **System** section for the rest (the Advanced set is one list, `AdminNavigationGroups`, shared with the navbar),
-recent changes and Create New / Manage links of the Content types, and the routes, users and media
+recent changes (of items the user may view) and Create New / Manage links of the Content types, and the routes, users and media
 summaries.
 
 **The same registry backs the MCP server.** `WebWayCMS.Mcp`'s toolsets resolve
@@ -364,8 +364,15 @@ Adding or removing an item also calls `IRouteRegistrationService.TryRegisterWidg
 - Every write action asks the content lifecycle gate (`IContentLifecycle.AuthorizeAsync`) whether the user may do that
   action on the item, which the permission rules decide ([Area 24](24-permissions.md) §5); a refusal is `Forbid()` (403).
   Without a gate (unit tests) every write is refused
-- "New …" on a children panel and in the reference picker shows only to who may create the target type
-  (`ContentCreateAccess`)
+- "New …" on a children panel, in the reference picker, in a list's page header (`AdminPageHeaderModel.NewContentType`) and
+  empty state (`EmptyStateModel.CreateContentType`) shows only to who may create the target type (`ContentCreateAccess`);
+  the create form itself answers 403 to anyone else
+- Reads ([Area 24](24-permissions.md) §6–7): a signed-in user's GET requests list, page and count only the items they may
+  view (`ContentReadFilterMiddleware`); an item's form, version history and historical version answer 404 for an item they
+  may not view; a type that is not content (CMS routes, form components) needs `content.view` on the type (403). A row's
+  Publish/Unpublish toggle and Delete show only to who holds that permission on the item (`AdminRowRights`)
+- Fields (`IContentFieldAccess`): a field the user may not view is left out of the form and keeps its stored value when the
+  form is saved; one they may view but not edit renders locked
 
 ---
 

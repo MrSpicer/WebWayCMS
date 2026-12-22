@@ -5,12 +5,14 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 using WebWayCMS.Controllers.Admin.Handlers;
-using WebWayCMS.Forms;
-using WebWayCMS.Models.Shared;
-using WebWayCMS.Services.Relations;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Forms;
+using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.Permissions;
+using WebWayCMS.Services.Relations;
 using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Mcp;
@@ -31,12 +33,19 @@ public sealed class ChildContentToolset
     private readonly IContentVariantScope? _variantScope;
     private readonly ISiteContext? _siteContext;
     private readonly IEnumerable<IContentVariantAxis>? _variantAxes;
+    private readonly IItemPermissions? _items;
+    private readonly IContentFieldAccess? _fields;
 
+    /// <param name="items">Refuses reads of items the caller may not view; none (unit tests) refuses none.</param>
+    /// <param name="fields">Empties the fields the caller may not view; none (unit tests) empties none.</param>
     public ChildContentToolset(
         IAdminHandlerRegistry registry, ContentRelationRegistry relations, IMcpCaller caller,
         IContentLifecycle? lifecycle = null, IContentVariantScope? variantScope = null,
-        ISiteContext? siteContext = null, IEnumerable<IContentVariantAxis>? variantAxes = null)
+        ISiteContext? siteContext = null, IEnumerable<IContentVariantAxis>? variantAxes = null,
+        IItemPermissions? items = null, IContentFieldAccess? fields = null)
     {
+        _items = items;
+        _fields = fields;
         _lifecycle = lifecycle;
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _relations = relations ?? throw new ArgumentNullException(nameof(relations));
@@ -102,8 +111,10 @@ public sealed class ChildContentToolset
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var child = McpToolHelpers.ResolveHandler(_registry, childType);
-        return await child.GetUpsertViewModelAsync(id, McpToolHelpers.EmptyQuery, ct)
+        await McpToolHelpers.RequireViewAsync(_caller, _items, childType, id, ct);
+        var vm = await child.GetUpsertViewModelAsync(id, McpToolHelpers.EmptyQuery, ct)
             ?? throw new McpException($"No '{childType}' item found with id '{id}'.");
+        return await McpToolHelpers.HideFieldsAsync(_fields, child.ContentType, id, vm, ct);
     }
 
     [McpServerTool(Name = "get_child_version", ReadOnly = true, OpenWorld = false)]
@@ -117,8 +128,10 @@ public sealed class ChildContentToolset
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var child = ResolveVersioned(childType);
-        return await child.GetRestoreVersionViewModelAsync(versionId, ct)
+        var node = await McpToolHelpers.RequireVersionViewAsync(_caller, _items, versionId, ct);
+        var vm = await child.GetRestoreVersionViewModelAsync(versionId, ct)
             ?? throw new McpException($"No version found with id '{versionId}'.");
+        return await McpToolHelpers.HideFieldsAsync(_fields, child.ContentType, node, vm, ct);
     }
 
     [McpServerTool(Name = "create_child", Destructive = false, OpenWorld = false)]
@@ -243,6 +256,7 @@ public sealed class ChildContentToolset
     {
         using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
         var child = ResolveVersioned(childType);
+        await McpToolHelpers.RequireViewAsync(_caller, _items, childType, nodeId, ct);
         var vm = await child.GetVersionHistoryViewModelAsync(nodeId, ct)
             ?? throw new McpException($"No version history found for node '{nodeId}'.");
         // The selected variant's history (its version numbers count up separately from the other languages').

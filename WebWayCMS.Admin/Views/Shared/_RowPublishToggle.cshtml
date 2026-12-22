@@ -1,8 +1,18 @@
 @* The Publish / Unpublish button of an admin list row: Publish while the item is not live or has pending
-   changes, otherwise Unpublish. *@
+   changes, otherwise Unpublish; nothing when the user may not. *@
+@using WebWayCMS.Controllers.Admin.Handlers
+@using WebWayCMS.Data.Services.Permissions
 @model WebWayCMS.Admin.Partials.RowPublishToggleModel
+@{
+    // Shown only to who may publish (or unpublish) this item.
+    var permission = Model.OffersPublish ? ContentPermissions.Publish : ContentPermissions.Unpublish;
+    var offered = await AdminRowRights.AllowsAsync(Context.RequestServices, Model.ContentType, permission, Model.NodeId.ToString());
+}
 
-@if (Model.OffersPublish)
+@if (!offered)
+{
+}
+else if (Model.OffersPublish)
 {
     <form asp-controller="AdminContent" asp-action="Publish" asp-route-contentType="@Model.ContentType" asp-route-nodeId="@Model.NodeId" method="post">
         <partial name="_VariantHidden" />

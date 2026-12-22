@@ -51,6 +51,8 @@ public sealed class AdminModule : IWebWayCmsModule
         // The selected-culture cookie sets the request culture and write variant before routing, so the Dashboard and
         // the admin editors load the selected culture (an unknown/disabled tag falls back to default).
         services.AddCmsPipelineStep(CmsPipelinePosition.BeforeRouting, app => app.UseMiddleware<AdminCultureMiddleware>());
+        // A signed-in user's safe requests list only the content they may view.
+        services.AddCmsPipelineStep(CmsPipelinePosition.BeforeRouting, app => app.UseMiddleware<ContentReadFilterMiddleware>());
         // The declared default permission rules, stored once each; never by a rendering-only host.
         services.AddCmsBootStep(CmsBootPosition.BeforeRegistrations, "Default permission rules",
             WebWayCMS.Data.Services.Permissions.PermissionDefaultsSeeder.RunAsync, CmsBootStepScope.NoSite);

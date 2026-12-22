@@ -161,6 +161,25 @@ public class PermissionRuleSetTests
     }
 
     [Test]
+    public void ItemRulesFor_TheSubjectsItemRulesForThePermissionOrEverything()
+    {
+        var mine = Rule("editor", Edit, Allow, node: Item);
+        var all = Rule("Everyone", ContentPermissions.All, Deny, node: Parent);
+        var set = new PermissionRuleSet([
+            mine, all,
+            Rule("Editor", ContentPermissions.View, Allow, node: Item),
+            Rule("Admin", Edit, Allow, node: Item),
+            Rule("Editor", Edit, Allow),
+        ]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(set.ItemRulesFor(Editor, "CONTENT.EDIT"), Is.EquivalentTo(new[] { mine, all }));
+            Assert.That(() => set.ItemRulesFor(null!, Edit), Throws.ArgumentNullException);
+        });
+    }
+
+    [Test]
     public void NullArguments_Throw()
     {
         Assert.Multiple(() =>
