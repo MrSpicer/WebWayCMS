@@ -110,56 +110,66 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     // deterministic read context: Draft is per request, Snapshot is governed) — never in Draft or
     // Snapshot, and never for admin reads.
 
-    public Task<T?> GetAsync(Guid nodeId, CancellationToken ct = default)
-        => PublishedCachedAsync(
+    public async Task<T?> GetAsync(Guid nodeId, CancellationToken ct = default)
+        => await PublicAsync(await PublishedCachedAsync(
             $"get:{nodeId}",
             async token => await _visibility.FilterVisibleAsync(
                 await OverlayInvariantsAsync(await _set.AsNoTracking()
                     .AtReadContext(_readContext)
                     .FirstOrDefaultAsync(e => e.Version.NodeId == nodeId, token), token), token),
-            ct);
+            ct), ct);
 
-    public Task<List<T>> GetAllAsync(CancellationToken ct = default)
-        => PublishedCachedAsync(
+    public async Task<List<T>> GetAllAsync(CancellationToken ct = default)
+        => await PublicAsync(await PublishedCachedAsync(
             "all",
             async token => await _visibility.FilterVisibleAsync(
                 await OverlayInvariantsAsync(await _set.AsNoTracking()
                     .AtReadContext(_readContext)
                     .OrderByDescending(e => e.Version.CreatedUtc)
                     .ToListAsync(token), token), token),
-            ct);
+            ct), ct);
 
-    public Task<T?> GetBySlugAsync(string slug, CancellationToken ct = default)
+    public async Task<T?> GetBySlugAsync(string slug, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(slug))
-            return Task.FromResult<T?>(null);
+            return null;
         // Slugs are unique only between current drafts, so several versions in this read context can share
         // one: filter every candidate, or a hidden first match would hide a visible one.
-        return PublishedCachedAsync(
+        return (await PublicAsync(await PublishedCachedAsync(
             $"slug:{slug}",
-            async token => (await _visibility.FilterVisibleAsync(
+            async token => await _visibility.FilterVisibleAsync(
                 await OverlayInvariantsAsync(await _set.AsNoTracking()
                     .AtReadContext(_readContext)
                     .Where(e => e.Version.Slug == slug)
                     .OrderByDescending(e => e.Version.CreatedUtc)
-                    .ToListAsync(token), token), token)).FirstOrDefault(),
-            ct);
+                    .ToListAsync(token), token), token),
+            ct), ct)).FirstOrDefault();
     }
 
     public async Task<List<T>> FindAsync(Expression<Func<T, bool>> predicate, CancellationToken ct = default)
-        => await _visibility.FilterVisibleAsync(
+        => await PublicAsync(await _visibility.FilterVisibleAsync(
             await OverlayInvariantsAsync(await _set.AsNoTracking()
                 .AtReadContext(_readContext)
                 .Where(predicate)
                 .OrderByDescending(e => e.Version.CreatedUtc)
-                .ToListAsync(ct), ct), ct);
+                .ToListAsync(ct), ct), ct), ct);
 
-    public Task<List<T>> FindRelatedAsync(string name, Guid targetNodeId, CancellationToken ct = default)
-        => PublishedCachedAsync(
+    public async Task<List<T>> FindRelatedAsync(string name, Guid targetNodeId, CancellationToken ct = default)
+        => await PublicAsync(await PublishedCachedAsync(
             $"related:{name}:{targetNodeId}",
             async token => await _visibility.FilterVisibleAsync(
                 await OverlayInvariantsAsync(await RelatedQuery(name, targetNodeId).ToListAsync(token), token), token),
-            ct);
+            ct), ct);
+
+    /// <summary>
+    /// What the visitor may view of a read-context read, when the public site's reads are checked
+    /// (<see cref="IContentPermissionFilters.UsePublic"/>): after the shared cache, never inside it.
+    /// </summary>
+    private async Task<List<T>> PublicAsync(List<T> items, CancellationToken ct)
+        => _readFilters is { IsPublic: true } ? await _readFilters.VisibleAsync(_contentTypeKey, items, ct) : items;
+
+    private async Task<T?> PublicAsync(T? item, CancellationToken ct)
+        => item == null ? null : (await PublicAsync([item], ct)).FirstOrDefault();
 
     /// <summary>
     /// The query behind <see cref="FindRelatedAsync"/>. The item returned is the read-context version, so a

@@ -109,7 +109,9 @@ actor's subject, rules, tenant and site as one `PermissionEvaluator`, for code t
 **Rules are read per request.** The service reads the current tenant's `PermissionRules` (role rules mirrored there, plus
 its item rules) through the data cache (`IContentReadCache`, key `permissions:rules`), which keys by tenant and
 generation. Any rule change moves that generation (item rules through the public change detector, role rules through the
-catalog stamp), so it applies at once on every host. Inside an open transaction the rules are read from the database.
+catalog stamp), so it applies at once on every host. A request builds the rule set once and reuses it while the tenant's
+generation stays the same (a read from the cache deserializes every rule). Inside an open transaction the rules are read
+from the database.
 
 ## 5. Writes
 
@@ -175,7 +177,7 @@ package. A host's own code may check what it likes.
 **Lists.** `IContentPermissionFilters` (scoped, both modes) narrows what a user's reads list and count to the items they may
 view. It filters only inside `Use()`, which the admin opens for a signed-in user's GET and HEAD requests
 (`ContentReadFilterMiddleware`) and MCP for each read-only tool (`McpReadToolFilter`); a write, its cascades and anything else
-(the public site, the seeder, the scheduler) see every item. Inside a gated action (`ContentLifecycle.IsRunning`) nothing is
+(the seeder, the scheduler) see every item. The public site's reads are checked another way (§9). Inside a gated action (`ContentLifecycle.IsRunning`) nothing is
 filtered either.
 
 `ContentStore` applies the filter to its lists, pages, chains and counts (`GetCurrentDraftsPageAsync`, `GetAllCurrentDraftsAsync`,
@@ -188,15 +190,16 @@ the screens and tools that show one item check it (§6).
 for their own items only (the item's creator), or for others' only. That becomes one query predicate on the version's state
 and creator (`ContentPermissionFilter`). Item rules can't be decided that way: the items they touch (their node, and its
 descendants of the type for a rule that covers them) are described in one batch (`IContentAncestry.DescribeManyAsync`) and
-decided exactly, and the predicate lists them as allowed or refused. A system admin and the system get no filter.
+decided exactly, and the predicate lists them as allowed or refused. A system admin and the system get no filter. The items a
+user's item rules for a permission touch are walked once per request, for every type.
 
 `AllowsAsync(type, permission, nodeId)` decides one item from the same filter (the row buttons), looking up its state and
 creator only when they matter; `AllowedAsync(permission, nodeIds)` decides items of any type (editing presence);
 `ReadPredicateAsync(types)` gives one predicate over several types (the Dashboard).
 
 **Elsewhere.** Editing presence ([Area 21](21-editing-awareness.md)) records and shows editors only on items the user may view.
-The Dashboard's counts and Recent Changes count only them. Navigation (the RouteNavigation widget, the admin navbar) is not
-filtered.
+The Dashboard's counts and Recent Changes count only them. The admin navbar is not filtered; the RouteNavigation widget
+leaves out the pages a visitor may not view only because it reads them on the public site (§9).
 
 **Fields.** `IContentFieldAccess.ForFormAsync(type, nodeId, formType)` (Core, scoped) asks `content.view` and `content.edit`
 on each field of a form (`PermissionCatalogue.Fields`) for the item, or for a new item as the user's own. A field the user may
@@ -213,7 +216,7 @@ a target (a `Widget` or `PageType` rule):
 |---|---|---|
 | Use (add the widget, create a page of the type, switch an item to it) | `content.create` | the guard; the zone editor's widget list and the page form's page type list show only the components the user may use (`IContentFieldAccess.UsableComponentsAsync`), plus a page's current one |
 | Configure | `content.edit` | the guard, on the item's component |
-| View | `content.view` | the guard; the public site |
+| View | `content.view` | the guard; the public site (§9): a page of the type, or a widget, the visitor may not view is left out |
 
 Removing a widget saves an inactive version, so it needs Edit. Adding, removing, moving and reordering in a zone are the
 create, edit and move of zone items under their page or layout (§5).
@@ -237,3 +240,26 @@ by name.
   ones; the zone editor's item read and the page form's stored settings never carry a hidden one (`HideSettingsAsync`), nor do
   MCP's read tools. On a save the hidden settings keep their stored values (`KeepHiddenSettingsAsync`).
 
+## 9. The public site
+
+**Reads.** `PublicContentReadMiddleware` (Kernel, both modes) opens `IContentPermissionFilters.UsePublic()` for every request
+but the admin's (`AdminPathOptions`: `/wadmin`, `/Identity`, `/api`, MCP, …); the draft preview is checked too. Inside it,
+what the content store reads in the read context (`GetAsync`, `GetAllAsync`, `GetBySlugAsync`, `FindAsync`, `FindRelatedAsync`)
+and the zone service's items (`GetItemsAsync`) are narrowed to what the visitor may view (`VisibleAsync`). The shared data cache
+keeps every item: the check runs after it, per request. Each item is decided with its own version's state, culture and segment,
+its creator, its containment parents when an item rule may reach it, and its component (`IComponentContent`: a page's page
+type, a zone item's widget), so a rule on a page type or a widget hides its pages or widgets. With no rule, a published item is
+public (§4). The system, a system Admin and a gated action see everything.
+
+The output cache stores only anonymous responses, and every anonymous visitor gets the same answer (the `Everyone` rules), so
+the public site stays cacheable; a rule change moves the generation, which evicts it (§4).
+
+**A page the visitor may not view** is not found. The route transformer marks the request (`CMSRouteTransformer.RefusedPageItemKey`,
+from `WasRefused`), and the middleware asks an anonymous visitor to sign in instead (a challenge of the default scheme, the
+login page with a return URL) when the host has one; a signed-in visitor gets the 404.
+
+**Media** ([Area 16](16-media-and-images.md)). `/media/{hash}` asks `IMediaAccess` (Media) before it answers, a 304 included.
+A file no image item uses (no live image's current draft or published version carries it: an orphan, a file only a rich-text
+field embeds) is public. A file images use is served when the visitor may view at least one of those images; it is cached
+publicly (`public, max-age=31536000, immutable`) when an anonymous visitor may view one (`AnyVisibleToEveryoneAsync`), and is
+`private, no-store` otherwise. A browser or CDN may still hold a copy of a file that was public before a rule restricted it.

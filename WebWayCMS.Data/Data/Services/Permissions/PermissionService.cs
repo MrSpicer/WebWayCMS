@@ -20,11 +20,19 @@ public sealed class PermissionService : IPermissionService
     private readonly IContentActorContext _actors;
     private readonly ISiteContext _sites;
     private readonly ITenantContext? _tenants;
+    private readonly ICmsCacheGeneration? _generation;
+
+    // The rules built last, and the tenant and generation they were read at: every check of a request reuses them (a read
+    // from the data cache deserializes every rule). A rule change moves the generation, so it applies at once.
+    private (string Key, PermissionRuleSet Rules)? _built;
 
     /// <param name="tenants">The current tenant; null on a host built without the CMS's database services (no tenant rules).</param>
+    /// <param name="generation">The cache generation the built rules are kept for; null builds them on every check.</param>
     public PermissionService(
-        CmsDbContext context, IContentReadCache cache, IContentActorContext actors, ISiteContext sites, ITenantContext? tenants = null)
+        CmsDbContext context, IContentReadCache cache, IContentActorContext actors, ISiteContext sites, ITenantContext? tenants = null,
+        ICmsCacheGeneration? generation = null)
     {
+        _generation = generation;
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
         _actors = actors ?? throw new ArgumentNullException(nameof(actors));
@@ -57,7 +65,12 @@ public sealed class PermissionService : IPermissionService
         var actor = _actors.Current;
         if (actor.IsSystem)
             return new PermissionEvaluator(null, PermissionRuleSet.Empty, null, null);
-        var subject = PermissionSubject.From(actor.Principal);
+        return await EvaluatorAsync(PermissionSubject.From(actor.Principal), ct);
+    }
+
+    public async Task<PermissionEvaluator> EvaluatorAsync(PermissionSubject subject, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
         return subject.IsSystemAdmin
             ? new PermissionEvaluator(subject, PermissionRuleSet.Empty, null, null)
             : new PermissionEvaluator(subject, await RulesAsync(ct), _tenants?.TenantId, SiteId());
@@ -72,10 +85,17 @@ public sealed class PermissionService : IPermissionService
     /// <summary>The tenant's rules, through the data cache unless a transaction is open (it may hold an unsaved rule).</summary>
     private async Task<PermissionRuleSet> RulesAsync(CancellationToken ct)
     {
-        var rows = _context.HasOpenTransaction
-            ? await LoadAsync(ct)
-            : await _cache.GetOrCreateAsync(CacheKey, async token => await LoadAsync(token), ct);
-        return new PermissionRuleSet(rows);
+        if (_context.HasOpenTransaction)
+            return new PermissionRuleSet(await LoadAsync(ct));
+
+        var tenant = _tenants?.TenantId;
+        var key = _generation == null ? null : $"{tenant}:{_generation.KeyFor(tenant)}";
+        if (key != null && _built is { } built && built.Key == key)
+            return built.Rules;
+        var rules = new PermissionRuleSet(await _cache.GetOrCreateAsync(CacheKey, async token => await LoadAsync(token), ct));
+        if (key != null)
+            _built = (key, rules);
+        return rules;
     }
 
     private Task<List<PermissionRuleDTO>> LoadAsync(CancellationToken ct)

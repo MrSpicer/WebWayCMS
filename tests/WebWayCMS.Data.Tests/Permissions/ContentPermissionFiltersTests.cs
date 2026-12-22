@@ -187,6 +187,30 @@ public class ContentPermissionFiltersTests
     }
 
     [Test]
+    public async Task ForAsync_WalksThePermissionsItemRulesOnce_ForEveryType()
+    {
+        var root = Node();
+        var faq = Node("faqs", parent: root);
+        _rules.Add(Rule(ContentPermissions.View, PermissionEffect.Deny, node: root));
+        var context = TestContexts.Cms(_db);
+        var ancestry = Substitute.For<IContentAncestry>();
+        ancestry.DescendantsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([faq]);
+        ancestry.DescribeManyAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<ContentVariant>(), Arg.Any<CancellationToken>())
+            .Returns(c => c.Arg<IReadOnlyCollection<Guid>>().ToDictionary(id => id, _ => new ContentItemFacts(null, ContentVersionState.Draft, [root])));
+        var filters = new ContentPermissionFilters(context, _permissions, ancestry, _variants);
+
+        var pages = await filters.ForAsync("pages", ContentPermissions.View);
+        var faqs = await filters.ForAsync("faqs", ContentPermissions.View);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(pages.DecidedItems, Is.EquivalentTo(new[] { root }));
+            Assert.That(faqs.DecidedItems, Is.EquivalentTo(new[] { faq }));
+        });
+        await ancestry.Received(1).DescendantsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task AllowsAsync_AsksForFactsOnlyWhenNeeded()
     {
         var mine = Node(createdBy: UserId);

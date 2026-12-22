@@ -6,6 +6,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
@@ -72,6 +73,58 @@ public class PermissionServiceTests
             Assert.That(_cache.Keys, Is.EqualTo(new[] { PermissionService.CacheKey }));
             Assert.That(_cache.FactoryCalls, Is.EqualTo(1));
         });
+    }
+
+    [Test]
+    public async Task CheckAsync_ReusesTheRules_UntilTheTenantsGenerationMoves()
+    {
+        await AddAsync(Rule(ContentPermissions.Edit, PermissionEffect.Allow));
+        var generation = Substitute.For<ICmsCacheGeneration>();
+        generation.KeyFor(Tenant).Returns("1");
+        var service = new PermissionService(TestContexts.Cms(_db), _cache, _actors, _sites, _tenants, generation);
+
+        await service.IsAllowedAsync(ContentPermissions.Edit);
+        await service.CheckManyAsync([new PermissionRequest(ContentPermissions.Edit), new PermissionRequest(ContentPermissions.Delete)]);
+        var reads = _cache.Tokens.Count;
+        generation.KeyFor(Tenant).Returns("2");
+        await service.IsAllowedAsync(ContentPermissions.Edit);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(reads, Is.EqualTo(1));
+            Assert.That(_cache.Tokens, Has.Count.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task EvaluatorAsync_ForASubject_IgnoresTheCurrentActor()
+    {
+        await AddAsync(Rule(ContentPermissions.Edit, PermissionEffect.Allow));
+        _actors.Current.Returns(new ContentActor(null, null, true));
+        var service = Service();
+
+        var visitor = await service.EvaluatorAsync(PermissionSubject.Anonymous);
+        var admin = await service.EvaluatorAsync(PermissionSubject.Anonymous with { IsSignedIn = true, IsSystemAdmin = true });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(visitor.Subject, Is.SameAs(PermissionSubject.Anonymous));
+            Assert.That(visitor.Rules.Count, Is.EqualTo(1));
+            Assert.That(visitor.SiteId, Is.EqualTo(Site));
+            Assert.That(admin.IsUnrestricted, Is.True);
+            Assert.That(() => service.EvaluatorAsync(null!), Throws.ArgumentNullException);
+        });
+    }
+
+    [Test]
+    public async Task CheckAsync_WithoutAGeneration_ReadsTheRulesEachTime()
+    {
+        var service = Service();
+
+        await service.IsAllowedAsync(ContentPermissions.Edit);
+        await service.IsAllowedAsync(ContentPermissions.Edit);
+
+        Assert.That(_cache.Tokens, Has.Count.EqualTo(2));
     }
 
     [Test]

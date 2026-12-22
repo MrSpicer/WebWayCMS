@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Routing;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services.Permissions;
-using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
@@ -22,6 +22,12 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     /// <summary>The <c>HttpContext.Items</c> key holding the matched <see cref="CMSRouteDTO"/>.</summary>
     public const string RouteDataItemKey = "CMS:RouteData";
 
+    /// <summary>
+    /// The <c>HttpContext.Items</c> key set when the matched page is not found because the visitor may not view it
+    /// (<see cref="IContentPermissionFilters.WasRefused"/>): an anonymous visitor is then asked to sign in.
+    /// </summary>
+    public const string RefusedPageItemKey = "CMS:RefusedPage";
+
     private readonly ICMSRouteService _routeService;
     private readonly IPageControllerRegistry _registry;
     private readonly IContentStore<PageDTO> _pageStore;
@@ -31,6 +37,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
 
     private readonly CmsDeploymentOptions _deploymentOptions;
     private readonly IItemPermissions? _items;
+    private readonly IContentPermissionFilters? _readFilters;
 
     public CMSRouteTransformer(
         ICMSRouteService routeService,
@@ -40,7 +47,8 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         IContentStore<PageLayoutDTO>? layoutStore = null,
         ISiteContext? siteContext = null,
         IPageSetSnapshotSource? snapshots = null,
-        IItemPermissions? items = null)
+        IItemPermissions? items = null,
+        IContentPermissionFilters? readFilters = null)
     {
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -56,6 +64,8 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         _snapshots = snapshots;
         // Optional: without the permission rules nobody previews a draft or a history entry.
         _items = items;
+        // Optional: without it a page the visitor may not view is a plain 404.
+        _readFilters = readFilters;
     }
 
     public override async ValueTask<RouteValueDictionary> TransformAsync(
@@ -117,7 +127,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
             {
                 page = await _pageStore.GetAsync(route.OwningContentNodeId.Value);
                 if (page == null)
-                    return null!;
+                    return NotFound(httpContext, route.OwningContentNodeId.Value);
             }
             else
             {
@@ -128,7 +138,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
                 {
                     page = await _pageStore.GetAsync(pageNodeId);
                     if (page == null)
-                        return null!;
+                        return NotFound(httpContext, pageNodeId);
                 }
             }
 
@@ -162,6 +172,14 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         }
 
         return routeValues;
+    }
+
+    /// <summary>No match; marks the request when the page exists but the visitor may not view it.</summary>
+    private RouteValueDictionary NotFound(HttpContext httpContext, Guid pageNodeId)
+    {
+        if (_readFilters?.WasRefused(pageNodeId) == true)
+            httpContext.Items[RefusedPageItemKey] = true;
+        return null!;
     }
 
     private async Task<PageControllerInfo?> StashPageControllerContextAsync(HttpContext httpContext, PageDTO page, CancellationToken ct)

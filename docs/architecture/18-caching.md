@@ -178,6 +178,8 @@ two read engines:
   always in this mode; an admin host is in this mode for every non-preview request). Draft, admin and
   snapshot reads never touch the cache.
 - `ContentZoneService.PublishedCachedAsync` — the same for zone reads.
+- On the public site, what the visitor may view is decided **after** the cache, per request: the cache keeps every item
+  ([Area 24](24-permissions.md#9-the-public-site)).
 - Neither caches while the context has an open transaction (`CmsDbContext.HasOpenTransaction`): such a
   read may see the transaction's uncommitted writes (a rollback would leave them cached, since a
   rollback never bumps) and must see them (a cached pre-transaction value would hide them from the

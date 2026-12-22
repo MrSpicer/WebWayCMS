@@ -305,6 +305,7 @@ The transformer populates these keys for the dispatched controller:
 | `"CMS:PageData"` | `PageDTO` | The owning page record. Absent for code-based routes |
 | `"CMS:PageConfig"` | `object` (typed to `TConfig`) | Deserialized from the page record's `ConfigurationJson` column; falls back to `Activator.CreateInstance(ConfigurationType)` on parse failure or when no page data is loaded |
 | `"CMS:RouteData"` | `CMSRouteDTO` | The matched route row |
+| `"CMS:RefusedPage"` | `bool` | Set (with no match) when the route's page exists but the visitor may not view it; `PublicContentReadMiddleware` then asks an anonymous visitor to sign in ([Area 24](24-permissions.md#9-the-public-site)) |
 
 `CMS:PageData` is also read by `ContentZoneViewComponent` to scope content zones to the current
 page. Any controller or view component that needs the current page should read from

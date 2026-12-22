@@ -19,6 +19,12 @@ public interface IPermissionService
     /// <summary>The rules read once for the current actor on the current site, to decide many requests in memory.</summary>
     Task<PermissionEvaluator> EvaluatorAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// The evaluator for <paramref name="subject"/> rather than the current actor (an anonymous visitor, to tell whether
+    /// a response may be cached publicly), with the current tenant and site; unrestricted for a system Admin.
+    /// </summary>
+    Task<PermissionEvaluator> EvaluatorAsync(PermissionSubject subject, CancellationToken ct = default);
+
     /// <summary>Whether the current actor may use <paramref name="permission"/>, a named permission, on the current site.</summary>
     Task<bool> IsAllowedAsync(string permission, CancellationToken ct = default);
 }

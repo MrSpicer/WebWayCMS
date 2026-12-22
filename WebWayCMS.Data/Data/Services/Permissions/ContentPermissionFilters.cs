@@ -21,7 +21,13 @@ public sealed class ContentPermissionFilters : IContentPermissionFilters
     private readonly IContentAncestry _ancestry;
     private readonly IContentVariantScope _variants;
     private readonly Dictionary<(string ContentType, string Permission, ContentVariant Variant), ContentPermissionFilter> _built = [];
+
+    // The items each subject's item rules for a permission touch (their nodes and the descendants they cover), the same for
+    // every type. Keyed by the subject too: the public site also asks as an anonymous visitor.
+    private readonly Dictionary<string, IReadOnlySet<Guid>> _touched = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<Guid> _refused = [];
     private int _depth;
+    private int _publicDepth;
 
     public ContentPermissionFilters(
         CmsDbContext context, IPermissionService permissions, IContentAncestry ancestry, IContentVariantScope variants)
@@ -37,7 +43,88 @@ public sealed class ContentPermissionFilters : IContentPermissionFilters
     public IDisposable Use()
     {
         _depth++;
-        return new Scope(this);
+        return new Scope(() => _depth--);
+    }
+
+    public bool IsPublic => _publicDepth > 0;
+
+    public IDisposable UsePublic()
+    {
+        _publicDepth++;
+        return new Scope(() => _publicDepth--);
+    }
+
+    public bool WasRefused(Guid nodeId) => _refused.Contains(nodeId);
+
+    public async Task<List<T>> VisibleAsync<T>(string contentType, IReadOnlyList<T> items, CancellationToken ct = default)
+        where T : IVersionedContent
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+        ArgumentNullException.ThrowIfNull(items);
+        if (!IsPublic || ContentLifecycle.IsRunning || items.Count == 0)
+            return items.ToList();
+        var evaluator = await _permissions.EvaluatorAsync(ct);
+        if (evaluator.IsUnrestricted)
+            return items.ToList();
+        var visible = await DecideAsync(evaluator, contentType, items, ct);
+        var kept = visible.Cast<object>().ToHashSet(ReferenceEqualityComparer.Instance);
+        foreach (var item in items.Where(i => !kept.Contains(i)))
+            _refused.Add(item.Version.NodeId);
+        return visible;
+    }
+
+    public async Task<bool> AnyVisibleToEveryoneAsync<T>(string contentType, IReadOnlyList<T> items, CancellationToken ct = default)
+        where T : IVersionedContent
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+        ArgumentNullException.ThrowIfNull(items);
+        if (items.Count == 0)
+            return false;
+        var evaluator = await _permissions.EvaluatorAsync(PermissionSubject.Anonymous, ct);
+        return (await DecideAsync(evaluator, contentType, items, ct)).Count > 0;
+    }
+
+    /// <summary>The <paramref name="items"/> <paramref name="evaluator"/>'s subject may view, in order.</summary>
+    private async Task<List<T>> DecideAsync<T>(PermissionEvaluator evaluator, string contentType, IReadOnlyList<T> items, CancellationToken ct)
+        where T : IVersionedContent
+    {
+        var subject = evaluator.Subject!;
+        var ids = items.Select(i => i.Version.NodeId).Distinct().ToList();
+        // Only an item an item rule may decide (the rule's item, or below one) needs its parents; the rest are decided by
+        // the type, component and role rules alone.
+        var touched = await TouchedAsync(evaluator.Rules, subject, ContentPermissions.View, ct);
+        var described = ids.Where(touched.Contains).ToList();
+        var facts = described.Count == 0
+            ? new Dictionary<Guid, ContentItemFacts>()
+            : await _ancestry.DescribeManyAsync(described, _variants.Current, ct);
+        var creators = subject.UserId == null
+            ? new Dictionary<Guid, Guid?>()
+            : await _context.Set<ContentNode>().AsNoTracking()
+                .Where(n => ids.Contains(n.Id))
+                .Select(n => new { n.Id, n.CreatedBy })
+                .ToDictionaryAsync(n => n.Id, n => n.CreatedBy, ct);
+
+        var visible = new List<T>();
+        foreach (var item in items)
+        {
+            var nodeId = item.Version.NodeId;
+            var fact = facts.GetValueOrDefault(nodeId);
+            var request = new PermissionRequest(ContentPermissions.View)
+            {
+                ContentType = contentType,
+                NodeId = nodeId,
+                Ancestors = fact?.Ancestors ?? [],
+                CreatedBy = fact?.CreatedBy ?? creators.GetValueOrDefault(nodeId)?.ToString(),
+                State = item.Version.State,
+                Culture = item.Version.Culture,
+                Segment = item.Version.Segment,
+            };
+            if (item is IComponentContent component)
+                request = request with { ComponentKind = component.ComponentKind, ComponentKey = component.ComponentKey };
+            if (evaluator.Decide(request).Allowed)
+                visible.Add(item);
+        }
+        return visible;
     }
 
     public async Task<ContentPermissionFilter> ForReadsAsync(string contentType, CancellationToken ct = default)
@@ -136,15 +223,10 @@ public sealed class ContentPermissionFilters : IContentPermissionFilters
                 grants.Add(new ContentPermissionGrant(state, own == others ? null : own));
         }
 
-        var rules = evaluator.Rules.ItemRulesFor(subject, permission);
-        if (rules.Count == 0)
+        var touched = await TouchedAsync(evaluator.Rules, subject, permission, ct);
+        if (touched.Count == 0)
             return new ContentPermissionFilter(false, grants, userId, [], []);
 
-        var parents = rules.Where(r => r.Coverage != PermissionItemCoverage.Item).Select(r => r.NodeId.GetValueOrDefault()).Distinct().ToList();
-        var touched = rules.Where(r => r.Coverage != PermissionItemCoverage.Descendants).Select(r => r.NodeId.GetValueOrDefault())
-            .Concat(await _ancestry.DescendantsAsync(parents, ct))
-            .Distinct()
-            .ToList();
         var ofType = await _context.Set<ContentNode>().AsNoTracking()
             .Where(n => touched.Contains(n.Id) && n.ContentTypeKey == contentType)
             .Select(n => n.Id)
@@ -160,11 +242,27 @@ public sealed class ContentPermissionFilters : IContentPermissionFilters
             }).Allowed)
             .Select(f => f.Key)
             .ToList();
-        return new ContentPermissionFilter(false, grants, userId, allowed, facts.Keys.ToList());
+        return new ContentPermissionFilter(false, grants, userId, allowed.ToHashSet(), facts.Keys.ToHashSet());
     }
 
-    /// <summary>Ends one <see cref="Use"/>, once.</summary>
-    private sealed class Scope(ContentPermissionFilters owner) : IDisposable
+    /// <summary>
+    /// The items <paramref name="subject"/>'s item rules for <paramref name="permission"/> touch: their nodes and the descendants
+    /// they cover, read once per request.
+    /// </summary>
+    private async Task<IReadOnlySet<Guid>> TouchedAsync(PermissionRuleSet ruleSet, PermissionSubject subject, string permission, CancellationToken ct)
+    {
+        var key = $"{permission}|{subject.UserId}|{subject.IsSignedIn}|{string.Join(",", subject.Roles.Order(StringComparer.OrdinalIgnoreCase))}";
+        if (_touched.TryGetValue(key, out var touched))
+            return touched;
+        var rules = ruleSet.ItemRulesFor(subject, permission);
+        var parents = rules.Where(r => r.Coverage != PermissionItemCoverage.Item).Select(r => r.NodeId.GetValueOrDefault()).Distinct().ToList();
+        return _touched[key] = rules.Where(r => r.Coverage != PermissionItemCoverage.Descendants).Select(r => r.NodeId.GetValueOrDefault())
+            .Concat(await _ancestry.DescendantsAsync(parents, ct))
+            .ToHashSet();
+    }
+
+    /// <summary>Ends one <see cref="Use"/> or <see cref="UsePublic"/>, once.</summary>
+    private sealed class Scope(Action end) : IDisposable
     {
         private bool _disposed;
 
@@ -173,7 +271,7 @@ public sealed class ContentPermissionFilters : IContentPermissionFilters
             if (_disposed)
                 return;
             _disposed = true;
-            owner._depth--;
+            end();
         }
     }
 }

@@ -6,9 +6,10 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
-using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
+using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Permissions;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -30,7 +31,7 @@ public class ContentZoneServiceReadCacheTests
     }
 
     private ContentZoneService NewService(ContentReadMode mode = ContentReadMode.Published, IContentReadCache? readCache = null,
-        bool inTransaction = false)
+        bool inTransaction = false, IContentPermissionFilters? readFilters = null)
     {
         var context = inTransaction ? TestContexts.CmsInTransaction(_db) : TestContexts.Cms(_db);
         var rc = new TestReadContext(mode);
@@ -38,7 +39,7 @@ public class ContentZoneServiceReadCacheTests
         var zoneStore = new ContentStore<ContentZoneDTO>(context, rc, scope, new DefaultContentUserContext(), "contentzones");
         var itemStore = new ContentStore<ContentZoneItemDTO>(context, rc, scope, new DefaultContentUserContext(), "contentzoneitems");
         return new ContentZoneService(context, zoneStore, itemStore, rc, scope, Substitute.For<ICMSRouteService>(),
-            new PageZoneTree(context), Substitute.For<IPageSetRecorder>(), readCache);
+            new PageZoneTree(context), Substitute.For<IPageSetRecorder>(), readCache, readFilters: readFilters);
     }
 
     private static ContentZoneDTO PublishedZone(string name)
@@ -109,6 +110,26 @@ public class ContentZoneServiceReadCacheTests
             Assert.That(second, Has.Count.EqualTo(1));
             Assert.That(_cache.FactoryCalls, Is.EqualTo(1));
             Assert.That(_cache.Keys.Single(), Does.StartWith("zonesvc:items:"));
+        });
+    }
+
+    [Test]
+    public async Task GetItemsAsync_OnThePublicSite_ShowsTheWidgetsTheVisitorMayView_AfterTheCache()
+    {
+        var zone = await SeedZoneAsync("Main", items: 2);
+        var filters = Substitute.For<IContentPermissionFilters>();
+        filters.VisibleAsync("contentzoneitems", Arg.Any<IReadOnlyList<ContentZoneItemDTO>>(), Arg.Any<CancellationToken>())
+            .Returns(c => c.Arg<IReadOnlyList<ContentZoneItemDTO>>().Take(1).ToList());
+
+        var offSite = await NewService(readCache: _cache, readFilters: filters).GetItemsAsync(zone.Version.NodeId);
+        filters.IsPublic.Returns(true);
+        var onSite = await NewService(readCache: _cache, readFilters: filters).GetItemsAsync(zone.Version.NodeId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(offSite, Has.Count.EqualTo(2));
+            Assert.That(onSite, Has.Count.EqualTo(1));
+            Assert.That(_cache.FactoryCalls, Is.EqualTo(1), "the cache keeps every item");
         });
     }
 

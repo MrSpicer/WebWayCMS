@@ -37,4 +37,7 @@ internal sealed class RolePermissions : IPermissionService
 
     public Task<PermissionEvaluator> EvaluatorAsync(CancellationToken ct = default)
         => throw new NotSupportedException("Tests check for an explicit subject.");
+
+    public Task<PermissionEvaluator> EvaluatorAsync(PermissionSubject subject, CancellationToken ct = default)
+        => throw new NotSupportedException("Tests check for an explicit subject.");
 }

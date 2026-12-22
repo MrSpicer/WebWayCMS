@@ -83,8 +83,12 @@ and no licensing question.
 `MediaController` handles `GET /media/{hash}/{fileName?}` and is `[AllowAnonymous]`. It lives in
 `WebWayCMS.Core`, not `WebWayCMS.Admin`, so a **rendering-only host serves images too**.
 
-- `Cache-Control: public, max-age=31536000, immutable` and an `ETag` of the hash; `If-None-Match`
-  returns `304`. Content-addressing is what makes `immutable` correct.
+- **Who is served** (`IMediaAccess`, asked before anything else, a `304` included): a file no live image's current draft
+  or published version carries (an orphan, a file only rich text embeds) is public; a file images use is served when the
+  visitor may view at least one of them, else it is a `404` ([Area 24](24-permissions.md#9-the-public-site)).
+- `Cache-Control: public, max-age=31536000, immutable` when an anonymous visitor may see the file, `private, no-store`
+  when only some visitors may; an `ETag` of the hash; `If-None-Match` returns `304`. Content-addressing is what makes
+  `immutable` correct.
 - The trailing file name is cosmetic and ignored — the hash alone identifies the blob. It is
   sanitized to a conservative character set by `MediaUrl.SafeFileName`. When the caller passes the
   blob's sniffed content type (`MediaUrl.For(hash, fileName, contentType)`, as every public and MCP

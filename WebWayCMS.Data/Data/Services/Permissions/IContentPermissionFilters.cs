@@ -51,4 +51,32 @@ public interface IContentPermissionFilters
     /// over several types (a type left out matches nothing); null when reads are not filtered (see <see cref="ForReadsAsync"/>).
     /// </summary>
     Task<Expression<Func<ContentVersion, bool>>?> ReadPredicateAsync(IReadOnlyCollection<string> contentTypes, CancellationToken ct = default);
+
+    /// <summary>Whether the public site's reads are checked (<see cref="UsePublic"/>).</summary>
+    bool IsPublic { get; }
+
+    /// <summary>
+    /// Checks the public site's reads until disposed: what the content store and the zone service read in the read context
+    /// is narrowed to what the visitor may view (<see cref="VisibleAsync"/>), after the shared data cache. Not inside the
+    /// lifecycle gate, and never for the system or a system Admin.
+    /// </summary>
+    IDisposable UsePublic();
+
+    /// <summary>
+    /// The <paramref name="items"/> of <paramref name="contentType"/>, read in the read context, the visitor may view: each
+    /// is decided with its version's state and variant, its creator, its parents when an item rule may reach it, and its
+    /// component (<see cref="IComponentContent"/>). All of them outside <see cref="UsePublic"/>.
+    /// </summary>
+    Task<List<T>> VisibleAsync<T>(string contentType, IReadOnlyList<T> items, CancellationToken ct = default)
+        where T : IVersionedContent;
+
+    /// <summary>
+    /// Whether an anonymous visitor may view at least one of <paramref name="items"/> (decided as <see cref="VisibleAsync"/>
+    /// does), whoever is asking and in any scope: a response built from them may then be cached publicly.
+    /// </summary>
+    Task<bool> AnyVisibleToEveryoneAsync<T>(string contentType, IReadOnlyList<T> items, CancellationToken ct = default)
+        where T : IVersionedContent;
+
+    /// <summary>Whether <see cref="VisibleAsync"/> left <paramref name="nodeId"/> out in this request.</summary>
+    bool WasRefused(Guid nodeId);
 }

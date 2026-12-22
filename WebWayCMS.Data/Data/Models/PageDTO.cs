@@ -1,6 +1,6 @@
 namespace WebWayCMS.Data.Models;
 
-public record PageDTO : IVersionedContent
+public record PageDTO : IVersionedContent, IComponentContent
 {
     public Guid VersionId { get; set; }
     public ContentVersion Version { get; set; } = new();
@@ -11,4 +11,8 @@ public record PageDTO : IVersionedContent
     public string? ViewName { get; set; }
 
     public string ConfigurationJson { get; set; } = "{}";
+
+    PermissionTargetKind IComponentContent.ComponentKind => PermissionTargetKind.PageType;
+
+    string IComponentContent.ComponentKey => ControllerName;
 }

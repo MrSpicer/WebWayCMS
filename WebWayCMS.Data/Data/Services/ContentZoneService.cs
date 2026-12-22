@@ -5,6 +5,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
@@ -38,6 +39,7 @@ public sealed class ContentZoneService : IContentZoneService
     private readonly ICmsTransaction _transaction;
     private readonly IContentLifecycle _lifecycle;
     private readonly IContentVariantScope _variantScope;
+    private readonly IContentPermissionFilters? _readFilters;
 
     /// <summary>The content type key of zone items (the lifecycle gate's key for item writes).</summary>
     internal const string ItemTypeKey = "contentzoneitems";
@@ -55,6 +57,7 @@ public sealed class ContentZoneService : IContentZoneService
     /// <param name="lifecycle">
     /// The content lifecycle gate every public write runs through; null (unit tests) runs them ungated.
     /// </param>
+    /// <param name="readFilters">Narrows the public site's item reads to what the visitor may view; null filters nothing.</param>
     public ContentZoneService(
         CmsDbContext context,
         IContentStore<ContentZoneDTO> zoneStore,
@@ -66,8 +69,10 @@ public sealed class ContentZoneService : IContentZoneService
         IPageSetRecorder recorder,
         IContentReadCache? readCache = null,
         IContentLifecycle? lifecycle = null,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        IContentPermissionFilters? readFilters = null)
     {
+        _readFilters = readFilters;
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _zoneStore = zoneStore ?? throw new ArgumentNullException(nameof(zoneStore));
         _itemStore = itemStore ?? throw new ArgumentNullException(nameof(itemStore));
@@ -93,8 +98,9 @@ public sealed class ContentZoneService : IContentZoneService
 
     // ─── item resolution ──────────────────────────────────────────────────────
 
-    public Task<List<ContentZoneItemDTO>> GetItemsAsync(Guid zoneNodeId, CancellationToken ct = default)
-        => PublishedCachedAsync(
+    public async Task<List<ContentZoneItemDTO>> GetItemsAsync(Guid zoneNodeId, CancellationToken ct = default)
+    {
+        var items = await PublishedCachedAsync(
             $"items:{zoneNodeId}",
             async token => await _context.Set<ContentZoneItemDTO>()
                 .AsNoTracking()
@@ -104,6 +110,9 @@ public sealed class ContentZoneService : IContentZoneService
                 .OrderBy(ZoneRelations.ZoneOrdinal)
                 .ToListAsync(token),
             ct);
+        // The public site shows the widgets the visitor may view, decided after the shared cache.
+        return _readFilters is { IsPublic: true } ? await _readFilters.VisibleAsync(ItemTypeKey, items, ct) : items;
+    }
 
     // ─── zone reads ───────────────────────────────────────────────────────────
 
