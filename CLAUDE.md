@@ -125,6 +125,8 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - With no `IContentAuthorizationGuard` registered (a host without the admin), the gate refuses every non-system write.
 - Never check a role by name (`IsInRole`, `[Authorize(Roles = …)]`, `RequireRole`): require a named or content permission
   ([24-permissions](docs/architecture/24-permissions.md) §6); a role's rights are default rules. `NoHardCodedRoleChecksTests` fails otherwise.
+- Code that changes roles, a user's roles, permission rules or a limited API token records an `AccessChange` on
+  `IAccessChangeRecorder` after it commits, so add-ons are told ([24-permissions](docs/architecture/24-permissions.md) §13).
 - Lists and counts are narrowed to what the user may view only inside `IContentPermissionFilters.Use()` (admin GETs, read-only
   MCP tools); a read by id never is, so a screen or tool that shows one item checks `content.view` on it (404 if refused).
 - CMS pages are entries in the owning module's `ContentSeed/*.contentseed.json` (Home in the kernel, `/wadmin` in Admin),

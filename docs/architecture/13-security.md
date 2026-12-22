@@ -9,8 +9,9 @@
 **Consumed by:** every request (the header middleware) and every content save (the sanitizer)
 
 This area collects the cross-cutting defences. Identity's password policy, lockout, and cookie
-flags are documented in [Area 8](08-identity-auth.md); MCP's per-user personal access tokens (Admin role,
-per-tool role checks, failed-attempt throttle) in [Area 12](12-mcp-server.md).
+flags are documented in [Area 8](08-identity-auth.md); MCP's per-user personal access tokens (the `mcp.use`
+permission, per-tool permission checks, token limits, failed-attempt throttle) in [Area 12](12-mcp-server.md); who may do what
+in [Area 24](24-permissions.md).
 
 ---
 
@@ -166,8 +167,8 @@ each sign-in package adds its provider's origin, when the provider is **configur
 (`https://accounts.google.com`, `https://login.microsoftonline.com`, `https://github.com`). A host
 `Directives["form-action"]` replaces the whole directive, those sources included.
 
-**Framing exceptions.** Responses under `/_preview` (`PreviewConstants.PathPrefix`, the Admin/Editor-only
-draft preview) use `CspPolicyBuilder.BuildForPreview`; reference-picker modal forms
+**Framing exceptions.** Responses under `/_preview` (`PreviewConstants.PathPrefix`, the draft preview, for who
+may view the draft) use `CspPolicyBuilder.BuildForPreview`; reference-picker modal forms
 (`/wadmin/*?modal=1`) use `CspPolicyBuilder.BuildForModal`. Both are identical to the default policy
 except `frame-ancestors` is `'self'`, and both send `X-Frame-Options: SAMEORIGIN` — so the page zone
 editor can embed a preview, and an entity picker can embed the target's create/edit form, in an iframe.

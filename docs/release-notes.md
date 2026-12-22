@@ -1,5 +1,67 @@
 # Release Notes
 
+## 0.0.8
+
+### Granular permissions
+Who may do what is now decided by permission rules, not by fixed roles. See [Permissions](architecture/24-permissions.md).
+
+- **Rules.** A rule allows or denies a permission to a role (or to `Everyone` or `Signed-in users`) on everything, a content
+  type, a field, a widget, a page type or one item (with or without the items below it), at site, tenant or global scope,
+  optionally only for the user's own content, a language, a segment or a version state. A permission is a content action
+  (View, Create, Edit, Delete, Publish, Unpublish, Restore, Move, Submit, Approve, Reject, Approve own) or a named permission
+  a module declares (`admin.use`, `users.manage`, `roles.manage`, `mcp.use`, `logs.view`, `settings.manage`, …).
+- **Default rules** give the built-in roles their rights on first boot, once: Admin everything; Editor
+  View, Create, Edit, Publish, Unpublish, Restore, Move and Submit on all content and `admin.use`, but not the registries (content types, widgets, page types, form components, CMS
+  routes). A default rule an admin changes or deletes stays so.
+- **Screens.** The Roles page opens each role's permission matrix (content types, widgets, page types, fields, named
+  permissions; site, tenant or global scope; rules with conditions below the grid), copies a role, and explains a result for a
+  role or a user. Each item has a Permissions screen (row menu and page header). Changing rules needs `roles.manage`, and an
+  Allow needs the user to hold that right.
+- **Everywhere the same.** Admin lists, pickers, counts, the Dashboard, editing presence and MCP reads show only what the user
+  may view; an item the user may not view answers 404 (MCP: "No … found"); fields the user may not view are hidden (MCP:
+  emptied) and fields they may not edit are read only. Widgets and page types have View, Create (use), Edit (configure) and
+  Delete rights, and their settings have field rules (`{widget}/{setting}`); the zone editor and the page form list only
+  what the user may use, and `/api/contentzones/items/{id}` answers 404 for an item the user may not view.
+- **The public site** checks the same rules: a page a visitor may not view sends an anonymous visitor to sign in and answers
+  404 to a signed-in one; widgets and navigation leave out what the visitor may not view. A media file used by images is
+  served only to who may view one of them (`private, no-store`); browsers and CDNs may still hold a copy that was public.
+- **Review.** Drafts can be submitted, approved and rejected (admin edit form, list and history badges, MCP `review_content`,
+  an "Awaiting review" Dashboard widget). The types listed in the site setting `Review:ApprovalTypes` are published only from
+  an approved draft; a widget change on such a page makes the page a new draft.
+- **API tokens** can be limited to read only or to a list of permissions; a limited token is never an Admin.
+- **MCP:** `list_permissions`, `list_permission_rules`, `set_permission_rule`, `remove_permission_rule`, `explain_permission`.
+- **Seed files** can carry a top-level `permissions` block ([Content seeding §12](architecture/15-content-seeding.md#12-other-top-level-blocks-icontentseedblockhandler)).
+- **Hooks for add-ons:** `cms.AddAccessChangeHandler<T>()` is told of every change to roles, users' roles, rules and limited
+  tokens; the core keeps no audit record of them.
+
+### What changes on upgrade
+- **Editors' rights change.** Before, an Editor could write (and delete) only the types whose `WriteRoles` named Editor
+  (articles and pages). Now an Editor can view, create, edit, publish, unpublish, restore, move and submit every content
+  type, but **can delete nothing** until a rule allows it, and opens the admin, the Dashboard, media upload and delete, the
+  zone editor and page history; the registry screens stay Admin only. Change the rules on the Roles page where this is not
+  what you want (for example, Allow `content.delete` to Editor).
+- **MCP needs `mcp.use`** (Admins only by default), the account's API tokens page too; `/wadmin/apitokens` needs
+  `users.manage`. Page history needs `content.restore` on the page; a draft preview `content.view` on its draft.
+- Creating, renaming and deleting a role needs `roles.manage` everywhere (the User Roles widget's posts needed `users.manage`).
+- Prerequisites: apply the additive Kernel (`PermissionRules`, `PermissionDefaultsApplied`) and MCP (`ApiTokenPermissions`)
+  migrations.
+
+### Changes in host code
+| Before | Now |
+|---|---|
+| `WriteRoles` / `PublishRoles` on a handler, `RoleAccess` | Declare default rules: `cms.AddDefaultPermissionRule(role, permission)`, or `cms.AddDefaultPermissionRule(new PermissionDefaultRule(…))` for one content type or a Deny |
+| `RoleLifecycleGuard`, `UserService`, `McpToolHelpers.RequireAdmin`, `AdminPermissions` | `PermissionLifecycleGuard`; `[RequirePermission(key)]`, `IItemPermissions`, `WidgetViewComponent.IsAllowedAsync`, `McpToolHelpers.RequirePermissionAsync` / `RequireOnItemAsync`; `admin.use` is `KernelPermissions.UseAdmin` |
+| `[Authorize(Roles = …)]`, `IsInRole`, `RequireRole` in CMS code | A named or content permission (a test fails on a role check in a CMS package) |
+| `AccountNavLink.Role` | `AccountNavLink.Permission` |
+| A host list view's "New" button | Set `AdminPageHeaderModel.NewContentType` / `EmptyStateModel.CreateContentType`, so it shows only to who may create |
+
+New members a host may implement or substitute: `IContentWriteHandler.ReviewAsync` / `OpenDraftForReviewAsync`,
+`ContentItemFacts.Author`, `IPermissionService.EvaluatorAsync`, `IContentPermissionFilters` (public reads),
+`IItemPermissions.RequestForAsync` / `LabelsAsync`, `IPermissionRuleService.ListItemRulesOfRoleAsync`,
+`ISiteGrantService.IsTenantAdminAsync`, `IUserAdminService.FindIdByEmailAsync` / `ListRolesEverywhereAsync`,
+`IApiTokenService.CreateAsync(…, permissions)`, `IWebWayCmsBuilder.AddAccessChangeHandler<T>()`, `IContentSeedBlockHandler`.
+`ContentStore` takes optional read filters.
+
 ## 0.0.7
 
 ### Multi-tenancy and isolated render stacks

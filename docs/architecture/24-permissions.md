@@ -159,7 +159,7 @@ checked.
 |---|---|
 | Every admin controller and `/wadmin` page (`GenericAdminPageController`), the zone editor and its API, media, editing presence, page layout preview | `admin.use` |
 | User management (`AdminUserManagementController`, the Users widget, the user MCP tools), every user's API tokens (`/wadmin/apitokens`) | `users.manage` |
-| The User Roles widget and its role matrix, the role MCP tools | `roles.manage` |
+| The User Roles widget, its role matrix and its create, rename and delete posts (`AdminUserManagementController` `roles/*`), the role MCP tools | `roles.manage` |
 | An item's permission rules (`/wadmin/{type}/permissions/{id}`), its row-menu and page-header links | `roles.manage`, and `content.view` on the item (404 otherwise) |
 | The Log Viewer widget, `list_logs`/`get_log` | `logs.view` |
 | The MCP endpoint, the account's own API tokens page and its menu link | `mcp.use` |
