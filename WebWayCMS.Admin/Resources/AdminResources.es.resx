@@ -1086,4 +1086,37 @@
   <data name="This widget is not installed on this site. Visitors do not see it." xml:space="preserve">
     <value>Este widget no está instalado en este sitio. Los visitantes no lo ven.</value>
   </data>
+  <data name="Approved." xml:space="preserve">
+    <value>Aprobado.</value>
+  </data>
+  <data name="Saved as a draft; it must be approved before it is published." xml:space="preserve">
+    <value>Guardado como borrador; debe aprobarse antes de publicarse.</value>
+  </data>
+  <data name="Saved as a draft; you are not allowed to submit this content for approval." xml:space="preserve">
+    <value>Guardado como borrador; no tiene permiso para enviar este contenido a aprobación.</value>
+  </data>
+  <data name="Sent back to draft." xml:space="preserve">
+    <value>Devuelto a borrador.</value>
+  </data>
+  <data name="Submitted for approval." xml:space="preserve">
+    <value>Enviado a aprobación.</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>Aprobar</value>
+  </data>
+  <data name="In review" xml:space="preserve">
+    <value>En revisión</value>
+  </data>
+  <data name="Reason (optional)" xml:space="preserve">
+    <value>Motivo (opcional)</value>
+  </data>
+  <data name="Reason for rejecting" xml:space="preserve">
+    <value>Motivo del rechazo</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>Rechazar</value>
+  </data>
+  <data name="Save and Submit" xml:space="preserve">
+    <value>Guardar y enviar</value>
+  </data>
 </root>

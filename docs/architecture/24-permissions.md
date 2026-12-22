@@ -128,8 +128,10 @@ system, and asks every other actor's rules for the content permissions of the ac
 | Create variant | create |
 | Page-history Revert | restore and publish |
 | Discard unpublished changes | edit and publish |
+| Submit, Approve, Reject | themselves; approving one's own change also approve-own (§10) |
 
-The request carries the item's creator, its current draft's state in the variant, and its containment parents nearest first
+The request carries the item's creator, its current draft's state in the variant (and, for the guard, the draft's author), and
+its containment parents nearest first
 (`IContentAncestry`: a zone item's zone, the zone's page or container item, a page's parent page, an article's list), plus the
 page or layout a zone item belongs to. A create's creator is the actor.
 
@@ -263,3 +265,45 @@ A file no image item uses (no live image's current draft or published version ca
 field embeds) is public. A file images use is served when the visitor may view at least one of those images; it is cached
 publicly (`public, max-age=31536000, immutable`) when an anonymous visitor may view one (`AnyVisibleToEveryoneAsync`), and is
 `private, no-store` otherwise. A browser or CDN may still hold a copy of a file that was public before a rule restricted it.
+
+## 10. Review
+
+A draft can go through review before it is published. The review actions change the **current draft's state in place**
+(`IContentStore.ReviewAsync`, like a publish, no new version), each through the gate as its own action
+([Area 20](20-content-lifecycle.md#2-actions-and-operations)) and recorded as its own change kind (`Submitted`, `Approved`,
+`Rejected`):
+
+| Action | From | To |
+|---|---|---|
+| Submit | Draft | InReview |
+| Approve | Draft or InReview | Approved |
+| Reject | InReview or Approved | Draft, the optional reason added to the draft's change note ("… — Rejected: reason") |
+
+Any save starts a new Draft version, so an edit after a submit or an approval is reviewed again; a superseded version keeps
+the state it had. A draft in review or approved is still the item's unpublished draft: publishing, scheduling, the variant
+summaries and MCP's `hasDraft` treat it like a Draft (`ContentVersionStates.IsPending`).
+
+**Who.** Submit, Approve and Reject need `content.submit`, `content.approve` and `content.reject` on the item. Approving a
+draft whose author (the version's `CreatedBy`, `ContentItemFacts.Author`) is the actor also needs `content.approve-own`. By
+default the Editor may submit; only Admin (`*`) may approve or reject.
+
+**Types that need approval.** The site setting `Review:ApprovalTypes` (a comma-separated list of content type keys, e.g.
+`pages,articles`; set with MCP `set_site_setting`) names the types whose items are published only from an **approved** draft
+(`IContentReviewPolicy`). For them the guard refuses a publish of a Draft or InReview draft, and of an item not saved yet,
+with "This draft must be approved before it is published.", whatever the rules say; a system Admin may publish anyway. The
+refusal covers the admin, MCP and a scheduled publish (which keeps retrying until the draft is approved). Other types may
+still be reviewed, but nothing waits on it.
+
+**Widgets.** A widget edit on a page or page layout whose type needs approval reopens the page's review: the zone service
+asks `IContentDraftOpener` (`ContentDraftOpener`, through the type's write handler, `OpenDraftForReviewAsync`) before it
+records the page's history entry. A page whose current draft is in review, approved or live gets a new Draft (a copy, noted
+with the widget change); a page already in Draft is left as it is.
+
+**Screens.** For a type that needs approval, or a draft already in review, the edit form (`_UpsertPublishActions`, from
+`ContentReviewActions`) offers each review action the gate would allow: **Save and Submit** (`submitAction=submit`),
+**Approve**, and **Reject** with an optional reason (`POST /wadmin/{type}/review/{nodeId}`, `reviewAction` =
+submit/approve/reject), and hides **Save and Publish** unless the user may publish the new Draft a save starts (a system Admin). A publish refused for want of
+approval is a flash, not a 403. List rows and the version history show **In review** and **Approved** (`IContentReviewLookup`,
+one query per request). The Dashboard's **Awaiting Review** widget lists the drafts in review the user may approve, longest
+waiting first. MCP's `review_content` takes the same actions ([Area 12](12-mcp-server.md)). The open editors are told of a
+submit, approval or rejection ([Area 21](21-editing-awareness.md)); none of them makes an open form stale.

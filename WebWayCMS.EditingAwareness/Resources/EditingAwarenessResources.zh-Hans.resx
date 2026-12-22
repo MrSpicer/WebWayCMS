@@ -189,4 +189,40 @@
   <data name="{0}{1} {2}." xml:space="preserve">
     <value>{0}{1}，{2}。</value>
   </data>
+  <data name="You{0} sent this for approval" xml:space="preserve">
+    <value>您{0}已将此项提交审批</value>
+  </data>
+  <data name="{0} sent this for approval" xml:space="preserve">
+    <value>{0} 已将此项提交审批</value>
+  </data>
+  <data name="You{0} sent something on this page for approval" xml:space="preserve">
+    <value>您{0}已将此页面上的内容提交审批</value>
+  </data>
+  <data name="{0} sent something on this page for approval" xml:space="preserve">
+    <value>{0} 已将此页面上的内容提交审批</value>
+  </data>
+  <data name="You{0} approved this" xml:space="preserve">
+    <value>您{0}已批准此项</value>
+  </data>
+  <data name="{0} approved this" xml:space="preserve">
+    <value>{0} 已批准此项</value>
+  </data>
+  <data name="You{0} approved something on this page" xml:space="preserve">
+    <value>您{0}已批准此页面上的内容</value>
+  </data>
+  <data name="{0} approved something on this page" xml:space="preserve">
+    <value>{0} 已批准此页面上的内容</value>
+  </data>
+  <data name="You{0} sent this back to draft" xml:space="preserve">
+    <value>您{0}已将此项退回为草稿</value>
+  </data>
+  <data name="{0} sent this back to draft" xml:space="preserve">
+    <value>{0} 已将此项退回为草稿</value>
+  </data>
+  <data name="You{0} sent something on this page back to draft" xml:space="preserve">
+    <value>您{0}已将此页面上的内容退回为草稿</value>
+  </data>
+  <data name="{0} sent something on this page back to draft" xml:space="preserve">
+    <value>{0} 已将此页面上的内容退回为草稿</value>
+  </data>
 </root>

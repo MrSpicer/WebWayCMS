@@ -145,13 +145,22 @@ public static class McpToolHelpers
         IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, IMcpCaller caller,
         IContentLifecycle? lifecycle, CancellationToken ct = default)
     {
-        var publishing = action is ContentLifecycleAction.Publish or ContentLifecycleAction.Unpublish;
-        var allowed = lifecycle != null
-                      && (await lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct)).Allowed;
-        if (!allowed)
-            throw new McpException(publishing
-                ? $"You do not have permission to publish '{handler.ContentType}' content."
-                : $"You do not have permission to change '{handler.ContentType}' content.");
+        var decision = lifecycle == null
+            ? null
+            : await lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct);
+        if (decision is { Allowed: true })
+            return;
+        // A draft that still needs approval is told so, not reported as a missing permission.
+        if (decision?.Reason == PermissionLifecycleGuard.ApprovalRequiredMessage)
+            throw new McpException(decision.Reason);
+        throw new McpException(action switch
+        {
+            ContentLifecycleAction.Publish or ContentLifecycleAction.Unpublish
+                => $"You do not have permission to publish '{handler.ContentType}' content.",
+            ContentLifecycleAction.Submit or ContentLifecycleAction.Approve or ContentLifecycleAction.Reject
+                => $"You do not have permission to {action.ToString().ToLowerInvariant()} '{handler.ContentType}' content.",
+            _ => $"You do not have permission to change '{handler.ContentType}' content.",
+        });
     }
 
     /// <summary>Refuses the call unless the caller holds the named <paramref name="permission"/> on the current site.</summary>

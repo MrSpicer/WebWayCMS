@@ -369,7 +369,7 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
                     group.Key.Culture,
                     group.Key.Segment,
                     group.Any(v => v.Version.State == ContentVersionState.Published),
-                    current?.State == ContentVersionState.Draft,
+                    current != null && ContentVersionStates.IsPending(current.State),
                     current?.VersionNumber);
             })
             .OrderByDescending(v => v.IsDefault)

@@ -23,6 +23,8 @@ using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.Review;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
@@ -128,6 +130,10 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IContentAncestry, ContentAncestry>();
         services.AddScoped<IItemPermissions, ItemPermissions>();
         services.AddScoped<IContentPermissionFilters, ContentPermissionFilters>();
+        // Which types need approval (a site setting), and the page draft a widget edit opens on such a type.
+        services.AddScoped<IContentReviewPolicy>(sp => new ContentReviewPolicy(sp.GetService<ISiteSettings>()));
+        services.AddScoped<IContentDraftOpener, WebWayCMS.Services.Review.ContentDraftOpener>();
+        services.AddScoped<IContentReviewLookup, ContentReviewLookup>();
         services.AddScoped<IContentFieldGuard, ContentFieldGuard>();
         services.AddScoped<IContentFieldAccess, ContentFieldAccess>();
         // The components the permission rules can name: a zone item's widget, a page's page type.

@@ -253,7 +253,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
                     group.Key.Culture,
                     group.Key.Segment,
                     group.Any(v => v.Version.State == ContentVersionState.Published),
-                    current?.State == ContentVersionState.Draft,
+                    current != null && ContentVersionStates.IsPending(current.State),
                     current?.VersionNumber);
             })
             .OrderByDescending(v => v.IsDefault)
@@ -689,7 +689,8 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
         => RunGatedAsync(ContentLifecycleAction.Publish, nodeId, async c =>
         {
             var draft = (await Store.GetCurrentDraftAsync(nodeId, c))?.Version;
-            return draft is { State: ContentVersionState.Draft } && await _hooks.CheckPublishAsync(draft, c) is { IsDeferred: true } deferred
+            return draft != null && ContentVersionStates.IsPending(draft.State)
+                && await _hooks.CheckPublishAsync(draft, c) is { IsDeferred: true } deferred
                 ? new AdminSaveResult(true, deferred.Message, NodeId: nodeId)
                 : await PublishCoreAsync(nodeId, c);
         }, ct);
@@ -697,6 +698,27 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     /// <summary>Puts the item's current draft live; runs inside the gate.</summary>
     protected virtual async Task<AdminSaveResult> PublishCoreAsync(Guid nodeId, CancellationToken ct = default)
         => AdminSaveResult.FromWrite(await Store.PublishAsync(nodeId, ct));
+
+    /// <summary>Submits, approves or rejects the item's current draft through the lifecycle gate.</summary>
+    public Task<AdminSaveResult> ReviewAsync(Guid nodeId, ContentLifecycleAction action, string? reason = null, CancellationToken ct = default)
+    {
+        if (action is not (ContentLifecycleAction.Submit or ContentLifecycleAction.Approve or ContentLifecycleAction.Reject))
+            throw new ArgumentOutOfRangeException(nameof(action), action, "Not a review action.");
+        return RunGatedAsync(action, nodeId, async c => AdminSaveResult.FromWrite(await Store.ReviewAsync(nodeId, action, reason, c)), ct);
+    }
+
+    public async Task OpenDraftForReviewAsync(Guid nodeId, string note, CancellationToken ct = default)
+    {
+        var current = await Store.GetCurrentDraftAsync(nodeId, ct);
+        if (current == null || current.Version.State == ContentVersionState.Draft)
+            return;
+        using (ChangeSetScope.UseChangeNote(note))
+        {
+            var saved = await Store.SaveDraftAsync(current, current.Version.VersionNumber, ct);
+            if (!saved.Success)
+                throw new InvalidOperationException(saved.ErrorMessage);
+        }
+    }
 
     /// <summary>Unpublishes the item through the lifecycle gate (see <see cref="UnpublishCoreAsync"/>).</summary>
     public Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)

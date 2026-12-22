@@ -221,7 +221,7 @@ All routes are prefixed with `/wadmin` and require `admin.use` (`[RequirePermiss
 | GET | `/wadmin/{contentType}` | `Index` — list view |
 | GET | `/wadmin/{contentType}/create` | `Create` — empty create form |
 | GET | `/wadmin/{contentType}/edit/{id:guid}` | `Edit` — populated edit form |
-| POST | `/wadmin/{contentType}/edit/{id:guid?}` | `EditPost` — save (create or update); an optional local `returnUrl` form field is where it redirects. `submitAction=publish` (the form's **Save and Publish**, offered for new and live items alike) then publishes, gated on `PublishRoles`: a caller without them keeps the saved draft with an error flash (`PublishDeniedMessage`). The footer is the shared `_UpsertPublishActions` partial (Save as Draft, Save and Publish, Unpublish when live); each view keeps its own Cancel |
+| POST | `/wadmin/{contentType}/edit/{id:guid?}` | `EditPost` — save (create or update); an optional local `returnUrl` form field is where it redirects. `submitAction=publish` (the form's **Save and Publish**, offered for new and live items alike) then publishes, if the gate allows it: a caller who may not keeps the saved draft with an error flash (`PublishDeniedMessage`, or `ApprovalPendingMessage` for a draft that must be approved first). `submitAction=submit` (**Save and Submit**) then sends the draft for approval (`SubmitDeniedMessage` when refused). The footer is the shared `_UpsertPublishActions` partial (Save as Draft, Save and Submit, Save and Publish, Approve, Reject, Unpublish when live; the review actions as `ContentReviewActions` offers them); each view keeps its own Cancel |
 | POST | `/wadmin/{contentType}/delete/{id:guid}` | `Delete` — delete (a page takes its subtree); optional local `returnUrl` |
 | POST | `/wadmin/{contentType}/relations/{relationName}/{parentNodeId:guid}/reorder` | `ReorderRelated` — the children panel's reorder (JSON body: `List<Guid>`; 400 with the reason) |
 
@@ -252,7 +252,8 @@ All routes are prefixed with `/wadmin` and require `admin.use` (`[RequirePermiss
 
 | Method | Route | Action |
 |--------|-------|--------|
-| POST | `/wadmin/{contentType}/publish/{nodeId:guid}` | `Publish` — optional `returnUrl` form field: redirects back there when it is a local URL, else to the index |
+| POST | `/wadmin/{contentType}/publish/{nodeId:guid}` | `Publish` — optional `returnUrl` form field: redirects back there when it is a local URL, else to the index. A draft that must be approved first is refused with a flash, not a 403 |
+| POST | `/wadmin/{contentType}/review/{nodeId:guid}` | `Review` — `reviewAction` = `submit` / `approve` / `reject` (400 otherwise), optional `reason` (kept in the draft's change note on a reject) and `returnUrl`; 403 when the gate refuses ([Area 24](24-permissions.md#10-review)) |
 | POST | `/wadmin/{contentType}/unpublish/{nodeId:guid}` | `Unpublish` — same `returnUrl` handling |
 | GET | `/wadmin/{contentType}/preview/{nodeId:guid}` | `Preview` — redirects to `/_preview/{nodeId}` (no cookie; the route transformer marks that request as a draft read) (gated on `SupportsPreview`) |
 

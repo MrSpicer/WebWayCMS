@@ -13,7 +13,8 @@ public static class SiteSettingKeys
         "Media:MaxUploadBytes", "Media:AllowedContentTypes",
         "Identity:AllowRegistration",
         "Mcp:Enabled",
-        "Robots:Disallow", "Robots:ExtraDisallow"
+        "Robots:Disallow", "Robots:ExtraDisallow",
+        "Review:ApprovalTypes"
     };
 
     private static readonly string[] Prefixes = ["Csp:Directives:"];

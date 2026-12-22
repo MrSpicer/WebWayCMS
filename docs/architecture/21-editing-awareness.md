@@ -130,7 +130,8 @@ MCP writes therefore need no extra code. They are recorded with `Via = Mcp` and 
   4. Returns the new cursor and the server clock.
 
   **`makesStale`** is true for `Created`, `Edited`, `Restored`, `PublishReverted` and `Deleted`. `Published`,
-  `Unpublished` and `VersionDeleted` are informational.
+  `Unpublished`, `VersionDeleted`, `Submitted`, `Approved` and `Rejected` are informational (a review action changes no
+  content).
 - **`ListActiveForNodesAsync(user, ids)`** serves the list rows, at most 200 ids. An editor counts for its item and for
   its root, so a page row shows the people in its zone editor.
 - **`ListActiveAsync(node?)`** serves MCP.

@@ -67,6 +67,14 @@
                                 {
                                     <span class="tag is-warning">@Localizer["Draft"]</span>
                                 }
+                                else if (v.State == ContentVersionState.InReview)
+                                {
+                                    <span class="tag is-info">@Localizer["In review"]</span>
+                                }
+                                else if (v.State == ContentVersionState.Approved)
+                                {
+                                    <span class="tag is-link">@Localizer["Approved"]</span>
+                                }
                                 else if (v.State == ContentVersionState.Archived)
                                 {
                                     <span class="tag is-dark">@Localizer["Archived"]</span>

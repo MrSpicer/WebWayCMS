@@ -220,6 +220,9 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ContentLifecycleAction.Revert => "revert",
         ContentLifecycleAction.CreateVariant => "create a variant of",
         ContentLifecycleAction.DeleteVariant => "delete a variant of",
+        ContentLifecycleAction.Submit => "submit",
+        ContentLifecycleAction.Approve => "approve",
+        ContentLifecycleAction.Reject => "reject",
         _ => "discard changes to"
     };
 
@@ -277,6 +280,9 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ContentChangeKind.Restored => ContentLifecycleAction.Restore,
         ContentChangeKind.Deleted => ContentLifecycleAction.Delete,
         ContentChangeKind.VersionDeleted => ContentLifecycleAction.DeleteVersion,
+        ContentChangeKind.Submitted => ContentLifecycleAction.Submit,
+        ContentChangeKind.Approved => ContentLifecycleAction.Approve,
+        ContentChangeKind.Rejected => ContentLifecycleAction.Reject,
         _ => ContentLifecycleAction.Save
     };
 

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Services.ContentWriting;
@@ -60,6 +61,20 @@ public interface IContentWriteHandler
 
     Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)
         => Task.FromResult(new AdminSaveResult(false, "Unpublishing is not supported."));
+
+    /// <summary>
+    /// Submits, approves or rejects the item's current draft (<paramref name="action"/>) through the lifecycle gate; a
+    /// rejection's <paramref name="reason"/> is added to the draft's change note.
+    /// </summary>
+    Task<AdminSaveResult> ReviewAsync(Guid nodeId, ContentLifecycleAction action, string? reason = null, CancellationToken ct = default)
+        => Task.FromResult(new AdminSaveResult(false, "Review is not supported."));
+
+    /// <summary>
+    /// Gives the item a new draft (a copy of its current one, noted with <paramref name="note"/>) unless its current draft is
+    /// already an unapproved draft: its widgets changed, and they are approved with it (<see cref="Data.Services.Review.IContentDraftOpener"/>).
+    /// Runs inside the widget's write.
+    /// </summary>
+    Task OpenDraftForReviewAsync(Guid nodeId, string note, CancellationToken ct = default) => Task.CompletedTask;
 
     Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, CancellationToken ct = default)
         => Task.FromResult(new AdminSaveResult(false, "Restoring versions is not supported."));

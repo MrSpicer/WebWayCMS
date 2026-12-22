@@ -715,6 +715,47 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             DisplacedVersionId: otherPublished.Select(v => v.Id).FirstOrDefault());
     }
 
+    /// <summary>Only a draft can be sent for approval.</summary>
+    public const string NotSubmittableMessage = "Only a draft can be submitted for approval.";
+
+    /// <summary>Only a draft or a draft in review can be approved.</summary>
+    public const string NotApprovableMessage = "Only a draft or a draft in review can be approved.";
+
+    /// <summary>Only a draft in review or approved can be sent back.</summary>
+    public const string NotRejectableMessage = "Only a draft in review or an approved draft can be rejected.";
+
+    public async Task<ContentWriteResult> ReviewAsync(Guid nodeId, ContentLifecycleAction action, string? reason = null, CancellationToken ct = default)
+    {
+        var (from, to, kind, refusal) = action switch
+        {
+            ContentLifecycleAction.Submit => (new[] { ContentVersionState.Draft }, ContentVersionState.InReview, ContentChangeKind.Submitted, NotSubmittableMessage),
+            ContentLifecycleAction.Approve => ([ContentVersionState.Draft, ContentVersionState.InReview], ContentVersionState.Approved, ContentChangeKind.Approved, NotApprovableMessage),
+            ContentLifecycleAction.Reject => ([ContentVersionState.InReview, ContentVersionState.Approved], ContentVersionState.Draft, ContentChangeKind.Rejected, NotRejectableMessage),
+            _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Not a review action."),
+        };
+        using var _ = EnsureScope(ChangeSetKind.Save, nodeId);
+
+        // The state of the current draft changes in place, as a publish's does: the content stays the version it was.
+        var currentDraft = await FindCurrentDraftAsync(nodeId, ct);
+        if (currentDraft == null)
+            return new ContentWriteResult(false, NotFoundMessage);
+        if (!from.Contains(currentDraft.State))
+            return new ContentWriteResult(false, refusal);
+
+        currentDraft.State = to;
+        if (action == ContentLifecycleAction.Reject && !string.IsNullOrWhiteSpace(reason))
+        {
+            var note = $"Rejected: {reason.Trim()}";
+            if (!string.IsNullOrWhiteSpace(currentDraft.ChangeNote))
+                note = $"{currentDraft.ChangeNote} — {note}";
+            currentDraft.ChangeNote = note;
+        }
+        currentDraft.ChangeSetId = _changeSetScope.Current;
+        await SaveChangesAsync(ct);
+        await RecordAsync(nodeId, currentDraft.Id, kind, ct);
+        return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+    }
+
     public async Task<ContentWriteResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)
     {
         using var _ = EnsureScope(ChangeSetKind.Unpublish, nodeId);
@@ -724,7 +765,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         if (currentDraft == null)
             return new ContentWriteResult(false, NotFoundMessage);
 
-        if (currentDraft.State == ContentVersionState.Draft)
+        if (ContentVersionStates.IsPending(currentDraft.State))
         {
             var published = await _versions
                 .InVariant(Variant)

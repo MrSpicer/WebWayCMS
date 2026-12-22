@@ -132,4 +132,19 @@
   <data name="{0} unconfirmed" xml:space="preserve">
     <value>{0} non confirmés</value>
   </data>
+  <data name="Awaiting Review" xml:space="preserve">
+    <value>En attente de relecture</value>
+  </data>
+  <data name="Live" xml:space="preserve">
+    <value>En ligne</value>
+  </data>
+  <data name="Review" xml:space="preserve">
+    <value>Relire</value>
+  </data>
+  <data name="The drafts sent for approval that you may approve, with an Edit link." xml:space="preserve">
+    <value>Les brouillons soumis pour approbation que vous pouvez approuver, avec un lien Modifier.</value>
+  </data>
+  <data name="The drafts sent for approval that you may approve, the longest waiting first, with an Edit link." xml:space="preserve">
+    <value>Les brouillons soumis pour approbation que vous pouvez approuver, du plus ancien au plus récent, avec un lien Modifier.</value>
+  </data>
 </root>

@@ -1,6 +1,7 @@
 @* Single publish-status badge for admin lists: Draft / Live / Live · Changes pending, with the item's pending schedule
    (Scheduled · {date} for a draft due to go live, Live · Update scheduled {date} for a live item's draft, · Ends {date}
-   for a live version due to come down). The schedule lookup is optional: a host without scheduled publishing shows none.
+   for a live version due to come down), and In review / Approved for a draft sent for approval (in place of Draft or Changes
+   pending). The schedule lookup is optional: a host without scheduled publishing shows none.
    Times render in UTC inside <time data-utc-time>, which admin.js rewrites in the browser's local time. *@
 @model StatusBadgeModel
 @{
@@ -8,6 +9,14 @@
     var schedule = lookup == null || Model.NodeId == Guid.Empty ? null : await lookup.GetAsync(Model.NodeId, Context.RequestAborted);
     Func<DateTime, Microsoft.AspNetCore.Mvc.Razor.HelperResult> time =
         @<time data-utc-time="@item.ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture)">@item.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) UTC</time>;
+    var reviewLookup = Context.RequestServices.GetService(typeof(WebWayCMS.Data.Services.Review.IContentReviewLookup)) as WebWayCMS.Data.Services.Review.IContentReviewLookup;
+    var review = reviewLookup == null || Model.NodeId == Guid.Empty ? null : await reviewLookup.GetAsync(Model.NodeId, Context.RequestAborted);
+    var reviewLabel = review switch
+    {
+        WebWayCMS.Data.Models.ContentVersionState.InReview => Localizer["In review"].Value,
+        WebWayCMS.Data.Models.ContentVersionState.Approved => Localizer["Approved"].Value,
+        _ => null,
+    };
     var end = schedule?.UnpublishUtc;
     Func<DateTime?, Microsoft.AspNetCore.Mvc.Razor.HelperResult> ends =
         @<text>@if (item is { } at) {<text> · @Localizer["Ends"] </text>@time(at)}</text>;
@@ -21,16 +30,16 @@
     }
     else
     {
-        <span class="tag is-light admin-status"><span class="status-dot" aria-hidden="true"></span>@Localizer["Draft"]</span>
+        <span class="tag is-light admin-status"><span class="status-dot" aria-hidden="true"></span>@(reviewLabel ?? Localizer["Draft"].Value)</span>
     }
 }
 else if (schedule?.PublishUtc is { } update)
 {
     <span class="tag is-info admin-status"><span class="status-dot" aria-hidden="true"></span>@Localizer["Live"] · @Localizer["Update scheduled"] @time(update)@(ends(end))</span>
 }
-else if (Model.HasPendingChanges)
+else if (Model.HasPendingChanges || reviewLabel != null)
 {
-    <span class="tag is-warning admin-status"><span class="status-dot" aria-hidden="true"></span>@Localizer["Live"] · @Localizer["Changes pending"]@(ends(end))</span>
+    <span class="tag is-warning admin-status"><span class="status-dot" aria-hidden="true"></span>@Localizer["Live"] · @(reviewLabel ?? Localizer["Changes pending"].Value)@(ends(end))</span>
 }
 else
 {

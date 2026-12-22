@@ -45,6 +45,26 @@ public class ContentAncestryTests
     private ContentAncestry Ancestry() => new(TestContexts.Cms(_db));
 
     [Test]
+    public async Task DescribeAsync_ReadsTheCurrentDraftsAuthor()
+    {
+        var author = Guid.NewGuid();
+        var item = Node();
+        using (var db = TestContexts.Cms(_db))
+        {
+            db.Set<ContentVersion>().Single(v => v.NodeId == item && v.IsCurrentDraft).CreatedBy = author;
+            db.SaveChanges();
+        }
+
+        var facts = await Ancestry().DescribeAsync(item, ContentVariant.Default);
+
+        Assert.That(facts.Author, Is.EqualTo(author.ToString()));
+    }
+
+    [Test]
+    public async Task DescribeAsync_ASystemDraft_HasNoAuthor()
+        => Assert.That((await Ancestry().DescribeAsync(Node(), ContentVariant.Default)).Author, Is.Null);
+
+    [Test]
     public async Task DescribeAsync_ReadsTheCreatorStateAndParentsNearestFirst()
     {
         var page = Node();

@@ -6,9 +6,10 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
-using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Review;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests;
@@ -34,7 +35,8 @@ public class ContentZoneServiceTests
         IContentStore<ContentZoneItemDTO>? itemStore = null,
         IContentReadContext? readContext = null,
         ICMSRouteService? routeService = null,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        IContentDraftOpener? draftOpener = null)
     {
         var context = ctx ?? NewContext();
         var rc = readContext ?? new TestReadContext(ContentReadMode.Published);
@@ -42,7 +44,8 @@ public class ContentZoneServiceTests
         zoneStore ??= new ContentStore<ContentZoneDTO>(context, rc, scope, new DefaultContentUserContext(), "contentzones", variantScope: variantScope);
         itemStore ??= new ContentStore<ContentZoneItemDTO>(context, rc, scope, new DefaultContentUserContext(), "contentzoneitems", variantScope: variantScope);
         routeService ??= Substitute.For<ICMSRouteService>();
-        return new ContentZoneService(context, zoneStore, itemStore, rc, scope, routeService, new PageZoneTree(context, variantScope), _recorder, variantScope: variantScope);
+        return new ContentZoneService(context, zoneStore, itemStore, rc, scope, routeService, new PageZoneTree(context, variantScope), _recorder,
+            variantScope: variantScope, draftOpener: draftOpener);
     }
 
     private static ContentZoneDTO Zone(Guid? nodeId = null, int version = 0, string name = "Zone",
@@ -2503,6 +2506,23 @@ public class ContentZoneServiceTests
                 _recorder.RecordDraftAsync(page, "Moved Text to Side", Arg.Any<CancellationToken>());
                 _recorder.RecordDraftAsync(page, "Removed Text", Arg.Any<CancellationToken>());
             });
+        });
+    }
+
+    [Test]
+    public async Task ItemWrites_OnAPage_OpenThePagesDraftForReview_BeforeTheHistoryEntry()
+    {
+        var page = Guid.NewGuid();
+        var main = await SeedPageZoneAsync(page, "Main");
+        var opener = Substitute.For<IContentDraftOpener>();
+
+        await NewService(draftOpener: opener).AddItemAsync(main,
+            new ContentZoneItemDTO { ComponentName = "Text", IsActive = true, Version = new ContentVersion { Node = new ContentNode() } });
+
+        Received.InOrder(() =>
+        {
+            opener.OpenAsync(page, "Added Text to Main", Arg.Any<CancellationToken>());
+            _recorder.RecordDraftAsync(page, "Added Text to Main", Arg.Any<CancellationToken>());
         });
     }
 

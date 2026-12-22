@@ -457,6 +457,35 @@ public class McpToolHelpersTests
             Throws.TypeOf<McpException>().With.Message.EqualTo("You do not have permission to change 'ct' content."));
     }
 
+    [TestCase(Data.Services.Lifecycle.ContentLifecycleAction.Submit, "You do not have permission to submit 'ct' content.")]
+    [TestCase(Data.Services.Lifecycle.ContentLifecycleAction.Approve, "You do not have permission to approve 'ct' content.")]
+    [TestCase(Data.Services.Lifecycle.ContentLifecycleAction.Reject, "You do not have permission to reject 'ct' content.")]
+    [TestCase(Data.Services.Lifecycle.ContentLifecycleAction.Unpublish, "You do not have permission to publish 'ct' content.")]
+    public void RequireAsync_Denied_NamesTheAction(Data.Services.Lifecycle.ContentLifecycleAction action, string message)
+    {
+        var handler = Substitute.For<IAdminCrudHandler>();
+        handler.ContentType.Returns("ct");
+        var lifecycle = Substitute.For<Data.Services.Lifecycle.IContentLifecycle>();
+        lifecycle.AuthorizeAsync(Arg.Any<Data.Services.Lifecycle.ContentOperation>(), Arg.Any<CancellationToken>())
+            .Returns(Data.Services.Lifecycle.ContentGuardDecision.Deny("No."));
+
+        Assert.That(() => McpToolHelpers.RequireAsync(handler, action, Guid.NewGuid(), TestCaller.Admin, lifecycle),
+            Throws.TypeOf<McpException>().With.Message.EqualTo(message));
+    }
+
+    [Test]
+    public void RequireAsync_ADraftAwaitingApproval_IsToldSo()
+    {
+        var handler = Substitute.For<IAdminCrudHandler>();
+        handler.ContentType.Returns("ct");
+        var lifecycle = Substitute.For<Data.Services.Lifecycle.IContentLifecycle>();
+        lifecycle.AuthorizeAsync(Arg.Any<Data.Services.Lifecycle.ContentOperation>(), Arg.Any<CancellationToken>())
+            .Returns(Data.Services.Lifecycle.ContentGuardDecision.Deny(Services.Permissions.PermissionLifecycleGuard.ApprovalRequiredMessage));
+
+        Assert.That(() => McpToolHelpers.RequireAsync(handler, Data.Services.Lifecycle.ContentLifecycleAction.Publish, Guid.NewGuid(), TestCaller.Admin, lifecycle),
+            Throws.TypeOf<McpException>().With.Message.EqualTo(Services.Permissions.PermissionLifecycleGuard.ApprovalRequiredMessage));
+    }
+
     [Test]
     public void DeleteResult_OnlyTheOrdinaryRefusalIsAResult()
     {

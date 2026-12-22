@@ -140,7 +140,8 @@ Account links in emails and MCP metadata use `PublicUrl:BaseUrl`, which a site c
 
 Some settings can be different per site or per tenant. They are read in layers: the site's value, else its tenant's, else the
 host's configuration. A site Admin sets them with MCP `set_site_setting`; `SiteSettingKeys` lists what can be set (public URL,
-SMTP, CSP, CKEditor key, media limits, registration, robots.txt) and what only a system Admin sets (`Smtp:*`, `PublicUrl:*`). A
+SMTP, CSP, CKEditor key, media limits, registration, robots.txt, the types that need approval: `Review:ApprovalTypes`,
+[Area 24](24-permissions.md#10-review)) and what only a system Admin sets (`Smtp:*`, `PublicUrl:*`). A
 secret is stored encrypted and never shown.
 
 `SiteSettingCache` keeps each site's rows in memory until a setting changes on any host, or for 60 seconds. When the

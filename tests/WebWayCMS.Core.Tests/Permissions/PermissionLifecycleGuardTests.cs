@@ -143,8 +143,109 @@ public class PermissionLifecycleGuardTests
     [TestCase(ContentLifecycleAction.CreateVariant, false, new[] { ContentPermissions.Create })]
     [TestCase(ContentLifecycleAction.Revert, false, new[] { ContentPermissions.Restore, ContentPermissions.Publish })]
     [TestCase(ContentLifecycleAction.Discard, false, new[] { ContentPermissions.Edit, ContentPermissions.Publish })]
+    [TestCase(ContentLifecycleAction.Submit, false, new[] { ContentPermissions.Submit })]
+    [TestCase(ContentLifecycleAction.Approve, false, new[] { ContentPermissions.Approve })]
+    [TestCase(ContentLifecycleAction.Reject, false, new[] { ContentPermissions.Reject })]
     public void PermissionsFor_MapsEachAction(ContentLifecycleAction action, bool isCreate, string[] expected)
         => Assert.That(PermissionLifecycleGuard.PermissionsFor(action, isCreate), Is.EqualTo(expected));
+
+    // ─── review ────────────────────────────────────────────────────────────────
+
+    private static readonly ContentActor SystemAdmin = new(Guid.NewGuid(),
+        new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, "u2"), new Claim(PermissionSubject.SystemAdminClaim, "true")], "Cookies")), false);
+
+    private PermissionLifecycleGuard ReviewGuard(bool requiresApproval = true)
+    {
+        var review = Substitute.For<WebWayCMS.Data.Services.Review.IContentReviewPolicy>();
+        review.RequiresApproval("contentzoneitems").Returns(requiresApproval);
+        return new PermissionLifecycleGuard(_permissions, _ancestry, review: review);
+    }
+
+    private void ItemIs(ContentVersionState state, string? author = "u9")
+        => _ancestry.DescribeAsync(Item, Arg.Any<ContentVariant>(), Arg.Any<CancellationToken>())
+            .Returns(new ContentItemFacts("u9", state, [Zone], author));
+
+    [TestCase(ContentVersionState.Draft)]
+    [TestCase(ContentVersionState.InReview)]
+    public async Task CheckAsync_PublishOfAnUnapprovedDraft_OfATypeNeedingApproval_IsDenied(ContentVersionState state)
+    {
+        ItemIs(state);
+
+        var decision = await ReviewGuard().CheckAsync(Request(ContentLifecycleAction.Publish, Item, Page));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(decision.Allowed, Is.False);
+            Assert.That(decision.Reason, Is.EqualTo(PermissionLifecycleGuard.ApprovalRequiredMessage));
+            Assert.That(_asked, Is.Empty, "no rule can lift it");
+        });
+    }
+
+    [Test]
+    public async Task CheckAsync_PublishOfAnItemNotSavedYet_OfATypeNeedingApproval_IsDenied()
+        => Assert.That((await ReviewGuard().CheckAsync(Request(ContentLifecycleAction.Publish, null, Page))).Reason,
+            Is.EqualTo(PermissionLifecycleGuard.ApprovalRequiredMessage));
+
+    [TestCase(ContentVersionState.Approved)]
+    [TestCase(ContentVersionState.Published)]
+    public async Task CheckAsync_PublishOfAnApprovedOrLiveDraft_AsksThePublishPermission(ContentVersionState state)
+    {
+        ItemIs(state);
+
+        var decision = await ReviewGuard().CheckAsync(Request(ContentLifecycleAction.Publish, Item, Page));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(decision.Allowed, Is.True);
+            Assert.That(_asked.Select(a => a.Request.Permission), Is.EqualTo(new[] { ContentPermissions.Publish }));
+        });
+    }
+
+    [Test]
+    public async Task CheckAsync_PublishOfADraft_WhenTheTypeNeedsNoApproval_OrBySystemAdmin_IsAsked()
+    {
+        ItemIs(ContentVersionState.Draft);
+
+        var plain = await ReviewGuard(requiresApproval: false).CheckAsync(Request(ContentLifecycleAction.Publish, Item, Page));
+        var admin = await ReviewGuard().CheckAsync(Request(ContentLifecycleAction.Publish, Item, Page, SystemAdmin));
+        var noPolicy = await Guard().CheckAsync(Request(ContentLifecycleAction.Publish, Item, Page));
+
+        Assert.That(new[] { plain.Allowed, admin.Allowed, noPolicy.Allowed }, Is.All.True);
+    }
+
+    [Test]
+    public async Task CheckAsync_ApprovingOnesOwnChange_AlsoNeedsApproveOwn()
+    {
+        ItemIs(ContentVersionState.InReview, author: "u1");
+
+        await Guard().CheckAsync(Request(ContentLifecycleAction.Approve, Item, Page));
+
+        Assert.That(_asked.Select(a => a.Request.Permission),
+            Is.EqualTo(new[] { ContentPermissions.Approve, ContentPermissions.ApproveOwn }));
+    }
+
+    [TestCase("u9")]
+    [TestCase(null)]
+    public async Task CheckAsync_ApprovingAnothersOrTheSystemsChange_NeedsOnlyApprove(string? author)
+    {
+        ItemIs(ContentVersionState.InReview, author);
+
+        await Guard().CheckAsync(Request(ContentLifecycleAction.Approve, Item, Page));
+
+        Assert.That(_asked.Select(a => a.Request.Permission), Is.EqualTo(new[] { ContentPermissions.Approve }));
+    }
+
+    [Test]
+    public async Task CheckAsync_ApprovalByAnAnonymousActor_IsNoOwnApproval()
+    {
+        ItemIs(ContentVersionState.InReview, author: null);
+        var anonymous = new ContentActor(Guid.NewGuid(), new ClaimsPrincipal(new ClaimsIdentity()), false);
+
+        await Guard().CheckAsync(Request(ContentLifecycleAction.Approve, Item, Page, anonymous));
+
+        Assert.That(_asked.Select(a => a.Request.Permission), Is.EqualTo(new[] { ContentPermissions.Approve }));
+    }
 
     [Test]
     public void NullArguments_Throw()

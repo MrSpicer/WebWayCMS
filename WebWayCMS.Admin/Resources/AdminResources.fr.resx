@@ -1086,4 +1086,37 @@
   <data name="This widget is not installed on this site. Visitors do not see it." xml:space="preserve">
     <value>Ce widget n'est pas installé sur ce site. Les visiteurs ne le voient pas.</value>
   </data>
+  <data name="Approved." xml:space="preserve">
+    <value>Approuvé.</value>
+  </data>
+  <data name="Saved as a draft; it must be approved before it is published." xml:space="preserve">
+    <value>Enregistré comme brouillon ; il doit être approuvé avant d’être publié.</value>
+  </data>
+  <data name="Saved as a draft; you are not allowed to submit this content for approval." xml:space="preserve">
+    <value>Enregistré comme brouillon ; vous n’êtes pas autorisé à soumettre ce contenu pour approbation.</value>
+  </data>
+  <data name="Sent back to draft." xml:space="preserve">
+    <value>Renvoyé en brouillon.</value>
+  </data>
+  <data name="Submitted for approval." xml:space="preserve">
+    <value>Soumis pour approbation.</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>Approuver</value>
+  </data>
+  <data name="In review" xml:space="preserve">
+    <value>En relecture</value>
+  </data>
+  <data name="Reason (optional)" xml:space="preserve">
+    <value>Motif (facultatif)</value>
+  </data>
+  <data name="Reason for rejecting" xml:space="preserve">
+    <value>Motif du rejet</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>Rejeter</value>
+  </data>
+  <data name="Save and Submit" xml:space="preserve">
+    <value>Enregistrer et soumettre</value>
+  </data>
 </root>

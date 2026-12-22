@@ -1086,4 +1086,37 @@
   <data name="This widget is not installed on this site. Visitors do not see it." xml:space="preserve">
     <value>此网站未安装该小部件。访客看不到它。</value>
   </data>
+  <data name="Approved." xml:space="preserve">
+    <value>已批准。</value>
+  </data>
+  <data name="Saved as a draft; it must be approved before it is published." xml:space="preserve">
+    <value>已保存为草稿；须先获批准才能发布。</value>
+  </data>
+  <data name="Saved as a draft; you are not allowed to submit this content for approval." xml:space="preserve">
+    <value>已保存为草稿；您无权提交此内容审批。</value>
+  </data>
+  <data name="Sent back to draft." xml:space="preserve">
+    <value>已退回为草稿。</value>
+  </data>
+  <data name="Submitted for approval." xml:space="preserve">
+    <value>已提交审批。</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>批准</value>
+  </data>
+  <data name="In review" xml:space="preserve">
+    <value>审阅中</value>
+  </data>
+  <data name="Reason (optional)" xml:space="preserve">
+    <value>原因（可选）</value>
+  </data>
+  <data name="Reason for rejecting" xml:space="preserve">
+    <value>驳回原因</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>驳回</value>
+  </data>
+  <data name="Save and Submit" xml:space="preserve">
+    <value>保存并提交</value>
+  </data>
 </root>

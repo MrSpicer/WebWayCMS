@@ -6,6 +6,7 @@ using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.Review;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
@@ -40,6 +41,7 @@ public sealed class ContentZoneService : IContentZoneService
     private readonly IContentLifecycle _lifecycle;
     private readonly IContentVariantScope _variantScope;
     private readonly IContentPermissionFilters? _readFilters;
+    private readonly IContentDraftOpener? _draftOpener;
 
     /// <summary>The content type key of zone items (the lifecycle gate's key for item writes).</summary>
     internal const string ItemTypeKey = "contentzoneitems";
@@ -58,6 +60,7 @@ public sealed class ContentZoneService : IContentZoneService
     /// The content lifecycle gate every public write runs through; null (unit tests) runs them ungated.
     /// </param>
     /// <param name="readFilters">Narrows the public site's item reads to what the visitor may view; null filters nothing.</param>
+    /// <param name="draftOpener">Puts a page whose widgets changed back up for approval; null when nothing needs approval.</param>
     public ContentZoneService(
         CmsDbContext context,
         IContentStore<ContentZoneDTO> zoneStore,
@@ -70,9 +73,11 @@ public sealed class ContentZoneService : IContentZoneService
         IContentReadCache? readCache = null,
         IContentLifecycle? lifecycle = null,
         IContentVariantScope? variantScope = null,
-        IContentPermissionFilters? readFilters = null)
+        IContentPermissionFilters? readFilters = null,
+        IContentDraftOpener? draftOpener = null)
     {
         _readFilters = readFilters;
+        _draftOpener = draftOpener;
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _zoneStore = zoneStore ?? throw new ArgumentNullException(nameof(zoneStore));
         _itemStore = itemStore ?? throw new ArgumentNullException(nameof(itemStore));
@@ -413,7 +418,12 @@ public sealed class ContentZoneService : IContentZoneService
     private async Task RecordAsync(Guid zoneNodeId, string note, CancellationToken ct)
     {
         foreach (var pageNodeId in await _tree.GetPagesForZoneAsync(zoneNodeId, ct))
+        {
+            // Before the history entry, so it holds the page's new draft.
+            if (_draftOpener != null)
+                await _draftOpener.OpenAsync(pageNodeId, note, ct);
             await _recorder.RecordDraftAsync(pageNodeId, note, ct);
+        }
     }
 
     private async Task<string> ZoneNameAsync(Guid zoneNodeId, CancellationToken ct)

@@ -41,7 +41,7 @@ public sealed class ContentAncestry : IContentAncestry
         var found = nodes.Select(n => n.Id).ToList();
         var drafts = (await _context.Set<ContentVersion>().AsNoTracking()
                 .Where(v => found.Contains(v.NodeId) && v.IsCurrentDraft)
-                .Select(v => new { v.NodeId, v.Culture, v.Segment, v.State })
+                .Select(v => new { v.NodeId, v.Culture, v.Segment, v.State, v.CreatedBy })
                 .ToListAsync(ct))
             .ToLookup(d => d.NodeId);
         var ancestors = await AncestorsManyAsync(found, ct);
@@ -51,7 +51,7 @@ public sealed class ContentAncestry : IContentAncestry
             var own = drafts[n.Id].ToList();
             var draft = own.FirstOrDefault(d => d.Culture == variant.Culture && d.Segment == variant.Segment)
                 ?? own.FirstOrDefault(d => d.Culture.Length == 0 && d.Segment.Length == 0);
-            return new ContentItemFacts(n.CreatedBy?.ToString(), draft?.State, ancestors[n.Id]);
+            return new ContentItemFacts(n.CreatedBy?.ToString(), draft?.State, ancestors[n.Id], draft?.CreatedBy?.ToString());
         });
     }
 

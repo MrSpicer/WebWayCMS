@@ -309,6 +309,32 @@ public sealed class ContentToolset
         return await handler.UnpublishAsync(nodeId, ct);
     }
 
+    [McpServerTool(Name = "review_content", Idempotent = false, Destructive = false, OpenWorld = false)]
+    [Description("Moves a content item's current draft through review: \"submit\" sends a draft for approval, \"approve\" approves a draft (in review or not), \"reject\" sends a draft in review or approved back to draft, with an optional reason kept in its change note. A type the site lists in the Review:ApprovalTypes setting is published only from an approved draft. It acts as your token's user and needs that action's permission (approving your own change also needs content.approve-own).")]
+    public async Task<AdminSaveResult> ReviewContent(
+        [Description("The content type.")] string contentType,
+        [Description("The node id of the item.")] Guid nodeId,
+        [Description("\"submit\", \"approve\" or \"reject\".")] string action,
+        [Description("Optional: why a draft is rejected; kept in its change note.")] string? reason = null,
+        [Description("Optional: the variant culture; the site's default culture when omitted.")] string? culture = null,
+        [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
+        CancellationToken ct = default)
+    {
+        var review = action?.Trim().ToLowerInvariant() switch
+        {
+            "submit" => ContentLifecycleAction.Submit,
+            "approve" => ContentLifecycleAction.Approve,
+            "reject" => ContentLifecycleAction.Reject,
+            _ => throw new McpException($"Unknown review action '{action}': use submit, approve or reject."),
+        };
+        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
+        var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        await McpToolHelpers.RequireAsync(handler, review, nodeId, _caller, _lifecycle, ct);
+        if (!handler.SupportsPublishing)
+            throw new McpException($"Content type '{contentType}' does not support review.");
+        return await handler.ReviewAsync(nodeId, review, reason, ct);
+    }
+
     [McpServerTool(Name = "get_content_state", ReadOnly = true, OpenWorld = false)]
     [Description("Gets the current draft/published state of a content item as { isPublished, hasDraft, currentVersionNumber, variants }. The state is for the selected variant (culture/segment when given, else the default), and variants lists every variant the item has: { culture, segment, isDefault, isPublished, hasDraft, currentVersionNumber }.")]
     public async Task<object> GetContentState(
@@ -344,7 +370,7 @@ public sealed class ContentToolset
         return new
         {
             isPublished = vm.Versions.Any(v => v.IsPublished),
-            hasDraft = vm.Versions.Any(v => v.State == WebWayCMS.Data.Models.ContentVersionState.Draft && v.IsLatest),
+            hasDraft = vm.Versions.Any(v => WebWayCMS.Data.Models.ContentVersionStates.IsPending(v.State) && v.IsLatest),
             currentVersionNumber = vm.Versions.FirstOrDefault(v => v.IsLatest)?.Version,
             variants,
         };

@@ -161,7 +161,7 @@ A client that sends an `Mcp-Session-Id` header gets `400: Mcp-Session-Id header 
 stateless mode`; reconnecting without the header fixes it.
 
 The tools carry accurate annotation hints for MCP clients: the 16 pure-read tools are `ReadOnly`, the
-recoverable writes (`create_*`/`reorder_children`/`move_child`/`restore_*`/`revert_page_to_entry`) are marked non-destructive, and the
+recoverable writes (`create_*`/`reorder_children`/`move_child`/`restore_*`/`revert_page_to_entry`/`review_content`) are marked non-destructive, and the
 overwriting or irreversible `update_*`/`delete_*`/`publish_content`/`unpublish_content` tools keep the
 `Destructive` default (with `publish_content` additionally `Idempotent`).
 
@@ -190,6 +190,7 @@ throttle and `ApiTokenService` are unit-tested to the 100% gate.
 | `delete_content` | Delete an item, with everything it contains (an article list's articles; a page's whole subtree of child pages with their zones and routes): returns `{ deleted, deletedDescendants }` (zones and zone items are not counted); a delete the relation engine refuses (the item is still referenced) throws with the reason. With a non-default `culture`/`segment` it deletes **only that translation** (the item's other languages are kept; a content zone item is removed in that variant instead). |
 | `publish_content` | Publish the current draft of an item (gated on `SupportsPublishing`; refused when its `publicationEndDate` has passed; a draft waiting on a future `publicationDate` is scheduled instead: success with "Scheduled: goes live at …") |
 | `unpublish_content` | Unpublish the published version of an item |
+| `review_content(contentType, nodeId, action, reason?)` | Review the current draft: `submit` (Draft → InReview), `approve` (→ Approved), `reject` (→ Draft, the reason kept in its change note). Needs that action's permission (approving one's own change also `content.approve-own`). A type listed in the `Review:ApprovalTypes` site setting is published only from an approved draft; `publish_content` says so ([Area 24](24-permissions.md#10-review)) |
 | `get_content_state` | Report an item's published/draft/current-version state |
 | `list_registry` | The type's registry list, where it exposes one |
 | `get_registry_properties` | Form property definitions for a registry entry |

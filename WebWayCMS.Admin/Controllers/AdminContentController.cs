@@ -34,6 +34,17 @@ public class AdminContentController : Controller
     /// <summary>The flash when a Save and Publish saved the draft but the caller lacks the type's publish roles.</summary>
     public const string PublishDeniedMessage = "Saved as a draft; you are not allowed to publish this content.";
 
+    /// <summary>The flash when a Save and Publish saved the draft of a type whose drafts are approved before they are published.</summary>
+    public const string ApprovalPendingMessage = "Saved as a draft; it must be approved before it is published.";
+
+    /// <summary>The flash when a Save and Submit saved the draft but the caller may not submit it.</summary>
+    public const string SubmitDeniedMessage = "Saved as a draft; you are not allowed to submit this content for approval.";
+
+    /// <summary>The flashes of the review actions that succeeded.</summary>
+    public const string SubmittedMessage = "Submitted for approval.";
+    public const string ApprovedMessage = "Approved.";
+    public const string RejectedMessage = "Sent back to draft.";
+
     private readonly IAdminHandlerRegistry _registry;
     private readonly IWidgetRegistry _widgetRegistry;
     private readonly ContentRelationRegistry _relations;
@@ -117,13 +128,18 @@ public class AdminContentController : Controller
         => await IsAllowedAsync(handler, action, nodeId, ct) ? null : Forbid();
 
     private async Task<bool> IsAllowedAsync(IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, CancellationToken ct)
-    {
-        var allowed = _lifecycle != null
-                      && (await _lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct)).Allowed;
+        => (await DecideAsync(handler, action, nodeId, ct)).Allowed;
 
-        if (!allowed)
+    /// <summary>Whether the user may do <paramref name="action"/>, and the guard's reason when not.</summary>
+    private async Task<(bool Allowed, string? Reason)> DecideAsync(
+        IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, CancellationToken ct)
+    {
+        var decision = _lifecycle == null
+            ? null
+            : await _lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct);
+        if (decision is not { Allowed: true })
             Logger.Warning("Denied admin write access to {Path}", Request.Path);
-        return allowed;
+        return (decision?.Allowed == true, decision?.Reason);
     }
 
     /// <summary>
@@ -459,13 +475,29 @@ public class AdminContentController : Controller
         // strand the new item as a draft behind the early JSON return below. "Save and Publish" posts this for a
         // live item too. The publish is checked like the Publish action; a caller who may write but
         // not publish keeps the saved draft rather than losing the edit to a 403.
+        // "Save and Submit": the saved draft goes up for approval; one who may not submit keeps the saved draft.
+        if (string.Equals(submitAction, "submit", StringComparison.OrdinalIgnoreCase)
+            && handler.SupportsPublishing
+            && result.NodeId.HasValue)
+        {
+            if (!await IsAllowedAsync(handler, ContentLifecycleAction.Submit, result.NodeId, ct))
+                TempData.FlashError(SubmitDeniedMessage);
+            else if (await handler.ReviewAsync(result.NodeId.Value, ContentLifecycleAction.Submit, ct: ct) is { Success: false } submitted)
+                TempData.FlashError(submitted.ErrorMessage);
+            else
+                TempData.FlashSuccess(SubmittedMessage);
+        }
+
         if (string.Equals(submitAction, "publish", StringComparison.OrdinalIgnoreCase)
             && handler.SupportsPublishing
             && result.NodeId.HasValue)
         {
-            if (!await IsAllowedAsync(handler, ContentLifecycleAction.Publish, result.NodeId, ct))
+            var publish = await DecideAsync(handler, ContentLifecycleAction.Publish, result.NodeId, ct);
+            if (!publish.Allowed)
             {
-                TempData.FlashError(PublishDeniedMessage);
+                TempData.FlashError(publish.Reason == PermissionLifecycleGuard.ApprovalRequiredMessage
+                    ? ApprovalPendingMessage
+                    : PublishDeniedMessage);
             }
             else
             {
@@ -555,13 +587,56 @@ public class AdminContentController : Controller
     public async Task<IActionResult> Publish(string contentType, Guid nodeId, [FromForm] string? returnUrl, CancellationToken ct)
     {
         if (Guard(contentType, out var handler, supports: h => h.SupportsPublishing) is { } denied) return denied;
-        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Publish, nodeId, ct) is { } forbidden) return forbidden;
+        var publish = await DecideAsync(handler, ContentLifecycleAction.Publish, nodeId, ct);
+        if (!publish.Allowed)
+        {
+            // A draft that still needs approval is no forbidden page: the user is told why.
+            if (publish.Reason != PermissionLifecycleGuard.ApprovalRequiredMessage)
+                return Forbid();
+            TempData.FlashError(publish.Reason);
+            return RedirectToLocalOrIndex(contentType, returnUrl);
+        }
 
         var result = await handler.PublishAsync(nodeId, ct);
         if (!result.Success)
             TempData.FlashError(result.ErrorMessage);
         else if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
             TempData.FlashSuccess(result.ErrorMessage);
+
+        return RedirectToLocalOrIndex(contentType, returnUrl);
+    }
+
+    /// <summary>
+    /// Submits, approves or rejects the item's current draft (<paramref name="reviewAction"/>: submit, approve or reject); a
+    /// rejection's <paramref name="reason"/> is kept in the draft's change note.
+    /// </summary>
+    [HttpPost("{contentType:admincontenttype}/review/{nodeId:guid}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Review(
+        string contentType, Guid nodeId, [FromForm] string? reviewAction, [FromForm] string? reason, [FromForm] string? returnUrl,
+        CancellationToken ct)
+    {
+        if (Guard(contentType, out var handler, supports: h => h.SupportsPublishing) is { } denied) return denied;
+        ContentLifecycleAction? action = reviewAction?.ToLowerInvariant() switch
+        {
+            "submit" => ContentLifecycleAction.Submit,
+            "approve" => ContentLifecycleAction.Approve,
+            "reject" => ContentLifecycleAction.Reject,
+            _ => null,
+        };
+        if (action is not { } review) return BadRequest();
+        if (await ForbidUnlessAllowedAsync(handler, review, nodeId, ct) is { } forbidden) return forbidden;
+
+        var result = await handler.ReviewAsync(nodeId, review, reason, ct);
+        if (!result.Success)
+            TempData.FlashError(result.ErrorMessage);
+        else
+            TempData.FlashSuccess(review switch
+            {
+                ContentLifecycleAction.Submit => SubmittedMessage,
+                ContentLifecycleAction.Approve => ApprovedMessage,
+                _ => RejectedMessage,
+            });
 
         return RedirectToLocalOrIndex(contentType, returnUrl);
     }

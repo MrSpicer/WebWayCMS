@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.ContentWriting;
 
@@ -120,6 +121,12 @@ public abstract class AdminCrudModel<TDto> : IAdminCrudHandler
     public Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default) => _writes.PublishAsync(nodeId, ct);
 
     public Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default) => _writes.UnpublishAsync(nodeId, ct);
+
+    public Task<AdminSaveResult> ReviewAsync(Guid nodeId, ContentLifecycleAction action, string? reason = null, CancellationToken ct = default)
+        => _writes.ReviewAsync(nodeId, action, reason, ct);
+
+    public Task OpenDraftForReviewAsync(Guid nodeId, string note, CancellationToken ct = default)
+        => _writes.OpenDraftForReviewAsync(nodeId, note, ct);
 
     public Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, CancellationToken ct = default)
         => _writes.RestoreVersionAsync(versionId, ct);

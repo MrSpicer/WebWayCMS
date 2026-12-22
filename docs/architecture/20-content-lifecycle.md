@@ -37,8 +37,8 @@ workflow, scheduled publishing, webhooks, audit logs, search indexing. The CMS s
 role rule, §4) and one handler, `ContentActivityLifecycleHandler` (admin mode), which records each user's committed
 changes for the open editors ([Area 21](21-editing-awareness.md)). Neither changes what a write does.
 
-The `InReview` and `Approved` version states have **no actions** yet. They stay unused until granular
-permissions define who may edit and who may publish or approve.
+The `InReview` and `Approved` version states are the review actions' (`Submit`, `Approve`, `Reject`): who may take them,
+and which types are published only once approved, is [Area 24](24-permissions.md#10-review).
 
 ## 2. Actions and Operations
 
@@ -54,6 +54,7 @@ the **actor** to it, which makes it a `ContentLifecycleRequest`.
 | `Move` | move a child under another parent, or a zone item to another zone |
 | `Reorder` | reorder children: `ContentTypeKey` is the children's type, `NodeId` is the **parent** (e.g. the zone) |
 | `Revert` / `Discard` | page-history revert to an entry, or discard unpublished changes (on the page or page layout) |
+| `Submit` / `Approve` / `Reject` | review: send the current draft for approval, approve it, or send it back to Draft |
 
 `RootNodeId` names the page or page layout whose zone tree holds a zone item or zone, so a guard can decide
 on the page as well as the item.

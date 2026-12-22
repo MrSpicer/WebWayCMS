@@ -4,10 +4,6 @@ namespace WebWayCMS.Data.Services.Lifecycle;
 /// What a user (or the system) asks to do to content. Every content action passes the
 /// <see cref="IContentLifecycle"/> gate as one of these: guards are asked before it, handlers told after it.
 /// </summary>
-/// <remarks>
-/// <see cref="Models.ContentVersionState.InReview"/> and <see cref="Models.ContentVersionState.Approved"/> have no
-/// actions yet; the permission system will define review actions with their meaning.
-/// </remarks>
 public enum ContentLifecycleAction
 {
     /// <summary>Create or edit an item (a zone item's add, update and remove too: a remove saves it inactive).</summary>
@@ -44,5 +40,14 @@ public enum ContentLifecycleAction
     CreateVariant = 10,
 
     /// <summary>Delete a non-default variant and its versions.</summary>
-    DeleteVariant = 11
+    DeleteVariant = 11,
+
+    /// <summary>Send the current draft for approval (<see cref="Models.ContentVersionState.InReview"/>).</summary>
+    Submit = 12,
+
+    /// <summary>Approve the current draft (<see cref="Models.ContentVersionState.Approved"/>), so it may be published.</summary>
+    Approve = 13,
+
+    /// <summary>Send a draft in review or approved back to <see cref="Models.ContentVersionState.Draft"/>.</summary>
+    Reject = 14
 }

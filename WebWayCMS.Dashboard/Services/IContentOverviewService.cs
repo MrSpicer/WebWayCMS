@@ -32,4 +32,11 @@ public interface IContentOverviewService
     /// </summary>
     Task<IReadOnlyList<RecentContentItem>> GetRecentlyChangedInVariantAsync(
         ContentVariant variant, IReadOnlyCollection<string> contentTypeKeys, int take, CancellationToken ct = default);
+
+    /// <summary>
+    /// The items of <paramref name="contentTypeKeys"/> whose current draft in <paramref name="variant"/> is in review, the
+    /// longest waiting first (at most <paramref name="take"/>).
+    /// </summary>
+    Task<IReadOnlyList<RecentContentItem>> GetInReviewAsync(
+        ContentVariant variant, IReadOnlyCollection<string> contentTypeKeys, int take, CancellationToken ct = default);
 }

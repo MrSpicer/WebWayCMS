@@ -50,15 +50,18 @@ wrappers, so a Layout sits flush on an admin page.
 ### Dashboard widgets
 
 The `/wadmin` Dashboard is a seeded `GenericAdminPage` (default `Index` view) whose `Main` zone holds a Rich Text header,
-a `OneThirdTwoThird` Layout with **Quick Actions** (`DashboardQuickActions`) and **Recent Changes**
-(`DashboardRecentChanges`), then **Content** (`DashboardContentTypes`), **Site** (`DashboardSiteSummary`) and **System**
-(`DashboardSystemTypes`). The five widgets (category "Dashboard") derive from
+a `OneThirdTwoThird` Layout with **Quick Actions** (`DashboardQuickActions`), **Recent Changes**
+(`DashboardRecentChanges`) and **Awaiting Review** (`DashboardAwaitingReview`), then **Content** (`DashboardContentTypes`),
+**Site** (`DashboardSiteSummary`) and **System** (`DashboardSystemTypes`). The six widgets (category "Dashboard") derive from
 `DashboardWidgetViewComponent`: each loads one `IDashboardModel` method (the described content types are memoized per
 request), ships only `admin.default` and `edit.default` (a description card), and renders nothing on a public page, for
 anyone but an Admin, or on a rendering-only host (no `IDashboardModel` there). They can be rearranged, removed or added
 to any admin page in the zone editor like any widget. Recent Changes is the one with a configuration
 (`DashboardRecentChangesConfiguration`): its `IncludeEveryLanguage` checkbox (default off) widens the list from the
-selected culture's changes to every language's, each row named with its language and linking there.
+selected culture's changes to every language's, each row named with its language and linking there. Awaiting Review lists
+the selected culture's drafts in review that the user may approve (the gate decides, so approving one's own change needs
+`content.approve-own`), longest waiting first, and renders nothing when none waits
+([Area 24](architecture/24-permissions.md#10-review)).
 
 **Removing a package from a host that used it** leaves its `WidgetRegistrations` rows and zone items in the database.
 Public pages skip a widget that is not installed, and the zone editor shows the item with a notice so that it can be

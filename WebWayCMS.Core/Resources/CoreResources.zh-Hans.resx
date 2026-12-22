@@ -1194,4 +1194,28 @@
   <data name="A tenant needs the connection string of its own database." xml:space="preserve">
     <value>租户需要其自己数据库的连接字符串。</value>
   </data>
+  <data name="Only a draft can be submitted for approval." xml:space="preserve">
+    <value>只有草稿可以提交审批。</value>
+  </data>
+  <data name="Only a draft in review or an approved draft can be rejected." xml:space="preserve">
+    <value>只有审阅中或已批准的草稿可以被驳回。</value>
+  </data>
+  <data name="Only a draft or a draft in review can be approved." xml:space="preserve">
+    <value>只有草稿或审阅中的草稿可以被批准。</value>
+  </data>
+  <data name="Review is not supported." xml:space="preserve">
+    <value>不支持审阅。</value>
+  </data>
+  <data name="This draft must be approved before it is published." xml:space="preserve">
+    <value>此草稿必须先获批准才能发布。</value>
+  </data>
+  <data name="You are not allowed to submit this content." xml:space="preserve">
+    <value>您无权提交此内容。</value>
+  </data>
+  <data name="You are not allowed to approve this content." xml:space="preserve">
+    <value>您无权批准此内容。</value>
+  </data>
+  <data name="You are not allowed to reject this content." xml:space="preserve">
+    <value>您无权驳回此内容。</value>
+  </data>
 </root>

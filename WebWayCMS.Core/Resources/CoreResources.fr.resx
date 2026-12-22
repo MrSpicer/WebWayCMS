@@ -1194,4 +1194,28 @@
   <data name="A tenant needs the connection string of its own database." xml:space="preserve">
     <value>Un locataire a besoin de la chaîne de connexion de sa propre base de données.</value>
   </data>
+  <data name="Only a draft can be submitted for approval." xml:space="preserve">
+    <value>Seul un brouillon peut être soumis pour approbation.</value>
+  </data>
+  <data name="Only a draft in review or an approved draft can be rejected." xml:space="preserve">
+    <value>Seul un brouillon en relecture ou approuvé peut être rejeté.</value>
+  </data>
+  <data name="Only a draft or a draft in review can be approved." xml:space="preserve">
+    <value>Seul un brouillon, en relecture ou non, peut être approuvé.</value>
+  </data>
+  <data name="Review is not supported." xml:space="preserve">
+    <value>La relecture n’est pas prise en charge.</value>
+  </data>
+  <data name="This draft must be approved before it is published." xml:space="preserve">
+    <value>Ce brouillon doit être approuvé avant d’être publié.</value>
+  </data>
+  <data name="You are not allowed to submit this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à soumettre ce contenu.</value>
+  </data>
+  <data name="You are not allowed to approve this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à approuver ce contenu.</value>
+  </data>
+  <data name="You are not allowed to reject this content." xml:space="preserve">
+    <value>Vous n’êtes pas autorisé à rejeter ce contenu.</value>
+  </data>
 </root>

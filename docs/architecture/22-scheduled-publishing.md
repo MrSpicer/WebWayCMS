@@ -48,7 +48,7 @@ effect. `ContentScheduleQueries` holds the rule in one place:
 
 | | Due when |
 |---|---|
-| **Publish** | the default variant's **current draft**, `State == Draft`, never published (`PublishedUtc` null), `PublishStartUtc > CreatedUtc` (in the future when saved) and `<= now`; node not deleted |
+| **Publish** | the default variant's **current draft**, `State` Draft, InReview or Approved, never published (`PublishedUtc` null), `PublishStartUtc > CreatedUtc` (in the future when saved) and `<= now`; node not deleted |
 | **Unpublish** | the **live** version, `PublishEndUtc > PublishedUtc` (in the future when it went live) and `<= now`; node not deleted |
 
 Consequences:
@@ -61,6 +61,8 @@ Consequences:
 - **The current draft at due time goes live**, edits made after scheduling included (for a page, with every pending
   zone item, like a click on Publish).
 - An end on a draft applies once that draft is published: only the live version's end is read.
+- **A type that needs approval** ([Area 24](24-permissions.md#10-review)) goes live only from an approved draft: until the
+  draft is approved the scheduled publish is refused and stays due, so it goes live at the first run after the approval.
 - **A publish whose end has already passed is refused** (`ScheduledPublishRule.ExpiredEndDateMessage`), on every path
   (admin, MCP, page cascade, scheduler). Clear the end date or set a later one.
 

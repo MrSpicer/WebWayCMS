@@ -370,7 +370,7 @@ to (`ContentSeed/*.contentseed.json`, an `<EmbeddedResource>`), applied by this 
 | `WebWayCMS.Admin`, `admin-pages` | `…102` | The **Admin** page layout (`_LayoutAdmin`) |
 | | `…003` | The `/wadmin` page (`GenericAdminPage`, view `Index`, slug `wadmin`), parent of every seeded admin page |
 | `WebWayCMS.Dashboard`, `dashboard-widgets` | `…008` | The `/wadmin` header: a `RichText` widget in `Main` |
-| | `…009` / `…00a` / `…00b` | A `OneThirdTwoThird` `Layout` in `Main`, with `DashboardQuickActions` (Sidebar) and `DashboardRecentChanges` (Main) |
+| | `…009` / `…00a` / `…00b` / `…011` | A `OneThirdTwoThird` `Layout` in `Main`, with `DashboardQuickActions` (Sidebar), `DashboardRecentChanges` and `DashboardAwaitingReview` (Main) |
 | | `…00c` / `…00d` / `…00e` | `DashboardContentTypes`, `DashboardSiteSummary`, `DashboardSystemTypes` in `Main` |
 | `WebWayCMS.UserManagement`, `user-pages` | `…004` / `…005` | Users page (`/wadmin/users`) and its `Users` widget in List mode |
 | | `…006` / `…007` | Roles page (`/wadmin/roles`) and its `UserRoles` widget |

@@ -75,3 +75,11 @@ table thead th {
 .validation-summary-valid {
   display: none;
 }
+
+/* =============================================================
+   Review: the optional reason beside an edit form's Reject button
+   ============================================================= */
+.admin-review-reason {
+  width: 14rem;
+  max-width: 100%;
+}
