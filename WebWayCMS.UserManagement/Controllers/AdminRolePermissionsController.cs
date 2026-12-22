@@ -34,14 +34,14 @@ public class AdminRolePermissionsController : Controller
 
     [HttpPost("roles/copy")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CopyRole(string? name, string? newName, string? returnUrl, CancellationToken ct)
+    public async Task<IActionResult> CopyRole(string? name, string? copyName, string? returnUrl, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(name))
             return Finish(false, NoRoleMessage, returnUrl);
-        var result = await _rules.CopyRoleAsync(User, name, newName ?? string.Empty, ct);
+        var result = await _rules.CopyRoleAsync(User, name, copyName ?? string.Empty, ct);
         var message = !result.Success ? result.ErrorMessage
-            : result.LeftOut > 0 ? string.Format(CopiedLeftOutMessage, newName!.Trim(), result.Copied, name.Trim(), result.LeftOut)
-            : string.Format(CopiedMessage, newName!.Trim(), result.Copied, name.Trim());
+            : result.LeftOut > 0 ? string.Format(CopiedLeftOutMessage, copyName!.Trim(), result.Copied, name.Trim(), result.LeftOut)
+            : string.Format(CopiedMessage, copyName!.Trim(), result.Copied, name.Trim());
         return Finish(result.Success, message, returnUrl);
     }
 

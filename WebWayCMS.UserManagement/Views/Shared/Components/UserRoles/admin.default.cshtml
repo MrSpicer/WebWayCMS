@@ -48,7 +48,7 @@ else
                                     <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
                                     <input type="hidden" name="name" value="@role.Name" />
                                     <div class="control">
-                                        <input class="input is-small" name="newName" required placeholder="@Localizer["Copy as…"]"
+                                        <input class="input is-small" name="copyName" required placeholder="@Localizer["Copy as…"]"
                                                maxlength="@UserProfileRules.MaxRoleNameLength" aria-label="@Localizer.GetString("Name of the copy of {0}", role.Name)" />
                                     </div>
                                     <div class="control"><button type="submit" class="button is-small">@Localizer["Copy"]</button></div>
