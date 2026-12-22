@@ -20,4 +20,12 @@ public interface IContentDeleteService
     /// detaches), as one entry in one transaction: nothing is removed, every member is marked deleted and its routes go.
     /// </summary>
     Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> MoveToBinAsync(Guid nodeId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes a recycle bin entry for good, in one transaction: its members deepest first, each through its type's own
+    /// delete (as the delete it replaces would have), or a translation's versions; then the entry. It runs as the
+    /// system: the caller decided the user may purge it. Refused, and the entry kept, when a member's type is not
+    /// installed.
+    /// </summary>
+    Task<(bool Success, string? ErrorMessage)> PurgeAsync(Guid entryId, CancellationToken ct = default);
 }

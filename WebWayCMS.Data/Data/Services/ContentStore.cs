@@ -20,7 +20,7 @@ namespace WebWayCMS.Data.Services;
 /// <see cref="ContentVersion.IsCurrentDraft"/> per variant, and at most one
 /// <see cref="ContentVersionState.Published"/> per variant.
 /// </summary>
-public class ContentStore<T> : IContentStore<T>, IRestoredDraftWriter where T : class, IVersionedContent
+public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : class, IVersionedContent
 {
     public const string StaleVersionMessage = "This item was changed by someone else since you opened it.";
     public const string AlreadyExistsMessage = "An item with this id already exists.";
@@ -988,6 +988,30 @@ public class ContentStore<T> : IContentStore<T>, IRestoredDraftWriter where T : 
         await SaveChangesAsync(ct);
 
         await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.RestoredFromBin, variant, ct);
+        return true;
+    }
+
+    public async Task<bool> PurgeVersionsAsync(Guid entryId, CancellationToken ct = default)
+    {
+        var rows = await _set.Include(e => e.Version).Where(e => e.Version.RecycleBinEntryId == entryId).ToListAsync(ct);
+        if (rows.Count == 0)
+            return true;
+
+        await _hooks.VersionsDeletingAsync(rows.Select(r => r.VersionId).ToList(), ct);
+        var versions = rows.Select(r => r.Version).ToList();
+        _set.RemoveRange(rows);
+        _versions.RemoveRange(versions);
+        try
+        {
+            await SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            _context.ChangeTracker.Clear();
+            return false;
+        }
+        var first = versions[0];
+        await RecordAsync(first.NodeId, Guid.Empty, ContentChangeKind.Deleted, new ContentVariant(first.Culture, first.Segment), ct);
         return true;
     }
 

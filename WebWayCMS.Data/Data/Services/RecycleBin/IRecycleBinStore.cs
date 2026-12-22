@@ -26,11 +26,23 @@ public interface IRecycleBinStore
     Task<Guid?> GetParentAsync(RecycleBinEntryDTO entry, CancellationToken ct = default);
 
     /// <summary>
-    /// Brings an entry back whole, as unpublished drafts (<see cref="IRestoredDraftWriter"/>): every member, in every
+    /// Brings an entry back whole, as unpublished drafts (<see cref="IRecycleBinWriter"/>): every member, in every
     /// variant it has, or the one translation. Refused while the item's parent is in the bin, while a translation's item
     /// is, or while the translation was started again; when the parent is gone it needs <paramref name="newParent"/>. A
     /// slug a sibling took while the item was in the bin gets a suffix (<c>about-2</c>), said in the notice. Saves, but
     /// opens no transaction: the caller runs it in one.
     /// </summary>
     Task<RecycleBinRestoreResult> RestoreAsync(Guid entryId, RestoredParent? newParent = null, CancellationToken ct = default);
+
+    /// <summary>The content type of each of the entry's member nodes that still exists.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetMemberTypesAsync(RecycleBinEntryDTO entry, CancellationToken ct = default);
+
+    /// <summary>
+    /// Purges a translation's entry: its versions are deleted for good through the type's store, then the entry. Refused
+    /// when the type is not installed (the entry stays). Joins the caller's transaction.
+    /// </summary>
+    Task<(bool Success, string? ErrorMessage)> PurgeVariantAsync(RecycleBinEntryDTO entry, CancellationToken ct = default);
+
+    /// <summary>Removes the entry row, once its members were deleted for good.</summary>
+    Task RemoveAsync(RecycleBinEntryDTO entry, CancellationToken ct = default);
 }

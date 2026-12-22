@@ -48,7 +48,7 @@ public sealed class RecycleBinStore : IRecycleBinStore
 
     public const string ParentGoneMessage = "Its parent no longer exists: choose where to restore it.";
 
-    public static string NotInstalledMessage(string type) => $"Content of type '{type}' is not installed, so it cannot be restored.";
+    public static string NotInstalledMessage(string type) => $"Content of type '{type}' is not installed, so it cannot be restored or deleted for good.";
 
     public static string SlugTakenNotice(string slug, string newSlug) => $"The slug '{slug}' was taken, so it was restored as '{newSlug}'.";
 
@@ -112,7 +112,7 @@ public sealed class RecycleBinStore : IRecycleBinStore
         var nodes = await _context.Set<ContentNode>().Where(n => ids.Contains(n.Id)).ToListAsync(ct);
         if (nodes.FirstOrDefault(n => n.Id == entry.NodeId) is not { } root)
             return new RecycleBinRestoreResult(false, NotInBinMessage);
-        var writers = new Dictionary<Guid, IRestoredDraftWriter>();
+        var writers = new Dictionary<Guid, IRecycleBinWriter>();
         foreach (var node in nodes)
         {
             if (Writer(node.ContentTypeKey) is not { } writer)
@@ -161,6 +161,38 @@ public sealed class RecycleBinStore : IRecycleBinStore
         return new RecycleBinRestoreResult(true, Notice: notices.Count == 0 ? null : string.Join(" ", notices), NodeId: root.Id);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, string>> GetMemberTypesAsync(RecycleBinEntryDTO entry, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var ids = entry.Members.Select(m => m.NodeId).ToList();
+        return await _context.Set<ContentNode>().AsNoTracking()
+            .Where(n => ids.Contains(n.Id))
+            .ToDictionaryAsync(n => n.Id, n => n.ContentTypeKey, ct);
+    }
+
+    public const string PurgeFailedMessage = "It could not be deleted for good.";
+
+    public async Task<(bool Success, string? ErrorMessage)> PurgeVariantAsync(RecycleBinEntryDTO entry, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (Writer(entry.ContentTypeKey) is not { } writer)
+            return (false, NotInstalledMessage(entry.ContentTypeKey));
+        if (!await writer.PurgeVersionsAsync(entry.Id, ct))
+            return (false, PurgeFailedMessage);
+        await RemoveAsync(entry, ct);
+        return (true, null);
+    }
+
+    public async Task RemoveAsync(RecycleBinEntryDTO entry, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (await _context.Set<RecycleBinEntryDTO>().FirstOrDefaultAsync(e => e.Id == entry.Id, ct) is { } row)
+        {
+            _context.Set<RecycleBinEntryDTO>().Remove(row);
+            await _context.SaveChangesAsync(ct);
+        }
+    }
+
     /// <summary>
     /// <paramref name="slug"/> when no other item of the type under the same parent (or at the top level) uses it in the
     /// variant, else null when it is free, else the first free <c>slug-2</c>, <c>slug-3</c>, ….
@@ -191,9 +223,9 @@ public sealed class RecycleBinStore : IRecycleBinStore
     private static string? SlugNotice(string slug, string? newSlug)
         => newSlug == null ? null : SlugTakenNotice(slug, newSlug);
 
-    private IRestoredDraftWriter? Writer(string contentTypeKey)
+    private IRecycleBinWriter? Writer(string contentTypeKey)
         => _contentTypes.Get(contentTypeKey) is { } type
-            ? _services.GetService(typeof(IContentStore<>).MakeGenericType(type.ClrType)) as IRestoredDraftWriter
+            ? _services.GetService(typeof(IContentStore<>).MakeGenericType(type.ClrType)) as IRecycleBinWriter
             : null;
 
     private IQueryable<ContentVersion> DefaultDraft(Guid nodeId)
