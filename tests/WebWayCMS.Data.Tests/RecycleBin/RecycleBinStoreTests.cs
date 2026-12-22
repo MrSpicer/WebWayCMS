@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.RecycleBin;
 
@@ -35,7 +36,7 @@ public class RecycleBinStoreTests
     }
 
     private RecycleBinStore Store(CmsDbContext ctx, IContentChangeRecorder? recorder = null)
-        => new(ctx, _routes, _scope, recorder);
+        => new(ctx, _routes, _scope, Substitute.For<IContentTypeRegistry>(), Substitute.For<IServiceProvider>(), recorder);
 
     private async Task<Guid> NodeAsync(string type, bool deleted = false, params ContentVersion[] versions)
     {
@@ -62,9 +63,14 @@ public class RecycleBinStoreTests
         using var ctx = TestContexts.Cms(_db);
         Assert.Multiple(() =>
         {
-            Assert.That(() => new RecycleBinStore(null!, _routes, _scope), Throws.ArgumentNullException);
-            Assert.That(() => new RecycleBinStore(ctx, null!, _scope), Throws.ArgumentNullException);
-            Assert.That(() => new RecycleBinStore(ctx, _routes, null!), Throws.ArgumentNullException);
+            var types = Substitute.For<IContentTypeRegistry>();
+            var sp = Substitute.For<IServiceProvider>();
+            Assert.That(() => new RecycleBinStore(null!, _routes, _scope, types, sp), Throws.ArgumentNullException);
+            Assert.That(() => new RecycleBinStore(ctx, null!, _scope, types, sp), Throws.ArgumentNullException);
+            Assert.That(() => new RecycleBinStore(ctx, _routes, null!, types, sp), Throws.ArgumentNullException);
+            Assert.That(() => new RecycleBinStore(ctx, _routes, _scope, null!, sp), Throws.ArgumentNullException);
+            Assert.That(() => new RecycleBinStore(ctx, _routes, _scope, types, null!), Throws.ArgumentNullException);
+            Assert.That(async () => await Store(ctx).GetParentAsync(null!), Throws.ArgumentNullException);
             Assert.That(async () => await Store(ctx).MoveAsync(null!), Throws.ArgumentNullException);
         });
     }

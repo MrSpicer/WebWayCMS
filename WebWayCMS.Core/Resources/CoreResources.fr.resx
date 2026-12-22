@@ -1218,4 +1218,25 @@
   <data name="You are not allowed to reject this content." xml:space="preserve">
     <value>Vous n’êtes pas autorisé à rejeter ce contenu.</value>
   </data>
+  <data name="That item is not in the recycle bin." xml:space="preserve">
+    <value>Cet élément n'est pas dans la corbeille.</value>
+  </data>
+  <data name="This translation was started again after it was deleted: delete the new one first, then restore this one." xml:space="preserve">
+    <value>Cette traduction a été recommencée après sa suppression : supprimez d'abord la nouvelle, puis restaurez celle-ci.</value>
+  </data>
+  <data name="Its parent no longer exists: choose where to restore it." xml:space="preserve">
+    <value>Son parent n'existe plus : choisissez où le restaurer.</value>
+  </data>
+  <data name="'{0}' is in the recycle bin: restore it first." xml:space="preserve">
+    <value>« {0} » est dans la corbeille : restaurez-le d'abord.</value>
+  </data>
+  <data name="Its parent '{0}' is in the recycle bin: restore that first." xml:space="preserve">
+    <value>Son parent « {0} » est dans la corbeille : restaurez-le d'abord.</value>
+  </data>
+  <data name="Content of type '{0}' is not installed, so it cannot be restored." xml:space="preserve">
+    <value>Le contenu de type « {0} » n'est pas installé : il ne peut pas être restauré.</value>
+  </data>
+  <data name="The slug '{0}' was taken, so it was restored as '{1}'." xml:space="preserve">
+    <value>Le slug « {0} » était pris : l'élément a été restauré sous « {1} ».</value>
+  </data>
 </root>

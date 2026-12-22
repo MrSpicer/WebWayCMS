@@ -15,4 +15,22 @@ public interface IRecycleBinStore
     /// transaction: the caller's delete runs in one.
     /// </summary>
     Task<RecycleBinEntryDTO?> MoveAsync(IReadOnlyList<RecycleBinMember> members, CancellationToken ct = default);
+
+    /// <summary>The entry <paramref name="entryId"/> of the current site with its members, or null.</summary>
+    Task<RecycleBinEntryDTO?> GetAsync(Guid entryId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The parent the entry's item had when it was deleted (its containment parent), or null for a top-level item or a
+    /// translation.
+    /// </summary>
+    Task<Guid?> GetParentAsync(RecycleBinEntryDTO entry, CancellationToken ct = default);
+
+    /// <summary>
+    /// Brings an entry back whole, as unpublished drafts (<see cref="IRestoredDraftWriter"/>): every member, in every
+    /// variant it has, or the one translation. Refused while the item's parent is in the bin, while a translation's item
+    /// is, or while the translation was started again; when the parent is gone it needs <paramref name="newParent"/>. A
+    /// slug a sibling took while the item was in the bin gets a suffix (<c>about-2</c>), said in the notice. Saves, but
+    /// opens no transaction: the caller runs it in one.
+    /// </summary>
+    Task<RecycleBinRestoreResult> RestoreAsync(Guid entryId, RestoredParent? newParent = null, CancellationToken ct = default);
 }

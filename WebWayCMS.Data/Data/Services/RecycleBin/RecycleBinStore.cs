@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services.RecycleBin;
 
@@ -15,19 +17,187 @@ public sealed class RecycleBinStore : IRecycleBinStore
     private readonly CmsDbContext _context;
     private readonly ICMSRouteService _routes;
     private readonly IChangeSetScope _changeSetScope;
+    private readonly IContentTypeRegistry _contentTypes;
+    private readonly IServiceProvider _services;
     private readonly IContentChangeRecorder? _recorder;
 
     public RecycleBinStore(
         CmsDbContext context,
         ICMSRouteService routes,
         IChangeSetScope changeSetScope,
+        IContentTypeRegistry contentTypes,
+        IServiceProvider services,
         IContentChangeRecorder? recorder = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _routes = routes ?? throw new ArgumentNullException(nameof(routes));
         _changeSetScope = changeSetScope ?? throw new ArgumentNullException(nameof(changeSetScope));
+        _contentTypes = contentTypes ?? throw new ArgumentNullException(nameof(contentTypes));
+        _services = services ?? throw new ArgumentNullException(nameof(services));
         _recorder = recorder;
     }
+
+    public const string NotInBinMessage = "That item is not in the recycle bin.";
+
+    public const string RecreatedVariantMessage =
+        "This translation was started again after it was deleted: delete the new one first, then restore this one.";
+
+    public static string ItemInBinMessage(string title) => $"'{title}' is in the recycle bin: restore it first.";
+
+    public static string ParentInBinMessage(string title) => $"Its parent '{title}' is in the recycle bin: restore that first.";
+
+    public const string ParentGoneMessage = "Its parent no longer exists: choose where to restore it.";
+
+    public static string NotInstalledMessage(string type) => $"Content of type '{type}' is not installed, so it cannot be restored.";
+
+    public static string SlugTakenNotice(string slug, string newSlug) => $"The slug '{slug}' was taken, so it was restored as '{newSlug}'.";
+
+    public Task<RecycleBinEntryDTO?> GetAsync(Guid entryId, CancellationToken ct = default)
+        => _context.Set<RecycleBinEntryDTO>().Include(e => e.Members).FirstOrDefaultAsync(e => e.Id == entryId, ct);
+
+    public async Task<Guid?> GetParentAsync(RecycleBinEntryDTO entry, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (entry.Culture != null)
+            return null;
+        return await DefaultDraft(entry.NodeId)
+            .SelectMany(v => v.Relations)
+            .Where(r => r.Kind == RelationKind.Containment)
+            .Select(r => (Guid?)r.TargetNodeId)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<RecycleBinRestoreResult> RestoreAsync(Guid entryId, RestoredParent? newParent = null, CancellationToken ct = default)
+    {
+        var entry = await GetAsync(entryId, ct);
+        if (entry == null)
+            return new RecycleBinRestoreResult(false, NotInBinMessage);
+        using var _ = _changeSetScope.Current == Guid.Empty ? _changeSetScope.Begin(ChangeSetKind.Restore, entry.NodeId, null) : null;
+        return entry.Culture != null
+            ? await RestoreVariantAsync(entry, ct)
+            : await RestoreItemAsync(entry, newParent, ct);
+    }
+
+    private async Task<RecycleBinRestoreResult> RestoreVariantAsync(RecycleBinEntryDTO entry, CancellationToken ct)
+    {
+        var node = await _context.Set<ContentNode>().FirstOrDefaultAsync(n => n.Id == entry.NodeId, ct);
+        if (node == null)
+            return new RecycleBinRestoreResult(false, NotInBinMessage);
+        if (node.IsDeleted)
+            return new RecycleBinRestoreResult(false, ItemInBinMessage(entry.Title));
+        if (Writer(node.ContentTypeKey) is not { } writer)
+            return new RecycleBinRestoreResult(false, NotInstalledMessage(node.ContentTypeKey));
+
+        var variant = new ContentVariant(entry.Culture, entry.Segment);
+        var versions = await _context.Set<ContentVersion>().InVariant(variant).Where(v => v.NodeId == node.Id).ToListAsync(ct);
+        if (versions.Any(v => v.RecycleBinEntryId == null))
+            return new RecycleBinRestoreResult(false, RecreatedVariantMessage);
+        var source = versions.Where(v => v.RecycleBinEntryId == entry.Id).MaxBy(v => v.VersionNumber);
+        if (source == null)
+            return new RecycleBinRestoreResult(false, NotInBinMessage);
+
+        var parent = await DefaultDraft(node.Id).SelectMany(v => v.Relations)
+            .Where(r => r.Kind == RelationKind.Containment).Select(r => (Guid?)r.TargetNodeId).FirstOrDefaultAsync(ct);
+        var slug = await FreeSlugAsync(node, variant, source.Slug, parent, ct);
+        await writer.WriteRestoredDraftAsync(new RestoredDraft(source.Id, entry.Id, slug), ct);
+
+        _context.Set<RecycleBinEntryDTO>().Remove(entry);
+        await _context.SaveChangesAsync(ct);
+        return new RecycleBinRestoreResult(true, Notice: SlugNotice(source.Slug, slug), NodeId: node.Id);
+    }
+
+    private async Task<RecycleBinRestoreResult> RestoreItemAsync(RecycleBinEntryDTO entry, RestoredParent? newParent, CancellationToken ct)
+    {
+        var ids = entry.Members.Select(m => m.NodeId).ToList();
+        var nodes = await _context.Set<ContentNode>().Where(n => ids.Contains(n.Id)).ToListAsync(ct);
+        if (nodes.FirstOrDefault(n => n.Id == entry.NodeId) is not { } root)
+            return new RecycleBinRestoreResult(false, NotInBinMessage);
+        var writers = new Dictionary<Guid, IRestoredDraftWriter>();
+        foreach (var node in nodes)
+        {
+            if (Writer(node.ContentTypeKey) is not { } writer)
+                return new RecycleBinRestoreResult(false, NotInstalledMessage(node.ContentTypeKey));
+            writers[node.Id] = writer;
+        }
+
+        // Its parent must be back first; one that is gone is replaced by the one the restore names.
+        var parentId = await GetParentAsync(entry, ct);
+        RestoredParent? moveTo = null;
+        if (parentId is { } oldParent)
+        {
+            var parent = await _context.Set<ContentNode>().FirstOrDefaultAsync(n => n.Id == oldParent, ct);
+            if (parent is { IsDeleted: true })
+                return new RecycleBinRestoreResult(false, ParentInBinMessage(await TitleOfAsync(oldParent, ct)));
+            if (parent == null)
+            {
+                if (newParent == null)
+                    return new RecycleBinRestoreResult(false, ParentGoneMessage, NeedsParent: true);
+                moveTo = newParent;
+                parentId = newParent.NodeId;
+            }
+        }
+
+        var notices = new List<string>();
+        var drafts = await _context.Set<ContentVersion>().AsNoTracking()
+            .Where(v => ids.Contains(v.NodeId) && v.IsCurrentDraft && v.RecycleBinEntryId == null)
+            .ToListAsync(ct);
+        foreach (var draft in drafts)
+        {
+            string? slug = null;
+            if (draft.NodeId == root.Id)
+            {
+                slug = await FreeSlugAsync(root, new ContentVariant(draft.Culture, draft.Segment), draft.Slug, parentId, ct);
+                if (SlugNotice(draft.Slug, slug) is { } notice)
+                    notices.Add(notice);
+            }
+            await writers[draft.NodeId].WriteRestoredDraftAsync(
+                new RestoredDraft(draft.Id, entry.Id, slug, draft.NodeId == root.Id ? moveTo : null), ct);
+        }
+
+        foreach (var node in nodes)
+            node.IsDeleted = false;
+        _context.Set<RecycleBinEntryDTO>().Remove(entry);
+        await _context.SaveChangesAsync(ct);
+        return new RecycleBinRestoreResult(true, Notice: notices.Count == 0 ? null : string.Join(" ", notices), NodeId: root.Id);
+    }
+
+    /// <summary>
+    /// <paramref name="slug"/> when no other item of the type under the same parent (or at the top level) uses it in the
+    /// variant, else null when it is free, else the first free <c>slug-2</c>, <c>slug-3</c>, ….
+    /// </summary>
+    private async Task<string?> FreeSlugAsync(ContentNode node, ContentVariant variant, string slug, Guid? parentId, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(slug))
+            return null;
+        var siblings = _context.Set<ContentVersion>().InVariant(variant)
+            .Where(v => v.NodeId != node.Id
+                     && !v.Node.IsDeleted
+                     && v.Node.ContentTypeKey == node.ContentTypeKey
+                     && v.RecycleBinEntryId == null
+                     && (v.IsCurrentDraft || v.State == ContentVersionState.Published));
+        siblings = parentId is { } parent
+            ? siblings.Where(v => v.Relations.Any(r => r.Kind == RelationKind.Containment && r.TargetNodeId == parent))
+            : siblings.Where(v => !v.Relations.Any(r => r.Kind == RelationKind.Containment));
+        var taken = await siblings.Where(v => v.Slug == slug || v.Slug.StartsWith(slug + "-"))
+            .Select(v => v.Slug).Distinct().ToListAsync(ct);
+        if (!taken.Contains(slug))
+            return null;
+        var n = 2;
+        while (taken.Contains($"{slug}-{n}"))
+            n++;
+        return $"{slug}-{n}";
+    }
+
+    private static string? SlugNotice(string slug, string? newSlug)
+        => newSlug == null ? null : SlugTakenNotice(slug, newSlug);
+
+    private IRestoredDraftWriter? Writer(string contentTypeKey)
+        => _contentTypes.Get(contentTypeKey) is { } type
+            ? _services.GetService(typeof(IContentStore<>).MakeGenericType(type.ClrType)) as IRestoredDraftWriter
+            : null;
+
+    private IQueryable<ContentVersion> DefaultDraft(Guid nodeId)
+        => _context.Set<ContentVersion>().Where(v => v.NodeId == nodeId && v.IsCurrentDraft && v.Culture == "" && v.Segment == "");
 
     public async Task<RecycleBinEntryDTO?> MoveAsync(IReadOnlyList<RecycleBinMember> members, CancellationToken ct = default)
     {

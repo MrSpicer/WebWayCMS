@@ -20,7 +20,7 @@ namespace WebWayCMS.Data.Services;
 /// <see cref="ContentVersion.IsCurrentDraft"/> per variant, and at most one
 /// <see cref="ContentVersionState.Published"/> per variant.
 /// </summary>
-public class ContentStore<T> : IContentStore<T> where T : class, IVersionedContent
+public class ContentStore<T> : IContentStore<T>, IRestoredDraftWriter where T : class, IVersionedContent
 {
     public const string StaleVersionMessage = "This item was changed by someone else since you opened it.";
     public const string AlreadyExistsMessage = "An item with this id already exists.";
@@ -936,6 +936,73 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
 
         await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.Restored, variant, ct);
         return new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId);
+    }
+
+    /// <summary>The change note of a draft a recycle bin restore brings back.</summary>
+    public const string RestoredFromBinNote = "Restored from the recycle bin";
+
+    public async Task<bool> WriteRestoredDraftAsync(RestoredDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var source = await _set.Include(e => e.Version)
+            .FirstOrDefaultAsync(e => e.VersionId == draft.SourceVersionId, ct);
+        if (source == null)
+            return false;
+
+        var nodeId = source.Version.NodeId;
+        var variant = new ContentVariant(source.Version.Culture, source.Version.Segment);
+        using var _ = EnsureScope(ChangeSetKind.Restore, nodeId);
+
+        var baseline = draft.Parent == null
+            ? source.Version.Relations.ToList()
+            : Reparent(source.Version.Relations, draft.Parent.NodeId);
+        var newVersion = BuildVersion(
+            source.Version, baseline, nodeId, await MaxVersionNumberAsync(nodeId, variant, ct) + 1,
+            ContentVersionState.Draft, isCurrentDraft: true, DateTime.UtcNow, defaultNote: RestoredFromBinNote, variant);
+        if (draft.Slug != null)
+            newVersion.Slug = draft.Slug;
+
+        _context.Entry(source).State = EntityState.Detached;
+        foreach (var relation in source.Version.Relations)
+            _context.Entry(relation).State = EntityState.Detached;
+        _context.Entry(source.Version).State = EntityState.Detached;
+        source.VersionId = newVersion.Id;
+        source.Version = newVersion;
+
+        // Nothing comes back live: the published version is archived (its routes went with the delete). The variant's
+        // versions in this entry come out of it; those of a translation deleted on its own stay in their entry.
+        var versions = await _versions.InVariant(variant)
+            .Where(v => v.NodeId == nodeId && (v.RecycleBinEntryId == null || v.RecycleBinEntryId == draft.EntryId))
+            .ToListAsync(ct);
+        foreach (var version in versions)
+        {
+            version.RecycleBinEntryId = null;
+            version.IsCurrentDraft = false;
+            if (version.State == ContentVersionState.Published)
+                version.State = ContentVersionState.Archived;
+        }
+
+        // Demote, then insert, in two saves (see EditDraftAsync for why one combined save trips the draft index).
+        await SaveChangesAsync(ct);
+        _set.Add(source);
+        await SaveChangesAsync(ct);
+
+        await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.RestoredFromBin, variant, ct);
+        return true;
+    }
+
+    /// <summary>The relations with the containment parent replaced by <paramref name="parentNodeId"/> (none: removed).</summary>
+    private static List<ContentRelation> Reparent(IEnumerable<ContentRelation> relations, Guid? parentNodeId)
+    {
+        var result = new List<ContentRelation>();
+        foreach (var relation in relations)
+        {
+            if (relation.Kind != RelationKind.Containment)
+                result.Add(relation);
+            else if (parentNodeId is { } parent)
+                result.Add(relation with { TargetNodeId = parent });
+        }
+        return result;
     }
 
     /// <summary>
