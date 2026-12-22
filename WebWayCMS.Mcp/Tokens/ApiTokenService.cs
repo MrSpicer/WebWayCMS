@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 
 namespace WebWayCMS.Data.Services;
 
@@ -31,10 +32,12 @@ public sealed class ApiTokenService : IApiTokenService
     public const string BadPermissionsMessage = "The token's permissions are not valid.";
 
     private readonly AccountsDbContext _context;
+    private readonly IAccessChangeRecorder? _changes;
 
-    public ApiTokenService(AccountsDbContext context)
+    public ApiTokenService(AccountsDbContext context, IAccessChangeRecorder? changes = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _changes = changes;
     }
 
     public Task<(bool Success, string? ErrorMessage, string? PlainToken, ApiTokenDTO? Token)> CreateAsync(
@@ -114,6 +117,8 @@ public sealed class ApiTokenService : IApiTokenService
             return (false, NameTakenMessage(name), null, null);
         }
 
+        if (ApiTokenRules.ParsePermissions(stored) is { } limit)
+            _changes?.Record(AccessChange.TokenCreated(token.Id, userId, limit));
         return (true, null, plain, token);
     }
 
@@ -195,6 +200,7 @@ public sealed class ApiTokenService : IApiTokenService
         {
             token.RevokedUtc = DateTime.UtcNow;
             await _context.SaveChangesAsync(ct);
+            ApiTokenRules.RecordRevoked(_changes, token);
         }
 
         return (true, null);
@@ -238,6 +244,7 @@ public sealed class ApiTokenService : IApiTokenService
             {
                 foreach (var holder in holders) holder.RevokedUtc = DateTime.UtcNow;
                 await _context.SaveChangesAsync(ct);
+                foreach (var holder in holders) ApiTokenRules.RecordRevoked(_changes, holder);
             }
         }
 

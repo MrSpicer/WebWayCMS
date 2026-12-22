@@ -9,6 +9,7 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Mapping;
 using WebWayCMS.Startup;
 
@@ -94,6 +95,12 @@ public interface IWebWayCmsBuilder
     /// order, on a fresh scope; its failures are logged and never fail the action. A type is added once.
     /// </summary>
     IWebWayCmsBuilder AddLifecycleHandler<THandler>() where THandler : class, IContentLifecycleHandler;
+
+    /// <summary>
+    /// Adds an access change handler (scoped): told after each action that changed roles, users' roles, permission rules or
+    /// limited API tokens, on a fresh scope; its failures are logged and never fail the action. A type is added once.
+    /// </summary>
+    IWebWayCmsBuilder AddAccessChangeHandler<THandler>() where THandler : class, IAccessChangeHandler;
 
     /// <summary>
     /// Adds work to run at startup, at a named position in the boot sequence. It gets its own DI scope. A failure is

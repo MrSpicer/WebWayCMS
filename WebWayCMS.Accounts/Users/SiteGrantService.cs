@@ -14,8 +14,13 @@ public sealed class SiteGrantService : ISiteGrantService
 {
     private readonly AccountsDbContext _context;
 
-    public SiteGrantService(AccountsDbContext context)
-        => _context = context ?? throw new ArgumentNullException(nameof(context));
+    private readonly IAccessChangeRecorder? _changes;
+
+    public SiteGrantService(AccountsDbContext context, IAccessChangeRecorder? changes = null)
+    {
+        _context = context ?? throw new ArgumentNullException(nameof(context));
+        _changes = changes;
+    }
 
     public async Task<bool> IsSystemAdminAsync(ClaimsPrincipal? user, CancellationToken ct = default)
     {
@@ -88,6 +93,8 @@ public sealed class SiteGrantService : ISiteGrantService
             if (!known.Contains(name, StringComparer.OrdinalIgnoreCase))
                 return (false, $"Role '{name}' does not exist.");
         }
+        // A membership is installation-wide, so it is one of the user's roles at the system scope.
+        var membershipsBefore = scope == SiteGrantScope.System ? await MembershipsAsync(userId, ct) : [];
         if (scope == SiteGrantScope.System && !known.Contains(UserProfileRules.AdminRole, StringComparer.OrdinalIgnoreCase)
             && await RemoveAdminMembershipAsync(userId, ct) is { } refused)
             return (false, refused);
@@ -107,6 +114,18 @@ public sealed class SiteGrantService : ISiteGrantService
             });
         }
         await _context.SaveChangesAsync(ct);
+
+        var before = existing.Select(g => g.RoleName).Concat(membershipsBefore).ToList();
+        var after = scope == SiteGrantScope.System ? known.Concat(await MembershipsAsync(userId, ct)).ToList() : known;
+        if (!AccessChange.SameRoles(before, after))
+        {
+            _changes?.Record(AccessChange.UserRoles(userId, scope switch
+            {
+                SiteGrantScope.System => PermissionRuleScope.System,
+                SiteGrantScope.Tenant => PermissionRuleScope.Tenant,
+                _ => PermissionRuleScope.Site,
+            }, scopeId, before, after));
+        }
         return (true, null);
     }
 
@@ -120,6 +139,11 @@ public sealed class SiteGrantService : ISiteGrantService
     /// Takes the user's Admin membership away (it means system Admin just as the grant does), or returns the refusal when
     /// they are a system Admin and no other active one would remain. The caller saves.
     /// </summary>
+    /// <summary>The names of <paramref name="userId"/>'s role memberships.</summary>
+    private async Task<List<string>> MembershipsAsync(string userId, CancellationToken ct)
+        => await _context.Set<IdentityUserRole<string>>().AsNoTracking().Where(ur => ur.UserId == userId)
+            .Join(_context.Set<IdentityRole>(), ur => ur.RoleId, r => r.Id, (ur, r) => r.Name!).ToListAsync(ct);
+
     private async Task<string?> RemoveAdminMembershipAsync(string userId, CancellationToken ct)
     {
         var adminRoles = _context.Set<IdentityRole>()

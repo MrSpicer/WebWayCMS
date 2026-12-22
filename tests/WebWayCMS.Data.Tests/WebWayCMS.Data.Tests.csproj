@@ -40,5 +40,6 @@
   <ItemGroup>
     <Compile Include="..\Shared\ModuleMigrationsTests.cs" Link="Shared\ModuleMigrationsTests.cs" />
     <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
+    <Compile Include="..\Shared\ListAccessChangeRecorder.cs" Link="Shared\ListAccessChangeRecorder.cs" />
   </ItemGroup>
 </Project>

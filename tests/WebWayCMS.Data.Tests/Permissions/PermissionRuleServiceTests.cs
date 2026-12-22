@@ -11,6 +11,8 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Tenancy;
 
+using WebWayCMS.Tests.Shared;
+
 namespace WebWayCMS.Data.Tests.Permissions;
 
 /// <summary>Where the rule service keeps role and item rules, and how a role's rules follow a rename or delete.</summary>
@@ -204,6 +206,61 @@ public class PermissionRuleServiceTests
             Assert.That((await RowsAsync(_mainDb)).Where(r => r.NodeId != null).Select(r => r.RoleName), Is.EqualTo(new[] { "Authors" }));
             Assert.That((await RowsAsync(_tenantDb)).Select(r => r.RoleName), Is.EqualTo(new[] { "Authors" }));
         });
+    }
+
+    [Test]
+    public async Task EveryCommittedChange_IsRecorded_WithTheRuleBeforeAndAfter()
+    {
+        var changes = new ListAccessChangeRecorder();
+        var service = new PermissionRuleService(_catalog, _content, _mirror, _provider.GetRequiredService<IServiceScopeFactory>(), changes: changes);
+        await service.AddAsync(RoleRule());
+        await service.AddAsync(ItemRule());
+        await using (var tenant = TestContexts.Cms(_tenantDb))
+        {
+            tenant.Set<PermissionRuleDTO>().Add(ItemRule() with { Id = Guid.NewGuid() });
+            await tenant.SaveChangesAsync();
+        }
+        var role = (await service.ListRoleRulesAsync()).Single();
+        var item = (await service.ListItemRulesAsync(Node)).Single();
+        await service.AddAsync(RoleRule("Others"));
+        var other = (await service.ListRoleRulesAsync()).Single(r => r.RoleName == "Others");
+        await service.RemoveAsync(other.Id);
+        await service.RemoveAsync(Guid.NewGuid());
+        changes.Changes.Clear();
+
+        await service.RenameRoleAsync("Writers", "Authors");
+        var renamed = changes.Changes.ToList();
+        changes.Changes.Clear();
+        await service.DeleteRoleAsync("Authors");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(renamed.Select(c => c.Kind), Is.All.EqualTo(AccessChangeKind.RuleChanged));
+            Assert.That(renamed.Select(c => (c.RuleBefore!.RoleName, c.RuleAfter!.RoleName)).ToList(), Has.Count.EqualTo(3).And.All.EqualTo(("Writers", "Authors")));
+            Assert.That(renamed.Select(c => c.RuleBefore!.Id), Does.Contain(role.Id).And.Contain(item.Id));
+            Assert.That(changes.Changes.Select(c => (c.Kind, c.RuleBefore!.RoleName)).ToList(),
+                Has.Count.EqualTo(3).And.All.EqualTo((AccessChangeKind.RuleRemoved, "Authors")));
+        });
+    }
+
+    [Test]
+    public async Task AddAndRemove_AreRecorded()
+    {
+        var changes = new ListAccessChangeRecorder();
+        var service = new PermissionRuleService(_catalog, _content, _mirror, _provider.GetRequiredService<IServiceScopeFactory>(), changes: changes);
+        await service.AddAsync(RoleRule());
+        await service.AddAsync(ItemRule());
+        var role = (await service.ListRoleRulesAsync()).Single();
+        var item = (await service.ListItemRulesAsync(Node)).Single();
+        await service.RemoveAsync(role.Id);
+        await service.RemoveAsync(item.Id);
+        await service.RemoveAsync(Guid.NewGuid());
+
+        Assert.That(changes.Changes.Select(c => (c.Kind, (c.RuleAfter ?? c.RuleBefore)!.Id)), Is.EqualTo(new[]
+        {
+            (AccessChangeKind.RuleAdded, role.Id), (AccessChangeKind.RuleAdded, item.Id),
+            (AccessChangeKind.RuleRemoved, role.Id), (AccessChangeKind.RuleRemoved, item.Id),
+        }));
     }
 
     [Test]

@@ -43,6 +43,7 @@ the rest of the registration; their effects are recorded in plain catalogs that 
 | `AddContentSeedAssembly(Assembly)` | registers an assembly whose embedded `*.contentseed.json` resources are applied at startup (admin mode only) |
 | `AddModule<TModule>()` / `AddModule(IWebWayCmsModule)` | configures a [module](#modules) once per module type |
 | `AddLifecycleGuard<TGuard>()` / `AddLifecycleHandler<THandler>()` | registers a content lifecycle guard (may refuse a content action) or handler (told after commit), scoped, once per type; see [Area 20](20-content-lifecycle.md) |
+| `AddAccessChangeHandler<THandler>()` | registers a handler told after each action that changed roles, users' roles, permission rules or limited API tokens, scoped, once per type; see [Area 24 §13](24-permissions.md#13-access-change-events) |
 | `AddBootStep(CmsBootPosition, string name, Func<IServiceProvider, CancellationToken, Task>, CmsBootStepScope)` | runs work at [startup](#startup-and-pipeline-steps) |
 | `AddPipelineStep(CmsPipelinePosition, Action<WebApplication>)` | adds middleware or endpoints to the [request pipeline](#startup-and-pipeline-steps) |
 | `HostKind` | which kind of host is being built (`CmsHostKinds.Admin` or `Rendering`) |

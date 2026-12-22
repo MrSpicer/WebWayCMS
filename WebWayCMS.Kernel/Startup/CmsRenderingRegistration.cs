@@ -116,6 +116,8 @@ internal static class CmsRenderingRegistration
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentLifecycleGuard, AuthorizationLifecycleGuard>());
         services.AddScoped<IContentLifecycle>(sp => sp.GetRequiredService<ContentLifecycle>());
         services.AddScoped<IContentChangeRecorder>(sp => sp.GetRequiredService<ContentLifecycle>());
+        // Changes to roles, users' roles, permission rules and limited tokens: one event per scope, to the access handlers.
+        services.TryAddScoped<IAccessChangeRecorder, AccessChangeRecorder>();
         // What every write handler is built from, and the registry the seeder, scheduler and relations write through.
         services.AddScoped<ContentWriteServices>();
         services.AddScoped<IContentWriteHandlerRegistry, ContentWriteHandlerRegistry>();

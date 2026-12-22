@@ -8,6 +8,10 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 
+using WebWayCMS.Data.Services.Permissions;
+
+using WebWayCMS.Tests.Shared;
+
 namespace WebWayCMS.Data.Tests;
 
 [TestFixture]
@@ -480,5 +484,29 @@ public class ApiTokenServiceTests
             Assert.That(weak.ErrorMessage, Does.Contain($"at least {ApiTokenRules.MinSeedTokenLength}"));
             Assert.That(empty.ErrorMessage, Does.Contain("at least"));
         });
+    }
+
+    [Test]
+    public async Task LimitedTokens_CreatedAndRevoked_AreRecorded_FullAccessOnesAreNot()
+    {
+        var changes = new ListAccessChangeRecorder();
+        ApiTokenService Service() => new(TestContexts.Accounts(_db), changes);
+        var limited = (await Service().CreateAsync(UserId, "Read", null, null, ["content.view"])).Token!;
+        var full = (await Service().CreateAsync(UserId, "Full", null)).Token!;
+        var holder = (await Service().CreateAsync(UserId, "CI", null, null, ["content.edit"])).Token!;
+        await Service().RevokeAsync(limited.Id, UserId, false);
+        await Service().RevokeAsync(limited.Id, UserId, false);
+        await Service().RevokeAsync(full.Id, UserId, false);
+        await Service().UpsertSeedTokenAsync(UserId, "Integration host", SeedPlain);
+        await Service().UpsertSeedTokenAsync(UserId, "CI", SeedPlain);
+
+        Assert.That(changes.Changes.Select(c => (c.Kind, c.TokenId, c.UserId, string.Join(",", c.TokenPermissions!))), Is.EqualTo(new[]
+        {
+            (AccessChangeKind.TokenCreated, (Guid?)limited.Id, (string?)UserId, "content.view"),
+            (AccessChangeKind.TokenCreated, holder.Id, UserId, "content.edit"),
+            (AccessChangeKind.TokenRevoked, limited.Id, UserId, "content.view"),
+            (AccessChangeKind.TokenRevoked, holder.Id, UserId, "content.edit"),
+        }));
+        Assert.That(() => ApiTokenRules.RecordRevoked(changes, null!), Throws.ArgumentNullException);
     }
 }

@@ -20,6 +20,8 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
 
+using WebWayCMS.Tests.Shared;
+
 namespace WebWayCMS.Data.Tests;
 
 [TestFixture]
@@ -739,6 +741,57 @@ public class UserAdminServiceTests
     }
 
     // ----- soft delete / restore / purge -------------------------------------------------------------------
+
+    [Test]
+    public async Task EveryCommittedAccessChange_IsRecorded()
+    {
+        var changes = new ListAccessChangeRecorder();
+        var roles = _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        var service = new UserAdminService(_context, _users, roles, Credentials, changes: changes);
+        _context.Set<SiteGrantDTO>().Add(new SiteGrantDTO
+        {
+            Id = Guid.NewGuid(), UserId = _actorId, RoleName = "Editor", Scope = SiteGrantScope.Tenant, ScopeId = Guid.NewGuid(),
+        });
+        await _context.SaveChangesAsync();
+
+        await service.CreateRoleAsync("Writers", _actorId);
+        await service.RenameRoleAsync("Writers", "Authors", _actorId);
+        await service.DeleteRoleAsync("Authors", _actorId);
+        var invited = (await service.InviteAsync(new UserInvite("w@example.com", new UserProfileInput(null, null, null), ["Editor"]), _actorId)).UserId!;
+        await service.InviteAsync(new UserInvite("none@example.com", new UserProfileInput(null, null, null), []), _actorId);
+        await service.SetRolesAsync(invited, ["Editor"], _actorId);
+        await service.SetRolesAsync(invited, ["User"], _actorId);
+        await service.SoftDeleteAsync(invited, _actorId);
+        await service.RestoreAsync(invited, _actorId);
+        await service.SoftDeleteAsync(invited, _actorId);
+        await service.PurgeAsync(invited, _actorId);
+        var bare = (await service.InviteAsync(new UserInvite("bare@example.com", new UserProfileInput(null, null, null), []), _actorId)).UserId!;
+        await service.SoftDeleteAsync(bare, _actorId);
+        await service.RestoreAsync(bare, _actorId);
+        await service.SoftDeleteAsync(bare, _actorId);
+        await service.PurgeAsync(bare, _actorId);
+
+        var tenant = (PermissionRuleScope?)PermissionRuleScope.Tenant;
+        var system = (PermissionRuleScope?)PermissionRuleScope.System;
+        Assert.That(changes.Changes.Select(c => (c.Kind, c.RoleName ?? c.UserId, c.NewRoleName, c.Scope,
+                string.Join(",", c.RolesBefore ?? []), string.Join(",", c.RolesAfter ?? []))), Is.EqualTo(new[]
+        {
+            (AccessChangeKind.RoleCreated, "Writers", (string?)null, (PermissionRuleScope?)null, "", ""),
+            (AccessChangeKind.RoleRenamed, "Writers", "Authors", null, "", ""),
+            (AccessChangeKind.RoleDeleted, "Authors", null, null, "", ""),
+            (AccessChangeKind.UserRolesChanged, invited, null, tenant, "", "Editor"),
+            (AccessChangeKind.UserRolesChanged, invited, null, tenant, "Editor", "User"),
+            (AccessChangeKind.UserRolesChanged, invited, null, system, "User", ""),
+            (AccessChangeKind.UserRolesChanged, invited, null, system, "", "User"),
+            (AccessChangeKind.UserRolesChanged, invited, null, system, "User", ""),
+            (AccessChangeKind.UserRolesChanged, invited, null, system, "User", ""),
+        }));
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await service.ListRolesEverywhereAsync(_actorId), Is.EquivalentTo(new[] { UserProfileRules.AdminRole, "Editor" }));
+            Assert.That(await service.ListRolesEverywhereAsync("nobody"), Is.Empty);
+        });
+    }
 
     [Test]
     public async Task SoftDeleteAsync_FlagsLocksAndRevokes_RestoreUndoes()

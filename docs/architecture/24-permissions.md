@@ -7,7 +7,8 @@
   `PermissionSubject`, `PermissionDecision`, `IPermissionRuleService` / `PermissionRuleService`, `PermissionDefinition`,
   `PermissionKind`, `PermissionDefaultRule`, `ContentPermissions`, `KernelPermissions`, `PermissionHolders`,
   `IItemPermissions` / `ItemPermissions`, `PermissionEvaluator`, `IContentPermissionFilters` / `ContentPermissionFilters`,
-  `ContentPermissionFilter`, `ContentPermissionGrant`
+  `ContentPermissionFilter`, `ContentPermissionGrant`, `IAccessChangeHandler`, `AccessChangeEvent`, `AccessChange`,
+  `AccessChangeKind`, `IAccessChangeRecorder` / `AccessChangeRecorder` (§13)
 - `WebWayCMS.Services.Permissions` — `IPermissionCatalogue` / `PermissionCatalogue`, `PermissionTarget`,
   `RequirePermissionAttribute`, `PermissionPolicyProvider`, `PermissionRequirement`, `PermissionAuthorizationHandler`,
   `IContentFieldAccess` / `ContentFieldAccess`, `ContentFormFieldAccess`, `IContentComponentDescriber`, `ContentComponent`,
@@ -19,7 +20,8 @@
 registries), ContentZones and Routing (the widget and page type registries)
 **Consumed by:** Accounts (role rename and delete; `WebWayCMS.Accounts.Permissions` — `IPermissionRuleAdmin` /
 `PermissionRuleAdmin` and its records, §11, `PermissionSeedBlockHandler`, §12), UserManagement (the role matrix, the rule MCP
-tools), Admin (the item rules screen), Mcp (token limits), every module that declares or checks permissions
+tools), Admin (the item rules screen), Mcp (token limits), every module that declares or checks permissions; access change
+handlers (§13)
 
 ---
 
@@ -386,4 +388,29 @@ bypass, `ISiteGrantService`'s Admin checks (which guard the catalogue tools: sit
 **Seeded rules.** A content seed document's `permissions` block seeds rules, each like a seed item: applied again only when
 its JSON changes, so an admin's change stays until then. The format and its ledgers are in
 [Area 15 §12](15-content-seeding.md#12-other-top-level-blocks-icontentseedblockhandler).
+
+## 13. Access change events
+
+An add-on (an audit log, for one) learns of every change to who may do what through **`IAccessChangeHandler`** (Data),
+registered with `cms.AddAccessChangeHandler<T>()`. The core stores no record of these changes itself.
+
+**What is told.** An `AccessChangeEvent` lists the `AccessChange`s of one action, in order, with the actor's user id (null for
+the system: the seeder, a boot step), the API token they called through (MCP), the site and tenant, and the time of the first
+change. A change's `Kind`:
+
+| Kind | Raised by | Carries |
+|---|---|---|
+| `RoleCreated`, `RoleRenamed`, `RoleDeleted` | `UserAdminService` (the Roles screen, MCP role tools, a seeded rule's missing role) | `RoleName`, `NewRoleName` |
+| `UserRolesChanged` | an invite with roles and a role change (scope: the site, else the tenant); `SiteGrantService.SetGrantsAsync` (its scope; at the system scope with the user's memberships); a delete, purge, restore or self-delete (scope `System`: every role to none, or back) | `UserId`, `Scope`, `ScopeId`, `RolesBefore`, `RolesAfter` |
+| `RuleAdded`, `RuleRemoved`, `RuleChanged` | `PermissionRuleService`: every screen, tool, default rule and seeded rule; a role's rename (each rule changed) or delete (each removed) | `RuleBefore`, `RuleAfter` |
+| `TokenCreated`, `TokenRevoked` | `ApiTokenService` and `ApiTokenCredentialSource`, for a token limited to permissions (§12) | `TokenId`, `UserId`, `TokenPermissions` |
+
+`TenantMirror`'s copies of role rules into tenant databases are replication and raise nothing.
+
+**When.** Each service records a change on the scoped **`IAccessChangeRecorder`** (`AccessChangeRecorder`, both modes) only after
+committing it. The recorder tells the handlers when its DI scope ends (the request, the MCP tool call or the boot step), so an
+action is one event: a matrix save of twenty cells is one event of twenty changes. A rule removed and added again under the
+same id in one action (`set_permission_rule`, a changed seeded rule) is one `RuleChanged`. Handlers run in registration order on
+a fresh scope in the site of the changes; a handler that throws is logged (Error) and skipped, and never fails the action.
+Nothing is stored or retried: a handler that must not lose an event keeps its own outbox.
 

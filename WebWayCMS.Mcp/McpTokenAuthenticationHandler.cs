@@ -34,7 +34,7 @@ internal sealed class McpTokenAuthenticationHandler : AuthenticationHandler<Auth
     public const string SchemeName = McpAuthentication.SchemeName;
 
     /// <summary>Claim carrying the id of the token that authenticated the request (for logs).</summary>
-    public const string TokenIdClaimType = "wwc:token_id";
+    public const string TokenIdClaimType = PermissionSubject.TokenIdClaim;
 
     /// <summary>RFC 9728 protected resource metadata path, served by the SDK's MCP authentication handler.</summary>
     public const string ResourceMetadataPath = "/.well-known/oauth-protected-resource";

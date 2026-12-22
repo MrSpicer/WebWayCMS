@@ -14,6 +14,9 @@ public sealed record PermissionSubject(string? UserId, IReadOnlySet<string> Role
     /// </summary>
     public const string TokenPermissionsClaim = "wwc:token_permissions";
 
+    /// <summary>The claim naming the API token a principal signed in with (MCP).</summary>
+    public const string TokenIdClaim = "wwc:token_id";
+
     /// <summary>The permissions the subject may use at most (a limited API token's), or null for no limit.</summary>
     public IReadOnlySet<string>? Limit { get; init; }
 

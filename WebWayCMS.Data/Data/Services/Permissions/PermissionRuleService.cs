@@ -15,17 +15,20 @@ public sealed class PermissionRuleService : IPermissionRuleService
     private readonly CatalogDbContext _catalog;
     private readonly CmsDbContext _content;
     private readonly ITenantMirror _mirror;
+    private readonly IAccessChangeRecorder? _changes;
     private readonly IServiceScopeFactory _scopes;
     private readonly TimeProvider _clock;
 
     public PermissionRuleService(
-        CatalogDbContext catalog, CmsDbContext content, ITenantMirror mirror, IServiceScopeFactory scopes, TimeProvider? clock = null)
+        CatalogDbContext catalog, CmsDbContext content, ITenantMirror mirror, IServiceScopeFactory scopes, TimeProvider? clock = null,
+        IAccessChangeRecorder? changes = null)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _mirror = mirror ?? throw new ArgumentNullException(nameof(mirror));
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _clock = clock ?? TimeProvider.System;
+        _changes = changes;
     }
 
     public async Task<IReadOnlyList<PermissionRuleDTO>> ListRoleRulesAsync(CancellationToken ct = default)
@@ -64,10 +67,12 @@ public sealed class PermissionRuleService : IPermissionRuleService
         {
             _content.Set<PermissionRuleDTO>().Add(row);
             await _content.SaveChangesAsync(ct);
+            _changes?.Record(AccessChange.RuleAdded(row));
             return (true, null);
         }
         _catalog.Set<PermissionRuleDTO>().Add(row);
         await _catalog.SaveChangesAsync(ct);
+        _changes?.Record(AccessChange.RuleAdded(row));
         await MirrorTenantsAsync(ct);
         return (true, null);
     }
@@ -79,6 +84,7 @@ public sealed class PermissionRuleService : IPermissionRuleService
         {
             _catalog.Remove(roleRule);
             await _catalog.SaveChangesAsync(ct);
+            _changes?.Record(AccessChange.RuleRemoved(roleRule));
             await MirrorTenantsAsync(ct);
             return (true, null);
         }
@@ -87,6 +93,7 @@ public sealed class PermissionRuleService : IPermissionRuleService
             return (false, NotFoundMessage);
         _content.Remove(itemRule);
         await _content.SaveChangesAsync(ct);
+        _changes?.Record(AccessChange.RuleRemoved(itemRule));
         return (true, null);
     }
 
@@ -102,13 +109,13 @@ public sealed class PermissionRuleService : IPermissionRuleService
         {
             foreach (var row in rows)
                 row.RoleName = name;
-        }, (set, rows) => { }, ct);
+        }, (set, rows) => { }, removes: false, ct);
     }
 
     public Task<(bool Success, string? ErrorMessage)> DeleteRoleAsync(string roleName, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(roleName);
-        return ApplyToRoleAsync(roleName, _ => { }, (set, rows) => set.RemoveRange(rows), ct);
+        return ApplyToRoleAsync(roleName, _ => { }, (set, rows) => set.RemoveRange(rows), removes: true, ct);
     }
 
     /// <summary>What is wrong with <paramref name="rule"/>, or null when it is well formed.</summary>
@@ -155,13 +162,15 @@ public sealed class PermissionRuleService : IPermissionRuleService
 
     private async Task<(bool Success, string? ErrorMessage)> ApplyToRoleAsync(
         string roleName, Action<List<PermissionRuleDTO>> change, Action<DbSet<PermissionRuleDTO>, List<PermissionRuleDTO>> remove,
-        CancellationToken ct)
+        bool removes, CancellationToken ct)
     {
         var name = roleName.Trim();
         var roleRules = await _catalog.Set<PermissionRuleDTO>().Where(r => r.NodeId == null && r.RoleName == name).ToListAsync(ct);
+        var before = roleRules.Select(r => r with { }).ToList();
         change(roleRules);
         remove(_catalog.Set<PermissionRuleDTO>(), roleRules);
         await _catalog.SaveChangesAsync(ct);
+        RecordRoleChanges(before, roleRules, removes);
 
         var failed = new List<string>();
         foreach (var tenant in await _catalog.Tenants.AsNoTracking().OrderBy(t => t.Name).ToListAsync(ct))
@@ -172,9 +181,11 @@ public sealed class PermissionRuleService : IPermissionRuleService
                 using var scope = _scopes.CreateScope();
                 var content = scope.ServiceProvider.GetRequiredService<CmsDbContext>();
                 var itemRules = await content.Set<PermissionRuleDTO>().Where(r => r.NodeId != null && r.RoleName == name).ToListAsync(ct);
+                var itemsBefore = itemRules.Select(r => r with { }).ToList();
                 change(itemRules);
                 remove(content.Set<PermissionRuleDTO>(), itemRules);
                 await content.SaveChangesAsync(ct);
+                RecordRoleChanges(itemsBefore, itemRules, removes);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -187,6 +198,13 @@ public sealed class PermissionRuleService : IPermissionRuleService
         return failed.Count == 0
             ? (true, null)
             : (false, $"The item rules of this role could not be changed in the database of: {string.Join(", ", failed)}.");
+    }
+
+    /// <summary>Records the committed rename (each rule before and after) or delete (each rule) of a role's rules.</summary>
+    private void RecordRoleChanges(List<PermissionRuleDTO> before, List<PermissionRuleDTO> after, bool removes)
+    {
+        for (var i = 0; i < before.Count; i++)
+            _changes?.Record(removes ? AccessChange.RuleRemoved(before[i]) : AccessChange.RuleChanged(before[i], after[i]));
     }
 
     /// <summary>Copies the role rules to every tenant database; a failure is logged, and the periodic run copies them.</summary>

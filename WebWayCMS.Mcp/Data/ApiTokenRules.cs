@@ -22,6 +22,17 @@ public static class ApiTokenRules
     /// <summary>The permissions of a read-only token.</summary>
     public static IReadOnlyList<string> ReadOnlyPermissions { get; } = [ContentPermissions.View];
 
+    /// <summary>
+    /// Records that <paramref name="token"/> was revoked, when it is limited to permissions (a token with full access narrows
+    /// nobody's rights, so its revocation is no access change).
+    /// </summary>
+    public static void RecordRevoked(IAccessChangeRecorder? changes, ApiTokenDTO token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        if (ParsePermissions(token.Permissions) is { } permissions)
+            changes?.Record(AccessChange.TokenRevoked(token.Id, token.UserId, permissions));
+    }
+
     /// <summary>The permissions a stored list names, or null for full access.</summary>
     public static IReadOnlyList<string>? ParsePermissions(string? stored)
         => stored?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

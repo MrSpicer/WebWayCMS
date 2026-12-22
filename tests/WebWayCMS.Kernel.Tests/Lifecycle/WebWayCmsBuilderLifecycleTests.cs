@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Permissions;
 
 namespace WebWayCMS.Host.Tests.Lifecycle;
 
@@ -60,6 +61,22 @@ public class WebWayCmsBuilderLifecycleTests
         {
             Assert.That(returned, Is.SameAs(builder));
             Assert.That(descriptor.ImplementationType, Is.EqualTo(typeof(TestLifecycleHandler)));
+            Assert.That(descriptor.Lifetime, Is.EqualTo(ServiceLifetime.Scoped));
+        });
+    }
+
+    [Test]
+    public void AddAccessChangeHandler_RegistersItScoped_Once_AndChains()
+    {
+        var (builder, services) = NewBuilder();
+
+        var returned = builder.AddAccessChangeHandler<TestAccessChangeHandler>().AddAccessChangeHandler<TestAccessChangeHandler>();
+
+        var descriptor = services.Single(d => d.ServiceType == typeof(IAccessChangeHandler));
+        Assert.Multiple(() =>
+        {
+            Assert.That(returned, Is.SameAs(builder));
+            Assert.That(descriptor.ImplementationType, Is.EqualTo(typeof(TestAccessChangeHandler)));
             Assert.That(descriptor.Lifetime, Is.EqualTo(ServiceLifetime.Scoped));
         });
     }
