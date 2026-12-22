@@ -96,6 +96,8 @@ More top-level properties say which site, and which tenant, the document's items
   `ConnectionStrings:SecondTenant`), never the connection string itself. Its value is stored encrypted when the tenant is
   created. The `site` block names its tenant with `"tenant": "{id}"`; without it the site belongs to the default tenant.
 
+- **Other top-level blocks** are applied by a module's `IContentSeedBlockHandler` (§12), for example **`permissions`**.
+
 A document with neither `site` nor `everySite` belongs to the default site. The seeder runs once per site, and `@seed:`, `variantOf` and zone
 references resolve within the site being seeded: an item cannot point into another site.
 
@@ -427,3 +429,45 @@ hash-recorded, so the item retries on the next boot, matching the `@seed:` contr
 
 Because media is content-addressed, re-running a seed that references the same file stores nothing
 new. See [16-media-and-images](16-media-and-images.md).
+
+## 12. Other Top-level Blocks (`IContentSeedBlockHandler`)
+
+A module seeds what is not a content item through the same files with an `IContentSeedBlockHandler` (Core,
+`Services/ContentSeeding`): its `Block` names a top-level property (compared case-insensitively), and the seeder, once per site
+and after that site's items and default page layout, hands it the blocks of the documents that apply to the site, in file
+order (`ContentSeedBlock`: the source and the JSON value). It runs as the system, so a handler writes through the services
+without delegation checks. A block that no handler applies is a warning (a typo, or a module that is not installed); a handler
+that throws is logged and the others still run. Properties starting with `$` (`$schema`) are ignored. A handler resolves
+`@seed:` through `IContentSeedRecordService` and records what it applied, so it follows the same rule as items: a changed
+entry is applied again, an unchanged one never, and so what an admin changed stays until the file changes.
+
+**`permissions`** (Accounts, `PermissionSeedBlockHandler`) seeds permission rules ([Area 24](24-permissions.md)):
+
+```json
+{
+  "everySite": true,
+  "permissions": [
+    { "id": "7e570000-0000-4000-8000-000000000001", "role": "Reviewers", "permission": "content.approve",
+      "effect": "allow", "target": "contentType", "targetKey": "articles" },
+    { "id": "7e570000-0000-4000-8000-000000000002", "role": "Everyone", "permission": "content.view",
+      "effect": "deny", "item": "@seed:c5ed0000-0000-4000-8000-000000000002", "coverage": "descendants" },
+    { "id": "7e570000-0000-4000-8000-000000000003", "role": "Reviewers", "permission": "logs.view",
+      "effect": "allow", "scope": "global" }
+  ]
+}
+```
+
+- `id` — the stable seed key; `role` — a role, `Everyone` or `Signed-in users`. A custom role that does not exist is
+  created.
+- `permission`, `effect` (`allow`/`deny`), `target` (`everything`, the default, `contentType`, `field`, `widget`, `pageType`)
+  and `targetKey`. A named permission (`logs.view`) is on `everything`.
+- `item` — a node id or `@seed:{id}`: the rule is then on that item, with `coverage` (`itemAndDescendants`, the default,
+  `item` or `descendants`), and is always a site rule. An item not seeded yet on the site is a warning, retried next boot.
+- `scope` — `site` (the default), `tenant` or `global`; `ownContentOnly`, `culture`, `segment`, `versionState` — the
+  conditions.
+- A site rule is one rule per site it is seeded on (its rule id derived from the seed id and the site), its hash kept in the
+  site's ledger (`ContentTypeKey` `permissions`). A tenant or global rule is one rule for all the sites that see the file
+  (a global rule's id is the seed id); its hash is kept once, in the catalog's `PermissionDefaultsApplied` ledger (key
+  `seed:{rule id}:{hash}`), so a site seeded later does not apply it again.
+- A rule that is not valid is an error and is not recorded (retried every boot until the file is fixed).
+

@@ -111,6 +111,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
 
     // Optional: without it (a bare host) every document applies to the current site.
     private readonly ISiteRegistry? _siteRegistry;
+    private readonly IReadOnlyList<IContentSeedBlockHandler> _blockHandlers;
     private readonly ILogger _logger = Log.ForContext<JsonContentSeeder>();
 
     public JsonContentSeeder(
@@ -126,7 +127,8 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         ISiteContext? siteContext = null,
         IContentVariantScope? variantScope = null,
         IEnumerable<IContentVariantAxis>? variantAxes = null,
-        ISiteRegistry? siteRegistry = null)
+        ISiteRegistry? siteRegistry = null,
+        IEnumerable<IContentSeedBlockHandler>? blockHandlers = null)
     {
         _providers = providers ?? throw new ArgumentNullException(nameof(providers));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -141,6 +143,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         _sites = sites;
         _siteContext = siteContext;
         _siteRegistry = siteRegistry;
+        _blockHandlers = blockHandlers?.ToList() ?? [];
     }
 
     public async Task SeedAsync(CancellationToken ct = default)
@@ -164,6 +167,7 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
 
         var seenIds = new Dictionary<Guid, string>();
         var pending = new List<(ContentSeedItem Item, ContentSeedSource Source)>();
+        var blocks = new List<(string Name, ContentSeedBlock Block)>();
         ContentSeedSite? site = null;
 
         foreach (var (source, document) in documents)
@@ -175,6 +179,12 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
 
             if (!targets.AppliesHere(document))
                 continue;
+
+            foreach (var (name, value) in document.Blocks ?? [])
+            {
+                if (!name.StartsWith('$'))
+                    blocks.Add((name, new ContentSeedBlock(source, value)));
+            }
 
             foreach (var item in document.Items ?? [])
             {
@@ -196,6 +206,34 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
         await ApplyPassesAsync(ordered, run, ct);
         await PublishZoneItemsAsync(run, ct);
         await ApplySiteDefaultPageLayoutAsync(site, ct);
+        await ApplyBlocksAsync(blocks, ct);
+    }
+
+    /// <summary>
+    /// Hands each kind of block to its <see cref="IContentSeedBlockHandler"/>, after the items so a block may reference them. A
+    /// block no handler applies is warned about (a typo, or a module that is not installed); a failing handler is logged and
+    /// does not stop the others.
+    /// </summary>
+    private async Task ApplyBlocksAsync(IReadOnlyList<(string Name, ContentSeedBlock Block)> blocks, CancellationToken ct)
+    {
+        foreach (var group in blocks.GroupBy(b => b.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            var handler = _blockHandlers.FirstOrDefault(h => string.Equals(h.Block, group.Key, StringComparison.OrdinalIgnoreCase));
+            if (handler == null)
+            {
+                foreach (var (name, block) in group)
+                    _logger.Warning("Content seed source '{Source}' has a top-level '{Block}' that nothing applies; ignored.", block.Source.Name, name);
+                continue;
+            }
+            try
+            {
+                await handler.ApplyAsync(group.Select(b => b.Block).ToList(), ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.Error(ex, "Applying the content seed's '{Block}' blocks failed.", group.Key);
+            }
+        }
     }
 
     /// <summary>

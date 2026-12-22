@@ -159,4 +159,85 @@
   <data name="e.g. Claude Code on my laptop" xml:space="preserve">
     <value>例如：我笔记本电脑上的 Claude Code</value>
   </data>
+  <data name="View" xml:space="preserve">
+    <value>查看</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>创建</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>编辑</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Publish" xml:space="preserve">
+    <value>发布</value>
+  </data>
+  <data name="Unpublish" xml:space="preserve">
+    <value>取消发布</value>
+  </data>
+  <data name="Restore a version" xml:space="preserve">
+    <value>恢复版本</value>
+  </data>
+  <data name="Move and reorder" xml:space="preserve">
+    <value>移动和排序</value>
+  </data>
+  <data name="Submit for approval" xml:space="preserve">
+    <value>提交审批</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>批准</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>驳回</value>
+  </data>
+  <data name="Approve own changes" xml:space="preserve">
+    <value>批准自己的更改</value>
+  </data>
+  <data name="Manage users" xml:space="preserve">
+    <value>管理用户</value>
+  </data>
+  <data name="Manage roles and permissions" xml:space="preserve">
+    <value>管理角色和权限</value>
+  </data>
+  <data name="View logs" xml:space="preserve">
+    <value>查看日志</value>
+  </data>
+  <data name="Use MCP" xml:space="preserve">
+    <value>使用 MCP</value>
+  </data>
+  <data name="Manage settings" xml:space="preserve">
+    <value>管理设置</value>
+  </data>
+  <data name="Use the admin" xml:space="preserve">
+    <value>使用管理后台</value>
+  </data>
+  <data name="Permissions" xml:space="preserve">
+    <value>权限</value>
+  </data>
+  <data name="Access" xml:space="preserve">
+    <value>访问权限</value>
+  </data>
+  <data name="Full access" xml:space="preserve">
+    <value>完全访问</value>
+  </data>
+  <data name="Read only" xml:space="preserve">
+    <value>只读</value>
+  </data>
+  <data name="Only the permissions below" xml:space="preserve">
+    <value>仅限以下权限</value>
+  </data>
+  <data name="A token can do at most what you can. Read only lets it view content; a token limited to some permissions is refused everything else, including site and tenant administration." xml:space="preserve">
+    <value>令牌的权限不会超过您本人。只读令牌可以查看内容；仅限部分权限的令牌将被拒绝其他所有操作，包括站点和租户管理。</value>
+  </data>
+  <data name="Choose at least one permission for the token." xml:space="preserve">
+    <value>请为令牌至少选择一项权限。</value>
+  </data>
+  <data name="Choose the token's permissions from the list." xml:space="preserve">
+    <value>请从列表中选择令牌的权限。</value>
+  </data>
+  <data name="The token's permissions are not valid." xml:space="preserve">
+    <value>令牌的权限无效。</value>
+  </data>
 </root>

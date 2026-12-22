@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 
 namespace WebWayCMS.Data.Services.Users;
 
@@ -18,7 +19,7 @@ public sealed class SiteGrantService : ISiteGrantService
 
     public async Task<bool> IsSystemAdminAsync(ClaimsPrincipal? user, CancellationToken ct = default)
     {
-        if (UserId(user) is not { } id)
+        if (AdminId(user) is not { } id)
             return false;
         if (await _context.Set<SiteGrantDTO>().AsNoTracking().AnyAsync(
                 g => g.UserId == id && g.Scope == SiteGrantScope.System && g.RoleName == UserProfileRules.AdminRole, ct))
@@ -30,7 +31,7 @@ public sealed class SiteGrantService : ISiteGrantService
     {
         if (await IsSystemAdminAsync(user, ct))
             return true;
-        if (UserId(user) is not { } id)
+        if (AdminId(user) is not { } id)
             return false;
         var grants = _context.Set<SiteGrantDTO>().AsNoTracking()
             .Where(g => g.UserId == id && g.RoleName == UserProfileRules.AdminRole
@@ -44,7 +45,7 @@ public sealed class SiteGrantService : ISiteGrantService
     {
         if (await IsSystemAdminAsync(user, ct))
             return true;
-        if (UserId(user) is not { } id)
+        if (AdminId(user) is not { } id)
             return false;
         return await _context.Set<SiteGrantDTO>().AsNoTracking().AnyAsync(g => g.UserId == id
             && g.RoleName == UserProfileRules.AdminRole && g.Scope == SiteGrantScope.Tenant && g.ScopeId == tenantId, ct);
@@ -108,6 +109,10 @@ public sealed class SiteGrantService : ISiteGrantService
         await _context.SaveChangesAsync(ct);
         return (true, null);
     }
+
+    /// <summary>The user's id, or null when there is none or they signed in with a limited API token (never an Admin).</summary>
+    private static string? AdminId(ClaimsPrincipal? user)
+        => user != null && PermissionSubject.From(user).IsLimited ? null : UserId(user);
 
     private static string? UserId(ClaimsPrincipal? user) => user?.FindFirstValue(ClaimTypes.NameIdentifier);
 

@@ -51,6 +51,38 @@ public class ApiTokenServiceTests
     // --- CreateAsync ---
 
     [Test]
+    public async Task CreateAsync_WithPermissions_StoresTheList_NullIsFullAccess()
+    {
+        var limited = await NewService().CreateAsync(UserId, "Limited", null, null, [" content.view ", "CONTENT.view", "", "logs.view"]);
+        var full = await NewService().CreateAsync(UserId, "Full", null, null, null);
+        var plain = await NewService().CreateAsync(UserId, "Plain", null);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(limited.Success, Is.True);
+            Assert.That((await StoredAsync(limited.Token!.Id)).Permissions, Is.EqualTo("content.view logs.view"));
+            Assert.That((await StoredAsync(full.Token!.Id)).Permissions, Is.Null);
+            Assert.That((await StoredAsync(plain.Token!.Id)).Permissions, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task CreateAsync_APermissionListThatCanNotBeStored_IsRefused()
+    {
+        var none = await NewService().CreateAsync(UserId, "None", null, null, [" "]);
+        var spaced = await NewService().CreateAsync(UserId, "Spaced", null, null, ["content view"]);
+        var longList = await NewService().CreateAsync(UserId, "Long", null, null,
+            Enumerable.Range(0, 400).Select(i => $"permission.{i:D4}").ToList());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((none.Success, none.ErrorMessage), Is.EqualTo((false, (string?)ApiTokenService.NoPermissionMessage)));
+            Assert.That((spaced.Success, spaced.ErrorMessage), Is.EqualTo((false, (string?)ApiTokenService.BadPermissionsMessage)));
+            Assert.That((longList.Success, longList.ErrorMessage), Is.EqualTo((false, (string?)ApiTokenService.BadPermissionsMessage)));
+        });
+    }
+
+    [Test]
     public async Task CreateAsync_IssuesAPrefixedToken_AndStoresOnlyItsHash()
     {
         var expires = DateTime.UtcNow.AddDays(30);

@@ -41,9 +41,9 @@ public sealed class PermissionLifecycleGuard : IContentAuthorizationGuard
 
         var subject = PermissionSubject.From(request.Actor.Principal);
         var (target, author) = await TargetAsync(request, subject, ct);
-        // A type that needs approval is published only from an approved draft (a system Admin may publish any); an item
-        // not saved yet has none.
-        if (request.Action == ContentLifecycleAction.Publish && !subject.IsSystemAdmin
+        // A type that needs approval is published only from an approved draft (a system Admin with full access may publish
+        // any); an item not saved yet has none.
+        if (request.Action == ContentLifecycleAction.Publish && !subject.HasAllRights
             && (request.NodeId == null || target.State is ContentVersionState.Draft or ContentVersionState.InReview)
             && _review?.RequiresApproval(request.ContentTypeKey) == true)
             return ContentGuardDecision.Deny(ApprovalRequiredMessage);

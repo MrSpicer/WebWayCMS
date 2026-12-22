@@ -4,7 +4,10 @@ using WebWayCMS.Data.Models;
 
 namespace WebWayCMS.Data.Services.Users;
 
-/// <summary>Reads and writes scoped grants and tells whether a caller is a system or site Admin.</summary>
+/// <summary>
+/// Reads and writes scoped grants and tells whether a caller is a system or site Admin. A caller signed in with a limited API
+/// token is never an Admin here.
+/// </summary>
 public interface ISiteGrantService
 {
     Task<bool> IsSystemAdminAsync(ClaimsPrincipal? user, CancellationToken ct = default);

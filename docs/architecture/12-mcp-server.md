@@ -70,6 +70,11 @@ effect on the next call. Who holds `users.manage` sees and revokes every user's 
 endpoint answers 403 on a host name of any other site. `/wadmin/apitokens` shows each token's sites. There is no MCP tool for
 tokens, on purpose: an agent must not be able to widen the token it was given or make itself another.
 
+**A token can be limited to permissions** (`ApiTokens.Permissions`): **Full access** (the user's rights), **Read only**
+(`content.view`) or a list the user picks when creating it. Every check then needs both the user's rights and the token's
+list, and a limited token is never an Admin, so the catalogue tools (sites, tenants, settings) refuse it too
+([Area 24 §12](24-permissions.md#12-tokens-mcp-and-seeding)). Both token pages show each token's access.
+
 - **Storage.** `ApiTokenService` issues `wwc_` + 32 random bytes (base64url) and stores only the lowercase hex
   SHA-256 (`ApiTokens.TokenHash`, unique) plus a 12-character display `Prefix`; no slow hash is needed for a
   high-entropy secret, and validation is one indexed lookup. A token can expire (`ExpiresUtc`; the Manage page
@@ -81,7 +86,8 @@ tokens, on purpose: an agent must not be able to widen the token it was given or
   Deleting a user cascades to their tokens.
 - **Authentication.** `McpTokenAuthenticationHandler` (scheme `McpToken`) validates the token, loads the user
   (refusing a locked-out one) and builds the principal with `IUserClaimsPrincipalFactory<IdentityUser>`, so
-  `HttpContentUserContext` finds the `NameIdentifier` claim; a `wwc:token_id` claim names the token. The scheme
+  `HttpContentUserContext` finds the `NameIdentifier` claim; a `wwc:token_id` claim names the token, and a limited token's
+`wwc:token_permissions` claim its permissions. The scheme
   is **never a default**: only the `/mcp` endpoint's policy names it, so a browser cookie can't authenticate MCP
   (no CSRF surface) and a token can't authenticate the admin UI.
 - **Authorization.** The endpoint policy requires the `McpToken` scheme and the named permission `mcp.use` on the
@@ -230,6 +236,7 @@ reason. Status values are strings (`active`, `unconfirmed`, `locked`, `deleted`)
 | `lock_user`, `unlock_user`, `sign_out_user_everywhere`, `reset_user_2fa`, `revoke_user_api_tokens`, `remove_user_passkeys`, `remove_user_external_login` | Account security |
 | `delete_user`, `restore_user`, `purge_user` | Soft delete, undo, permanent delete of a soft-deleted user |
 | `create_role`, `rename_role`, `delete_role` | Custom roles (built-ins are fixed; a role with members can't be deleted) |
+| `list_permissions`, `list_permission_rules`, `set_permission_rule`, `remove_permission_rule`, `explain_permission` | The permission catalogue and rules, as the permission screens edit them (`roles.manage`; [Area 24 §12](24-permissions.md#12-tokens-mcp-and-seeding)) |
 
 **`ChildContentToolset`** — generic over **containment** (a child is ordinary content of its own type,
 placed under a parent by a `[ContentRelation(Kind = Containment)]`; there is no child-handler contract):

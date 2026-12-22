@@ -215,6 +215,22 @@ public class PermissionLifecycleGuardTests
     }
 
     [Test]
+    public async Task CheckAsync_PublishOfADraft_ByASystemAdminsLimitedToken_StillNeedsApproval()
+    {
+        ItemIs(ContentVersionState.Draft);
+        var limited = new ContentActor(Guid.NewGuid(), new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, "u2"),
+                new Claim(PermissionSubject.SystemAdminClaim, "true"),
+                new Claim(PermissionSubject.TokenPermissionsClaim, ContentPermissions.Publish),
+            ], "Bearer")), false);
+
+        var decision = await ReviewGuard().CheckAsync(Request(ContentLifecycleAction.Publish, Item, Page, limited));
+
+        Assert.That(decision.Reason, Is.EqualTo(PermissionLifecycleGuard.ApprovalRequiredMessage));
+    }
+
+    [Test]
     public async Task CheckAsync_ApprovingOnesOwnChange_AlsoNeedsApproveOwn()
     {
         ItemIs(ContentVersionState.InReview, author: "u1");

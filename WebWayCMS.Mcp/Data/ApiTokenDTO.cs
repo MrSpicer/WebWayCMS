@@ -6,7 +6,7 @@ namespace WebWayCMS.Data.Models;
 /// </summary>
 /// <remarks>
 /// A token acts as its user with the user's <em>current</em> roles (resolved per request), so
-/// changing a user's roles or locking the account takes effect on the next call.
+/// changing a user's roles or locking the account takes effect on the next call. <see cref="Permissions"/> can narrow it.
 /// </remarks>
 public record ApiTokenDTO
 {
@@ -34,4 +34,11 @@ public record ApiTokenDTO
 
     /// <summary>When the token was revoked; a revoked token never validates again.</summary>
     public DateTime? RevokedUtc { get; set; }
+
+    /// <summary>
+    /// The permissions the token may use, separated by spaces (<see cref="ApiTokenRules.ParsePermissions"/>), on top of its
+    /// user's rules: a permission outside the list is refused whatever the rules say. Null is full access (everything the
+    /// user may do).
+    /// </summary>
+    public string? Permissions { get; set; }
 }

@@ -526,6 +526,8 @@ host to pin the expected RP domain; it is left unset for development (host-heade
 `Manage/ApiTokens.cshtml` (not scaffolded; a WebWayCMS page in the same area) lets a user who holds `mcp.use`
 issue and revoke their own MCP tokens. It requires that permission (`[RequirePermission(McpPermissions.Use)]`), as the MCP
 endpoint does, and so does its `_ManageNav` link (`AccountNavLink.Permission`); it 404s (its `_ManageNav` link hidden) on a rendering-only host, where `IApiTokenService` is not registered.
+A token is created with **Full access**, **Read only** or a picked list of permissions ([Area 24 §12](24-permissions.md#12-tokens-mcp-and-seeding));
+the list of tokens shows each one's access.
 A new token's plaintext is rendered straight from the create POST (never through TempData) with copy buttons
 (`wwwroot/js/api-tokens.js`) and a ready-to-paste `.mcp.json`. Tokens live in the `ApiTokens` table (hash only,
 FK to `AspNetUsers` with cascade delete). The token itself authenticates through the `McpToken` scheme, which

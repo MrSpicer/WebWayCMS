@@ -74,6 +74,9 @@ package. `AddWebWayCmsRendering` (and so every `AddWebWayCms*` overload with a c
   cycle, stops the startup with a message naming the modules.
 - A module typically calls `AddApplicationAssembly` for its own assembly, so its widgets, page types, form components
   and routes are seeded and its views are MVC parts.
+- A module can seed more than content items through the content seed files: it registers an `IContentSeedBlockHandler` for a
+  top-level block of its own ([Area 15 §12](15-content-seeding.md#12-other-top-level-blocks-icontentseedblockhandler); Accounts
+  does so for `permissions`).
 
 Every CMS feature outside the kernel ships this way (`ArticlesModule`, `AdminModule`, …; see the
 [library map](README.md#library-structure)). A module offers MCP tools with `AddMcpToolset<T>()` from

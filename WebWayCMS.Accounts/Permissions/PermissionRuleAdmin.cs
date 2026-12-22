@@ -266,6 +266,53 @@ public sealed class PermissionRuleAdmin : IPermissionRuleAdmin
         return await _rules.AddAsync(rule, ct);
     }
 
+    public async Task<(bool Success, string? ErrorMessage, PermissionRuleDTO? Rule)> SetRuleAsync(
+        ClaimsPrincipal actor, PermissionRuleDTO rule, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(rule);
+        rule = rule with { ScopeId = rule.ScopeId ?? ScopeIdOf(rule.Scope) };
+        if (PermissionRuleService.Validate(rule) is { } invalid)
+            return (false, invalid, null);
+        var (refused, role) = await RefusalAsync(actor, rule.RoleName, rule.Scope, rule.ScopeId, ct);
+        if (refused != null)
+            return (false, refused, null);
+        rule = rule with { RoleName = role };
+        if (rule.NodeId is { } node && !await _items.AllowsAsync(actor, ContentPermissions.View, node, null, ct))
+            return (false, ItemNotFoundMessage, null);
+
+        var existing = (rule.NodeId is { } item ? await _rules.ListItemRulesAsync(item, ct) : await _rules.ListRoleRulesAsync(ct))
+            .FirstOrDefault(r => SaysTheSame(r, rule));
+        if (existing?.Effect == rule.Effect)
+            return (true, null, existing);
+        // An Allow, or an Allow replacing a Deny (the same permission on the same target), needs the user to hold it.
+        if (rule.Effect == PermissionEffect.Allow
+            && await GrantRefusalAsync(await _permissions.EvaluatorAsync(PermissionSubject.From(actor), ct), rule, ct) is { } notHeld)
+            return (false, notHeld, null);
+        if (existing != null && await _rules.RemoveAsync(existing.Id, ct) is { Success: false } removed)
+            return (false, removed.ErrorMessage, null);
+        var stored = rule with { Id = existing?.Id ?? (rule.Id == Guid.Empty ? Guid.NewGuid() : rule.Id) };
+        var (success, error) = await _rules.AddAsync(stored, ct);
+        return success ? (true, null, stored) : (false, error, null);
+    }
+
+    /// <summary>
+    /// Whether two rules say the same, but for their effect: one role, permission, target, scope and conditions. Both are on
+    /// the same item, or both are role rules (they come from that item's list, or from the role rules).
+    /// </summary>
+    private static bool SaysTheSame(PermissionRuleDTO a, PermissionRuleDTO b)
+        => string.Equals(a.RoleName, b.RoleName, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(a.Permission, b.Permission, StringComparison.OrdinalIgnoreCase)
+            && a.TargetKind == b.TargetKind
+            && string.Equals(a.TargetKey, b.TargetKey, StringComparison.OrdinalIgnoreCase)
+            && a.Coverage == b.Coverage
+            && a.Scope == b.Scope
+            && Nullable.Equals(a.ScopeId, b.ScopeId)
+            && a.OwnContentOnly == b.OwnContentOnly
+            && string.Equals(a.Culture, b.Culture, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(a.Segment, b.Segment, StringComparison.Ordinal)
+            && a.VersionState == b.VersionState;
+
     public async Task<(bool Success, string? ErrorMessage)> RemoveRuleAsync(
         ClaimsPrincipal actor, Guid ruleId, Guid? nodeId = null, CancellationToken ct = default)
     {

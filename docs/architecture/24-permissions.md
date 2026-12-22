@@ -18,8 +18,8 @@
 **Depends on:** Data (the catalog and content contexts, `TenantMirror`), Core (the content type and write handler
 registries), ContentZones and Routing (the widget and page type registries)
 **Consumed by:** Accounts (role rename and delete; `WebWayCMS.Accounts.Permissions` — `IPermissionRuleAdmin` /
-`PermissionRuleAdmin` and its records, §11), UserManagement (the role matrix), Admin (the item rules screen), every module that
-declares or checks permissions
+`PermissionRuleAdmin` and its records, §11, `PermissionSeedBlockHandler`, §12), UserManagement (the role matrix, the rule MCP
+tools), Admin (the item rules screen), Mcp (token limits), every module that declares or checks permissions
 
 ---
 
@@ -93,6 +93,9 @@ actor's subject, rules, tenant and site as one `PermissionEvaluator`, for code t
 - **The system** (seeder, scheduler, registrations) is always allowed and reads no rules.
 - **A system Admin** (the `wwc:system_admin` claim) is never checked. Admins of a tenant or site get `*` from the default
   rules and can be restricted.
+- **A limited API token** (the `wwc:token_permissions` claim, §12) is refused every permission outside its list first
+  (`PermissionDecisionReason.TokenLimit`), before any rule and even for a system Admin; inside the list the user's rules
+  decide.
 - **The subject** is the principal's roles on the current site (the role claims [Area 8](08-identity-auth.md) sets per
   request). A visitor holds only `Everyone`; a signed-in user also `Signed-in users`.
 
@@ -359,4 +362,28 @@ members. The flash says how many rules were left out.
 screen), it shows Allowed or Denied and the rule that decided it, with its target, its scope and whether it was set on a parent
 item (`ExplainAsync`, `PermissionExplanation`). A user who can't sign in is reported as such. The explanation is that of
 `IPermissionService`, so it matches what the CMS enforces.
+
+## 12. Tokens, MCP and seeding
+
+**A token can be limited to permissions** (`ApiTokens.Permissions`, Mcp). Its user picks, on the API tokens page, **Full
+access** (null: the user's rights), **Read only** (`content.view`) or a list from the catalogue. The token's principal carries
+`wwc:token_permissions` (the list, plus `mcp.use`), and `PermissionSubject.Limit` makes every check ask both: the user's rules
+and the token's list (§4). A limited token is never an Admin: `PermissionSubject.HasAllRights` is false, so the system-Admin
+bypass, `ISiteGrantService`'s Admin checks (which guard the catalogue tools: sites, tenants, settings) and the review bypass
+(§10) all treat it as a user. A token cannot widen its own list: there is no MCP tool for tokens.
+
+**MCP rule tools** (UserManagement, `PermissionToolset`), each needing `roles.manage` and going through `IPermissionRuleAdmin`
+(§11), so they refuse what the screens refuse:
+
+| Tool | Does |
+|---|---|
+| `list_permissions` | The catalogue: permissions (key, name, kind, module) and targets (kind, key, name, group) |
+| `list_permission_rules(role?, nodeId?)` | A role's rules (and its rules on items the caller may view), or an item's rules |
+| `set_permission_rule(role, permission, effect, target?, targetKey?, nodeId?, coverage?, scope?, ownContentOnly?, culture?, segment?, versionState?)` | Sets a rule: one that says the same but for its effect is replaced, keeping its id (`IPermissionRuleAdmin.SetRuleAsync`) |
+| `remove_permission_rule(ruleId, nodeId?)` | Removes a rule (`nodeId` for an item rule) |
+| `explain_permission(permission, role? / userEmail?, target?, targetKey?, nodeId?)` | The decision and the rule that made it, as on the screens |
+
+**Seeded rules.** A content seed document's `permissions` block seeds rules, each like a seed item: applied again only when
+its JSON changes, so an admin's change stays until then. The format and its ledgers are in
+[Area 15 §12](15-content-seeding.md#12-other-top-level-blocks-icontentseedblockhandler).
 

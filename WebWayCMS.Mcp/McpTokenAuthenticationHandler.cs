@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Hosting;
 
 namespace WebWayCMS.Mcp;
@@ -99,8 +100,12 @@ internal sealed class McpTokenAuthenticationHandler : AuthenticationHandler<Auth
             return AuthenticateResult.Fail("The token's user has not confirmed their email address.");
 
         var principal = await _principals.CreateAsync(user);
+        var claims = principal.Claims.Append(new Claim(TokenIdClaimType, token.Id.ToString()));
+        // A limited token may use only its permissions (and MCP itself, which it exists for); a permission check asks both.
+        if (token.Permissions != null)
+            claims = claims.Append(new Claim(PermissionSubject.TokenPermissionsClaim, $"{token.Permissions} {McpPermissions.Use}"));
         var identity = new ClaimsIdentity(
-            principal.Claims.Append(new Claim(TokenIdClaimType, token.Id.ToString())),
+            claims,
             SchemeName,
             ClaimTypes.Name,
             ClaimTypes.Role);

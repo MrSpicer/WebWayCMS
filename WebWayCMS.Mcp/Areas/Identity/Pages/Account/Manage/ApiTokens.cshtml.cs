@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Hosting;
@@ -28,7 +29,13 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
         /// <summary>The expiry choices offered on the create form, in days (0 = never).</summary>
         public static readonly int[] ExpiryDayOptions = [0, 30, 90, 365];
 
+        /// <summary>The access choices on the create form.</summary>
+        public const string FullAccess = "full";
+        public const string ReadOnlyAccess = "read";
+        public const string CustomAccess = "custom";
+
         private const string UnknownSiteMessage = "Choose the token's sites from the list.";
+        private const string UnknownPermissionMessage = "Choose the token's permissions from the list.";
 
         private readonly UserManager<IdentityUser> _userManager;
         private readonly IConfiguration _configuration;
@@ -65,6 +72,19 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
 
         [BindProperty]
         public int ExpiresInDays { get; set; } = 90;
+
+        /// <summary>Full access, read only or the custom <see cref="Permissions"/>.</summary>
+        [BindProperty]
+        public string Access { get; set; } = FullAccess;
+
+        /// <summary>The permissions ticked for a custom token.</summary>
+        [BindProperty]
+        public List<string> Permissions { get; set; } = [];
+
+        /// <summary>The permissions a custom token may be limited to: the catalogue's, content actions first.</summary>
+        public IReadOnlyList<PermissionDefinition> Choices
+            => HttpContext.RequestServices.GetService<IPermissionCatalogue>()?.Permissions
+                .OrderBy(p => p.Kind).ToList() ?? [];
 
         [TempData]
         public string? StatusMessage { get; set; }
@@ -107,7 +127,30 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
                 return RedirectToPage();
             }
 
-            var result = await tokens.CreateAsync(userId, Name ?? string.Empty, expires, SiteIds, ct);
+            IReadOnlyCollection<string>? permissions;
+            switch (Access)
+            {
+                case FullAccess:
+                    permissions = null;
+                    break;
+                case ReadOnlyAccess:
+                    permissions = ApiTokenRules.ReadOnlyPermissions;
+                    break;
+                case CustomAccess:
+                    var known = Choices.Select(p => p.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    if (!Permissions.TrueForAll(known.Contains))
+                    {
+                        ErrorMessage = UnknownPermissionMessage;
+                        return RedirectToPage();
+                    }
+                    permissions = Permissions;
+                    break;
+                default:
+                    ErrorMessage = UnknownPermissionMessage;
+                    return RedirectToPage();
+            }
+
+            var result = await tokens.CreateAsync(userId, Name ?? string.Empty, expires, SiteIds, permissions, ct);
             if (!result.Success)
             {
                 ErrorMessage = result.ErrorMessage;

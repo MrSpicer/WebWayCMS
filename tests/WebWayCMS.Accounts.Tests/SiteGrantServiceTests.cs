@@ -8,6 +8,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
 
 namespace WebWayCMS.Data.Tests;
@@ -95,6 +96,24 @@ public class SiteGrantServiceTests
         await _context.SaveChangesAsync();
         await Grant(SiteGrantScope.System, null);
         Assert.That(await _service.IsTenantAdminAsync(Caller(_userId), Guid.NewGuid()), Is.True);
+    }
+
+    [Test]
+    public async Task AdminChecks_ALimitedToken_IsNeverAnAdmin()
+    {
+        await Grant(SiteGrantScope.System, null);
+        var limited = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, _userId), new Claim(PermissionSubject.TokenPermissionsClaim, "users.manage mcp.use")], "Bearer"));
+        var all = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, _userId), new Claim(PermissionSubject.TokenPermissionsClaim, "* mcp.use")], "Bearer"));
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await _service.IsSystemAdminAsync(limited), Is.False);
+            Assert.That(await _service.IsSiteAdminAsync(limited, _site, _tenant), Is.False);
+            Assert.That(await _service.IsTenantAdminAsync(limited, _tenant), Is.False);
+            Assert.That(await _service.IsSystemAdminAsync(all), Is.True, "a token holding * is not limited");
+        });
     }
 
     [Test]

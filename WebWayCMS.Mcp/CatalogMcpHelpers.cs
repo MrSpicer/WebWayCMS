@@ -23,7 +23,7 @@ internal static class CatalogMcpHelpers
             throw new McpException(ForbiddenMessage);
         var allowed = grants != null
             ? await grants.IsSystemAdminAsync(caller.User, ct)
-            : caller.User.HasClaim(PermissionSubject.SystemAdminClaim, "true");
+            : PermissionSubject.From(caller.User).HasAllRights;
         if (!allowed)
             throw new McpException(ForbiddenMessage);
     }
@@ -35,7 +35,7 @@ internal static class CatalogMcpHelpers
             throw new McpException(SiteForbiddenMessage);
         var allowed = grants != null
             ? await grants.IsSiteAdminAsync(caller.User, siteId, tenantId, ct)
-            : caller.User.HasClaim(PermissionSubject.SystemAdminClaim, "true");
+            : PermissionSubject.From(caller.User).HasAllRights;
         if (!allowed)
             throw new McpException(SiteForbiddenMessage);
     }

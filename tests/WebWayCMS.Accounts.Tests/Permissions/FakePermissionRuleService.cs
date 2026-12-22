@@ -34,10 +34,15 @@ public sealed class FakePermissionRuleService : IPermissionRuleService
         return Task.FromResult<(bool, string?)>((true, null));
     }
 
+    /// <summary>When set, every removal fails with this message.</summary>
+    public string? FailRemoves { get; set; }
+
     public Task<(bool Success, string? ErrorMessage)> RemoveAsync(Guid id, CancellationToken ct = default)
-        => Task.FromResult<(bool, string?)>(Rules.RemoveAll(r => r.Id == id) > 0
-            ? (true, null)
-            : (false, PermissionRuleService.NotFoundMessage));
+        => Task.FromResult<(bool, string?)>(FailRemoves != null
+            ? (false, FailRemoves)
+            : Rules.RemoveAll(r => r.Id == id) > 0
+                ? (true, null)
+                : (false, PermissionRuleService.NotFoundMessage));
 
     public Task<(bool Success, string? ErrorMessage)> RenameRoleAsync(string oldName, string newName, CancellationToken ct = default)
         => throw new NotSupportedException();

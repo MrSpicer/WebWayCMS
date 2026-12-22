@@ -16,5 +16,8 @@ public enum PermissionDecisionReason
     System = 3,
 
     /// <summary>No rule applies, and published content is public.</summary>
-    PublishedIsPublic = 4
+    PublishedIsPublic = 4,
+
+    /// <summary>The permission is outside the subject's limit (a limited API token).</summary>
+    TokenLimit = 5
 }

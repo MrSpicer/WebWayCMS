@@ -159,6 +159,24 @@ public class PermissionRuleSetTests
     }
 
     [Test]
+    public void Evaluate_APermissionOutsideTheLimit_IsDenied_BeforeAnyRule()
+    {
+        var rules = new PermissionRuleSet([Rule("Editor", Edit, Allow)]);
+        var limited = Editor with { Limit = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ContentPermissions.View } };
+        var admin = new PermissionSubject("a", new HashSet<string>(), true, true) { Limit = limited.Limit };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rules.Evaluate(limited, EditFaq, Tenant, Site), Is.EqualTo(new PermissionDecision(false, PermissionDecisionReason.TokenLimit)));
+            Assert.That(rules.Evaluate(admin, EditFaq, Tenant, Site).Reason, Is.EqualTo(PermissionDecisionReason.TokenLimit));
+            Assert.That(rules.Evaluate(admin, new PermissionRequest(ContentPermissions.View), Tenant, Site).Reason,
+                Is.EqualTo(PermissionDecisionReason.SystemAdmin));
+            Assert.That(rules.Evaluate(Editor, EditFaq, Tenant, Site).Allowed, Is.True);
+            Assert.That(new PermissionEvaluator(admin, rules, Tenant, Site).IsUnrestricted, Is.False);
+        });
+    }
+
+    [Test]
     public void Evaluate_ASystemAdmin_IsNeverChecked()
     {
         var admin = Editor with { IsSystemAdmin = true };

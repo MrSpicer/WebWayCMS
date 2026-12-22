@@ -8,8 +8,8 @@ public sealed record PermissionEvaluator(PermissionSubject? Subject, PermissionR
 {
     private static readonly PermissionDecision SystemDecision = new(true, PermissionDecisionReason.System);
 
-    /// <summary>The system or a system Admin: every request is allowed.</summary>
-    public bool IsUnrestricted => Subject is null || Subject.IsSystemAdmin;
+    /// <summary>The system or a system Admin with no limit: every request is allowed.</summary>
+    public bool IsUnrestricted => Subject is null || Subject.HasAllRights;
 
     /// <summary>The decision for <paramref name="request"/>.</summary>
     public PermissionDecision Decide(PermissionRequest request)

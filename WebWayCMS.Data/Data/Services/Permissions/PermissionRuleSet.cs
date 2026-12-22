@@ -7,7 +7,8 @@ namespace WebWayCMS.Data.Services.Permissions;
 /// its parents nearest first, then the content type or component, then everything. On that target a site rule beats a
 /// tenant rule, which beats a system rule; then a real role beats Signed-in users, which beat Everyone; then Deny beats
 /// Allow. A rule for <c>*</c> counts as a rule for each permission. A rule whose condition doesn't match is ignored.
-/// With no rule, published content may be viewed and everything else is denied.
+/// With no rule, published content may be viewed and everything else is denied. A permission outside the subject's limit (a
+/// limited API token's) is denied before any of that.
 /// </summary>
 public sealed class PermissionRuleSet
 {
@@ -34,6 +35,8 @@ public sealed class PermissionRuleSet
     {
         ArgumentNullException.ThrowIfNull(subject);
         ArgumentNullException.ThrowIfNull(request);
+        if (!subject.Permits(request.Permission))
+            return new PermissionDecision(false, PermissionDecisionReason.TokenLimit);
         if (subject.IsSystemAdmin)
             return new PermissionDecision(true, PermissionDecisionReason.SystemAdmin);
 

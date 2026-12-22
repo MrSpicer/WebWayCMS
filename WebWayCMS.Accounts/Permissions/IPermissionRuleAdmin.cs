@@ -32,6 +32,14 @@ public interface IPermissionRuleAdmin
     /// <summary>Adds a rule (a conditional or an item rule); a tenant or site rule without a scope id gets the current one.</summary>
     Task<(bool Success, string? ErrorMessage)> AddRuleAsync(ClaimsPrincipal actor, PermissionRuleDTO rule, CancellationToken ct = default);
 
+    /// <summary>
+    /// Adds <paramref name="rule"/>, or changes the effect of the rule that already says the same for the same role, target,
+    /// scope and conditions (so there is never a second one). Checked as an add, and when it replaces a Deny with an Allow also
+    /// as that Deny's removal. Returns the rule as stored.
+    /// </summary>
+    Task<(bool Success, string? ErrorMessage, PermissionRuleDTO? Rule)> SetRuleAsync(
+        ClaimsPrincipal actor, PermissionRuleDTO rule, CancellationToken ct = default);
+
     /// <summary>Removes a role rule, or with <paramref name="nodeId"/> a rule of that item.</summary>
     Task<(bool Success, string? ErrorMessage)> RemoveRuleAsync(
         ClaimsPrincipal actor, Guid ruleId, Guid? nodeId = null, CancellationToken ct = default);
