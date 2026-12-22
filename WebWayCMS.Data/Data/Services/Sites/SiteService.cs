@@ -612,8 +612,8 @@ public sealed class SiteService : ISiteService
     }
 
     /// <summary>
-    /// Removes a site's nodes for good (the database removes their versions with them), its routes and its seed ledger in
-    /// one transaction. A node that was only marked deleted, and a route, still refer to the site.
+    /// Removes a site's nodes for good (the database removes their versions with them), its routes, its seed ledger and its recycle bin
+    /// entries in one transaction. A node that was only marked deleted, and a route, still refer to the site.
     /// </summary>
     private static async Task RemoveSiteContentAsync(
         CmsDbContext content, ContentStoreHooks? hooks, Guid siteId, List<ContentNode> nodes, CancellationToken ct)
@@ -639,6 +639,8 @@ public sealed class SiteService : ISiteService
             .Where(r => r.SiteId == siteId).ToListAsync(ct));
         content.Set<ContentSeedRecordDTO>().RemoveRange(await content.Set<ContentSeedRecordDTO>()
             .Where(r => r.SiteId == siteId).ToListAsync(ct));
+        content.Set<RecycleBinEntryDTO>().RemoveRange(await content.Set<RecycleBinEntryDTO>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+            .Where(e => e.SiteId == siteId).ToListAsync(ct));
         content.Set<ContentNode>().RemoveRange(nodes);
         await content.SaveChangesAsync(ct);
         if (transaction != null)

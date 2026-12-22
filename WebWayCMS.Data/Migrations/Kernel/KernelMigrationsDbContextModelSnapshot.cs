@@ -361,6 +361,9 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.Property<DateTime?>("PublishedUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("RecycleBinEntryId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Segment")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -393,6 +396,9 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.HasIndex("PublishStartUtc")
                         .HasDatabaseName("IX_ContentVersions_PublishStartUtc")
                         .HasFilter("\"PublishStartUtc\" IS NOT NULL");
+
+                    b.HasIndex("RecycleBinEntryId")
+                        .HasFilter("\"RecycleBinEntryId\" IS NOT NULL");
 
                     b.HasIndex("Slug");
 
@@ -695,6 +701,68 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.ToTable("PermissionRules", (string)null);
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.RecycleBinEntryDTO", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentTypeKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Culture")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("DeletedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Segment")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NodeId");
+
+                    b.HasIndex("SiteId", "DeletedUtc");
+
+                    b.ToTable("RecycleBinEntries", (string)null);
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.RecycleBinEntryNodeDTO", b =>
+                {
+                    b.Property<Guid>("EntryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Depth")
+                        .HasColumnType("integer");
+
+                    b.HasKey("EntryId", "NodeId");
+
+                    b.HasIndex("NodeId");
+
+                    b.ToTable("RecycleBinEntryNodes", (string)null);
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.RouteDTO", b =>
                 {
                     b.Property<Guid>("VersionId")
@@ -955,6 +1023,11 @@ namespace WebWayCMS.Data.Migrations.Kernel
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("WebWayCMS.Data.Models.RecycleBinEntryDTO", null)
+                        .WithMany()
+                        .HasForeignKey("RecycleBinEntryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.OwnsMany("WebWayCMS.Data.Models.CustomField", "CustomFields", b1 =>
                         {
                             b1.Property<Guid>("ContentVersionId");
@@ -1043,6 +1116,21 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.Navigation("Version");
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.RecycleBinEntryNodeDTO", b =>
+                {
+                    b.HasOne("WebWayCMS.Data.Models.RecycleBinEntryDTO", null)
+                        .WithMany("Members")
+                        .HasForeignKey("EntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("WebWayCMS.Data.Models.ContentNode", null)
+                        .WithMany()
+                        .HasForeignKey("NodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.RouteDTO", b =>
                 {
                     b.HasOne("WebWayCMS.Data.Models.ContentVersion", "Version")
@@ -1099,6 +1187,11 @@ namespace WebWayCMS.Data.Migrations.Kernel
             modelBuilder.Entity("WebWayCMS.Data.Models.ContentVersion", b =>
                 {
                     b.Navigation("Relations");
+                });
+
+            modelBuilder.Entity("WebWayCMS.Data.Models.RecycleBinEntryDTO", b =>
+                {
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("WebWayCMS.Data.Models.SiteDTO", b =>

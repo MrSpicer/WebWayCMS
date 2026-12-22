@@ -161,6 +161,7 @@ public class SiteServiceTenantDatabaseTests
             c.Set<ContentVersion>().Add(new ContentVersion { Id = version, NodeId = node, VersionNumber = 1 });
             c.Set<CMSRouteDTO>().Add(new CMSRouteDTO { Id = Guid.NewGuid(), SiteId = Site, Pattern = "/a" });
             c.Set<ContentSeedRecordDTO>().Add(new ContentSeedRecordDTO { SiteId = Site, SeedId = Guid.NewGuid(), NodeId = node, ContentTypeKey = "articles" });
+            c.Set<RecycleBinEntryDTO>().Add(new RecycleBinEntryDTO { Id = Guid.NewGuid(), SiteId = Site, NodeId = node, ContentTypeKey = "articles", Title = "A" });
             c.Set<SiteDTO>().Single(s => s.Id == Site).DefaultPageLayoutNodeId = layout;
         });
         return (node, version);
@@ -173,6 +174,7 @@ public class SiteServiceTenantDatabaseTests
         {
             Assert.That(tenant.Set<ContentNode>().Count(), Is.EqualTo(1));
             Assert.That(tenant.Set<CMSRouteDTO>().Any() || tenant.Set<ContentSeedRecordDTO>().Any(), Is.False);
+            Assert.That(tenant.Set<RecycleBinEntryDTO>().Any(), Is.False);
             Assert.That(tenant.Set<SiteDTO>().Single().DefaultPageLayoutNodeId, Is.Null);
         });
     }

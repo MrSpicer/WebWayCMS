@@ -13,7 +13,7 @@ namespace WebWayCMS.Data.DbContexts;
 public static class CmsQueryFilters
 {
     /// <summary>
-    /// Scopes reads to the current site (<see cref="CmsDbContext.CurrentSiteId"/>): nodes, routes, versions (by their
+    /// Scopes reads to the current site (<see cref="CmsDbContext.CurrentSiteId"/>): nodes, routes, recycle bin entries, versions (by their
     /// node) and every versioned content type (by its version's node), host types included. Off when the context has
     /// no site context (<see cref="CmsDbContext.SiteFilterEnabled"/>).
     /// </summary>
@@ -49,6 +49,7 @@ public static class CmsQueryFilters
         modelBuilder.Entity<ContentNode>().HasQueryFilter(Site, Filter(typeof(ContentNode), NodeSite, tenantWide: true));
         modelBuilder.Entity<ContentVersion>().HasQueryFilter(Site, Filter(typeof(ContentVersion), VersionSite, tenantWide: true));
         modelBuilder.Entity<CMSRouteDTO>().HasQueryFilter(Site, Filter(typeof(CMSRouteDTO), e => Expression.Property(e, nameof(CMSRouteDTO.SiteId)), tenantWide: false));
+        modelBuilder.Entity<RecycleBinEntryDTO>().HasQueryFilter(Site, Filter(typeof(RecycleBinEntryDTO), e => Expression.Property(e, nameof(RecycleBinEntryDTO.SiteId)), tenantWide: true));
 
         // A filter goes on a hierarchy's root only.
         var versioned = modelBuilder.Model.GetEntityTypes()

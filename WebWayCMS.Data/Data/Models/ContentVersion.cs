@@ -52,6 +52,12 @@ public record ContentVersion
 
     public Guid ChangeSetId { get; set; }
 
+    /// <summary>
+    /// The recycle bin entry of a deleted translation: its versions stay, out of every read, until it is restored or
+    /// purged. Null otherwise (a whole deleted item is marked on its node).
+    /// </summary>
+    public Guid? RecycleBinEntryId { get; set; }
+
     public List<CustomField> CustomFields { get; set; } = new();
 
     /// <summary>The relations this version owns (auto-included with the version).</summary>
