@@ -1,6 +1,7 @@
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.RecycleBin;
 using WebWayCMS.Data.Services.Review;
 
 namespace WebWayCMS.Services.Permissions;
@@ -10,7 +11,8 @@ namespace WebWayCMS.Services.Permissions;
 /// item, for the actor, by the permission rules. The item's component (its widget or page type,
 /// <see cref="IContentComponentDescriber"/>) is a target too; a save that gives the item another component also needs a create
 /// of that component (using it). Approving one's own change also needs <see cref="ContentPermissions.ApproveOwn"/>, and a type
-/// that needs approval (<see cref="IContentReviewPolicy"/>) is published only from an approved draft. The system is always allowed.
+/// that needs approval (<see cref="IContentReviewPolicy"/>) is published only from an approved draft. A purge from the recycle bin
+/// is also allowed to who may empty it and to the owner of everything it deletes. The system is always allowed.
 /// </summary>
 public sealed class PermissionLifecycleGuard : IContentAuthorizationGuard
 {
@@ -18,19 +20,22 @@ public sealed class PermissionLifecycleGuard : IContentAuthorizationGuard
     private readonly IContentAncestry _ancestry;
     private readonly IReadOnlyList<IContentComponentDescriber> _components;
     private readonly IContentReviewPolicy? _review;
+    private readonly IRecycleBinStore? _bin;
 
     /// <summary>A publish of a type that needs approval, of a draft not yet approved.</summary>
     public const string ApprovalRequiredMessage = "This draft must be approved before it is published.";
 
     /// <param name="review">Which types need approval before a publish; null when none does.</param>
+    /// <param name="bin">The recycle bin, for a purge by the owner of what it deletes; null without one.</param>
     public PermissionLifecycleGuard(
         IPermissionService permissions, IContentAncestry ancestry, IEnumerable<IContentComponentDescriber>? components = null,
-        IContentReviewPolicy? review = null)
+        IContentReviewPolicy? review = null, IRecycleBinStore? bin = null)
     {
         _permissions = permissions ?? throw new ArgumentNullException(nameof(permissions));
         _ancestry = ancestry ?? throw new ArgumentNullException(nameof(ancestry));
         _components = components?.ToList() ?? [];
         _review = review;
+        _bin = bin;
     }
 
     public async Task<ContentGuardDecision> CheckAsync(ContentLifecycleRequest request, CancellationToken ct = default)
@@ -63,11 +68,35 @@ public sealed class PermissionLifecycleGuard : IContentAuthorizationGuard
         foreach (var check in checks)
         {
             var decision = await _permissions.CheckAsync(subject, check, ct);
-            if (!decision.Allowed)
+            if (!decision.Allowed && !(request.Action == ContentLifecycleAction.Purge && await MayPurgeAnywayAsync(request, subject, ct)))
                 return ContentGuardDecision.Deny(ContentLifecycle.DeniedMessage(request.Action));
         }
         return ContentGuardDecision.Allow;
     }
+
+    /// <summary>
+    /// A purge without <see cref="ContentPermissions.Purge"/>: allowed to who may empty the bin, and to who created every
+    /// content item the entry holds (a page's zones and widgets count as the page's).
+    /// </summary>
+    private async Task<bool> MayPurgeAnywayAsync(ContentLifecycleRequest request, PermissionSubject subject, CancellationToken ct)
+    {
+        if ((await _permissions.CheckAsync(subject, new PermissionRequest(KernelPermissions.EmptyRecycleBin), ct)).Allowed)
+            return true;
+        if (subject.UserId == null || _bin == null || request.RecycleBinEntryId is not { } entryId
+            || await _bin.GetAsync(entryId, ct) is not { } entry)
+            return false;
+
+        var content = entry.Culture != null
+            ? [entry.NodeId]
+            : (await _bin.GetMemberTypesAsync(entry, ct)).Where(m => !IsZoneStructure(m.Value)).Select(m => m.Key).ToList();
+        var facts = await _ancestry.DescribeManyAsync(content, request.Variant, ct);
+        return content.Count > 0 && content.All(id =>
+            facts.TryGetValue(id, out var item) && string.Equals(item.CreatedBy, subject.UserId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool IsZoneStructure(string contentType)
+        => string.Equals(contentType, "contentzones", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(contentType, "contentzoneitems", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The item's component: the one it has (an existing item's current draft) and the one the write names; null for a type
@@ -139,6 +168,8 @@ public sealed class PermissionLifecycleGuard : IContentAuthorizationGuard
         ContentLifecycleAction.Submit => [ContentPermissions.Submit],
         ContentLifecycleAction.Approve => [ContentPermissions.Approve],
         ContentLifecycleAction.Reject => [ContentPermissions.Reject],
+        ContentLifecycleAction.RestoreDeleted => [ContentPermissions.RestoreDeleted],
+        ContentLifecycleAction.Purge => [ContentPermissions.Purge],
         _ => [ContentPermissions.Edit, ContentPermissions.Publish],
     };
 }

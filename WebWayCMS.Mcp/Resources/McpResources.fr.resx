@@ -240,4 +240,13 @@
   <data name="The token's permissions are not valid." xml:space="preserve">
     <value>Les autorisations du jeton ne sont pas valides.</value>
   </data>
+  <data name="Restore deleted" xml:space="preserve">
+    <value>Restaurer les éléments supprimés</value>
+  </data>
+  <data name="Delete for good" xml:space="preserve">
+    <value>Supprimer définitivement</value>
+  </data>
+  <data name="Empty the recycle bin" xml:space="preserve">
+    <value>Vider la corbeille</value>
+  </data>
 </root>

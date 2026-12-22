@@ -112,6 +112,23 @@ public class RecycleBinPurgeTests
     }
 
     [Test]
+    public async Task RestoreAsync_AVersionOfABinnedTranslation_IsNotFound()
+    {
+        var (node, entry) = await BinnedTranslationAsync();
+
+        await using var ctx = NewContext();
+        var tagged = await ctx.Set<ContentVersion>().Where(v => v.RecycleBinEntryId == entry.Id).Select(v => v.Id).FirstAsync();
+        var result = await Store(ctx).RestoreAsync(tagged);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result.Success, Is.False);
+            Assert.That(result.ErrorMessage, Is.EqualTo("Version not found."));
+            Assert.That(await ctx.Set<ContentVersion>().CountAsync(v => v.NodeId == node && v.RecycleBinEntryId == null && v.Culture == "fr"), Is.Zero);
+        });
+    }
+
+    [Test]
     public async Task GetMemberTypesAsync_AndRemoveAsync()
     {
         await using var ctx = NewContext();

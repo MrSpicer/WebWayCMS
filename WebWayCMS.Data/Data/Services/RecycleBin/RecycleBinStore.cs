@@ -161,6 +161,46 @@ public sealed class RecycleBinStore : IRecycleBinStore
         return new RecycleBinRestoreResult(true, Notice: notices.Count == 0 ? null : string.Join(" ", notices), NodeId: root.Id);
     }
 
+    public async Task<RecycleBinPage> ListAsync(RecycleBinListQuery query, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var entries = _context.Set<RecycleBinEntryDTO>().AsNoTracking();
+        if (!string.IsNullOrEmpty(query.ContentType))
+            entries = entries.Where(e => e.ContentTypeKey == query.ContentType);
+        if (query.Visible is { } visible)
+        {
+            var allowed = _context.Set<ContentVersion>()
+                .Where(v => v.IsCurrentDraft && v.Culture == string.Empty && v.Segment == string.Empty)
+                .Where(visible)
+                .Select(v => v.NodeId);
+            var createdBy = query.CreatedBy;
+            var own = _context.Set<ContentNode>().Where(n => createdBy != null && n.CreatedBy == createdBy).Select(n => n.Id);
+            entries = entries.Where(e => allowed.Contains(e.NodeId) || own.Contains(e.NodeId));
+        }
+        var total = await entries.CountAsync(ct);
+        var page = await entries
+            .OrderByDescending(e => e.DeletedUtc).ThenBy(e => e.Id)
+            .Skip(Math.Max(0, query.Skip)).Take(Math.Max(1, query.Take))
+            .Include(e => e.Members)
+            .ToListAsync(ct);
+        return new RecycleBinPage(page, total);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListIdsAsync(DateTime? deletedBefore = null, CancellationToken ct = default)
+        => await _context.Set<RecycleBinEntryDTO>().AsNoTracking()
+            .Where(e => deletedBefore == null || e.DeletedUtc < deletedBefore)
+            .OrderBy(e => e.DeletedUtc).ThenBy(e => e.Id)
+            .Select(e => e.Id)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<string>> ListContentTypesAsync(CancellationToken ct = default)
+        => await _context.Set<RecycleBinEntryDTO>().AsNoTracking()
+            .Select(e => e.ContentTypeKey).Distinct().OrderBy(t => t)
+            .ToListAsync(ct);
+
+    public Task<ContentNode?> GetNodeAsync(Guid nodeId, CancellationToken ct = default)
+        => _context.Set<ContentNode>().AsNoTracking().FirstOrDefaultAsync(n => n.Id == nodeId, ct);
+
     public async Task<IReadOnlyDictionary<Guid, string>> GetMemberTypesAsync(RecycleBinEntryDTO entry, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -190,6 +230,9 @@ public sealed class RecycleBinStore : IRecycleBinStore
         {
             _context.Set<RecycleBinEntryDTO>().Remove(row);
             await _context.SaveChangesAsync(ct);
+            if (_recorder != null)
+                await _recorder.RecordAsync(new ContentChange(entry.NodeId, entry.ContentTypeKey, Guid.Empty, _changeSetScope.Current,
+                    ContentChangeKind.Purged, new ContentVariant(entry.Culture ?? string.Empty, entry.Segment ?? string.Empty)), ct);
         }
     }
 

@@ -10,15 +10,15 @@ namespace WebWayCMS.Data.Tests.Permissions;
 public class PermissionDeclarationTests
 {
     [Test]
-    public void ContentPermissions_AreTwelveDistinctContentActions()
+    public void ContentPermissions_AreFourteenDistinctContentActions()
     {
         var keys = ContentPermissions.Definitions.Select(d => d.Key).ToList();
         Assert.Multiple(() =>
         {
-            Assert.That(keys, Has.Count.EqualTo(12));
+            Assert.That(keys, Has.Count.EqualTo(14));
             Assert.That(keys, Is.Unique);
             Assert.That(ContentPermissions.Definitions.All(d => d.Kind == PermissionKind.ContentAction && d.Module == "Kernel"));
-            Assert.That(keys, Does.Contain(ContentPermissions.ApproveOwn));
+            Assert.That(keys, Does.Contain(ContentPermissions.ApproveOwn).And.Contain(ContentPermissions.RestoreDeleted).And.Contain(ContentPermissions.Purge));
         });
     }
 
@@ -27,11 +27,11 @@ public class PermissionDeclarationTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(KernelPermissions.Definitions.Select(d => d.Key), Is.EqualTo(new[] { KernelPermissions.ManageSettings, KernelPermissions.UseAdmin }));
+            Assert.That(KernelPermissions.Definitions.Select(d => d.Key), Is.EqualTo(new[] { KernelPermissions.ManageSettings, KernelPermissions.UseAdmin, KernelPermissions.EmptyRecycleBin }));
             Assert.That(KernelPermissions.DefaultRules, Has.One.EqualTo(new PermissionDefaultRule(UserProfileRules.AdminRole, ContentPermissions.All)));
             var editor = KernelPermissions.DefaultRules.Where(r => r.RoleName == UserProfileRules.EditorRole).Select(r => r.Permission).ToList();
-            Assert.That(editor, Does.Contain(ContentPermissions.Publish).And.Contain(ContentPermissions.Create).And.Contain(KernelPermissions.UseAdmin));
-            Assert.That(editor, Does.Not.Contain(ContentPermissions.Delete).And.Not.Contain(ContentPermissions.Approve));
+            Assert.That(editor, Does.Contain(ContentPermissions.Publish).And.Contain(ContentPermissions.Create).And.Contain(KernelPermissions.UseAdmin).And.Contain(ContentPermissions.RestoreDeleted));
+            Assert.That(editor, Does.Not.Contain(ContentPermissions.Delete).And.Not.Contain(ContentPermissions.Approve).And.Not.Contain(ContentPermissions.Purge));
             Assert.That(KernelPermissions.DefaultRules.Where(r => r.Effect == PermissionEffect.Allow)
                 .All(r => r.TargetKind == PermissionTargetKind.Everything && r.TargetKey == null));
             Assert.That(KernelPermissions.DefaultRules.Where(r => r.Effect == PermissionEffect.Deny), Is.EqualTo(

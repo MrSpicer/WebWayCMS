@@ -25,4 +25,5 @@ public readonly record struct ContentOperation(
     Guid? NodeId = null,
     Guid? RootNodeId = null,
     ContentVariant Variant = default,
-    string? ComponentKey = null);
+    string? ComponentKey = null,
+    Guid? RecycleBinEntryId = null);

@@ -16,10 +16,11 @@ public sealed record ContentLifecycleRequest(
     Guid? RootNodeId,
     ContentActor Actor,
     ContentVariant Variant = default,
-    string? ComponentKey = null)
+    string? ComponentKey = null,
+    Guid? RecycleBinEntryId = null)
 {
     /// <summary>The request for <paramref name="operation"/> by <paramref name="actor"/>.</summary>
     public static ContentLifecycleRequest For(ContentOperation operation, ContentActor actor)
         => new(operation.Action, operation.ContentTypeKey, operation.NodeId, operation.RootNodeId, actor, operation.Variant,
-            operation.ComponentKey);
+            operation.ComponentKey, operation.RecycleBinEntryId);
 }

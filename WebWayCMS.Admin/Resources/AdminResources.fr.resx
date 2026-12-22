@@ -1281,4 +1281,13 @@
   <data name="Rule removed." xml:space="preserve">
     <value>Règle supprimée.</value>
   </data>
+  <data name="Restore deleted" xml:space="preserve">
+    <value>Restaurer les éléments supprimés</value>
+  </data>
+  <data name="Delete for good" xml:space="preserve">
+    <value>Supprimer définitivement</value>
+  </data>
+  <data name="Empty the recycle bin" xml:space="preserve">
+    <value>Vider la corbeille</value>
+  </data>
 </root>

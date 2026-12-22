@@ -44,6 +44,7 @@ using WebWayCMS.Services;
 using WebWayCMS.Services.ContentSeeding;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Permissions;
+using WebWayCMS.Services.RecycleBin;
 using WebWayCMS.Services.Relations;
 using WebWayCMS.TagHelpers;
 using WebWayCMS.ViewComponents;
@@ -115,6 +116,8 @@ internal static class CmsRenderingRegistration
         services.AddScoped<ContentLifecycle>();
         // Fails closed: with no authorization guard (no admin, none from the host) only the system may write.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentLifecycleGuard, AuthorizationLifecycleGuard>());
+        // Nothing changes an item in the recycle bin until it is restored.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentLifecycleGuard, RecycleBinLifecycleGuard>());
         services.AddScoped<IContentLifecycle>(sp => sp.GetRequiredService<ContentLifecycle>());
         services.AddScoped<IContentChangeRecorder>(sp => sp.GetRequiredService<ContentLifecycle>());
         // Changes to roles, users' roles, permission rules and limited tokens: one event per scope, to the access handlers.
@@ -158,6 +161,7 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IRelationBinder, RelationBinder>();
         services.AddSingleton<WebWayCMS.Forms.IRelationTargets, InstalledRelationTargets>();
         services.AddScoped<IContentDeleteService, ContentDeleteService>();
+        services.AddScoped<IRecycleBinService, RecycleBinService>();
         // A delete moves the item to the recycle bin, through the same cascade.
         services.AddScoped<IRecycleBinStore, RecycleBinStore>();
         // Zones and their items are containment children of pages and container items; items' write handler only

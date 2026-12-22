@@ -223,6 +223,8 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ContentLifecycleAction.Submit => "submit",
         ContentLifecycleAction.Approve => "approve",
         ContentLifecycleAction.Reject => "reject",
+        ContentLifecycleAction.RestoreDeleted => "restore",
+        ContentLifecycleAction.Purge => "permanently delete",
         _ => "discard changes to"
     };
 
@@ -283,6 +285,8 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ContentChangeKind.Submitted => ContentLifecycleAction.Submit,
         ContentChangeKind.Approved => ContentLifecycleAction.Approve,
         ContentChangeKind.Rejected => ContentLifecycleAction.Reject,
+        ContentChangeKind.RestoredFromBin => ContentLifecycleAction.RestoreDeleted,
+        ContentChangeKind.Purged => ContentLifecycleAction.Purge,
         _ => ContentLifecycleAction.Save
     };
 

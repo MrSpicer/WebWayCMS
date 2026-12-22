@@ -1281,4 +1281,13 @@
   <data name="Rule removed." xml:space="preserve">
     <value>已删除规则。</value>
   </data>
+  <data name="Restore deleted" xml:space="preserve">
+    <value>恢复已删除内容</value>
+  </data>
+  <data name="Delete for good" xml:space="preserve">
+    <value>永久删除</value>
+  </data>
+  <data name="Empty the recycle bin" xml:space="preserve">
+    <value>清空回收站</value>
+  </data>
 </root>

@@ -866,7 +866,8 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         var historical = await _set
             .Include(e => e.Version)
             .FirstOrDefaultAsync(e => e.VersionId == versionId, ct);
-        if (historical == null)
+        // A version of a translation in the recycle bin comes back only with it.
+        if (historical == null || historical.Version.RecycleBinEntryId != null)
             return new ContentWriteResult(false, "Version not found.");
 
         var nodeId = historical.Version.NodeId;
@@ -1010,8 +1011,6 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
             _context.ChangeTracker.Clear();
             return false;
         }
-        var first = versions[0];
-        await RecordAsync(first.NodeId, Guid.Empty, ContentChangeKind.Deleted, new ContentVariant(first.Culture, first.Segment), ct);
         return true;
     }
 

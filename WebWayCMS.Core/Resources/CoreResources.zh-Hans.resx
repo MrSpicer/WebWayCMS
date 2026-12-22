@@ -1242,4 +1242,22 @@
   <data name="The slug '{0}' was taken, so it was restored as '{1}'." xml:space="preserve">
     <value>别名“{0}”已被占用，因此已恢复为“{1}”。</value>
   </data>
+  <data name="This item is in the recycle bin: restore it first." xml:space="preserve">
+    <value>此项目在回收站中：请先将其恢复。</value>
+  </data>
+  <data name="You are not allowed to permanently delete this content." xml:space="preserve">
+    <value>您无权永久删除此内容。</value>
+  </data>
+  <data name="Choose where to restore it: it needs a parent." xml:space="preserve">
+    <value>请选择恢复位置：它需要一个父项。</value>
+  </data>
+  <data name="The chosen parent was not found." xml:space="preserve">
+    <value>找不到所选的父项。</value>
+  </data>
+  <data name="It can't be restored under itself or one of its own items." xml:space="preserve">
+    <value>不能将其恢复到自身或其自身的某个项目之下。</value>
+  </data>
+  <data name="It can't be restored under that kind of item." xml:space="preserve">
+    <value>不能将其恢复到该类项目之下。</value>
+  </data>
 </root>

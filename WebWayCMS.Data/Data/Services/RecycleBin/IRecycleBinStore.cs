@@ -34,6 +34,18 @@ public interface IRecycleBinStore
     /// </summary>
     Task<RecycleBinRestoreResult> RestoreAsync(Guid entryId, RestoredParent? newParent = null, CancellationToken ct = default);
 
+    /// <summary>A page of the site's entries, newest first.</summary>
+    Task<RecycleBinPage> ListAsync(RecycleBinListQuery query, CancellationToken ct = default);
+
+    /// <summary>The ids of the site's entries deleted before <paramref name="deletedBefore"/> (all of them when null), oldest first.</summary>
+    Task<IReadOnlyList<Guid>> ListIdsAsync(DateTime? deletedBefore = null, CancellationToken ct = default);
+
+    /// <summary>The content types of the site's entries, for a filter.</summary>
+    Task<IReadOnlyList<string>> ListContentTypesAsync(CancellationToken ct = default);
+
+    /// <summary>The item <paramref name="nodeId"/> of the current site, deleted or not; null when there is none.</summary>
+    Task<ContentNode?> GetNodeAsync(Guid nodeId, CancellationToken ct = default);
+
     /// <summary>The content type of each of the entry's member nodes that still exists.</summary>
     Task<IReadOnlyDictionary<Guid, string>> GetMemberTypesAsync(RecycleBinEntryDTO entry, CancellationToken ct = default);
 
@@ -43,6 +55,6 @@ public interface IRecycleBinStore
     /// </summary>
     Task<(bool Success, string? ErrorMessage)> PurgeVariantAsync(RecycleBinEntryDTO entry, CancellationToken ct = default);
 
-    /// <summary>Removes the entry row, once its members were deleted for good.</summary>
+    /// <summary>Removes the entry row, once its members were deleted for good, and records the item as purged.</summary>
     Task RemoveAsync(RecycleBinEntryDTO entry, CancellationToken ct = default);
 }

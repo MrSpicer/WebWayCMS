@@ -38,4 +38,7 @@ public enum ContentChangeKind
 
     /// <summary>The item (or one variant of it) came back from the recycle bin as an unpublished draft.</summary>
     RestoredFromBin = 11,
+
+    /// <summary>The item (or one variant of it) was deleted for good from the recycle bin.</summary>
+    Purged = 12,
 }
