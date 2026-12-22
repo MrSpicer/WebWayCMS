@@ -9,6 +9,7 @@ using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.RecycleBin;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
@@ -213,7 +214,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
 
     public Task<List<T>> GetAllVersionsAsync(Guid nodeId, CancellationToken ct = default)
         => _set.AsNoTracking()
-               .Where(e => e.Version.NodeId == nodeId)
+               .Where(e => e.Version.NodeId == nodeId && e.Version.RecycleBinEntryId == null)
                .OrderByDescending(e => e.Version.VersionNumber)
                .ToListAsync(ct);
 
@@ -972,6 +973,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             return new ContentWriteResult(false, NotFoundMessage);
 
         var now = DateTime.UtcNow;
+        // A translation in the recycle bin keeps its numbers: a new one starts after them.
         var hasVariantVersions = await _versions.InVariant(variant).AnyAsync(v => v.NodeId == nodeId, ct);
         var number = hasVariantVersions ? await MaxVersionNumberAsync(nodeId, variant, ct) + 1 : 0;
         var note = sourceVersionId is null
@@ -1019,8 +1021,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     public const string VariantDeleteFailedMessage = "The variant could not be deleted.";
 
     /// <summary>
-    /// Deletes every version of one variant (the default variant cannot be deleted, and a live variant must be
-    /// unpublished first). Deleting the node still deletes every variant.
+    /// Moves one variant to the recycle bin (the default variant cannot be deleted, and a live variant must be
+    /// unpublished first): its versions are tagged with a new bin entry and lose the current-draft flag, so every read
+    /// skips them and the variant can be started again. Deleting the node still deletes every variant.
     /// </summary>
     public Task<ContentWriteResult> DeleteVariantAsync(Guid nodeId, ContentVariant variant, CancellationToken ct = default)
         => variant == ContentVariant.Default
@@ -1034,32 +1037,40 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     {
         using var _ = EnsureScope(ChangeSetKind.Delete, nodeId);
 
-        var versions = await _versions.InVariant(variant).Where(v => v.NodeId == nodeId).ToListAsync(ct);
+        var versions = await _versions.InVariant(variant)
+            .Where(v => v.NodeId == nodeId && v.RecycleBinEntryId == null)
+            .ToListAsync(ct);
         if (versions.Count == 0)
             return new ContentWriteResult(false, VariantNotFoundMessage);
         if (versions.Any(v => v.State == ContentVersionState.Published))
             return new ContentWriteResult(false, LiveVariantDeleteMessage);
 
-        // What the deletion hooks stage and the version delete commit together: a failed delete must leave
-        // everything intact. Joins an ambient transaction instead of nesting one.
-        var ambient = _context.Database.CurrentTransaction != null;
-        await using var transaction = ambient ? null : await _context.Database.BeginTransactionAsync(ct);
+        var title = (versions.FirstOrDefault(v => v.IsCurrentDraft) ?? versions.MaxBy(v => v.VersionNumber)!).Title;
+        var entry = new RecycleBinEntryDTO
+        {
+            Id = Guid.NewGuid(),
+            SiteId = versions[0].Node.SiteId,
+            NodeId = nodeId,
+            ContentTypeKey = _contentTypeKey,
+            Title = title.Length > RecycleBinStore.TitleMaxLength ? title[..RecycleBinStore.TitleMaxLength] : title,
+            Culture = variant.Culture,
+            Segment = variant.Segment,
+            DeletedUtc = DateTime.UtcNow,
+            DeletedBy = _changeSetScope.CurrentUserId,
+        };
+        _context.Set<RecycleBinEntryDTO>().Add(entry);
+        foreach (var version in versions)
+        {
+            version.RecycleBinEntryId = entry.Id;
+            version.IsCurrentDraft = false;
+        }
+
         try
         {
-            await _hooks.VersionsDeletingAsync(versions.Select(v => v.Id).ToList(), ct);
-
-            var rows = await _set.InVariant(variant).Where(e => e.Version.NodeId == nodeId).ToListAsync(ct);
-            _set.RemoveRange(rows);
-            _versions.RemoveRange(versions);
             await SaveChangesAsync(ct);
-
-            if (!ambient)
-                await transaction!.CommitAsync(ct);
         }
         catch (DbUpdateException)
         {
-            if (!ambient)
-                await transaction!.RollbackAsync(CancellationToken.None);
             _context.ChangeTracker.Clear();
             return new ContentWriteResult(false, VariantDeleteFailedMessage);
         }

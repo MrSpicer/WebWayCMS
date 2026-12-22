@@ -260,8 +260,10 @@ public class VariantContentStoreTests
 
         Assert.That((await store.DeleteVariantAsync(nodeId, Fr)).Success, Is.True);
 
+        // The translation goes to the recycle bin: its version stays, in an entry and no longer the current draft.
         using var check = NewContext();
-        Assert.That(await check.Set<ContentVersion>().InVariant(Fr).CountAsync(v => v.NodeId == nodeId), Is.Zero);
+        var french = await check.Set<ContentVersion>().InVariant(Fr).SingleAsync(v => v.NodeId == nodeId);
+        Assert.That((french.RecycleBinEntryId, french.IsCurrentDraft), Is.EqualTo(((Guid?)check.Set<RecycleBinEntryDTO>().Single().Id, false)));
         Assert.That(await check.Set<ContentVersion>().DefaultVariant().CountAsync(v => v.NodeId == nodeId), Is.GreaterThan(0));
     }
 
