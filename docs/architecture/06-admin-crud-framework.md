@@ -265,6 +265,9 @@ for [Area 21](21-editing-awareness.md) before the form loads (`AdminEditingScree
 "Jane is also editing this" and "Bob saved this … reload before saving". `AdminEditingController`
 (`POST /wadmin/editing/heartbeat|leave|active`) serves it. The zone editors below do the same.
 
+An item's permission rules live on `AdminContentPermissionsController` (`GET /wadmin/{contentType}/permissions/{nodeId}`, `POST …/add`
+and `…/remove`; `roles.manage` and view on the item), see [Area 24](24-permissions.md#11-permission-screens).
+
 The page-history screens live on their own controller, `AdminPageHistoryController`
 (`/wadmin/contentzones/page/{pageNodeId}/history…`) — see
 [04 → History in the Zone Editor](04-content-zone-framework.md#8b-history-in-the-zone-editor).
@@ -445,7 +448,7 @@ styled by `WebWayCMS.Accounts/Styles/admin/_admin-list.scss` (compiled into `adm
   `_RowMenu` carries `data-editing-node="{id}"`, which `editing-awareness.js` uses to add a "Jane editing" tag to the
   title cell while someone has the item (or, for a page, its zone editor) open ([Area 21](21-editing-awareness.md)).
   Then a `⋯` Bulma `dropdown is-right admin-row-menu` with a `[data-row-menu-trigger]` button holds the rest (Preview,
-  Settings, Version history, …), with Delete (`data-delete-trigger`) — and, for a page with pending changes, Unpublish —
+  Settings, Version history, Permissions for a user holding `roles.manage`, …), with Delete (`data-delete-trigger`) — and, for a page with pending changes, Unpublish —
   after a `dropdown-divider`. `admin.js` wires every row menu: one open at
   a time, outside click / Escape to close, arrow keys between items, and an upward flip near the viewport bottom.
 - Wrap the table in `div.table-container.admin-list-container` (overflow visible so menus aren't clipped) with

@@ -1,10 +1,19 @@
 @model WebWayCMS.Models.Users.UserRolesViewModel
 @using WebWayCMS.Data.Models
 @using WebWayCMS.Models.Users
+@using WebWayCMS.Data.Services.Permissions
 @*
     The User Roles widget on an admin page. Built-in roles (Admin, Editor, User) are fixed; a custom role can be
-    renamed, and deleted once it has no members. Members are assigned on each user's management screen.
+    renamed, and deleted once it has no members. Members are assigned on each user's management screen. Each role (and
+    Signed-in users, and Everyone) links to its permission matrix (?role=), which then replaces the list; any role can be
+    copied with its rules.
 *@
+@if (Model.Permissions is { } permissions)
+{
+    <partial name="~/Views/Shared/Components/UserRoles/_RolePermissions.cshtml" model="permissions" />
+}
+else
+{
 <section class="mb-5" data-testid="user-roles-widget">
     <h2 class="title is-5">@Localizer["Roles"]</h2>
 
@@ -31,9 +40,21 @@
                         </td>
                         <td data-testid="role-members">@role.MemberCount</td>
                         <td class="admin-actions-col">
+                            <div class="is-flex is-justify-content-flex-end">
+                                <a href="@UserManagementRoutes.RolePermissionsUrl(Model.ListUrl, role.Name)" class="button is-small mr-2"
+                                   data-testid="role-permissions-link">@Localizer["Permissions"]</a>
+                                <form method="post" action="@UserManagementRoutes.Action("roles/copy")" class="field has-addons mb-0 mr-2" data-testid="copy-role">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
+                                    <input type="hidden" name="name" value="@role.Name" />
+                                    <div class="control">
+                                        <input class="input is-small" name="newName" required placeholder="@Localizer["Copy as…"]"
+                                               maxlength="@UserProfileRules.MaxRoleNameLength" aria-label="@Localizer.GetString("Name of the copy of {0}", role.Name)" />
+                                    </div>
+                                    <div class="control"><button type="submit" class="button is-small">@Localizer["Copy"]</button></div>
+                                </form>
                             @if (!role.IsBuiltIn)
                             {
-                                <div class="is-flex is-justify-content-flex-end">
                                     <form method="post" action="@UserManagementRoutes.Action("roles/rename")" class="field has-addons mb-0 mr-2">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
@@ -52,8 +73,8 @@
                                                 disabled="@(role.MemberCount > 0)"
                                                 title="@(role.MemberCount > 0 ? Localizer.GetString("Remove its members first").Value : null)">@Localizer["Delete"]</button>
                                     </form>
-                                </div>
                             }
+                            </div>
                         </td>
                     </tr>
                 }
@@ -70,4 +91,11 @@
         </div>
         <div class="control"><button type="submit" class="button is-primary is-small" id="create-role-submit">@Localizer["Add role"]</button></div>
     </form>
+
+    <p class="is-size-7 mt-3" data-testid="holder-permissions">
+        @Localizer["Rules for more than one role:"]
+        <a href="@UserManagementRoutes.RolePermissionsUrl(Model.ListUrl, PermissionHolders.SignedIn)">@Localizer["Signed-in users"]</a> ·
+        <a href="@UserManagementRoutes.RolePermissionsUrl(Model.ListUrl, PermissionHolders.Everyone)">@Localizer["Everyone"]</a>
+    </p>
 </section>
+}

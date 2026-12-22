@@ -14,6 +14,9 @@ public interface IPermissionRuleService
     /// <summary>The rules of one item of the current tenant.</summary>
     Task<IReadOnlyList<PermissionRuleDTO>> ListItemRulesAsync(Guid nodeId, CancellationToken ct = default);
 
+    /// <summary>The item rules for <paramref name="roleName"/> on items of the current site.</summary>
+    Task<IReadOnlyList<PermissionRuleDTO>> ListItemRulesOfRoleAsync(string roleName, CancellationToken ct = default);
+
     /// <summary>Adds a rule; an empty id gets a new one. Refused with a message when the rule is not well formed.</summary>
     Task<(bool Success, string? ErrorMessage)> AddAsync(PermissionRuleDTO rule, CancellationToken ct = default);
 

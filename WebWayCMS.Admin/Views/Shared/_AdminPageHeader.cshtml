@@ -13,6 +13,9 @@
     var offersNew = !string.IsNullOrEmpty(Model.NewUrl) && !string.IsNullOrEmpty(Model.NewLabel)
         && (Model.NewContentType == null
             || await ContentCreateAccess.AllowsAsync(Context.RequestServices.GetService<IContentLifecycle>(), Model.NewContentType));
+    // An item of a content type links to its Permissions screen, for who may manage roles.
+    var permissionsUrl = Model.ShowPermissionsLink && Model.NodeId is { } itemId && itemId != Guid.Empty
+        && await ItemPermissionsLink.UrlAsync(Context, Url, itemId) is { } url ? url : null;
 }
 
 <div class="admin-page-header">
@@ -48,6 +51,13 @@
                 <a href="@Model.NewUrl" class="button is-primary is-small">
                     <span class="icon"><i class="fas fa-plus" aria-hidden="true"></i></span>
                     <span>@Model.NewLabel</span>
+                </a>
+            }
+            @if (permissionsUrl != null)
+            {
+                <a href="@permissionsUrl" class="button is-small" data-testid="item-permissions-link">
+                    <span class="icon"><i class="fas fa-user-lock" aria-hidden="true"></i></span>
+                    <span>@Localizer["Permissions"]</span>
                 </a>
             }
             @Model.Actions?.Invoke(null)

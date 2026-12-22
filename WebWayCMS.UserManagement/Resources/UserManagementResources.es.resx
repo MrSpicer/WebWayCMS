@@ -438,4 +438,226 @@
   <data name="{0} per page. Opens each user at edit/{{userId}} under this page." xml:space="preserve">
     <value>{0} por página. Abre cada usuario en edit/{{userId}} bajo esta página.</value>
   </data>
+  <data name="View" xml:space="preserve">
+    <value>Ver</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>Crear</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Editar</value>
+  </data>
+  <data name="Publish" xml:space="preserve">
+    <value>Publicar</value>
+  </data>
+  <data name="Unpublish" xml:space="preserve">
+    <value>Despublicar</value>
+  </data>
+  <data name="Restore a version" xml:space="preserve">
+    <value>Restaurar una versión</value>
+  </data>
+  <data name="Move and reorder" xml:space="preserve">
+    <value>Mover y reordenar</value>
+  </data>
+  <data name="Submit for approval" xml:space="preserve">
+    <value>Enviar para aprobación</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>Aprobar</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>Rechazar</value>
+  </data>
+  <data name="Approve own changes" xml:space="preserve">
+    <value>Aprobar sus propios cambios</value>
+  </data>
+  <data name="All permissions" xml:space="preserve">
+    <value>Todos los permisos</value>
+  </data>
+  <data name="Signed-in users" xml:space="preserve">
+    <value>Usuarios con sesión iniciada</value>
+  </data>
+  <data name="Everyone" xml:space="preserve">
+    <value>Todos</value>
+  </data>
+  <data name="Draft" xml:space="preserve">
+    <value>Borrador</value>
+  </data>
+  <data name="InReview" xml:space="preserve">
+    <value>En revisión</value>
+  </data>
+  <data name="Approved" xml:space="preserve">
+    <value>Aprobado</value>
+  </data>
+  <data name="Published" xml:space="preserve">
+    <value>Publicado</value>
+  </data>
+  <data name="Allow" xml:space="preserve">
+    <value>Permitir</value>
+  </data>
+  <data name="Deny" xml:space="preserve">
+    <value>Denegar</value>
+  </data>
+  <data name="Permission" xml:space="preserve">
+    <value>Permiso</value>
+  </data>
+  <data name="Permissions" xml:space="preserve">
+    <value>Permisos</value>
+  </data>
+  <data name="Rule" xml:space="preserve">
+    <value>Regla</value>
+  </data>
+  <data name="Conditions" xml:space="preserve">
+    <value>Condiciones</value>
+  </data>
+  <data name="Explain" xml:space="preserve">
+    <value>Explicar</value>
+  </data>
+  <data name="Add rule" xml:space="preserve">
+    <value>Añadir regla</value>
+  </data>
+  <data name="Only content they created" xml:space="preserve">
+    <value>Solo el contenido que crearon</value>
+  </data>
+  <data name="Add a rule with conditions" xml:space="preserve">
+    <value>Añadir una regla con condiciones</value>
+  </data>
+  <data name="Any" xml:space="preserve">
+    <value>Cualquiera</value>
+  </data>
+  <data name="Copy as…" xml:space="preserve">
+    <value>Copiar como…</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copiar</value>
+  </data>
+  <data name="Each cell sets a rule at this scope: Allow, Deny, or Inherit (no rule). In grey: what the role gets without the cell's rule, from wider targets and scopes." xml:space="preserve">
+    <value>Cada celda define una regla en este ámbito: Permitir, Denegar o Heredar (sin regla). En gris: lo que obtiene el rol sin la regla de la celda, a partir de destinos y ámbitos más amplios.</value>
+  </data>
+  <data name="Everything" xml:space="preserve">
+    <value>Todo</value>
+  </data>
+  <data name="Inherit" xml:space="preserve">
+    <value>Heredar</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
+  <data name="Name of the copy of {0}" xml:space="preserve">
+    <value>Nombre de la copia de {0}</value>
+  </data>
+  <data name="Permissions of {0}" xml:space="preserve">
+    <value>Permisos de {0}</value>
+  </data>
+  <data name="Rules for more than one role:" xml:space="preserve">
+    <value>Reglas para más de un rol:</value>
+  </data>
+  <data name="Rules with conditions" xml:space="preserve">
+    <value>Reglas con condiciones</value>
+  </data>
+  <data name="Save changes" xml:space="preserve">
+    <value>Guardar cambios</value>
+  </data>
+  <data name="Scope" xml:space="preserve">
+    <value>Ámbito</value>
+  </data>
+  <data name="Segment" xml:space="preserve">
+    <value>Segmento</value>
+  </data>
+  <data name="Target" xml:space="preserve">
+    <value>Destino</value>
+  </data>
+  <data name="There is nothing to set on this tab." xml:space="preserve">
+    <value>No hay nada que definir en esta pestaña.</value>
+  </data>
+  <data name="This role has no rules with conditions." xml:space="preserve">
+    <value>Este rol no tiene reglas con condiciones.</value>
+  </data>
+  <data name="User's email (else this role)" xml:space="preserve">
+    <value>Correo del usuario (si no, este rol)</value>
+  </data>
+  <data name="Version state" xml:space="preserve">
+    <value>Estado de la versión</value>
+  </data>
+  <data name="Whether this role, or a user you name, may use a permission on a target, and which rule decides it." xml:space="preserve">
+    <value>Si este rol, o un usuario que indique, puede usar un permiso en un destino, y qué regla lo decide.</value>
+  </data>
+  <data name="inherits Allow" xml:space="preserve">
+    <value>hereda Permitir</value>
+  </data>
+  <data name="inherits Deny" xml:space="preserve">
+    <value>hereda Denegar</value>
+  </data>
+  <data name="{0}: {1}" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Content types" xml:space="preserve">
+    <value>Tipos de contenido</value>
+  </data>
+  <data name="Widgets" xml:space="preserve">
+    <value>Widgets</value>
+  </data>
+  <data name="Page types" xml:space="preserve">
+    <value>Tipos de página</value>
+  </data>
+  <data name="Fields" xml:space="preserve">
+    <value>Campos</value>
+  </data>
+  <data name="Named permissions" xml:space="preserve">
+    <value>Permisos con nombre</value>
+  </data>
+  <data name="This site" xml:space="preserve">
+    <value>Este sitio</value>
+  </data>
+  <data name="Whole tenant" xml:space="preserve">
+    <value>Todo el inquilino</value>
+  </data>
+  <data name="Global" xml:space="preserve">
+    <value>Global</value>
+  </data>
+  <data name="Use" xml:space="preserve">
+    <value>Usar</value>
+  </data>
+  <data name="Configure" xml:space="preserve">
+    <value>Configurar</value>
+  </data>
+  <data name="Manage users" xml:space="preserve">
+    <value>Gestionar usuarios</value>
+  </data>
+  <data name="Manage roles and permissions" xml:space="preserve">
+    <value>Gestionar roles y permisos</value>
+  </data>
+  <data name="View logs" xml:space="preserve">
+    <value>Ver registros</value>
+  </data>
+  <data name="Use MCP" xml:space="preserve">
+    <value>Usar MCP</value>
+  </data>
+  <data name="Manage settings" xml:space="preserve">
+    <value>Gestionar la configuración</value>
+  </data>
+  <data name="Use the admin" xml:space="preserve">
+    <value>Usar la administración</value>
+  </data>
+  <data name="Created '{0}' with {1} rules copied from '{2}'." xml:space="preserve">
+    <value>Se creó «{0}» con {1} reglas copiadas de «{2}».</value>
+  </data>
+  <data name="Created '{0}' with {1} rules copied from '{2}'; {3} rules you may not grant were left out." xml:space="preserve">
+    <value>Se creó «{0}» con {1} reglas copiadas de «{2}»; se omitieron {3} reglas que no puede conceder.</value>
+  </data>
+  <data name="Saved {0} changes." xml:space="preserve">
+    <value>Se guardaron {0} cambios.</value>
+  </data>
+  <data name="Rule added." xml:space="preserve">
+    <value>Regla añadida.</value>
+  </data>
+  <data name="Rule removed." xml:space="preserve">
+    <value>Regla eliminada.</value>
+  </data>
+  <data name="Choose a role." xml:space="preserve">
+    <value>Elija un rol.</value>
+  </data>
+  <data name="Choose what the rule is on." xml:space="preserve">
+    <value>Elija a qué se aplica la regla.</value>
+  </data>
 </root>

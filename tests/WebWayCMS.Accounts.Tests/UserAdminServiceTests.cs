@@ -1040,6 +1040,20 @@ public class UserAdminServiceTests
     // ----- display names ---------------------------------------------------------------------------------
 
     [Test]
+    public async Task FindIdByEmailAsync_FindsTheUser_ElseNull()
+    {
+        var bob = await CreateUserAsync("bob@example.com");
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await _service.FindIdByEmailAsync(" BOB@example.com "), Is.EqualTo(bob.Id));
+            Assert.That(await _service.FindIdByEmailAsync("nobody@example.com"), Is.Null);
+            Assert.That(await _service.FindIdByEmailAsync(" "), Is.Null);
+            Assert.That(await _service.FindIdByEmailAsync(null), Is.Null);
+        });
+    }
+
+    [Test]
     public void GetDisplayNamesAsync_NullIds_Throws() =>
         Assert.That(() => _service.GetDisplayNamesAsync(null!), Throws.ArgumentNullException);
 

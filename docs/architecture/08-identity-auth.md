@@ -544,7 +544,8 @@ Admins list and manage users through two content-zone widgets on admin pages. Th
 **Users** page at `/wadmin/users` (navbar "Users", the Users widget) and a **Roles** page at `/wadmin/roles`
 (navbar "Roles", the User Roles widget), as entries in the module's JSON seed file
 (`user-pages.contentseed.json` in `WebWayCMS.UserManagement`, see [Area 15](15-content-seeding.md) §11). The Users widget and its controller need
-`users.manage`, the User Roles widget `roles.manage`: they render nothing for anyone else and on public pages.
+`users.manage`, the User Roles widget `roles.manage`: they render nothing for anyone else and on public pages. The Roles page also opens each
+role's permission matrix and copies a role ([Area 24](24-permissions.md#11-permission-screens)).
 
 **Storage.** The user type stays `IdentityUser`. CMS data about a user lives 1:1 in **`UserProfiles`**
 (`UserProfileDTO`: `DisplayName`, `FirstName`, `LastName`, `LastLoginUtc`, `IsDeleted`/`DeletedUtc`/`DeletedBy`,

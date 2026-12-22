@@ -779,6 +779,9 @@ public sealed class UserAdminService : IUserAdminService
         !string.IsNullOrWhiteSpace(userId)
         && await _context.Set<UserProfileDTO>().AsNoTracking().AnyAsync(p => p.UserId == userId && p.IsDeleted, ct);
 
+    public async Task<string?> FindIdByEmailAsync(string? email, CancellationToken ct = default)
+        => string.IsNullOrWhiteSpace(email) ? null : (await _users.FindByEmailAsync(email.Trim()))?.Id;
+
     public async Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(
         IReadOnlyCollection<string> userIds, CancellationToken ct = default)
     {

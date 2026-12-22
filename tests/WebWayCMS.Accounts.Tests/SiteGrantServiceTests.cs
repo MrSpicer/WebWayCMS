@@ -75,6 +75,29 @@ public class SiteGrantServiceTests
     }
 
     [Test]
+    public async Task IsTenantAdminAsync_NeedsATenantOrSystemAdminGrant()
+    {
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await _service.IsTenantAdminAsync(null, _tenant), Is.False);
+            Assert.That(await _service.IsTenantAdminAsync(Caller(_userId), _tenant), Is.False);
+        });
+
+        await Grant(SiteGrantScope.Site, _site);
+        await Grant(SiteGrantScope.Tenant, _tenant, "Editor");
+        await Grant(SiteGrantScope.Tenant, Guid.NewGuid());
+        Assert.That(await _service.IsTenantAdminAsync(Caller(_userId), _tenant), Is.False);
+
+        await Grant(SiteGrantScope.Tenant, _tenant);
+        Assert.That(await _service.IsTenantAdminAsync(Caller(_userId), _tenant), Is.True);
+
+        _context.Set<SiteGrantDTO>().RemoveRange(_context.Set<SiteGrantDTO>());
+        await _context.SaveChangesAsync();
+        await Grant(SiteGrantScope.System, null);
+        Assert.That(await _service.IsTenantAdminAsync(Caller(_userId), Guid.NewGuid()), Is.True);
+    }
+
+    [Test]
     public async Task ListAndVisibleSites_FilterByApplicableGrants()
     {
         await Grant(SiteGrantScope.Site, _site, "Editor");

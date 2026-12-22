@@ -1119,4 +1119,166 @@
   <data name="Save and Submit" xml:space="preserve">
     <value>保存并提交</value>
   </data>
+  <data name="Create" xml:space="preserve">
+    <value>创建</value>
+  </data>
+  <data name="Restore a version" xml:space="preserve">
+    <value>恢复版本</value>
+  </data>
+  <data name="Move and reorder" xml:space="preserve">
+    <value>移动和排序</value>
+  </data>
+  <data name="Submit for approval" xml:space="preserve">
+    <value>提交审批</value>
+  </data>
+  <data name="Approve own changes" xml:space="preserve">
+    <value>批准自己的更改</value>
+  </data>
+  <data name="All permissions" xml:space="preserve">
+    <value>所有权限</value>
+  </data>
+  <data name="Signed-in users" xml:space="preserve">
+    <value>已登录用户</value>
+  </data>
+  <data name="Everyone" xml:space="preserve">
+    <value>所有人</value>
+  </data>
+  <data name="Allow" xml:space="preserve">
+    <value>允许</value>
+  </data>
+  <data name="Deny" xml:space="preserve">
+    <value>拒绝</value>
+  </data>
+  <data name="Permission" xml:space="preserve">
+    <value>权限</value>
+  </data>
+  <data name="Permissions" xml:space="preserve">
+    <value>权限</value>
+  </data>
+  <data name="Rule" xml:space="preserve">
+    <value>规则</value>
+  </data>
+  <data name="Conditions" xml:space="preserve">
+    <value>条件</value>
+  </data>
+  <data name="Explain" xml:space="preserve">
+    <value>说明</value>
+  </data>
+  <data name="Add rule" xml:space="preserve">
+    <value>添加规则</value>
+  </data>
+  <data name="Only content they created" xml:space="preserve">
+    <value>仅限其创建的内容</value>
+  </data>
+  <data name="(a user)" xml:space="preserve">
+    <value>（某个用户）</value>
+  </data>
+  <data name="A system Admin may do everything." xml:space="preserve">
+    <value>系统管理员可以执行所有操作。</value>
+  </data>
+  <data name="Add a rule" xml:space="preserve">
+    <value>添加一条规则</value>
+  </data>
+  <data name="Allowed." xml:space="preserve">
+    <value>允许。</value>
+  </data>
+  <data name="Applies to" xml:space="preserve">
+    <value>适用于</value>
+  </data>
+  <data name="Decided by a Deny rule for {0} on {1} ({2})." xml:space="preserve">
+    <value>由针对 {0} 在 {1} 上的拒绝规则决定（{2}）。</value>
+  </data>
+  <data name="Decided by an Allow rule for {0} on {1} ({2})." xml:space="preserve">
+    <value>由针对 {0} 在 {1} 上的允许规则决定（{2}）。</value>
+  </data>
+  <data name="Denied." xml:space="preserve">
+    <value>拒绝。</value>
+  </data>
+  <data name="Language: {0}" xml:space="preserve">
+    <value>语言：{0}</value>
+  </data>
+  <data name="No rule applies, and published content may be viewed by anyone." xml:space="preserve">
+    <value>没有适用的规则，已发布的内容任何人都可以查看。</value>
+  </data>
+  <data name="No rule applies, so it is denied." xml:space="preserve">
+    <value>没有适用的规则，因此被拒绝。</value>
+  </data>
+  <data name="No rules are set on this item: it follows the rules of its parents and its content type." xml:space="preserve">
+    <value>此项目未设置规则：它遵循其上级项目和内容类型的规则。</value>
+  </data>
+  <data name="Only the items below" xml:space="preserve">
+    <value>仅下级项目</value>
+  </data>
+  <data name="Own content only" xml:space="preserve">
+    <value>仅限自己的内容</value>
+  </data>
+  <data name="Permissions — {0}" xml:space="preserve">
+    <value>权限 — {0}</value>
+  </data>
+  <data name="Role" xml:space="preserve">
+    <value>角色</value>
+  </data>
+  <data name="Rules on this item" xml:space="preserve">
+    <value>此项目的规则</value>
+  </data>
+  <data name="Rules set here apply to this item and, unless a rule says otherwise, to the items below it. A rule on an item beats a rule on its content type; a rule on a nearer item beats one on a parent." xml:space="preserve">
+    <value>此处设置的规则适用于此项目，除非另有规则，也适用于其下级项目。项目上的规则优先于其内容类型上的规则；较近项目上的规则优先于上级项目上的规则。</value>
+  </data>
+  <data name="Segment: {0}" xml:space="preserve">
+    <value>细分：{0}</value>
+  </data>
+  <data name="State: {0}" xml:space="preserve">
+    <value>状态：{0}</value>
+  </data>
+  <data name="The system may do everything." xml:space="preserve">
+    <value>系统可以执行所有操作。</value>
+  </data>
+  <data name="This item and the items below" xml:space="preserve">
+    <value>此项目及其下级项目</value>
+  </data>
+  <data name="This item only" xml:space="preserve">
+    <value>仅此项目</value>
+  </data>
+  <data name="User's email" xml:space="preserve">
+    <value>用户的电子邮件</value>
+  </data>
+  <data name="Who may do what on this item, and which rule decides it. Choose a role, or give a user's email." xml:space="preserve">
+    <value>谁可以对此项目执行什么操作，以及由哪条规则决定。请选择一个角色，或输入用户的电子邮件。</value>
+  </data>
+  <data name="a parent item" xml:space="preserve">
+    <value>某个上级项目</value>
+  </data>
+  <data name="everything" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="global" xml:space="preserve">
+    <value>全局</value>
+  </data>
+  <data name="tenant" xml:space="preserve">
+    <value>租户</value>
+  </data>
+  <data name="site" xml:space="preserve">
+    <value>站点</value>
+  </data>
+  <data name="the content type {0}" xml:space="preserve">
+    <value>内容类型 {0}</value>
+  </data>
+  <data name="the field {0}" xml:space="preserve">
+    <value>字段 {0}</value>
+  </data>
+  <data name="the page type {0}" xml:space="preserve">
+    <value>页面类型 {0}</value>
+  </data>
+  <data name="the parent item &quot;{0}&quot;" xml:space="preserve">
+    <value>上级项目“{0}”</value>
+  </data>
+  <data name="the widget {0}" xml:space="preserve">
+    <value>小部件 {0}</value>
+  </data>
+  <data name="Rule added." xml:space="preserve">
+    <value>已添加规则。</value>
+  </data>
+  <data name="Rule removed." xml:space="preserve">
+    <value>已删除规则。</value>
+  </data>
 </root>

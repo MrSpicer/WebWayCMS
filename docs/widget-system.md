@@ -277,8 +277,9 @@ they render nothing, even for an Admin, and they render nothing anywhere for a u
     a Single-mode copy of its configuration). It yields on another item's widget route.
   - **Single** shows the route's user, else the configured `UserId`, else nothing.
   - Like Article, a List and a Single on one page would claim the same route.
-- **`UserRolesViewComponent`** (no configuration) lists roles with member counts and creates, renames and
-  deletes custom roles. It steps aside on a widget route (e.g. the Users management screen on the same page).
+- **`UserRolesViewComponent`** (no configuration) lists roles with member counts and creates, renames, copies and
+  deletes custom roles. With `?role={name}` it shows that role's permission matrix
+  ([Area 24](architecture/24-permissions.md#11-permission-screens)). It steps aside on a widget route (e.g. the Users management screen on the same page).
 
 ---
 

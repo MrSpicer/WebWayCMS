@@ -1,0 +1,14 @@
+@* A rule's conditions (own content, language, segment, version state), or a dash when it has none. *@
+@model PermissionRuleDTO
+@{
+    var conditions = new List<string>();
+    if (Model.OwnContentOnly)
+        conditions.Add(Localizer.GetString("Own content only").Value);
+    if (Model.Culture != null)
+        conditions.Add(Localizer.GetString("Language: {0}", Model.Culture.Length == 0 ? "—" : Model.Culture).Value);
+    if (Model.Segment != null)
+        conditions.Add(Localizer.GetString("Segment: {0}", Model.Segment.Length == 0 ? "—" : Model.Segment).Value);
+    if (Model.VersionState is { } state)
+        conditions.Add(Localizer.GetString("State: {0}", Localizer.GetString(state.ToString()).Value).Value);
+}
+@(conditions.Count == 0 ? "—" : string.Join(", ", conditions))

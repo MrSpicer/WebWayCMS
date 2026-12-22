@@ -79,4 +79,7 @@ public interface IUserAdminService
     /// first and last name, else the email, else the user name. Unknown ids are left out.
     /// </summary>
     Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(IReadOnlyCollection<string> userIds, CancellationToken ct = default);
+
+    /// <summary>The id of the user with <paramref name="email"/>; null when none has it.</summary>
+    Task<string?> FindIdByEmailAsync(string? email, CancellationToken ct = default);
 }

@@ -13,6 +13,9 @@
     var deleteUrl = Url.Action("Delete", "AdminContent", new { contentType = Model.ContentType, id = Model.Id, returnUrl = Model.DeleteReturnUrl });
     var deleteName = Model.DeleteName ?? Model.Title;
     var offersDelete = await AdminRowRights.AllowsAsync(Context.RequestServices, Model.ContentType, ContentPermissions.Delete, Model.Id);
+    var permissionsUrl = Model.ShowHistory && Guid.TryParse(Model.Id, out var itemId)
+        ? await ItemPermissionsLink.UrlAsync(Context, Url, itemId, Model.ContentType)
+        : null;
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
     string? deleteMessage = null;
     if (variant != ContentVariant.Default && !Model.DeleteRemovesItem)
@@ -41,6 +44,13 @@
                 <a href="@Url.Action("VersionHistory", "AdminContent", new { contentType = Model.ContentType, nodeId = Model.Id, segment })" class="dropdown-item" role="menuitem">
                     <span class="icon"><i class="fas fa-history" aria-hidden="true"></i></span>
                     <span>@Localizer["Version history"]</span>
+                </a>
+            }
+            @if (permissionsUrl != null)
+            {
+                <a href="@permissionsUrl" class="dropdown-item" role="menuitem">
+                    <span class="icon"><i class="fas fa-user-lock" aria-hidden="true"></i></span>
+                    <span>@Localizer["Permissions"]</span>
                 </a>
             }
             @Model.ItemsAfter?.Invoke(null)

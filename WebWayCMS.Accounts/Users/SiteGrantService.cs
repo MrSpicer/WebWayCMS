@@ -40,6 +40,16 @@ public sealed class SiteGrantService : ISiteGrantService
         return await grants.AnyAsync(ct);
     }
 
+    public async Task<bool> IsTenantAdminAsync(ClaimsPrincipal? user, Guid tenantId, CancellationToken ct = default)
+    {
+        if (await IsSystemAdminAsync(user, ct))
+            return true;
+        if (UserId(user) is not { } id)
+            return false;
+        return await _context.Set<SiteGrantDTO>().AsNoTracking().AnyAsync(g => g.UserId == id
+            && g.RoleName == UserProfileRules.AdminRole && g.Scope == SiteGrantScope.Tenant && g.ScopeId == tenantId, ct);
+    }
+
     public async Task<IReadOnlyList<SiteGrantDTO>> ListForSiteAsync(Guid siteId, Guid? tenantId, CancellationToken ct = default)
         => await _context.Set<SiteGrantDTO>().AsNoTracking()
             .Where(g => g.Scope == SiteGrantScope.System

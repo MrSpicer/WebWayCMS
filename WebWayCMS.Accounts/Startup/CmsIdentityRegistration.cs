@@ -96,6 +96,7 @@ internal static class CmsIdentityRegistration
         services.AddScoped<IUserPrincipalSource, IdentityUserPrincipalSource>();
         services.AddScoped<IUserAdminService, UserAdminService>();
         services.AddScoped<ISiteGrantService, SiteGrantService>();
+        services.AddScoped<WebWayCMS.Accounts.Permissions.IPermissionRuleAdmin, WebWayCMS.Accounts.Permissions.PermissionRuleAdmin>();
         // The invitation-acceptance logic behind the AcceptInvitation page (both modes; a rendering-only
         // host still serves the page, it just has no one inviting).
         services.AddScoped<Users.IAcceptInvitationService, Users.AcceptInvitationService>();

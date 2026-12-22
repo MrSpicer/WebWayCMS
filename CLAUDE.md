@@ -193,7 +193,7 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
   before the layout's scripts (the zone editor's) loads with `defer`.
 - **Admin screens are built from shared partials** in `WebWayCMS.Admin/Views/Shared` (models are records in
   `WebWayCMS.Admin/Models/Partials`, namespace `WebWayCMS.Admin.Partials`): `_AdminPageHeader` (crumbs, title,
-  node id/subtitle, "New …", actions), `_EmptyState`, `_RowPublishToggle`, `_RowMenu` (⋯ menu: extra items,
+  node id/subtitle, "New …", actions, the item's Permissions link), `_EmptyState`, `_RowPublishToggle`, `_RowMenu` (⋯ menu: extra items,
   Version history, Delete via the shared modal) and `_UpsertForm` (validation summary, `returnUrl` round trip via
   `AdminReturnUrl.Resolve`, `<form-fields>`, `_UpsertPublishActions` or Save, Cancel). Extra markup goes in as
   Razor templates (`ItemsBefore = @<a …>…</a>`). Flash messages use `TempData.FlashSuccess/FlashError/Flash`

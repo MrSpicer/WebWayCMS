@@ -36,6 +36,18 @@ public sealed class PermissionRuleService : IPermissionRuleService
         => await _content.Set<PermissionRuleDTO>().AsNoTracking().Where(r => r.NodeId == nodeId)
             .OrderBy(r => r.RoleName).ThenBy(r => r.CreatedUtc).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<PermissionRuleDTO>> ListItemRulesOfRoleAsync(string roleName, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(roleName);
+        var name = roleName.Trim();
+        // The node set carries the site filter, so the join keeps the current site's items.
+        return await _content.Set<PermissionRuleDTO>().AsNoTracking()
+            .Where(r => r.NodeId != null && r.RoleName == name)
+            .Join(_content.Set<ContentNode>().AsNoTracking(), r => r.NodeId, n => (Guid?)n.Id, (r, n) => r)
+            .OrderBy(r => r.CreatedUtc)
+            .ToListAsync(ct);
+    }
+
     public async Task<(bool Success, string? ErrorMessage)> AddAsync(PermissionRuleDTO rule, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(rule);

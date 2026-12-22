@@ -1,0 +1,10 @@
+@* A rule's effect as a tag: Allow (green) or Deny (red). *@
+@model PermissionEffect
+@if (Model == PermissionEffect.Deny)
+{
+    <span class="tag is-danger is-light" data-effect="deny">@Localizer["Deny"]</span>
+}
+else
+{
+    <span class="tag is-success is-light" data-effect="allow">@Localizer["Allow"]</span>
+}

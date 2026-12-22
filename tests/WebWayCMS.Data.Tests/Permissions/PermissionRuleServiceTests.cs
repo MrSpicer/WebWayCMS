@@ -138,6 +138,25 @@ public class PermissionRuleServiceTests
     }
 
     [Test]
+    public async Task ListItemRulesOfRoleAsync_ListsTheRolesRulesOnKnownItems()
+    {
+        _content.Add(new ContentNode { Id = Node, ContentTypeKey = "pages" });
+        await _content.SaveChangesAsync();
+        await Service().AddAsync(ItemRule());
+        await Service().AddAsync(ItemRule("Others"));
+        await Service().AddAsync(ItemRule() with { NodeId = Guid.NewGuid() });
+        await Service().AddAsync(RoleRule());
+
+        var rules = await Service().ListItemRulesOfRoleAsync(" Writers ");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rules.Select(r => (r.RoleName, r.NodeId)), Is.EqualTo(new[] { ("Writers", (Guid?)Node) }));
+            Assert.That(() => Service().ListItemRulesOfRoleAsync(" "), Throws.ArgumentException);
+        });
+    }
+
+    [Test]
     public async Task AddAsync_InvalidRule_IsRefused()
     {
         var added = await Service().AddAsync(RoleRule(""));

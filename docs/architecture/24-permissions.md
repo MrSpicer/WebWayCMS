@@ -17,7 +17,9 @@
 
 **Depends on:** Data (the catalog and content contexts, `TenantMirror`), Core (the content type and write handler
 registries), ContentZones and Routing (the widget and page type registries)
-**Consumed by:** Accounts (role rename and delete), every module that declares or checks permissions
+**Consumed by:** Accounts (role rename and delete; `WebWayCMS.Accounts.Permissions` — `IPermissionRuleAdmin` /
+`PermissionRuleAdmin` and its records, §11), UserManagement (the role matrix), Admin (the item rules screen), every module that
+declares or checks permissions
 
 ---
 
@@ -152,7 +154,8 @@ checked.
 |---|---|
 | Every admin controller and `/wadmin` page (`GenericAdminPageController`), the zone editor and its API, media, editing presence, page layout preview | `admin.use` |
 | User management (`AdminUserManagementController`, the Users widget, the user MCP tools), every user's API tokens (`/wadmin/apitokens`) | `users.manage` |
-| The User Roles widget, the role MCP tools | `roles.manage` |
+| The User Roles widget and its role matrix, the role MCP tools | `roles.manage` |
+| An item's permission rules (`/wadmin/{type}/permissions/{id}`), its row-menu and page-header links | `roles.manage`, and `content.view` on the item (404 otherwise) |
 | The Log Viewer widget, `list_logs`/`get_log` | `logs.view` |
 | The MCP endpoint, the account's own API tokens page and its menu link | `mcp.use` |
 | The Dashboard widgets | `admin.use` |
@@ -307,3 +310,53 @@ approval is a flash, not a 403. List rows and the version history show **In revi
 one query per request). The Dashboard's **Awaiting Review** widget lists the drafts in review the user may approve, longest
 waiting first. MCP's `review_content` takes the same actions ([Area 12](12-mcp-server.md)). The open editors are told of a
 submit, approval or rejection ([Area 21](21-editing-awareness.md)); none of them makes an open form stale.
+
+## 11. Permission screens
+
+Rules are edited on two screens, both through **`IPermissionRuleAdmin`** (`PermissionRuleAdmin`, Accounts), which checks every
+change before it saves it. MCP's rule tools use the same service.
+
+**The role matrix** (`/wadmin/roles?role={name}`, the User Roles widget; `_RolePermissions`). Each role row on the Roles page links
+to it, and so do **Signed-in users** and **Everyone**. It has five tabs (`PermissionMatrixTab`):
+
+| Tab | Rows | Columns |
+|---|---|---|
+| Content types | Everything, then each content type | the content actions (`ContentPermissions.Actions`) |
+| Widgets | each widget | View, Create, Edit, Delete |
+| Page types | each page type | View, Create, Edit, Delete |
+| Fields | each content type's fields, grouped by type | View, Edit |
+| Named permissions | each named permission, grouped by module | one cell |
+
+A row is added for any target or named permission that one of the role's rules names but the catalogue does not list (a
+registry type that is not content, a removed module), so every rule shows somewhere. A cell is the rule for that permission on
+that target at the chosen **scope**: Allow, Deny or Inherit (no rule). Beside it, in grey, is what the role gets without the
+cell's rule, from wider targets and from scopes no narrower than the chosen one. The scope selector offers **Site** (the
+default), **Tenant** (for an Admin of the whole tenant) and **Global** (for a system Admin); the default rules are Global.
+**Save changes** posts only the cells that changed (`POST /wadmin/usermanagement/roles/permissions`, `cells` and `was`, each
+`permission|kind|key|effect`). Rules with a condition (own content only, a language, a segment, a version state) cannot be a
+cell: they are listed below the grid, where one can be added or removed (`roles/rules/add`, `roles/rules/remove`).
+
+**An item's rules** (`/wadmin/{type}/permissions/{id}`, `AdminContentPermissionsController`, linked from the row menu and the
+edit page header for a user holding `roles.manage`). It lists the rules set on the item, adds one (role, permission, Allow or
+Deny, coverage: this item only, this item and the items below, only the items below, and the optional conditions) and removes
+one.
+
+**Who may change what.** Every change needs `roles.manage` and a role that exists. Then:
+
+- An **Allow**, or removing a **Deny**, needs the user to hold that permission on that target themselves (an item rule: on the
+  item; Everything: on every content type, widget and page type; `*`: every permission in the catalogue). Otherwise "You can't
+  grant '{0}' there: you don't hold it yourself."
+- A rule that **widens a role the user has** (Everyone and Signed-in users count) needs a system Admin: "You can't widen the
+  rights of '{0}': it applies to you."
+- Adding a Deny or removing an Allow needs only `roles.manage`.
+- A **Global** rule needs a system Admin; a **Tenant** rule an Admin of the whole tenant (`ISiteGrantService.IsTenantAdminAsync`);
+  a Site rule is on the current site.
+
+**Copy.** "Copy as…" on a role creates a new role with the rules of the original that the user may grant (`roles/copy`), and no
+members. The flash says how many rules were left out.
+
+**Explain.** Both screens explain a decision: for a role or a user (by email), a permission and a target (an item, on the item
+screen), it shows Allowed or Denied and the rule that decided it, with its target, its scope and whether it was set on a parent
+item (`ExplainAsync`, `PermissionExplanation`). A user who can't sign in is reported as such. The explanation is that of
+`IPermissionService`, so it matches what the CMS enforces.
+

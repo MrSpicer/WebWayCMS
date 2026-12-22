@@ -21,4 +21,14 @@ public interface IItemPermissions
 
     /// <summary>The item the version <paramref name="versionId"/> belongs to; null for an unknown version.</summary>
     Task<Guid?> NodeOfVersionAsync(Guid versionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The request <see cref="AllowsAsync"/> asks for <paramref name="permission"/> on <paramref name="nodeId"/>: its type,
+    /// parents, creator and state (the current draft's when <paramref name="state"/> is null); null for an unknown item.
+    /// </summary>
+    Task<PermissionRequest?> RequestForAsync(
+        string permission, Guid nodeId, ContentVersionState? state = null, CancellationToken ct = default);
+
+    /// <summary>The content type and current draft title (the default variant's, else another's) of each known item of <paramref name="nodeIds"/>.</summary>
+    Task<IReadOnlyDictionary<Guid, ContentItemLabel>> LabelsAsync(IReadOnlyCollection<Guid> nodeIds, CancellationToken ct = default);
 }
