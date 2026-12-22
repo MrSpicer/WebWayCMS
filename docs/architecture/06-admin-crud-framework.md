@@ -177,6 +177,7 @@ Optional extension point for handlers that need to expose a registry as JSON end
 ```csharp
 public interface IAdminRegistryHandler
 {
+    string? ItemContentType => null; // the type whose items use an entry as their component ("contentzoneitems", "pages")
     Task<IActionResult> GetAllAsync(CancellationToken ct = default);                    // GET /wadmin/{contentType}/registry
     Task<IActionResult> GetPropertiesAsync(string name, CancellationToken ct = default); // GET /wadmin/{contentType}/registry/{name}/properties
     // POST /wadmin/{contentType}/registry/{name}/form; the default answers 404 (no form endpoint)
@@ -185,6 +186,9 @@ public interface IAdminRegistryHandler
         bool inheritByDefault = false, CancellationToken ct = default);
 }
 ```
+
+When `ItemContentType` is set, the form endpoint takes `?itemId=` (the item being edited) and leaves out the settings the
+user may not view and locks those they may not edit ([Area 24 §8](24-permissions.md#8-components)).
 
 The handlers read their registry through its async getters, so a cold or invalidated registry loads
 without blocking a request thread (see [Area 18 → In-memory registries](18-caching.md#in-memory-registries)).

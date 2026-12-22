@@ -13,7 +13,8 @@ namespace WebWayCMS.Services.Permissions;
 
 /// <summary>
 /// The field rules' check: the fields are the content type's form fields (<see cref="PermissionCatalogue.Fields"/>), its
-/// form type taken from its write handler.
+/// form type taken from its write handler, and the settings of the item's component (<see cref="IContentComponentDescriber"/>),
+/// asked on the component (<c>{component}/{setting}</c>).
 /// </summary>
 public sealed class ContentFieldGuard : IContentFieldGuard
 {
@@ -22,13 +23,15 @@ public sealed class ContentFieldGuard : IContentFieldGuard
     private readonly IContentActorContext _actors;
     private readonly IServiceProvider _services;
     private readonly IContentVariantScope? _variants;
+    private readonly IReadOnlyList<IContentComponentDescriber> _components;
 
     /// <param name="services">The scope's provider: the handler registry is resolved when asked, since every handler depends on
     /// this guard.</param>
     public ContentFieldGuard(
         IPermissionService permissions, IContentAncestry ancestry, IContentActorContext actors, IServiceProvider services,
-        IContentVariantScope? variants = null)
+        IContentVariantScope? variants = null, IEnumerable<IContentComponentDescriber>? components = null)
     {
+        _components = components?.ToList() ?? [];
         _services = services ?? throw new ArgumentNullException(nameof(services));
         _permissions = permissions ?? throw new ArgumentNullException(nameof(permissions));
         _ancestry = ancestry ?? throw new ArgumentNullException(nameof(ancestry));
@@ -48,10 +51,13 @@ public sealed class ContentFieldGuard : IContentFieldGuard
             return null;
         var formType = form.GetType();
 
+        // (field, label, component): a form field has no component; a setting is asked on its component.
         var changed = PermissionCatalogue.Fields(contentType, formType)
-            .Select(f => (Field: f, Name: f.Key![(contentType.Length + 1)..]))
-            .Where(f => !Equals(Value(before, f.Name), Value(after, f.Name)))
+            .Select(f => (Field: f.Key![(contentType.Length + 1)..], Label: f.DisplayName))
+            .Where(f => !Equals(Value(before, f.Field), Value(after, f.Field)))
+            .Select(f => (f.Field, f.Label, Component: ((PermissionTargetKind Kind, string Key)?)null))
             .ToList();
+        changed.AddRange(await ChangedSettingsAsync(contentType, before, after, ct));
         if (changed.Count == 0)
             return null;
 
@@ -60,7 +66,9 @@ public sealed class ContentFieldGuard : IContentFieldGuard
         var requests = changed.Select(f => new PermissionRequest(ContentPermissions.Edit)
         {
             ContentType = contentType,
-            Field = f.Name,
+            Field = f.Field,
+            ComponentKind = f.Component?.Kind,
+            ComponentKey = f.Component?.Key,
             NodeId = nodeId,
             Ancestors = facts.Ancestors,
             Culture = variant.Culture,
@@ -69,8 +77,25 @@ public sealed class ContentFieldGuard : IContentFieldGuard
             CreatedBy = nodeId == null ? PermissionSubject.From(_actors.Current.Principal).UserId : facts.CreatedBy,
         }).ToList();
         var decisions = await _permissions.CheckManyAsync(requests, ct);
-        var refused = changed.Where((_, i) => !decisions[i].Allowed).Select(f => f.Field.DisplayName).ToList();
+        var refused = changed.Where((_, i) => !decisions[i].Allowed).Select(f => f.Label).ToList();
         return refused.Count == 0 ? null : RefusalMessage(refused);
+    }
+
+    /// <summary>
+    /// The settings of the component <paramref name="after"/> has that differ from <paramref name="before"/>'s; against the
+    /// component's defaults when <paramref name="before"/> is missing or has another component.
+    /// </summary>
+    private async Task<IEnumerable<(string Field, string Label, (PermissionTargetKind Kind, string Key)? Component)>> ChangedSettingsAsync(
+        string contentType, object? before, object after, CancellationToken ct)
+    {
+        if (_components.FirstOrDefault(c => string.Equals(c.ContentType, contentType, StringComparison.OrdinalIgnoreCase)) is not { } describer
+            || await describer.DescribeAsync(after, ct) is not { } component || string.IsNullOrEmpty(component.Key)
+            || await describer.SettingsTypeAsync(component.Key, ct) is not { } settingsType)
+            return [];
+        var previous = before == null ? null : await describer.DescribeAsync(before, ct);
+        var baseline = string.Equals(previous?.Key, component.Key, StringComparison.OrdinalIgnoreCase) ? previous!.SettingsJson : null;
+        return ComponentSettings.Changed(component.Key, settingsType, baseline, component.SettingsJson)
+            .Select(s => (s.Field, s.Label, ((PermissionTargetKind, string)?)(describer.Kind, component.Key)));
     }
 
     /// <summary>

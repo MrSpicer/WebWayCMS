@@ -22,7 +22,11 @@
     });
 
     function loadControllerForm(name) {
-        window.WebWayAdmin.fetchText('/wadmin/pages/registry/' + encodeURIComponent(name) + '/form', {
+        // An existing page names itself, so the settings it may not view or edit are left out or locked.
+        var nodeIdInput = form ? form.querySelector('input[name="NodeId"]') : null;
+        var nodeId = nodeIdInput ? nodeIdInput.value : '';
+        var query = nodeId && !window.WebWayAdmin.isEmptyGuid(nodeId) ? '?itemId=' + encodeURIComponent(nodeId) : '';
+        window.WebWayAdmin.fetchText('/wadmin/pages/registry/' + encodeURIComponent(name) + '/form' + query, {
             method: 'POST',
             json: configJsonInput ? configJsonInput.value : '{}',
             fallbackError: 'Failed to load configuration form'

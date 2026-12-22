@@ -19,6 +19,8 @@ internal sealed class PageRegistryHandler : IAdminRegistryHandler
         _viewDiscovery = viewDiscovery ?? throw new ArgumentNullException(nameof(viewDiscovery));
     }
 
+    public string ItemContentType => PageComponentDescriber.PageContentType;
+
     public async Task<IActionResult> GetAllAsync(CancellationToken ct = default)
     {
         var controllers = (await _registry.GetAllControllersAsync(ct)).Select(c => new

@@ -130,6 +130,9 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IContentPermissionFilters, ContentPermissionFilters>();
         services.AddScoped<IContentFieldGuard, ContentFieldGuard>();
         services.AddScoped<IContentFieldAccess, ContentFieldAccess>();
+        // The components the permission rules can name: a zone item's widget, a page's page type.
+        services.AddScoped<IContentComponentDescriber, ZoneItemComponentDescriber>();
+        services.AddScoped<IContentComponentDescriber, PageComponentDescriber>();
         // [RequirePermission(key)] in place of role checks: its policies, met by the permission rules.
         services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, PermissionAuthorizationHandler>();

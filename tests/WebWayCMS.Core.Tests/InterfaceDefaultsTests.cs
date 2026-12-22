@@ -157,6 +157,14 @@ public class InterfaceDefaultsTests
     }
 
     [Test]
+    public void IAdminRegistryHandler_DefaultItemContentType_IsNone()
+    {
+        IAdminRegistryHandler handler = new MinimalRegistryHandler();
+
+        Assert.That(handler.ItemContentType, Is.Null);
+    }
+
+    [Test]
     public async Task IAdminRegistryHandler_DefaultGetForm_ReturnsNotFound()
     {
         IAdminRegistryHandler handler = new MinimalRegistryHandler();

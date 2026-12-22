@@ -10,7 +10,9 @@
   `ContentPermissionFilter`, `ContentPermissionGrant`
 - `WebWayCMS.Services.Permissions` — `IPermissionCatalogue` / `PermissionCatalogue`, `PermissionTarget`,
   `RequirePermissionAttribute`, `PermissionPolicyProvider`, `PermissionRequirement`, `PermissionAuthorizationHandler`,
-  `IContentFieldAccess` / `ContentFieldAccess`, `ContentFormFieldAccess`
+  `IContentFieldAccess` / `ContentFieldAccess`, `ContentFormFieldAccess`, `IContentComponentDescriber`, `ContentComponent`,
+  `ComponentSettings`
+- `WebWayCMS.Models.ContentZone` — `ZoneItemComponentDescriber`; `WebWayCMS.Models.Page` — `PageComponentDescriber`
 - `WebWayCMS` — `CmsPermissionBuilderExtensions` (`AddPermission`, `AddDefaultPermissionRule`)
 
 **Depends on:** Data (the catalog and content contexts, `TenantMirror`), Core (the content type and write handler
@@ -40,8 +42,9 @@ A rule may also name `*`, every permission. Two declarations of one key (case-in
 module declaring a content action.
 
 **Targets** (`GetTargetsAsync`): everything; each content type, followed by its fields (the visible `[FormProperty]` and
-`[ContentRelation]` properties of its form, keyed `{contentType}/{field}` in camelCase); each widget; each page type. Items
-are not listed: an item rule names any node.
+`[ContentRelation]` properties of its form, keyed `{contentType}/{field}` in camelCase); each widget and each page type,
+followed by its settings (the fields of its configuration type, keyed `{widget}/{setting}`, §8). Items are not listed: an item
+rule names any node.
 
 **Default rules** (`PermissionDefaultRule`, declared with `cms.AddDefaultPermissionRule`) are system-wide role rules that
 installations start with: Admin gets `*`; Editor gets view, create, edit, publish, unpublish, restore, move and submit, and
@@ -93,7 +96,8 @@ actor's subject, rules, tenant and site as one `PermissionEvaluator`, for code t
 
 `PermissionRuleSet.Evaluate` decides:
 
-1. **The most specific target with an applying rule decides:** the field (`{type}/{field}`), the item, its parents nearest
+1. **The most specific target with an applying rule decides:** the field (`{type}/{field}`, or `{component}/{setting}` for
+   a setting of the item's widget or page type), the item, its parents nearest
    first, the content type or the widget or page type, then everything. An item rule's coverage says whether it counts for
    the item, for its descendants, or both.
 2. On that target, **site beats tenant beats system**; then **a role beats Signed-in users beats Everyone**; then **Deny
@@ -135,7 +139,8 @@ refuses and rolls back the whole action ([Area 20](20-content-lifecycle.md#3-run
 field. A refusal names the fields: "You are not allowed to change Title, Answer." It is asked by the write handler before a
 save (the current draft's form, or a new item's empty form, against the posted one) and a restore (the current draft against
 the restored version), and by the page-history revert for the page or layout and each zone item it rewrites. So the admin,
-MCP and the history screens share it. The system is never checked.
+MCP and the history screens share it. It also compares the settings of the item's component (§8). The system is never
+checked.
 
 ## 6. Screens, tools and previews
 
@@ -198,3 +203,37 @@ on each field of a form (`PermissionCatalogue.Fields`) for the item, or for a ne
 not view is not rendered (the admin's edit and create forms) and is emptied in what MCP's read tools return; when the admin
 form is posted, its stored value is put back, so the save keeps it. A field they may view but not edit is rendered locked, and
 the save's field guard (§5) refuses a change to it.
+
+## 8. Components
+
+A zone item's component is its widget, a page's is its page type. Their rights are the content actions on the component as
+a target (a `Widget` or `PageType` rule):
+
+| Right | Permission | Where it is asked |
+|---|---|---|
+| Use (add the widget, create a page of the type, switch an item to it) | `content.create` | the guard; the zone editor's widget list and the page form's page type list show only the components the user may use (`IContentFieldAccess.UsableComponentsAsync`), plus a page's current one |
+| Configure | `content.edit` | the guard, on the item's component |
+| View | `content.view` | the guard; the public site |
+
+Removing a widget saves an inactive version, so it needs Edit. Adding, removing, moving and reordering in a zone are the
+create, edit and move of zone items under their page or layout (§5).
+
+**The guard** (`PermissionLifecycleGuard`) asks every check of an action with the item's component: the one its current draft
+has, else the one the write names (`ContentOperation.ComponentKey`, set by the zone service and by a write handler that
+overrides `ComponentKeyOf`, such as the page handler). A save that gives the item another component also needs Create on
+the new one. A reorder names none.
+
+**Settings.** Each component's settings are fields too, keyed by the component (`Hero/heading`). A rule on one is asked with
+the component (`PermissionRequest.ComponentKind`/`ComponentKey`), never as a field of the item's type. `IContentComponentDescriber`
+(one per type with components: `ZoneItemComponentDescriber`, `PageComponentDescriber`) gives an item's component, its
+settings JSON (relation settings included) and the settings type; `ComponentSettings` compares, keeps and strips settings
+by name.
+
+- **Writes.** The field guard compares the settings when the component is unchanged, against the settings type's defaults
+  when it is new or another one, and refuses a changed setting the user may not edit. The admin's page and zone item forms,
+  the zone editor's save (`/api/contentzones/items`, 403 `{ error }`) and MCP are all checked.
+- **Reads.** `ForSettingsAsync(type, nodeId, componentKey)` says which settings the user may not view or edit. A component's
+  settings form (`/wadmin/{widgets|pages}/registry/{name}/form?itemId=`) leaves the hidden ones out and locks the read-only
+  ones; the zone editor's item read and the page form's stored settings never carry a hidden one (`HideSettingsAsync`), nor do
+  MCP's read tools. On a save the hidden settings keep their stored values (`KeepHiddenSettingsAsync`).
+

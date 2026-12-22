@@ -1,9 +1,10 @@
-using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Services.ContentWriting;
@@ -21,6 +22,8 @@ public sealed class ContentWriteServices
     /// <param name="sites">The current site (its enabled cultures, for the per-culture slug check); null means none.</param>
     /// <param name="hooks">The publish rules and version-deletion hooks of the installed features; null means none.</param>
     /// <param name="fields">Refuses changes to fields the actor may not edit; null (unit tests) checks no field.</param>
+    /// <param name="fieldAccess">Keeps the stored values of the component settings the actor may not view (never sent to
+    /// them) in what they save; null (unit tests) keeps none.</param>
     public ContentWriteServices(
         IChangeSetScope changeSetScope,
         IRelationBinder relationBinder,
@@ -31,7 +34,8 @@ public sealed class ContentWriteServices
         InvariantFieldMap? invariants = null,
         ISiteContext? sites = null,
         ContentStoreHooks? hooks = null,
-        IContentFieldGuard? fields = null)
+        IContentFieldGuard? fields = null,
+        IContentFieldAccess? fieldAccess = null)
     {
         ChangeSetScope = changeSetScope ?? throw new ArgumentNullException(nameof(changeSetScope));
         RelationBinder = relationBinder ?? throw new ArgumentNullException(nameof(relationBinder));
@@ -43,6 +47,7 @@ public sealed class ContentWriteServices
         Sites = sites;
         Hooks = hooks ?? ContentStoreHooks.None;
         Fields = fields;
+        FieldAccess = fieldAccess;
     }
 
     /// <summary>Ambient change-set scoping.</summary>
@@ -74,4 +79,7 @@ public sealed class ContentWriteServices
 
     /// <summary>The field rules' check on a save or restore; null in a unit test that does not exercise it.</summary>
     public IContentFieldGuard? Fields { get; }
+
+    /// <summary>The actor's access to a form's fields and its component's settings.</summary>
+    public IContentFieldAccess? FieldAccess { get; }
 }

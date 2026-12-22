@@ -68,6 +68,13 @@ public class PermissionRuleSetTests
             Rule("Editor", Edit, Deny, kind: PermissionTargetKind.Field, key: "faqs/body")], EditFaq with { Field = "title" });
         yield return Case("A field without its type has no field rules", true, [Rule("Editor", Edit, Allow),
             Rule("Editor", Edit, Deny, kind: PermissionTargetKind.Field, key: "faqs/title")], new PermissionRequest(Edit) { Field = "title" });
+        var setting = EditFaq with { Field = "secret", ComponentKind = PermissionTargetKind.Widget, ComponentKey = "Hero" };
+        yield return Case("A setting's rule is keyed by its component", false, [Rule("Editor", Edit, Allow),
+            Rule("Editor", Edit, Deny, kind: PermissionTargetKind.Field, key: "hero/secret")], setting);
+        yield return Case("A setting is not its type's field", true, [Rule("Editor", Edit, Allow),
+            Rule("Editor", Edit, Deny, kind: PermissionTargetKind.Field, key: "faqs/secret")], setting);
+        yield return Case("A setting without its component has no field rules", true, [Rule("Editor", Edit, Allow),
+            Rule("Editor", Edit, Deny, kind: PermissionTargetKind.Field, key: "faqs/secret")], setting with { ComponentKey = null });
         yield return Case("Item beats parent", true, [Rule("Editor", Edit, Deny, node: Parent), Rule("Editor", Edit, Allow, node: Item)]);
         yield return Case("Nearest parent wins", true, [Rule("Editor", Edit, Deny, node: GrandParent), Rule("Editor", Edit, Allow, node: Parent)]);
         yield return Case("Parent beats type", false, [Rule("Editor", Edit, Allow, kind: PermissionTargetKind.ContentType, key: "faqs"), Rule("Editor", Edit, Deny, node: GrandParent)]);

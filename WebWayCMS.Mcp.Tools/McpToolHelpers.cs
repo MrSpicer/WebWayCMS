@@ -215,8 +215,9 @@ public static class McpToolHelpers
     }
 
     /// <summary>
-    /// <paramref name="form"/> with the fields the caller may not view emptied (their type's default), so a read never
-    /// sends them. Without the service (unit tests) it is returned as it is.
+    /// <paramref name="form"/> with the fields the caller may not view emptied (their type's default) and the settings of its
+    /// component they may not view left out, so a read never sends them. Without the service (unit tests) it is returned as
+    /// it is.
     /// </summary>
     public static async Task<object> HideFieldsAsync(
         IContentFieldAccess? fields, string contentType, Guid? nodeId, object form, CancellationToken ct = default)
@@ -231,6 +232,7 @@ public static class McpToolHelpers
             if (property.CanWrite)
                 property.SetValue(form, property.PropertyType.IsValueType ? Activator.CreateInstance(property.PropertyType) : null);
         }
+        await fields.HideSettingsAsync(contentType, nodeId, form, ct);
         return form;
     }
 

@@ -19,7 +19,8 @@ public interface IPermissionCatalogue
 
     /// <summary>
     /// Everything, then each content type followed by its fields, then the widgets and the page types of the current
-    /// site. Items are not listed: an item rule names any node.
+    /// site, each followed by its settings (fields keyed <c>{widget}/{setting}</c>). Items are not listed: an item rule names
+    /// any node.
     /// </summary>
     Task<IReadOnlyList<PermissionTarget>> GetTargetsAsync(CancellationToken ct = default);
 }

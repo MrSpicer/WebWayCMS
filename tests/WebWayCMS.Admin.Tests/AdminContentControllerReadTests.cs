@@ -260,4 +260,78 @@ public class AdminContentControllerReadTests
 
         Assert.That(view.ViewData[FormFieldsTagHelper.LockedPropertiesViewDataKey], Is.EqualTo(new[] { "Name" }));
     }
+
+    private IAdminRegistryHandler Widgets(string? itemType, IActionResult form)
+    {
+        var registry = Substitute.For<IAdminRegistryHandler>();
+        registry.ItemContentType.Returns(itemType);
+        registry.GetFormAsync("Hero", "{}", null, null, Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(form);
+        var widgets = Substitute.For<IAdminCrudHandler>();
+        widgets.ContentType.Returns("widgets");
+        widgets.RegistryHandler.Returns(registry);
+        _registry.GetHandler("widgets").Returns(widgets);
+        return registry;
+    }
+
+    private static PartialViewResult Partial() => new()
+    {
+        ViewData = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(
+            new Microsoft.AspNetCore.Mvc.ModelBinding.EmptyModelMetadataProvider(), new Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary()),
+    };
+
+    [Test]
+    public async Task RegistryForm_LeavesOutAndLocksTheSettingsOfTheItemsComponent()
+    {
+        var form = Partial();
+        Widgets("contentzoneitems", form);
+        _fields.ForSettingsAsync("contentzoneitems", Item, "Hero", Arg.Any<CancellationToken>()).Returns(new ContentFormFieldAccess(["Secret"], ["Heading"]));
+        _fields.ForSettingsAsync("contentzoneitems", null, "Hero", Arg.Any<CancellationToken>()).Returns(ContentFormFieldAccess.Open);
+
+        var edited = await Controller().RegistryForm("widgets", "Hero", "{}", itemId: Item);
+        var added = (PartialViewResult)await Controller().RegistryForm("widgets", "Hero", "{}", itemId: Guid.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(edited, Is.SameAs(form));
+            Assert.That(form.ViewData[FormFieldsTagHelper.ExcludedPropertiesViewDataKey], Is.EqualTo(new[] { "Secret" }));
+            Assert.That(form.ViewData[FormFieldsTagHelper.LockedPropertiesViewDataKey], Is.EqualTo(new[] { "Heading" }));
+        });
+        await _fields.Received(1).ForSettingsAsync("contentzoneitems", null, "Hero", Arg.Any<CancellationToken>());
+        Assert.That(added, Is.SameAs(form));
+    }
+
+    [Test]
+    public async Task RegistryForm_OfNoComponent_NotAPartial_OrWithoutTheService_IsLeftAlone()
+    {
+        Widgets(null, Partial());
+        await Controller().RegistryForm("widgets", "Hero", "{}");
+        Widgets("contentzoneitems", new NotFoundResult());
+        await Controller().RegistryForm("widgets", "Hero", "{}");
+        var form = Partial();
+        Widgets("contentzoneitems", form);
+        await Controller(services: false).RegistryForm("widgets", "Hero", "{}");
+
+        await _fields.DidNotReceiveWithAnyArgs().ForSettingsAsync(default!, default, default!, default);
+        Assert.That(form.ViewData.ContainsKey(FormFieldsTagHelper.ExcludedPropertiesViewDataKey), Is.False);
+    }
+
+    [Test]
+    public async Task RegistryForm_NothingHiddenOrLocked_SetsNothing()
+    {
+        var form = Partial();
+        Widgets("contentzoneitems", form);
+        _fields.ForSettingsAsync("contentzoneitems", Item, "Hero", Arg.Any<CancellationToken>()).Returns(ContentFormFieldAccess.Open);
+
+        await Controller().RegistryForm("widgets", "Hero", "{}", itemId: Item);
+
+        Assert.That(form.ViewData.Keys, Is.Empty);
+    }
+
+    [Test]
+    public async Task Edit_LeavesOutTheHiddenSettingsOfTheItemsComponent()
+    {
+        var edit = (ViewResult)await Controller().Edit("ct", Item, default);
+
+        await _fields.Received(1).HideSettingsAsync("ct", Item, edit.Model!, Arg.Any<CancellationToken>());
+    }
 }

@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Attributes;
-using WebWayCMS.Pages;
 using WebWayCMS.Forms;
+using WebWayCMS.Pages;
 
 namespace WebWayCMS.ViewComponents.Forms;
 
@@ -12,6 +12,12 @@ namespace WebWayCMS.ViewComponents.Forms;
                   DisplayName = "Page Controller Picker", Description = "Dropdown populated with registered page controllers.")]
 public sealed class FormPageControllerPicker : FormFieldViewComponentBase
 {
+    /// <summary>
+    /// ViewData key: the page types the user may use (an <see cref="IReadOnlySet{T}"/> of names); when set, only those are
+    /// offered, plus the page's current one.
+    /// </summary>
+    public const string UsableViewDataKey = "PageControllerPicker:Usable";
+
     private readonly IPageControllerRegistry _pageControllerRegistry;
 
     public FormPageControllerPicker(IPageControllerRegistry pageControllerRegistry)
@@ -24,7 +30,9 @@ public sealed class FormPageControllerPicker : FormFieldViewComponentBase
         if (field.Mode == FormFieldMode.Read)
             return FieldView(field, field);
 
-        var controllers = _pageControllerRegistry.GetAllControllers();
+        var usable = ViewData[UsableViewDataKey] as IReadOnlySet<string>;
+        var controllers = _pageControllerRegistry.GetAllControllers()
+            .Where(c => usable == null || usable.Contains(c.Name) || string.Equals(c.Name, field.StringValue, StringComparison.OrdinalIgnoreCase));
 
         Dictionary<string, string> options = new();
         foreach (var c in controllers)

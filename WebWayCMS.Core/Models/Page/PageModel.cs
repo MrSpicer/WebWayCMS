@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Controllers;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
-using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Data.Slugs;
@@ -894,6 +894,9 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
     }
 
     public override object CreateEmptyUpsertViewModel() => new PageUpsertViewModel();
+
+    /// <summary>A page's component is its page type, so a save names the one the form chose.</summary>
+    protected override string? ComponentKeyOf(object model) => (model as PageUpsertViewModel)?.ControllerName;
 
     protected override async Task<AdminSaveResult> SaveUpsertCoreAsync(object model, CancellationToken ct = default)
     {

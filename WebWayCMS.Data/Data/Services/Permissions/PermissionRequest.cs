@@ -17,7 +17,10 @@ public sealed record PermissionRequest(string Permission)
     /// <summary>The item's parents, nearest first.</summary>
     public IReadOnlyList<Guid> Ancestors { get; init; } = [];
 
-    /// <summary>A field of <see cref="ContentType"/>, by its camelCase name.</summary>
+    /// <summary>
+    /// A field of <see cref="ContentType"/>'s form, or with a component (<see cref="ComponentKind"/>) a setting of the component,
+    /// by its camelCase name.
+    /// </summary>
     public string? Field { get; init; }
 
     /// <summary>A widget (<see cref="PermissionTargetKind.Widget"/>) or page type (<see cref="PermissionTargetKind.PageType"/>).</summary>

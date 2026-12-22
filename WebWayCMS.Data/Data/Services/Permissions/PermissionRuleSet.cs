@@ -72,9 +72,11 @@ public sealed class PermissionRuleSet
     /// <summary>The rules of each target, from the most specific to everything.</summary>
     private IEnumerable<IEnumerable<PermissionRuleDTO>> Levels(PermissionRequest request)
     {
-        if (request.Field != null && request.ContentType != null)
+        // A component's setting is keyed by the component ({widget}/{setting}), a form field by its type.
+        var owner = request.ComponentKind != null ? request.ComponentKey : request.ContentType;
+        if (request.Field != null && owner != null)
         {
-            var key = $"{request.ContentType}/{request.Field}";
+            var key = $"{owner}/{request.Field}";
             yield return _roleRules.Where(r => r.TargetKind == PermissionTargetKind.Field
                 && string.Equals(r.TargetKey, key, StringComparison.OrdinalIgnoreCase));
         }

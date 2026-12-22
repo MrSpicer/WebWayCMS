@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.Http;
 using WebWayCMS.Attributes;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
-using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
@@ -16,6 +16,7 @@ using WebWayCMS.Forms;
 using WebWayCMS.Models;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Security;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Services.ContentWriting;
@@ -50,6 +51,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     private readonly InvariantFieldMap _invariants;
     private readonly ISiteContext? _sites;
     private readonly IContentFieldGuard? _fields;
+    private readonly IContentFieldAccess? _fieldAccess;
 
     protected ContentWriteHandler(ContentWriteServices services)
     {
@@ -64,6 +66,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
         _sites = services.Sites;
         _hooks = services.Hooks;
         _fields = services.Fields;
+        _fieldAccess = services.FieldAccess;
     }
 
     /// <summary>The ambient write variant (the admin's language/segment), for derived models that read per variant.</summary>
@@ -88,7 +91,18 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     /// </summary>
     protected Task<AdminSaveResult> RunGatedAsync(
         ContentLifecycleAction action, Guid? nodeId, Func<CancellationToken, Task<AdminSaveResult>> work, CancellationToken ct)
-        => _lifecycle.RunAsync(new ContentOperation(action, ContentType, nodeId), work, reason => new AdminSaveResult(false, reason), ct);
+        => RunGatedAsync(new ContentOperation(action, ContentType, nodeId), work, ct);
+
+    /// <summary>Runs <paramref name="work"/> as <paramref name="operation"/> through the lifecycle gate.</summary>
+    private Task<AdminSaveResult> RunGatedAsync(
+        ContentOperation operation, Func<CancellationToken, Task<AdminSaveResult>> work, CancellationToken ct)
+        => _lifecycle.RunAsync(operation, work, reason => new AdminSaveResult(false, reason), ct);
+
+    /// <summary>
+    /// The component a saved form gives its item (a page's page type), so the permission rules can name it
+    /// (<see cref="ContentOperation.ComponentKey"/>); null for a type whose items have none.
+    /// </summary>
+    protected virtual string? ComponentKeyOf(object model) => null;
 
     /// <summary>The relation validator, for derived models that save relations outside the upsert view model (config JSON).</summary>
     protected IRelationBinder RelationBinder => _relationBinder;
@@ -121,7 +135,9 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     {
         ArgumentNullException.ThrowIfNull(model);
         var nodeId = model is BaseContentViewModel { NodeId: { } id } && id != Guid.Empty ? id : (Guid?)null;
-        return RunGatedAsync(ContentLifecycleAction.Save, nodeId, c => SaveUpsertGatedAsync(model, c), ct);
+        return RunGatedAsync(
+            new ContentOperation(ContentLifecycleAction.Save, ContentType, nodeId, ComponentKey: ComponentKeyOf(model)),
+            c => SaveUpsertGatedAsync(model, c), ct);
     }
 
     private async Task<AdminSaveResult> SaveUpsertGatedAsync(object model, CancellationToken ct)
@@ -155,12 +171,17 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     /// </summary>
     private async Task<AdminSaveResult?> FieldRefusalAsync(object model, CancellationToken ct)
     {
-        if (_fields == null)
+        if (_fields == null && _fieldAccess == null)
             return null;
         var nodeId = model is BaseContentViewModel { NodeId: { } id } && id != Guid.Empty ? id : (Guid?)null;
         var before = nodeId == null
             ? CreateEmptyUpsertViewModel()
             : await GetUpsertViewModelAsync(nodeId, QueryCollection.Empty, ct);
+        // The settings the actor may not view were never sent to them: the save keeps their stored values.
+        if (_fieldAccess != null && nodeId is { } existing && before != null)
+            await _fieldAccess.KeepHiddenSettingsAsync(ContentType, existing, before, model, ct);
+        if (_fields == null)
+            return null;
         return await _fields.RefusalAsync(ContentType, nodeId, before, model, ct) is { } refusal
             ? new AdminSaveResult(false, refusal)
             : null;

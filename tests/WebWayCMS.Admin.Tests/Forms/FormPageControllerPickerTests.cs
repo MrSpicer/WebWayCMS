@@ -114,4 +114,21 @@ public class FormPageControllerPickerTests
 
         Assert.That(ViewComponentHarness.ViewName(result), Is.EqualTo("adminwrite.CustomPagePickerView"));
     }
+
+    [Test]
+    public void Invoke_WriteMode_OffersTheUsablePageTypes_AndTheCurrentOne()
+    {
+        _pageControllerRegistry.GetAllControllers().Returns(new List<PageControllerInfo>
+        {
+            new() { Name = "Blog", DisplayName = "Blog" },
+            new() { Name = "Home", DisplayName = "Home" },
+            new() { Name = "Test", DisplayName = "Current" },
+        });
+        _component.ViewData[FormPageControllerPicker.UsableViewDataKey] = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "blog" };
+
+        var result = _component.Invoke(CreatePageControllerPickerContext());
+
+        var model = (DropdownViewModel)ViewComponentHarness.Model(result)!;
+        Assert.That(model.Options.Keys, Is.EqualTo(new[] { "Blog", "Test" }));
+    }
 }

@@ -15,9 +15,14 @@ namespace WebWayCMS.Data.Services.Lifecycle;
 /// <param name="RootNodeId">
 /// The page or page layout the item belongs to, for a zone item or zone; null otherwise or when unknown.
 /// </param>
+/// <param name="ComponentKey">
+/// The component the item has once written (a zone item's widget, a page's page type), when the write names one; null
+/// to keep the stored one.
+/// </param>
 public readonly record struct ContentOperation(
     ContentLifecycleAction Action,
     string ContentTypeKey,
     Guid? NodeId = null,
     Guid? RootNodeId = null,
-    ContentVariant Variant = default);
+    ContentVariant Variant = default,
+    string? ComponentKey = null);

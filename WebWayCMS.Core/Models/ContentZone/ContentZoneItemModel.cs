@@ -5,11 +5,13 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Security;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Models.ContentZone;
@@ -43,6 +45,13 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
 
     /// <summary>The variant whose versions the history shows (the write variant), else default.</summary>
     private ContentVariant Variant => _variantScope.Current;
+
+    /// <summary>The refusal of a write that changes a field or widget setting the actor may not edit; null to go ahead.</summary>
+    private async Task<AdminSaveResult?> FieldRefusalAsync(Guid? nodeId, ContentZoneItemDTO? before, ContentZoneItemDTO after, CancellationToken ct)
+        => _services?.GetService<IContentFieldGuard>() is { } fields
+           && await fields.RefusalAsync(ContentType, nodeId, before, after, ct) is { } refusal
+            ? new AdminSaveResult(false, refusal)
+            : null;
 
     /// <summary>
     /// <see cref="ContentZoneModel.NormalizeInheritBindingsAsync"/> against the registries; a refused binding is a
@@ -180,6 +189,8 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
                 IsActive = vm.IsActive,
             };
             await _model.ApplyConfigRelationsAsync(newItem.Version, newItem.ComponentName, relations, ct);
+            if (await FieldRefusalAsync(null, null, newItem, ct) is { } createRefusal)
+                return createRefusal;
             ZoneRelations.Place(newItem.Version, vm.ContentZoneNodeId, 0);
             var lengthError = WidgetConfigurationJson.LengthError(
                 newItem.ComponentPropertiesJson, $"{vm.ComponentName} configuration");
@@ -199,6 +210,11 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
         // shown through its fallback starts this variant, so only its own draft counts.
         if (VariantVersionCheck.IsStale(existing.Version, vm.ExpectedVersionNumber, Variant))
             return new AdminSaveResult(false, ContentStore<ContentZoneItemDTO>.StaleVersionMessage);
+
+        // The widget settings the actor may not view were never sent to them: the save keeps their stored values.
+        if (_services?.GetService<IContentFieldAccess>() is { } access)
+            vm.ComponentPropertiesJson = await access.KeepHiddenSettingsAsync(
+                ContentType, vm.NodeId!.Value, existing, vm.ComponentName, vm.ComponentPropertiesJson, ct);
 
         var (updateConfigJson, updateBindingError, updateBound) = await NormalizeInheritBindingsAsync(vm.ComponentName, vm.ComponentPropertiesJson, ct);
         if (updateBindingError != null)
@@ -224,6 +240,8 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
             IsActive = vm.IsActive,
         };
         await _model.ApplyConfigRelationsAsync(updated.Version, updated.ComponentName, updateRelations, ct);
+        if (await FieldRefusalAsync(vm.NodeId, existing, updated, ct) is { } updateRefusal)
+            return updateRefusal;
         var updateLengthError = WidgetConfigurationJson.LengthError(
             updated.ComponentPropertiesJson, $"{updated.ComponentName} configuration");
         if (updateLengthError != null)
@@ -463,6 +481,9 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
         var current = await _model.GetItemByNodeIdAsync(nodeId, ct);
         if (current == null)
             return new AdminSaveResult(false, IContentZoneService.ItemNotFoundMessage);
+        // A restore changes every setting back: those the actor may not edit must already hold the restored values.
+        if (await FieldRefusalAsync(nodeId, current, historical, ct) is { } restoreRefusal)
+            return restoreRefusal;
 
         var metadataJson = WidgetMetadataJson.Restorable(
             historical.MetadataJson, await _model.GetWidgetAsync(historical.ComponentName, ct), current.MetadataJson);

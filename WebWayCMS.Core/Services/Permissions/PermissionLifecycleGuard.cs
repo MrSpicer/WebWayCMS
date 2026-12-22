@@ -1,3 +1,4 @@
+using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
 
@@ -5,17 +6,22 @@ namespace WebWayCMS.Services.Permissions;
 
 /// <summary>
 /// The admin's authorization guard: a content action needs its content permissions (<see cref="PermissionsFor"/>) on the
-/// item, for the actor, by the permission rules. The system is always allowed.
+/// item, for the actor, by the permission rules. The item's component (its widget or page type,
+/// <see cref="IContentComponentDescriber"/>) is a target too; a save that gives the item another component also needs a create
+/// of that component (using it). The system is always allowed.
 /// </summary>
 public sealed class PermissionLifecycleGuard : IContentAuthorizationGuard
 {
     private readonly IPermissionService _permissions;
     private readonly IContentAncestry _ancestry;
+    private readonly IReadOnlyList<IContentComponentDescriber> _components;
 
-    public PermissionLifecycleGuard(IPermissionService permissions, IContentAncestry ancestry)
+    public PermissionLifecycleGuard(
+        IPermissionService permissions, IContentAncestry ancestry, IEnumerable<IContentComponentDescriber>? components = null)
     {
         _permissions = permissions ?? throw new ArgumentNullException(nameof(permissions));
         _ancestry = ancestry ?? throw new ArgumentNullException(nameof(ancestry));
+        _components = components?.ToList() ?? [];
     }
 
     public async Task<ContentGuardDecision> CheckAsync(ContentLifecycleRequest request, CancellationToken ct = default)
@@ -26,13 +32,36 @@ public sealed class PermissionLifecycleGuard : IContentAuthorizationGuard
 
         var subject = PermissionSubject.From(request.Actor.Principal);
         var target = await TargetAsync(request, subject, ct);
-        foreach (var permission in PermissionsFor(request.Action, request.NodeId == null))
+        var checks = PermissionsFor(request.Action, request.NodeId == null).Select(p => target with { Permission = p }).ToList();
+        if (await ComponentAsync(request, ct) is { } component)
         {
-            var decision = await _permissions.CheckAsync(subject, target with { Permission = permission }, ct);
+            checks = checks.Select(c => c with { ComponentKind = component.Kind, ComponentKey = component.Stored ?? component.Written }).ToList();
+            if (request.Action == ContentLifecycleAction.Save && component.Stored != null && component.Written != null
+                && !string.Equals(component.Stored, component.Written, StringComparison.OrdinalIgnoreCase))
+                checks.Add(target with { Permission = ContentPermissions.Create, ComponentKind = component.Kind, ComponentKey = component.Written });
+        }
+        foreach (var check in checks)
+        {
+            var decision = await _permissions.CheckAsync(subject, check, ct);
             if (!decision.Allowed)
                 return ContentGuardDecision.Deny(ContentLifecycle.DeniedMessage(request.Action));
         }
         return ContentGuardDecision.Allow;
+    }
+
+    /// <summary>
+    /// The item's component: the one it has (an existing item's current draft) and the one the write names; null for a type
+    /// without components or when neither is known. A reorder acts on children of several components, so it names none.
+    /// </summary>
+    private async Task<(PermissionTargetKind Kind, string? Stored, string? Written)?> ComponentAsync(
+        ContentLifecycleRequest request, CancellationToken ct)
+    {
+        if (request.Action == ContentLifecycleAction.Reorder
+            || _components.FirstOrDefault(c => string.Equals(c.ContentType, request.ContentTypeKey, StringComparison.OrdinalIgnoreCase)) is not { } describer)
+            return null;
+        var stored = request.NodeId is { } node ? await describer.CurrentKeyAsync(node, ct) : null;
+        var written = string.IsNullOrEmpty(request.ComponentKey) ? null : request.ComponentKey;
+        return string.IsNullOrEmpty(stored) && written == null ? null : (describer.Kind, string.IsNullOrEmpty(stored) ? null : stored, written);
     }
 
     /// <summary>

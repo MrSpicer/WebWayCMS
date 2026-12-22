@@ -1,16 +1,17 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
-using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
-using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services;
+using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Controllers.Api;
@@ -34,6 +35,11 @@ public class ContentZoneApiController : ControllerBase
     private readonly IContentTypeRegistry? _contentTypes;
     private readonly ContentRelationRegistry? _relations;
     private readonly IContentVariantScope _variantScope;
+    private readonly IItemPermissions? _items;
+    private readonly IContentFieldGuard? _fieldGuard;
+    private readonly IContentFieldAccess? _fieldAccess;
+
+    private const string ItemType = ZoneItemComponentDescriber.ItemContentType;
 
     public ContentZoneApiController(
         IContentZoneService service,
@@ -43,8 +49,15 @@ public class ContentZoneApiController : ControllerBase
         IRelationBinder relationBinder,
         IContentTypeRegistry? contentTypes = null,
         ContentRelationRegistry? relations = null,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        IItemPermissions? items = null,
+        IContentFieldGuard? fieldGuard = null,
+        IContentFieldAccess? fieldAccess = null)
     {
+        // The read check and the field rules on widget settings; null (unit tests) checks none.
+        _items = items;
+        _fieldGuard = fieldGuard;
+        _fieldAccess = fieldAccess;
         _variantScope = variantScope ?? new ContentVariantScope();
         // The registries an inherit binding is checked against (WidgetInheritBindingJson.Normalize).
         _contentTypes = contentTypes;
@@ -80,6 +93,12 @@ public class ContentZoneApiController : ControllerBase
             if (metadataError != null)
                 return BadRequest(new { error = metadataError.ErrorMessage });
         }
+
+        // The widget settings the user may not view were never sent to them: an update keeps their stored values.
+        if (_fieldAccess != null && request.ItemId is { } editedId && editedId != Guid.Empty
+            && await _service.GetItemByNodeIdAsync(editedId, ct) is { } stored)
+            request.ComponentPropertiesJson = await _fieldAccess.KeepHiddenSettingsAsync(
+                ItemType, editedId, stored, request.ComponentName, request.ComponentPropertiesJson, ct);
 
         // Inherit bindings first ("{Field}@inherit"): a bound field's own id is dropped, and the field is exempt
         // from the required checks (its value is resolved from the item's ancestors at render time).
@@ -156,6 +175,8 @@ public class ContentZoneApiController : ControllerBase
                 // The relation writes ride on the item passed to the update: the service merges them onto
                 // the version it reloads (ContentZoneService.MergeUpdate).
                 WidgetConfigurationJson.ApplyRelations(item.Version, configType, relations);
+                if (await SettingsRefusalAsync(request.ItemId, existingItem, ContentZoneService.MergeUpdate(existingItem, item), ct) is { } updateRefused)
+                    return updateRefused;
 
                 // Through the model, so a container's view change carries its nested content along.
                 var updated = await _model.UpdateItemAsync(item, ct, request.ExpectedVersionNumber);
@@ -183,6 +204,8 @@ public class ContentZoneApiController : ControllerBase
                     IsActive = true
                 };
                 WidgetConfigurationJson.ApplyRelations(item.Version, configType, relations);
+                if (await SettingsRefusalAsync(null, null, item, ct) is { } createRefused)
+                    return createRefused;
                 ZoneRelations.Place(item.Version, zoneNodeId, 0);
 
                 var createdItem = await _service.AddItemAsync(zoneNodeId, item, ct);
@@ -283,20 +306,29 @@ public class ContentZoneApiController : ControllerBase
     [HttpGet("items/{itemId:guid}")]
     public async Task<IActionResult> GetItem(Guid itemId, CancellationToken ct)
     {
+        // An item the user may not view stays unknown.
+        if (_items != null && !await _items.AllowsAsync(User, ContentPermissions.View, itemId, ct: ct))
+            return ItemNotFound();
+
         var item = await _service.GetItemByNodeIdAsync(itemId, ct);
 
         if (item == null)
             return ItemNotFound();
+
+        var settings = WidgetConfigurationJson.HydrateRelations(
+            await WidgetConfigurationJson.ResolveConfigurationTypeAsync(_widgetRegistry, item.ComponentName, ct),
+            item.ComponentPropertiesJson,
+            item.Version.EffectiveRelations());
+        // The settings the user may not view are never sent.
+        if (_fieldAccess != null && (await _fieldAccess.ForSettingsAsync(ItemType, itemId, item.ComponentName, ct)).Hidden is { Count: > 0 } hidden)
+            settings = ComponentSettings.Without(settings, hidden);
 
         return Ok(new
         {
             id = item.Version.Node.Id,
             zoneId = item.ContentZoneNodeId,
             componentName = item.ComponentName,
-            componentPropertiesJson = WidgetConfigurationJson.HydrateRelations(
-                await WidgetConfigurationJson.ResolveConfigurationTypeAsync(_widgetRegistry, item.ComponentName, ct),
-                item.ComponentPropertiesJson,
-                item.Version.EffectiveRelations()),
+            componentPropertiesJson = settings,
             metadataJson = item.MetadataJson,
             ordinal = item.Ordinal,
             isActive = item.IsActive
@@ -390,6 +422,12 @@ public class ContentZoneApiController : ControllerBase
     /// </summary>
     private IActionResult ItemWriteFailed(int? expectedVersionNumber)
         => expectedVersionNumber.HasValue ? StaleItem() : ItemNotFound();
+
+    /// <summary>The 403 when the write changes a field or widget setting the user may not edit, else null.</summary>
+    private async Task<IActionResult?> SettingsRefusalAsync(Guid? nodeId, ContentZoneItemDTO? before, ContentZoneItemDTO after, CancellationToken ct)
+        => _fieldGuard != null && await _fieldGuard.RefusalAsync(ItemType, nodeId, before, after, ct) is { } refusal
+            ? StatusCode(StatusCodes.Status403Forbidden, new { error = refusal })
+            : null;
 
     private IActionResult ItemNotFound() => NotFound(new { error = IContentZoneService.ItemNotFoundMessage });
 

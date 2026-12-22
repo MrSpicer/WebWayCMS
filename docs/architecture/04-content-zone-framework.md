@@ -59,8 +59,8 @@ await Component.InvokeAsync("ContentZone", new
 **Edit mode**: Sets `ViewData["ContentZone:RenderMode"] = WidgetRenderMode.Edit` (read mode sets
 `WidgetRenderMode.View`), which mode-aware widgets (`WidgetViewComponent`) honour — they render their
 `edit.*` views (or the generic edit card) instead of their public views. Also populates
-`ViewData["ComponentsByCategory"]` with `IWidgetRegistry.GetComponentsByCategory()` for the
-add-widget dropdown.
+`ViewData["ComponentsByCategory"]` with the widgets of `IWidgetRegistry.GetComponentsByCategoryAsync()` that the user
+may add to the zone (a create of the widget, [Area 24 §8](24-permissions.md#8-components)) for the add-widget dropdown.
 
 ---
 
@@ -391,6 +391,10 @@ The model is `IPageHistoryModel` (Core) over `IPageHistoryService` (Data). The c
 **Storage:** `ContentZoneItemDTO.ComponentPropertiesJson` — a JSON string written when the admin saves the widget's config form.
 
 **Admin form generation:** `IWidgetRegistry.GetByNameAsync(componentName)` → `.Properties` — deserialized from the registration row's `PropertyDefinitionsJson`, which `FormPropertyBuilder.BuildPropertyInfos(ConfigurationType)` produced at seed time. The `FormFieldsTagHelper` renders this into an HTML form.
+
+**Setting rules:** each setting can carry permission rules (`{widget}/{setting}`). The form leaves out the settings the user
+may not view and locks those they may not edit; the item read never sends a hidden one, and a save keeps its stored value
+([Area 24 §8](24-permissions.md#8-components)).
 
 **Runtime deserialization:** `ContentZoneModel` deserializes the JSON into the `ConfigurationType` when building `ContentZoneViewModel`. The result is stored in `ContentZoneObject.Configuration`.
 

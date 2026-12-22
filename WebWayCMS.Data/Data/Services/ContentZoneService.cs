@@ -462,7 +462,8 @@ public sealed class ContentZoneService : IContentZoneService
         if (item == null) throw new ArgumentNullException(nameof(item));
 
         return await _lifecycle.RunAsync(
-            new ContentOperation(ContentLifecycleAction.Save, ItemTypeKey, null, await GetParentPageNodeForZoneAsync(zoneNodeId, ct)),
+            new ContentOperation(ContentLifecycleAction.Save, ItemTypeKey, null, await GetParentPageNodeForZoneAsync(zoneNodeId, ct),
+                ComponentKey: item.ComponentName),
             c => AddItemCoreAsync(zoneNodeId, item, c),
             reason => throw new InvalidOperationException(reason), ct);
     }
@@ -593,8 +594,10 @@ public sealed class ContentZoneService : IContentZoneService
         if (nodeId == Guid.Empty)
             return false;
 
+        // The widget it names: a container's view change (another widget) needs a create of that widget too.
+        var operation = await ItemOperationAsync(ContentLifecycleAction.Save, nodeId, ct);
         return await _lifecycle.RunAsync(
-            await ItemOperationAsync(ContentLifecycleAction.Save, nodeId, ct),
+            string.IsNullOrEmpty(item.ComponentName) ? operation : operation with { ComponentKey = item.ComponentName },
             c => UpdateItemGatedAsync(item, nodeId, expectedVersionNumber, remap, c),
             _ => false, ct);
     }

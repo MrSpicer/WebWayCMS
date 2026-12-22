@@ -435,6 +435,19 @@ public class McpToolHelpersTests
     }
 
     [Test]
+    public async Task HideFieldsAsync_AlsoLeavesOutTheHiddenSettingsOfTheItemsComponent()
+    {
+        var node = Guid.NewGuid();
+        var fields = Substitute.For<IContentFieldAccess>();
+        fields.ForFormAsync("pages", node, typeof(SecretForm), Arg.Any<CancellationToken>()).Returns(ContentFormFieldAccess.Open);
+        var form = new SecretForm();
+
+        await McpToolHelpers.HideFieldsAsync(fields, "pages", node, form);
+
+        await fields.Received(1).HideSettingsAsync("pages", node, form, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public void RequireAsync_WithoutAGate_RefusesEveryone()
     {
         var handler = Substitute.For<IAdminCrudHandler>();

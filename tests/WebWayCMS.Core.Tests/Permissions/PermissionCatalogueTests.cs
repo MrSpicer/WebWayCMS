@@ -135,4 +135,34 @@ public class PermissionCatalogueTests
             new(PermissionTargetKind.PageType, "GenericPage", "Generic page"),
         }));
     }
+
+    [Test]
+    public async Task GetTargetsAsync_ListsTheSettingsOfEachWidgetAndPageType_AfterIt()
+    {
+        _widgets.GetAllComponentsAsync(Arg.Any<CancellationToken>()).Returns(new List<WidgetRegistrationInfo>
+        {
+            new() { Name = "Hero", DisplayName = "Hero", ConfigurationTypeName = typeof(FixtureWidgetSettings).AssemblyQualifiedName },
+            new() { Name = "Unknown", DisplayName = "Unknown", ConfigurationTypeName = "No.Such.Type, NoSuchAssembly" },
+        });
+        _pages.GetAllControllersAsync(Arg.Any<CancellationToken>()).Returns(new List<PageControllerInfo>
+        {
+            new() { Name = "Landing", DisplayName = "Landing", ConfigurationType = typeof(FixtureWidgetSettings) },
+        });
+
+        var targets = (await Catalogue().GetTargetsAsync())
+            .Where(t => t.Kind is PermissionTargetKind.Widget or PermissionTargetKind.PageType || t.ContentType is "Hero" or "Landing");
+
+        Assert.That(targets, Is.EqualTo(new PermissionTarget[]
+        {
+            new(PermissionTargetKind.Widget, "Hero", "Hero"),
+            new(PermissionTargetKind.Field, "Hero/heading", "Heading", "Hero"),
+            new(PermissionTargetKind.Field, "Hero/secret", "Secret", "Hero"),
+            new(PermissionTargetKind.Field, "Hero/count", "Count", "Hero"),
+            new(PermissionTargetKind.Widget, "Unknown", "Unknown"),
+            new(PermissionTargetKind.PageType, "Landing", "Landing"),
+            new(PermissionTargetKind.Field, "Landing/heading", "Heading", "Landing"),
+            new(PermissionTargetKind.Field, "Landing/secret", "Secret", "Landing"),
+            new(PermissionTargetKind.Field, "Landing/count", "Count", "Landing"),
+        }));
+    }
 }

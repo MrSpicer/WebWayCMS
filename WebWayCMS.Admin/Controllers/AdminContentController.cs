@@ -151,7 +151,10 @@ public class AdminContentController : Controller
     {
         if (_fields == null || !handler.IsContentType)
             return;
-        var access = await _fields.ForFormAsync(handler.ContentType, id is { } n && n != Guid.Empty ? n : null, vm.GetType(), ct);
+        var node = id is { } n && n != Guid.Empty ? n : (Guid?)null;
+        var access = await _fields.ForFormAsync(handler.ContentType, node, vm.GetType(), ct);
+        // The settings of the item's component (a page's page type) it may not view never reach the page either.
+        await _fields.HideSettingsAsync(handler.ContentType, node, vm, ct);
         if (access.Hidden.Count > 0)
             ViewData[FormFieldsTagHelper.ExcludedPropertiesViewDataKey] = access.Hidden;
         if (access.ReadOnly.Count > 0)
@@ -685,16 +688,36 @@ public class AdminContentController : Controller
 
         // ?itemId= (editing an item) or ?zoneId= (adding to a zone) places the form in the zone tree: its relation
         // fields may then offer "inherit from parent" choices from what the item's ancestors render.
+        IActionResult form;
         if (_inheritOptions != null && (itemId is { } i && i != Guid.Empty || zoneId is { } z && z != Guid.Empty))
         {
             var options = await _inheritOptions.GetOptionsAsync(name, itemId, zoneId, ct);
             // Adding (no item yet): a widget dropped into a parent's zone shows the parent's related content by
             // default, so its relation fields start in inherit mode.
             var adding = itemId is not { } existing || existing == Guid.Empty;
-            return await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, options, inheritByDefault: adding, ct: ct);
+            form = await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, options, inheritByDefault: adding, ct: ct);
         }
+        else
+            form = await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, ct: ct);
+        await ApplySettingsAccessAsync(handler.RegistryHandler, name, itemId, form, ct);
+        return form;
+    }
 
-        return await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, ct: ct);
+    /// <summary>
+    /// A component's settings form (a widget's, a page type's) for the item <paramref name="itemId"/> (none: a new one): the
+    /// settings the user may not view are left out, those they may not edit render locked.
+    /// </summary>
+    private async Task ApplySettingsAccessAsync(
+        IAdminRegistryHandler registry, string name, Guid? itemId, IActionResult form, CancellationToken ct)
+    {
+        if (_fields == null || form is not PartialViewResult { ViewData: { } viewData }
+            || registry.ItemContentType is not { Length: > 0 } itemType)
+            return;
+        var access = await _fields.ForSettingsAsync(itemType, itemId is { } id && id != Guid.Empty ? id : null, name, ct);
+        if (access.Hidden.Count > 0)
+            viewData[FormFieldsTagHelper.ExcludedPropertiesViewDataKey] = access.Hidden;
+        if (access.ReadOnly.Count > 0)
+            viewData[FormFieldsTagHelper.LockedPropertiesViewDataKey] = access.ReadOnly;
     }
 
     // ─── Widget metadata form ─────────────────────────────────────────────────

@@ -82,9 +82,17 @@ public sealed class PermissionCatalogue : IPermissionCatalogue
                 targets.AddRange(Fields(type.Key, handler.CreateEmptyUpsertViewModel().GetType()));
         }
         foreach (var widget in (await _widgets.GetAllComponentsAsync(ct)).OrderBy(w => w.DisplayName, StringComparer.OrdinalIgnoreCase))
+        {
             targets.Add(new PermissionTarget(PermissionTargetKind.Widget, widget.Name, widget.DisplayName));
+            if (ClrTypeResolver.Resolve(widget.ConfigurationTypeName) is { } settings)
+                targets.AddRange(Fields(widget.Name, settings));
+        }
         foreach (var page in (await _pageTypes.GetAllControllersAsync(ct)).OrderBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase))
+        {
             targets.Add(new PermissionTarget(PermissionTargetKind.PageType, page.Name, page.DisplayName));
+            if (page.ConfigurationType is { } settings)
+                targets.AddRange(Fields(page.Name, settings));
+        }
         return targets;
     }
 
