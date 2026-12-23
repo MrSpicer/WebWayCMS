@@ -29,6 +29,8 @@ public static class SiteDeclarations
                     HostnameKinds = hostnames.HostnameKinds,
                     Cultures = merged.Cultures.Count > 0 ? merged.Cultures : next.Cultures,
                     IsDefault = merged.IsDefault || next.IsDefault,
+                    PublicTheme = merged.PublicTheme ?? next.PublicTheme,
+                    AdminTheme = merged.AdminTheme ?? next.AdminTheme,
                 };
             }))
             .ToList();

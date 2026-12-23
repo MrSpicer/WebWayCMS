@@ -47,6 +47,7 @@ internal static class CmsMiddlewarePipeline
         // The site comes from the host name, so it is resolved after the forwarded headers and before anything reads
         // content, and what the host name does not serve is refused before any endpoint can match.
         app.UseMiddleware<SiteHostMiddleware>();
+        app.UseMiddleware<ThemeSelectionMiddleware>();
         if (app.Services.GetRequiredService<IOptions<TenancyOptions>>().Value.IsIsolated)
         {
             app.Use(async (context, next) =>

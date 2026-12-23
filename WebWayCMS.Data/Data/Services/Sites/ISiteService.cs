@@ -31,6 +31,13 @@ public interface ISiteService
     /// </summary>
     Task<bool> SetDefaultPageLayoutAsync(Guid siteId, Guid? pageLayoutNodeId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Sets (or, with null, clears) the site's public and admin themes. Each name must be installed and support its side;
+    /// returns false and a reason when it is not or the site does not exist. The caller's host mirrors the change.
+    /// </summary>
+    Task<(bool Success, string? ErrorMessage)> SetThemesAsync(
+        Guid siteId, string? publicTheme, string? adminTheme, CancellationToken ct = default);
+
     /// <summary>The ids of the current tenant's sites whose default page layout is <paramref name="pageLayoutNodeId"/>.</summary>
     Task<IReadOnlyList<Guid>> GetSitesUsingDefaultPageLayoutAsync(Guid pageLayoutNodeId, CancellationToken ct = default);
 

@@ -33,6 +33,7 @@ public sealed class SiteRegistry : ISiteRegistry
         IReadOnlyList<Guid> TenantIds,
         IReadOnlyDictionary<Guid, Guid> TenantOfSite,
         IReadOnlyDictionary<Guid, string> PrimaryHostnames,
+        IReadOnlyDictionary<Guid, SiteThemes> Themes,
         DateTimeOffset LoadedAt,
         long Generation);
 
@@ -66,6 +67,9 @@ public sealed class SiteRegistry : ISiteRegistry
 
     public string? PrimaryHostname(Guid? siteId)
         => siteId is { } id && Current().PrimaryHostnames.TryGetValue(id, out var host) ? host : null;
+
+    public SiteThemes? ThemesOf(Guid? siteId)
+        => siteId is { } id && Current().Themes.TryGetValue(id, out var themes) ? themes : null;
 
     public SiteHostnameInfo? FindHostname(string hostname)
     {
@@ -114,7 +118,7 @@ public sealed class SiteRegistry : ISiteRegistry
         var context = (DbContext?)catalog ?? scope.ServiceProvider.GetRequiredService<CmsDbContext>();
         var sites = context.Set<SiteDTO>().AsNoTracking()
             .OrderByDescending(s => s.IsDefault).ThenBy(s => s.Name).ThenBy(s => s.Id)
-            .Select(s => new { s.Id, s.IsDefault, s.TenantId })
+            .Select(s => new { s.Id, s.IsDefault, s.TenantId, s.PublicTheme, s.AdminTheme })
             .ToList();
         var tenants = catalog == null
             ? []
@@ -141,6 +145,7 @@ public sealed class SiteRegistry : ISiteRegistry
             hostnameRows.GroupBy(h => h.SiteId).ToDictionary(
                 g => g.Key,
                 g => g.OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal).First().Hostname),
+            sites.ToDictionary(s => s.Id, s => new SiteThemes(s.PublicTheme, s.AdminTheme)),
             _time.GetUtcNow(),
             generation);
     }

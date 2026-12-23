@@ -5,6 +5,7 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Settings;
+using WebWayCMS.Data.Services.Themes;
 
 namespace WebWayCMS.Data.Services.Sites;
 
@@ -26,9 +27,11 @@ public sealed class SiteService : ISiteService
     private readonly Tenancy.ITenantMirror? _mirror;
     private readonly IServiceScopeFactory? _scopes;
     private readonly ISitePreparer? _preparer;
+    private readonly IThemeCatalog? _themes;
 
     public SiteService(DbContext context, ISiteRegistry registry, CmsDbContext? routes = null, ISiteSettings? siteSettings = null,
-        Tenancy.ITenantMirror? mirror = null, IServiceScopeFactory? scopes = null, ISitePreparer? preparer = null)
+        Tenancy.ITenantMirror? mirror = null, IServiceScopeFactory? scopes = null, ISitePreparer? preparer = null,
+        IThemeCatalog? themes = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -37,6 +40,7 @@ public sealed class SiteService : ISiteService
         _mirror = mirror;
         _scopes = scopes;
         _preparer = preparer;
+        _themes = themes;
     }
 
     private async Task ApplySettingsAsync(Guid siteId, IReadOnlyDictionary<string, string> settings, string source, CancellationToken ct)
@@ -406,6 +410,33 @@ public sealed class SiteService : ISiteService
         }
     }
 
+    public async Task<(bool Success, string? ErrorMessage)> SetThemesAsync(
+        Guid siteId, string? publicTheme, string? adminTheme, CancellationToken ct = default)
+    {
+        var publicChoice = ResolveTheme(publicTheme, admin: false);
+        if (publicChoice.Error != null)
+            return (false, publicChoice.Error);
+        var adminChoice = ResolveTheme(adminTheme, admin: true);
+        if (adminChoice.Error != null)
+            return (false, adminChoice.Error);
+
+        var site = await TrackedSiteAsync(s => s.Id == siteId, ct);
+        if (site == null)
+            return (false, "Site not found.");
+
+        if (site.PublicTheme != publicChoice.Name || site.AdminTheme != adminChoice.Name)
+        {
+            site.PublicTheme = publicChoice.Name;
+            site.AdminTheme = adminChoice.Name;
+            await _context.SaveChangesAsync(ct);
+            _logger.Information("Site {SiteId}'s themes are now public: {PublicTheme}, admin: {AdminTheme}.",
+                siteId, publicChoice.Name, adminChoice.Name);
+            _registry.Invalidate();
+            await MirrorAsync(site.TenantId, ct);
+        }
+        return (true, null);
+    }
+
     public async Task<IReadOnlyList<Guid>> GetSitesUsingDefaultPageLayoutAsync(Guid pageLayoutNodeId, CancellationToken ct = default)
     {
         // A layout is a node of one tenant's database, the one this request reads content from, and so are the site rows
@@ -490,8 +521,58 @@ public sealed class SiteService : ISiteService
             changed = true;
         }
 
+        if (ApplyDeclaredThemes(site, declaration))
+            changed = true;
+
         if (changed)
             await _context.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Fills a theme setting the seed names while the site has none; an installed value is never replaced.
+    /// </summary>
+    private bool ApplyDeclaredThemes(SiteDTO site, SiteDefinition declaration)
+    {
+        var changed = false;
+        if (site.PublicTheme == null && !string.IsNullOrWhiteSpace(declaration.PublicTheme))
+        {
+            var choice = ResolveTheme(declaration.PublicTheme, admin: false);
+            if (choice.Error == null)
+            {
+                site.PublicTheme = choice.Name;
+                changed = true;
+            }
+            else
+                _logger.Warning("Content seed '{Source}' declares public theme '{Theme}' for site {SiteId}; it is ignored: {Error}",
+                    declaration.Source, declaration.PublicTheme, site.Id, choice.Error);
+        }
+        if (site.AdminTheme == null && !string.IsNullOrWhiteSpace(declaration.AdminTheme))
+        {
+            var choice = ResolveTheme(declaration.AdminTheme, admin: true);
+            if (choice.Error == null)
+            {
+                site.AdminTheme = choice.Name;
+                changed = true;
+            }
+            else
+                _logger.Warning("Content seed '{Source}' declares admin theme '{Theme}' for site {SiteId}; it is ignored: {Error}",
+                    declaration.Source, declaration.AdminTheme, site.Id, choice.Error);
+        }
+        return changed;
+    }
+
+    private (string? Name, string? Error) ResolveTheme(string? name, bool admin)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return (null, null);
+        var installed = _themes?.Find(name.Trim());
+        if (installed == null)
+            return (null, $"Theme '{name.Trim()}' is not installed.");
+        if (admin && !installed.SupportsAdmin)
+            return (null, $"Theme '{installed.Name}' does not support the admin theme.");
+        if (!admin && !installed.SupportsPublic)
+            return (null, $"Theme '{installed.Name}' does not support the public theme.");
+        return (installed.Name, null);
     }
 
     /// <summary>
@@ -699,6 +780,8 @@ public sealed class SiteService : ISiteService
                     .ToList(),
                site.TenantId)
         {
-            HostnameKinds = site.Hostnames.ToDictionary(h => h.Hostname, h => h.Kind, StringComparer.Ordinal)
+            HostnameKinds = site.Hostnames.ToDictionary(h => h.Hostname, h => h.Kind, StringComparer.Ordinal),
+            PublicTheme = site.PublicTheme,
+            AdminTheme = site.AdminTheme
         };
 }

@@ -75,6 +75,9 @@ public sealed class IsolatedSiteRegistry : ISiteRegistry
             .OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal)
             .Select(h => h.Hostname).FirstOrDefault();
 
+    public SiteThemes? ThemesOf(Guid? siteId)
+        => Find(siteId) is { } site ? new SiteThemes(site.PublicTheme, site.AdminTheme) : null;
+
     public SiteHostnameInfo? FindHostname(string hostname)
     {
         ArgumentNullException.ThrowIfNull(hostname);

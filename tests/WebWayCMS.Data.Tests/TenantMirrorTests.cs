@@ -336,4 +336,20 @@ public class TenantMirrorTests
             Assert.That(_bumpedTenant, Is.Null, "a second copy changes nothing");
         });
     }
+
+    [Test]
+    public async Task MirrorAsync_CopiesTheSiteThemes()
+    {
+        await CatalogAsync(c => c.Sites.Add(new SiteDTO
+        {
+            Id = Site, TenantId = Tenant, Name = "B", PublicTheme = "Pub", AdminTheme = "Adm"
+        }));
+
+        await Mirror().MirrorAsync(Tenant);
+
+        using var tenant = TenantDatabase();
+        var site = tenant.Set<SiteDTO>().Single();
+        Assert.That((site.PublicTheme, site.AdminTheme), Is.EqualTo(("Pub", "Adm")));
+    }
+
 }

@@ -40,6 +40,8 @@ public sealed class CatalogDbContext : DbContext, IDataProtectionKeyContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Name).IsRequired().HasMaxLength(SiteDTO.NameMaxLength);
+            entity.Property(e => e.PublicTheme).HasMaxLength(SiteDTO.ThemeNameMaxLength);
+            entity.Property(e => e.AdminTheme).HasMaxLength(SiteDTO.ThemeNameMaxLength);
             entity.HasIndex(e => e.IsDefault).IsUnique().HasFilter("\"IsDefault\"").HasDatabaseName("UX_Sites_Default");
             entity.HasMany(e => e.Hostnames).WithOne().HasForeignKey(h => h.SiteId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(e => e.Cultures).WithOne().HasForeignKey(c => c.SiteId).OnDelete(DeleteBehavior.Cascade);

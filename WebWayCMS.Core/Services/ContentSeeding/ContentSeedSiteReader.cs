@@ -84,7 +84,9 @@ public sealed class ContentSeedSiteReader
             Cultures = (site.Cultures ?? [])
                 .Select(c => new SiteCultureDefinition(c.Culture ?? string.Empty, c.Default, c.Public ?? true))
                 .ToList(),
-            Settings = site.Settings ?? new Dictionary<string, string>()
+            Settings = site.Settings ?? new Dictionary<string, string>(),
+            PublicTheme = site.PublicTheme,
+            AdminTheme = site.AdminTheme
         };
     }
 

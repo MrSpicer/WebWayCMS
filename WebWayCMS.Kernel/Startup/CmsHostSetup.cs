@@ -65,6 +65,7 @@ internal static class CmsHostSetup
 
         CmsLocalizationRegistration.ConfigureLocalization(services);
         services.Configure<CspOptions>(configuration.GetSection(CspOptions.SectionName));
+        services.Configure<ThemesOptions>(configuration.GetSection(ThemesOptions.SectionName));
         services.AddSiteSettings();
         services.AddSiteOptions<CspOptions>(CspOptions.SectionName);
         services.AddSiteOptions<WebWayCMS.Hosting.PublicUrlOptions>(WebWayCMS.Hosting.PublicUrlOptions.SectionName);

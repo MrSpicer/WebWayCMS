@@ -26,4 +26,10 @@ public sealed record SiteDefinition(Guid Id, string? Name, IReadOnlyList<string>
 
     /// <summary>The tenant the site belongs to; null keeps the default tenant (or the existing one).</summary>
     public Guid? TenantId { get; init; }
+
+    /// <summary>The public theme named by the seed; applied only while the site's stored value is null.</summary>
+    public string? PublicTheme { get; init; }
+
+    /// <summary>The admin theme named by the seed; applied only while the site's stored value is null.</summary>
+    public string? AdminTheme { get; init; }
 }

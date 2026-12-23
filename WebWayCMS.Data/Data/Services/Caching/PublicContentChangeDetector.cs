@@ -46,7 +46,9 @@ public static class PublicContentChangeDetector
                 // site is what an unknown host name shows.
                 case SiteDTO when entry.State is EntityState.Modified
                                   && (entry.Property(nameof(SiteDTO.DefaultPageLayoutNodeId)).IsModified
-                                      || entry.Property(nameof(SiteDTO.IsDefault)).IsModified):
+                                      || entry.Property(nameof(SiteDTO.IsDefault)).IsModified
+                                      || entry.Property(nameof(SiteDTO.PublicTheme)).IsModified
+                                      || entry.Property(nameof(SiteDTO.AdminTheme)).IsModified):
                     return true;
                 // Which site a host name shows, and the URL prefixes and fallbacks of its languages.
                 case SiteHostnameDTO or SiteCultureDTO

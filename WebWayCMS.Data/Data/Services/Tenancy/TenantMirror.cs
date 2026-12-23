@@ -111,6 +111,8 @@ public sealed class TenantMirror : ITenantMirror
             // The default page layout is left alone: it is a node of this database, so it is kept here only.
             existing.TenantId = site.TenantId;
             existing.Name = site.Name;
+            existing.PublicTheme = site.PublicTheme;
+            existing.AdminTheme = site.AdminTheme;
             existing.IsDefault = site.IsDefault;
             existing.CreatedUtc = site.CreatedUtc;
 
