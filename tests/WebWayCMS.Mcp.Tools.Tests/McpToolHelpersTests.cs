@@ -487,6 +487,19 @@ public class McpToolHelpersTests
     }
 
     [Test]
+    public void RequireAsync_AnItemInTheRecycleBin_IsToldSo()
+    {
+        var handler = Substitute.For<IAdminCrudHandler>();
+        handler.ContentType.Returns("ct");
+        var lifecycle = Substitute.For<Data.Services.Lifecycle.IContentLifecycle>();
+        lifecycle.AuthorizeAsync(Arg.Any<Data.Services.Lifecycle.ContentOperation>(), Arg.Any<CancellationToken>())
+            .Returns(Data.Services.Lifecycle.ContentGuardDecision.Deny(Data.Services.RecycleBin.RecycleBinLifecycleGuard.InBinMessage));
+
+        Assert.That(() => McpToolHelpers.RequireAsync(handler, Data.Services.Lifecycle.ContentLifecycleAction.Publish, Guid.NewGuid(), TestCaller.Admin, lifecycle),
+            Throws.TypeOf<McpException>().With.Message.EqualTo(Data.Services.RecycleBin.RecycleBinLifecycleGuard.InBinMessage));
+    }
+
+    [Test]
     public void DeleteResult_OnlyTheOrdinaryRefusalIsAResult()
     {
         Assert.Multiple(() =>

@@ -13,6 +13,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.RecycleBin;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
@@ -150,8 +151,8 @@ public static class McpToolHelpers
             : await lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct);
         if (decision is { Allowed: true })
             return;
-        // A draft that still needs approval is told so, not reported as a missing permission.
-        if (decision?.Reason == PermissionLifecycleGuard.ApprovalRequiredMessage)
+        // A draft that still needs approval, or an item in the recycle bin, is told so, not reported as a missing permission.
+        if (decision?.Reason is PermissionLifecycleGuard.ApprovalRequiredMessage or RecycleBinLifecycleGuard.InBinMessage)
             throw new McpException(decision.Reason);
         throw new McpException(action switch
         {
