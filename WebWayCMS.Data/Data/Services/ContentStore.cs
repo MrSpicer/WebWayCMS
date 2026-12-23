@@ -1584,11 +1584,8 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
     /// never change on a save (view models do not carry them, so copying them would reset them). Moving a node to
     /// another site is a dedicated operation, not a save.
     /// </summary>
-    private static void ApplyNodeFields(ContentNode target, ContentNode? source)
-    {
-        if (source == null) return;
-        target.IsHidden = source.IsHidden;
-    }
+    private static void ApplyNodeFields(ContentNode target, ContentNode source)
+        => target.IsHidden = source.IsHidden;
 
     private static string NormalizeSlug(string? title, string slug)
         => Slugs.SlugNormalizer.Normalize(string.IsNullOrWhiteSpace(slug) ? title : slug);
