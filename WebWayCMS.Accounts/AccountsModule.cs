@@ -29,6 +29,8 @@ public sealed class AccountsModule : IWebWayCmsModule
         cms.AddPersonalDataContributor<WebWayCMS.Accounts.PersonalData.AccountsPersonalDataContributor>();
         services.AddScoped<WebWayCMS.Accounts.PersonalData.IPersonalDataService, WebWayCMS.Accounts.PersonalData.PersonalDataService>();
         services.TryAddScoped<WebWayCMS.PersonalData.IUserEmailLookup, WebWayCMS.Accounts.PersonalData.UserEmailLookup>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<WebWayCMS.Data.Services.Retention.IDataRetentionRule, WebWayCMS.Accounts.Retention.DeletedUsersRetentionRule>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<WebWayCMS.Data.Services.Retention.IDataRetentionRule, WebWayCMS.Accounts.Retention.ExpiredInvitationsRetentionRule>());
         services.TryAddScoped<WebWayCMS.Accounts.PersonalData.IUserSitePermissionChecker, WebWayCMS.Accounts.PersonalData.UserSitePermissionChecker>();
         if (!(cms.Configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>()?.IsIsolated ?? false))
             services.AddHostedService<WebWayCMS.Accounts.PersonalData.PendingErasureService>();

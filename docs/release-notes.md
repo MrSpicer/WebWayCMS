@@ -23,6 +23,20 @@ Personal data export and erasure now span the catalog and every tenant database.
 - Prerequisites: apply the additive Accounts migration `PendingErasures`.
 
 
+### Retention rules
+Data retention now prunes more than the recycle bin, on the admin host that prepares databases:
+
+- **Logs:** `LogEntries` older than `DataRetention:Logs` days (30 by default) are deleted in batches through the new
+  `ILogEntryStore.DeleteBeforeAsync` (`0` keeps forever).
+- **Accounts:** soft-deleted users `DataRetention:DeletedUsers` days (30) after `DeletedUtc` are erased through the personal
+  data service (same last-Admin guard as a manual purge); unaccepted invitations `DataRetention:ExpiredInvitations` days (30)
+  after their link expires are erased too.
+- **First run on an existing database deletes old rows** beyond these defaults; each rule logs how many rows it removed.
+  Set a rule's days to `0` to keep its data forever.
+- Serilog's file sink rolls daily and keeps its default of 31 files; the database log is pruned by the `Logs` rule.
+- Custom `ILogEntryStore` implementations must add `DeleteBeforeAsync`.
+
+
 ## 0.0.10
 
 ### Themes

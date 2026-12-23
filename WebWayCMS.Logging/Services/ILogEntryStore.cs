@@ -15,4 +15,10 @@ public interface ILogEntryStore
 
     /// <summary>The entry with <paramref name="id"/>, or null.</summary>
     Task<StoredLogEntry?> GetAsync(long id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes every entry whose <c>TimestampUtc</c> is before <paramref name="cutoffUtc"/>, in batches (each its own
+    /// transaction). Returns how many were deleted.
+    /// </summary>
+    Task<int> DeleteBeforeAsync(DateTime cutoffUtc, CancellationToken ct = default);
 }

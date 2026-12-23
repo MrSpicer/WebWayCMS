@@ -30,6 +30,7 @@ public sealed class LoggingModule : IWebWayCmsModule
         // TryAdd, so a host's own store wins.
         services.TryAddScoped<ILogEntryStore, EfLogEntryStore>();
         cms.AddPersonalDataContributor<PersonalData.LoggingPersonalDataContributor>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<WebWayCMS.Data.Services.Retention.IDataRetentionRule, Retention.LoggingRetentionRule>());
         CmsLoggingRegistration.ConfigureDatabaseLogging(services, cms.Configuration);
         // UseCmsSerilog (or a host's own ReadFrom.Services) writes to every registered sink.
         services.AddSingleton<ILogEventSink>(SerilogLogEntrySink.FromServices);
