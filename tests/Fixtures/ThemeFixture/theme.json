@@ -1,0 +1,9 @@
+{
+  "name": "TestTheme",
+  "title": "Test Theme",
+  "supports": ["public", "admin"],
+  "admin": { "styles": ["css/admin.css"] },
+  "account": { "styles": ["css/account.css"] },
+  "externalOrigins": { "font-src": ["https://fonts.example.com"] },
+  "parent": null
+}

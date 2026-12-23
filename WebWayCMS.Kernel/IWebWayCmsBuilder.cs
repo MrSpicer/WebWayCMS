@@ -37,6 +37,12 @@ public interface IWebWayCmsBuilder
     /// </summary>
     IWebWayCmsBuilder AddApplicationAssembly(Assembly assembly);
 
+    /// <summary>
+    /// Registers a theme package (a Razor class library with an embedded <c>theme.json</c>). Only its compiled
+    /// views become an MVC application part: its controllers and view components are never registered.
+    /// </summary>
+    IWebWayCmsBuilder AddTheme(Assembly assembly);
+
     /// <summary>Registers a custom model extension type into the EF model.</summary>
     IWebWayCmsBuilder AddModelConfiguration<TConfig>() where TConfig : class, ICmsModelExtension;
 

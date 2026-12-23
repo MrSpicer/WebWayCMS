@@ -123,4 +123,62 @@ public class PageControllerBaseLayoutTests
 
         Assert.That(controller.HttpContext.Items.ContainsKey(CmsLayoutPageActivator.PendingLayoutItemKey), Is.EqualTo(hasFile));
     }
+
+    [Test]
+    public async Task View_MissingStoredView_FallsBackToTheControllersDefaultView()
+    {
+        var views = Substitute.For<ICompositeViewEngine>();
+        views.FindView(Arg.Any<ActionContext>(), "Gone", true)
+            .Returns(ViewEngineResult.NotFound("Gone", ["/Views/GenericPage/Gone.cshtml"]));
+        var controller = Build();
+        controller.HttpContext.RequestServices = new ServiceCollection().AddSingleton(views).BuildServiceProvider();
+        controller.HttpContext.Items["CMS:PageData"] = new PageDTO { ViewName = "Gone", Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } } };
+
+        var result = (ViewResult)await controller.Index();
+
+        Assert.That(result.ViewName, Is.Null);
+    }
+
+    [Test]
+    public async Task View_ExistingStoredView_KeepsIt()
+    {
+        var views = Substitute.For<ICompositeViewEngine>();
+        views.FindView(Arg.Any<ActionContext>(), "Custom", true)
+            .Returns(ViewEngineResult.Found("Custom", Substitute.For<IView>()));
+        var controller = Build();
+        controller.HttpContext.RequestServices = new ServiceCollection().AddSingleton(views).BuildServiceProvider();
+        controller.HttpContext.Items["CMS:PageData"] = new PageDTO { ViewName = "Custom", Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } } };
+
+        var result = (ViewResult)await controller.Index();
+
+        Assert.That(result.ViewName, Is.EqualTo("Custom"));
+    }
+
+    [Test]
+    public async Task View_StoredViewWithoutViewEngine_KeepsIt()
+    {
+        var controller = Build();
+        controller.HttpContext.RequestServices = new ServiceCollection().BuildServiceProvider();
+        controller.HttpContext.Items["CMS:PageData"] = new PageDTO { ViewName = "Custom", Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } } };
+
+        var result = (ViewResult)await controller.Index();
+
+        Assert.That(result.ViewName, Is.EqualTo("Custom"));
+    }
+
+
+    [Test]
+    public void View_MissingNamedViewWithNoPage_StillFallsBack()
+    {
+        var views = Substitute.For<ICompositeViewEngine>();
+        views.FindView(Arg.Any<ActionContext>(), "Gone", true)
+            .Returns(ViewEngineResult.NotFound("Gone", ["/Views/GenericPage/Gone.cshtml"]));
+        var controller = Build();
+        controller.HttpContext.RequestServices = new ServiceCollection().AddSingleton(views).BuildServiceProvider();
+
+        var result = controller.View("Gone", null);
+
+        Assert.That(result.ViewName, Is.Null);
+    }
+
 }

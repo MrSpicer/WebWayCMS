@@ -6,5 +6,6 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <ProjectReference Include="..\..\WebWayCMS.Kernel\WebWayCMS.Kernel.csproj" />
+    <ProjectReference Include="..\Fixtures\ThemeFixture\ThemeFixture.csproj" />
   </ItemGroup>
 </Project>

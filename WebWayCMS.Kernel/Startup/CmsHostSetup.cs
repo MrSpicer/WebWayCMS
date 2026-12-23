@@ -50,7 +50,8 @@ internal static class CmsHostSetup
         CmsHttpInfrastructureRegistration.ConfigureForwardedHeaders(services, configuration);
         CmsHttpInfrastructureRegistration.ConfigurePublicUrl(services, configuration);
         CmsRenderingRegistration.AddRenderingCoreTypes(
-            services, builder.Profiles, builder.Assemblies, builder.SkippedAssemblies, hostKind == CmsHostKinds.Admin);
+            services, builder.Profiles, builder.Assemblies, builder.SkippedAssemblies, hostKind == CmsHostKinds.Admin,
+            builder.Themes, builder.ThemeAssemblies);
         CmsSiteRegistration.ConfigureSites(services, configuration);
         CmsCachingRegistration.ConfigureCaching(services, configuration);
         if (withDatabase)

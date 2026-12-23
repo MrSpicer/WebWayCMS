@@ -60,6 +60,16 @@ public abstract class PageControllerBase<TConfig> : Controller where TConfig : c
         if (CurrentPageLayout is { } layout && HasFile(layout.ViewPath))
             CmsLayoutPageActivator.Mark(HttpContext, layout.ViewPath);
 
+        if (!string.IsNullOrWhiteSpace(viewName)
+            && HttpContext.RequestServices?.GetService<ICompositeViewEngine>() is { } views
+            && !views.FindView(ControllerContext, viewName, isMainPage: true).Success)
+        {
+            Serilog.Log.ForContext(GetType()).Warning(
+                "The view '{ViewName}' for page {PageId} was not found; rendering the controller's default view.",
+                viewName, CurrentPage?.Version.NodeId);
+            viewName = null;
+        }
+
         return base.View(viewName, model);
     }
 

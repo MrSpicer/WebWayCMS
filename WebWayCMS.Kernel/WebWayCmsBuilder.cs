@@ -11,6 +11,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.Themes;
 using WebWayCMS.Mapping;
 using WebWayCMS.Startup;
 
@@ -21,6 +22,8 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
     private readonly bool _withDatabase;
     private readonly HashSet<string> _skippedAssemblies = new(StringComparer.Ordinal);
     private readonly List<Assembly> _assemblies = new();
+    private readonly List<Assembly> _themeAssemblies = new();
+    private readonly List<InstalledTheme> _themes = new();
     private readonly List<Type> _migrationContextTypes = new();
     private readonly List<Profile> _profiles = new();
     private readonly List<string> _contentSeedFiles = new();
@@ -49,6 +52,10 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
 
     internal IReadOnlyList<Assembly> Assemblies => _assemblies;
 
+    internal IReadOnlyList<Assembly> ThemeAssemblies => _themeAssemblies;
+
+    internal IReadOnlyList<InstalledTheme> Themes => _themes;
+
     internal IReadOnlyList<Type> MigrationContextTypes => _migrationContextTypes;
 
     internal IReadOnlyList<Profile> Profiles => _profiles;
@@ -69,6 +76,27 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
         if (HasEntityConfigurations(assembly))
             foreach (var extension in AssemblyModelExtension.ForEveryContext(assembly))
                 Services.AddSingleton<ICmsModelExtension>(extension);
+        return this;
+    }
+
+    public IWebWayCmsBuilder AddTheme(Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        if (_themeAssemblies.Contains(assembly))
+            return this;
+
+        return AddThemeCore(assembly, ThemeManifestReader.Read(assembly));
+    }
+
+    internal IWebWayCmsBuilder AddThemeCore(Assembly assembly, InstalledTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        ArgumentNullException.ThrowIfNull(theme);
+        if (_themes.Any(t => t.Name.Equals(theme.Name, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"A theme named '{theme.Name}' is already registered.");
+
+        _themeAssemblies.Add(assembly);
+        _themes.Add(theme);
         return this;
     }
 
