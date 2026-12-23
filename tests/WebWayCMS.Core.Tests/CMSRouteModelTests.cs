@@ -7,6 +7,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.CMSRoute;
+using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -24,6 +25,10 @@ public class CMSRouteModelTests
         _mapper = TestSupport.CreateMapper();
         _model = new CMSRouteModel(_routeService, _mapper);
     }
+
+    [Test]
+    public void UsesRecycleBin_IsFalse_ARouteRowIsDeletedForGood()
+        => Assert.That(((IContentWriteHandler)_model).UsesRecycleBin, Is.False);
 
     [Test]
     public void Constructor_NullRouteService_ThrowsArgumentNullException()

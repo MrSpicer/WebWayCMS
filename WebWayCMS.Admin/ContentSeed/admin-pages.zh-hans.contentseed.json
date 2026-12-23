@@ -16,6 +16,21 @@
           "navigationName": "仪表板"
         }
       }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000406",
+      "contentType": "pages",
+      "culture": "zh-hans",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-000000000012",
+      "publish": true,
+      "fields": {
+        "title": "回收站"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "回收站"
+        }
+      }
     }
   ]
 }

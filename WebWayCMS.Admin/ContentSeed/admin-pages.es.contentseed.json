@@ -16,6 +16,21 @@
           "navigationName": "Panel"
         }
       }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000306",
+      "contentType": "pages",
+      "culture": "es",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-000000000012",
+      "publish": true,
+      "fields": {
+        "title": "Papelera"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Papelera"
+        }
+      }
     }
   ]
 }

@@ -63,7 +63,7 @@ public class CmsPagesContentSeedTests
 
     // The seed ledger of an existing database is keyed by these ids, so an item may move between modules, never change its id.
     [TestCase("WebWayCMS.Kernel", "101", "001", "002")]
-    [TestCase("WebWayCMS.Admin", "102", "003")]
+    [TestCase("WebWayCMS.Admin", "102", "003", "012", "013")]
     [TestCase("WebWayCMS.Dashboard", "008", "009", "00a", "00b", "011", "00c", "00d", "00e")]
     [TestCase("WebWayCMS.UserManagement", "004", "005", "006", "007")]
     [TestCase("WebWayCMS.Logging", "00f", "010")]
@@ -74,7 +74,7 @@ public class CmsPagesContentSeedTests
         Assert.That(items.Select(i => i.Id), Is.EqualTo(ids.Select(id => Guid.Parse(IdPrefix + id))));
     }
 
-    [TestCase("WebWayCMS.Admin", 1)]
+    [TestCase("WebWayCMS.Admin", 2)]
     [TestCase("WebWayCMS.Dashboard", 1)]
     [TestCase("WebWayCMS.UserManagement", 2)]
     [TestCase("WebWayCMS.Logging", 1)]

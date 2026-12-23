@@ -24,6 +24,12 @@ public interface IRecycleBinService
     /// </summary>
     Task<RecycleBinRestoreResult> RestoreAsync(Guid entryId, RestoredParent? newParent = null, CancellationToken ct = default);
 
+    /// <summary>
+    /// Whether the entry's parent is gone, and if so where it may go instead (at most <paramref name="take"/> items);
+    /// <see cref="RecycleBinRestoreOptions.None"/> for an entry that needs no choice or is not in the bin.
+    /// </summary>
+    Task<RecycleBinRestoreOptions> GetRestoreOptionsAsync(Guid entryId, int take = 200, CancellationToken ct = default);
+
     /// <summary>Deletes an entry for good.</summary>
     Task<(bool Success, string? ErrorMessage)> PurgeAsync(Guid entryId, CancellationToken ct = default);
 

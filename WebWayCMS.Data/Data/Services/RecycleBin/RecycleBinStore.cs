@@ -198,6 +198,20 @@ public sealed class RecycleBinStore : IRecycleBinStore
             .Select(e => e.ContentTypeKey).Distinct().OrderBy(t => t)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<RecycleBinParentOption>> ListParentOptionsAsync(
+        IReadOnlyCollection<string> contentTypes, int take, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(contentTypes);
+        var types = contentTypes.ToList();
+        return await _context.Set<ContentVersion>().AsNoTracking()
+            .Where(v => v.IsCurrentDraft && v.Culture == string.Empty && v.Segment == string.Empty
+                     && !v.Node.IsDeleted && types.Contains(v.Node.ContentTypeKey))
+            .OrderBy(v => v.Title).ThenBy(v => v.NodeId)
+            .Take(Math.Max(1, take))
+            .Select(v => new RecycleBinParentOption(v.NodeId, v.Title, v.Node.ContentTypeKey))
+            .ToListAsync(ct);
+    }
+
     public Task<ContentNode?> GetNodeAsync(Guid nodeId, CancellationToken ct = default)
         => _context.Set<ContentNode>().AsNoTracking().FirstOrDefaultAsync(n => n.Id == nodeId, ct);
 

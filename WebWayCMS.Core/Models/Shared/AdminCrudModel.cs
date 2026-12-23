@@ -102,6 +102,7 @@ public abstract class AdminCrudModel<TDto> : IAdminCrudHandler
     public string DisplayName => _writes.DisplayName;
     public bool IsContentType => _writes.IsContentType;
     public bool SupportsPublishing => _writes.SupportsPublishing;
+    public bool UsesRecycleBin => _writes.UsesRecycleBin;
     public bool SupportsVersionHistory => _writes.SupportsVersionHistory;
     public bool DeleteRemovesItem => _writes.DeleteRemovesItem;
 

@@ -87,6 +87,21 @@ public sealed class RecycleBinService : IRecycleBinService
         return result;
     }
 
+    public async Task<RecycleBinRestoreOptions> GetRestoreOptionsAsync(Guid entryId, int take = 200, CancellationToken ct = default)
+    {
+        if (await _bin.GetAsync(entryId, ct) is not { } entry
+            || await _bin.GetParentAsync(entry, ct) is not { } parent
+            || await _bin.GetNodeAsync(parent, ct) != null)
+            return RecycleBinRestoreOptions.None;
+
+        var containments = Containments(entry.ContentTypeKey);
+        var members = entry.Members.Select(m => m.NodeId).ToHashSet();
+        var types = containments.Select(r => r.Attribute.TargetContentType).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var parents = types.Count == 0 ? [] : await _bin.ListParentOptionsAsync(types, take, ct);
+        return new RecycleBinRestoreOptions(true, !containments.Any(r => r.Attribute.Required),
+            parents.Where(p => !members.Contains(p.NodeId)).ToList());
+    }
+
     public async Task<(bool Success, string? ErrorMessage)> PurgeAsync(Guid entryId, CancellationToken ct = default)
     {
         if (await _bin.GetAsync(entryId, ct) is not { } entry)
@@ -119,9 +134,7 @@ public sealed class RecycleBinService : IRecycleBinService
     /// <summary>Why <paramref name="parent"/> cannot take the restored item; null when it can.</summary>
     private async Task<string?> CheckParentAsync(RecycleBinEntryDTO entry, RestoredParent parent, CancellationToken ct)
     {
-        var containments = _relations.Get(entry.ContentTypeKey)
-            .Where(r => r.Attribute.Kind == ContentRelationKind.Containment && r.Name != ZoneRelations.Zone)
-            .ToList();
+        var containments = Containments(entry.ContentTypeKey);
         if (parent.NodeId is not { } parentId)
             return containments.Any(r => r.Attribute.Required) ? NewParentRequiredMessage : null;
         if (entry.Members.Any(m => m.NodeId == parentId))
@@ -132,4 +145,10 @@ public sealed class RecycleBinService : IRecycleBinService
             ? null
             : NewParentTypeMessage;
     }
+
+    /// <summary>The containments a type declares, but a zone item's zone.</summary>
+    private List<ContentRelationDeclaration> Containments(string contentType)
+        => _relations.Get(contentType)
+            .Where(r => r.Attribute.Kind == ContentRelationKind.Containment && r.Name != ZoneRelations.Zone)
+            .ToList();
 }

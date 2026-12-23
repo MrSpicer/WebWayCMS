@@ -1,0 +1,156 @@
+@model WebWayCMS.Admin.RecycleBin.RecycleBinListViewModel
+@using WebWayCMS.Admin.RecycleBin
+@*
+    The Recycle Bin widget on an admin page: a type filter (a GET form on the page URL), the deleted items the user may
+    restore or delete for good, a pager, and Empty bin for who may. A restore whose parent is gone asks where it goes.
+    Forms post to /wadmin/recyclebin and come back here (returnUrl).
+*@
+<section class="mb-5" data-testid="recycle-bin-widget">
+    <div class="level mb-3">
+        <div class="level-left">
+            <form method="get" action="@Model.ListUrl" class="level-item" data-testid="recycle-bin-filter">
+                <div class="field is-grouped">
+                    <div class="control">
+                        <div class="select is-small">
+                            <select name="@RecycleBinRoutes.TypeQueryKey" aria-label="@Localizer["Filter by type"]">
+                                <option value="">@Localizer["All types"]</option>
+                                @foreach (var type in Model.Types)
+                                {
+                                    <option value="@type.Key" selected="@(string.Equals(type.Key, Model.TypeFilter, StringComparison.OrdinalIgnoreCase))">@Localizer.GetString(type.Name)</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="control"><button type="submit" class="button is-small">@Localizer["Filter"]</button></div>
+                    @if (Model.TypeFilter != null)
+                    {
+                        <div class="control"><a class="button is-small is-text" href="@Model.ListUrl">@Localizer["Clear filter"]</a></div>
+                    }
+                </div>
+            </form>
+        </div>
+        @if (Model.CanEmpty && Model.Paging.Total > 0)
+        {
+            <div class="level-right">
+                <form method="post" action="@RecycleBinRoutes.Action("empty")" class="level-item"
+                      data-confirm="@Localizer.GetString("Delete everything in the recycle bin for good? This cannot be undone.")">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
+                    <button type="submit" class="button is-small is-danger is-outlined" data-testid="recycle-bin-empty">
+                        <span class="icon"><i class="fas fa-dumpster" aria-hidden="true"></i></span>
+                        <span>@Localizer["Empty bin"]</span>
+                    </button>
+                </form>
+            </div>
+        }
+    </div>
+
+    @if (Model.Restoring is { } restoring)
+    {
+        <div class="box" data-testid="recycle-bin-choose-parent">
+            <p class="has-text-weight-semibold mb-2">@Localizer["Where should '{0}' go?", restoring.Title]</p>
+            <p class="is-size-7 has-text-grey mb-3">@Localizer["Its parent no longer exists. Choose a new one."]</p>
+            <form method="post" action="@RecycleBinRoutes.Action($"{restoring.Id}/restore")">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
+                <div class="field is-grouped is-grouped-multiline">
+                    <div class="control">
+                        <div class="select is-small">
+                            <select name="parentNodeId" aria-label="@Localizer["New parent"]" data-testid="recycle-bin-parent">
+                                @if (Model.RestoreOptions.AllowsRoot)
+                                {
+                                    <option value="">@Localizer["Top level"]</option>
+                                }
+                                @foreach (var parent in Model.RestoreOptions.Parents)
+                                {
+                                    <option value="@parent.NodeId">@parent.Title (@Localizer.GetString(Model.TypeName(parent.ContentTypeKey)))</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    @if (Model.RestoreOptions.AllowsRoot)
+                    {
+                        <input type="hidden" name="toTopLevel" value="true" />
+                    }
+                    <div class="control">
+                        <button type="submit" class="button is-small is-primary" disabled="@(!Model.RestoreOptions.AllowsRoot && Model.RestoreOptions.Parents.Count == 0)">@Localizer["Restore here"]</button>
+                    </div>
+                    <div class="control"><a class="button is-small is-text" href="@Model.ListUrl">@Localizer["Cancel"]</a></div>
+                </div>
+            </form>
+        </div>
+    }
+
+    @if (Model.Entries.Count == 0)
+    {
+        <div class="card admin-empty-state">
+            <div class="card-content has-text-centered py-5">
+                <span class="icon is-large has-text-grey-light mb-3"><i class="fas fa-trash fa-2x" aria-hidden="true"></i></span>
+                <p class="title is-6">@Localizer["The recycle bin is empty"]</p>
+                <p class="is-size-7 has-text-grey">@Localizer["Deleted items stay here until they are restored or deleted for good."]</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="table-container admin-list-container">
+            <table class="table is-fullwidth is-hoverable admin-list-table" data-testid="recycle-bin-table">
+                <caption class="is-sr-only">@Localizer["Recycle Bin"]</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">@Localizer["Item"]</th>
+                        <th scope="col" class="is-hidden-mobile">@Localizer["Type"]</th>
+                        <th scope="col">@Localizer["Deleted"]</th>
+                        <th scope="col" class="admin-actions-col"><span class="is-sr-only">@Localizer["Actions"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in Model.Entries)
+                    {
+                        var others = entry.Members.Count - 1;
+                        var deletedBy = entry.DeletedBy is { } by && Model.DeletedByNames.TryGetValue(by.ToString(), out var name) ? name : null;
+                        <tr data-testid="recycle-bin-row" data-entry-id="@entry.Id">
+                            <td class="admin-list-main">
+                                <span class="admin-list-title">@entry.Title</span>
+                                @if (entry.Culture != null)
+                                {
+                                    <span class="tag is-light ml-2" title="@Localizer["Translation"]">@entry.Culture@(string.IsNullOrEmpty(entry.Segment) ? "" : "/" + entry.Segment)</span>
+                                }
+                                @if (others > 0)
+                                {
+                                    <span class="is-size-7 has-text-grey ml-2">@Localizer["and {0} item(s) inside it", others]</span>
+                                }
+                            </td>
+                            <td class="is-hidden-mobile">@Localizer.GetString(Model.TypeName(entry.ContentTypeKey))</td>
+                            <td>
+                                @entry.DeletedUtc.ToString("yyyy-MM-dd HH:mm") UTC
+                                @if (deletedBy != null)
+                                {
+                                    <span class="is-size-7 has-text-grey">@Localizer["by {0}", deletedBy]</span>
+                                }
+                            </td>
+                            <td class="admin-actions-col">
+                                <div class="buttons is-right are-small">
+                                    <form method="post" action="@RecycleBinRoutes.Action($"{entry.Id}/restore")">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
+                                        <button type="submit" class="button is-small" data-testid="recycle-bin-restore"
+                                                aria-label="@Localizer.GetString("Restore {0}", entry.Title)">@Localizer["Restore"]</button>
+                                    </form>
+                                    <form method="post" action="@RecycleBinRoutes.Action($"{entry.Id}/purge")"
+                                          data-confirm="@Localizer.GetString("Delete '{0}' for good? This cannot be undone.", entry.Title)">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="returnUrl" value="@Model.CurrentUrl" />
+                                        <button type="submit" class="button is-small is-danger is-outlined" data-testid="recycle-bin-purge"
+                                                aria-label="@Localizer.GetString("Delete {0} permanently", entry.Title)">@Localizer["Delete permanently"]</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_ListPager" model="Model.Paging" />
+    }
+</section>

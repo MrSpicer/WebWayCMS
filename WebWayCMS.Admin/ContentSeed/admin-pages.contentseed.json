@@ -21,6 +21,33 @@
         "viewName": "Index",
         "configurationJson": "{\"PageLayoutNodeId\":\"@seed:c5ed0000-0000-4000-8000-000000000102\"}"
       }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000012",
+      "contentType": "pages",
+      "publish": true,
+      "fields": {
+        "title": "Recycle bin",
+        "slug": "recycle-bin",
+        "parentNodeId": "@seed:c5ed0000-0000-4000-8000-000000000003",
+        "controllerName": "GenericAdminPage",
+        "viewName": "Index",
+        "configurationJson": "{\"PageLayoutNodeId\":\"@seed:c5ed0000-0000-4000-8000-000000000102\"}"
+      }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000013",
+      "contentType": "contentzoneitems",
+      "zone": {
+        "page": "@seed:c5ed0000-0000-4000-8000-000000000012",
+        "slot": "Main"
+      },
+      "fields": {
+        "componentName": "RecycleBin",
+        "componentPropertiesJson": "{}",
+        "metadataJson": "{\"DisplayMode\":\"List\"}",
+        "isActive": true
+      }
     }
   ]
 }

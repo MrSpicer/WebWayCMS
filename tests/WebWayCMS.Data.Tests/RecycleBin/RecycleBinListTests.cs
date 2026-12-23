@@ -100,6 +100,33 @@ public class RecycleBinListTests
     }
 
     [Test]
+    public async Task ListParentOptionsAsync_ListsLiveItemsOfTheTypes_ByTitle()
+    {
+        await using (var seed = NewContext())
+        {
+            foreach (var (type, title, deleted) in new[] { ("faqtopics", "Zeta", false), ("faqtopics", "Alpha", false), ("faqtopics", "Gone", true), ("pages", "Page", false) })
+            {
+                var node = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = type, IsDeleted = deleted };
+                seed.Set<ContentNode>().Add(node);
+                seed.Set<ContentVersion>().Add(new ContentVersion { Id = Guid.NewGuid(), NodeId = node.Id, Title = title, IsCurrentDraft = true });
+                seed.Set<ContentVersion>().Add(new ContentVersion { Id = Guid.NewGuid(), NodeId = node.Id, Title = title + " (fr)", Culture = "fr", IsCurrentDraft = true });
+            }
+            await seed.SaveChangesAsync();
+        }
+
+        await using var ctx = NewContext();
+        var all = await Store(ctx).ListParentOptionsAsync(["faqtopics"], 10);
+        var one = await Store(ctx).ListParentOptionsAsync(["faqtopics", "pages"], 0);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(all.Select(o => (o.Title, o.ContentTypeKey)), Is.EqualTo(new[] { ("Alpha", "faqtopics"), ("Zeta", "faqtopics") }));
+            Assert.That(one.Select(o => o.Title), Is.EqualTo(new[] { "Alpha" }));
+            Assert.That(() => Store(ctx).ListParentOptionsAsync(null!, 1), Throws.ArgumentNullException);
+        });
+    }
+
+    [Test]
     public async Task GetNodeAsync_FindsDeletedItems_AndNothingElse()
     {
         var entry = await BinnedAsync("pages", DateTime.UtcNow);

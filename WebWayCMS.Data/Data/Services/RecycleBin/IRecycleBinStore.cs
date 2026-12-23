@@ -43,6 +43,13 @@ public interface IRecycleBinStore
     /// <summary>The content types of the site's entries, for a filter.</summary>
     Task<IReadOnlyList<string>> ListContentTypesAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// Up to <paramref name="take"/> items of <paramref name="contentTypes"/> of the current site that are not in the bin, by
+    /// title: where a restore may place an entry whose parent is gone.
+    /// </summary>
+    Task<IReadOnlyList<RecycleBinParentOption>> ListParentOptionsAsync(
+        IReadOnlyCollection<string> contentTypes, int take, CancellationToken ct = default);
+
     /// <summary>The item <paramref name="nodeId"/> of the current site, deleted or not; null when there is none.</summary>
     Task<ContentNode?> GetNodeAsync(Guid nodeId, CancellationToken ct = default);
 

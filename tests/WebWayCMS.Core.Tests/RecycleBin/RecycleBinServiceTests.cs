@@ -169,6 +169,56 @@ public class RecycleBinServiceTests
         Assert.That((await Service().RestoreAsync(folder.Id, root)).Success, Is.True);
     }
 
+    [Test]
+    public async Task GetRestoreOptionsAsync_ParentGone_OffersItemsItMaySitUnder_ButItsOwn()
+    {
+        var gone = Guid.NewGuid();
+        _bin.GetParentAsync(_entry, Arg.Any<CancellationToken>()).Returns(gone);
+        var topic = new RecycleBinParentOption(Guid.NewGuid(), "Topic", "faqtopics");
+        var own = new RecycleBinParentOption(_entry.NodeId, "Itself", "faqtopics");
+        _bin.ListParentOptionsAsync(Arg.Is<IReadOnlyCollection<string>>(t => t.SequenceEqual(new[] { "faqtopics" })), 50, Arg.Any<CancellationToken>())
+            .Returns([topic, own]);
+
+        var options = await Service().GetRestoreOptionsAsync(_entry.Id, 50);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(options.NeedsParent, Is.True);
+            Assert.That(options.AllowsRoot, Is.False);
+            Assert.That(options.Parents, Is.EqualTo(new[] { topic }));
+        });
+    }
+
+    [Test]
+    public async Task GetRestoreOptionsAsync_ATypeWithoutContainment_MayOnlyGoToTheTopLevel()
+    {
+        var page = Entry("pages");
+        _bin.GetAsync(page.Id, Arg.Any<CancellationToken>()).Returns(page);
+        _bin.GetParentAsync(page, Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+
+        var options = await Service().GetRestoreOptionsAsync(page.Id);
+
+        Assert.That((options.NeedsParent, options.AllowsRoot, options.Parents.Count), Is.EqualTo((true, true, 0)));
+        await _bin.DidNotReceive().ListParentOptionsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task GetRestoreOptionsAsync_NoChoiceToMake_IsNone()
+    {
+        var present = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = "faqtopics" };
+        _bin.GetNodeAsync(present.Id, Arg.Any<CancellationToken>()).Returns(present);
+        var withParent = Entry("faqs");
+        _bin.GetAsync(withParent.Id, Arg.Any<CancellationToken>()).Returns(withParent);
+        _bin.GetParentAsync(withParent, Arg.Any<CancellationToken>()).Returns(present.Id);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await Service().GetRestoreOptionsAsync(Guid.NewGuid()), Is.SameAs(RecycleBinRestoreOptions.None), "not in the bin");
+            Assert.That(await Service().GetRestoreOptionsAsync(_entry.Id), Is.SameAs(RecycleBinRestoreOptions.None), "no parent");
+            Assert.That(await Service().GetRestoreOptionsAsync(withParent.Id), Is.SameAs(RecycleBinRestoreOptions.None), "parent still there");
+        });
+    }
+
     // ─── Purge and empty ─────────────────────────────────────────────────────
 
     [Test]
