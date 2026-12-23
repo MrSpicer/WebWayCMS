@@ -1401,4 +1401,28 @@
   <data name="Deleted user" xml:space="preserve">
     <value>Utilisateur supprimé</value>
   </data>
+  <data name="Redact personal data" xml:space="preserve">
+    <value>Anonymiser des données personnelles</value>
+  </data>
+  <data name="Replace the chosen text in every version of this item, including history? This cannot be undone." xml:space="preserve">
+    <value>Remplacer le texte choisi dans toutes les versions de cet élément, y compris l’historique ? Cette action est irréversible.</value>
+  </data>
+  <data name="Text to redact" xml:space="preserve">
+    <value>Texte à anonymiser</value>
+  </data>
+  <data name="Replace with" xml:space="preserve">
+    <value>Remplacer par</value>
+  </data>
+  <data name="Redact" xml:space="preserve">
+    <value>Anonymiser</value>
+  </data>
+  <data name="No matching text was found." xml:space="preserve">
+    <value>Aucun texte correspondant n’a été trouvé.</value>
+  </data>
+  <data name="Redacted {0} occurrence(s) in {1} version(s)." xml:space="preserve">
+    <value>{0} occurrence(s) anonymisée(s) dans {1} version(s).</value>
+  </data>
+  <data name="The redaction failed." xml:space="preserve">
+    <value>L’anonymisation a échoué.</value>
+  </data>
 </root>

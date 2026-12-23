@@ -141,6 +141,7 @@ public class PermissionLifecycleGuardTests
     [TestCase(ContentLifecycleAction.Move, false, new[] { ContentPermissions.Move })]
     [TestCase(ContentLifecycleAction.Reorder, false, new[] { ContentPermissions.Move })]
     [TestCase(ContentLifecycleAction.RestoreDeleted, false, new[] { ContentPermissions.RestoreDeleted })]
+    [TestCase(ContentLifecycleAction.Redact, false, new[] { ContentPermissions.Redact })]
     [TestCase(ContentLifecycleAction.Purge, false, new[] { ContentPermissions.Purge })]
     [TestCase(ContentLifecycleAction.CreateVariant, false, new[] { ContentPermissions.Create })]
     [TestCase(ContentLifecycleAction.Revert, false, new[] { ContentPermissions.Restore, ContentPermissions.Publish })]

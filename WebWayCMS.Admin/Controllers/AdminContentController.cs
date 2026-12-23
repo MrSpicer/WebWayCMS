@@ -12,6 +12,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.Redaction;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Data.Services.Variants;
@@ -63,6 +64,7 @@ public class AdminContentController : Controller
     private readonly IContentZoneReader? _zones;
     private readonly IPageThemeResolver? _pageThemes;
     private readonly IUserAdminService? _users;
+    private readonly IContentRedactionService? _redaction;
 
     /// <param name="observers">What modules learn from an editing screen opening; none (unit tests) shows no presence.</param>
     /// <param name="lifecycle">
@@ -87,9 +89,11 @@ public class AdminContentController : Controller
         IContentFieldAccess? fields = null,
         IContentZoneReader? zones = null,
         IPageThemeResolver? pageThemes = null,
-        IUserAdminService? users = null)
+        IUserAdminService? users = null,
+        IContentRedactionService? redaction = null)
     {
         _users = users;
+        _redaction = redaction;
         _items = items;
         _permissions = permissions;
         _fields = fields;
@@ -886,6 +890,27 @@ public class AdminContentController : Controller
             vm.BackUrl = vm.ReturnUrl;
         }
         return View("~/Views/AdminShared/VersionHistory.cshtml", vm);
+    }
+
+    /// <summary>Replaces chosen personal data in every version of the item; the service logs the actor and item, never the text.</summary>
+    [HttpPost("{contentType:admincontenttype}/redact/{nodeId:guid}")]
+    [ActionName("Redact")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Redact(
+        string contentType, Guid nodeId, string? searchText, string? replacement, string? returnUrl, CancellationToken ct)
+    {
+        if (Guard(contentType, out var handler, supports: h => h.SupportsVersionHistory) is { } denied) return denied;
+        if (await ReadGuardAsync(handler, nodeId, ct) is { } refused) return refused;
+        if (_redaction == null) return NotFound();
+
+        var result = await _redaction.RedactAsync(handler.ContentType, nodeId, searchText ?? string.Empty, replacement ?? "[redacted]", ct);
+        if (result.Success)
+            TempData.FlashSuccess(result.OccurrencesReplaced == 0
+                ? "No matching text was found."
+                : $"Redacted {result.OccurrencesReplaced} occurrence(s) in {result.VersionsChanged} version(s).");
+        else
+            TempData.FlashError(result.ErrorMessage ?? "The redaction failed.");
+        return RedirectToVersionHistory(contentType, nodeId, returnUrl);
     }
 
     [HttpGet("{contentType:admincontenttype}/versions/{nodeId:guid}/edit/{id:guid}")]

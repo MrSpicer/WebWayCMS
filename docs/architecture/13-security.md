@@ -363,3 +363,5 @@ does not cryptographically prove *which* authenticator produced the credential â
 posture as the OAuth providers in [Area 8](08-identity-auth.md#8-external-login-google--microsoft--github),
 and acceptable for this app's threat model, but worth noting explicitly as a documented Identity
 limitation rather than an oversight.
+
+Personal-data erasure and the content redaction action are described in the [GDPR operator guide](../gdpr-guide.md).

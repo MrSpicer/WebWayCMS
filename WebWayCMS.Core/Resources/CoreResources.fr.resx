@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -1259,5 +1259,17 @@
   </data>
   <data name="It can't be restored under that kind of item." xml:space="preserve">
     <value>Il ne peut pas être restauré sous ce type d'élément.</value>
+  </data>
+  <data name="Enter the text to redact (at most 500 characters)." xml:space="preserve">
+    <value>Saisissez le texte à anonymiser (500 caractères au maximum).</value>
+  </data>
+  <data name="The replacement can be at most 500 characters." xml:space="preserve">
+    <value>Le remplacement peut comporter au plus 500 caractères.</value>
+  </data>
+  <data name="The replacement must differ from the text to redact." xml:space="preserve">
+    <value>Le remplacement doit différer du texte à anonymiser.</value>
+  </data>
+  <data name="This content type has no versions to redact." xml:space="preserve">
+    <value>Ce type de contenu n’a aucune version à anonymiser.</value>
   </data>
 </root>

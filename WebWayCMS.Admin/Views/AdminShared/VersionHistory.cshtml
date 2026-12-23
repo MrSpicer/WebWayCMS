@@ -13,6 +13,7 @@
     // Restore and Delete show only to who may use them on the item (each is still checked when posted).
     var canRestore = await AdminRowRights.AllowsAsync(Context.RequestServices, Model.ContentType, ContentPermissions.Restore, Model.NodeId.ToString());
     var canDelete = await AdminRowRights.AllowsAsync(Context.RequestServices, Model.ContentType, ContentPermissions.Delete, Model.NodeId.ToString());
+    var canRedact = await AdminRowRights.AllowsAsync(Context.RequestServices, Model.ContentType, ContentPermissions.Redact, Model.NodeId.ToString());
     var header = new AdminPageHeaderModel(Localizer.GetString("Version History").Value)
     {
         Crumbs = [new AdminCrumb(Model.ReturnUrl != null ? Localizer.GetString("Back").Value : Localizer.GetString("Back to listing").Value, Model.BackUrl)],
@@ -26,6 +27,33 @@
 
         @await Component.InvokeAsync("VariantStatusStrip", new { contentType = Model.ContentType, nodeId = Model.NodeId })
         @await Component.InvokeAsync("VariantSwitcher")
+
+        @if (canRedact)
+        {
+            <details class="box mb-4" data-testid="redaction-panel">
+                <summary class="has-text-weight-semibold">@Localizer["Redact personal data"]</summary>
+                <form method="post" action="@Url.Action("Redact", "AdminContent", new { contentType = Model.ContentType, nodeId = Model.NodeId })"
+                      class="mt-3" data-confirm="@Localizer.GetString("Replace the chosen text in every version of this item, including history? This cannot be undone.")">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                    <div class="columns">
+                        <div class="column">
+                            <div class="field">
+                                <label class="label" for="redact-search">@Localizer["Text to redact"]</label>
+                                <div class="control"><input class="input" id="redact-search" name="searchText" maxlength="500" required /></div>
+                            </div>
+                        </div>
+                        <div class="column">
+                            <div class="field">
+                                <label class="label" for="redact-replacement">@Localizer["Replace with"]</label>
+                                <div class="control"><input class="input" id="redact-replacement" name="replacement" value="[redacted]" maxlength="500" /></div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="button is-danger is-light is-small" data-testid="redact-submit">@Localizer["Redact"]</button>
+                </form>
+            </details>
+        }
 
         <div class="table-container">
             <table class="table is-fullwidth is-striped">

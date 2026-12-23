@@ -10,15 +10,15 @@ namespace WebWayCMS.Data.Tests.Permissions;
 public class PermissionDeclarationTests
 {
     [Test]
-    public void ContentPermissions_AreFourteenDistinctContentActions()
+    public void ContentPermissions_AreDistinctContentActions()
     {
         var keys = ContentPermissions.Definitions.Select(d => d.Key).ToList();
         Assert.Multiple(() =>
         {
-            Assert.That(keys, Has.Count.EqualTo(14));
+            Assert.That(keys, Has.Count.EqualTo(15));
             Assert.That(keys, Is.Unique);
             Assert.That(ContentPermissions.Definitions.All(d => d.Kind == PermissionKind.ContentAction && d.Module == "Kernel"));
-            Assert.That(keys, Does.Contain(ContentPermissions.ApproveOwn).And.Contain(ContentPermissions.RestoreDeleted).And.Contain(ContentPermissions.Purge));
+            Assert.That(keys, Does.Contain(ContentPermissions.ApproveOwn).And.Contain(ContentPermissions.RestoreDeleted).And.Contain(ContentPermissions.Purge).And.Contain(ContentPermissions.Redact));
         });
     }
 

@@ -1401,4 +1401,28 @@
   <data name="Deleted user" xml:space="preserve">
     <value>已删除的用户</value>
   </data>
+  <data name="Redact personal data" xml:space="preserve">
+    <value>匿名化个人数据</value>
+  </data>
+  <data name="Replace the chosen text in every version of this item, including history? This cannot be undone." xml:space="preserve">
+    <value>在所有版本的此项目中替换所选文本（包括历史记录）？此操作无法撤销。</value>
+  </data>
+  <data name="Text to redact" xml:space="preserve">
+    <value>要匿名的文本</value>
+  </data>
+  <data name="Replace with" xml:space="preserve">
+    <value>替换为</value>
+  </data>
+  <data name="Redact" xml:space="preserve">
+    <value>匿名化</value>
+  </data>
+  <data name="No matching text was found." xml:space="preserve">
+    <value>未找到匹配的文本。</value>
+  </data>
+  <data name="Redacted {0} occurrence(s) in {1} version(s)." xml:space="preserve">
+    <value>已在 {1} 个版本中匿名化 {0} 处。</value>
+  </data>
+  <data name="The redaction failed." xml:space="preserve">
+    <value>匿名化失败。</value>
+  </data>
 </root>

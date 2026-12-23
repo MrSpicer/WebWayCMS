@@ -660,6 +660,13 @@ versions created/published; clears `RecycleBinEntries.DeletedBy` and cancels the
 - After restoring a backup the erased user's rows return: keep erased user ids outside the database (and re-run the erasure)
   or restore only a backup that predates the erasure's completion.
 
+**Content redaction.** The Admin **Version history** screen's **Redact personal data** action (permission `content.redact`,
+Admin by default) runs through the lifecycle gate as `ContentLifecycleAction.Redact` (one transaction, `ContentChangeKind.Redacted`,
+audit log names actor/item/count only) and replaces a literal case-insensitive search string with a replacement in every
+version of the item across variants and states — title, slug, change note, custom fields, mapped DTO string fields, JSON string
+values, relation qualifiers, routes and page-history notes/state hashes — and marks its seed ledger rows `RedactedUtc` so a
+later seed run skips them. A route conflict rolls the whole action back. See [GDPR operator guide](../gdpr-guide.md).
+
 **Self-service pages.** `Manage/PersonalData.cshtml`'s "Download" button posts the password (when the account has one) to
 `DownloadPersonalData`, which asks `IPersonalDataService` for the export and returns `PersonalData.json`.
 `Manage/DeletePersonalData` asks the service to erase the signed-in user; password re-entry

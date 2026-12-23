@@ -170,6 +170,7 @@ public sealed class PermissionLifecycleGuard : IContentAuthorizationGuard
         ContentLifecycleAction.Reject => [ContentPermissions.Reject],
         ContentLifecycleAction.RestoreDeleted => [ContentPermissions.RestoreDeleted],
         ContentLifecycleAction.Purge => [ContentPermissions.Purge],
+        ContentLifecycleAction.Redact => [ContentPermissions.Redact],
         _ => [ContentPermissions.Edit, ContentPermissions.Publish],
     };
 }

@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased
+## 0.0.11
 
 ### GDPR: personal data export and erasure
 Personal data export and erasure now span the catalog and every tenant database. See
@@ -54,6 +54,18 @@ See [Cookie consent](architecture/26-consent.md).
   remain stripped by the sanitizer.
 - Public strings and cookie purposes ship in fr/es/zh-Hans. New project `WebWayCMS.Consent` (in the metapackage) and
   `tests/WebWayCMS.Consent.Tests`; host-tested in the TestHost's worked theme privacy page.
+
+### GDPR: personal-data redaction in content history
+The Admin **Version history** screen has a **Redact personal data** action (`content.redact`, Admin by default) for a chosen
+literal search string:
+- Replaces the text (case-insensitive) in every version of the item across all variants/states — titles, slugs, change notes,
+  custom fields, mapped string fields (built-in and host types), configuration/metadata JSON string values, relation qualifiers,
+  routes and page-history notes/state hashes — through the lifecycle gate in one transaction; a route conflict rolls it back.
+- Marks the item's `ContentSeedRecords` rows (`RedactedUtc`, additive Kernel migration `SeedRedaction`) so a later seed run
+  does not restore the text. Logs the actor, item and version count only, never the text.
+- New content action `content.redact`; new `IContentRedactionHook` (implemented by Page History);
+  `IContentRedactionService`. Content text outside one item, media text and backups remain outside the action — see the
+  [GDPR operator guide](gdpr-guide.md).
 
 ## 0.0.10
 
