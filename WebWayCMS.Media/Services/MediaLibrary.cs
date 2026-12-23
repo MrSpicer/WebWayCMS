@@ -17,6 +17,10 @@ public sealed class MediaLibrary : IMediaLibrary
 {
     internal const string ReferencedMessage = "This image is still used by one or more content items.";
 
+    /// <summary>Only items in the recycle bin still use it: purging them (or the bin's retention) frees it.</summary>
+    internal const string ReferencedFromBinMessage =
+        "This image is still used by items in the recycle bin. Delete them for good from the recycle bin first.";
+
     private readonly Serilog.ILogger _logger = Serilog.Log.ForContext<MediaLibrary>();
     private readonly CmsDbContext _context;
     private readonly IMediaBlobStore _blobStore;
@@ -128,8 +132,8 @@ public sealed class MediaLibrary : IMediaLibrary
         {
             // Any version referencing the blob counts, not just the published one — an editor can still
             // restore an older version, and that version's image must not have been deleted underneath it.
-            if (await _context.Set<ImageDTO>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly).AnyAsync(i => i.BlobHash == hash, token))
-                return (false, ReferencedMessage);
+            if (await ReferenceAsync(hash, token) is { } referenced)
+                return (false, referenced);
 
             var blob = await _context.Set<MediaBlobDTO>().FirstOrDefaultAsync(b => b.Hash == hash, token);
             if (blob == null) return (false, "That image no longer exists.");
@@ -150,8 +154,8 @@ public sealed class MediaLibrary : IMediaLibrary
 
         if (refused != null)
         {
-            if (await _context.Set<ImageDTO>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly).AnyAsync(i => i.BlobHash == hash, ct))
-                return (false, ReferencedMessage);
+            if (await ReferenceAsync(hash, ct) is { } referenced)
+                return (false, referenced);
             ExceptionDispatchInfo.Throw(refused);
         }
 
@@ -169,5 +173,14 @@ public sealed class MediaLibrary : IMediaLibrary
         }
 
         return (true, null);
+    }
+
+    /// <summary>Why a blob is still in use (an image version of any site references it), or null when it is not.</summary>
+    private async Task<string?> ReferenceAsync(string hash, CancellationToken ct)
+    {
+        var users = _context.Set<ImageDTO>().IgnoreQueryFilters(CmsQueryFilters.SiteOnly).Where(i => i.BlobHash == hash);
+        if (!await users.AnyAsync(ct))
+            return null;
+        return await users.AnyAsync(i => !i.Version.Node.IsDeleted, ct) ? ReferencedMessage : ReferencedFromBinMessage;
     }
 }

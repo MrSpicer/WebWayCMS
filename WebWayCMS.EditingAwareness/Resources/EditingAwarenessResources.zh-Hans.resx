@@ -225,4 +225,28 @@
   <data name="{0} sent something on this page back to draft" xml:space="preserve">
     <value>{0} 已将此页面上的内容退回为草稿</value>
   </data>
+  <data name="You{0} restored this from the recycle bin" xml:space="preserve">
+    <value>您{0}已从回收站还原此项</value>
+  </data>
+  <data name="{0} restored this from the recycle bin" xml:space="preserve">
+    <value>{0} 已从回收站还原此项</value>
+  </data>
+  <data name="You{0} restored something on this page from the recycle bin" xml:space="preserve">
+    <value>您{0}已从回收站还原此页面上的内容</value>
+  </data>
+  <data name="{0} restored something on this page from the recycle bin" xml:space="preserve">
+    <value>{0} 已从回收站还原此页面上的内容</value>
+  </data>
+  <data name="You{0} deleted this for good" xml:space="preserve">
+    <value>您{0}已永久删除此项</value>
+  </data>
+  <data name="{0} deleted this for good" xml:space="preserve">
+    <value>{0} 已永久删除此项</value>
+  </data>
+  <data name="You{0} deleted something on this page for good" xml:space="preserve">
+    <value>您{0}已永久删除此页面上的内容</value>
+  </data>
+  <data name="{0} deleted something on this page for good" xml:space="preserve">
+    <value>{0} 已永久删除此页面上的内容</value>
+  </data>
 </root>

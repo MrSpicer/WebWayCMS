@@ -35,7 +35,9 @@ public sealed class EditingAwarenessModel : IEditingAwarenessModel
         ContentChangeKind.Edited,
         ContentChangeKind.Restored,
         ContentChangeKind.PublishReverted,
-        ContentChangeKind.Deleted
+        ContentChangeKind.Deleted,
+        ContentChangeKind.RestoredFromBin,
+        ContentChangeKind.Purged
     ];
 
     private readonly IEditorPresenceStore _presence;

@@ -326,6 +326,24 @@ public class MediaLibraryTests
         });
     }
 
+    [Test]
+    public async Task DeleteAsync_UsedOnlyByItemsInTheRecycleBin_SaysSo()
+    {
+        var added = await _library.AddAsync(Bytes, "image/png", "a.png", 1, 1);
+        var binned = Image(added.Blob!.Hash);
+        binned.Version.Node.IsDeleted = true;
+        _ctx.Set<ImageDTO>().Add(binned);
+        await _ctx.SaveChangesAsync();
+
+        var result = await _library.DeleteAsync(added.Blob.Hash);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((result.Success, result.ErrorMessage), Is.EqualTo((false, (string?)MediaLibrary.ReferencedFromBinMessage)));
+            Assert.That(_ctx.Set<MediaBlobDTO>().Count(), Is.EqualTo(1));
+        });
+    }
+
     private static ImageDTO Image(string hash) => new()
     {
         VersionId = Guid.NewGuid(),

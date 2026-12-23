@@ -168,4 +168,7 @@
   <data name="{0} images are not accepted by this site." xml:space="preserve">
     <value>此站点不接受 {0} 图片。</value>
   </data>
+  <data name="This image is still used by items in the recycle bin. Delete them for good from the recycle bin first." xml:space="preserve">
+    <value>此图片仍被回收站中的项目使用。请先从回收站中永久删除这些项目。</value>
+  </data>
 </root>
