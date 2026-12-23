@@ -181,4 +181,24 @@ public class PageControllerBaseLayoutTests
         Assert.That(result.ViewName, Is.Null);
     }
 
+
+    [Test]
+    public async Task View_UnresolvableViewEngine_KeepsTheStoredView()
+    {
+        var services = new ServiceCollection()
+            .AddSingleton<ICompositeViewEngine>(_ => throw new InvalidOperationException("missing dependency"))
+            .BuildServiceProvider();
+        var controller = Build();
+        controller.HttpContext.RequestServices = services;
+        controller.HttpContext.Items["CMS:PageData"] = new PageDTO
+        {
+            ViewName = "Custom",
+            Version = new ContentVersion { Node = new ContentNode { Id = Guid.NewGuid() } }
+        };
+
+        var result = (ViewResult)await controller.Index();
+
+        Assert.That(result.ViewName, Is.EqualTo("Custom"));
+    }
+
 }

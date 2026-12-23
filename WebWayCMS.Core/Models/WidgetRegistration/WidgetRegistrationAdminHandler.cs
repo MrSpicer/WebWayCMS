@@ -11,6 +11,7 @@ using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
@@ -21,13 +22,14 @@ public sealed class WidgetRegistrationAdminHandler : AdminCrudModel<WidgetRegist
 {
     private readonly ContentZoneRegistryHandler _registryHandler;
 
-    public WidgetRegistrationAdminHandler(WidgetRegistrationModel writes, IContentStore<WidgetRegistrationDTO> store, IWidgetRegistry widgetRegistry, IViewDiscoveryService viewDiscoveryService, IContentVariantScope? variantScope = null)
+    public WidgetRegistrationAdminHandler(WidgetRegistrationModel writes, IContentStore<WidgetRegistrationDTO> store, IWidgetRegistry widgetRegistry, IViewDiscoveryService viewDiscoveryService, IContentVariantScope? variantScope = null, IThemeViewDiscovery? themeViews = null)
         : base(writes, store, variantScope)
     {
         // The widgets admin exposes the same component registry endpoints as the zone editor.
         _registryHandler = new ContentZoneRegistryHandler(
             widgetRegistry ?? throw new ArgumentNullException(nameof(widgetRegistry)),
-            viewDiscoveryService ?? throw new ArgumentNullException(nameof(viewDiscoveryService)));
+            viewDiscoveryService ?? throw new ArgumentNullException(nameof(viewDiscoveryService)),
+            themeViews);
     }
 
     public override bool IsCultureNeutral => true;

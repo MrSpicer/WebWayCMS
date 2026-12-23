@@ -15,6 +15,7 @@ using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
@@ -34,14 +35,16 @@ public sealed class ContentZoneAdminHandler : AdminCrudModel<ContentZoneDTO>
         IWidgetRegistry registry,
         IViewDiscoveryService viewDiscoveryService,
         ICMSRouteService routeService,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        IThemeViewDiscovery? themeViews = null)
         : base(writes, store, variantScope)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
         _registryHandler = new ContentZoneRegistryHandler(
             registry ?? throw new ArgumentNullException(nameof(registry)),
-            viewDiscoveryService ?? throw new ArgumentNullException(nameof(viewDiscoveryService)));
+            viewDiscoveryService ?? throw new ArgumentNullException(nameof(viewDiscoveryService)),
+            themeViews);
     }
 
     public override bool IsCultureNeutral => true;

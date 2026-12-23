@@ -63,6 +63,10 @@
                                     {
                                         <span class="tag is-info is-light ml-2" title="@Localizer["Pages that pick no layout render in this one"]">@Localizer["Site default"]</span>
                                     }
+                                    @if (layout.MissingInPublicTheme)
+                                    {
+                                        <span class="tag is-warning is-light ml-2" title="@Localizer["The public theme and the base views have no file with this layout name"]">@Localizer["Missing in public theme"]</span>
+                                    }
                                 </td>
                                 <td class="is-hidden-mobile"><code>@layout.ViewName</code></td>
                                 <td>

@@ -6,7 +6,6 @@ using Microsoft.Extensions.Options;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Themes;
 using WebWayCMS.Services.Themes;
-using WebWayCMS.ViewComponents;
 
 namespace WebWayCMS;
 
@@ -58,13 +57,7 @@ public sealed class ThemeSelectionMiddleware
         await _next(context);
     }
 
-    internal static bool IsAdminSide(string? path)
-    {
-        path ??= string.Empty;
-        return AdminPathPrefix.Matches(path)
-               || path.Equals("/api", StringComparison.OrdinalIgnoreCase)
-               || path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
-    }
+    internal static bool IsAdminSide(string? path) => ThemeSelectionPaths.IsAdminSide(path);
 
     private string? ResolveTheme(Guid siteId, bool admin)
     {

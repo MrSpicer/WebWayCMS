@@ -81,6 +81,8 @@ internal static class CmsRenderingRegistration
                 ? ActivatorUtilities.CreateInstance<ViewDiscoveryService>(sp)
                 : sp.GetRequiredService<ViewDiscoveryService>());
         services.AddScoped<IWidgetViewResolver, WidgetViewResolver>();
+        services.AddScoped<IThemeViewDiscovery, ThemeViewDiscovery>();
+        services.AddScoped<IPageThemeResolver, PageThemeResolver>();
         // Finds a container widget's zones by rendering it (a view change moves its content along).
         services.AddScoped<IWidgetSlotDiscovery, ViewComponentSlotDiscovery>();
         services.AddScoped<IFormFieldViewResolver, FormFieldViewResolver>();

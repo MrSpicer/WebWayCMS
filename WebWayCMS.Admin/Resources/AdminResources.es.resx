@@ -1392,4 +1392,10 @@
   <data name="Lists the deleted items the user may restore or delete for good, with a type filter and paging." xml:space="preserve">
     <value>Muestra los elementos eliminados que el usuario puede restaurar o eliminar definitivamente, con filtro por tipo y paginación.</value>
   </data>
+  <data name="Missing in public theme" xml:space="preserve">
+    <value>Falta en el tema público</value>
+  </data>
+  <data name="The public theme and the base views have no file with this layout name" xml:space="preserve">
+    <value>El tema público y las vistas base no tienen ningún archivo con este nombre de diseño</value>
+  </data>
 </root>

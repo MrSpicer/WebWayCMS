@@ -125,6 +125,7 @@ internal static class CmsMiddlewarePipeline
         app.UseMiddleware<PublicContentReadMiddleware>();
 
         app.UseRouting();
+        app.UseMiddleware<ThemePreviewMiddleware>();
 
         // After routing, so the CMS route transformer has recorded the request culture it found in a URL prefix
         // (or a preview's ?culture=); the provider reads it to make the view language match the content language.

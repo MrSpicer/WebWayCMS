@@ -15,6 +15,7 @@ using WebWayCMS.Mapping;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests.PageLayouts;
@@ -364,4 +365,24 @@ public class PageLayoutModelTests
             Assert.That(seen, Is.EqualTo(fr));
         });
     }
+
+    [Test]
+    public async Task GetIndexViewModelAsync_FlagsLayoutsMissingInThePublicTheme()
+    {
+        var present = Layout("Present", "_Layout");
+        var missing = Layout("Missing", "_LayoutGone");
+        _store.StubCurrentDrafts(present, missing);
+        _store.GetPublishedNodeIdsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _pageSets.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+        var themeViews = Substitute.For<IThemeViewDiscovery>();
+        themeViews.IsLayoutMissingFromPublicTheme("_Layout").Returns(false);
+        themeViews.IsLayoutMissingFromPublicTheme("_LayoutGone").Returns(true);
+        var admin = new PageLayoutAdminHandler(_model, _store, _pageSets, _sites, _siteContext, themeViews: themeViews);
+
+        var vm = (PageLayoutIndexViewModel)await admin.GetIndexViewModelAsync();
+
+        Assert.That(vm.PageLayouts.ToDictionary(l => l.Title, l => l.MissingInPublicTheme),
+            Is.EqualTo(new Dictionary<string, bool> { ["Present"] = false, ["Missing"] = true }));
+    }
+
 }

@@ -3,8 +3,11 @@
 @using WebWayCMS.Controllers.Admin
 @using WebWayCMS.Data.Services.Sites
 @using WebWayCMS.Data.Services.Variants
+@using WebWayCMS.Data.Services.Themes
+@using WebWayCMS.Services.Themes
 @inject WebWayCMS.Data.Services.Settings.ISiteSettings SiteSettings
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@inject IThemeCatalog ThemeCatalog
 @{
     // A reference-picker modal renders the same form without the admin chrome (and is framed by the
     // source form's iframe, which relation-modal.js drives).
@@ -21,6 +24,8 @@
         htmlLang = "en";
     // The rich-text editor's interface language (its pinned translation file; none in English).
     var ckEditorLanguage = WebWayCMS.Presentation.Localization.CkEditorLanguage.For(System.Globalization.CultureInfo.CurrentUICulture.Name);
+    var themeName = Context.RequestServices.GetService(typeof(IThemeContext)) is IThemeContext themeContext ? themeContext.Current : null;
+    var theme = themeName == null ? null : ThemeCatalog.Find(themeName);
     // The scripts' texts in the admin's language (cms-text.js reads them; none in English).
     var scriptText = WebWayCMS.Forms.Localization.CmsScriptText.Build(
         Context.RequestServices.GetServices<WebWayCMS.Forms.Localization.CmsScriptTexts>().SelectMany(t => t.Keys).Distinct(),
@@ -39,6 +44,13 @@
 	<link rel="stylesheet" href="~/_content/WebWayCMS.Accounts/lib/font-awesome/css/all.min.css" asp-append-version="true" />
 	<link rel="stylesheet" href="~/_content/WebWayCMS.Accounts/css/bulma.min.css" asp-append-version="true" />
 	<link rel="stylesheet" href="~/_content/WebWayCMS.Accounts/css/admin.css" asp-append-version="true" />
+	@if (theme != null)
+	{
+		foreach (var style in theme.Manifest.Admin?.Styles ?? [])
+		{
+			<link rel="stylesheet" href="@($"~/_content/{theme.AssemblyName}/{style}")" asp-append-version="true" />
+		}
+	}
 
 	@* CKEditor loads on every admin page, so any rich-text field (forms, modals, zone editor) gets the editor.
 	   Subresource Integrity: a CDN-side change to the pinned release fails closed. Upgrading CKEditor means new hashes here,

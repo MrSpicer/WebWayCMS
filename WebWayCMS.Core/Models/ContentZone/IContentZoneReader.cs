@@ -18,6 +18,9 @@ public interface IContentZoneReader
     /// <summary>The root (page or page layout) whose zone tree contains the zone, or null for an ownerless zone.</summary>
     Task<Guid?> GetParentPageNodeForZoneAsync(Guid zoneNodeId, CancellationToken ct = default);
 
+    /// <summary>The root (page or page layout) whose zone tree contains the item, or null when the item is missing or ownerless.</summary>
+    Task<Guid?> GetParentPageNodeForItemAsync(Guid itemNodeId, CancellationToken ct = default);
+
     /// <summary>
     /// The zones owned by the page's active widgets that hold active widgets, labelled "{widget} › {slot}" —
     /// what the page zone editor's Unplaced panel offers when it did not render one (<see cref="ZoneEditRenderLog"/>).

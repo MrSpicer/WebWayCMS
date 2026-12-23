@@ -10,6 +10,7 @@ using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Models.PageLayout;
@@ -20,13 +21,15 @@ public sealed class PageLayoutAdminHandler : AdminCrudModel<PageLayoutDTO>
     private readonly IPageSetService _pageSets;
     private readonly ISiteService _sites;
     private readonly ISiteContext _siteContext;
+    private readonly IThemeViewDiscovery? _themeViews;
 
-    public PageLayoutAdminHandler(PageLayoutModel writes, IContentStore<PageLayoutDTO> store, IPageSetService pageSets, ISiteService sites, ISiteContext siteContext, IContentVariantScope? variantScope = null)
+    public PageLayoutAdminHandler(PageLayoutModel writes, IContentStore<PageLayoutDTO> store, IPageSetService pageSets, ISiteService sites, ISiteContext siteContext, IContentVariantScope? variantScope = null, IThemeViewDiscovery? themeViews = null)
         : base(writes, store, variantScope)
     {
         _pageSets = pageSets ?? throw new ArgumentNullException(nameof(pageSets));
         _sites = sites ?? throw new ArgumentNullException(nameof(sites));
         _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
+        _themeViews = themeViews;
     }
 
     public override bool SupportsPreview => true;
@@ -63,6 +66,7 @@ public sealed class PageLayoutAdminHandler : AdminCrudModel<PageLayoutDTO>
                     IsPublished = published.Contains(l.Version.Node.Id),
                     HasPendingChanges = published.Contains(l.Version.Node.Id) && pending.Contains(l.Version.Node.Id),
                     IsSiteDefault = siteDefault == l.Version.Node.Id,
+                    MissingInPublicTheme = _themeViews?.IsLayoutMissingFromPublicTheme(l.ViewName ?? string.Empty) == true,
                     CreationDate = l.Version.Node.CreatedUtc,
                     ModificationDate = l.Version.CreatedUtc,
                     SourceCulture = l.Version.Culture,

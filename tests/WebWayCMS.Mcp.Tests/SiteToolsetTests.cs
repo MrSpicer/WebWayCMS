@@ -3,6 +3,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Themes;
 using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Mcp;
 
@@ -86,4 +87,59 @@ public class SiteToolsetTests
         Assert.That(() => tools.DeleteSite(site), Throws.InstanceOf<ModelContextProtocol.McpException>().With.Message.EqualTo("It has content."));
         Assert.That((await tools.DeleteSite(site, deleteContent: true)).Deleted, Is.True);
     }
+
+    [Test]
+    public async Task ListThemes_ReportsSupportedSidesAndUsedSites()
+    {
+        var site = Guid.NewGuid();
+        var sites = Substitute.For<ISiteService>();
+        sites.ListAsync(Arg.Any<CancellationToken>()).Returns(new List<SiteInfo>
+        {
+            new(site, "Main", true, []) { PublicTheme = "Worked", AdminTheme = "AdminOnly" }
+        });
+        var themes = new ThemeCatalog(
+        [
+            new(new ThemeManifest { Name = "Worked", Title = "Worked Theme", Supports = ["public", "admin"] }, "Worked"),
+            new(new ThemeManifest { Name = "AdminOnly", Title = "Admin", Supports = ["admin"] }, "Admin"),
+        ]);
+        var context = Substitute.For<ISiteContext>();
+        context.SiteId.Returns(site);
+
+        var result = await new SiteToolset(sites, context, themes: themes).ListThemes();
+
+        var worked = result.Single(t => t.Name == "Worked");
+        Assert.Multiple(() =>
+        {
+            Assert.That(worked.Title, Is.EqualTo("Worked Theme"));
+            Assert.That(worked.Supports, Is.EqualTo(new[] { "public", "admin" }));
+            Assert.That(worked.Sites.Single(), Is.EqualTo(new McpThemeSite(site, "Main", true, false)));
+            Assert.That(result.Single(t => t.Name == "AdminOnly").Sites.Single().Admin, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task SetSiteThemes_KeepsOmittedValuesAndClearsWithEmptyString()
+    {
+        var site = Guid.NewGuid();
+        var sites = Substitute.For<ISiteService>();
+        sites.GetAsync(site, Arg.Any<CancellationToken>()).Returns(
+            new SiteInfo(site, "Main", true, []) { PublicTheme = "Worked", AdminTheme = "AdminOnly" });
+        sites.SetThemesAsync(Arg.Any<Guid>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns((true, (string?)null));
+        var grants = Substitute.For<ISiteGrantService>();
+        grants.IsSystemAdminAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>(), Arg.Any<CancellationToken>()).Returns(true);
+        var tools = new SiteToolset(sites, Substitute.For<ISiteContext>(), TestCaller.Admin, grants);
+
+        await tools.SetSiteThemes(site, publicTheme: "");
+        await sites.Received(1).SetThemesAsync(site, "", "AdminOnly", Arg.Any<CancellationToken>());
+        Assert.That(await tools.SetSiteThemes(site), Is.Not.Null);
+        await sites.Received().SetThemesAsync(site, "Worked", "AdminOnly", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public void SetSiteThemes_RequiresSystemAdmin()
+    {
+        var tools = new SiteToolset(Substitute.For<ISiteService>(), Substitute.For<ISiteContext>());
+        Assert.That(() => tools.SetSiteThemes(Guid.NewGuid(), "Worked"), Throws.InstanceOf<ModelContextProtocol.McpException>());
+    }
+
 }

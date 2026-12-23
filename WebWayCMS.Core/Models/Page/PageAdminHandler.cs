@@ -18,6 +18,7 @@ using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Pages;
 using WebWayCMS.Services;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
@@ -43,7 +44,8 @@ public sealed class PageAdminHandler : AdminCrudModel<PageDTO>
         IPageSetService pageSets,
         IContentVariantScope? variantScope = null,
         IContentReadContext? readContext = null,
-        ISiteContext? siteContext = null)
+        ISiteContext? siteContext = null,
+        IThemeViewDiscovery? themeViews = null)
         : base(writes, store, variantScope)
     {
         _reader = reader ?? throw new ArgumentNullException(nameof(reader));
@@ -53,7 +55,8 @@ public sealed class PageAdminHandler : AdminCrudModel<PageDTO>
         _siteContext = siteContext;
         _registryHandler = new PageRegistryHandler(
             registry ?? throw new ArgumentNullException(nameof(registry)),
-            viewDiscovery ?? throw new ArgumentNullException(nameof(viewDiscovery)));
+            viewDiscovery ?? throw new ArgumentNullException(nameof(viewDiscovery)),
+            themeViews);
     }
 
     public override string IndexViewPath => "~/Views/AdminPage/Pages.cshtml";

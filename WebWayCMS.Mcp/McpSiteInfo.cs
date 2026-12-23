@@ -14,4 +14,6 @@ public sealed record McpSiteInfo(
     IReadOnlyList<string> Hostnames,
     Guid? DefaultPageLayoutNodeId = null,
     IReadOnlyList<McpSiteCulture>? Cultures = null,
-    IReadOnlyDictionary<string, string>? HostnameKinds = null);
+    IReadOnlyDictionary<string, string>? HostnameKinds = null,
+    string? PublicTheme = null,
+    string? AdminTheme = null);

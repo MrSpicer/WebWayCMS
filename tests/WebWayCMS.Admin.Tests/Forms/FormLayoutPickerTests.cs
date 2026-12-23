@@ -4,6 +4,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Forms;
 using WebWayCMS.Services;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.ViewComponents.Forms;
 
 namespace WebWayCMS.Presentation.Tests;
@@ -83,4 +84,18 @@ public class FormLayoutPickerTests
 
         Assert.That(model.Options.Keys, Does.Contain("_LayoutRetired"));
     }
+
+    [Test]
+    public void Invoke_WriteMode_UsesThemeLabelledOptionsWhenAvailable()
+    {
+        var themeViews = Substitute.For<IThemeViewDiscovery>();
+        themeViews.GetLayouts().Returns(new[] { new ThemeViewOption("_Layout", "_Layout (Acme)") });
+        var picker = new FormLayoutPicker(_viewDiscovery, themeViews);
+        FormComponentHarness.Attach(picker);
+
+        var model = (DropdownViewModel)ViewComponentHarness.Model(picker.Invoke(Field("_Layout")))!;
+
+        Assert.That(model.Options["_Layout"], Is.EqualTo("_Layout (Acme)"));
+    }
+
 }

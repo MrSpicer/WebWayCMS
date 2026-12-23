@@ -5,6 +5,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Forms;
 using WebWayCMS.Pages;
 using WebWayCMS.Services;
+using WebWayCMS.Services.Themes;
 
 namespace WebWayCMS.Models.Page;
 
@@ -12,11 +13,13 @@ internal sealed class PageRegistryHandler : IAdminRegistryHandler
 {
     private readonly IPageControllerRegistry _registry;
     private readonly IViewDiscoveryService _viewDiscovery;
+    private readonly IThemeViewDiscovery? _themeViews;
 
-    public PageRegistryHandler(IPageControllerRegistry registry, IViewDiscoveryService viewDiscovery)
+    public PageRegistryHandler(IPageControllerRegistry registry, IViewDiscoveryService viewDiscovery, IThemeViewDiscovery? themeViews = null)
     {
         _registry = registry;
         _viewDiscovery = viewDiscovery ?? throw new ArgumentNullException(nameof(viewDiscovery));
+        _themeViews = themeViews;
     }
 
     public string ItemContentType => PageComponentDescriber.PageContentType;
@@ -62,7 +65,10 @@ internal sealed class PageRegistryHandler : IAdminRegistryHandler
             maxLength = p.MaxLength
         }).OrderBy(p => p.order).ToList();
 
-        var availableViews = _viewDiscovery.GetControllerViews(name);
+        var views = _themeViews is not null
+            ? _themeViews.GetControllerViews(name)
+            : _viewDiscovery.GetControllerViews(name).Select(v => new ThemeViewOption(v, v)).ToList();
+        var availableViews = views.Select(v => new { value = v.Value, label = v.Label }).ToList();
 
         return new JsonResult(new
         {

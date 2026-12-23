@@ -1,4 +1,7 @@
 @using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Data.Services.Themes
+@using WebWayCMS.Services.Themes
+@inject IThemeCatalog ThemeCatalog
 @{
     // Identity pages wear the admin shell (admin.css, density, page header) with no navbar.
     // An ancestor crumb in the page header (the Manage layout sets "Account").
@@ -8,6 +11,8 @@
     if (string.IsNullOrEmpty(lang))
         lang = "en";
     // The account scripts' texts in the admin's language (cms-text.js reads them; none in English).
+    var themeName = Context.RequestServices.GetService(typeof(IThemeContext)) is IThemeContext themeContext ? themeContext.Current : null;
+    var theme = themeName == null ? null : ThemeCatalog.Find(themeName);
     var scriptText = WebWayCMS.Forms.Localization.CmsScriptText.Build(
         Context.RequestServices.GetServices<WebWayCMS.Forms.Localization.CmsScriptTexts>().SelectMany(t => t.Keys).Distinct(), key => Localizer.GetString(key).Value);
 }
@@ -24,6 +29,13 @@
 	<link rel="stylesheet" href="~/_content/WebWayCMS.Accounts/css/bulma.min.css" asp-append-version="true" />
 	@* The admin shares this stylesheet. *@
 	<link rel="stylesheet" href="~/_content/WebWayCMS.Accounts/css/admin.css" asp-append-version="true" />
+	@if (theme != null)
+	{
+		foreach (var style in theme.Manifest.Account?.Styles ?? [])
+		{
+			<link rel="stylesheet" href="@($"~/_content/{theme.AssemblyName}/{style}")" asp-append-version="true" />
+		}
+	}
 
 	@await RenderSectionAsync("Styles", required: false)
 </head>

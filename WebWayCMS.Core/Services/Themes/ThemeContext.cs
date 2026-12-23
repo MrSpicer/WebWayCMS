@@ -2,20 +2,28 @@ namespace WebWayCMS.Services.Themes;
 
 public sealed class ThemeContext : IThemeContext
 {
-    private static readonly AsyncLocal<string?> CurrentTheme = new();
+    private static readonly AsyncLocal<Selection?> CurrentTheme = new();
 
-    public static string? Ambient => CurrentTheme.Value;
+    public static string? Ambient => CurrentTheme.Value?.Theme;
 
-    public string? Current => CurrentTheme.Value;
+    public string? Current => CurrentTheme.Value?.Theme;
 
-    public IDisposable Use(string? theme)
+    public bool IsPageSpecific => CurrentTheme.Value?.PageSpecific == true;
+
+    public IDisposable Use(string? theme) => Open(theme, pageSpecific: false);
+
+    public IDisposable UseForPage(string? theme) => Open(theme, pageSpecific: true);
+
+    private static Lease Open(string? theme, bool pageSpecific)
     {
         var previous = CurrentTheme.Value;
-        CurrentTheme.Value = string.IsNullOrWhiteSpace(theme) ? null : theme;
+        CurrentTheme.Value = new Selection(string.IsNullOrWhiteSpace(theme) ? null : theme, pageSpecific);
         return new Lease(previous);
     }
 
-    private sealed class Lease(string? previous) : IDisposable
+    private sealed record Selection(string? Theme, bool PageSpecific);
+
+    private sealed class Lease(Selection? previous) : IDisposable
     {
         public void Dispose() => CurrentTheme.Value = previous;
     }

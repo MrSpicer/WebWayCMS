@@ -86,6 +86,11 @@ public sealed class ContentZoneReader : IContentZoneReader
     public Task<Guid?> GetParentPageNodeForZoneAsync(Guid zoneNodeId, CancellationToken ct = default)
         => _service.GetParentPageNodeForZoneAsync(zoneNodeId, ct);
 
+    public async Task<Guid?> GetParentPageNodeForItemAsync(Guid itemNodeId, CancellationToken ct = default)
+        => await _service.GetItemByNodeIdAsync(itemNodeId, ct) is { } item
+            ? await _service.GetParentPageNodeForZoneAsync(item.ContentZoneNodeId, ct)
+            : null;
+
     public async Task<IReadOnlyList<UnplacedZoneCandidate>> GetUnplacedCandidatesAsync(Guid pageNodeId, CancellationToken ct = default)
     {
         var zones = await _service.GetItemOwnedZonesForPageAsync(pageNodeId, ct);

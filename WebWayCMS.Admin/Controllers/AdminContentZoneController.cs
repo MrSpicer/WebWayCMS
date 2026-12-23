@@ -14,6 +14,7 @@ using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.PageLayout;
 using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Services.Themes;
 
 namespace WebWayCMS.Controllers.Admin;
 
@@ -29,6 +30,7 @@ public class AdminContentZoneController : Controller
     private readonly ISiteService _sites;
     private readonly ISiteContext _siteContext;
     private readonly IContentVariantScope? _variantScope;
+    private readonly IPageThemeResolver? _pageThemes;
     private readonly IReadOnlyList<IAdminScreenObserver> _observers;
 
     /// <param name="observers">What modules learn from an editing screen opening; none (unit tests) shows no presence.</param>
@@ -41,9 +43,11 @@ public class AdminContentZoneController : Controller
         ISiteService sites,
         ISiteContext siteContext,
         IEnumerable<IAdminScreenObserver>? observers = null,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        IPageThemeResolver? pageThemes = null)
     {
         _observers = observers?.ToList() ?? [];
+        _pageThemes = pageThemes;
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
@@ -75,6 +79,11 @@ public class AdminContentZoneController : Controller
         var zone = await _model.GetViewModelByIdAsync(id, ct);
         if (zone == null) return NotFound();
 
+        if (_pageThemes != null)
+        {
+            var root = await _model.GetParentPageNodeForZoneAsync(id, ct);
+            zone.Theme = await _pageThemes.ResolvePageThemeAsync(root, ct: ct);
+        }
         ViewData["ZoneId"] = id;
         return View("~/Views/AdminContentZone/ZoneEdit.cshtml", zone);
     }
@@ -140,7 +149,8 @@ public class AdminContentZoneController : Controller
             // Discard returns the root to what is live, so it is offered only for a live one with changes.
             HasPendingZoneChanges = isPublished && pending,
             Slots = await _model.GetPageZoneSlotsAsync(rootNodeId, ct),
-            UnplacedCandidates = await _model.GetUnplacedCandidatesAsync(rootNodeId, ct)
+            UnplacedCandidates = await _model.GetUnplacedCandidatesAsync(rootNodeId, ct),
+            Theme = _pageThemes == null ? null : await _pageThemes.ResolvePageThemeAsync(rootNodeId, isLayout: string.Equals(contentType, "pagelayouts", StringComparison.OrdinalIgnoreCase), ct: ct)
         };
 
         return View("~/Views/AdminContentZone/PageZonesEdit.cshtml", vm);

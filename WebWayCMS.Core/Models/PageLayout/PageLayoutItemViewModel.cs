@@ -14,6 +14,9 @@ public sealed class PageLayoutItemViewModel
     /// <summary>The site's default page layout (a page with no layout of its own renders in it).</summary>
     public bool IsSiteDefault { get; init; }
 
+    /// <summary>The layout file is neither in the site's public theme nor in the base views.</summary>
+    public bool MissingInPublicTheme { get; init; }
+
     public DateTime CreationDate { get; init; }
     public DateTime ModificationDate { get; init; }
     /// <summary>

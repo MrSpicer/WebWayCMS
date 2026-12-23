@@ -1,6 +1,7 @@
 @using Microsoft.Extensions.DependencyInjection
 @using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.ContentZone
+@using WebWayCMS.Services.Themes
 @model PageZonesEditViewModel
 
 @{
@@ -125,7 +126,10 @@
             {
                 <div class="box mt-3">
                     <h2 class="title is-6 mb-1">@slot.SlotName</h2>
-                    @await Component.InvokeAsync("ContentZone", new { zoneName = slot.SlotName, zoneId = slot.ZoneNodeId, editMode = true })
+                    @using (Context.RequestServices.GetRequiredService<IThemeContext>().UseForPage(Model.Theme))
+                    {
+                        @await Component.InvokeAsync("ContentZone", new { zoneName = slot.SlotName, zoneId = slot.ZoneNodeId, editMode = true })
+                    }
                 </div>
             }
 
@@ -157,7 +161,10 @@
                             listed.Add(candidate.ZoneNodeId);
                             <div class="page-zones-unplaced-zone">
                                 <h3 class="subtitle is-6 mb-2">@candidate.Label</h3>
-                                @await Component.InvokeAsync("ContentZone", new { zoneId = candidate.ZoneNodeId, editMode = true })
+                                @using (Context.RequestServices.GetRequiredService<IThemeContext>().UseForPage(Model.Theme))
+                                {
+                                    @await Component.InvokeAsync("ContentZone", new { zoneId = candidate.ZoneNodeId, editMode = true })
+                                }
                             </div>
                         }
                         batch = renderLog.NextUnplaced(Model.UnplacedCandidates, listed);

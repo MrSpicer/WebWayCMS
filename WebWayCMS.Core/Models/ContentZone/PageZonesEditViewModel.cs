@@ -45,4 +45,7 @@ public sealed class PageZonesEditViewModel
     /// <see cref="ZoneEditRenderLog"/>) in its "Unplaced content" panel.
     /// </summary>
     public IReadOnlyList<UnplacedZoneCandidate> UnplacedCandidates { get; init; } = [];
+
+    /// <summary>The theme the page's (or layout's) widgets render with in this editor.</summary>
+    public string? Theme { get; init; }
 }
