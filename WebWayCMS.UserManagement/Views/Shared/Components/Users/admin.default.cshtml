@@ -78,6 +78,10 @@
                         </div>
                         <button type="submit" class="button is-primary is-small" id="user-save">@Localizer["Save"]</button>
                     </form>
+                    <form method="post" action="@Action("export")" data-testid="user-export" class="mt-3">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="button is-small">@Localizer["Export data"]</button>
+                    </form>
                 </div>
 
                 <div class="box">
@@ -254,10 +258,17 @@
                                 <input type="hidden" name="returnUrl" value="@returnUrl" />
                                 <button type="submit" class="button is-small">@Localizer["Restore"]</button>
                             </form>
+                            @{
+                                var scheduleList = string.Join("; ", Model.ScheduledPublishes.Select(s =>
+                                    $"{s.Title} ({(s.Kind == "Publish" ? Localizer.GetString("publishes") : Localizer.GetString("unpublishes")).Value} {s.DueUtc.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC)"));
+                                var purgeMessage = Model.ScheduledPublishes.Count > 0
+                                    ? Localizer.GetString("Delete {0} permanently? Their roles, logins, passkeys, API tokens and profile go too, and the email becomes free. This cannot be undone. This also cancels {1} pending scheduled publish(es): {2}.", user.Email, Model.ScheduledPublishes.Count, scheduleList)
+                                    : Localizer.GetString("Delete {0} permanently? Their roles, logins, passkeys, API tokens and profile go too, and the email becomes free. This cannot be undone.", user.Email);
+                            }
                             <button type="button" class="button is-small is-danger" id="user-purge"
                                     data-delete-trigger data-delete-name="@user.Email" data-delete-password="true"
                                     data-delete-url="@WithReturn(Action("purge"), listUrl ?? UserManagementRoutes.UsersPagePath)"
-                                    data-delete-message="@Localizer.GetString("Delete {0} permanently? Their roles, logins, passkeys, API tokens and profile go too, and the email becomes free. This cannot be undone.", user.Email)">
+                                    data-delete-message="@purgeMessage">
                                 @Localizer["Delete permanently"]
                             </button>
                         </div>

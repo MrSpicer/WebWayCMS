@@ -256,6 +256,9 @@ namespace WebWayCMS.Data.Migrations.Kernel
                     b.Property<Guid>("NodeId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("RedactedUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(2048)

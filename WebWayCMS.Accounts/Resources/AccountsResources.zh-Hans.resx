@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -659,5 +659,23 @@
   </data>
   <data name="You can't widen the rights of '{0}': it applies to you." xml:space="preserve">
     <value>您不能扩大“{0}”的权限：它适用于您自己。</value>
+  </data>
+  <data name="Enter your password to download your data." xml:space="preserve">
+    <value>请输入您的密码以下载您的数据。</value>
+  </data>
+  <data name="Your password" xml:space="preserve">
+    <value>您的密码</value>
+  </data>
+  <data name="Some tenant databases could not be reached; the erasure will be retried." xml:space="preserve">
+    <value>部分租户数据库无法访问；删除操作将重试。</value>
+  </data>
+  <data name="The account could not be erased." xml:space="preserve">
+    <value>无法删除该账户。</value>
+  </data>
+  <data name="The erasure could not finish; it will be retried." xml:space="preserve">
+    <value>删除操作未能完成；将重试。</value>
+  </data>
+  <data name="The tenant database could not be read." xml:space="preserve">
+    <value>无法读取租户数据库。</value>
   </data>
 </root>

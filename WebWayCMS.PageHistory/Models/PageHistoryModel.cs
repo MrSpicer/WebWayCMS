@@ -2,6 +2,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
 
@@ -20,6 +21,7 @@ public sealed class PageHistoryModel : IPageHistoryModel
     private readonly IPageSetService _pageSets;
     private readonly IContentStore<PageLayoutDTO>? _layoutStore;
     private readonly IContentVariantScope? _variantScope;
+    private readonly IUserAdminService? _users;
 
     public PageHistoryModel(
         IPageHistoryService history,
@@ -28,7 +30,8 @@ public sealed class PageHistoryModel : IPageHistoryModel
         IWidgetRegistry registry,
         IPageSetService pageSets,
         IContentStore<PageLayoutDTO>? layoutStore = null,
-        IContentVariantScope? variantScope = null)
+        IContentVariantScope? variantScope = null,
+        IUserAdminService? users = null)
     {
         _history = history ?? throw new ArgumentNullException(nameof(history));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
@@ -38,6 +41,7 @@ public sealed class PageHistoryModel : IPageHistoryModel
         // Optional: without it only pages have a history here.
         _layoutStore = layoutStore;
         _variantScope = variantScope;
+        _users = users;
     }
 
     public async Task<PageHistoryIndexViewModel?> GetIndexAsync(
@@ -53,6 +57,11 @@ public sealed class PageHistoryModel : IPageHistoryModel
         // The service returns one entry past the page (when there is one) so the last row shown still has
         // its predecessor to diff against; that extra entry is never shown itself.
         var (entries, total) = await _history.ListPageAsync(pageNodeId, skip, take, ct);
+        var summaries = entries
+            .Take(take)
+            .Select((entry, i) => Summarize(entry, i + 1 < entries.Count ? entries[i + 1] : null, isLatest: skip == 0 && i == 0))
+            .ToList();
+        await FillAuthorNamesAsync(summaries, ct);
         return new PageHistoryIndexViewModel
         {
             PageNodeId = pageNodeId,
@@ -61,10 +70,7 @@ public sealed class PageHistoryModel : IPageHistoryModel
             Skip = skip,
             Take = take,
             TotalCount = total,
-            Entries = entries
-                .Take(take)
-                .Select((entry, i) => Summarize(entry, i + 1 < entries.Count ? entries[i + 1] : null, isLatest: skip == 0 && i == 0))
-                .ToList()
+            Entries = summaries
         };
     }
 
@@ -79,13 +85,15 @@ public sealed class PageHistoryModel : IPageHistoryModel
         var previousState = previous == null ? null : await _history.GetSnapshotStateAsync(previous.Id, ct);
         var diff = PageSetComparer.Compare(previousState, state);
         var latestId = await _history.GetLatestIdAsync(pageNodeId, ct);
+        var summary = Summarize(entry, previous, isLatest: latestId == entry.Id);
+        await FillAuthorNamesAsync([summary], ct);
 
         return new PageHistoryEntryViewModel
         {
             PageNodeId = pageNodeId,
             PageTitle = page.Title,
             IsLayout = page.IsLayout,
-            Entry = Summarize(entry, previous, isLatest: latestId == entry.Id),
+            Entry = summary,
             CapturedPageTitle = state.Page.Version.Title,
             PageChanged = diff.PageChanged,
             PreviousEntryId = previous?.Id,
@@ -162,6 +170,19 @@ public sealed class PageHistoryModel : IPageHistoryModel
         if (_layoutStore != null && await _layoutStore.GetCurrentDraftAsync(nodeId, ct) is { } layout)
             return (layout.Version.Title, true);
         return null;
+    }
+
+    /// <summary>Fills each entry's author name; an id no user has stays null (the view shows "Deleted user").</summary>
+    private async Task FillAuthorNamesAsync(IReadOnlyList<PageHistoryEntrySummary> entries, CancellationToken ct)
+    {
+        if (_users == null)
+            return;
+        var ids = entries.Where(e => e.CreatedBy.HasValue).Select(e => e.CreatedBy!.Value.ToString()).Distinct().ToList();
+        if (ids.Count == 0)
+            return;
+        var names = await _users.GetDisplayNamesAsync(ids, ct);
+        foreach (var entry in entries.Where(e => e.CreatedBy.HasValue))
+            entry.CreatedByName = names.GetValueOrDefault(entry.CreatedBy!.Value.ToString());
     }
 
     /// <summary>

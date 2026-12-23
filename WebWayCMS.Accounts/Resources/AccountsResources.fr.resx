@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -659,5 +659,23 @@
   </data>
   <data name="You can't widen the rights of '{0}': it applies to you." xml:space="preserve">
     <value>Vous ne pouvez pas étendre les droits de « {0} » : ils s'appliquent à vous.</value>
+  </data>
+  <data name="Enter your password to download your data." xml:space="preserve">
+    <value>Saisissez votre mot de passe pour télécharger vos données.</value>
+  </data>
+  <data name="Your password" xml:space="preserve">
+    <value>Votre mot de passe</value>
+  </data>
+  <data name="Some tenant databases could not be reached; the erasure will be retried." xml:space="preserve">
+    <value>Certaines bases de données de locataires sont injoignables ; l’effacement sera réessayé.</value>
+  </data>
+  <data name="The account could not be erased." xml:space="preserve">
+    <value>Le compte n’a pas pu être effacé.</value>
+  </data>
+  <data name="The erasure could not finish; it will be retried." xml:space="preserve">
+    <value>L’effacement n’a pas pu aboutir ; il sera réessayé.</value>
+  </data>
+  <data name="The tenant database could not be read." xml:space="preserve">
+    <value>La base de données du locataire n’a pas pu être lue.</value>
   </data>
 </root>

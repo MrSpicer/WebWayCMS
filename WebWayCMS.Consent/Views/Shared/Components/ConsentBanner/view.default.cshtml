@@ -1,0 +1,20 @@
+@model WebWayCMS.Consent.Models.ConsentBannerViewModel
+<link rel="stylesheet" href="~/_content/WebWayCMS.Consent/css/consent.css" asp-append-version="true" />
+<div class="cms-consent-banner" data-cms-consent-banner data-cms-consent-config="@Model.ConfigJson" hidden>
+    <div class="cms-consent-banner__inner">
+        <p class="cms-consent-banner__title">@Localizer["Cookie settings"]</p>
+        <p>@Localizer["We use cookies to run this site and, with your permission, to remember preferences and measure how the site is used."]</p>
+        <fieldset class="cms-consent-banner__choices">
+            <legend>@Localizer["Choose which cookies you allow"]</legend>
+            <label><input type="checkbox" data-consent-choice="necessary" checked disabled /> @Localizer["Necessary"]</label>
+            <label><input type="checkbox" data-consent-choice="preferences" /> @Localizer["Preferences"]</label>
+            <label><input type="checkbox" data-consent-choice="statistics" /> @Localizer["Statistics"]</label>
+            <label><input type="checkbox" data-consent-choice="marketing" /> @Localizer["Marketing"]</label>
+        </fieldset>
+        <div class="cms-consent-banner__actions">
+            <button type="button" class="cms-consent-banner__button" data-cms-consent-accept>@Localizer["Accept"]</button>
+            <button type="button" class="cms-consent-banner__button" data-cms-consent-reject>@Localizer["Reject"]</button>
+        </div>
+    </div>
+</div>
+<script src="~/_content/WebWayCMS.Consent/js/consent.js" asp-append-version="true" defer></script>

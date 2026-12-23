@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using WebWayCMS.Admin.Slots;
 using WebWayCMS.Data.DbContexts;
@@ -17,9 +18,9 @@ namespace WebWayCMS.EditingAwareness;
 [ExcludeFromCodeCoverage(Justification = "Registration only; validated by running a host.")]
 public sealed class EditingAwarenessModule : IWebWayCmsModule
 {
-    public CmsHostKinds HostKinds => CmsHostKinds.Admin;
+    public CmsHostKinds HostKinds => CmsHostKinds.All;
 
-    public IReadOnlyCollection<Type> DependsOn => [typeof(WebWayCMS.Admin.AdminModule)];
+    public IReadOnlyCollection<Type> DependsOn => [];
 
     public void Configure(IWebWayCmsBuilder cms)
     {
@@ -27,6 +28,13 @@ public sealed class EditingAwarenessModule : IWebWayCmsModule
         var services = cms.Services;
         cms.AddApplicationAssembly(typeof(EditingAwarenessModule).Assembly);
         cms.AddMigrationsContext<EditingAwarenessMigrationsDbContext>(EditingAwarenessMigrationsDbContext.HistoryTable);
+        // The editor stores and the personal data contributor exist on every host that can serve account pages.
+        services.TryAddScoped<WebWayCMS.Data.Services.Editing.IEditorPresenceStore, WebWayCMS.Data.Services.Editing.EfEditorPresenceStore>();
+        services.TryAddScoped<WebWayCMS.Data.Services.Editing.IContentActivityStore, WebWayCMS.Data.Services.Editing.EfContentActivityStore>();
+        cms.AddPersonalDataContributor<PersonalData.EditingAwarenessPersonalDataContributor>();
+        if (cms.HostKind != CmsHostKinds.Admin)
+            return;
+
         CmsEditingRegistration.AddEditingAwareness(services, cms.Configuration);
         services.AddScoped<IAdminScreenObserver, EditingScreenObserver>();
         services.AddAdminSlot<EditingAwarenessSlotViewComponent>(AdminSlot.Head);

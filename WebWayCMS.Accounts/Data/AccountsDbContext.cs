@@ -34,6 +34,7 @@ public class AccountsDbContext : IdentityDbContext, IExtensibleDbContext, ICatal
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfiguration(new UserProfileDTOEntityConfiguration());
         modelBuilder.ApplyConfiguration(new SiteGrantDTOEntityConfiguration());
+        modelBuilder.ApplyConfiguration(new PendingErasureDTOEntityConfiguration());
         foreach (var extension in _modelExtensions)
             extension.Configure(modelBuilder);
     }

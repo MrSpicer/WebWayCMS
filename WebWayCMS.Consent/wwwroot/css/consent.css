@@ -1,0 +1,9 @@
+.cms-consent-banner { position: fixed; inset: auto 0 0 0; z-index: 1000; background: #fff; color: #1f2933; border-top: 1px solid #d9dee3; box-shadow: 0 -2px 12px rgba(0,0,0,.12); font: 15px/1.4 system-ui, sans-serif; }
+.cms-consent-banner__inner { max-width: 960px; margin: 0 auto; padding: 1rem; }
+.cms-consent-banner__title { font-weight: 600; margin: 0 0 .5rem; }
+.cms-consent-banner__choices { border: 0; margin: .5rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
+.cms-consent-banner__choices label { display: inline-flex; align-items: center; gap: .35rem; }
+.cms-consent-banner__actions { display: flex; gap: .75rem; margin-top: .75rem; }
+.cms-consent-banner__button { padding: .45rem 1rem; border: 1px solid #1f2933; background: #fff; color: #1f2933; cursor: pointer; border-radius: 4px; }
+.cms-consent-banner__button:hover { background: #1f2933; color: #fff; }
+.cms-cookie-list { margin: 1rem 0; }

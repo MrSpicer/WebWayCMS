@@ -89,7 +89,9 @@ Setting a schedule lets the CMS publish later, so it is checked twice:
    inside `UserActorScope.Begin(principal)`. `HttpContentActorContext` and `HttpContentUserContext` read that scope
    before the request, so the gate sees that user, and `PublishedBy` and the change set record them. A missing,
    locked-out (soft-deleted included) or email-unconfirmed user means the schedule is skipped. A date written by the
-   system (`CreatedBy` null, e.g. seeded content) runs as the system.
+   system (`CreatedBy` null, e.g. seeded content) runs as the system. **Erasing a user cancels the scheduled publishes they set**
+(their `PublishStartUtc` / `PublishEndUtc` dates are cleared) and the admin user screen lists them before the purge is
+confirmed, so a schedule never stays due as a missing user.
 
 ## 4. The Runner and the Service
 

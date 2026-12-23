@@ -266,3 +266,7 @@ Tear the running stack down with (this deletes the Postgres data volume; pass `-
 ```
 ./scripts/TearDownIntegrationhost.sh
 ```
+
+## GDPR
+
+See the [GDPR operator guide](docs/gdpr-guide.md) for data inventory, cookies, third parties, retention and re-running erasures after a backup restore.

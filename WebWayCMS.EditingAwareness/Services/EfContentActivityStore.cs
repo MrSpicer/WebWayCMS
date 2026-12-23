@@ -73,4 +73,31 @@ public sealed class EfContentActivityStore : IContentActivityStore
             removed += batch.Count;
         }
     }
+
+    public async Task<IReadOnlyList<ContentActivityDTO>> ListForUserAsync(string userId, CancellationToken ct = default)
+        => await _context.Set<ContentActivityDTO>().AsNoTracking()
+            .Where(a => a.UserId == userId)
+            .OrderByDescending(a => a.Id)
+            .ToListAsync(ct);
+
+    public async Task<int> DeleteForUserAsync(string userId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(userId);
+        var removed = 0;
+        while (true)
+        {
+            var batch = await _context.Set<ContentActivityDTO>()
+                .Where(a => a.UserId == userId)
+                .OrderBy(a => a.Id)
+                .Take(PruneBatchSize)
+                .ToListAsync(ct);
+            if (batch.Count == 0)
+                return removed;
+
+            _context.RemoveRange(batch);
+            await _context.SaveChangesAsync(ct);
+            _context.ChangeTracker.Clear();
+            removed += batch.Count;
+        }
+    }
 }

@@ -41,6 +41,9 @@ public sealed class AdminModule : IWebWayCmsModule
         var services = cms.Services;
         cms.AddApplicationAssembly(typeof(AdminModule).Assembly);
         services.AddSingleton(new CmsScriptTexts(AdminScriptTexts.Keys));
+        cms.AddCookie(new WebWayCMS.Cookies.CookieDeclaration(
+            WebWayCMS.Data.Services.Variants.AdminCultureSelection.CookieName,
+            "Remembers the language you chose in the admin.", TimeSpan.FromDays(365), WebWayCMS.Cookies.CookieCategory.Preferences));
         services.Configure<RouteOptions>(o =>
         {
             o.ConstraintMap["notreserved"] = typeof(NotReservedConstraint);

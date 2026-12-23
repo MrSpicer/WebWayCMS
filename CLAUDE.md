@@ -127,6 +127,9 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - With no `IContentAuthorizationGuard` registered (a host without the admin), the gate refuses every non-system write.
 - Never check a role by name (`IsInRole`, `[Authorize(Roles = …)]`, `RequireRole`): require a named or content permission
   ([24-permissions](docs/architecture/24-permissions.md) §6); a role's rights are default rules. `NoHardCodedRoleChecksTests` fails otherwise.
+- A column that names a user (`CreatedBy`, `PublishedBy`, `DeletedBy`, `InvitedBy`, `UserId`) needs a personal data contributor
+  owner; `PersonalDataUserColumnsTests` fails when a new one has no map entry ([08](docs/architecture/08-identity-auth.md) §13).
+  Modules register contributors with `cms.AddPersonalDataContributor<T>()`; erasure must be safe to repeat.
 - Code that changes roles, a user's roles, permission rules or a limited API token records an `AccessChange` on
   `IAccessChangeRecorder` after it commits, so add-ons are told ([24-permissions](docs/architecture/24-permissions.md) §13).
 - Lists and counts are narrowed to what the user may view only inside `IContentPermissionFilters.Use()` (admin GETs, read-only
@@ -144,6 +147,12 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - Links that leave the request (emails, MCP metadata) use `IPublicUrlBuilder`, never the `Host` header.
 - There is no conventional `{controller}/{action}` route, on purpose: it would expose page controllers past the
   published/visibility checks.
+
+**Consent**
+- Every first-party cookie a module or host sets is declared with `cms.AddCookie(new CookieDeclaration(...))`; the Consent
+  module's banner and cookie list widgets read `ICookieRegistry`. The consent choice is client-side (a first-party cookie per
+  host name with `Consent:PolicyVersion`): never vary a cached public response by consent, and never add inline script block Csp
+  policy (tagged scripts are `type="text/plain"` with `data-consent-category`). Rich-text embeds stay stripped (Area 26).
 
 **Infrastructure**
 - Not tied to Serilog or PostgreSQL: the log pipeline's only Serilog-aware type is `SerilogLogEntrySink`, and EF queries

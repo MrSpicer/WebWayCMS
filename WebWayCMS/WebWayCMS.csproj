@@ -14,6 +14,7 @@
     <ProjectReference Include="..\WebWayCMS.Accounts.Microsoft\WebWayCMS.Accounts.Microsoft.csproj" />
     <ProjectReference Include="..\WebWayCMS.Accounts.GitHub\WebWayCMS.Accounts.GitHub.csproj" />
     <ProjectReference Include="..\WebWayCMS.Admin\WebWayCMS.Admin.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Consent\WebWayCMS.Consent.csproj" />
     <ProjectReference Include="..\WebWayCMS.Media\WebWayCMS.Media.csproj" />
     <ProjectReference Include="..\WebWayCMS.Articles\WebWayCMS.Articles.csproj" />
     <ProjectReference Include="..\WebWayCMS.ContentBlocks\WebWayCMS.ContentBlocks.csproj" />

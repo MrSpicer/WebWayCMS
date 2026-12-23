@@ -7,7 +7,7 @@ public sealed class VersionItemViewModel
     public Guid Id { get; init; }
     public int Version { get; init; }
     public string Title { get; init; } = string.Empty;
-    public string? AuthorName { get; init; }
+    public string? AuthorName { get; set; }
     public Guid? CreatedBy { get; init; }
     public string? ChangeNote { get; init; }
     public ContentVersionState State { get; init; }

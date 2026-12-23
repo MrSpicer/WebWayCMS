@@ -56,4 +56,7 @@ public enum ContentLifecycleAction
 
     /// <summary>Delete a recycle bin entry for good.</summary>
     Purge = 16,
+
+    /// <summary>Replace chosen text in every version of an item (personal data redaction).</summary>
+    Redact = 17,
 }

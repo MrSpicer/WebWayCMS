@@ -287,6 +287,7 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ContentChangeKind.Rejected => ContentLifecycleAction.Reject,
         ContentChangeKind.RestoredFromBin => ContentLifecycleAction.RestoreDeleted,
         ContentChangeKind.Purged => ContentLifecycleAction.Purge,
+        ContentChangeKind.Redacted => ContentLifecycleAction.Redact,
         _ => ContentLifecycleAction.Save
     };
 

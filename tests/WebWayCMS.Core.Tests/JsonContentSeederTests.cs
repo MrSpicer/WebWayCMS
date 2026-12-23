@@ -109,6 +109,22 @@ public class JsonContentSeederTests
     }
 
     [Test]
+    public async Task Seed_RedactedLedgerRow_IsSkipped()
+    {
+        StubHandler();
+        _records.GetAsync(SeedId, Arg.Any<CancellationToken>()).Returns(new ContentSeedRecordDTO
+        {
+            SeedId = SeedId, NodeId = NodeId, ContentHash = "old", ContentTypeKey = "pages", Source = "a.json",
+            RedactedUtc = DateTime.UtcNow,
+        });
+
+        await NewSeeder(Provider(Source("a.json", ItemJson()))).SeedAsync();
+
+        await _handler.DidNotReceiveWithAnyArgs().SaveUpsertAsync(default!, default);
+        await _records.DidNotReceiveWithAnyArgs().UpsertAsync(default!, default);
+    }
+
+    [Test]
     public async Task Seed_DisabledByOptions_DoesNothing()
     {
         var provider = Provider(Source("a.json", ItemJson()));

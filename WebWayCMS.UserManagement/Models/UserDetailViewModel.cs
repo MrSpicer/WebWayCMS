@@ -1,4 +1,5 @@
 using WebWayCMS.Data.Services.Users;
+using WebWayCMS.PersonalData;
 
 namespace WebWayCMS.Models.Users;
 
@@ -9,6 +10,9 @@ public sealed class UserDetailViewModel
     public UserDetail? User { get; init; }
 
     public IReadOnlyList<RoleSummary> Roles { get; init; } = [];
+
+    /// <summary>The scheduled publishes an erasure of this user cancels, listed before the Admin confirms it.</summary>
+    public IReadOnlyList<PersonalDataScheduledPublish> ScheduledPublishes { get; init; } = [];
 
     /// <summary>Back to the list; empty when the widget is a lone Single item with no list.</summary>
     public string ListUrl { get; init; } = string.Empty;

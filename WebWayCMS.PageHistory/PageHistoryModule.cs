@@ -32,6 +32,7 @@ public sealed class PageHistoryModule : IWebWayCmsModule
         services.AddScoped<IPageHistoryService, PageHistoryService>();
         services.AddScoped<IPageSetSnapshotSource>(sp => sp.GetRequiredService<IPageHistoryService>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentVersionDeletionHook, PageHistoryVersionHook>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<WebWayCMS.Data.Services.Redaction.IContentRedactionHook, PageHistoryRedactionHook>());
 
         if (cms.HostKind != CmsHostKinds.Admin)
             return;

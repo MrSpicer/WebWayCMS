@@ -38,6 +38,7 @@ public sealed class McpModule : IWebWayCmsModule
         // Personal access tokens (Identity → Manage → API tokens, /wadmin/apitokens, the /mcp scheme). Deleting a user
         // revokes theirs, also from a rendering-only host.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IUserCredentialSource, ApiTokenCredentialSource>());
+        cms.AddPersonalDataContributor<PersonalData.McpPersonalDataContributor>();
         if (cms.HostKind != CmsHostKinds.Admin)
             return;
 

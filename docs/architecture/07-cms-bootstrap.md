@@ -172,6 +172,13 @@ others still run. Each other key of the section sets a rule's days, `0` keeping 
 |---|---|---|
 | `DataRetention:Interval` | `06:00:00` | How often the rules run |
 | `DataRetention:RecycleBin` | `30` | Recycle bin entries older than this are deleted for good ([17 §5](17-content-relations.md#recycle-bin)) |
+| `DataRetention:Logs` | `30` | `LogEntries` older than this are deleted in batches through `ILogEntryStore.DeleteBeforeAsync` (Logging module) |
+| `DataRetention:DeletedUsers` | `30` | Soft-deleted users `DeletedUtc` days old are erased through `IPersonalDataService` (Accounts), using the last-Admin guard |
+| `DataRetention:ExpiredInvitations` | `30` | Unaccepted invitations whose link expired this many days ago (after `UserManagement:InvitationLifetimeDays`) are erased through `IPersonalDataService` (Accounts) |
+
+The first run on an existing database deletes rows older than these defaults. Each rule logs how many rows it removed.
+`EditingAwarenessPruneService` keeps its own short interval instead (housekeeping, not policy). Serilog's file sink
+(`Logs/log-.txt`) rolls daily and keeps its default of 31 files ([§7](#7-serilog-configuration)).
 
 A key that is not a whole number of days 0 or more, or an interval that is not a positive time span, stops the startup.
 

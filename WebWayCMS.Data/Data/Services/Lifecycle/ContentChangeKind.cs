@@ -41,4 +41,7 @@ public enum ContentChangeKind
 
     /// <summary>The item (or one variant of it) was deleted for good from the recycle bin.</summary>
     Purged = 12,
+
+    /// <summary>Chosen text was replaced in the item's versions (personal data redaction).</summary>
+    Redacted = 13,
 }

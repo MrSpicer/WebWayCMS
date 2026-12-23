@@ -352,6 +352,7 @@ public class ContentLifecycleTests
     [TestCase(ContentChangeKind.Rejected, ContentLifecycleAction.Reject)]
     [TestCase(ContentChangeKind.RestoredFromBin, ContentLifecycleAction.RestoreDeleted)]
     [TestCase(ContentChangeKind.Purged, ContentLifecycleAction.Purge)]
+    [TestCase(ContentChangeKind.Redacted, ContentLifecycleAction.Redact)]
     public async Task RecordAsync_OutsideAnyRun_IsDispatchedUngated_AsTheMatchingAction(
         ContentChangeKind kind, ContentLifecycleAction action)
     {

@@ -1,0 +1,38 @@
+@model WebWayCMS.Consent.Models.CookieListViewModel
+@{
+    string LifetimeText(CookieDeclaration cookie) => cookie.Lifetime is { } lifetime
+        ? lifetime.TotalDays >= 1
+            ? Localizer.GetString("{0} days", (int)Math.Ceiling(lifetime.TotalDays)).Value
+            : Localizer.GetString("{0} hours", (int)Math.Ceiling(lifetime.TotalHours)).Value
+        : Localizer.GetString("Browser session").Value;
+}
+<link rel="stylesheet" href="~/_content/WebWayCMS.Consent/css/consent.css" asp-append-version="true" />
+<div class="cms-cookie-list" data-cms-consent-config="@Model.ConfigJson">
+    <table class="table is-fullwidth">
+        <thead>
+            <tr>
+                <th scope="col">@Localizer["Cookie"]</th>
+                <th scope="col">@Localizer["Purpose"]</th>
+                <th scope="col">@Localizer["Lifetime"]</th>
+                <th scope="col">@Localizer["Category"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var cookie in Model.Cookies)
+            {
+                <tr>
+                    <td><code>@cookie.Name</code></td>
+                    <td>@Localizer.GetString(cookie.Purpose)</td>
+                    <td>@LifetimeText(cookie)</td>
+                    <td>@Localizer.GetString(cookie.Category.ToString())</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (Model.Cookies.Count == 0)
+    {
+        <p>@Localizer["No cookies are declared."]</p>
+    }
+    <button type="button" class="cms-consent-banner__button" data-cms-consent-open>@Localizer["Change cookie choices"]</button>
+</div>
+<script src="~/_content/WebWayCMS.Consent/js/consent.js" asp-append-version="true" defer></script>

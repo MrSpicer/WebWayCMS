@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
 
+using WebWayCMS.Accounts.PersonalData;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
@@ -24,19 +25,22 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
         private readonly ILogger<DeletePersonalDataModel> _logger;
         private readonly IUserAdminService _userAdmin;
         private readonly IAccessChangeRecorder _changes;
+        private readonly IPersonalDataService _personalData;
 
         public DeletePersonalDataModel(
             UserManager<IdentityUser> userManager,
             SignInManager<IdentityUser> signInManager,
             ILogger<DeletePersonalDataModel> logger,
             IUserAdminService userAdmin,
-            IAccessChangeRecorder changes = null)
+            IAccessChangeRecorder changes = null,
+            IPersonalDataService personalData = null)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _logger = logger;
             _userAdmin = userAdmin ?? throw new ArgumentNullException(nameof(userAdmin));
             _changes = changes;
+            _personalData = personalData;
         }
 
         /// <summary>
@@ -79,7 +83,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
             return Page();
         }
 
-        public async Task<IActionResult> OnPostAsync()
+        public async Task<IActionResult> OnPostAsync(CancellationToken ct)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null)
@@ -110,11 +114,23 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
             }
 
             var roles = await _userAdmin.ListRolesEverywhereAsync(user.Id);
-            var result = await _userManager.DeleteAsync(user);
             var userId = await _userManager.GetUserIdAsync(user);
-            if (!result.Succeeded)
+            if (_personalData != null)
             {
-                throw new InvalidOperationException($"Unexpected error occurred deleting user.");
+                var erased = await _personalData.EraseAsync(userId, ct);
+                if (!erased.Success && !erased.Pending)
+                {
+                    ModelState.AddModelError(string.Empty, erased.ErrorMessage ?? "The account could not be erased.");
+                    return Page();
+                }
+            }
+            else
+            {
+                var result = await _userManager.DeleteAsync(user);
+                if (!result.Succeeded)
+                {
+                    throw new InvalidOperationException($"Unexpected error occurred deleting user.");
+                }
             }
             if (roles.Count > 0)
                 _changes?.Record(AccessChange.UserRoles(userId, PermissionRuleScope.System, null, roles, []));

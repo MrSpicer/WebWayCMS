@@ -23,4 +23,10 @@ public interface IContentActivityStore
 
     /// <summary>Removes rows that occurred before <paramref name="beforeUtc"/>; returns how many.</summary>
     Task<int> PruneAsync(DateTime beforeUtc, CancellationToken ct = default);
+
+    /// <summary>The user's change rows, newest first.</summary>
+    Task<IReadOnlyList<ContentActivityDTO>> ListForUserAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>Removes every change row of <paramref name="userId"/>; returns how many.</summary>
+    Task<int> DeleteForUserAsync(string userId, CancellationToken ct = default);
 }

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -668,5 +668,17 @@
   </data>
   <data name="Empty the recycle bin" xml:space="preserve">
     <value>Vaciar la papelera</value>
+  </data>
+  <data name="Export data" xml:space="preserve">
+    <value>Exportar datos</value>
+  </data>
+  <data name="publishes" xml:space="preserve">
+    <value>publica</value>
+  </data>
+  <data name="unpublishes" xml:space="preserve">
+    <value>despublica</value>
+  </data>
+  <data name="Delete {0} permanently? Their roles, logins, passkeys, API tokens and profile go too, and the email becomes free. This cannot be undone. This also cancels {1} pending scheduled publish(es): {2}." xml:space="preserve">
+    <value>¿Eliminar permanentemente a {0}? También se eliminan sus roles, inicios de sesión, claves de acceso, tokens de API y perfil, y el correo electrónico queda libre. Esta acción no se puede deshacer. También cancela {1} publicación(es) programada(s) pendiente(s): {2}.</value>
   </data>
 </root>

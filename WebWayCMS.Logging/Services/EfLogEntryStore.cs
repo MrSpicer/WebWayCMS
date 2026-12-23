@@ -16,6 +16,8 @@ namespace WebWayCMS.Data.Services.Logging;
 /// </summary>
 public sealed class EfLogEntryStore : ILogEntryStore
 {
+    internal const int DeleteBatchSize = 1000;
+
     private readonly LoggingDbContext _context;
 
     public EfLogEntryStore(LoggingDbContext context)
@@ -88,6 +90,25 @@ public sealed class EfLogEntryStore : ILogEntryStore
     {
         var row = await _context.Set<LogEntryDTO>().AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
         return row is null ? null : ToStored(row);
+    }
+
+    public async Task<int> DeleteBeforeAsync(DateTime cutoffUtc, CancellationToken ct = default)
+    {
+        var removed = 0;
+        while (true)
+        {
+            var batch = await _context.Set<LogEntryDTO>()
+                .Where(r => r.TimestampUtc < cutoffUtc)
+                .OrderBy(r => r.TimestampUtc).ThenBy(r => r.Id)
+                .Take(DeleteBatchSize)
+                .ToListAsync(ct);
+            if (batch.Count == 0)
+                return removed;
+            _context.RemoveRange(batch);
+            await _context.SaveChangesAsync(ct);
+            _context.ChangeTracker.Clear();
+            removed += batch.Count;
+        }
     }
 
     internal static LogEntryDTO ToRow(CmsLogEntry entry) => new()

@@ -23,6 +23,12 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
             _logger = logger;
         }
 
+        /// <summary>Whether the account has a password, so downloading asks for it again.</summary>
+        public bool RequirePassword { get; set; }
+
+        [TempData]
+        public string StatusMessage { get; set; }
+
         public async Task<IActionResult> OnGet()
         {
             var user = await _userManager.GetUserAsync(User);
@@ -31,6 +37,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
                 return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
             }
 
+            RequirePassword = await _userManager.HasPasswordAsync(user);
             return Page();
         }
     }

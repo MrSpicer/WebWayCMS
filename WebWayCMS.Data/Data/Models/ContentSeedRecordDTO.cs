@@ -31,4 +31,7 @@ public record ContentSeedRecordDTO
     public string Source { get; set; } = string.Empty;
 
     public DateTime AppliedUtc { get; set; }
+
+    /// <summary>When the seeded item was redacted: a later seed run skips it so it cannot restore the erased text.</summary>
+    public DateTime? RedactedUtc { get; set; }
 }

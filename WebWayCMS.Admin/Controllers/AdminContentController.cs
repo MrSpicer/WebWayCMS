@@ -12,7 +12,9 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.Redaction;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Shared;
@@ -61,6 +63,8 @@ public class AdminContentController : Controller
     private readonly IContentFieldAccess? _fields;
     private readonly IContentZoneReader? _zones;
     private readonly IPageThemeResolver? _pageThemes;
+    private readonly IUserAdminService? _users;
+    private readonly IContentRedactionService? _redaction;
 
     /// <param name="observers">What modules learn from an editing screen opening; none (unit tests) shows no presence.</param>
     /// <param name="lifecycle">
@@ -84,8 +88,12 @@ public class AdminContentController : Controller
         IPermissionService? permissions = null,
         IContentFieldAccess? fields = null,
         IContentZoneReader? zones = null,
-        IPageThemeResolver? pageThemes = null)
+        IPageThemeResolver? pageThemes = null,
+        IUserAdminService? users = null,
+        IContentRedactionService? redaction = null)
     {
+        _users = users;
+        _redaction = redaction;
         _items = items;
         _permissions = permissions;
         _fields = fields;
@@ -872,6 +880,7 @@ public class AdminContentController : Controller
         // The history is per variant: the selected one's versions only (the switcher on the page moves between them).
         var variant = _variantScope?.Current ?? ContentVariant.Default;
         vm.RestrictToVariant(variant);
+        await FillAuthorNamesAsync(vm, ct);
 
         var local = LocalReturnUrl(returnUrl);
         if (local != null)
@@ -881,6 +890,27 @@ public class AdminContentController : Controller
             vm.BackUrl = vm.ReturnUrl;
         }
         return View("~/Views/AdminShared/VersionHistory.cshtml", vm);
+    }
+
+    /// <summary>Replaces chosen personal data in every version of the item; the service logs the actor and item, never the text.</summary>
+    [HttpPost("{contentType:admincontenttype}/redact/{nodeId:guid}")]
+    [ActionName("Redact")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Redact(
+        string contentType, Guid nodeId, string? searchText, string? replacement, string? returnUrl, CancellationToken ct)
+    {
+        if (Guard(contentType, out var handler, supports: h => h.SupportsVersionHistory) is { } denied) return denied;
+        if (await ReadGuardAsync(handler, nodeId, ct) is { } refused) return refused;
+        if (_redaction == null) return NotFound();
+
+        var result = await _redaction.RedactAsync(handler.ContentType, nodeId, searchText ?? string.Empty, replacement ?? "[redacted]", ct);
+        if (result.Success)
+            TempData.FlashSuccess(result.OccurrencesReplaced == 0
+                ? "No matching text was found."
+                : $"Redacted {result.OccurrencesReplaced} occurrence(s) in {result.VersionsChanged} version(s).");
+        else
+            TempData.FlashError(result.ErrorMessage ?? "The redaction failed.");
+        return RedirectToVersionHistory(contentType, nodeId, returnUrl);
     }
 
     [HttpGet("{contentType:admincontenttype}/versions/{nodeId:guid}/edit/{id:guid}")]
@@ -931,6 +961,19 @@ public class AdminContentController : Controller
     }
 
     /// <summary>Back to the (variant-filtered) history of <paramref name="nodeId"/>, keeping the segment and any culture override.</summary>
+    private async Task FillAuthorNamesAsync(VersionHistoryViewModel vm, CancellationToken ct)
+    {
+        if (_users == null)
+            return;
+        var ids = vm.Versions.Where(v => v.CreatedBy.HasValue)
+            .Select(v => v.CreatedBy!.Value.ToString()).Distinct().ToList();
+        if (ids.Count == 0)
+            return;
+        var names = await _users.GetDisplayNamesAsync(ids, ct);
+        foreach (var version in vm.Versions.Where(v => v.CreatedBy.HasValue))
+            version.AuthorName = names.GetValueOrDefault(version.CreatedBy!.Value.ToString());
+    }
+
     private IActionResult RedirectToVersionHistory(string contentType, Guid nodeId, string? returnUrl)
     {
         var variant = _variantScope?.Current ?? ContentVariant.Default;

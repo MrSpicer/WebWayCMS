@@ -71,7 +71,8 @@ retried as an update. A session id that belongs to another user is refused. A ro
 - `OccurredUtc`.
 
 Neither table is content, and neither bumps the cache generation stamp (`PublicContentChangeDetector` ignores
-them). `EditingAwarenessPruneService` (a `BackgroundService`) runs every `PruneInterval`. It removes presence rows
+them). Their personal data contributor (`EditingAwarenessPersonalDataContributor`)
+exports and erases a user's presence and activity rows per tenant database. `EditingAwarenessPruneService` (a `BackgroundService`) runs every `PruneInterval`. It removes presence rows
 older than 10 expiries and activity rows older than `ActivityRetention`, in batches. A failing pass is logged and
 skipped.
 

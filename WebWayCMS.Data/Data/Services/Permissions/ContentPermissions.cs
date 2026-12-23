@@ -25,6 +25,9 @@ public static class ContentPermissions
     /// <summary>Delete the item for good from the recycle bin.</summary>
     public const string Purge = "content.purge";
 
+    /// <summary>Replace chosen personal data in every version of an item (the redaction action).</summary>
+    public const string Redact = "content.redact";
+
     /// <summary>The content actions with their English names, in display order.</summary>
     public static IReadOnlyList<PermissionDefinition> Definitions { get; } =
     [
@@ -42,6 +45,7 @@ public static class ContentPermissions
         Content(ApproveOwn, "Approve own changes"),
         Content(RestoreDeleted, "Restore deleted"),
         Content(Purge, "Delete for good"),
+        Content(Redact, "Redact personal data"),
     ];
 
     private static PermissionDefinition Content(string key, string name)

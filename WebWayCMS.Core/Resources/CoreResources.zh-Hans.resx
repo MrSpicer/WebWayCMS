@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -1259,5 +1259,17 @@
   </data>
   <data name="It can't be restored under that kind of item." xml:space="preserve">
     <value>不能将其恢复到该类项目之下。</value>
+  </data>
+  <data name="Enter the text to redact (at most 500 characters)." xml:space="preserve">
+    <value>请输入要匿名的文本（最多 500 个字符）。</value>
+  </data>
+  <data name="The replacement can be at most 500 characters." xml:space="preserve">
+    <value>替换文本最多 500 个字符。</value>
+  </data>
+  <data name="The replacement must differ from the text to redact." xml:space="preserve">
+    <value>替换文本必须不同于要匿名的文本。</value>
+  </data>
+  <data name="This content type has no versions to redact." xml:space="preserve">
+    <value>此内容类型没有可匿名化的版本。</value>
   </data>
 </root>

@@ -1,0 +1,96 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=[IP_ADDRESS], Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=[IP_ADDRESS], Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Cookie settings" xml:space="preserve">
+    <value>Cookie 设置</value>
+  </data>
+  <data name="We use cookies to run this site and, with your permission, to remember preferences and measure how the site is used." xml:space="preserve">
+    <value>我们使用 Cookie 来运行本站，并在您同意的情况下记住偏好设置并衡量本站的使用情况。</value>
+  </data>
+  <data name="Choose which cookies you allow" xml:space="preserve">
+    <value>选择您允许的 Cookie</value>
+  </data>
+  <data name="Necessary" xml:space="preserve">
+    <value>必要</value>
+  </data>
+  <data name="Preferences" xml:space="preserve">
+    <value>偏好</value>
+  </data>
+  <data name="Statistics" xml:space="preserve">
+    <value>统计</value>
+  </data>
+  <data name="Marketing" xml:space="preserve">
+    <value>营销</value>
+  </data>
+  <data name="Accept" xml:space="preserve">
+    <value>接受</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>拒绝</value>
+  </data>
+  <data name="Shows the cookie consent banner on public pages. It is hidden after a choice and can be reopened from the cookie list widget." xml:space="preserve">
+    <value>在公共页面显示 Cookie 同意横幅。做出选择后会隐藏，可从 Cookie 列表小组件重新打开。</value>
+  </data>
+  <data name="{0} days" xml:space="preserve">
+    <value>{0} 天</value>
+  </data>
+  <data name="{0} hours" xml:space="preserve">
+    <value>{0} 小时</value>
+  </data>
+  <data name="Browser session" xml:space="preserve">
+    <value>浏览器会话</value>
+  </data>
+  <data name="Cookie" xml:space="preserve">
+    <value>Cookie</value>
+  </data>
+  <data name="Purpose" xml:space="preserve">
+    <value>用途</value>
+  </data>
+  <data name="Lifetime" xml:space="preserve">
+    <value>有效期</value>
+  </data>
+  <data name="Category" xml:space="preserve">
+    <value>类别</value>
+  </data>
+  <data name="No cookies are declared." xml:space="preserve">
+    <value>未声明任何 Cookie。</value>
+  </data>
+  <data name="Change cookie choices" xml:space="preserve">
+    <value>更改 Cookie 选择</value>
+  </data>
+  <data name="Lists the site's declared cookies with their purpose, lifetime and category, and lets visitors reopen the consent banner." xml:space="preserve">
+    <value>列出本站声明的 Cookie 及其用途、有效期和类别，并让访客重新打开同意横幅。</value>
+  </data>
+  <data name="Keeps you signed in to your account." xml:space="preserve">
+    <value>保持您的账户登录状态。</value>
+  </data>
+  <data name="Remembers this browser for two-factor sign-in." xml:space="preserve">
+    <value>记住此浏览器以进行双重验证登录。</value>
+  </data>
+  <data name="Temporarily identifies the account during two-factor sign-in." xml:space="preserve">
+    <value>在双重验证登录期间临时标识账户。</value>
+  </data>
+  <data name="Protects forms against cross-site request forgery." xml:space="preserve">
+    <value>保护表单免受跨站请求伪造。</value>
+  </data>
+  <data name="Protects external sign-in against cross-site request forgery." xml:space="preserve">
+    <value>保护外部登录免受跨站请求伪造。</value>
+  </data>
+  <data name="Remembers the language you chose in the admin." xml:space="preserve">
+    <value>记住您在管理后台选择的语言。</value>
+  </data>
+  <data name="Stores your cookie choices." xml:space="preserve">
+    <value>保存您的 Cookie 选择。</value>
+  </data>
+</root>

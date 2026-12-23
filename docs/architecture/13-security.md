@@ -20,6 +20,8 @@ in [Area 24](24-permissions.md).
 CKEditor HTML is sanitized **server-side on save**, so stored content is safe to render with
 `@Html.Raw`.
 
+The allow-list is the library defaults plus `class`; embeds (`<iframe>`, `<video>`, `<audio>`, `<object>`, `<embed>`) are not allowed in rich text. A host that needs a third-party embed writes it in a view or widget and gates it with the consent module ([Area 26](26-consent.md)).
+
 `RichTextSanitizer` (`WebWayCMS.Core/Security/RichTextSanitizer.cs`) is a static class wrapping a
 single reused `Ganss.Xss.HtmlSanitizer` (library defaults plus the `class` attribute: CKEditor's General HTML
 Support keeps classes, and content may use site/Bulma classes; a class carries no script or URL). `Sanitize(object viewModel)` reflects over the model and
@@ -361,3 +363,5 @@ does not cryptographically prove *which* authenticator produced the credential â
 posture as the OAuth providers in [Area 8](08-identity-auth.md#8-external-login-google--microsoft--github),
 and acceptable for this app's threat model, but worth noting explicitly as a documented Identity
 limitation rather than an oversight.
+
+Personal-data erasure and the content redaction action are described in the [GDPR operator guide](../gdpr-guide.md).

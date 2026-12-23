@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -1397,5 +1397,32 @@
   </data>
   <data name="The public theme and the base views have no file with this layout name" xml:space="preserve">
     <value>El tema público y las vistas base no tienen ningún archivo con este nombre de diseño</value>
+  </data>
+  <data name="Deleted user" xml:space="preserve">
+    <value>Usuario eliminado</value>
+  </data>
+  <data name="Redact personal data" xml:space="preserve">
+    <value>Anonimizar datos personales</value>
+  </data>
+  <data name="Replace the chosen text in every version of this item, including history? This cannot be undone." xml:space="preserve">
+    <value>¿Sustituir el texto elegido en todas las versiones de este elemento, incluido el historial? Esta acción no se puede deshacer.</value>
+  </data>
+  <data name="Text to redact" xml:space="preserve">
+    <value>Texto que se va a anonimizar</value>
+  </data>
+  <data name="Replace with" xml:space="preserve">
+    <value>Sustituir por</value>
+  </data>
+  <data name="Redact" xml:space="preserve">
+    <value>Anonimizar</value>
+  </data>
+  <data name="No matching text was found." xml:space="preserve">
+    <value>No se encontró texto coincidente.</value>
+  </data>
+  <data name="Redacted {0} occurrence(s) in {1} version(s)." xml:space="preserve">
+    <value>Se anonimizaron {0} aparición(es) en {1} versión(es).</value>
+  </data>
+  <data name="The redaction failed." xml:space="preserve">
+    <value>La anonimización falló.</value>
   </data>
 </root>

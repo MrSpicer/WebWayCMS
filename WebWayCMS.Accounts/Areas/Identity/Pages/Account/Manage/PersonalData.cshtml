@@ -5,6 +5,7 @@
     ViewData["ActivePage"] = ManageNavPages.PersonalData;
 }
 
+<partial name="_StatusMessage" for="StatusMessage" />
 
 <div class="columns">
     <div class="column is-half">
@@ -13,6 +14,16 @@
             <strong>@Localizer["Deleting this data will permanently remove your account, and this cannot be recovered."]</strong>
         </p>
         <form id="download-data" asp-page="DownloadPersonalData" method="post">
+            @if (Model.RequirePassword)
+            {
+                <div class="field">
+                    <label class="label" for="download-password">@Localizer["Your password"]</label>
+                    <div class="control">
+                        <input class="input" type="password" id="download-password" name="Input.Password" autocomplete="current-password" />
+                    </div>
+                    <p class="help">@Localizer["Enter your password to download your data."]</p>
+                </div>
+            }
             <button class="button is-primary" type="submit">@Localizer["Download"]</button>
         </form>
         <p>

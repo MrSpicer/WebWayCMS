@@ -631,20 +631,44 @@ context so a later save in the same request doesn't retry it.
 
 ---
 
-## 13. Personal Data Download
+## 13. Personal Data: Export and Erasure
 
-`Manage/PersonalData.cshtml`'s "Download" button posts to `DownloadPersonalData`, scaffolded in
-`WebWayCMS.Accounts`. `DownloadPersonalDataModel.OnPostAsync` reflects over `IdentityUser`'s
-`[PersonalData]`-tagged properties, appends the user's external login provider keys and authenticator
-key, serializes the result to JSON, and returns it as a file download (`Content-Disposition:
-attachment; filename=PersonalData.json`).
+Every package that owns personal data registers an **`IPersonalDataContributor`** (Kernel,
+`WebWayCMS.PersonalData`) with `cms.AddPersonalDataContributor<T>()`: a section name, whether its data is in the **catalog**
+or in **tenant databases**, `ExportAsync(userId)` and `EraseAsync(userId)` (both safe to repeat). The shipped contributors are
+Accounts (Identity fields, roles and grants, external logins, passkeys' names and dates, profile names, last login and
+invite/delete stamps — never the password hash, authenticator key, recovery codes, security stamp or token hash), MCP (token
+name, created, expiry, last used — never the hash), Editing Awareness (presence and activity), Kernel (content items and
+versions created/published; clears `RecycleBinEntries.DeletedBy` and cancels the user's scheduled publishes) and Logging
+(deletes log rows that carry the user's email, before the Identity user is deleted).
 
-## 14. Deleting Your Own Account
+**`IPersonalDataService`** (Accounts, scoped, both modes) runs the contributors in the catalog and in every tenant database:
 
-`Manage/DeletePersonalData` hard-deletes the signed-in user (`UserManager.DeleteAsync`; profile, roles, logins,
-passkeys and API tokens cascade). Two guards apply before the delete:
+- **Export** returns `PersonalDataExport`: catalog sections by name and one `PersonalDataTenantExport` per tenant (a tenant
+  that can't be read has its `Error` set rather than failing the whole export). The self-service download, the admin
+  "Export data" action (`POST /wadmin/usermanagement/{userId}/export`) and MCP `export_user_data` use it. It contains only
+  the user's own data, sends `no-store`, logs that an export happened and (self-service) asks for the password again with
+  lockout on failure. The admin action and MCP tool need `users.export` on every site the data spans.
+- **Erase** locks the account at once, rotates its security stamp and revokes credentials; erases every tenant database in its
+  own transaction; then clears `UserProfiles.InvitedBy`/`DeletedBy` references, runs the catalog contributors, deletes the
+  Identity user and marks the erasure done. A tenant that can't be reached leaves a **`PendingErasures`** row (Accounts migration
+  `PendingErasures`) and the account stays locked until `PendingErasureService` retries and finishes it on catalog-mode hosts.
+  A crash at any point is safe to repeat. Content keeps its bare `CreatedBy` / `PublishedBy` ids; `VersionHistory` and the
+  page-history views show the display name or "Deleted user".
+- `UserAdminService.PurgeAsync` uses the service and needs `users.purge` on every site the user's grants reach. The user
+  screen lists the scheduled publishes an erase cancels before the Admin confirms the purge.
+- After restoring a backup the erased user's rows return: keep erased user ids outside the database (and re-run the erasure)
+  or restore only a backup that predates the erasure's completion.
 
-- The password re-entry goes through `SignInManager.CheckPasswordSignInAsync(..., lockoutOnFailure: true)`, so
-  failed attempts count toward the account lockout like any other password check.
-- `IUserAdminService.CanSelfDeleteAsync` refuses when the user is the last **active** Admin
-  (`UserManagementGuards.LastAdminMessage`), the same rule an admin delete, lock or role change follows.
+**Content redaction.** The Admin **Version history** screen's **Redact personal data** action (permission `content.redact`,
+Admin by default) runs through the lifecycle gate as `ContentLifecycleAction.Redact` (one transaction, `ContentChangeKind.Redacted`,
+audit log names actor/item/count only) and replaces a literal case-insensitive search string with a replacement in every
+version of the item across variants and states — title, slug, change note, custom fields, mapped DTO string fields, JSON string
+values, relation qualifiers, routes and page-history notes/state hashes — and marks its seed ledger rows `RedactedUtc` so a
+later seed run skips them. A route conflict rolls the whole action back. See [GDPR operator guide](../gdpr-guide.md).
+
+**Self-service pages.** `Manage/PersonalData.cshtml`'s "Download" button posts the password (when the account has one) to
+`DownloadPersonalData`, which asks `IPersonalDataService` for the export and returns `PersonalData.json`.
+`Manage/DeletePersonalData` asks the service to erase the signed-in user; password re-entry
+(`CheckPasswordSignInAsync(..., lockoutOnFailure: true)`) and `IUserAdminService.CanSelfDeleteAsync` (never leave no active
+Admin) stay. A rendering-only host that serves the account pages may not reach every tenant, so its erasure can stay pending.

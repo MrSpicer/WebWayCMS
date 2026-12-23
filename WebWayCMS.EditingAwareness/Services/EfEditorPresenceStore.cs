@@ -117,4 +117,22 @@ public sealed class EfEditorPresenceStore : IEditorPresenceStore
             removed += batch.Count;
         }
     }
+
+    public async Task<IReadOnlyList<EditorPresenceDTO>> ListForUserAsync(string userId, CancellationToken ct = default)
+        => await _context.Set<EditorPresenceDTO>().AsNoTracking()
+            .Where(p => p.UserId == userId)
+            .OrderBy(p => p.StartedUtc).ThenBy(p => p.SessionId)
+            .ToListAsync(ct);
+
+    public async Task<int> DeleteForUserAsync(string userId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(userId);
+        var rows = await _context.Set<EditorPresenceDTO>().Where(p => p.UserId == userId).ToListAsync(ct);
+        if (rows.Count == 0)
+            return 0;
+        _context.RemoveRange(rows);
+        await _context.SaveChangesAsync(ct);
+        _context.ChangeTracker.Clear();
+        return rows.Count;
+    }
 }

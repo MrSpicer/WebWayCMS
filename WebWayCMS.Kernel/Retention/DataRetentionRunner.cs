@@ -86,8 +86,7 @@ public sealed class DataRetentionRunner : IDataRetentionRunner
             using var system = SystemActorScope.Begin();
             using var scope = _scopes.CreateScope();
             var removed = await rule.RunAsync(scope.ServiceProvider, cutoff, ct);
-            if (removed > 0)
-                _logger.Information("Data retention {Rule} removed {Count} item(s) older than {Cutoff:u} in site {SiteId}", rule.Key, removed, cutoff, siteId);
+            _logger.Information("Data retention {Rule} removed {Count} item(s) older than {Cutoff:u} in site {SiteId}", rule.Key, removed, cutoff, siteId);
             return removed;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)

@@ -2,30 +2,44 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 #nullable disable
 
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
-using System.Threading.Tasks;
 
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
 
+using WebWayCMS.Accounts.PersonalData;
+
 namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
 {
     public class DownloadPersonalDataModel : PageModel
     {
         private readonly UserManager<IdentityUser> _userManager;
+        private readonly SignInManager<IdentityUser> _signInManager;
+        private readonly IPersonalDataService _personalData;
         private readonly ILogger<DownloadPersonalDataModel> _logger;
 
         public DownloadPersonalDataModel(
             UserManager<IdentityUser> userManager,
+            SignInManager<IdentityUser> signInManager,
+            IPersonalDataService personalData,
             ILogger<DownloadPersonalDataModel> logger)
         {
             _userManager = userManager;
+            _signInManager = signInManager;
+            _personalData = personalData;
             _logger = logger;
+        }
+
+        [BindProperty]
+        public InputModel Input { get; set; }
+
+        public class InputModel
+        {
+            [DataType(DataType.Password)]
+            public string Password { get; set; }
         }
 
         public IActionResult OnGet()
@@ -33,7 +47,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
             return NotFound();
         }
 
-        public async Task<IActionResult> OnPostAsync()
+        public async Task<IActionResult> OnPostAsync(CancellationToken ct)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user == null)
@@ -41,27 +55,30 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
                 return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
             }
 
-            _logger.LogInformation("User with ID '{UserId}' asked for their personal data.", _userManager.GetUserId(User));
-
-            // Only include personal data for download
-            var personalData = new Dictionary<string, string>();
-            var personalDataProps = typeof(IdentityUser).GetProperties().Where(
-                            prop => Attribute.IsDefined(prop, typeof(PersonalDataAttribute)));
-            foreach (var p in personalDataProps)
+            if (await _userManager.HasPasswordAsync(user))
             {
-                personalData.Add(p.Name, p.GetValue(user)?.ToString() ?? "null");
+                // Password re-entry counts toward lockout, like every other password check.
+                var check = await _signInManager.CheckPasswordSignInAsync(user, Input?.Password ?? string.Empty, lockoutOnFailure: true);
+                if (!check.Succeeded)
+                {
+                    TempData["StatusMessage"] = check.IsLockedOut
+                        ? "Too many failed attempts. Try again later."
+                        : "Incorrect password.";
+                    return RedirectToPage("./PersonalData");
+                }
             }
 
-            var logins = await _userManager.GetLoginsAsync(user);
-            foreach (var l in logins)
+            var export = await _personalData.ExportAsync(user.Id, ct);
+            if (export == null)
             {
-                personalData.Add($"{l.LoginProvider} external login provider key", l.ProviderKey);
+                return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
             }
 
-            personalData.Add($"Authenticator Key", await _userManager.GetAuthenticatorKeyAsync(user));
-
+            _logger.LogInformation("User with ID '{UserId}' exported their personal data.", user.Id);
+            Response.Headers["Cache-Control"] = "no-store";
+            Response.Headers["Pragma"] = "no-cache";
             Response.Headers["Content-Disposition"] = "attachment; filename=PersonalData.json";
-            return new FileContentResult(JsonSerializer.SerializeToUtf8Bytes(personalData), "application/json");
+            return new FileContentResult(JsonSerializer.SerializeToUtf8Bytes(export), "application/json");
         }
     }
 }

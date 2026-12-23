@@ -432,6 +432,12 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             ? await _records.GetAsync(item.Id, ct)
             : await _records.GetAsync(item.Id, variant.Culture, variant.Segment, ct);
 
+        if (record is { RedactedUtc: not null })
+        {
+            _logger.Information("Content seed item '{SeedId}' was redacted; skipping so it does not restore the erased text.", item.Id);
+            return ApplyOutcome.Skipped;
+        }
+
         if (record != null && string.Equals(record.ContentHash, hash, StringComparison.Ordinal))
         {
             _logger.Debug("Content seed item '{SeedId}' is unchanged; skipping.", item.Id);

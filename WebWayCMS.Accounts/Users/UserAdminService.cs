@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 using Serilog;
 
+using WebWayCMS.Accounts.PersonalData;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Permissions;
@@ -44,6 +45,7 @@ public sealed class UserAdminService : IUserAdminService
     private readonly ISiteContext? _siteContext;
     private readonly IPermissionRuleService? _permissionRules;
     private readonly IAccessChangeRecorder? _changes;
+    private readonly IPersonalDataService? _personalData;
 
     public UserAdminService(
         AccountsDbContext context,
@@ -53,7 +55,8 @@ public sealed class UserAdminService : IUserAdminService
         ITenantContext? tenantContext = null,
         ISiteContext? siteContext = null,
         IPermissionRuleService? permissionRules = null,
-        IAccessChangeRecorder? changes = null)
+        IAccessChangeRecorder? changes = null,
+        IPersonalDataService? personalData = null)
     {
         ArgumentNullException.ThrowIfNull(credentials);
         _credentials = credentials.ToList();
@@ -64,6 +67,7 @@ public sealed class UserAdminService : IUserAdminService
         _siteContext = siteContext;
         _permissionRules = permissionRules;
         _changes = changes;
+        _personalData = personalData;
     }
 
     private Guid CurrentTenantId => _tenantContext?.TenantId ?? TenantDefaults.DefaultTenantId;
@@ -688,6 +692,19 @@ public sealed class UserAdminService : IUserAdminService
         var profile = await ProfileAsync(user.Id, ct);
         if (profile?.IsDeleted != true)
             return UserAdminResult.Fail("Delete the user first; only a deleted user can be deleted permanently.");
+
+        if (_personalData != null)
+        {
+            if (!await _personalData.CanPurgeAsync(actorId, user.Id, ct))
+                return UserAdminResult.Fail(PurgeOutsideSiteMessage);
+            var erasureRoles = await AllRolesAsync(user, ct);
+            var erased = await _personalData.EraseAsync(user.Id, ct);
+            if (!erased.Success)
+                return UserAdminResult.Fail(erased.ErrorMessage ?? "The user could not be erased.");
+            RecordEverywhere(user, erasureRoles, []);
+            Audit(actorId, "permanently deleted", user);
+            return UserAdminResult.Ok(user.Id);
+        }
 
         if (await OutsideSiteAsync(actorId, user.Id, ct) != null)
             return UserAdminResult.Fail(PurgeOutsideSiteMessage);

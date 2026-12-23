@@ -61,8 +61,8 @@ public class PermissionCatalogueTests
         var catalogue = Catalogue([Named("users.manage"), Named("mcp.use", "Mcp")]);
         Assert.Multiple(() =>
         {
-            Assert.That(catalogue.Permissions.Take(14), Is.EqualTo(ContentPermissions.Definitions));
-            Assert.That(catalogue.Permissions.Skip(14).Select(p => p.Key), Is.EqualTo(new[] { "users.manage", "mcp.use" }));
+            Assert.That(catalogue.Permissions.Take(15), Is.EqualTo(ContentPermissions.Definitions));
+            Assert.That(catalogue.Permissions.Skip(15).Select(p => p.Key), Is.EqualTo(new[] { "users.manage", "mcp.use" }));
             Assert.That(catalogue.Find("MCP.USE")!.Module, Is.EqualTo("Mcp"));
             Assert.That(catalogue.Find(ContentPermissions.Edit)!.Kind, Is.EqualTo(PermissionKind.ContentAction));
             Assert.That(catalogue.Find("nothing"), Is.Null);
