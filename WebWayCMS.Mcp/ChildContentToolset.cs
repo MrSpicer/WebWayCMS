@@ -176,7 +176,7 @@ public sealed class ChildContentToolset
     }
 
     [McpServerTool(Name = "delete_child", OpenWorld = false)] // Destructive left at its true default
-    [Description("Deletes a child item by id (delete_content on its type: what it contains goes with it, and deletedDescendants counts that). A content zone item is not deleted but removed: it gets an inactive version (a draft on a page until the page is published; live at once in a global zone), so restore_child_version or a page history revert can bring it back. With culture/segment selecting a non-default variant it deletes only that translation (the child's other languages are kept); a content zone item is instead removed in that variant (an inactive version there). Use delete_variant to delete a zone item's translation.")]
+    [Description("Deletes a child item by id (delete_content on its type: what it contains goes with it, to the recycle bin, and deletedDescendants counts that). A content zone item is not deleted but removed: it gets an inactive version (a draft on a page until the page is published; live at once in a global zone), so restore_child_version or a page history revert can bring it back. With culture/segment selecting a non-default variant it deletes only that translation (the child's other languages are kept); a content zone item is instead removed in that variant (an inactive version there). Use delete_variant to delete a zone item's translation.")]
     public async Task<McpDeleteResult> DeleteChild(
         [Description("The child content type.")] string childType,
         [Description("The id of the child to delete.")] Guid id,

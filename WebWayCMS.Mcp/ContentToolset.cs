@@ -249,8 +249,8 @@ public sealed class ContentToolset
         return await handler.SaveUpsertAsync(model, ct);
     }
 
-    [McpServerTool(Name = "delete_content", OpenWorld = false)] // Destructive left at its true default: deletes an item permanently
-    [Description("Deletes a content item by id, together with the items it contains (an article list's articles; a page's whole subtree of child pages, with their zones and routes); deletedDescendants counts them, leaving out zones and widgets. A delete is refused, with the reason, while another item still references it. With culture/segment selecting a non-default variant it deletes only that translation (the item's other languages are kept; a content zone item is instead removed in that variant); use delete_variant or omit culture to delete the whole item.")]
+    [McpServerTool(Name = "delete_content", OpenWorld = false)] // Destructive left at its true default: takes the item off the site
+    [Description("Deletes a content item by id, together with the items it contains (an article list's articles; a page's whole subtree of child pages, with their zones and routes); deletedDescendants counts them, leaving out zones and widgets. Content goes to the recycle bin (list_deleted_content, restore_deleted_content), not away for good; the registries (content types, widgets, page types, form components) and CMS route rows are deleted for good. A delete is refused, with the reason, while another item still references it. With culture/segment selecting a non-default variant it deletes only that translation (the item's other languages are kept; a content zone item is instead removed in that variant); use delete_variant or omit culture to delete the whole item.")]
     public async Task<McpDeleteResult> DeleteContent(
         [Description("The content type.")] string contentType,
         [Description("The id of the item to delete.")] Guid id,
@@ -393,7 +393,7 @@ public sealed class ContentToolset
     }
 
     [McpServerTool(Name = "delete_variant", OpenWorld = false)] // Destructive left at its true default: deletes a variant's versions
-    [Description("Deletes every version of one variant of a content item. The default variant is kept, and a live variant must be unpublished first; deleting the item itself still deletes every variant.")]
+    [Description("Deletes one variant (translation) of a content item: its versions go to the recycle bin, where restore_deleted_content can bring them back. The default variant is kept, and a live variant must be unpublished first; deleting the item itself still deletes every variant.")]
     public async Task<AdminSaveResult> DeleteVariant(
         [Description("The content type.")] string contentType,
         [Description("The node id of the item.")] Guid nodeId,
