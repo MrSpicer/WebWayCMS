@@ -170,6 +170,12 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
         return this;
     }
 
+    public IWebWayCmsBuilder AddPersonalDataContributor<TContributor>() where TContributor : class, PersonalData.IPersonalDataContributor
+    {
+        Services.TryAddEnumerable(ServiceDescriptor.Scoped<PersonalData.IPersonalDataContributor, TContributor>());
+        return this;
+    }
+
     public IWebWayCmsBuilder AddMappingProfile(Profile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -1397,5 +1397,8 @@
   </data>
   <data name="The public theme and the base views have no file with this layout name" xml:space="preserve">
     <value>Le thème public et les vues de base ne contiennent aucun fichier portant ce nom de disposition</value>
+  </data>
+  <data name="Deleted user" xml:space="preserve">
+    <value>Utilisateur supprimé</value>
   </data>
 </root>

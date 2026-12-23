@@ -1,5 +1,28 @@
 # Release Notes
 
+## Unreleased
+
+### GDPR: personal data export and erasure
+Personal data export and erasure now span the catalog and every tenant database. See
+[Identity and authentication §13](architecture/08-identity-auth.md#13-personal-data-export-and-erasure).
+
+- **Export** (self-service, admin "Export data", MCP `export_user_data`) collects every package's contributor: accounts and
+  profile, roles and grants, passkeys' names/dates, API token metadata, content authorship, editing activity and scheduled
+  publishes. It never exports password hashes, authenticator keys, recovery codes, security stamps or token hashes; the
+  download sends `no-store` and asks for the password again.
+- **Erasure** (self-service delete, admin purges) runs one transaction per tenant database, then clears the catalog and deletes
+  the Identity user. An unreachable tenant leaves a `PendingErasures` row (Accounts migration `PendingErasures`) that is retried
+  until it succeeds; the account stays locked in the meantime. Log rows carrying the erased email are deleted, user
+  `InvitedBy`/`DeletedBy` references are cleared, and the user's scheduled publishes are cancelled (listed before a purge is
+  confirmed). Content keeps its bare `CreatedBy`/`PublishedBy` ids; version-history screens show the name or "Deleted user".
+- **Permissions:** new named permissions `users.export` and `users.purge`; export and purge check them on every site the
+  user's data or grants span. Admin (and a system Admin) hold them through the existing default rules.
+- `IPersonalDataContributor` / `IWebWayCmsBuilder.AddPersonalDataContributor<T>()`, `IPersonalDataService`; new optional
+  constructor parameters (`IUserAdminService` on `AdminContentController` and `PageHistoryModel`, `IPersonalDataService` on
+  `UserAdminService`, the user widget/controller and MCP tools).
+- Prerequisites: apply the additive Accounts migration `PendingErasures`.
+
+
 ## 0.0.10
 
 ### Themes

@@ -40,6 +40,7 @@ using WebWayCMS.Models.Page;
 using WebWayCMS.Models.PageControllerRegistration;
 using WebWayCMS.Models.WidgetRegistration;
 using WebWayCMS.Pages;
+using WebWayCMS.PersonalData;
 using WebWayCMS.Routing;
 using WebWayCMS.Services;
 using WebWayCMS.Services.ContentSeeding;
@@ -131,6 +132,9 @@ internal static class CmsRenderingRegistration
         services.AddScoped<IContentChangeRecorder>(sp => sp.GetRequiredService<ContentLifecycle>());
         // Changes to roles, users' roles, permission rules and limited tokens: one event per scope, to the access handlers.
         services.TryAddScoped<IAccessChangeRecorder, AccessChangeRecorder>();
+        // The kernel's part of a user's personal data: content authorship and schedules, in each tenant database.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IPersonalDataContributor, ContentPersonalDataContributor>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IPersonalDataScheduleSource, ContentPersonalDataContributor>());
         // What every write handler is built from, and the registry the seeder, scheduler and relations write through.
         services.AddScoped<ContentWriteServices>();
         services.AddScoped<IContentWriteHandlerRegistry, ContentWriteHandlerRegistry>();

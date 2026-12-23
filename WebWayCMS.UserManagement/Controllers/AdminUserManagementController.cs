@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using System.Text.Json;
 
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Accounts;
+using WebWayCMS.Accounts.PersonalData;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Models.Users;
@@ -25,10 +27,12 @@ public class AdminUserManagementController : Controller
     internal const string DefaultRolesReturnUrl = UserManagementRoutes.RolesPagePath;
 
     private readonly IUserManagementModel _model;
+    private readonly IPersonalDataService? _personalData;
 
-    public AdminUserManagementController(IUserManagementModel model)
+    public AdminUserManagementController(IUserManagementModel model, IPersonalDataService? personalData = null)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
+        _personalData = personalData;
     }
 
     private UserActor Actor(string? password = null) =>
@@ -145,6 +149,23 @@ public class AdminUserManagementController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Purge(string userId, string? currentPassword, string? returnUrl, CancellationToken ct)
         => Finish(await _model.PurgeAsync(userId, Actor(currentPassword), ct), returnUrl);
+
+    /// <summary>Exports the user's personal data as JSON; needs the export permission on every site the data spans.</summary>
+    [RequirePermission(AccountsPermissions.ManageUsers)]
+    [HttpPost("{userId}/export")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ExportData(string userId, CancellationToken ct)
+    {
+        var actorId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        if (_personalData == null || !await _personalData.CanExportAsync(actorId, userId, ct))
+            return Forbid();
+        var export = await _personalData.ExportAsync(userId, ct);
+        if (export == null)
+            return NotFound();
+        Response.Headers["Cache-Control"] = "no-store";
+        Response.Headers["Pragma"] = "no-cache";
+        return File(JsonSerializer.SerializeToUtf8Bytes(export), "application/json", "PersonalData.json");
+    }
 
     [RequirePermission(AccountsPermissions.ManageRoles)]
     [HttpPost("roles/create")]

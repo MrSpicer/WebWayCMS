@@ -26,7 +26,7 @@
                         <p><span class="has-text-grey">@(Model.Entry.Kind == WebWayCMS.Data.Models.PageSetSnapshotKind.Published ? Localizer.GetString("Published").Value : Localizer.GetString("Saved").Value)</span> @when UTC
                             @if (Model.Entry.CreatedBy.HasValue)
                             {
-                                <span class="has-text-grey"> by @Model.Entry.CreatedBy</span>
+                                <span class="has-text-grey"> by @(string.IsNullOrWhiteSpace(Model.Entry.CreatedByName) ? Localizer.GetString("Deleted user").Value : Model.Entry.CreatedByName)</span>
                             }
                         </p>
                         <p><span class="has-text-grey">@Localizer["Page title"]</span> @Model.CapturedPageTitle

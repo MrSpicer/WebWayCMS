@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -224,5 +224,8 @@
   </data>
   <data name="the history entry from {0} UTC" xml:space="preserve">
     <value>l’entrée d’historique du {0} UTC</value>
+  </data>
+  <data name="Deleted user" xml:space="preserve">
+    <value>Utilisateur supprimé</value>
   </data>
 </root>

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -668,5 +668,17 @@
   </data>
   <data name="Empty the recycle bin" xml:space="preserve">
     <value>清空回收站</value>
+  </data>
+  <data name="Export data" xml:space="preserve">
+    <value>导出数据</value>
+  </data>
+  <data name="publishes" xml:space="preserve">
+    <value>发布</value>
+  </data>
+  <data name="unpublishes" xml:space="preserve">
+    <value>取消发布</value>
+  </data>
+  <data name="Delete {0} permanently? Their roles, logins, passkeys, API tokens and profile go too, and the email becomes free. This cannot be undone. This also cancels {1} pending scheduled publish(es): {2}." xml:space="preserve">
+    <value>永久删除 {0}？其角色、登录方式、通行密钥、API 令牌和资料也会一并删除，该电子邮箱将被释放。此操作无法撤销。这还会取消 {1} 个待处理的计划发布：{2}。</value>
   </data>
 </root>

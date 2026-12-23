@@ -72,7 +72,7 @@
                             <td>
                                 @if (entry.CreatedBy.HasValue)
                                 {
-                                    <span class="has-text-grey-light">@entry.CreatedBy</span>
+                                    <span class="has-text-grey-light">@(string.IsNullOrWhiteSpace(entry.CreatedByName) ? Localizer.GetString("Deleted user").Value : entry.CreatedByName)</span>
                                 }
                                 else
                                 {

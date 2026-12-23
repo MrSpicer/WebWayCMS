@@ -26,4 +26,10 @@ public interface IEditorPresenceStore
 
     /// <summary>Removes the sessions last seen before <paramref name="beforeUtc"/>; returns how many.</summary>
     Task<int> PruneAsync(DateTime beforeUtc, CancellationToken ct = default);
+
+    /// <summary>Every presence row of <paramref name="userId"/>, oldest first.</summary>
+    Task<IReadOnlyList<EditorPresenceDTO>> ListForUserAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>Removes every presence row of <paramref name="userId"/>; returns how many.</summary>
+    Task<int> DeleteForUserAsync(string userId, CancellationToken ct = default);
 }

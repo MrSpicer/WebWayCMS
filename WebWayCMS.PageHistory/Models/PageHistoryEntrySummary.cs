@@ -6,6 +6,9 @@ public sealed class PageHistoryEntrySummary
     public Guid Id { get; init; }
     public DateTime CreatedUtc { get; init; }
     public Guid? CreatedBy { get; init; }
+
+    /// <summary>The acting user's display name, or null when the user no longer exists (show "Deleted user").</summary>
+    public string? CreatedByName { get; set; }
     public int ItemCount { get; init; }
 
     /// <summary>Draft (a change while editing) or Published (what went live).</summary>

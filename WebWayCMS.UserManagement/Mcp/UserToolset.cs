@@ -5,6 +5,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 using WebWayCMS.Accounts;
+using WebWayCMS.Accounts.PersonalData;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Users;
@@ -24,13 +25,17 @@ public sealed class UserToolset
     private readonly IUserManagementModel _model;
     private readonly IMcpCaller _caller;
     private readonly IPermissionService? _permissions;
+    private readonly IPersonalDataService? _personalData;
 
-    public UserToolset(IUserAdminService users, IUserManagementModel model, IMcpCaller caller, IPermissionService? permissions = null)
+    public UserToolset(
+        IUserAdminService users, IUserManagementModel model, IMcpCaller caller, IPermissionService? permissions = null,
+        IPersonalDataService? personalData = null)
     {
         _users = users ?? throw new ArgumentNullException(nameof(users));
         _model = model ?? throw new ArgumentNullException(nameof(model));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
         _permissions = permissions;
+        _personalData = personalData;
     }
 
     // ----- reads -------------------------------------------------------------------------------------------
@@ -56,6 +61,21 @@ public sealed class UserToolset
     {
         await McpToolHelpers.RequirePermissionAsync(_caller, _permissions, AccountsPermissions.ManageUsers, ct);
         return await _users.GetAsync(userId, ct) ?? throw new McpException($"No user found with id '{userId}'.");
+    }
+
+    [McpServerTool(Name = "export_user_data", ReadOnly = true, OpenWorld = false)]
+    [Description("Exports a user's personal data (profile, identity fields, roles and grants, external logins, passkeys, API tokens, edited content, editing activity and scheduled publishes) from the catalog and every tenant database. Needs the export user data permission on every site the data spans.")]
+    public async Task<PersonalDataExport> ExportUserData(
+        [Description("The user's id (from list_users).")] string userId,
+        CancellationToken ct = default)
+    {
+        await McpToolHelpers.RequirePermissionAsync(_caller, _permissions, AccountsPermissions.ManageUsers, ct);
+        if (_personalData == null)
+            throw new McpException("Personal data export is not available on this host.");
+        var actorId = _caller.User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        if (!await _personalData.CanExportAsync(actorId, userId, ct))
+            throw new McpException("You are not allowed to export this user's data on every site it spans.");
+        return await _personalData.ExportAsync(userId, ct) ?? throw new McpException($"No user found with id '{userId}'.");
     }
 
     [McpServerTool(Name = "list_roles", ReadOnly = true, OpenWorld = false)]

@@ -13,6 +13,7 @@ using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Users;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Shared;
@@ -61,6 +62,7 @@ public class AdminContentController : Controller
     private readonly IContentFieldAccess? _fields;
     private readonly IContentZoneReader? _zones;
     private readonly IPageThemeResolver? _pageThemes;
+    private readonly IUserAdminService? _users;
 
     /// <param name="observers">What modules learn from an editing screen opening; none (unit tests) shows no presence.</param>
     /// <param name="lifecycle">
@@ -84,8 +86,10 @@ public class AdminContentController : Controller
         IPermissionService? permissions = null,
         IContentFieldAccess? fields = null,
         IContentZoneReader? zones = null,
-        IPageThemeResolver? pageThemes = null)
+        IPageThemeResolver? pageThemes = null,
+        IUserAdminService? users = null)
     {
+        _users = users;
         _items = items;
         _permissions = permissions;
         _fields = fields;
@@ -872,6 +876,7 @@ public class AdminContentController : Controller
         // The history is per variant: the selected one's versions only (the switcher on the page moves between them).
         var variant = _variantScope?.Current ?? ContentVariant.Default;
         vm.RestrictToVariant(variant);
+        await FillAuthorNamesAsync(vm, ct);
 
         var local = LocalReturnUrl(returnUrl);
         if (local != null)
@@ -931,6 +936,19 @@ public class AdminContentController : Controller
     }
 
     /// <summary>Back to the (variant-filtered) history of <paramref name="nodeId"/>, keeping the segment and any culture override.</summary>
+    private async Task FillAuthorNamesAsync(VersionHistoryViewModel vm, CancellationToken ct)
+    {
+        if (_users == null)
+            return;
+        var ids = vm.Versions.Where(v => v.CreatedBy.HasValue)
+            .Select(v => v.CreatedBy!.Value.ToString()).Distinct().ToList();
+        if (ids.Count == 0)
+            return;
+        var names = await _users.GetDisplayNamesAsync(ids, ct);
+        foreach (var version in vm.Versions.Where(v => v.CreatedBy.HasValue))
+            version.AuthorName = names.GetValueOrDefault(version.CreatedBy!.Value.ToString());
+    }
+
     private IActionResult RedirectToVersionHistory(string contentType, Guid nodeId, string? returnUrl)
     {
         var variant = _variantScope?.Current ?? ContentVariant.Default;

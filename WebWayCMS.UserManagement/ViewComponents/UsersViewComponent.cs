@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Accounts;
+using WebWayCMS.Accounts.PersonalData;
 using WebWayCMS.Attributes;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
@@ -41,10 +42,12 @@ public class UsersViewComponent : WidgetViewComponent, IRoutableViewComponent
     internal const string UserIdRouteValue = "userId";
 
     private readonly IUserAdminService _users;
+    private readonly IPersonalDataService? _personalData;
 
-    public UsersViewComponent(IUserAdminService users)
+    public UsersViewComponent(IUserAdminService users, IPersonalDataService? personalData = null)
     {
         _users = users ?? throw new ArgumentNullException(nameof(users));
+        _personalData = personalData;
     }
 
     public async Task<IViewComponentResult> InvokeAsync(UsersWidgetConfiguration config)
@@ -110,6 +113,7 @@ public class UsersViewComponent : WidgetViewComponent, IRoutableViewComponent
         {
             User = await _users.GetAsync(userId, ct),
             Roles = await _users.ListRolesAsync(ct),
+            ScheduledPublishes = _personalData == null ? [] : await _personalData.ListScheduledPublishesAsync(userId, ct),
             ListUrl = DisplayModeFor(config) == WidgetDisplayMode.List ? ListUrl(config) : string.Empty,
             CurrentUrl = CurrentUrl(),
             IsSelf = string.Equals(HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier), userId, StringComparison.OrdinalIgnoreCase),

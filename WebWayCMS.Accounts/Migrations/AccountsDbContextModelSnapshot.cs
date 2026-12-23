@@ -240,6 +240,23 @@ namespace WebWayCMS.Data.Migrations.Accounts
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("WebWayCMS.Data.Models.PendingErasureDTO", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<DateTime?>("LastAttemptUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("RequestedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("PendingErasures", (string)null);
+                });
+
             modelBuilder.Entity("WebWayCMS.Data.Models.SiteGrantDTO", b =>
                 {
                     b.Property<Guid>("Id")
@@ -377,7 +394,7 @@ namespace WebWayCMS.Data.Migrations.Accounts
 
                             b1.HasKey("IdentityUserPasskeyCredentialId");
 
-                            b1.ToTable("AspNetUserPasskeys", (string)null);
+                            b1.ToTable("AspNetUserPasskeys");
 
                             b1
                                 .ToJson("Data")

@@ -40,7 +40,7 @@ and the admin and MCP show only the content a user may view (§7): no code check
 | Kind | Keys | Declared by |
 |---|---|---|
 | Content actions (`ContentPermissions`) | `content.view`, `.create`, `.edit`, `.delete`, `.publish`, `.unpublish`, `.restore`, `.move`, `.submit`, `.approve`, `.reject`, `.approve-own`, `.restore-deleted`, `.purge` | the kernel |
-| Named | `settings.manage`, `admin.use` and `recyclebin.empty` (kernel), `users.manage` and `roles.manage` (Accounts), `mcp.use` (Mcp), `logs.view` (Logging) | the kernel (`KernelPermissions`); each module, with `cms.AddPermission(key, displayName, module)` |
+| Named | `settings.manage`, `admin.use` and `recyclebin.empty` (kernel), `users.manage`, `users.export`, `users.purge` and `roles.manage` (Accounts), `mcp.use` (Mcp), `logs.view` (Logging) | the kernel (`KernelPermissions`); each module, with `cms.AddPermission(key, displayName, module)` |
 
 A rule may also name `*`, every permission. Two declarations of one key (case-insensitive) stop the startup, and so does a
 module declaring a content action.
@@ -161,6 +161,8 @@ checked.
 |---|---|
 | Every admin controller and `/wadmin` page (`GenericAdminPageController`), the zone editor and its API, media, editing presence, page layout preview | `admin.use` |
 | User management (`AdminUserManagementController`, the Users widget, the user MCP tools), every user's API tokens (`/wadmin/apitokens`) | `users.manage` |
+| Exporting a user's personal data (the user screen's "Export data" action, MCP `export_user_data`) | `users.manage`, and `users.export` on every site the user's data spans |
+| Purging a user (the user screen, MCP `purge_user`) | `users.purge` on every site the user's grants reach (a system Admin holds it everywhere) |
 | The User Roles widget, its role matrix and its create, rename and delete posts (`AdminUserManagementController` `roles/*`), the role MCP tools | `roles.manage` |
 | An item's permission rules (`/wadmin/{type}/permissions/{id}`), its row-menu and page-header links | `roles.manage`, and `content.view` on the item (404 otherwise) |
 | The Log Viewer widget, `list_logs`/`get_log` | `logs.view` |

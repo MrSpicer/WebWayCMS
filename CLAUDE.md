@@ -127,6 +127,9 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - With no `IContentAuthorizationGuard` registered (a host without the admin), the gate refuses every non-system write.
 - Never check a role by name (`IsInRole`, `[Authorize(Roles = …)]`, `RequireRole`): require a named or content permission
   ([24-permissions](docs/architecture/24-permissions.md) §6); a role's rights are default rules. `NoHardCodedRoleChecksTests` fails otherwise.
+- A column that names a user (`CreatedBy`, `PublishedBy`, `DeletedBy`, `InvitedBy`, `UserId`) needs a personal data contributor
+  owner; `PersonalDataUserColumnsTests` fails when a new one has no map entry ([08](docs/architecture/08-identity-auth.md) §13).
+  Modules register contributors with `cms.AddPersonalDataContributor<T>()`; erasure must be safe to repeat.
 - Code that changes roles, a user's roles, permission rules or a limited API token records an `AccessChange` on
   `IAccessChangeRecorder` after it commits, so add-ons are told ([24-permissions](docs/architecture/24-permissions.md) §13).
 - Lists and counts are narrowed to what the user may view only inside `IContentPermissionFilters.Use()` (admin GETs, read-only

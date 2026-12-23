@@ -9,6 +9,7 @@ using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
+using WebWayCMS.PersonalData;
 using WebWayCMS.Startup;
 
 namespace WebWayCMS.Host.Tests;
@@ -332,6 +333,30 @@ public class WebWayCmsBuilderTests
             Assert.That(catalog.Files, Is.EqualTo(new[] { "contentseed/site.json" }));
             Assert.That(catalog.Assemblies, Is.EqualTo(new[] { assembly }));
         });
+    }
+
+    [Test]
+    public void AddPersonalDataContributor_RegistersScopedOncePerType()
+    {
+        var (builder, services) = NewBuilder();
+
+        var result = builder.AddPersonalDataContributor<TestContributor>();
+        builder.AddPersonalDataContributor<TestContributor>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.SameAs(builder));
+            Assert.That(services.Count(d => d.ServiceType == typeof(IPersonalDataContributor)
+                && d.ImplementationType == typeof(TestContributor)), Is.EqualTo(1));
+        });
+    }
+
+    private sealed class TestContributor : IPersonalDataContributor
+    {
+        public string SectionName => "Test";
+        public PersonalDataStore Store => PersonalDataStore.Catalog;
+        public Task<object?> ExportAsync(string userId, CancellationToken ct = default) => Task.FromResult<object?>(null);
+        public Task EraseAsync(string userId, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class TestDto : IVersionedContent

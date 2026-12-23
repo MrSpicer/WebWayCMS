@@ -1,7 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using WebWayCMS.Accounts.Localization;
 using WebWayCMS.Caching;
@@ -23,6 +25,13 @@ public sealed class AccountsModule : IWebWayCmsModule
         var services = cms.Services;
         cms.AddApplicationAssembly(typeof(AccountsModule).Assembly);
         AccountsPermissions.Declare(cms);
+        AccountsPermissions.DeclarePersonalData(cms);
+        cms.AddPersonalDataContributor<WebWayCMS.Accounts.PersonalData.AccountsPersonalDataContributor>();
+        services.AddScoped<WebWayCMS.Accounts.PersonalData.IPersonalDataService, WebWayCMS.Accounts.PersonalData.PersonalDataService>();
+        services.TryAddScoped<WebWayCMS.PersonalData.IUserEmailLookup, WebWayCMS.Accounts.PersonalData.UserEmailLookup>();
+        services.TryAddScoped<WebWayCMS.Accounts.PersonalData.IUserSitePermissionChecker, WebWayCMS.Accounts.PersonalData.UserSitePermissionChecker>();
+        if (!(cms.Configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>()?.IsIsolated ?? false))
+            services.AddHostedService<WebWayCMS.Accounts.PersonalData.PendingErasureService>();
         cms.AddMigrationsContext<AccountsDbContext>(AccountsDbContext.HistoryTable);
         CmsIdentityRegistration.ConfigureAuthorization(services, cms.Configuration);
         CmsIdentityRegistration.ConfigureRateLimiting(services, cms.Configuration);

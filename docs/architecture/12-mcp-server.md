@@ -393,3 +393,7 @@ pattern into a real deployment.
 
 *See also:* [06-admin-crud-framework](06-admin-crud-framework.md) for the handler contract the tools
 drive, and [13-security](13-security.md) for the sanitization that applies to MCP writes.
+
+`export_user_data` exports a user's personal data (catalog sections and one entry per tenant database); it needs
+`users.manage` and `users.export` on every site the data spans. The MCP module's personal data contributor exports and
+erases the user's API tokens (name, created, expiry and last used; never the token hash) in the catalog.
