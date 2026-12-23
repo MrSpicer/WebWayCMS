@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.ContentZones;
+using WebWayCMS.Cookies;
 using WebWayCMS.Controllers;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data;
@@ -69,6 +70,7 @@ internal static class CmsRenderingRegistration
         IReadOnlyList<System.Reflection.Assembly>? themeAssemblies = null)
     {
         services.AddHttpContextAccessor();
+        services.TryAddSingleton<ICookieRegistry, CookieRegistry>();
         services.TryAddSingleton<IThemeContext, ThemeContext>();
         services.AddSingleton<IThemeCatalog>(new ThemeCatalog(themes ?? Array.Empty<InstalledTheme>()));
 

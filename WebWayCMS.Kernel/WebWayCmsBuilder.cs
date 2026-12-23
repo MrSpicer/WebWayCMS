@@ -176,6 +176,13 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
         return this;
     }
 
+    public IWebWayCmsBuilder AddCookie(Cookies.CookieDeclaration cookie)
+    {
+        ArgumentNullException.ThrowIfNull(cookie);
+        Services.AddSingleton(cookie);
+        return this;
+    }
+
     public IWebWayCmsBuilder AddMappingProfile(Profile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);

@@ -40,6 +40,7 @@ To stand up a new site, see [getting-started](../getting-started.md).
 | `WebWayCMS.Dashboard` | The Dashboard widgets on `/wadmin` | admin |
 | `WebWayCMS.Logging` | The database log: store, Serilog sink, Log Viewer widget and page | all |
 | `WebWayCMS.Mcp` | The MCP server and the personal API tokens it accepts | all (the server itself: admin) |
+| `WebWayCMS.Consent` | Cookie registry widgets: consent banner, cookie list and the browser gate | all |
 
 `WebWayCMS.Mcp.Tools` is not a module: it is the small library a module references to offer MCP tools (`AddMcpToolset<T>`) without referencing the server. `WebWayCMS.Widgets` is a second metapackage, with the modules that bring a content widget: ContentBlocks, Media, Articles and Logging.
 
@@ -61,6 +62,7 @@ Project references (nothing else; dependencies only flow downward):
 | `EditingAwareness`, `UserManagement` | Kernel, Accounts, Admin, Mcp.Tools |
 | `Dashboard` | Kernel, Accounts, Admin |
 | `Mcp` | Kernel, Accounts, Admin, Mcp.Tools |
+| `Consent` | Kernel |
 | `WebWayCMS`, `WebWayCMS.Widgets` | modules only; no code of their own |
 
 A module may depend on the kernel and on modules it names, never on a metapackage. A feature without its optional partners still works: articles need no admin, and a page's social image field is hidden when Media is not installed.
@@ -221,6 +223,9 @@ One item can have a variant per language (culture) and segment, each with its ow
 ### [Area 24: Permissions](24-permissions.md)
 The catalogue of permissions (content actions on targets, and named permissions each module declares) and the rules that
 allow or deny them to roles, by site, tenant or everywhere, on a type, field, widget, page type or item.
+
+### [Area 26: Cookie Consent](26-consent.md)
+Every module declares its first-party cookies in the kernel cookie registry; the Consent module ships restylable banner and cookie-list widgets, a per-site policy version and a CSP-safe browser gate that activates tagged scripts/embeds only after consent and withdraws category cookies.
 
 ### [Area 25: Themes](25-themes.md)
 Per-site public and admin themes from compiled Razor class libraries: `AddTheme` registers view-only parts, an ambient

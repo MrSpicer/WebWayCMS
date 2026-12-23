@@ -26,6 +26,16 @@ public sealed class AccountsModule : IWebWayCmsModule
         cms.AddApplicationAssembly(typeof(AccountsModule).Assembly);
         AccountsPermissions.Declare(cms);
         AccountsPermissions.DeclarePersonalData(cms);
+        cms.AddCookie(new WebWayCMS.Cookies.CookieDeclaration(
+            ".AspNetCore.Identity.Application", "Keeps you signed in to your account.", null, WebWayCMS.Cookies.CookieCategory.Necessary));
+        cms.AddCookie(new WebWayCMS.Cookies.CookieDeclaration(
+            ".AspNetCore.Identity.TwoFactorRememberMe", "Remembers this browser for two-factor sign-in.", TimeSpan.FromDays(30), WebWayCMS.Cookies.CookieCategory.Necessary));
+        cms.AddCookie(new WebWayCMS.Cookies.CookieDeclaration(
+            ".AspNetCore.Identity.TwoFactorUserId", "Temporarily identifies the account during two-factor sign-in.", null, WebWayCMS.Cookies.CookieCategory.Necessary));
+        cms.AddCookie(new WebWayCMS.Cookies.CookieDeclaration(
+            ".AspNetCore.Antiforgery.*", "Protects forms against cross-site request forgery.", null, WebWayCMS.Cookies.CookieCategory.Necessary));
+        cms.AddCookie(new WebWayCMS.Cookies.CookieDeclaration(
+            ".AspNetCore.Correlation.*", "Protects external sign-in against cross-site request forgery.", null, WebWayCMS.Cookies.CookieCategory.Necessary));
         cms.AddPersonalDataContributor<WebWayCMS.Accounts.PersonalData.AccountsPersonalDataContributor>();
         services.AddScoped<WebWayCMS.Accounts.PersonalData.IPersonalDataService, WebWayCMS.Accounts.PersonalData.PersonalDataService>();
         services.TryAddScoped<WebWayCMS.PersonalData.IUserEmailLookup, WebWayCMS.Accounts.PersonalData.UserEmailLookup>();

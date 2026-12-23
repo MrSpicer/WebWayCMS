@@ -1,0 +1,96 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=[IP_ADDRESS], Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=[IP_ADDRESS], Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Cookie settings" xml:space="preserve">
+    <value>Configuración de cookies</value>
+  </data>
+  <data name="We use cookies to run this site and, with your permission, to remember preferences and measure how the site is used." xml:space="preserve">
+    <value>Usamos cookies para que este sitio funcione y, con su permiso, para recordar preferencias y medir el uso del sitio.</value>
+  </data>
+  <data name="Choose which cookies you allow" xml:space="preserve">
+    <value>Elija qué cookies permite</value>
+  </data>
+  <data name="Necessary" xml:space="preserve">
+    <value>Necesarias</value>
+  </data>
+  <data name="Preferences" xml:space="preserve">
+    <value>Preferencias</value>
+  </data>
+  <data name="Statistics" xml:space="preserve">
+    <value>Estadísticas</value>
+  </data>
+  <data name="Marketing" xml:space="preserve">
+    <value>Marketing</value>
+  </data>
+  <data name="Accept" xml:space="preserve">
+    <value>Aceptar</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>Rechazar</value>
+  </data>
+  <data name="Shows the cookie consent banner on public pages. It is hidden after a choice and can be reopened from the cookie list widget." xml:space="preserve">
+    <value>Muestra el aviso de consentimiento de cookies en las páginas públicas. Se oculta tras una elección y puede volver a abrirse desde el widget Lista de cookies.</value>
+  </data>
+  <data name="{0} days" xml:space="preserve">
+    <value>{0} días</value>
+  </data>
+  <data name="{0} hours" xml:space="preserve">
+    <value>{0} horas</value>
+  </data>
+  <data name="Browser session" xml:space="preserve">
+    <value>Sesión del navegador</value>
+  </data>
+  <data name="Cookie" xml:space="preserve">
+    <value>Cookie</value>
+  </data>
+  <data name="Purpose" xml:space="preserve">
+    <value>Finalidad</value>
+  </data>
+  <data name="Lifetime" xml:space="preserve">
+    <value>Duración</value>
+  </data>
+  <data name="Category" xml:space="preserve">
+    <value>Categoría</value>
+  </data>
+  <data name="No cookies are declared." xml:space="preserve">
+    <value>No se ha declarado ninguna cookie.</value>
+  </data>
+  <data name="Change cookie choices" xml:space="preserve">
+    <value>Cambiar las opciones de cookies</value>
+  </data>
+  <data name="Lists the site's declared cookies with their purpose, lifetime and category, and lets visitors reopen the consent banner." xml:space="preserve">
+    <value>Enumera las cookies declaradas del sitio con su finalidad, duración y categoría, y permite a los visitantes volver a abrir el aviso de consentimiento.</value>
+  </data>
+  <data name="Keeps you signed in to your account." xml:space="preserve">
+    <value>Mantiene su sesión iniciada en su cuenta.</value>
+  </data>
+  <data name="Remembers this browser for two-factor sign-in." xml:space="preserve">
+    <value>Recuerda este navegador para el inicio de sesión en dos pasos.</value>
+  </data>
+  <data name="Temporarily identifies the account during two-factor sign-in." xml:space="preserve">
+    <value>Identifica temporalmente la cuenta durante el inicio de sesión en dos pasos.</value>
+  </data>
+  <data name="Protects forms against cross-site request forgery." xml:space="preserve">
+    <value>Protege los formularios contra la falsificación de peticiones entre sitios.</value>
+  </data>
+  <data name="Protects external sign-in against cross-site request forgery." xml:space="preserve">
+    <value>Protege el inicio de sesión externo contra la falsificación de peticiones entre sitios.</value>
+  </data>
+  <data name="Remembers the language you chose in the admin." xml:space="preserve">
+    <value>Recuerda el idioma que eligió en la administración.</value>
+  </data>
+  <data name="Stores your cookie choices." xml:space="preserve">
+    <value>Guarda sus opciones de cookies.</value>
+  </data>
+</root>

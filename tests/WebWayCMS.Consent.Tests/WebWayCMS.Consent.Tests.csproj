@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Include>[WebWayCMS.Consent]*</Include>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\WebWayCMS.Consent\WebWayCMS.Consent.csproj" />
+  </ItemGroup>
+  <!-- Shared fixtures. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\ModuleMigrationsTests.cs" Link="Shared\ModuleMigrationsTests.cs" />
+    <Compile Include="..\Shared\ModuleScriptTextsTests.cs" Link="Shared\ModuleScriptTextsTests.cs" />
+    <Compile Include="..\Shared\ModuleAssemblies.cs" Link="Shared\ModuleAssemblies.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\ViewComponentHarness.cs" Link="Shared\ViewComponentHarness.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\WidgetComponentHarness.cs" Link="Shared\WidgetComponentHarness.cs" />
+  </ItemGroup>
+</Project>

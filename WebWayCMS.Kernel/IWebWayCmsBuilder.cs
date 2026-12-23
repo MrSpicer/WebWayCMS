@@ -113,6 +113,9 @@ public interface IWebWayCmsBuilder
     /// </summary>
     IWebWayCmsBuilder AddPersonalDataContributor<TContributor>() where TContributor : class, PersonalData.IPersonalDataContributor;
 
+    /// <summary>Declares a first-party cookie for the cookie registry (name, purpose, lifetime and consent category).</summary>
+    IWebWayCmsBuilder AddCookie(Cookies.CookieDeclaration cookie);
+
     /// <summary>
     /// Adds work to run at startup, at a named position in the boot sequence. It gets its own DI scope. A failure is
     /// logged under <paramref name="name"/> and stops the startup unless the host turned <c>throwOnError</c> off.

@@ -148,6 +148,12 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - There is no conventional `{controller}/{action}` route, on purpose: it would expose page controllers past the
   published/visibility checks.
 
+**Consent**
+- Every first-party cookie a module or host sets is declared with `cms.AddCookie(new CookieDeclaration(...))`; the Consent
+  module's banner and cookie list widgets read `ICookieRegistry`. The consent choice is client-side (a first-party cookie per
+  host name with `Consent:PolicyVersion`): never vary a cached public response by consent, and never add inline script block Csp
+  policy (tagged scripts are `type="text/plain"` with `data-consent-category`). Rich-text embeds stay stripped (Area 26).
+
 **Infrastructure**
 - Not tied to Serilog or PostgreSQL: the log pipeline's only Serilog-aware type is `SerilogLogEntrySink`, and EF queries
   stay provider-portable.

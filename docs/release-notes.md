@@ -37,6 +37,24 @@ Data retention now prunes more than the recycle bin, on the admin host that prep
 - Custom `ILogEntryStore` implementations must add `DeleteBeforeAsync`.
 
 
+### Cookie consent
+A new `WebWayCMS.Consent` module adds a cookie registry, a restylable consent banner and cookie list, and a browser gate.
+See [Cookie consent](architecture/26-consent.md).
+
+- Every module declares its first-party cookies with `cms.AddCookie(new CookieDeclaration(name, purpose, lifetime, category))`;
+  `ICookieRegistry` lists them (the banner and cookie list widgets read it).
+- **Consent Banner** and **Cookie List** are ordinary widgets (themes can restyle them). Accept and Reject are equally
+  prominent, no optional category is preselected, and the cookie list reopens the banner.
+- The choice is a first-party `wwc_consent` cookie per host name with the per-site `Consent:PolicyVersion` setting (default
+  `1`); raising the version asks again. Anonymous pages stay output-cached: the server renders the same markup and the
+  script decides in the browser.
+- Blocked scripts/embeds use markup that does nothing before consent (`type="text/plain"` + `data-consent-category` with
+  `data-consent-src`); the script activates them once allowed, dispatch `cms:consent` on `document`, and deletes category
+  cookies and reloads when a category is withdrawn. The CSP still needs the host's third-party origins; rich-text embeds
+  remain stripped by the sanitizer.
+- Public strings and cookie purposes ship in fr/es/zh-Hans. New project `WebWayCMS.Consent` (in the metapackage) and
+  `tests/WebWayCMS.Consent.Tests`; host-tested in the TestHost's worked theme privacy page.
+
 ## 0.0.10
 
 ### Themes

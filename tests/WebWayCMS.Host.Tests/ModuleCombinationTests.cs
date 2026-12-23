@@ -38,7 +38,7 @@ public class ModuleCombinationTests
     [Test]
     public void TheMetapackage_BringsEveryModule()
     {
-        Assert.That(ModuleClosure.AllModules, Has.Count.EqualTo(15));
+        Assert.That(ModuleClosure.AllModules, Has.Count.EqualTo(16));
     }
 
     [TestCase(CmsHostKinds.Rendering)]
