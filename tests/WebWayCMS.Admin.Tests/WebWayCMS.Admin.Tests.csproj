@@ -19,6 +19,8 @@
     <Compile Include="..\WebWayCMS.Core.Tests\Inheritance\InheritanceTestSupport.cs" Link="Shared\InheritanceTestSupport.cs" />
     <Compile Include="..\WebWayCMS.Presentation.Tests\RegistrySubstitutes.cs" Link="Shared\RegistrySubstitutes.cs" />
     <Compile Include="..\WebWayCMS.Presentation.Tests\ViewComponentHarness.cs" Link="Shared\ViewComponentHarness.cs" />
+    <Compile Include="..\WebWayCMS.Presentation.Tests\WidgetComponentHarness.cs" Link="Shared\WidgetComponentHarness.cs" />
+    <Compile Include="..\Shared\RolePermissions.cs" Link="Shared\RolePermissions.cs" />
     <Compile Include="..\WebWayCMS.Core.Tests\ZoneFixture.cs" Link="Shared\ZoneFixture.cs" />
     <Compile Include="..\WebWayCMS.Core.Tests\FakeHiddenChildUpsert.cs" Link="Shared\FakeHiddenChildUpsert.cs" />
     <Compile Include="..\WebWayCMS.Core.Tests\FakeChildUpsert.cs" Link="Shared\FakeChildUpsert.cs" />

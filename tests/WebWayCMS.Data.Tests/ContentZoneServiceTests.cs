@@ -2636,6 +2636,33 @@ public class ContentZoneServiceTests
     }
 
     [Test]
+    public async Task ReturnStrayItemsAsync_SendsALiveItemHome_KeepsTheZoneAndItsOwnItems()
+    {
+        var page = Guid.NewGuid();
+        var main = await SeedPageZoneAsync(page, "Main");
+        var other = Guid.NewGuid();
+        await SeedZonesAsync(Zone(other, 0, "Other"));
+        var itemNodeId = Guid.NewGuid();
+        var live = Item(main, itemNodeId, version: 1, ordinal: 1, state: ContentVersionState.Published, currentDraft: false);
+        var stray = Item(other, itemNodeId, version: 2, ordinal: 1, state: ContentVersionState.Draft);
+        stray.Version.Node = live.Version.Node;
+        var own = Item(other, ordinal: 2, state: ContentVersionState.Draft);
+        await SeedItemsAsync(live, stray, own);
+
+        var ok = await NewService().ReturnStrayItemsAsync(other);
+
+        var current = (await ItemStore(NewContext()).GetCurrentDraftAsync(itemNodeId))!;
+        await using var verify = NewContext();
+        Assert.Multiple(() =>
+        {
+            Assert.That(ok, Is.True);
+            Assert.That(current.ContentZoneNodeId, Is.EqualTo(main));
+            Assert.That(ZoneFixture.ItemsIn(verify, other).Select(i => i.Version.NodeId).Distinct(), Is.EqualTo(new[] { own.Version.Node.Id }));
+            Assert.That(verify.Set<ContentNode>().Any(n => n.Id == other), Is.True);
+        });
+    }
+
+    [Test]
     public async Task GetPagesWithPendingZoneChangesAsync_ComparesContent()
     {
         var page = Guid.NewGuid();

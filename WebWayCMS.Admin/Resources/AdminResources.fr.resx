@@ -1281,4 +1281,115 @@
   <data name="Rule removed." xml:space="preserve">
     <value>Règle supprimée.</value>
   </data>
+  <data name="Restore deleted" xml:space="preserve">
+    <value>Restaurer les éléments supprimés</value>
+  </data>
+  <data name="Delete for good" xml:space="preserve">
+    <value>Supprimer définitivement</value>
+  </data>
+  <data name="Empty the recycle bin" xml:space="preserve">
+    <value>Vider la corbeille</value>
+  </data>
+  <data name="{0} deleted items per page, newest first, with Restore and Delete permanently." xml:space="preserve">
+    <value>{0} éléments supprimés par page, les plus récents d'abord, avec Restaurer et Supprimer définitivement.</value>
+  </data>
+  <data name="All types" xml:space="preserve">
+    <value>Tous les types</value>
+  </data>
+  <data name="and {0} item(s) inside it" xml:space="preserve">
+    <value>et {0} élément(s) qu'il contient</value>
+  </data>
+  <data name="by {0}" xml:space="preserve">
+    <value>par {0}</value>
+  </data>
+  <data name="Delete '{0}' for good? This cannot be undone." xml:space="preserve">
+    <value>Supprimer « {0} » définitivement ? Cette action est irréversible.</value>
+  </data>
+  <data name="Delete {0} permanently" xml:space="preserve">
+    <value>Supprimer {0} définitivement</value>
+  </data>
+  <data name="Deleted" xml:space="preserve">
+    <value>Supprimé</value>
+  </data>
+  <data name="Deleted items stay here until they are restored or deleted for good." xml:space="preserve">
+    <value>Les éléments supprimés restent ici jusqu'à ce qu'ils soient restaurés ou supprimés définitivement.</value>
+  </data>
+  <data name="Delete everything in the recycle bin for good? This cannot be undone." xml:space="preserve">
+    <value>Supprimer définitivement tout le contenu de la corbeille ? Cette action est irréversible.</value>
+  </data>
+  <data name="Delete permanently" xml:space="preserve">
+    <value>Supprimer définitivement</value>
+  </data>
+  <data name="Empty bin" xml:space="preserve">
+    <value>Vider la corbeille</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>Filtrer</value>
+  </data>
+  <data name="Filter by type" xml:space="preserve">
+    <value>Filtrer par type</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>Élément</value>
+  </data>
+  <data name="Its parent no longer exists. Choose a new one." xml:space="preserve">
+    <value>Son parent n'existe plus. Choisissez-en un nouveau.</value>
+  </data>
+  <data name="New parent" xml:space="preserve">
+    <value>Nouveau parent</value>
+  </data>
+  <data name="Recycle Bin" xml:space="preserve">
+    <value>Corbeille</value>
+  </data>
+  <data name="Restore {0}" xml:space="preserve">
+    <value>Restaurer {0}</value>
+  </data>
+  <data name="Restore here" xml:space="preserve">
+    <value>Restaurer ici</value>
+  </data>
+  <data name="The recycle bin is empty" xml:space="preserve">
+    <value>La corbeille est vide</value>
+  </data>
+  <data name="Top level" xml:space="preserve">
+    <value>Niveau supérieur</value>
+  </data>
+  <data name="Translation" xml:space="preserve">
+    <value>Traduction</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Where should '{0}' go?" xml:space="preserve">
+    <value>Où placer « {0} » ?</value>
+  </data>
+  <data name="Move to recycle bin" xml:space="preserve">
+    <value>Mettre à la corbeille</value>
+  </data>
+  <data name="Move &quot;{0}&quot; to the recycle bin? It can be restored from there." xml:space="preserve">
+    <value>Mettre « {0} » à la corbeille ? Vous pourrez l'y restaurer.</value>
+  </data>
+  <data name="Move &quot;{0}&quot; and its {1} {2} to the recycle bin? They can be restored from there." xml:space="preserve">
+    <value>Mettre « {0} » et ses {1} {2} à la corbeille ? Vous pourrez les y restaurer.</value>
+  </data>
+  <data name="Restored as an unpublished draft." xml:space="preserve">
+    <value>Restauré comme brouillon non publié.</value>
+  </data>
+  <data name="Deleted for good." xml:space="preserve">
+    <value>Supprimé définitivement.</value>
+  </data>
+  <data name="Emptied the recycle bin: {0} deleted for good." xml:space="preserve">
+    <value>Corbeille vidée : {0} supprimé(s) définitivement.</value>
+  </data>
+  <data name="Emptied the recycle bin: {0} deleted for good, {1} kept (not allowed or not installed)." xml:space="preserve">
+    <value>Corbeille vidée : {0} supprimé(s) définitivement, {1} conservé(s) (non autorisé ou non installé).</value>
+  </data>
+  <data name="Entries per page (1-200). Leave empty for 25." xml:space="preserve">
+    <value>Entrées par page (1-200). Laissez vide pour 25.</value>
+  </data>
+  <data name="Page Size" xml:space="preserve">
+    <value>Taille de page</value>
+  </data>
+  <data name="Lists the deleted items the user may restore or delete for good, with a type filter and paging." xml:space="preserve">
+    <value>Liste les éléments supprimés que l'utilisateur peut restaurer ou supprimer définitivement, avec un filtre par type et une pagination.</value>
+  </data>
 </root>

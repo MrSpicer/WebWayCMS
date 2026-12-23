@@ -115,6 +115,13 @@ public interface IContentZoneService
     // those items own (at any depth)
     Task<bool> DeleteZoneAsync(Guid zoneNodeId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Sends every item in the zone whose published version lives in another zone (dragged in, not yet published here)
+    /// back there, and drops its versions in this zone: what a zone delete does before it removes its items. A move to
+    /// the recycle bin runs it first, so a widget live on another page never goes into the bin. False when one failed.
+    /// </summary>
+    Task<bool> ReturnStrayItemsAsync(Guid zoneNodeId, CancellationToken ct = default);
+
     // hard-deletes one item: the zones it owns (and their content), its widget routes, then the item
     Task<bool> DeleteItemAsync(Guid itemNodeId, CancellationToken ct = default);
 

@@ -1218,4 +1218,46 @@
   <data name="You are not allowed to reject this content." xml:space="preserve">
     <value>您无权驳回此内容。</value>
   </data>
+  <data name="That item is not in the recycle bin." xml:space="preserve">
+    <value>该项不在回收站中。</value>
+  </data>
+  <data name="This translation was started again after it was deleted: delete the new one first, then restore this one." xml:space="preserve">
+    <value>此翻译在删除后已重新创建：请先删除新的翻译，再恢复此翻译。</value>
+  </data>
+  <data name="Its parent no longer exists: choose where to restore it." xml:space="preserve">
+    <value>其父项已不存在：请选择恢复到的位置。</value>
+  </data>
+  <data name="'{0}' is in the recycle bin: restore it first." xml:space="preserve">
+    <value>“{0}”在回收站中：请先恢复它。</value>
+  </data>
+  <data name="Its parent '{0}' is in the recycle bin: restore that first." xml:space="preserve">
+    <value>其父项“{0}”在回收站中：请先恢复它。</value>
+  </data>
+  <data name="Content of type '{0}' is not installed, so it cannot be restored or deleted for good." xml:space="preserve">
+    <value>类型为“{0}”的内容未安装，因此无法恢复或永久删除。</value>
+  </data>
+  <data name="It could not be deleted for good." xml:space="preserve">
+    <value>无法将其永久删除。</value>
+  </data>
+  <data name="The slug '{0}' was taken, so it was restored as '{1}'." xml:space="preserve">
+    <value>别名“{0}”已被占用，因此已恢复为“{1}”。</value>
+  </data>
+  <data name="This item is in the recycle bin: restore it first." xml:space="preserve">
+    <value>此项目在回收站中：请先将其恢复。</value>
+  </data>
+  <data name="You are not allowed to permanently delete this content." xml:space="preserve">
+    <value>您无权永久删除此内容。</value>
+  </data>
+  <data name="Choose where to restore it: it needs a parent." xml:space="preserve">
+    <value>请选择恢复位置：它需要一个父项。</value>
+  </data>
+  <data name="The chosen parent was not found." xml:space="preserve">
+    <value>找不到所选的父项。</value>
+  </data>
+  <data name="It can't be restored under itself or one of its own items." xml:space="preserve">
+    <value>不能将其恢复到自身或其自身的某个项目之下。</value>
+  </data>
+  <data name="It can't be restored under that kind of item." xml:space="preserve">
+    <value>不能将其恢复到该类项目之下。</value>
+  </data>
 </root>

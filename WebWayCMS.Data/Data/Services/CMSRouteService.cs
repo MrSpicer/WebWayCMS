@@ -313,6 +313,15 @@ public sealed class CMSRouteService : ICMSRouteService
     public async Task<bool> DeleteByRouteNodeAsync(Guid routeNodeId, CancellationToken ct = default)
         => await DeleteWhereAsync(r => r.RouteNodeId == routeNodeId, ct) > 0;
 
+    public async Task<int> DeleteByNodesAsync(IReadOnlyCollection<Guid> nodeIds, CancellationToken ct = default)
+    {
+        if (nodeIds.Count == 0) return 0;
+
+        return await DeleteWhereAsync(
+            r => (r.OwningContentNodeId != null && nodeIds.Contains(r.OwningContentNodeId.Value))
+              || (r.RouteNodeId != null && nodeIds.Contains(r.RouteNodeId.Value)), ct);
+    }
+
     public async Task<int> DeleteByOwningContentsAsync(IReadOnlyCollection<Guid> owningContentNodeIds, CancellationToken ct = default)
     {
         if (owningContentNodeIds.Count == 0) return 0;

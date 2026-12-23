@@ -140,6 +140,24 @@ public class SiteQueryFilterTests
     }
 
     [Test]
+    public async Task RecycleBinEntries_AreFilteredBySite_TenantWideOnesShowInEvery()
+    {
+        await using (var seed = TestContexts.Cms(_db))
+        {
+            seed.Set<RecycleBinEntryDTO>().AddRange(
+                new RecycleBinEntryDTO { Id = Guid.NewGuid(), SiteId = SiteA, Title = "a" },
+                new RecycleBinEntryDTO { Id = Guid.NewGuid(), SiteId = SiteB, Title = "b" },
+                new RecycleBinEntryDTO { Id = Guid.NewGuid(), SiteId = null, Title = "tenant" });
+            await seed.SaveChangesAsync();
+        }
+
+        await using var ctx = SiteContexts.Cms(_db, SiteB);
+
+        Assert.That(await ctx.Set<RecycleBinEntryDTO>().OrderBy(e => e.Title).Select(e => e.Title).ToListAsync(),
+            Is.EqualTo(new[] { "b", "tenant" }));
+    }
+
+    [Test]
     public async Task Create_StampsTheCurrentSite()
     {
         var node = await CreateInAsync(SiteB, "B");

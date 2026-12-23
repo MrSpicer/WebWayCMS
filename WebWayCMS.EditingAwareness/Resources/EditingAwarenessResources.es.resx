@@ -225,4 +225,28 @@
   <data name="{0} sent something on this page back to draft" xml:space="preserve">
     <value>{0} devolvió algo de esta página a borrador</value>
   </data>
+  <data name="You{0} restored this from the recycle bin" xml:space="preserve">
+    <value>Usted{0} restauró esto desde la papelera</value>
+  </data>
+  <data name="{0} restored this from the recycle bin" xml:space="preserve">
+    <value>{0} restauró esto desde la papelera</value>
+  </data>
+  <data name="You{0} restored something on this page from the recycle bin" xml:space="preserve">
+    <value>Usted{0} restauró algo de esta página desde la papelera</value>
+  </data>
+  <data name="{0} restored something on this page from the recycle bin" xml:space="preserve">
+    <value>{0} restauró algo de esta página desde la papelera</value>
+  </data>
+  <data name="You{0} deleted this for good" xml:space="preserve">
+    <value>Usted{0} eliminó esto definitivamente</value>
+  </data>
+  <data name="{0} deleted this for good" xml:space="preserve">
+    <value>{0} eliminó esto definitivamente</value>
+  </data>
+  <data name="You{0} deleted something on this page for good" xml:space="preserve">
+    <value>Usted{0} eliminó definitivamente algo de esta página</value>
+  </data>
+  <data name="{0} deleted something on this page for good" xml:space="preserve">
+    <value>{0} eliminó definitivamente algo de esta página</value>
+  </data>
 </root>

@@ -1281,4 +1281,115 @@
   <data name="Rule removed." xml:space="preserve">
     <value>已删除规则。</value>
   </data>
+  <data name="Restore deleted" xml:space="preserve">
+    <value>恢复已删除内容</value>
+  </data>
+  <data name="Delete for good" xml:space="preserve">
+    <value>永久删除</value>
+  </data>
+  <data name="Empty the recycle bin" xml:space="preserve">
+    <value>清空回收站</value>
+  </data>
+  <data name="{0} deleted items per page, newest first, with Restore and Delete permanently." xml:space="preserve">
+    <value>每页 {0} 个已删除项目，最新的在前，可恢复或永久删除。</value>
+  </data>
+  <data name="All types" xml:space="preserve">
+    <value>所有类型</value>
+  </data>
+  <data name="and {0} item(s) inside it" xml:space="preserve">
+    <value>及其中的 {0} 个项目</value>
+  </data>
+  <data name="by {0}" xml:space="preserve">
+    <value>由 {0}</value>
+  </data>
+  <data name="Delete '{0}' for good? This cannot be undone." xml:space="preserve">
+    <value>永久删除“{0}”？此操作无法撤消。</value>
+  </data>
+  <data name="Delete {0} permanently" xml:space="preserve">
+    <value>永久删除 {0}</value>
+  </data>
+  <data name="Deleted" xml:space="preserve">
+    <value>删除时间</value>
+  </data>
+  <data name="Deleted items stay here until they are restored or deleted for good." xml:space="preserve">
+    <value>已删除的项目会保留在这里，直到被恢复或永久删除。</value>
+  </data>
+  <data name="Delete everything in the recycle bin for good? This cannot be undone." xml:space="preserve">
+    <value>永久删除回收站中的所有内容？此操作无法撤消。</value>
+  </data>
+  <data name="Delete permanently" xml:space="preserve">
+    <value>永久删除</value>
+  </data>
+  <data name="Empty bin" xml:space="preserve">
+    <value>清空回收站</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>筛选</value>
+  </data>
+  <data name="Filter by type" xml:space="preserve">
+    <value>按类型筛选</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>项目</value>
+  </data>
+  <data name="Its parent no longer exists. Choose a new one." xml:space="preserve">
+    <value>其父项已不存在。请选择新的父项。</value>
+  </data>
+  <data name="New parent" xml:space="preserve">
+    <value>新父项</value>
+  </data>
+  <data name="Recycle Bin" xml:space="preserve">
+    <value>回收站</value>
+  </data>
+  <data name="Restore {0}" xml:space="preserve">
+    <value>恢复 {0}</value>
+  </data>
+  <data name="Restore here" xml:space="preserve">
+    <value>恢复到此处</value>
+  </data>
+  <data name="The recycle bin is empty" xml:space="preserve">
+    <value>回收站为空</value>
+  </data>
+  <data name="Top level" xml:space="preserve">
+    <value>顶层</value>
+  </data>
+  <data name="Translation" xml:space="preserve">
+    <value>翻译</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>类型</value>
+  </data>
+  <data name="Where should '{0}' go?" xml:space="preserve">
+    <value>“{0}”应放在哪里？</value>
+  </data>
+  <data name="Move to recycle bin" xml:space="preserve">
+    <value>移到回收站</value>
+  </data>
+  <data name="Move &quot;{0}&quot; to the recycle bin? It can be restored from there." xml:space="preserve">
+    <value>将“{0}”移到回收站？之后可从回收站恢复。</value>
+  </data>
+  <data name="Move &quot;{0}&quot; and its {1} {2} to the recycle bin? They can be restored from there." xml:space="preserve">
+    <value>将“{0}”及其 {1} 个{2}移到回收站？之后可从回收站恢复。</value>
+  </data>
+  <data name="Restored as an unpublished draft." xml:space="preserve">
+    <value>已恢复为未发布的草稿。</value>
+  </data>
+  <data name="Deleted for good." xml:space="preserve">
+    <value>已永久删除。</value>
+  </data>
+  <data name="Emptied the recycle bin: {0} deleted for good." xml:space="preserve">
+    <value>已清空回收站：永久删除 {0} 项。</value>
+  </data>
+  <data name="Emptied the recycle bin: {0} deleted for good, {1} kept (not allowed or not installed)." xml:space="preserve">
+    <value>已清空回收站：永久删除 {0} 项，保留 {1} 项（无权限或未安装）。</value>
+  </data>
+  <data name="Entries per page (1-200). Leave empty for 25." xml:space="preserve">
+    <value>每页条目数（1-200）。留空则为 25。</value>
+  </data>
+  <data name="Page Size" xml:space="preserve">
+    <value>每页大小</value>
+  </data>
+  <data name="Lists the deleted items the user may restore or delete for good, with a type filter and paging." xml:space="preserve">
+    <value>列出用户可以恢复或永久删除的已删除项目，支持按类型筛选和分页。</value>
+  </data>
 </root>

@@ -92,6 +92,7 @@ public interface IAdminCrudHandler
 
     bool SupportsPublishing => true;
     bool DeleteRemovesItem => false;   // true for zone items: a delete in a translation removes it there
+    bool UsesRecycleBin => false;      // ContentWriteHandler: true (a delete moves to the recycle bin); registries: false
     bool SupportsPreview => false;
     Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default);
     Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default);
@@ -222,7 +223,7 @@ All routes are prefixed with `/wadmin` and require `admin.use` (`[RequirePermiss
 | GET | `/wadmin/{contentType}/create` | `Create` — empty create form |
 | GET | `/wadmin/{contentType}/edit/{id:guid}` | `Edit` — populated edit form |
 | POST | `/wadmin/{contentType}/edit/{id:guid?}` | `EditPost` — save (create or update); an optional local `returnUrl` form field is where it redirects. `submitAction=publish` (the form's **Save and Publish**, offered for new and live items alike) then publishes, if the gate allows it: a caller who may not keeps the saved draft with an error flash (`PublishDeniedMessage`, or `ApprovalPendingMessage` for a draft that must be approved first). `submitAction=submit` (**Save and Submit**) then sends the draft for approval (`SubmitDeniedMessage` when refused). The footer is the shared `_UpsertPublishActions` partial (Save as Draft, Save and Submit, Save and Publish, Approve, Reject, Unpublish when live; the review actions as `ContentReviewActions` offers them); each view keeps its own Cancel |
-| POST | `/wadmin/{contentType}/delete/{id:guid}` | `Delete` — delete (a page takes its subtree); optional local `returnUrl` |
+| POST | `/wadmin/{contentType}/delete/{id:guid}` | `Delete` — delete (a page takes its subtree) to the recycle bin, or for good for a type whose `UsesRecycleBin` is false; optional local `returnUrl` |
 | POST | `/wadmin/{contentType}/relations/{relationName}/{parentNodeId:guid}/reorder` | `ReorderRelated` — the children panel's reorder (JSON body: `List<Guid>`; 400 with the reason) |
 
 **API endpoints:**
@@ -349,6 +350,22 @@ at build; vanilla JS, no inline script).
 
 ---
 
+## 8a. Recycle bin page
+
+`/wadmin/recycle-bin` is a seeded `GenericAdminPage` (Admin's `admin-pages.contentseed.json`, under the Dashboard) holding
+the **Recycle Bin** widget (`RecycleBinViewComponent`, `adminlist.default.cshtml`; `PageSize` 25, at most 200). It lists
+the site's entries the user may restore or purge ([24 §7](24-permissions.md#7-reads)), newest first: title, type, items,
+deleted when and by whom, with a type filter and paging. Its actions post to `AdminRecycleBinController`
+(`/wadmin/recyclebin`):
+
+| Method | Route | Action |
+|---|---|---|
+| POST | `/wadmin/recyclebin/{entryId:guid}/restore` | `Restore` — the flash says what came back, or the slug notice. When the parent is gone it returns to the list with `?restore={entryId}`, which shows a parent picker (`IRecycleBinService.GetRestoreOptionsAsync`) and, when the containment is not `Required`, **Top level**; posted again with `parentNodeId` or `toTopLevel` |
+| POST | `/wadmin/recyclebin/{entryId:guid}/purge` | `Purge` — delete for good (the shared delete modal confirms) |
+| POST | `/wadmin/recyclebin/empty` | `Empty` — needs `recyclebin.empty`; the flash says how many went and how many stayed |
+
+Every action takes an optional local `returnUrl`; the gate decides restore and purge ([17 §5](17-content-relations.md#recycle-bin)).
+
 ## 9. Inline Edit API (`ContentZoneApiController`)
 
 JSON-only API for the inline zone edit mode. Authenticated but not form-POST (no antiforgery on JSON endpoints, relies on `[Authorize]` and CORS).
@@ -449,7 +466,8 @@ styled by `WebWayCMS.Accounts/Styles/admin/_admin-list.scss` (compiled into `adm
   title cell while someone has the item (or, for a page, its zone editor) open ([Area 21](21-editing-awareness.md)).
   Then a `⋯` Bulma `dropdown is-right admin-row-menu` with a `[data-row-menu-trigger]` button holds the rest (Preview,
   Settings, Version history, Permissions for a user holding `roles.manage`, …), with Delete (`data-delete-trigger`) — and, for a page with pending changes, Unpublish —
-  after a `dropdown-divider`. `admin.js` wires every row menu: one open at
+  after a `dropdown-divider`. For a handler whose `UsesRecycleBin` is true, Delete reads **Move to recycle bin** and
+  carries `data-delete-bin`, so the shared delete modal says the item can be restored from the recycle bin. `admin.js` wires every row menu: one open at
   a time, outside click / Escape to close, arrow keys between items, and an upward flip near the viewport bottom.
 - Wrap the table in `div.table-container.admin-list-container` (overflow visible so menus aren't clipped) with
   `table.admin-list-table`; mark secondary columns `is-hidden-mobile`. Below 769px rows stack (title, then

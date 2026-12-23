@@ -34,5 +34,11 @@ public enum ContentChangeKind
     Approved = 9,
 
     /// <summary>The current draft was sent back to Draft.</summary>
-    Rejected = 10
+    Rejected = 10,
+
+    /// <summary>The item (or one variant of it) came back from the recycle bin as an unpublished draft.</summary>
+    RestoredFromBin = 11,
+
+    /// <summary>The item (or one variant of it) was deleted for good from the recycle bin.</summary>
+    Purged = 12,
 }

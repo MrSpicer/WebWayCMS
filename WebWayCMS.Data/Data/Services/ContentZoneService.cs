@@ -1294,54 +1294,16 @@ public sealed class ContentZoneService : IContentZoneService
         if (!visited.Add(zoneNodeId))
             return true;
 
-        var items = await _context.Set<ContentZoneItemDTO>()
-            .AsNoTracking()
-            .Where(ZoneRelations.InZone(zoneNodeId))
-            .Select(i => i.Version.NodeId)
-            .Distinct()
-            .ToListAsync(ct);
-        foreach (var itemNodeId in items)
+        foreach (var itemNodeId in await ItemNodeIdsInZoneAsync(zoneNodeId, ct))
         {
             // A widget whose published version lives in another zone was dragged in (or has since been
-            // published elsewhere): send it home and drop its versions here instead of deleting a live item.
-            // Sending it home is a new version copying the published one, so the versions left in this zone
-            // are all older and can go.
-            var publishedOutside = await PublishedVersionOutsideAsync(itemNodeId, zoneNodeId, ct);
-            if (publishedOutside.HasValue)
+            // published elsewhere): it goes home instead of being deleted.
+            switch (await ReturnHomeAsync(itemNodeId, zoneNodeId, ct))
             {
-                if (await _tree.GetItemZoneAsync(itemNodeId, ct) == zoneNodeId)
-                {
-                    ContentWriteResult sentHome;
-                    using (_changeSetScope.UseChangeNote("Returned to its published zone"))
-                        sentHome = await _itemStore.RestoreAsync(publishedOutside.Value, ct);
-
-                    // Its current draft would otherwise be left pointing at the zone deleted below.
-                    if (!sentHome.Success)
-                    {
-                        _logger.Warning(
-                            "Could not return item {ItemNodeId} to its published zone ({Error}); zone {ZoneNodeId} was not deleted.",
-                            itemNodeId, sentHome.ErrorMessage, zoneNodeId);
-                        return false;
-                    }
-                }
-
-                var strayVersionIds = await _context.Set<ContentZoneItemDTO>()
-                    .AsNoTracking()
-                    .Where(i => i.Version.NodeId == itemNodeId)
-                    .Where(ZoneRelations.InZone(zoneNodeId))
-                    .Select(i => i.VersionId)
-                    .ToListAsync(ct);
-                foreach (var versionId in strayVersionIds)
-                {
-                    if (!await _itemStore.DeleteVersionAsync(versionId, ct))
-                    {
-                        _logger.Warning(
-                            "Could not delete version {VersionId} of item {ItemNodeId}; zone {ZoneNodeId} was not deleted.",
-                            versionId, itemNodeId, zoneNodeId);
-                        return false;
-                    }
-                }
-                continue;
+                case false:
+                    return false;
+                case true:
+                    continue;
             }
 
             await DeleteItemCoreAsync(itemNodeId, visited, ct);
@@ -1394,6 +1356,74 @@ public sealed class ContentZoneService : IContentZoneService
     }
 
     /// <summary>The item's published version id when that version sits outside <paramref name="zoneNodeId"/>.</summary>
+    public async Task<bool> ReturnStrayItemsAsync(Guid zoneNodeId, CancellationToken ct = default)
+        => await _lifecycle.RunAsync(
+            new ContentOperation(ContentLifecycleAction.Delete, ZoneTypeKey, zoneNodeId, await GetParentPageNodeForZoneAsync(zoneNodeId, ct)),
+            async c =>
+            {
+                foreach (var itemNodeId in await ItemNodeIdsInZoneAsync(zoneNodeId, c))
+                {
+                    if (await ReturnHomeAsync(itemNodeId, zoneNodeId, c) == false)
+                        return false;
+                }
+                return true;
+            },
+            _ => false, ct);
+
+    /// <summary>
+    /// Sends an item whose published version lives in another zone back there, and drops its versions in
+    /// <paramref name="zoneNodeId"/>: sending it home is a new version copying the published one, so the versions left
+    /// here are all older and can go. Null when the item is at home here; else whether it went.
+    /// </summary>
+    private async Task<bool?> ReturnHomeAsync(Guid itemNodeId, Guid zoneNodeId, CancellationToken ct)
+    {
+        var publishedOutside = await PublishedVersionOutsideAsync(itemNodeId, zoneNodeId, ct);
+        if (!publishedOutside.HasValue)
+            return null;
+
+        if (await _tree.GetItemZoneAsync(itemNodeId, ct) == zoneNodeId)
+        {
+            ContentWriteResult sentHome;
+            using (_changeSetScope.UseChangeNote("Returned to its published zone"))
+                sentHome = await _itemStore.RestoreAsync(publishedOutside.Value, ct);
+
+            // Its current draft would otherwise be left pointing at a zone that is going.
+            if (!sentHome.Success)
+            {
+                _logger.Warning(
+                    "Could not return item {ItemNodeId} to its published zone ({Error}); zone {ZoneNodeId} was not deleted.",
+                    itemNodeId, sentHome.ErrorMessage, zoneNodeId);
+                return false;
+            }
+        }
+
+        var strayVersionIds = await _context.Set<ContentZoneItemDTO>()
+            .AsNoTracking()
+            .Where(i => i.Version.NodeId == itemNodeId)
+            .Where(ZoneRelations.InZone(zoneNodeId))
+            .Select(i => i.VersionId)
+            .ToListAsync(ct);
+        foreach (var versionId in strayVersionIds)
+        {
+            if (!await _itemStore.DeleteVersionAsync(versionId, ct))
+            {
+                _logger.Warning(
+                    "Could not delete version {VersionId} of item {ItemNodeId}; zone {ZoneNodeId} was not deleted.",
+                    versionId, itemNodeId, zoneNodeId);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Task<List<Guid>> ItemNodeIdsInZoneAsync(Guid zoneNodeId, CancellationToken ct)
+        => _context.Set<ContentZoneItemDTO>()
+            .AsNoTracking()
+            .Where(ZoneRelations.InZone(zoneNodeId))
+            .Select(i => i.Version.NodeId)
+            .Distinct()
+            .ToListAsync(ct);
+
     private async Task<Guid?> PublishedVersionOutsideAsync(Guid itemNodeId, Guid zoneNodeId, CancellationToken ct)
         => await _context.Set<ContentZoneItemDTO>()
             .AsNoTracking()

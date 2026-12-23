@@ -273,6 +273,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const form = document.getElementById('deleteConfirmForm');
         const msgEl = document.getElementById('deleteModalMessage');
         const titleEl = document.getElementById('deleteModalTitle');
+        const confirmLabel = document.getElementById('deleteModalConfirmLabel');
         const passwordField = document.getElementById('deleteModalPasswordField');
         const passwordInput = document.getElementById('deleteModalPassword');
         let triggerEl = null;
@@ -286,20 +287,28 @@ document.addEventListener('DOMContentLoaded', function () {
         // A trigger may carry data-delete-descendants (a count, all depths) and data-delete-descendant-label /
         // -label-plural (the nouns, already translated, e.g. "child page" / "child pages"): the confirm then says
         // what goes with the item.
-        function deleteMessage(name, count, label, pluralLabel) {
+        // data-delete-bin: the delete moves the item to the recycle bin, so the dialog says so.
+        function deleteMessage(name, count, label, pluralLabel, toBin) {
             const n = parseInt(count, 10);
-            if (!(n > 0)) return WebWayText('Delete "{0}"? This cannot be undone.', name);
+            if (!(n > 0)) {
+                return toBin
+                    ? WebWayText('Move "{0}" to the recycle bin? It can be restored from there.', name)
+                    : WebWayText('Delete "{0}"? This cannot be undone.', name);
+            }
             const noun = n === 1 ? (label || WebWayText('child item')) : (pluralLabel || WebWayText('child items'));
-            return WebWayText('Delete "{0}" and its {1} {2}? This cannot be undone.', name, n, noun);
+            return toBin
+                ? WebWayText('Move "{0}" and its {1} {2} to the recycle bin? They can be restored from there.', name, n, noun)
+                : WebWayText('Delete "{0}" and its {1} {2}? This cannot be undone.', name, n, noun);
         }
 
         // data-delete-message replaces the generated message; data-delete-password asks for the
         // acting user's password (posted as CurrentPassword) before a destructive action.
-        function openModal(name, actionUrl, count, label, pluralLabel, message, askPassword) {
+        function openModal(name, actionUrl, count, label, pluralLabel, message, askPassword, toBin) {
             triggerEl = document.activeElement;
             form.action = actionUrl;
-            msgEl.textContent = message || deleteMessage(name, count, label, pluralLabel);
-            titleEl.textContent = WebWayText('Confirm Delete');
+            msgEl.textContent = message || deleteMessage(name, count, label, pluralLabel, toBin);
+            titleEl.textContent = toBin ? WebWayText('Move to recycle bin') : WebWayText('Confirm Delete');
+            if (confirmLabel) confirmLabel.textContent = toBin ? WebWayText('Move to recycle bin') : WebWayText('Delete');
             if (passwordField) {
                 passwordField.hidden = !askPassword;
                 passwordInput.required = askPassword;
@@ -346,7 +355,7 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             openModal(btn.dataset.deleteName || WebWayText('this item'), btn.dataset.deleteUrl,
                 btn.dataset.deleteDescendants, btn.dataset.deleteDescendantLabel, btn.dataset.deleteDescendantLabelPlural,
-                btn.dataset.deleteMessage, btn.dataset.deletePassword === 'true');
+                btn.dataset.deleteMessage, btn.dataset.deletePassword === 'true', btn.dataset.deleteBin === 'true');
         });
     })();
 

@@ -27,6 +27,7 @@ public interface IContentStore<T> where T : class, IVersionedContent
 
     // version-explicit (admin/history)
     Task<T?> GetVersionAsync(Guid versionId, CancellationToken ct = default);
+    /// <summary>Every version of the node, newest first, but a translation's in the recycle bin.</summary>
     Task<List<T>> GetAllVersionsAsync(Guid nodeId, CancellationToken ct = default);
 
     // current-draft reads (admin editing/listing)

@@ -13,6 +13,7 @@
     var deleteUrl = Url.Action("Delete", "AdminContent", new { contentType = Model.ContentType, id = Model.Id, returnUrl = Model.DeleteReturnUrl });
     var deleteName = Model.DeleteName ?? Model.Title;
     var offersDelete = await AdminRowRights.AllowsAsync(Context.RequestServices, Model.ContentType, ContentPermissions.Delete, Model.Id);
+    var toBin = Context.RequestServices.GetService<IAdminHandlerRegistry>()?.GetHandler(Model.ContentType)?.UsesRecycleBin == true;
     var permissionsUrl = Model.ShowHistory && Guid.TryParse(Model.Id, out var itemId)
         ? await ItemPermissionsLink.UrlAsync(Context, Url, itemId, Model.ContentType)
         : null;
@@ -68,9 +69,10 @@
                     data-delete-descendant-label="@(Model.DeleteDescendantLabel is { } label ? Localizer.Name(label) : null)"
                     data-delete-descendant-label-plural="@(Model.DeleteDescendantLabel is { } singular ? Localizer.Name(Model.DeleteDescendantPluralLabel ?? singular + "s") : null)"
                     data-delete-message="@deleteMessage"
+                    data-delete-bin="@(toBin ? "true" : null)"
                     data-delete-url="@deleteUrl">
                 <span class="icon"><i class="fas fa-trash" aria-hidden="true"></i></span>
-                <span>@Localizer["Delete"]</span>
+                <span>@(toBin ? Localizer["Move to recycle bin"] : Localizer["Delete"])</span>
             </button>
             }
         </div>

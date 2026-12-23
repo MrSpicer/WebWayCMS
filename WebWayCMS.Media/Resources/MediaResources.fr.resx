@@ -168,4 +168,7 @@
   <data name="{0} images are not accepted by this site." xml:space="preserve">
     <value>Les images {0} ne sont pas acceptées par ce site.</value>
   </data>
+  <data name="This image is still used by items in the recycle bin. Delete them for good from the recycle bin first." xml:space="preserve">
+    <value>Cette image est encore utilisée par des éléments de la corbeille. Supprimez-les d'abord définitivement de la corbeille.</value>
+  </data>
 </root>

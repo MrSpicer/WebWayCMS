@@ -55,6 +55,8 @@ Consequences:
 
 - A back-dated publication date never publishes anything. Neither does a date copied forward onto a later edit,
   or a restored version's old date.
+- An item in the recycle bin is never due ("node not deleted"). Restoring it mints new drafts, so a date that passed
+  while it was binned does not fire; a date still in the future stays due.
 - A schedule publishes a version **at most once**. A version that was taken down, by its end or by hand, is not put
   back by its old start. `RevertPublishAsync` (a publish whose follow-up step failed) clears the version's
   `PublishedUtc`, so a scheduled publish that was rolled back stays due.

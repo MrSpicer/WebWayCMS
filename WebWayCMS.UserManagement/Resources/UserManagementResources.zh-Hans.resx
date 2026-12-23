@@ -660,4 +660,13 @@
   <data name="Choose what the rule is on." xml:space="preserve">
     <value>请选择规则作用的对象。</value>
   </data>
+  <data name="Restore deleted" xml:space="preserve">
+    <value>恢复已删除内容</value>
+  </data>
+  <data name="Delete for good" xml:space="preserve">
+    <value>永久删除</value>
+  </data>
+  <data name="Empty the recycle bin" xml:space="preserve">
+    <value>清空回收站</value>
+  </data>
 </root>

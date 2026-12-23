@@ -48,5 +48,11 @@ internal static class TestSupport
         public async Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> DeleteAsync(
             Guid nodeId, Func<Guid, CancellationToken, Task<bool>> deleteSelf, CancellationToken ct = default)
             => (await deleteSelf(nodeId, ct), null, 0);
+
+        public Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> MoveToBinAsync(Guid nodeId, CancellationToken ct = default)
+            => Task.FromResult<(bool, string?, int)>((true, null, 0));
+
+        public Task<(bool Success, string? ErrorMessage)> PurgeAsync(Guid entryId, CancellationToken ct = default)
+            => Task.FromResult<(bool, string?)>((true, null));
     }
 }

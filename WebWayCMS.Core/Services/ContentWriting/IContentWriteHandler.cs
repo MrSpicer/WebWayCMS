@@ -183,4 +183,7 @@ public interface IContentWriteHandler
     /// </summary>
     async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionAsync(Guid id, CancellationToken ct = default)
         => await DeleteVersionAsync(id, ct) ? (true, null) : (false, VersionNotDeletedMessage);
+
+    /// <summary>Whether a delete moves the item to the recycle bin; false when it removes it for good.</summary>
+    bool UsesRecycleBin => false;
 }

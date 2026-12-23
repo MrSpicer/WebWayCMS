@@ -123,7 +123,9 @@ logic sits in `ImageValidator` and `MediaLibrary`, which live in coverage-gated 
 multipart limit, so without it an upload endpoint would silently inherit Kestrel's 30 MB default.
 
 Deletion checks **every** version, not just the published one: an editor can still restore an older
-version, and that version's image must not have been deleted from underneath it.
+version, and that version's image must not have been deleted from underneath it. Images in the recycle bin count too,
+since they can be restored: when only they use the file, the refusal says so (`ReferencedFromBinMessage`, "Delete them
+for good from the recycle bin first"); purging them, or the bin's retention, frees it.
 
 Concurrent uploads of the same file both succeed. `MediaLibrary.AddAsync` and `MediaBlobStore.PutAsync`
 check for the hash before inserting; when another upload inserts it between the check and the save,

@@ -1,0 +1,13 @@
+@model WebWayCMS.Admin.RecycleBin.RecycleBinWidgetConfiguration
+@*
+    Zone-editor card: what the widget does, never real deleted items.
+*@
+<div class="box" data-testid="recycle-bin-widget-edit">
+    <p class="has-text-weight-semibold">
+        <span class="icon"><i class="fas fa-trash-restore" aria-hidden="true"></i></span>
+        @Localizer["Recycle Bin"]
+    </p>
+    <p class="is-size-7 has-text-grey">
+        @Localizer["{0} deleted items per page, newest first, with Restore and Delete permanently.", Model.EffectivePageSize]
+    </p>
+</div>

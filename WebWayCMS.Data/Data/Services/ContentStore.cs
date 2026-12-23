@@ -9,6 +9,7 @@ using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.RecycleBin;
 using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services;
@@ -19,7 +20,7 @@ namespace WebWayCMS.Data.Services;
 /// <see cref="ContentVersion.IsCurrentDraft"/> per variant, and at most one
 /// <see cref="ContentVersionState.Published"/> per variant.
 /// </summary>
-public class ContentStore<T> : IContentStore<T> where T : class, IVersionedContent
+public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : class, IVersionedContent
 {
     public const string StaleVersionMessage = "This item was changed by someone else since you opened it.";
     public const string AlreadyExistsMessage = "An item with this id already exists.";
@@ -213,7 +214,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
 
     public Task<List<T>> GetAllVersionsAsync(Guid nodeId, CancellationToken ct = default)
         => _set.AsNoTracking()
-               .Where(e => e.Version.NodeId == nodeId)
+               .Where(e => e.Version.NodeId == nodeId && e.Version.RecycleBinEntryId == null)
                .OrderByDescending(e => e.Version.VersionNumber)
                .ToListAsync(ct);
 
@@ -865,7 +866,8 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         var historical = await _set
             .Include(e => e.Version)
             .FirstOrDefaultAsync(e => e.VersionId == versionId, ct);
-        if (historical == null)
+        // A version of a translation in the recycle bin comes back only with it.
+        if (historical == null || historical.Version.RecycleBinEntryId != null)
             return new ContentWriteResult(false, "Version not found.");
 
         var nodeId = historical.Version.NodeId;
@@ -937,6 +939,95 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
         return new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId);
     }
 
+    /// <summary>The change note of a draft a recycle bin restore brings back.</summary>
+    public const string RestoredFromBinNote = "Restored from the recycle bin";
+
+    public async Task<bool> WriteRestoredDraftAsync(RestoredDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var source = await _set.Include(e => e.Version)
+            .FirstOrDefaultAsync(e => e.VersionId == draft.SourceVersionId, ct);
+        if (source == null)
+            return false;
+
+        var nodeId = source.Version.NodeId;
+        var variant = new ContentVariant(source.Version.Culture, source.Version.Segment);
+        using var _ = EnsureScope(ChangeSetKind.Restore, nodeId);
+
+        var baseline = draft.Parent == null
+            ? source.Version.Relations.ToList()
+            : Reparent(source.Version.Relations, draft.Parent.NodeId);
+        var newVersion = BuildVersion(
+            source.Version, baseline, nodeId, await MaxVersionNumberAsync(nodeId, variant, ct) + 1,
+            ContentVersionState.Draft, isCurrentDraft: true, DateTime.UtcNow, defaultNote: RestoredFromBinNote, variant);
+        if (draft.Slug != null)
+            newVersion.Slug = draft.Slug;
+
+        _context.Entry(source).State = EntityState.Detached;
+        foreach (var relation in source.Version.Relations)
+            _context.Entry(relation).State = EntityState.Detached;
+        _context.Entry(source.Version).State = EntityState.Detached;
+        source.VersionId = newVersion.Id;
+        source.Version = newVersion;
+
+        // Nothing comes back live: the published version is archived (its routes went with the delete). The variant's
+        // versions in this entry come out of it; those of a translation deleted on its own stay in their entry.
+        var versions = await _versions.InVariant(variant)
+            .Where(v => v.NodeId == nodeId && (v.RecycleBinEntryId == null || v.RecycleBinEntryId == draft.EntryId))
+            .ToListAsync(ct);
+        foreach (var version in versions)
+        {
+            version.RecycleBinEntryId = null;
+            version.IsCurrentDraft = false;
+            if (version.State == ContentVersionState.Published)
+                version.State = ContentVersionState.Archived;
+        }
+
+        // Demote, then insert, in two saves (see EditDraftAsync for why one combined save trips the draft index).
+        await SaveChangesAsync(ct);
+        _set.Add(source);
+        await SaveChangesAsync(ct);
+
+        await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.RestoredFromBin, variant, ct);
+        return true;
+    }
+
+    public async Task<bool> PurgeVersionsAsync(Guid entryId, CancellationToken ct = default)
+    {
+        var rows = await _set.Include(e => e.Version).Where(e => e.Version.RecycleBinEntryId == entryId).ToListAsync(ct);
+        if (rows.Count == 0)
+            return true;
+
+        await _hooks.VersionsDeletingAsync(rows.Select(r => r.VersionId).ToList(), ct);
+        var versions = rows.Select(r => r.Version).ToList();
+        _set.RemoveRange(rows);
+        _versions.RemoveRange(versions);
+        try
+        {
+            await SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            _context.ChangeTracker.Clear();
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>The relations with the containment parent replaced by <paramref name="parentNodeId"/> (none: removed).</summary>
+    private static List<ContentRelation> Reparent(IEnumerable<ContentRelation> relations, Guid? parentNodeId)
+    {
+        var result = new List<ContentRelation>();
+        foreach (var relation in relations)
+        {
+            if (relation.Kind != RelationKind.Containment)
+                result.Add(relation);
+            else if (parentNodeId is { } parent)
+                result.Add(relation with { TargetNodeId = parent });
+        }
+        return result;
+    }
+
     /// <summary>
     /// Starts a variant: copies <paramref name="sourceVersionId"/> (any version of this node, default variant by
     /// convention) — or, when omitted, the default variant's current draft — into a new current draft in
@@ -972,6 +1063,7 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
             return new ContentWriteResult(false, NotFoundMessage);
 
         var now = DateTime.UtcNow;
+        // A translation in the recycle bin keeps its numbers: a new one starts after them.
         var hasVariantVersions = await _versions.InVariant(variant).AnyAsync(v => v.NodeId == nodeId, ct);
         var number = hasVariantVersions ? await MaxVersionNumberAsync(nodeId, variant, ct) + 1 : 0;
         var note = sourceVersionId is null
@@ -1019,8 +1111,9 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     public const string VariantDeleteFailedMessage = "The variant could not be deleted.";
 
     /// <summary>
-    /// Deletes every version of one variant (the default variant cannot be deleted, and a live variant must be
-    /// unpublished first). Deleting the node still deletes every variant.
+    /// Moves one variant to the recycle bin (the default variant cannot be deleted, and a live variant must be
+    /// unpublished first): its versions are tagged with a new bin entry and lose the current-draft flag, so every read
+    /// skips them and the variant can be started again. Deleting the node still deletes every variant.
     /// </summary>
     public Task<ContentWriteResult> DeleteVariantAsync(Guid nodeId, ContentVariant variant, CancellationToken ct = default)
         => variant == ContentVariant.Default
@@ -1034,32 +1127,40 @@ public class ContentStore<T> : IContentStore<T> where T : class, IVersionedConte
     {
         using var _ = EnsureScope(ChangeSetKind.Delete, nodeId);
 
-        var versions = await _versions.InVariant(variant).Where(v => v.NodeId == nodeId).ToListAsync(ct);
+        var versions = await _versions.InVariant(variant)
+            .Where(v => v.NodeId == nodeId && v.RecycleBinEntryId == null)
+            .ToListAsync(ct);
         if (versions.Count == 0)
             return new ContentWriteResult(false, VariantNotFoundMessage);
         if (versions.Any(v => v.State == ContentVersionState.Published))
             return new ContentWriteResult(false, LiveVariantDeleteMessage);
 
-        // What the deletion hooks stage and the version delete commit together: a failed delete must leave
-        // everything intact. Joins an ambient transaction instead of nesting one.
-        var ambient = _context.Database.CurrentTransaction != null;
-        await using var transaction = ambient ? null : await _context.Database.BeginTransactionAsync(ct);
+        var title = (versions.FirstOrDefault(v => v.IsCurrentDraft) ?? versions.MaxBy(v => v.VersionNumber)!).Title;
+        var entry = new RecycleBinEntryDTO
+        {
+            Id = Guid.NewGuid(),
+            SiteId = versions[0].Node.SiteId,
+            NodeId = nodeId,
+            ContentTypeKey = _contentTypeKey,
+            Title = title.Length > RecycleBinStore.TitleMaxLength ? title[..RecycleBinStore.TitleMaxLength] : title,
+            Culture = variant.Culture,
+            Segment = variant.Segment,
+            DeletedUtc = DateTime.UtcNow,
+            DeletedBy = _changeSetScope.CurrentUserId,
+        };
+        _context.Set<RecycleBinEntryDTO>().Add(entry);
+        foreach (var version in versions)
+        {
+            version.RecycleBinEntryId = entry.Id;
+            version.IsCurrentDraft = false;
+        }
+
         try
         {
-            await _hooks.VersionsDeletingAsync(versions.Select(v => v.Id).ToList(), ct);
-
-            var rows = await _set.InVariant(variant).Where(e => e.Version.NodeId == nodeId).ToListAsync(ct);
-            _set.RemoveRange(rows);
-            _versions.RemoveRange(versions);
             await SaveChangesAsync(ct);
-
-            if (!ambient)
-                await transaction!.CommitAsync(ct);
         }
         catch (DbUpdateException)
         {
-            if (!ambient)
-                await transaction!.RollbackAsync(CancellationToken.None);
             _context.ChangeTracker.Clear();
             return new ContentWriteResult(false, VariantDeleteFailedMessage);
         }

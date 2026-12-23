@@ -62,6 +62,7 @@ public static class McpServiceCollectionExtensions
         services.AddMcpToolset<ContentToolset>();
         services.AddMcpToolset<VersionToolset>();
         services.AddMcpToolset<ChildContentToolset>();
+        services.AddMcpToolset<RecycleBinToolset>();
         services.AddMcpToolset<SiteToolset>();
         services.AddMcpToolset<TenantToolset>();
         services.AddMcpToolset<SiteGrantToolset>();

@@ -49,5 +49,11 @@ public enum ContentLifecycleAction
     Approve = 13,
 
     /// <summary>Send a draft in review or approved back to <see cref="Models.ContentVersionState.Draft"/>.</summary>
-    Reject = 14
+    Reject = 14,
+
+    /// <summary>Bring an item (or a translation) back from the recycle bin.</summary>
+    RestoreDeleted = 15,
+
+    /// <summary>Delete a recycle bin entry for good.</summary>
+    Purge = 16,
 }

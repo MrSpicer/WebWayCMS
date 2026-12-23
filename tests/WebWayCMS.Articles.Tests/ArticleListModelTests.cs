@@ -6,9 +6,9 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Mapping;
 using WebWayCMS.Models.Article;
+using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
-using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -160,10 +160,10 @@ public class ArticleListModelTests
     [Test]
     public async Task DeleteArticleListAsync_GoesThroughTheRelationDeleteService()
     {
-        // The service deletes the list's articles first (containment); this model only supplies the list's own delete.
+        // The service moves the list and its articles (containment) to the recycle bin as one entry.
         var deletes = Substitute.For<IContentDeleteService>();
         var listId = Guid.NewGuid();
-        deletes.DeleteAsync(listId, Arg.Any<Func<Guid, CancellationToken, Task<bool>>>(), Arg.Any<CancellationToken>())
+        deletes.MoveToBinAsync(listId, Arg.Any<CancellationToken>())
             .Returns((true, (string?)null, 2));
         var model = new ArticleListModel(_listStore, _mapper, new ContentWriteServices(_changeSetScope, TestSupport.AcceptingBinder(), deletes));
 

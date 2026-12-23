@@ -193,13 +193,22 @@ throttle and `ApiTokenService` are unit-tested to the 100% gate.
 | `get_content` | Fetch a single item |
 | `create_content` | Create an item |
 | `update_content` | Update an item; an optional `culture`/`segment` selects the variant (validated against the site's enabled cultures), and a missing translation starts from the current draft of the first variant of its fallback chain that has one (`fr-ca` → `fr` → default). A future `publicationDate` / `publicationEndDate` (UTC) schedules a publish / unpublish and needs publish rights ([Area 22](22-scheduled-publishing.md)) |
-| `delete_content` | Delete an item, with everything it contains (an article list's articles; a page's whole subtree of child pages with their zones and routes): returns `{ deleted, deletedDescendants }` (zones and zone items are not counted); a delete the relation engine refuses (the item is still referenced) throws with the reason. With a non-default `culture`/`segment` it deletes **only that translation** (the item's other languages are kept; a content zone item is removed in that variant instead). |
+| `delete_content` | Delete an item to the recycle bin (registries and CMS routes: for good), with everything it contains (an article list's articles; a page's whole subtree of child pages with their zones and routes): returns `{ deleted, deletedDescendants }` (zones and zone items are not counted); a delete the relation engine refuses (the item is still referenced) throws with the reason. With a non-default `culture`/`segment` it deletes **only that translation** (the item's other languages are kept; a content zone item is removed in that variant instead). |
 | `publish_content` | Publish the current draft of an item (gated on `SupportsPublishing`; refused when its `publicationEndDate` has passed; a draft waiting on a future `publicationDate` is scheduled instead: success with "Scheduled: goes live at …") |
 | `unpublish_content` | Unpublish the published version of an item |
 | `review_content(contentType, nodeId, action, reason?)` | Review the current draft: `submit` (Draft → InReview), `approve` (→ Approved), `reject` (→ Draft, the reason kept in its change note). Needs that action's permission (approving one's own change also `content.approve-own`). A type listed in the `Review:ApprovalTypes` site setting is published only from an approved draft; `publish_content` says so ([Area 24](24-permissions.md#10-review)) |
 | `get_content_state` | Report an item's published/draft/current-version state |
 | `list_registry` | The type's registry list, where it exposes one |
 | `get_registry_properties` | Form property definitions for a registry entry |
+
+**`RecycleBinToolset`** — the recycle bin ([17 §5](17-content-relations.md#recycle-bin)), over `IRecycleBinService`:
+
+| Tool | Purpose |
+|---|---|
+| `list_deleted_content(contentType?, skip?, take?)` | Entries newest first (default 50, max 200): `entryId`, `nodeId`, type, title, `culture`/`segment` for a translation, when and by whom, `itemCount`; only those the caller may restore or purge (`ReadOnly`) |
+| `restore_deleted_content(entryId, newParentId?, toTopLevel?)` | Bring the entry back as unpublished drafts: `{ nodeId, notice }` (the notice names a changed slug). When the parent is gone it throws until `newParentId` or `toTopLevel` is given |
+| `purge_deleted_content(entryId)` | Delete the entry for good |
+| `empty_recycle_bin()` | Purge every entry of the site; needs `recyclebin.empty`: `{ purged, kept }` |
 
 **`VersionToolset`** — `list_versions` (keyed on `nodeId`), `get_version`, `restore_version` (one-step
 DTO-level restore), `delete_version`. `delete_version` and `delete_child_version` return

@@ -50,6 +50,11 @@ public sealed class ContentVersionEntityConfiguration : IEntityTypeConfiguration
               .HasDatabaseName("IX_ContentVersions_PublishEndUtc");
 
         entity.HasIndex(v => v.ChangeSetId);
+
+        // A deleted translation's versions point at their bin entry; the entry is removed only once they are restored
+        // or purged, so the key never deletes a version.
+        entity.HasOne<RecycleBinEntryDTO>().WithMany().HasForeignKey(v => v.RecycleBinEntryId).OnDelete(DeleteBehavior.SetNull);
+        entity.HasIndex(v => v.RecycleBinEntryId).HasFilter("\"RecycleBinEntryId\" IS NOT NULL");
         entity.HasIndex(v => v.Slug);
 
         entity.ToTable("ContentVersions");

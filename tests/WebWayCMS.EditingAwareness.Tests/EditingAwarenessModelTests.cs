@@ -119,6 +119,8 @@ public class EditingAwarenessModelTests
     [TestCase(ContentChangeKind.Restored, true)]
     [TestCase(ContentChangeKind.PublishReverted, true)]
     [TestCase(ContentChangeKind.Deleted, true)]
+    [TestCase(ContentChangeKind.RestoredFromBin, true)]
+    [TestCase(ContentChangeKind.Purged, true)]
     [TestCase(ContentChangeKind.Published, false)]
     [TestCase(ContentChangeKind.Unpublished, false)]
     [TestCase(ContentChangeKind.VersionDeleted, false)]

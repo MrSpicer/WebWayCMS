@@ -19,6 +19,12 @@ public static class ContentPermissions
     public const string Reject = "content.reject";
     public const string ApproveOwn = "content.approve-own";
 
+    /// <summary>See the item in the recycle bin and bring it back.</summary>
+    public const string RestoreDeleted = "content.restore-deleted";
+
+    /// <summary>Delete the item for good from the recycle bin.</summary>
+    public const string Purge = "content.purge";
+
     /// <summary>The content actions with their English names, in display order.</summary>
     public static IReadOnlyList<PermissionDefinition> Definitions { get; } =
     [
@@ -34,6 +40,8 @@ public static class ContentPermissions
         Content(Approve, "Approve"),
         Content(Reject, "Reject"),
         Content(ApproveOwn, "Approve own changes"),
+        Content(RestoreDeleted, "Restore deleted"),
+        Content(Purge, "Delete for good"),
     ];
 
     private static PermissionDefinition Content(string key, string name)

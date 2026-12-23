@@ -9,6 +9,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Models.Route;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -208,14 +209,30 @@ public class RouteModelTests
     }
 
     [Test]
-    public async Task Delete_RemovesProjectionThenTheItem()
+    public async Task DeleteSelf_RemovesProjectionThenTheItem()
     {
+        // The permanent delete a purge runs.
         _store.DeleteAsync(Arg.Any<Guid>(), false, Arg.Any<CancellationToken>()).Returns(true);
 
+        var deleted = await ((IContentDeleter)_model).DeleteSelfAsync(Guid.NewGuid());
+
+        Assert.That(deleted, Is.True);
+        Received.InOrder(() =>
+        {
+            _routeService.DeleteByRouteNodeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            _store.DeleteAsync(Arg.Any<Guid>(), false, Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Test]
+    public async Task Delete_MovesTheItemToTheRecycleBin()
+    {
+        // The bin removes the item's projected rows; the item itself stays, marked deleted.
         var deleted = await _model.DeleteAsync(Guid.NewGuid());
 
         Assert.That(deleted, Is.True);
-        await _routeService.Received(1).DeleteByRouteNodeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _routeService.DidNotReceive().DeleteByRouteNodeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _store.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Test]

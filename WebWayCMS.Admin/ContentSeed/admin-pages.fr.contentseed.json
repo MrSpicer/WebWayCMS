@@ -16,6 +16,21 @@
           "navigationName": "Tableau de bord"
         }
       }
+    },
+    {
+      "id": "c5ed0000-0000-4000-8000-000000000206",
+      "contentType": "pages",
+      "culture": "fr",
+      "variantOf": "@seed:c5ed0000-0000-4000-8000-000000000012",
+      "publish": true,
+      "fields": {
+        "title": "Corbeille"
+      },
+      "related": {
+        "RouteIds": {
+          "navigationName": "Corbeille"
+        }
+      }
     }
   ]
 }

@@ -350,6 +350,8 @@ public class ContentLifecycleTests
     [TestCase(ContentChangeKind.Submitted, ContentLifecycleAction.Submit)]
     [TestCase(ContentChangeKind.Approved, ContentLifecycleAction.Approve)]
     [TestCase(ContentChangeKind.Rejected, ContentLifecycleAction.Reject)]
+    [TestCase(ContentChangeKind.RestoredFromBin, ContentLifecycleAction.RestoreDeleted)]
+    [TestCase(ContentChangeKind.Purged, ContentLifecycleAction.Purge)]
     public async Task RecordAsync_OutsideAnyRun_IsDispatchedUngated_AsTheMatchingAction(
         ContentChangeKind kind, ContentLifecycleAction action)
     {
@@ -395,6 +397,8 @@ public class ContentLifecycleTests
     [TestCase(ContentLifecycleAction.Submit, "submit")]
     [TestCase(ContentLifecycleAction.Approve, "approve")]
     [TestCase(ContentLifecycleAction.Reject, "reject")]
+    [TestCase(ContentLifecycleAction.RestoreDeleted, "restore")]
+    [TestCase(ContentLifecycleAction.Purge, "permanently delete")]
     public void DeniedMessage_NamesTheAction(ContentLifecycleAction action, string verb)
         => Assert.That(ContentLifecycle.DeniedMessage(action), Is.EqualTo($"You are not allowed to {verb} this content."));
 

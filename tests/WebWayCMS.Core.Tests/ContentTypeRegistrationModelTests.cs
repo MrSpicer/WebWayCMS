@@ -9,9 +9,9 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Models.ContentTypeRegistration;
+using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
-using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -76,6 +76,10 @@ public class ContentTypeRegistrationModelTests
                 Throws.ArgumentNullException);
         });
     }
+
+    [Test]
+    public void UsesRecycleBin_IsFalse_StartupRecreatesRegistrations()
+        => Assert.That(_model.UsesRecycleBin, Is.False);
 
     [Test]
     public void Metadata_HasExpectedValues()

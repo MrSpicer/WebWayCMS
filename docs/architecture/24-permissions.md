@@ -39,8 +39,8 @@ and the admin and MCP show only the content a user may view (§7): no code check
 
 | Kind | Keys | Declared by |
 |---|---|---|
-| Content actions (`ContentPermissions`) | `content.view`, `.create`, `.edit`, `.delete`, `.publish`, `.unpublish`, `.restore`, `.move`, `.submit`, `.approve`, `.reject`, `.approve-own` | the kernel |
-| Named | `settings.manage` and `admin.use` (kernel), `users.manage` and `roles.manage` (Accounts), `mcp.use` (Mcp), `logs.view` (Logging) | the kernel (`KernelPermissions`); each module, with `cms.AddPermission(key, displayName, module)` |
+| Content actions (`ContentPermissions`) | `content.view`, `.create`, `.edit`, `.delete`, `.publish`, `.unpublish`, `.restore`, `.move`, `.submit`, `.approve`, `.reject`, `.approve-own`, `.restore-deleted`, `.purge` | the kernel |
+| Named | `settings.manage`, `admin.use` and `recyclebin.empty` (kernel), `users.manage` and `roles.manage` (Accounts), `mcp.use` (Mcp), `logs.view` (Logging) | the kernel (`KernelPermissions`); each module, with `cms.AddPermission(key, displayName, module)` |
 
 A rule may also name `*`, every permission. Two declarations of one key (case-insensitive) stop the startup, and so does a
 module declaring a content action.
@@ -51,7 +51,7 @@ followed by its settings (the fields of its configuration type, keyed `{widget}/
 rule names any node.
 
 **Default rules** (`PermissionDefaultRule`, declared with `cms.AddDefaultPermissionRule`) are system-wide role rules that
-installations start with: Admin gets `*`; Editor gets view, create, edit, publish, unpublish, restore, move and submit, and
+installations start with: Admin gets `*`; Editor gets view, create, edit, publish, unpublish, restore, move, submit and restore-deleted, and
 `admin.use`, and is denied every content permission on the registry types (`KernelPermissions.RegistryContentTypes`: content
 types, widgets, page types, form components, CMS routes), so an Editor neither sees nor changes them until an admin allows it. A default rule naming a permission nothing declares stops the startup.
 
@@ -136,6 +136,8 @@ system, and asks every other actor's rules for the content permissions of the ac
 | Page-history Revert | restore and publish |
 | Discard unpublished changes | edit and publish |
 | Submit, Approve, Reject | themselves; approving one's own change also approve-own (§10) |
+| Restore a recycle bin entry | restore-deleted |
+| Purge a recycle bin entry | purge, or `recyclebin.empty`, or being the creator of every content item in the entry (zones and zone items count as their page's; a translation's entry checks its item) |
 
 The request carries the item's creator, its current draft's state in the variant (and, for the guard, the draft's author), and
 its containment parents nearest first
@@ -193,7 +195,9 @@ filtered either.
 `ContentStore` applies the filter to its lists, pages, chains and counts (`GetCurrentDraftsPageAsync`, `GetAllCurrentDraftsAsync`,
 `FindCurrentDraftsAsync`, `CountCurrentDraftsByAsync`, …), so the admin's lists, pickers, children panels and MCP's
 `list_content` show only what the user may view, and their totals count only that. A read of one item by id is not filtered:
-the screens and tools that show one item check it (§6).
+the screens and tools that show one item check it (§6). The recycle bin's list (`IRecycleBinService.ListAsync`, the admin page
+and MCP `list_deleted_content`) shows an entry when the user may restore it or purge it (restore-deleted or purge on its item,
+by `ForAsync`, or they created it), and every entry to a holder of `recyclebin.empty`.
 
 **How a filter is built.** Once per request, type, permission and variant (`ForAsync`), from the rules in memory
 (`PermissionEvaluator`): for each version state, whether the user's role rules allow the permission on the type for any item,
