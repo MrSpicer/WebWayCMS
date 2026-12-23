@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.Attributes;
 using WebWayCMS.Forms;
 using WebWayCMS.Services;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.ViewComponents.Forms;
 
 namespace WebWayCMS.Presentation.Tests;
@@ -232,4 +233,20 @@ public class FormViewPickerTests
             Assert.That(model.Options["Renamed"], Is.EqualTo("Renamed"));
         });
     }
+
+    [Test]
+    public void Invoke_WriteMode_UsesThemeLabelledOptionsWhenAvailable()
+    {
+        var themeViews = Substitute.For<IThemeViewDiscovery>();
+        themeViews.GetAvailableViews("TestComponent", WebWayCMS.Attributes.WidgetRenderMode.View)
+            .Returns(new[] { new ThemeViewOption("Cards", "Cards (Acme)") });
+        var picker = new FormViewPicker(_viewDiscoveryService, themeViews);
+        FormComponentHarness.Attach(picker);
+
+        var result = picker.Invoke(CreateViewPickerContext());
+
+        var model = (DropdownViewModel)ViewComponentHarness.Model(result)!;
+        Assert.That(model.Options["Cards"], Is.EqualTo("Cards (Acme)"));
+    }
+
 }

@@ -37,6 +37,17 @@ public sealed class ContentSeedSite
     /// </summary>
     public string? DefaultPageLayout { get; set; }
 
+    /// <summary>
+    /// The site's public theme (an installed theme name). Applied only while the site's stored value is null, so a
+    /// restart never replaces a theme an administrator chose.
+    /// </summary>
+    public string? PublicTheme { get; set; }
+
+    /// <summary>
+    /// The site's admin theme (an installed theme name). Applied only while the site's stored value is null.
+    /// </summary>
+    public string? AdminTheme { get; set; }
+
     /// <summary>The tenant the site belongs to (null/empty: the default tenant).</summary>
     public Guid? Tenant { get; set; }
 

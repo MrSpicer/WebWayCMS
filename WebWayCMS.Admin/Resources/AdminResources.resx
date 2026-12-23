@@ -12,4 +12,10 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="Missing in public theme" xml:space="preserve">
+    <value>Missing in public theme</value>
+  </data>
+  <data name="The public theme and the base views have no file with this layout name" xml:space="preserve">
+    <value>The public theme and the base views have no file with this layout name</value>
+  </data>
 </root>

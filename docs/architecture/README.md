@@ -222,6 +222,11 @@ One item can have a variant per language (culture) and segment, each with its ow
 The catalogue of permissions (content actions on targets, and named permissions each module declares) and the rules that
 allow or deny them to roles, by site, tenant or everywhere, on a type, field, widget, page type or item.
 
+### [Area 25: Themes](25-themes.md)
+Per-site public and admin themes from compiled Razor class libraries: `AddTheme` registers view-only parts, an ambient
+theme selects lookup before host/package views, seed/MCP select themes, and the zone editor, pickers and admin/account
+styles follow the page and side. Theme packages must be deployed to rendering-only hosts too.
+
 ---
 
 ## Dependency Direction Guide
@@ -243,10 +248,10 @@ Reading order for newcomers:
 
 Dependencies only flow downward in this list. A layer only references layers beneath it.
 
-Areas 11–23 (Deployment Modes, MCP Server, Security, Host Extensibility, JSON Content Seeding,
+Areas 11–25 (Deployment Modes, MCP Server, Security, Host Extensibility, JSON Content Seeding,
 Media and Images, Content Relations, Caching, Sites, Content Lifecycle Gate,
-Concurrent Editing Awareness, Scheduled Publishing, Content Variants) are cross-cutting rather than layered — read them when
-you need them, in any order.
+Concurrent Editing Awareness, Scheduled Publishing, Content Variants, Permissions, Themes) are cross-cutting rather than
+layered — read them when you need them, in any order.
 
 ---
 

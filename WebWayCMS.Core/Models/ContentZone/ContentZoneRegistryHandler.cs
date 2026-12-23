@@ -5,6 +5,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Forms;
 using WebWayCMS.Services;
+using WebWayCMS.Services.Themes;
 
 namespace WebWayCMS.Models.ContentZone;
 
@@ -13,15 +14,18 @@ internal sealed class ContentZoneRegistryHandler : IAdminRegistryHandler
 {
     private readonly IWidgetRegistry _registry;
     private readonly IViewDiscoveryService _viewDiscoveryService;
+    private readonly IThemeViewDiscovery? _themeViews;
     private readonly Serilog.ILogger _logger =
         Serilog.Log.ForContext<ContentZoneRegistryHandler>();
 
     public ContentZoneRegistryHandler(
         IWidgetRegistry registry,
-        IViewDiscoveryService viewDiscoveryService)
+        IViewDiscoveryService viewDiscoveryService,
+        IThemeViewDiscovery? themeViews = null)
     {
         _registry = registry;
         _viewDiscoveryService = viewDiscoveryService;
+        _themeViews = themeViews;
     }
 
     public string ItemContentType => ZoneItemComponentDescriber.ItemContentType;
@@ -58,9 +62,16 @@ internal sealed class ContentZoneRegistryHandler : IAdminRegistryHandler
                 // The picker lists only this property's render mode's views. The component name
                 // comes from the attribute when set, otherwise from the registered widget.
                 var viewComponentName = string.IsNullOrWhiteSpace(p.ViewComponentName) ? component.Name : p.ViewComponentName;
-                var views = _viewDiscoveryService.GetAvailableViews(viewComponentName, p.RenderMode);
-                if (views.Any())
-                    dropdownOptions = views.ToDictionary(v => v, v => v);
+                var views = _themeViews is not null
+                    ? _themeViews.GetAvailableViews(viewComponentName, p.RenderMode)
+                    : _viewDiscoveryService.GetAvailableViews(viewComponentName, p.RenderMode)
+                        .Select(v => new ThemeViewOption(v, v)).ToList();
+                if (views.Count > 0)
+                {
+                    dropdownOptions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var view in views)
+                        dropdownOptions[view.Value] = view.Label;
+                }
                 else
                 {
                     _logger.Warning("No {Mode} views found for ViewComponent '{ComponentName}'", p.RenderMode, viewComponentName);

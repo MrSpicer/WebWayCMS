@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Attributes;
 using WebWayCMS.Services;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.Forms;
 
 namespace WebWayCMS.ViewComponents.Forms;
@@ -13,10 +14,12 @@ namespace WebWayCMS.ViewComponents.Forms;
 public sealed class FormViewPicker : FormFieldViewComponentBase
 {
     private readonly IViewDiscoveryService _viewDiscoveryService;
+    private readonly IThemeViewDiscovery? _themeViews;
 
-    public FormViewPicker(IViewDiscoveryService viewDiscoveryService)
+    public FormViewPicker(IViewDiscoveryService viewDiscoveryService, IThemeViewDiscovery? themeViews = null)
     {
         _viewDiscoveryService = viewDiscoveryService ?? throw new ArgumentNullException(nameof(viewDiscoveryService));
+        _themeViews = themeViews;
     }
 
     public override IViewComponentResult Invoke(FormFieldContext field)
@@ -37,10 +40,13 @@ public sealed class FormViewPicker : FormFieldViewComponentBase
         var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(componentName))
         {
-            var views = _viewDiscoveryService.GetAvailableViews(componentName, field.RenderMode);
+            var views = _themeViews is not null
+                ? _themeViews.GetAvailableViews(componentName, field.RenderMode)
+                : _viewDiscoveryService.GetAvailableViews(componentName, field.RenderMode)
+                    .Select(v => new ThemeViewOption(v, v)).ToList();
             hasViews = views.Count > 0;
-            foreach (var view in views.Where(v => !string.Equals(v, "default", StringComparison.OrdinalIgnoreCase)))
-                options[view] = view;
+            foreach (var view in views.Where(v => !string.Equals(v.Value, "default", StringComparison.OrdinalIgnoreCase)))
+                options[view.Value] = view.Label;
         }
 
         // Keep a stored value selectable even when it is not among the discovered views, so a view

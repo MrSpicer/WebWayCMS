@@ -40,6 +40,9 @@ public interface ISiteRegistry
     /// <summary>The site's primary host name (the primary one, else the first), or null for a site with none.</summary>
     string? PrimaryHostname(Guid? siteId);
 
+    /// <summary>The site's public and admin theme names, or null for an unknown site; both null when none are set.</summary>
+    SiteThemes? ThemesOf(Guid? siteId);
+
     /// <summary>Makes the next read load the sites again; called after every change of a site.</summary>
     void Invalidate();
 }

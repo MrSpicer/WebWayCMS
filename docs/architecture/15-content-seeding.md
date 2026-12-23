@@ -87,7 +87,9 @@ More top-level properties say which site, and which tenant, the document's items
   items belong to it. The boot site step creates and syncs the declared sites in **both** modes, before any content; see
   [Area 19: Sites](19-sites.md#9-declaring-sites-in-seed-files). `defaultPageLayout` (a page layout node id or `@seed:`
   reference) is applied by the seeder itself, after all items (every boot): it becomes that site's default page layout; an
-  unresolved reference or a node that is not a page layout is a warning and retries next boot.
+  unresolved reference or a node that is not a page layout is a warning and retries next boot. `publicTheme` and
+  `adminTheme` name installed themes; each is applied by the site step only while the stored setting is null (a restart
+  never replaces a theme chosen by an administrator). See [25-themes](25-themes.md).
 - **`everySite: true`** applies the items to each site, once per site, so each has its own copy. The CMS's own files are
   marked so. Use it in a module that ships pages every site needs.
 

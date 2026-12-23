@@ -37,4 +37,7 @@ public class ContentZoneViewModel
     /// Indicates whether the current user can edit this zone.
     /// </summary>
     public bool CanEdit { get; set; } = false;
+
+    /// <summary>The theme of the page/layout the zone belongs to, in the zone editor.</summary>
+    public string? Theme { get; set; }
 }

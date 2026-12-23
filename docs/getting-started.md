@@ -157,6 +157,7 @@ references the `WebWayCMS` metapackage; to leave it out, see
 - `Csp` — tunes the Content-Security-Policy header. Directives you don't list keep
   the CMS default; set one to an empty string to drop it. See
   [architecture/13-security.md](architecture/13-security.md).
+- `Themes:Ignore` — `Admin`, `Public` or `All` turns themes off for that side (or both) as a safety switch.
 - `Mcp` — off by default. With `Enabled: true`, each Admin creates a personal access
   token on Identity → Manage → API tokens and sends it as a bearer token (there is no
   shared key). Only mapped by the admin bootstrap path. See
@@ -187,6 +188,14 @@ The admin UI (`/wadmin`), Identity pages, content-zone editors, and their CSS/JS
 come from the packages and need no host files (the Identity pages share the admin's
 look: their layout loads the admin stylesheet). Each package serves its
 own assets under `_content/{package}/...`.
+
+### Themes
+
+Instead of copying views into the host, package branding as a Razor class library with an embedded `theme.json` and views
+under `Themes/{Name}/Views/` (including `_ViewStart.cshtml` and `_ViewImports.cshtml`). Register it with
+`cms.AddTheme(typeof(MyTheme).Assembly)` in every host that renders the site (admin and rendering-only). Select it per
+site with a seed block's `publicTheme`/`adminTheme` or MCP `set_site_themes`; set `Themes:Ignore` to `Admin`, `Public` or
+`All` to bypass a broken theme. See [architecture/25-themes.md](architecture/25-themes.md).
 
 ## 7. Optional startup toggles (environment variables)
 

@@ -11,12 +11,21 @@ public record SiteDTO
     /// <summary>The longest <see cref="Name"/>.</summary>
     public const int NameMaxLength = 256;
 
+    /// <summary>The longest theme name (<see cref="PublicTheme"/> and <see cref="AdminTheme"/>).</summary>
+    public const int ThemeNameMaxLength = 64;
+
     public Guid Id { get; set; }
 
     /// <summary>The tenant that owns the site. Validated by the site service (no foreign key: tenant databases have no Tenants table).</summary>
     public Guid TenantId { get; set; }
 
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>The installed theme that styles the public site (and account pages); null for no theme.</summary>
+    public string? PublicTheme { get; set; }
+
+    /// <summary>The installed theme that styles <c>/wadmin</c> and the admin's own views; null for no theme.</summary>
+    public string? AdminTheme { get; set; }
 
     /// <summary>True for the site a request resolves to when nothing else picks one.</summary>
     public bool IsDefault { get; set; }

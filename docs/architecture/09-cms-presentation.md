@@ -365,6 +365,23 @@ inline editor, where a freshly dropped widget has no configuration yet.
 
 See [16-media-and-images](16-media-and-images.md).
 
+## 6b. Themes and view lookup
+
+A site may select a public and an admin theme (see [25-themes](25-themes.md)). `cms.AddTheme(assembly)` registers a compiled
+Razor class library's views only (never its controllers or view components). The active theme (`IThemeContext`) is
+placed before host and package views by `ThemeViewLocationExpander` and `ThemeRazorViewEngine`; the theme's views win
+over a host's own `Views/`. Base views stay available when the theme does not replace them.
+
+`ViewDiscoveryService` keys its component and layout caches by theme and deliberately includes only the active theme's
+files (plus base views), so a view discovery hit always matches the view the engine will render. Pickers use
+`IThemeViewDiscovery`: a page's theme when a page is known, else base views plus the views unique to both of the site's
+active themes, labelled with the theme. A missing stored page `ViewName` falls back to the controller's default view with a
+warning; a missing page layout file keeps `_ViewStart` (its layout zones stay hidden), and the Page Layouts list flags a
+layout missing from the public theme and base views.
+
+`_LayoutAdmin` links the active admin theme's manifest `admin.styles` after the Accounts admin CSS; `_IdentityLayout` links
+the public theme's `account.styles` after it. `Themes:Ignore` (`Admin`, `Public`, `All`) is the safety switch.
+
 ## 7. Localization
 
 The admin, the Identity pages and the built-in widgets' admin views ship in English, French, Spanish and Simplified

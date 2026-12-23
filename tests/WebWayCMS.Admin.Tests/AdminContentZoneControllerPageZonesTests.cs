@@ -12,6 +12,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.ContentZone;
+using WebWayCMS.Services.Themes;
 using Microsoft.AspNetCore.Http;
 
 namespace WebWayCMS.Core.Tests;
@@ -354,4 +355,61 @@ public class AdminContentZoneControllerPageZonesTests
             Assert.That(result.RouteValues!["culture"], Is.EqualTo("fr-ca"));
         });
     }
+
+    [Test]
+    public async Task PageZones_SetsThePagesTheme_AndAffectsOnlyTheZones()
+    {
+        var pageId = Guid.NewGuid();
+        var page = Page(pageId, ContentVersionState.Published);
+        _pageStore.GetCurrentDraftAsync(pageId, Arg.Any<CancellationToken>()).Returns(page);
+        _pageStore.GetAllVersionsAsync(pageId, Arg.Any<CancellationToken>()).Returns(new List<PageDTO> { page });
+        _pageHistory.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new HashSet<Guid>());
+        var themes = Substitute.For<IPageThemeResolver>();
+        themes.ResolvePageThemeAsync(pageId, false, Arg.Any<CancellationToken>()).Returns("Acme");
+        var controller = new AdminContentZoneController(_model, RegistrySubstitutes.Widgets(), _pageStore, _pageHistory,
+            _layoutStore, _sites, _siteContext, pageThemes: themes);
+        new MvcHarness().Configure(controller, new[] { "Admin" });
+
+        var vm = (PageZonesEditViewModel)((ViewResult)await controller.PageZones(pageId, default)).Model!;
+
+        Assert.That(vm.Theme, Is.EqualTo("Acme"));
+    }
+
+    [Test]
+    public async Task LayoutZones_UsesThePublicTheme()
+    {
+        var layoutId = Guid.NewGuid();
+        var layout = Layout(layoutId, ContentVersionState.Published);
+        _layoutStore.GetCurrentDraftAsync(layoutId, Arg.Any<CancellationToken>()).Returns(layout);
+        _layoutStore.GetAllVersionsAsync(layoutId, Arg.Any<CancellationToken>()).Returns(new List<PageLayoutDTO> { layout });
+        _pageHistory.GetPagesWithUnpublishedChangesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new HashSet<Guid>());
+        var themes = Substitute.For<IPageThemeResolver>();
+        themes.ResolvePageThemeAsync(layoutId, true, Arg.Any<CancellationToken>()).Returns("PublicTheme");
+        var controller = new AdminContentZoneController(_model, RegistrySubstitutes.Widgets(), _pageStore, _pageHistory,
+            _layoutStore, _sites, _siteContext, pageThemes: themes);
+        new MvcHarness().Configure(controller, new[] { "Admin" });
+
+        var vm = (PageZonesEditViewModel)((ViewResult)await controller.LayoutZones(layoutId, default)).Model!;
+
+        Assert.That(vm.Theme, Is.EqualTo("PublicTheme"));
+    }
+
+    [Test]
+    public async Task ZoneEdit_UsesTheZonesPageTheme()
+    {
+        var zoneId = Guid.NewGuid();
+        var pageId = Guid.NewGuid();
+        _model.GetViewModelByIdAsync(zoneId, Arg.Any<CancellationToken>()).Returns(new ContentZoneViewModel { Id = zoneId });
+        _model.GetParentPageNodeForZoneAsync(zoneId, Arg.Any<CancellationToken>()).Returns(pageId);
+        var themes = Substitute.For<IPageThemeResolver>();
+        themes.ResolvePageThemeAsync(pageId, false, Arg.Any<CancellationToken>()).Returns("Acme");
+        var controller = new AdminContentZoneController(_model, RegistrySubstitutes.Widgets(), _pageStore, _pageHistory,
+            _layoutStore, _sites, _siteContext, pageThemes: themes);
+        new MvcHarness().Configure(controller, new[] { "Admin" });
+
+        var vm = (ContentZoneViewModel)((ViewResult)await controller.ZoneEdit(zoneId, default)).Model!;
+
+        Assert.That(vm.Theme, Is.EqualTo("Acme"));
+    }
+
 }

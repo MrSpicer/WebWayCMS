@@ -761,6 +761,24 @@ public class ContentZoneModelTests
     }
 
     [Test]
+    public async Task GetParentPageNodeForItemAsync_UsesTheItemsZone_AndNullWhenMissing()
+    {
+        var itemId = Guid.NewGuid();
+        var zoneId = Guid.NewGuid();
+        var pageId = Guid.NewGuid();
+        var item = new ContentZoneItemDTO { Version = new ContentVersion { Node = new ContentNode { Id = itemId } } };
+        ZoneRelations.Place(item.Version, zoneId, 0);
+        _service.GetItemByNodeIdAsync(itemId, Arg.Any<CancellationToken>()).Returns(item);
+        _service.GetParentPageNodeForZoneAsync(zoneId, Arg.Any<CancellationToken>()).Returns(pageId);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await _reader.GetParentPageNodeForItemAsync(itemId), Is.EqualTo(pageId));
+            Assert.That(await _reader.GetParentPageNodeForItemAsync(Guid.NewGuid()), Is.Null);
+        });
+    }
+
+    [Test]
     public async Task ItemModel_GetUpsert_Variants()
     {
         var item = Item("C", "{}");

@@ -17,6 +17,7 @@ using WebWayCMS.Forms;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Models.ContentZone;
@@ -34,6 +35,8 @@ public class ContentZoneModel : ContentWriteHandler<ContentZoneDTO>, IContentZon
     private readonly IRouteRegistrationService _routeRegistration;
 
     private readonly IWidgetSlotDiscovery _slotDiscovery;
+    private readonly IPageThemeResolver? _pageThemes;
+    private readonly IThemeContext? _themeContext;
     private readonly ZoneItemPropertiesBuilder _properties;
 
     private readonly Serilog.ILogger _logger = Serilog.Log.ForContext<ContentZoneModel>();
@@ -54,7 +57,9 @@ public class ContentZoneModel : ContentWriteHandler<ContentZoneDTO>, IContentZon
         IWidgetRegistry registry,
         IRouteRegistrationService routeRegistration,
         IWidgetSlotDiscovery slotDiscovery,
-        ContentWriteServices services)
+        ContentWriteServices services,
+        IPageThemeResolver? pageThemes = null,
+        IThemeContext? themeContext = null)
         : base(services)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
@@ -64,6 +69,8 @@ public class ContentZoneModel : ContentWriteHandler<ContentZoneDTO>, IContentZon
         _itemStore = itemStore ?? throw new ArgumentNullException(nameof(itemStore));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _routeRegistration = routeRegistration ?? throw new ArgumentNullException(nameof(routeRegistration));
+        _pageThemes = pageThemes;
+        _themeContext = themeContext;
         _properties = new ZoneItemPropertiesBuilder(registry);
     }
 
@@ -126,6 +133,9 @@ public class ContentZoneModel : ContentWriteHandler<ContentZoneDTO>, IContentZon
         if (slotsWithContent.Count == 0)
             return null;
 
+        var pageNodeId = await _service.GetParentPageNodeForZoneAsync(before.ContentZoneNodeId, ct);
+        var theme = _pageThemes == null ? null : await _pageThemes.ResolvePageThemeAsync(pageNodeId, ct: ct);
+        using var themeScope = _themeContext?.UseForPage(theme);
         var oldSlots = await _slotDiscovery.DiscoverSlotsAsync(itemNodeId, before.ComponentName, await _properties.BuildComponentPropertiesAsync(before, ct), ct);
         var newSlots = await _slotDiscovery.DiscoverSlotsAsync(itemNodeId, after.ComponentName, await _properties.BuildComponentPropertiesAsync(after, ct), ct);
         if (oldSlots == null || newSlots == null)

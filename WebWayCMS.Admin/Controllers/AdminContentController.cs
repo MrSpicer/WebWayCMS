@@ -14,9 +14,11 @@ using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.Services.WidgetInheritance;
 using WebWayCMS.TagHelpers;
 
@@ -57,6 +59,8 @@ public class AdminContentController : Controller
     private readonly IItemPermissions? _items;
     private readonly IPermissionService? _permissions;
     private readonly IContentFieldAccess? _fields;
+    private readonly IContentZoneReader? _zones;
+    private readonly IPageThemeResolver? _pageThemes;
 
     /// <param name="observers">What modules learn from an editing screen opening; none (unit tests) shows no presence.</param>
     /// <param name="lifecycle">
@@ -78,11 +82,15 @@ public class AdminContentController : Controller
         ISiteContext? siteContext = null,
         IItemPermissions? items = null,
         IPermissionService? permissions = null,
-        IContentFieldAccess? fields = null)
+        IContentFieldAccess? fields = null,
+        IContentZoneReader? zones = null,
+        IPageThemeResolver? pageThemes = null)
     {
         _items = items;
         _permissions = permissions;
         _fields = fields;
+        _zones = zones;
+        _pageThemes = pageThemes;
         _variantScope = variantScope;
         _siteContext = siteContext;
         _inheritOptions = inheritOptions;
@@ -95,6 +103,28 @@ public class AdminContentController : Controller
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>Records the page's theme for pickers rendered by the result when the item is (or sits on) a page.</summary>
+    private async Task SetPageThemeAsync(string contentType, Guid? itemId, Guid? zoneId, CancellationToken ct)
+    {
+        if (_pageThemes == null)
+            return;
+        Guid? pageId = null;
+        if (string.Equals(contentType, "pages", StringComparison.OrdinalIgnoreCase))
+            pageId = itemId;
+        else if (StringComparer.OrdinalIgnoreCase.Equals(contentType, "contentzones")
+                 && (zoneId ?? itemId) is { } contentZoneId && contentZoneId != Guid.Empty && _zones != null)
+            pageId = await _zones.GetParentPageNodeForZoneAsync(contentZoneId, ct);
+        else if (_zones != null)
+        {
+            if (zoneId is { } z && z != Guid.Empty)
+                pageId = await _zones.GetParentPageNodeForZoneAsync(z, ct);
+            else if (itemId is { } item && item != Guid.Empty)
+                pageId = await _zones.GetParentPageNodeForItemAsync(item, ct);
+        }
+        if (pageId is { } id && id != Guid.Empty)
+            PageThemeRequest.Set(HttpContext, await _pageThemes.ResolvePageThemeAsync(id, ct: ct));
+    }
 
     /// <summary>Tells the modules that the editing screen opens; before it loads, so they miss no change made meanwhile.</summary>
     private async Task OpeningAsync(string contentType, Guid nodeId, EditorScreen screen, CancellationToken ct)
@@ -260,6 +290,7 @@ public class AdminContentController : Controller
             ViewData[AdminModal.ViewDataKey] = true;
         else
             ViewData[RelationChildrenPanelViewModel.ViewDataKey] = await RelationChildrenAsync(handler.ContentType, id, ct);
+        await SetPageThemeAsync(contentType, id, null, ct);
         return View(handler.UpsertViewPath, vm);
     }
 
@@ -532,6 +563,7 @@ public class AdminContentController : Controller
     {
         await LockDefaultOwnedFieldsAsync(handler, id, model, ct);
         await ApplyFieldAccessAsync(handler, id, model, ct);
+        await SetPageThemeAsync(handler.ContentType, id, null, ct);
         if (!isModal)
         {
             if (id is { } nodeId && nodeId != Guid.Empty)
@@ -735,9 +767,11 @@ public class AdminContentController : Controller
     }
 
     [HttpGet("{contentType:admincontenttype}/registry/{name}/properties")]
-    public async Task<IActionResult> RegistryProperties(string contentType, string name, CancellationToken ct = default)
+    public async Task<IActionResult> RegistryProperties(
+        string contentType, string name, Guid? itemId = null, Guid? zoneId = null, CancellationToken ct = default)
     {
         if (Guard(contentType, out var handler, supports: h => h.RegistryHandler != null) is { } denied) return denied;
+        await SetPageThemeAsync(contentType, itemId, zoneId, ct);
         return await handler.RegistryHandler.GetPropertiesAsync(name, ct);
     }
 
@@ -753,6 +787,7 @@ public class AdminContentController : Controller
         CancellationToken ct = default)
     {
         if (Guard(contentType, out var handler, supports: h => h.RegistryHandler != null) is { } denied) return denied;
+        await SetPageThemeAsync(contentType, itemId, zoneId, ct);
 
         // ?displayMode=single|list renders only that mode's configuration fields; anything else
         // (including no value) renders every field.
@@ -858,6 +893,7 @@ public class AdminContentController : Controller
 
         var vm = await handler.GetRestoreVersionViewModelAsync(id, ct);
         if (vm == null) return NotFound();
+        await SetPageThemeAsync(contentType, nodeId, null, ct);
         return View(handler.UpsertViewPath, vm);
     }
 

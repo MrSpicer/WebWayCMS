@@ -1392,4 +1392,10 @@
   <data name="Lists the deleted items the user may restore or delete for good, with a type filter and paging." xml:space="preserve">
     <value>列出用户可以恢复或永久删除的已删除项目，支持按类型筛选和分页。</value>
   </data>
+  <data name="Missing in public theme" xml:space="preserve">
+    <value>公共主题中缺失</value>
+  </data>
+  <data name="The public theme and the base views have no file with this layout name" xml:space="preserve">
+    <value>公共主题和基础视图都没有使用此布局名称的文件</value>
+  </data>
 </root>

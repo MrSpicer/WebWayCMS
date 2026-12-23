@@ -324,6 +324,8 @@ Every tool works on the site of the host name the endpoint is called on, and the
 | `create_site(name, hostnames?, cultures?, tenantId?, hostnameKinds?)` | A new site, with its registrations, Home and Dashboard. In a tenant that is not active it gets them once the tenant is |
 | `update_site(siteId, name?, hostnames?, cultures?, hostnameKinds?)` | Change what is given, keep the rest |
 | `set_site_hostnames(siteId, hostnames, hostnameKinds?)` | Replace the host names, the first one primary |
+| `list_themes()` | The installed themes with name, title, supported sides, and the visible sites using each as public or admin theme (`ReadOnly`) |
+| `set_site_themes(siteId, publicTheme?, adminTheme?)` | Set a site's public/admin theme. Omitted keeps the current value; an empty string clears it; a system Admin only; `CatalogOperation("set_site_themes")` guards are asked. See [25-themes](25-themes.md) |
 | `set_default_site(siteId)` | Change the default site |
 | `delete_site(siteId, deleteContent?)` | Delete a site. Refused while it has content, which every site has (its seeded pages), unless `deleteContent` is true: then all of it goes, history included, and can't be brought back. Refused when the tenant's database can't be read |
 

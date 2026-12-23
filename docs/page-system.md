@@ -293,7 +293,9 @@ A page controller (`PageControllerBase`) resolves, per request:
 
 The resolved layout is applied to the page's view by `CmsLayoutPageActivator` before the view body runs, so a view that
 sets `Layout` itself still wins. Views that aren't page-controller views (admin screens, code routes, Razor Pages) keep
-their `_ViewStart` layout.
+their `_ViewStart` layout. When a stored page `ViewName` no longer exists, `PageControllerBase` logs a warning and renders
+the controller's default view. A theme can supply the view or layout file ([25-themes](architecture/25-themes.md)); the
+Page Layouts list flags a layout whose file the public theme and base views lack.
 
 **Which layout a layout zone belongs to.** A `layout = true` zone resolves the Page Layout from the file it is rendered
 in: the request's own layout if it names that file, else the site default if it does, else the oldest readable layout

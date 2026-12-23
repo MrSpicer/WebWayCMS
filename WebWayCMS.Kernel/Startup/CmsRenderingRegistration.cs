@@ -26,6 +26,7 @@ using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.RecycleBin;
 using WebWayCMS.Data.Services.Review;
 using WebWayCMS.Data.Services.Settings;
+using WebWayCMS.Data.Services.Themes;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Interfaces;
@@ -46,9 +47,11 @@ using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.RecycleBin;
 using WebWayCMS.Services.Relations;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.TagHelpers;
 using WebWayCMS.ViewComponents;
 using WebWayCMS.ViewComponents.SlotDiscovery;
+using WebWayCMS.Views;
 
 namespace WebWayCMS.Startup;
 
@@ -60,9 +63,13 @@ internal static class CmsRenderingRegistration
         IReadOnlyList<Profile>? hostProfiles = null,
         IReadOnlyList<System.Reflection.Assembly>? hostAssemblies = null,
         IReadOnlyCollection<string>? skippedAssemblies = null,
-        bool isAdminHost = false)
+        bool isAdminHost = false,
+        IReadOnlyList<InstalledTheme>? themes = null,
+        IReadOnlyList<System.Reflection.Assembly>? themeAssemblies = null)
     {
         services.AddHttpContextAccessor();
+        services.TryAddSingleton<IThemeContext, ThemeContext>();
+        services.AddSingleton<IThemeCatalog>(new ThemeCatalog(themes ?? Array.Empty<InstalledTheme>()));
 
         // View discovery caches each component's scan for the instance's lifetime and now runs on
         // every widget render. Outside Development views are compiled and fixed, so one shared
@@ -74,6 +81,8 @@ internal static class CmsRenderingRegistration
                 ? ActivatorUtilities.CreateInstance<ViewDiscoveryService>(sp)
                 : sp.GetRequiredService<ViewDiscoveryService>());
         services.AddScoped<IWidgetViewResolver, WidgetViewResolver>();
+        services.AddScoped<IThemeViewDiscovery, ThemeViewDiscovery>();
+        services.AddScoped<IPageThemeResolver, PageThemeResolver>();
         // Finds a container widget's zones by rendering it (a view change moves its content along).
         services.AddScoped<IWidgetSlotDiscovery, ViewComponentSlotDiscovery>();
         services.AddScoped<IFormFieldViewResolver, FormFieldViewResolver>();
@@ -85,7 +94,7 @@ internal static class CmsRenderingRegistration
         AddContentServices(services);
         AddRoutingServices(services);
         AddDomainModels(services, hostProfiles);
-        AddMvcApplicationParts(services, hostAssemblies, skippedAssemblies, isAdminHost);
+        AddMvcApplicationParts(services, hostAssemblies, skippedAssemblies, isAdminHost, themeAssemblies);
     }
 
     private static void AddContentServices(IServiceCollection services)
@@ -277,7 +286,8 @@ internal static class CmsRenderingRegistration
         IServiceCollection services,
         IReadOnlyList<System.Reflection.Assembly>? hostAssemblies,
         IReadOnlyCollection<string>? skippedAssemblies,
-        bool isAdminHost)
+        bool isAdminHost,
+        IReadOnlyList<System.Reflection.Assembly>? themeAssemblies)
     {
         // A content module's admin screens (e.g. its upload API) need the admin's services.
         if (!isAdminHost)
@@ -300,10 +310,27 @@ internal static class CmsRenderingRegistration
             // registered no services, so its controllers and views must not be reachable.
             foreach (var part in apm.ApplicationParts.Where(p => skippedAssemblies?.Contains(p.Name) == true).ToList())
                 apm.ApplicationParts.Remove(part);
+
+            if (themeAssemblies != null)
+            {
+                foreach (var assembly in themeAssemblies)
+                {
+                    var name = assembly.GetName().Name;
+                    if (apm.ApplicationParts.Any(p => p.Name == name && p is not CompiledRazorAssemblyPart))
+                        apm.ApplicationParts.Remove(apm.ApplicationParts.First(p => p.Name == name && p is not CompiledRazorAssemblyPart));
+                    if (!apm.ApplicationParts.Any(p => p.Name == name && p is CompiledRazorAssemblyPart))
+                        apm.ApplicationParts.Add(new CompiledRazorAssemblyPart(assembly));
+                }
+            }
         });
 
         // The pipeline maps Razor Pages on every host: the account pages and a host's own.
         services.AddRazorPages();
+
+        // Theme lookup runs after the built-in expanders, so it prefixes the page locations they add too.
+        services.Configure<RazorViewEngineOptions>(options =>
+            options.ViewLocationExpanders.Add(new ThemeViewLocationExpander()));
+        services.Replace(ServiceDescriptor.Singleton<IRazorViewEngine, ThemeRazorViewEngine>());
 
         DecorateRazorPageActivator(services);
     }

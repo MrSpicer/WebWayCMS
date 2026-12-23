@@ -1,0 +1,73 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Razor;
+
+using NUnit.Framework;
+
+using WebWayCMS.Services.Themes;
+using WebWayCMS.Views;
+
+namespace WebWayCMS.Kernel.Tests.Themes;
+
+[TestFixture]
+public class ThemeViewLocationExpanderTests
+{
+    private static ViewLocationExpanderContext Context()
+        => new(new ActionContext(), "Index", "Home", null, null, true)
+        {
+            Values = new Dictionary<string, string?>(),
+        };
+
+    [Test]
+    public void PopulateValues_NullArguments_Throw()
+    {
+        Assert.That(() => new ThemeViewLocationExpander().PopulateValues(null!), Throws.ArgumentNullException);
+    }
+
+    [Test]
+    public void PopulateValues_WritesAmbientTheme()
+    {
+        var extractor = new ThemeViewLocationExpander();
+        var context = Context();
+
+        extractor.PopulateValues(context);
+        Assert.That(context.Values[ThemeViewLocationExpander.ThemeKey], Is.Null);
+
+        using (new ThemeContext().Use("Acme"))
+        {
+            extractor.PopulateValues(context);
+            Assert.That(context.Values[ThemeViewLocationExpander.ThemeKey], Is.EqualTo("Acme"));
+        }
+    }
+
+    [Test]
+    public void ExpandViewLocations_NullArguments_Throw()
+    {
+        var extractor = new ThemeViewLocationExpander();
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => extractor.ExpandViewLocations(null!, []), Throws.ArgumentNullException);
+            Assert.That(() => extractor.ExpandViewLocations(Context(), null!), Throws.ArgumentNullException);
+        });
+    }
+
+    [Test]
+    public void ExpandViewLocations_PrefixesThemeLocationsWhenSet()
+    {
+        var extractor = new ThemeViewLocationExpander();
+        var context = Context();
+        var locations = new[] { "/Views/{1}/{0}.cshtml", "~/Views/Shared/{0}.cshtml" };
+
+        var none = extractor.ExpandViewLocations(context, locations).ToList();
+        Assert.That(none, Is.EqualTo(locations));
+
+        context.Values[ThemeViewLocationExpander.ThemeKey] = "Acme";
+        var themed = extractor.ExpandViewLocations(context, locations).ToList();
+        Assert.That(themed, Is.EqualTo(new[]
+        {
+            "/Themes/Acme/Views/{1}/{0}.cshtml",
+            "/Views/{1}/{0}.cshtml",
+            "/Themes/Acme/Views/Shared/{0}.cshtml",
+            "~/Views/Shared/{0}.cshtml",
+        }));
+    }
+}

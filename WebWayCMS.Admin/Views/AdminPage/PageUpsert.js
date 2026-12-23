@@ -49,7 +49,10 @@
     }
 
     function loadControllerViews(name) {
-        window.WebWayAdmin.fetchJson('/wadmin/pages/registry/' + encodeURIComponent(name) + '/properties', {
+        var nodeIdInput = form ? form.querySelector('input[name="NodeId"]') : null;
+        var nodeId = nodeIdInput ? nodeIdInput.value : '';
+        var query = nodeId && !window.WebWayAdmin.isEmptyGuid(nodeId) ? '?itemId=' + encodeURIComponent(nodeId) : '';
+        window.WebWayAdmin.fetchJson('/wadmin/pages/registry/' + encodeURIComponent(name) + '/properties' + query, {
             fallbackError: 'Failed to load available views'
         })
             .then(function (data) {
@@ -73,10 +76,12 @@
         defaultOption.textContent = '-- ' + WebWayText('Default') + ' --';
         viewNameSelect.appendChild(defaultOption);
 
-        availableViews.forEach(function (viewName) {
+        availableViews.forEach(function (view) {
+            var value = typeof view === 'string' ? view : view.value;
+            var label = typeof view === 'string' ? view : (view.label || view.value);
             var option = document.createElement('option');
-            option.value = viewName;
-            option.textContent = viewName;
+            option.value = value;
+            option.textContent = label;
             viewNameSelect.appendChild(option);
         });
 

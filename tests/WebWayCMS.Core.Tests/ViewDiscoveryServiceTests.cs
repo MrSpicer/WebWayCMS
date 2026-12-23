@@ -9,6 +9,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Attributes;
 using WebWayCMS.Services;
+using WebWayCMS.Services.Themes;
 
 namespace WebWayCMS.Core.Tests;
 
@@ -18,6 +19,7 @@ public class ViewDiscoveryServiceTests
     private string _root = null!;     // content root ("Host")
     private string _parent = null!;   // parent containing Host + sibling Lib
     private ViewDiscoveryService _service = null!;
+    private ThemeContext _themes = null!;
 
     [SetUp]
     public void SetUp()
@@ -37,6 +39,11 @@ public class ViewDiscoveryServiceTests
         WriteView(Path.Combine(_root, "Views", "Home"), "Index.cshtml");
         WriteView(Path.Combine(_root, "Areas", "Admin", "Views", "Shared", "Components", "Widget"), "view.area.cshtml");
 
+        // Active theme files on disk (a theme package normally supplies these compiled).
+        WriteThemeView("Acme", Path.Combine("Views", "Shared", "Components", "Widget"), "view.disk.cshtml");
+        WriteThemeView("Acme", Path.Combine("Views", "Home"), "ThemeDiskHome.cshtml");
+        WriteThemeView("Acme", Path.Combine("Views", "Shared"), "_LayoutAcmeDisk.cshtml");
+
         // Sibling library: component views the view engine never searches for a non-area render, so
         // discovery must not report them (controller views are still scanned here).
         WriteView(Path.Combine(lib, "Views", "Shared", "Components", "Widget"), "view.lib.cshtml");
@@ -53,9 +60,19 @@ public class ViewDiscoveryServiceTests
             "/Areas/Admin/Views/Shared/Components/Widget/view.compiledarea.cshtml",
             "/Views/Shared/Components/Widget/_compiledpartial.cshtml",
             "/Views/Home/CompiledHome.cshtml",
-            "/Solo.cshtml"); // too short to match either pattern
+            "/Solo.cshtml", // too short to match either pattern
+            "/Themes/Acme/Views/Shared/Components/Widget/view.theme.cshtml",
+            "/Themes/Other/Views/Shared/Components/Widget/view.other.cshtml",
+            "/Themes/Acme/Views/Shared/Components/Widget/_themepartial.cshtml",
+            "/Themes/Acme/Views/Home/ThemeHome.cshtml",
+            "/Themes/Other/Views/Home/OtherHome.cshtml",
+            "/Areas/Admin/Views/Home/AreaHome.cshtml",
+            "/Themes/Acme/Views/Shared/_LayoutAcme.cshtml",
+            "/Themes/Other/Views/Shared/_LayoutOther.cshtml",
+            "/Themes/Acme/Views/Shared/_ThemeBad.txt");
 
-        _service = new ViewDiscoveryService(env, apm);
+        _themes = new ThemeContext();
+        _service = new ViewDiscoveryService(env, apm, _themes);
     }
 
     [TearDown]
@@ -70,6 +87,9 @@ public class ViewDiscoveryServiceTests
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, file), "<p></p>");
     }
+
+    private void WriteThemeView(string theme, string relativeDir, string file)
+        => WriteView(Path.Combine(_root, "Themes", theme, relativeDir), file);
 
     /// <summary>
     /// Builds a real <see cref="ApplicationPartManager"/> wired the same way the running app wires it
@@ -338,6 +358,87 @@ public class ViewDiscoveryServiceTests
     public void GetControllerViews_UnknownController_ReturnsEmpty()
     {
         Assert.That(_service.GetControllerViews("DoesNotExist"), Is.Empty);
+    }
+
+    [Test]
+    public void GetAvailableViews_ActiveTheme_AddsItsViewsAndIsolatesOtherThemes()
+    {
+        using (_themes.Use("Acme"))
+        {
+            var views = _service.GetAvailableViews("Widget", WidgetRenderMode.View);
+            Assert.Multiple(() =>
+            {
+                Assert.That(views, Does.Contain("theme"));
+                Assert.That(views, Does.Contain("disk"));
+                Assert.That(views, Does.Contain("compiled"), "base views stay available");
+                Assert.That(views, Does.Not.Contain("other"));
+                Assert.That(views, Does.Not.Contain("themepartial"));
+                Assert.That(_service.TryResolveView("Widget", WidgetRenderMode.View, "theme", out var resolved), Is.True);
+                Assert.That(resolved, Is.EqualTo("view.theme"));
+                Assert.That(_service.TryResolveView("Widget", WidgetRenderMode.View, "other", out _), Is.False);
+            });
+        }
+
+        Assert.That(_service.GetAvailableViews("Widget", WidgetRenderMode.View), Does.Not.Contain("theme"));
+    }
+
+    [Test]
+    public void GetAvailableViews_CacheIsKeyedByTheme()
+    {
+        var baseViews = _service.GetAvailableViews("Widget", WidgetRenderMode.View);
+        using (_themes.Use("Acme"))
+        {
+            var acme = _service.GetAvailableViews("Widget", WidgetRenderMode.View);
+            Assert.That(acme, Does.Contain("theme"));
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_service.GetAvailableViews("Widget", WidgetRenderMode.View), Is.EqualTo(baseViews));
+            Assert.That(baseViews, Does.Not.Contain("theme"));
+        });
+    }
+
+    [Test]
+    public void GetControllerViews_ActiveTheme_AddsOnlyItsViews()
+    {
+        using (_themes.Use("Acme"))
+        {
+            var views = _service.GetControllerViews("Home");
+            Assert.Multiple(() =>
+            {
+                Assert.That(views, Does.Contain("ThemeHome"));
+                Assert.That(views, Does.Contain("ThemeDiskHome"));
+                Assert.That(views, Does.Contain("CompiledHome"), "base views stay available");
+                Assert.That(views, Does.Not.Contain("OtherHome"));
+                Assert.That(views, Does.Not.Contain("AreaHome"));
+            });
+        }
+
+        Assert.That(_service.GetControllerViews("Home"), Does.Not.Contain("ThemeHome"));
+    }
+
+    [Test]
+    public void GetLayouts_ActiveTheme_AddsOnlyItsLayoutsAndCachesPerTheme()
+    {
+        var shared = Path.Combine(_root, "Views", "Shared");
+        WriteView(shared, "_Layout.cshtml");
+
+        var noTheme = _service.GetLayouts();
+        Assert.That(noTheme, Is.EqualTo(new[] { "_Layout" }));
+
+        using (_themes.Use("Acme"))
+        {
+            var acme = _service.GetLayouts();
+            Assert.Multiple(() =>
+            {
+                Assert.That(acme, Is.EquivalentTo(new[] { "_Layout", "_LayoutAcme", "_LayoutAcmeDisk" }));
+                Assert.That(acme, Does.Not.Contain("_LayoutOther"));
+                Assert.That(_service.GetLayouts(), Is.SameAs(acme));
+            });
+        }
+
+        Assert.That(_service.GetLayouts(), Is.SameAs(noTheme));
     }
 
     private ViewDiscoveryService LayoutService(params string[] compiled)

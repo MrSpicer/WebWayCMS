@@ -486,4 +486,17 @@ public class PublicContentChangeDetectorTests
             Assert.That(Detect(ctx), Is.False);
         }
     }
+
+    [TestCase(nameof(SiteDTO.PublicTheme))]
+    [TestCase(nameof(SiteDTO.AdminTheme))]
+    public void IsPublicChange_SiteThemeChanged_True(string property)
+    {
+        using var ctx = NewContext();
+        var site = new SiteDTO { Id = Guid.NewGuid(), Name = "Site" };
+        ctx.Add(site);
+        ctx.SaveChanges();
+        typeof(SiteDTO).GetProperty(property)!.SetValue(site, "Acme");
+        Assert.That(Detect(ctx), Is.True);
+    }
+
 }

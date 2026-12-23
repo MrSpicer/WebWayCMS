@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using WebWayCMS.Attributes;
 using WebWayCMS.Forms;
 using WebWayCMS.Services;
+using WebWayCMS.Services.Themes;
 
 namespace WebWayCMS.ViewComponents.Forms;
 
@@ -21,10 +22,12 @@ namespace WebWayCMS.ViewComponents.Forms;
 public sealed class FormLayoutPicker : FormFieldViewComponentBase
 {
     private readonly IViewDiscoveryService _viewDiscovery;
+    private readonly IThemeViewDiscovery? _themeViews;
 
-    public FormLayoutPicker(IViewDiscoveryService viewDiscovery)
+    public FormLayoutPicker(IViewDiscoveryService viewDiscovery, IThemeViewDiscovery? themeViews = null)
     {
         _viewDiscovery = viewDiscovery ?? throw new ArgumentNullException(nameof(viewDiscovery));
+        _themeViews = themeViews;
     }
 
     public override IViewComponentResult Invoke(FormFieldContext field)
@@ -33,8 +36,11 @@ public sealed class FormLayoutPicker : FormFieldViewComponentBase
             return FieldView(field, field);
 
         var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var layout in _viewDiscovery.GetLayouts())
-            options[layout] = layout;
+        var layouts = _themeViews is not null
+            ? _themeViews.GetLayouts()
+            : _viewDiscovery.GetLayouts().Select(v => new ThemeViewOption(v, v)).ToList();
+        foreach (var layout in layouts)
+            options[layout.Value] = layout.Label;
 
         if (!string.IsNullOrWhiteSpace(field.StringValue) && !options.ContainsKey(field.StringValue))
             options[field.StringValue] = field.StringValue;

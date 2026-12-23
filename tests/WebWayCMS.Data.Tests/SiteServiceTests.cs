@@ -7,6 +7,8 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Tenancy;
+using WebWayCMS.Data.Services.Themes;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -25,7 +27,13 @@ public class SiteServiceTests
         _registry = Substitute.For<ISiteRegistry>();
     }
 
-    private SiteService NewService(CmsDbContext? ctx = null) => new(ctx ?? TestContexts.Cms(_db), _registry);
+    private SiteService NewService(CmsDbContext? ctx = null, IThemeCatalog? themes = null)
+        => new(ctx ?? TestContexts.Cms(_db), _registry, themes: themes);
+
+    private static IThemeCatalog Catalog(params InstalledTheme[] themes) => new ThemeCatalog(themes);
+
+    private static InstalledTheme Theme(string name, params string[] supports)
+        => new(new ThemeManifest { Name = name, Title = name, Supports = supports.ToList() }, name);
 
     private static SiteDefinition Declaration(Guid id, string? name = "Seeded", params string[] hostnames)
         => new(id, name, hostnames, "seed.json");
@@ -566,4 +574,110 @@ public class SiteServiceTests
 
         Assert.That((await StoredCulturesAsync(Declared)).Single(c => c.Culture == "fr").IsPublic, Is.True);
     }
+
+    [Test]
+    public async Task SetThemes_ValidatesAndSavesBothSides()
+    {
+        await AddSiteAsync(Declared, "Site", isDefault: true);
+        var catalog = Catalog(Theme("Acme", "public", "admin"), Theme("Pub", "public"), Theme("Adm", "admin"));
+        var mirror = Substitute.For<ITenantMirror>();
+
+        var service = new SiteService(TestContexts.Cms(_db), _registry, mirror: mirror, themes: catalog);
+        var set = await service.SetThemesAsync(Declared, "acme", "ACME");
+        var site = await StoredAsync(Declared);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(set, Is.EqualTo((true, (string?)null)));
+            Assert.That(site.PublicTheme, Is.EqualTo("Acme"));
+            Assert.That(site.AdminTheme, Is.EqualTo("Acme"));
+            _registry.Received(1).Invalidate();
+            await mirror.Received(1).TryMirrorAsync(Guid.Empty, Arg.Any<CancellationToken>());
+        });
+
+        var unchanged = await service.SetThemesAsync(Declared, "Acme", "Acme");
+        Assert.That(unchanged, Is.EqualTo((true, (string?)null)));
+
+        var cleared = await service.SetThemesAsync(Declared, "", "  ");
+        Assert.Multiple(async () =>
+        {
+            Assert.That(cleared, Is.EqualTo((true, (string?)null)));
+            Assert.That((await StoredAsync(Declared)).PublicTheme, Is.Null);
+            Assert.That((await StoredAsync(Declared)).AdminTheme, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task SetThemes_InvalidChoicesOrMissingSite_AreRefused()
+    {
+        await AddSiteAsync(Declared, "Site", isDefault: true);
+        var catalog = Catalog(Theme("Pub", "public"), Theme("Adm", "admin"));
+        var service = NewService(themes: catalog);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await service.SetThemesAsync(Declared, "Missing", null), Is.EqualTo((false, "Theme 'Missing' is not installed.")));
+            Assert.That(await service.SetThemesAsync(Declared, "Adm", null), Is.EqualTo((false, "Theme 'Adm' does not support the public theme.")));
+            Assert.That(await service.SetThemesAsync(Declared, null, "Pub"), Is.EqualTo((false, "Theme 'Pub' does not support the admin theme.")));
+            Assert.That(await service.SetThemesAsync(Guid.NewGuid(), null, null), Is.EqualTo((false, "Site not found.")));
+            Assert.That(await NewService().SetThemesAsync(Declared, "Pub", null), Is.EqualTo((false, "Theme 'Pub' is not installed.")));
+        });
+    }
+
+    [Test]
+    public async Task EnsureSites_SeedFillsOnlyEmptyThemes_AndNeverReplaces()
+    {
+        var catalog = Catalog(Theme("Acme", "public", "admin"), Theme("Other", "public", "admin"));
+        var seeded = Declaration(Declared, "Main") with { PublicTheme = "Acme", AdminTheme = "Acme" };
+
+        await NewService(themes: catalog).EnsureSitesAsync([seeded]);
+        Assert.Multiple(async () =>
+        {
+            Assert.That((await StoredAsync(Declared)).PublicTheme, Is.EqualTo("Acme"));
+            Assert.That((await StoredAsync(Declared)).AdminTheme, Is.EqualTo("Acme"));
+        });
+
+        await NewService(themes: catalog).SetThemesAsync(Declared, "Other", "Other");
+        await NewService(themes: catalog).EnsureSitesAsync([seeded]);
+        Assert.Multiple(async () =>
+        {
+            Assert.That((await StoredAsync(Declared)).PublicTheme, Is.EqualTo("Other"));
+            Assert.That((await StoredAsync(Declared)).AdminTheme, Is.EqualTo("Other"));
+        });
+
+        await NewService(themes: catalog).SetThemesAsync(Declared, null, null);
+        await NewService(themes: catalog).EnsureSitesAsync([seeded]);
+        Assert.Multiple(async () =>
+        {
+            Assert.That((await StoredAsync(Declared)).PublicTheme, Is.EqualTo("Acme"));
+            Assert.That((await StoredAsync(Declared)).AdminTheme, Is.EqualTo("Acme"));
+        });
+    }
+
+    [Test]
+    public async Task EnsureSites_InvalidOrIncompleteSeedThemes_AreIgnored()
+    {
+        var catalog = Catalog(Theme("Pub", "public"));
+        await NewService(themes: catalog).EnsureSitesAsync([Declaration(Declared, "Main") with { PublicTheme = "Missing", AdminTheme = "Pub" }]);
+        Assert.Multiple(async () =>
+        {
+            Assert.That((await StoredAsync(Declared)).PublicTheme, Is.Null);
+            Assert.That((await StoredAsync(Declared)).AdminTheme, Is.Null);
+        });
+
+        await NewService(themes: catalog).EnsureSitesAsync([Declaration(Declared, "Main") with { PublicTheme = "Pub", AdminTheme = "Missing" }]);
+        Assert.That((await StoredAsync(Declared)).PublicTheme, Is.EqualTo("Pub"));
+    }
+
+    [Test]
+    public async Task SiteInfo_IncludesThemes()
+    {
+        await AddSiteAsync(Declared, "Main", isDefault: true);
+        await NewService(themes: Catalog(Theme("Acme", "public", "admin"))).SetThemesAsync(Declared, "Acme", "Acme");
+
+        var info = await NewService().GetAsync(Declared);
+
+        Assert.That((info!.PublicTheme, info.AdminTheme), Is.EqualTo(("Acme", "Acme")));
+    }
+
 }

@@ -26,8 +26,8 @@ public class SiteDeclarationsTests
         var cultures = new[] { new SiteCultureDefinition("en-us", true) };
 
         var site = SiteDeclarations.Merge([
-            new SiteDefinition(A, " ", [], "first.json"),
-            new SiteDefinition(A, "Name", ["a.example.com"], "second.json") { HostnameKinds = kinds, Cultures = cultures },
+            new SiteDefinition(A, " ", [], "first.json") { PublicTheme = "First" },
+            new SiteDefinition(A, "Name", ["a.example.com"], "second.json") { HostnameKinds = kinds, Cultures = cultures, AdminTheme = "Second" },
             new SiteDefinition(A, "Later", ["b.example.com"], "third.json") { Cultures = [new SiteCultureDefinition("fr", true)] }]).Single();
 
         Assert.Multiple(() =>
@@ -38,6 +38,8 @@ public class SiteDeclarationsTests
             Assert.That(site.HostnameKinds, Is.SameAs(kinds));
             Assert.That(site.Cultures, Is.SameAs(cultures));
             Assert.That(site.IsDefault, Is.True);
+            Assert.That(site.PublicTheme, Is.EqualTo("First"));
+            Assert.That(site.AdminTheme, Is.EqualTo("Second"));
         });
     }
 

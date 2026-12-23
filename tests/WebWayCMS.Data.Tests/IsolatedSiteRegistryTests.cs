@@ -37,7 +37,7 @@ public class IsolatedSiteRegistryTests
         await AddAsync("a",
             new SiteDTO
             {
-                Id = SiteA, TenantId = TenantA, Name = "A",
+                Id = SiteA, TenantId = TenantA, Name = "A", PublicTheme = "Pub", AdminTheme = "Adm",
                 Hostnames = [Host("z.example.com"), Host("a.example.com", SiteHostnameKind.Public, true)],
                 Cultures = [Culture("fr", 1), Culture("en-us", 2, true)]
             },
@@ -93,6 +93,9 @@ public class IsolatedSiteRegistryTests
             Assert.That(sites.FindHostname("b.example.com")!.SiteId, Is.EqualTo(SiteB));
             Assert.That(sites.FindHostname("a.example.com")!.SiteId, Is.EqualTo(SiteA), "a name two tenants claim goes to the first");
             Assert.That(sites.FindHostname("other.example.com"), Is.Null);
+            Assert.That(sites.ThemesOf(SiteA), Is.EqualTo(new SiteThemes("Pub", "Adm")));
+            Assert.That(sites.ThemesOf(SiteA2), Is.EqualTo(new SiteThemes(null, null)));
+            Assert.That(sites.ThemesOf(null), Is.Null);
             Assert.That(() => sites.FindHostname(null!), Throws.ArgumentNullException);
             Assert.That(() => new IsolatedSiteRegistry(null!), Throws.ArgumentNullException);
         });

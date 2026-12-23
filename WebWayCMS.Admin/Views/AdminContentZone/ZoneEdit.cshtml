@@ -1,4 +1,6 @@
+@using Microsoft.Extensions.DependencyInjection
 @using WebWayCMS.Models.ContentZone
+@using WebWayCMS.Services.Themes
 @model ContentZoneViewModel
 
 @{
@@ -13,5 +15,8 @@
 
 <div class="container is-fluid admin-page-body">
 
-        @await Component.InvokeAsync("ContentZone", new { zoneId = Model.Id, editMode = true })
+        @using (Context.RequestServices.GetRequiredService<IThemeContext>().UseForPage(Model.Theme))
+        {
+            @await Component.InvokeAsync("ContentZone", new { zoneId = Model.Id, editMode = true })
+        }
 </div>

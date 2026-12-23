@@ -12,6 +12,8 @@ public sealed class SiteDTOEntityConfiguration : IEntityTypeConfiguration<SiteDT
         entity.HasKey(e => e.Id);
         entity.Property(e => e.Id).ValueGeneratedNever();
         entity.Property(e => e.Name).IsRequired().HasMaxLength(SiteDTO.NameMaxLength);
+        entity.Property(e => e.PublicTheme).HasMaxLength(SiteDTO.ThemeNameMaxLength);
+        entity.Property(e => e.AdminTheme).HasMaxLength(SiteDTO.ThemeNameMaxLength);
 
         // DB-enforced: at most one default site. Two hosts booting a fresh database at once race on it; the loser
         // re-reads the winner's site.

@@ -17,4 +17,10 @@ public sealed record SiteInfo(
 {
     /// <summary>What each host name serves, when the caller loaded it.</summary>
     public IReadOnlyDictionary<string, SiteHostnameKind>? HostnameKinds { get; init; }
+
+    /// <summary>The installed theme for the public site, or null for no theme.</summary>
+    public string? PublicTheme { get; init; }
+
+    /// <summary>The installed theme for the admin, or null for no theme.</summary>
+    public string? AdminTheme { get; init; }
 }

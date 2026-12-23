@@ -87,6 +87,25 @@ public class SiteRegistryTests
     }
 
     [Test]
+    public async Task ThemesOf_ReturnsTheSitesThemesAndNullForUnknown()
+    {
+        var site = Guid.NewGuid();
+        await using (var ctx = TestContexts.Cms(_db))
+        {
+            ctx.Set<SiteDTO>().Add(new SiteDTO { Id = site, Name = "S", IsDefault = true, PublicTheme = "Pub", AdminTheme = "Adm" });
+            await ctx.SaveChangesAsync();
+        }
+        var registry = NewRegistry();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(registry.ThemesOf(site), Is.EqualTo(new SiteThemes("Pub", "Adm")));
+            Assert.That(registry.ThemesOf(Guid.NewGuid()), Is.Null);
+            Assert.That(registry.ThemesOf(null), Is.Null);
+        });
+    }
+
+    [Test]
     public async Task Invalidate_MakesTheNextReadLoadAgain()
     {
         var first = Guid.NewGuid();

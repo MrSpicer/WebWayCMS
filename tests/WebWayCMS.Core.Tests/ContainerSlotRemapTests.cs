@@ -7,6 +7,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Services.Themes;
 using WebWayCMS.Services;
 using WebWayCMS.Models.Shared;
 
@@ -271,4 +272,31 @@ public class ContainerSlotRemapTests
             Assert.That(vm.Versions.Select(v => v.NodeCurrentVersionNumber), Is.All.Null);
         });
     }
+
+    [Test]
+    public async Task UpdateItemAsync_ViewChange_OpensThePagesThemeForSlotDiscovery()
+    {
+        var pageId = Guid.NewGuid();
+        var themes = new ThemeContext();
+        var resolver = Substitute.For<IPageThemeResolver>();
+        resolver.ResolvePageThemeAsync(pageId, false, Arg.Any<CancellationToken>()).Returns("Pub");
+        _service.GetParentPageNodeForZoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(pageId);
+        var seen = new List<string?>();
+        _discovery.DiscoverSlotsAsync(_layoutId, "Layout", Arg.Any<object>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                seen.Add(themes.Current);
+                return new List<string> { "Hero", "Column1" };
+            });
+        var model = new ContentZoneModel(_service, Substitute.For<IContentStore<ContentZoneDTO>>(), _itemStore, _registry,
+            Substitute.For<IRouteRegistrationService>(), _discovery,
+            new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()),
+            pageThemes: resolver, themeContext: themes);
+        Existing(Layout("HeroWithColumns"));
+
+        await model.UpdateItemAsync(Layout("Same"));
+
+        Assert.That(seen, Is.EqualTo(new[] { "Pub", "Pub" }));
+    }
+
 }

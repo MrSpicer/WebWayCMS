@@ -9,6 +9,7 @@ using ModelContextProtocol;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Tenancy;
+using WebWayCMS.Data.Services.Themes;
 using WebWayCMS.Data.Services.Users;
 
 namespace WebWayCMS.Mcp;
@@ -28,6 +29,7 @@ public sealed class SiteToolset
     private readonly ISiteRegistry? _registry;
     private readonly IEnumerable<ICatalogGuard>? _guards;
     private readonly ITenantService? _tenants;
+    private readonly IThemeCatalog? _themes;
 
     public SiteToolset(
         ISiteService sites,
@@ -36,7 +38,8 @@ public sealed class SiteToolset
         ISiteGrantService? grants = null,
         ISiteRegistry? registry = null,
         IEnumerable<ICatalogGuard>? guards = null,
-        ITenantService? tenants = null)
+        ITenantService? tenants = null,
+        IThemeCatalog? themes = null)
     {
         _sites = sites ?? throw new ArgumentNullException(nameof(sites));
         _siteContext = siteContext ?? throw new ArgumentNullException(nameof(siteContext));
@@ -45,25 +48,46 @@ public sealed class SiteToolset
         _registry = registry;
         _guards = guards;
         _tenants = tenants;
+        _themes = themes;
     }
 
     [McpServerTool(Name = "list_sites", ReadOnly = true, OpenWorld = false)]
     [Description("Lists the CMS's sites (the default first) with their host names, marking the current site: the one every other tool reads and writes.")]
     public async Task<IReadOnlyList<McpSiteInfo>> ListSites(CancellationToken ct = default)
+        => (await VisibleSitesAsync(ct)).Select(ToInfo).ToList();
+
+    private async Task<List<SiteInfo>> VisibleSitesAsync(CancellationToken ct)
     {
-        var current = _siteContext.SiteId;
         var sites = await _sites.ListAsync(ct);
         if (_caller?.User != null && _grants != null && _registry != null)
         {
             var visible = await _grants.VisibleSiteIdsAsync(
                 _caller.User, sites.Select(s => s.Id).ToList(), id => _registry.TenantOfSite(id), ct);
             var visibleSet = visible.ToHashSet();
-            sites = sites.Where(s => visibleSet.Contains(s.Id)).ToList();
+            return sites.Where(s => visibleSet.Contains(s.Id)).ToList();
         }
-        return sites
-            .Select(s => new McpSiteInfo(
-                s.Id, s.Name, s.IsDefault, s.Id == current, s.Hostnames, s.DefaultPageLayoutNodeId,
-                s.Cultures?.Select(c => new McpSiteCulture(c.Culture, c.IsDefault, c.IsPublic)).ToList(), KindNames(s)))
+        return sites.ToList();
+    }
+
+    [McpServerTool(Name = "list_themes", ReadOnly = true, OpenWorld = false)]
+    [Description("Lists the installed themes with their supported sides and the sites that use each as public or admin theme.")]
+    public async Task<IReadOnlyList<McpThemeInfo>> ListThemes(CancellationToken ct = default)
+    {
+        var sites = await VisibleSitesAsync(ct);
+        var themes = _themes?.Themes ?? [];
+        return themes
+            .Select(theme => new McpThemeInfo(
+                theme.Name,
+                theme.Title,
+                theme.Manifest.Supports,
+                sites
+                    .Where(s => string.Equals(s.PublicTheme, theme.Name, StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(s.AdminTheme, theme.Name, StringComparison.OrdinalIgnoreCase))
+                    .Select(s => new McpThemeSite(
+                        s.Id, s.Name,
+                        string.Equals(s.PublicTheme, theme.Name, StringComparison.OrdinalIgnoreCase),
+                        string.Equals(s.AdminTheme, theme.Name, StringComparison.OrdinalIgnoreCase)))
+                    .ToList()))
             .ToList();
     }
 
@@ -175,9 +199,33 @@ public sealed class SiteToolset
         return ToInfo(updated);
     }
 
+
+    [McpServerTool(Name = "set_site_themes", Destructive = false, OpenWorld = false)]
+    [Description("Sets a site's public and admin themes. Omitted (null) keeps the current value; an empty string clears it.")]
+    public async Task<McpSiteInfo> SetSiteThemes(
+        Guid siteId,
+        string? publicTheme = null,
+        string? adminTheme = null,
+        CancellationToken ct = default)
+    {
+        await CatalogMcpHelpers.RequireSystemAdminAsync(_caller, _grants, ct);
+        var existing = await _sites.GetAsync(siteId, ct) ?? throw new McpException($"No site found with id '{siteId}'.");
+        await CatalogMcpHelpers.CheckGuardsAsync(_guards, new CatalogOperation("set_site_themes", null, siteId), _caller, ct);
+        var (success, error) = await _sites.SetThemesAsync(
+            siteId,
+            publicTheme ?? existing.PublicTheme,
+            adminTheme ?? existing.AdminTheme,
+            ct);
+        if (!success)
+            throw new McpException(error ?? "The site's themes could not be set.");
+        var updated = await _sites.GetAsync(siteId, ct) ?? throw new McpException($"No site found with id '{siteId}'.");
+        return ToInfo(updated);
+    }
+
     private McpSiteInfo ToInfo(SiteInfo s)
         => new(s.Id, s.Name, s.IsDefault, s.Id == _siteContext.SiteId, s.Hostnames, s.DefaultPageLayoutNodeId,
-            s.Cultures?.Select(c => new McpSiteCulture(c.Culture, c.IsDefault, c.IsPublic)).ToList(), KindNames(s));
+            s.Cultures?.Select(c => new McpSiteCulture(c.Culture, c.IsDefault, c.IsPublic)).ToList(), KindNames(s),
+            s.PublicTheme, s.AdminTheme);
 
     private static Dictionary<string, string>? KindNames(SiteInfo s)
         => s.HostnameKinds?.ToDictionary(k => k.Key, k => k.Value.ToString());

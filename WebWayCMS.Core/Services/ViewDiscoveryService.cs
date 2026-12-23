@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.AspNetCore.Mvc.Razor.Compilation;
 
 using WebWayCMS.Attributes;
+using WebWayCMS.Services.Themes;
 
 namespace WebWayCMS.Services;
 
@@ -16,24 +17,23 @@ namespace WebWayCMS.Services;
 /// the standard ASP.NET view locations (so freshly-added .cshtml files appear in development
 /// without a rebuild).
 ///
+/// The active theme (<see cref="IThemeContext"/>) adds its files ahead of the host's, and its caches are
+/// keyed by theme so a discovery hit and the view rendered for it always come from the same theme.
 /// Widget view files are named <c>{mode}.{variant}.cshtml</c> (mode lowercase, e.g.
 /// <c>view.TwoColumnEqual.cshtml</c>, <c>edit.default.cshtml</c>). Un-prefixed files are ignored:
 /// they are either host-internal states or pre-render-mode leftovers.
 ///
 /// Component views are discovered only where the Razor view engine looks for a (non-area) view
 /// component's views — <c>/Views/Shared/Components/{name}/</c> in a compiled application part or
-/// under the content root — because widget rendering trusts a discovery hit and renders it with no
-/// further fallback. A view under <c>Areas/*</c> or a sibling folder would be reported but could
-/// never load.
-///
-/// Each component's scan is cached for the instance's lifetime. The host registers one shared
-/// instance outside Development (views are compiled, so the set cannot change) and one per request
-/// in Development (so freshly-added .cshtml files show up without a restart).
+/// under the content root, or the active theme's <c>/Themes/{theme}/Views/Shared/Components/{name}/</c> —
+/// because widget rendering trusts a discovery hit and renders it with no further fallback. A view under
+/// <c>Areas/*</c> or a sibling folder would be reported but could never load.
 /// </summary>
 public sealed class ViewDiscoveryService : IViewDiscoveryService
 {
     private readonly IWebHostEnvironment _env;
     private readonly ApplicationPartManager _apm;
+    private readonly IThemeContext _themes;
     private readonly Serilog.ILogger _logger = Serilog.Log.ForContext<ViewDiscoveryService>();
 
     // Widget view resolution calls TryResolveView several times per widget render, and a page
@@ -41,10 +41,14 @@ public sealed class ViewDiscoveryService : IViewDiscoveryService
     // views. Concurrent because the production registration shares one instance across requests.
     private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> _componentViewCache = new(StringComparer.OrdinalIgnoreCase);
 
-    public ViewDiscoveryService(IWebHostEnvironment env, ApplicationPartManager apm)
+    // Layouts are per theme too: the same shared instance serves every site's request.
+    private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _layoutCache = new(StringComparer.OrdinalIgnoreCase);
+
+    public ViewDiscoveryService(IWebHostEnvironment env, ApplicationPartManager apm, IThemeContext? themes = null)
     {
         _env = env ?? throw new ArgumentNullException(nameof(env));
         _apm = apm ?? throw new ArgumentNullException(nameof(apm));
+        _themes = themes ?? new ThemeContext();
     }
 
     /// <summary>
@@ -116,13 +120,16 @@ public sealed class ViewDiscoveryService : IViewDiscoveryService
         if (string.IsNullOrWhiteSpace(controllerName))
             return Array.Empty<string>();
 
+        var theme = CurrentTheme();
         var views = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var contentRoot = _env.ContentRootPath;
 
         // Compiled views from application parts (works in Release/Docker where no files exist on disk)
-        AddCompiledControllerViews(controllerName, views);
+        AddCompiledControllerViews(controllerName, theme, views);
 
         ScanControllerDirectory(Path.Combine(contentRoot, "Views", controllerName), views);
+        if (theme.Length > 0)
+            ScanControllerDirectory(Path.Combine(contentRoot, "Themes", theme, "Views", controllerName), views);
 
         var parentDir = Directory.GetParent(contentRoot);
         if (parentDir != null)
@@ -144,38 +151,44 @@ public sealed class ViewDiscoveryService : IViewDiscoveryService
     /// <summary>The prefix every layout file name a page layout can name starts with.</summary>
     public const string LayoutFilePrefix = "_Layout";
 
-    public IReadOnlyList<string> GetLayouts()
-        => _layouts ??= ScanLayouts();
+    public IReadOnlyList<string> GetLayouts() => _layoutCache.GetOrAdd(CurrentTheme(), ScanLayouts);
 
-    // Layout files only change with a build (or, in Development, a new instance per request), like component views.
-    private IReadOnlyList<string>? _layouts;
+    private string CurrentTheme() => _themes.Current ?? string.Empty;
 
-    private List<string> ScanLayouts()
+    private List<string> ScanLayouts(string theme)
     {
         var layouts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         // Host files first, so a host's casing wins over a package file of the same name.
-        var sharedDirectory = Path.Combine(_env.ContentRootPath, "Views", "Shared");
-        if (Directory.Exists(sharedDirectory))
-        {
-            try
-            {
-                foreach (var file in Directory.GetFiles(sharedDirectory, LayoutFilePrefix + "*.cshtml", SearchOption.TopDirectoryOnly))
-                    AddLayoutName(Path.GetFileName(file), layouts);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warning(ex, "Error scanning directory {Directory} for layouts", sharedDirectory);
-            }
-        }
+        ScanLayoutDirectory(Path.Combine(_env.ContentRootPath, "Views", "Shared"), layouts);
+        if (theme.Length > 0)
+            ScanLayoutDirectory(Path.Combine(_env.ContentRootPath, "Themes", theme, "Views", "Shared"), layouts);
 
         foreach (var segments in EnumerateCompiledViewSegments())
         {
-            if (segments.Length == 3 && TailMatches(segments, "Views", "Shared"))
-                AddLayoutName(segments[^1], layouts);
+            if (segments.Length == 3 && Matches(segments, 0, "Views", "Shared"))
+                AddLayoutName(segments[2], layouts);
+            else if (theme.Length > 0 && segments.Length == 5
+                     && Matches(segments, 0, "Themes", theme, "Views", "Shared"))
+                AddLayoutName(segments[4], layouts);
         }
 
         return layouts.Values.OrderBy(v => v, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private void ScanLayoutDirectory(string directory, Dictionary<string, string> layouts)
+    {
+        if (!Directory.Exists(directory))
+            return;
+        try
+        {
+            foreach (var file in Directory.GetFiles(directory, LayoutFilePrefix + "*.cshtml", SearchOption.TopDirectoryOnly))
+                AddLayoutName(Path.GetFileName(file), layouts);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning(ex, "Error scanning directory {Directory} for layouts", directory);
+        }
     }
 
     private static void AddLayoutName(string fileSegment, Dictionary<string, string> layouts)
@@ -217,42 +230,52 @@ public sealed class ViewDiscoveryService : IViewDiscoveryService
     /// <summary>
     /// Discovers every view file name (without .cshtml) in the component's view locations, unioning
     /// compiled application parts (for Release/Docker) and the content root on disk (for development
-    /// with runtime compilation). Only <c>/Views/Shared/Components/{componentName}/</c> is searched
-    /// (see the type documentation). The result is keyed case-insensitively and maps a normalized
-    /// name to the real casing on disk. Partials/layouts (names starting with '_') are excluded.
+    /// with runtime compilation). Only <c>/Views/Shared/Components/{componentName}/</c> and the active
+    /// theme's <c>/Themes/{theme}/Views/Shared/Components/{componentName}/</c> are searched.
+    /// The result is keyed case-insensitively and maps a normalized name to the real casing on disk.
+    /// Partials/layouts (names starting with '_') are excluded.
     /// </summary>
     private IReadOnlyDictionary<string, string> DiscoverViewFileNames(string componentName)
-        => _componentViewCache.GetOrAdd(componentName, ScanComponentViews);
+    {
+        var theme = CurrentTheme();
+        return _componentViewCache.GetOrAdd($"{theme}|{componentName}", _ => ScanComponentViews(componentName, theme));
+    }
 
-    private IReadOnlyDictionary<string, string> ScanComponentViews(string componentName)
+    private IReadOnlyDictionary<string, string> ScanComponentViews(string componentName, string theme)
     {
         var views = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        // Compiled views from application parts (works in Release/Docker where no files exist on
-        // disk). The full path must match: an Areas/{area}/ prefix is not a non-area location.
         foreach (var segments in EnumerateCompiledViewSegments())
         {
-            if (segments.Length == 5 && TailMatches(segments, "Views", "Shared", "Components", componentName))
-                AddViewName(segments[^1], views);
+            if (segments.Length == 5 && Matches(segments, 0, "Views", "Shared", "Components", componentName))
+                AddViewName(segments[4], views);
+            else if (theme.Length > 0 && segments.Length == 7
+                     && Matches(segments, 0, "Themes", theme, "Views", "Shared", "Components", componentName))
+                AddViewName(segments[6], views);
         }
 
         ScanDirectory(Path.Combine(_env.ContentRootPath, "Views", "Shared", "Components", componentName), views);
+        if (theme.Length > 0)
+            ScanDirectory(Path.Combine(_env.ContentRootPath, "Themes", theme, "Views", "Shared", "Components", componentName), views);
 
         return views;
     }
 
     /// <summary>
     /// Adds compiled view names for a controller by inspecting the relative paths of all compiled
-    /// Razor views registered as application parts. Matches paths whose tail is
-    /// <c>Views/{controllerName}/{viewName}.cshtml</c> (with an optional <c>Areas/{area}/</c> prefix).
-    /// Partials/layouts (names starting with '_') are skipped.
+    /// Razor views registered as application parts. Matches <c>Views/{controllerName}/{viewName}.cshtml</c>
+    /// or the active theme's <c>Themes/{theme}/Views/{controllerName}/{viewName}.cshtml</c>; an area path is
+    /// never a page controller's view. Partials/layouts (names starting with '_') are skipped.
     /// </summary>
-    private void AddCompiledControllerViews(string controllerName, HashSet<string> views)
+    private void AddCompiledControllerViews(string controllerName, string theme, HashSet<string> views)
     {
         foreach (var segments in EnumerateCompiledViewSegments())
         {
-            if (TailMatches(segments, "Views", controllerName))
-                AddViewName(segments[^1], views);
+            if (segments.Length == 3 && Matches(segments, 0, "Views", controllerName))
+                AddViewName(segments[2], views);
+            else if (theme.Length > 0 && segments.Length == 5
+                     && Matches(segments, 0, "Themes", theme, "Views", controllerName))
+                AddViewName(segments[4], views);
         }
     }
 
@@ -266,25 +289,14 @@ public sealed class ViewDiscoveryService : IViewDiscoveryService
             views.Add(fileName);
     }
 
-    /// <summary>
-    /// Returns true when the segments immediately preceding the final (file) segment match
-    /// <paramref name="expected"/> case-insensitively. The final segment is the view file itself,
-    /// so a path matches when its tail is <c>{expected...}/{file}</c> (with any leading segments,
-    /// e.g. an <c>Areas/{area}/</c> prefix, allowed).
-    /// </summary>
-    private static bool TailMatches(string[] segments, params string[] expected)
+    /// <summary>True when the segments at <paramref name="offset"/> equal <paramref name="expected"/> case-insensitively.</summary>
+    private static bool Matches(string[] segments, int offset, params string[] expected)
     {
-        // Need expected segments plus the trailing file segment.
-        if (segments.Length < expected.Length + 1)
-            return false;
-
-        var offset = segments.Length - 1 - expected.Length;
         for (var i = 0; i < expected.Length; i++)
         {
             if (!segments[offset + i].Equals(expected[i], StringComparison.OrdinalIgnoreCase))
                 return false;
         }
-
         return true;
     }
 
