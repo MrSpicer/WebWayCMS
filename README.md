@@ -238,6 +238,11 @@ Generated EF migrations, the scaffolded ASP.NET Identity Razor Pages, and the
 database/Identity-seeding and migration orchestration in `WebWayCMS/Startup/` and
 `WebWayCmsApplicationBuilderExtensions` are excluded from coverage (validated by running the app).
 
+### Continuous integration
+
+`.github/workflows/ci.yml` builds and tests the solution on every push to `main` and on pull
+requests targeting `main` (Release build, full test suite with the 100% coverage gate).
+
 ### Integration host (end-to-end)
 
 The integration host lives at **[WebWayCMS.TestHost](https://github.com/MrSpicer/WebWayCMS.TestHost)** —
