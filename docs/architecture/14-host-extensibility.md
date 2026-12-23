@@ -272,6 +272,14 @@ builder.Services.AddScoped<MyRoutableViewComponent>();
 builder.Services.AddScoped<IRoutableViewComponent>(sp => sp.GetRequiredService<MyRoutableViewComponent>());
 ```
 
+### Theme packages (`AddTheme`)
+
+A host (or a module) registers a theme package with `cms.AddTheme(assembly)`. The assembly is a Razor class library with an
+embedded `theme.json` and views under `Themes/{name}/Views/`, including required `_ViewStart.cshtml` and
+`_ViewImports.cshtml`. Only its compiled views are registered as an MVC application part; its controllers and view
+components are never registered. Registration fails at startup on a duplicate name, invalid manifest, compiled view
+outside `Themes/{name}/`, or missing required files. See [25-themes](25-themes.md).
+
 ### Host widgets and render modes
 
 Host widgets participate in [render modes](../widget-system.md#render-modes) exactly like the
@@ -301,6 +309,12 @@ walks every `[data-prop]` element in the form and writes its `.value`, and the J
 has no tolerance for malformed shapes: a throw there silently drops the *entire* saved configuration,
 not just the offending field. A component that renders multiple inputs sharing one name (e.g. a radio
 group) is therefore safe only on **model-bound** forms (a content type's own upsert form).
+
+### Theme packages in a rendering-only host
+
+A rendering-only host serves no shared filesystem with the admin host. Reference and call `AddTheme` in the rendering host
+too; a site whose theme only the admin host has renders without that theme on the rendering host (with a warning). The
+worked theme in `WebWayCMS.TestHost` is registered from the shared `SiteHostSetup`.
 
 ### Translating a Host's Own Types
 

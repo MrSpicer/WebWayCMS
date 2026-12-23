@@ -1,5 +1,39 @@
 # Release Notes
 
+## 0.0.10
+
+### Themes
+A site can now choose a **public theme** and an **admin theme** from installed Razor class libraries. See
+[Themes](architecture/25-themes.md).
+
+- One theme can style both sides, or just one; two sites in one installation can use different themes. Themes win over
+  host and package views, while views they don't replace stay available.
+- Theme packages are deployed (a compiled RCL with an embedded `theme.json` and views under `Themes/{name}/Views/`) and
+  registered with `cms.AddTheme(assembly)`, including on rendering-only hosts.
+- `Sites.PublicTheme` / `AdminTheme` (Kernel migration `Themes`), mirrored to tenant databases, are set by seed
+  `publicTheme`/`adminTheme` (filled only while null) and MCP `set_site_themes`; MCP `list_themes` lists installed themes
+  and their sites.
+- **Admin/account styles:** `_LayoutAdmin` and `_IdentityLayout` link the active theme's `admin.styles`/`account.styles`.
+- **Picker and zone editor:** views from both active site themes are offered, labelled with their theme, when no page is
+  known; the zone editor uses the edited page's theme for widgets, slots and view pickers while keeping the admin shell.
+- A missing page `ViewName` falls back to the controller default view with a warning; the Page Layouts list flags a layout
+  file missing from the public theme and base views.
+- `Themes:Ignore` (`Admin`, `Public`, `All`) disables themes for a side or both.
+- The TestHost's second site uses the worked `Worked` theme.
+
+### What changes on upgrade
+- Prerequisites: apply the additive Kernel migration `Themes` (`Sites.PublicTheme`, `Sites.AdminTheme`).
+- Reference the same theme package and call `AddTheme` on rendering-only hosts; they share no filesystem with the admin.
+- Themes that replace admin screens or `_LayoutAdmin` are tied to the CMS version (admin view models and CKEditor SRI
+  hashes change). Prefer `admin.styles` and the `--admin-*` properties where possible.
+
+### Changes in host code
+- New builder/API: `IWebWayCmsBuilder.AddTheme(assembly)`, `IThemeContext`, `IThemeCatalog`, `IThemeViewDiscovery`,
+  `IPageThemeResolver`, `ISiteService.SetThemesAsync`, `ISiteRegistry.ThemesOf`; new optional constructor parameters on
+  the view pickers and admin registry handlers.
+- A host that substitutes `ISiteRegistry` or `IViewDiscoveryService` must implement `ThemesOf` and accept the theme
+  context in discovery. Theme packages ship required `_ViewStart.cshtml`/`_ViewImports.cshtml` and reuse CMS tag helpers.
+
 ## 0.0.9
 
 ### Recycle bin

@@ -33,7 +33,7 @@ but a user's roles are granted per site ([Area 8](08-identity-auth.md#1-role-mod
 
 | Piece | What it does |
 |---|---|
-| `Sites` table (`SiteDTO`) | `Id`, `Name`, `IsDefault` (at most one; filtered unique index `UX_Sites_Default`), `CreatedUtc`, `TenantId`, `DefaultPageLayoutNodeId` (nullable FK → `ContentNodes`, Restrict: the page layout of pages that pick none; set only by the seed, in the database of the site's tenant). Not versioned and not a content node, since nodes point at sites. |
+| `Sites` table (`SiteDTO`) | `Id`, `Name`, `IsDefault` (at most one; filtered unique index `UX_Sites_Default`), `CreatedUtc`, `TenantId`, `DefaultPageLayoutNodeId` (nullable FK → `ContentNodes`, Restrict: the page layout of pages that pick none; set only by the seed, in the database of the site's tenant), `PublicTheme` and `AdminTheme` (nullable installed theme names, max 64; copied by `TenantMirror`, see [25-themes](25-themes.md)). Not versioned and not a content node, since nodes point at sites. |
 | `SiteHostnames` table (`SiteHostnameDTO`) | `SiteId`, `Hostname` (lowercase, **unique across all sites**), `IsPrimary`, `Kind` (`Both`, `Public` or `Admin`, §3). |
 | `SiteCultures` table (`SiteCultureDTO`) | `SiteId`, `Culture` (lowercase BCP 47, unique per site), `IsDefault` (one per site), `IsPublic` (default on), `Order`. The site's enabled languages. The default culture maps to the `""` variant and its URLs are bare; every other enabled public culture is a URL prefix (`/fr-ca/about`). A culture declared `"public": false` is **admin-only**: usable in the admin and `/_preview?culture=`, but its prefix is never stripped (so a prefixed request is a 404), it gets no `hreflang` links and it never serves as a fallback for another public culture. The default culture is always public. Site configuration, not content. |
 | `ContentNodes.SiteId`, `CMSRoutes.SiteId` | FK → `Sites` (Restrict); required on routes. |
@@ -54,6 +54,7 @@ order. The block marked `"default": true`, else the first, is the default site.
 - **No site yet:** every declared site is created under its declared id. With none declared, a default site is generated
   (`"Default site"`).
 - **A declared site exists:** its name, host names and cultures are synced, so a seed change takes effect on the next boot.
+  `publicTheme` and `adminTheme` fill only an empty setting and never replace an existing theme.
 - **A declared site is new:** it is created beside the others.
 - **The declared default is not in the database, and no block names the site that is the default there:** the existing one is
   kept, with a warning, and the declaration is ignored. The content of its files goes to the existing default site.
@@ -277,6 +278,10 @@ public), and a culture that is already a route's first segment is skipped with a
 ledger) and synced on every boot, so the seed owns it; `ISiteService.SetDefaultPageLayoutAsync` writes it, and a change
 counts as a public change (cache bump). A page layout that is a site's default can't be deleted. The block is not part
 of any item's hash, so adding it re-applies nothing.
+
+`publicTheme` and `adminTheme` fill only while the site's stored value is null. `ISiteService.SetThemesAsync(siteId,
+publicTheme, adminTheme)` validates installed themes and their supported sides, saves, mirrors and invalidates the
+registry. `Themes:Ignore` (`Admin`, `Public`, `All`) disables themes for a side. See [25-themes](25-themes.md).
 
 ## 10. Tenants
 
