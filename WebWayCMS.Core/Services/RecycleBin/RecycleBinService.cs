@@ -30,10 +30,12 @@ public sealed class RecycleBinService : IRecycleBinService
     private readonly ContentRelationRegistry _relations;
     private readonly IContentActorContext _actors;
     private readonly IContentPermissionFilters? _filters;
+    private readonly IPermissionService? _permissions;
 
     public RecycleBinService(
         IRecycleBinStore bin, IContentDeleteService deletes, IContentLifecycle lifecycle, ICmsTransaction transaction,
-        ContentRelationRegistry relations, IContentActorContext actors, IContentPermissionFilters? filters = null)
+        ContentRelationRegistry relations, IContentActorContext actors, IContentPermissionFilters? filters = null,
+        IPermissionService? permissions = null)
     {
         _bin = bin ?? throw new ArgumentNullException(nameof(bin));
         _deletes = deletes ?? throw new ArgumentNullException(nameof(deletes));
@@ -42,12 +44,13 @@ public sealed class RecycleBinService : IRecycleBinService
         _relations = relations ?? throw new ArgumentNullException(nameof(relations));
         _actors = actors ?? throw new ArgumentNullException(nameof(actors));
         _filters = filters;
+        _permissions = permissions;
     }
 
     public async Task<RecycleBinPage> ListAsync(RecycleBinListQuery query, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (_filters is not { IsActive: true } filters)
+        if (_filters is not { IsActive: true } filters || await MayEmptyAsync(ct))
             return await _bin.ListAsync(query, ct);
 
         Expression<Func<ContentVersion, bool>>? visible = null;
@@ -65,6 +68,11 @@ public sealed class RecycleBinService : IRecycleBinService
             CreatedBy = _actors.Current.UserId,
         }, ct);
     }
+
+    /// <summary>Who may empty the bin may purge every entry, so sees them all.</summary>
+    private async Task<bool> MayEmptyAsync(CancellationToken ct)
+        => _permissions != null
+           && (await _permissions.CheckAsync(PermissionSubject.From(_actors.Current.Principal), new PermissionRequest(KernelPermissions.EmptyRecycleBin), ct)).Allowed;
 
     public Task<IReadOnlyList<string>> ListContentTypesAsync(CancellationToken ct = default) => _bin.ListContentTypesAsync(ct);
 

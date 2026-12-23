@@ -1,5 +1,50 @@
 # Release Notes
 
+## 0.0.9
+
+### Recycle bin
+Deleting content no longer frees it at once: it moves to the recycle bin, where it can be restored or deleted for good. See
+[Content relations §5](architecture/17-content-relations.md#recycle-bin).
+
+- **Delete** (admin, MCP `delete_content`/`delete_child`/`delete_variant`) moves the item, with everything that went with it
+  before (a page's child pages, zones and widgets; an article list's articles), to the bin as one entry. Its routes are removed
+  and nothing of it is served; its versions, relations and page history are kept. A deleted translation is an entry of its
+  own. The registries (content types, widgets, page types, form components) and CMS route rows are still deleted for good, and
+  so is a single version.
+- **Restore** brings the entry back as **unpublished drafts** (publish it to put it live again). A slug taken meanwhile gets a
+  suffix (`about-2`). A parent still in the bin must be restored first; when the parent is gone, the restore asks for a new
+  one (or the top level). References that were detached by the delete are not linked again, and a publish date that passed
+  meanwhile does not fire.
+- **Delete for good** (purge) removes an entry and its page history; **Empty bin** purges every entry of the site.
+- **Admin:** a Recycle bin page under the Dashboard (`/wadmin/recycle-bin`) lists the entries the user may restore or purge,
+  with a type filter. Delete dialogs say "Move to recycle bin".
+- **MCP:** `list_deleted_content`, `restore_deleted_content`, `purge_deleted_content`, `empty_recycle_bin`.
+- **Permissions:** `content.restore-deleted` (Editors get it by default), `content.purge`, and the named `recyclebin.empty`,
+  which purges anything. A user may purge an entry without `content.purge` when they created every item in it.
+- **Retention:** entries older than 30 days are deleted for good on the admin host. Set the days with
+  `DataRetention:RecycleBin` (`0` keeps them forever) and how often it runs with `DataRetention:Interval` (default 6 hours).
+  See [Bootstrap §3](architecture/07-cms-bootstrap.md#3-what-addwebwaycmsadmin-adds).
+- A media file that only binned images use cannot be deleted until they are purged; the message says so.
+- Fixed: deleting a translation could renumber the item's later versions.
+
+### What changes on upgrade
+- **Storage is not freed at a delete.** Deleted content stays in the database until it is purged by hand or by retention.
+- **Deleting a page no longer deletes its page history** at once; that happens when the entry is purged.
+- Editors receive `content.restore-deleted` at the next boot (a new default rule). Nobody but Admin may purge until a rule
+  allows `content.purge`.
+- Prerequisites: apply the additive Kernel migration `RecycleBin` (`RecycleBinEntries`, `RecycleBinEntryNodes`,
+  `ContentVersions.RecycleBinEntryId`).
+
+### Changes in host code
+| Before | Now |
+|---|---|
+| A content type's delete removed its rows | It moves them to the bin; `DeleteSelfAsync` is still the permanent delete and is what a purge calls, so a model that overrides only `DeleteSelfAsync` needs no change. Override `UsesRecycleBin => false` for a type whose delete must stay permanent |
+| A delete of a route-bearing type removed its routes in `DeleteSelfAsync` | The bin removes every route the members own or project (`ICMSRouteService.DeleteByNodesAsync`); nothing per type |
+
+New members a host that substitutes these must implement: `IContentDeleteService.MoveToBinAsync` / `PurgeAsync`,
+`ICMSRouteService.DeleteByNodesAsync`, `IContentZoneService.ReturnStrayItemsAsync`. New services: `IRecycleBinService`,
+`IRecycleBinStore`, `IRecycleBinWriter`, `IDataRetentionRule` (a module's own retention rules).
+
 ## 0.0.8
 
 ### Granular permissions

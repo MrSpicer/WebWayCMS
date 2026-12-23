@@ -149,7 +149,10 @@ like the admin and Identity pages: see [09-cms-presentation](09-cms-presentation
 ## 9. Variants API
 
 `delete_variant` distinguishes a missing variant from a live one (`IContentStore.DeleteVariantAsync` returns
-`ContentWriteResult`). Segment values (admin `?segment=`, MCP, seed, store backstop) are trimmed, limited to 64
+`ContentWriteResult`). A deleted translation goes to the recycle bin as an entry of its own: its versions are tagged
+(`RecycleBinEntryId`), lose `IsCurrentDraft` and drop out of version history, `GetVariantsAsync` and the variant lookups,
+while version numbers still count them. Restoring it brings it back as an unpublished draft; a translation started again
+meanwhile blocks that ([17 §5](17-content-relations.md#recycle-bin)). Segment values (admin `?segment=`, MCP, seed, store backstop) are trimmed, limited to 64
 characters, and a non-empty segment must be listed by the registered `segment` `IContentVariantAxis` (no segment axis
 means no non-empty segment). Changing the seed's default culture is refused with a warning (see [Site
 Cultures](#2-site-cultures)).

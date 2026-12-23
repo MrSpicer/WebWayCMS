@@ -306,6 +306,42 @@ public class RecycleBinServiceTests
     }
 
     [Test]
+    public async Task ListAsync_WhoMayEmptyTheBin_SeesEveryEntry()
+    {
+        var filters = Substitute.For<IContentPermissionFilters>();
+        filters.IsActive.Returns(true);
+        var permissions = Substitute.For<IPermissionService>();
+        permissions.CheckAsync(Arg.Any<PermissionSubject>(), Arg.Is<PermissionRequest>(r => r.Permission == KernelPermissions.EmptyRecycleBin), Arg.Any<CancellationToken>())
+            .Returns(new PermissionDecision(true, PermissionDecisionReason.Rule));
+        var page = new RecycleBinPage([_entry], 1);
+        _bin.ListAsync(Arg.Is<RecycleBinListQuery>(q => q.Visible == null && q.CreatedBy == null), Arg.Any<CancellationToken>()).Returns(page);
+
+        var listed = await new RecycleBinService(_bin, _deletes, _lifecycle, _transaction, _relations, _actors, filters, permissions)
+            .ListAsync(new RecycleBinListQuery());
+
+        Assert.That(listed, Is.SameAs(page));
+        await filters.DidNotReceiveWithAnyArgs().ForAsync(default!, default!, default);
+    }
+
+    [Test]
+    public async Task ListAsync_WhoMayNotEmptyTheBin_IsFiltered()
+    {
+        var filters = Substitute.For<IContentPermissionFilters>();
+        filters.IsActive.Returns(true);
+        var permissions = Substitute.For<IPermissionService>();
+        permissions.CheckAsync(Arg.Any<PermissionSubject>(), Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new PermissionDecision(false, PermissionDecisionReason.NoRule));
+        RecycleBinListQuery? asked = null;
+        _bin.ListContentTypesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _bin.ListAsync(Arg.Do<RecycleBinListQuery>(q => asked = q), Arg.Any<CancellationToken>()).Returns(new RecycleBinPage([], 0));
+
+        await new RecycleBinService(_bin, _deletes, _lifecycle, _transaction, _relations, _actors, filters, permissions)
+            .ListAsync(new RecycleBinListQuery());
+
+        Assert.That(asked!.Visible, Is.Not.Null);
+    }
+
+    [Test]
     public async Task ListAsync_Filtered_AnEmptyBin_ListsNothing()
     {
         _bin.ListContentTypesAsync(Arg.Any<CancellationToken>()).Returns([]);

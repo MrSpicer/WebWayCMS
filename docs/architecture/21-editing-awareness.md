@@ -129,7 +129,8 @@ MCP writes therefore need no extra code. They are recorded with `Via = Mcp` and 
      - Rows carrying the caller's own `EditorSessionId` are left out, but they still advance the cursor.
   4. Returns the new cursor and the server clock.
 
-  **`makesStale`** is true for `Created`, `Edited`, `Restored`, `PublishReverted` and `Deleted`. `Published`,
+  **`makesStale`** is true for `Created`, `Edited`, `Restored`, `PublishReverted`, `Deleted` (moved to the recycle
+  bin), `RestoredFromBin` and `Purged`. `Published`,
   `Unpublished`, `VersionDeleted`, `Submitted`, `Approved` and `Rejected` are informational (a review action changes no
   content).
 - **`ListActiveForNodesAsync(user, ids)`** serves the list rows, at most 200 ids. An editor counts for its item and for

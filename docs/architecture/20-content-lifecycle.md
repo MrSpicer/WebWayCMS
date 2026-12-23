@@ -50,7 +50,8 @@ the **actor** to it, which makes it a `ContentLifecycleRequest`.
 | `Save` | create or edit (`NodeId` null on a create); a zone item's add, update and remove |
 | `Publish` / `Unpublish` | publish or take down; a page's publish also covers its zone items |
 | `Restore` | restore a historical version (`NodeId` null when the version is unknown) |
-| `Delete` / `DeleteVersion` | delete an item (with its containment cascade) or one version |
+| `Delete` / `DeleteVersion` | delete an item (with its containment cascade) to the recycle bin, or one version for good |
+| `RestoreDeleted` / `Purge` | bring a recycle bin entry back, or delete it for good ([17](17-content-relations.md#recycle-bin)); `ContentOperation.RecycleBinEntryId` names the entry |
 | `Move` | move a child under another parent, or a zone item to another zone |
 | `Reorder` | reorder children: `ContentTypeKey` is the children's type, `NodeId` is the **parent** (e.g. the zone) |
 | `Revert` / `Discard` | page-history revert to an entry, or discard unpublished changes (on the page or page layout) |
@@ -139,6 +140,9 @@ else it asks the permission rules ([Area 24](24-permissions.md#5-writes)) for th
 item with its creator, draft state and containment parents. A controller or toolset built without the gate (unit tests)
 refuses every write.
 
+**`RecycleBinLifecycleGuard`** (every host) refuses every action but `Delete`, `RestoreDeleted` and `Purge` on an item in the
+recycle bin, with `InBinMessage`: a binned item cannot be saved, published, moved or have a version restored.
+
 ## 5. Actors and System Writes
 
 `IContentActorContext.Current` is a `ContentActor(UserId, Principal, IsSystem)`:
@@ -172,7 +176,8 @@ public interface IContentLifecycleHandler
 A `ContentLifecycleEvent(Request, Changes, OccurredUtc, IsGated)` carries the action's request and the
 `ContentChange`s it committed. Each change records `NodeId`, `ContentTypeKey`, `VersionId`, `ChangeSetId` and
 `Kind`. The kinds are `Created`, `Edited`, `Published`, `Unpublished`, `PublishReverted`, `Restored`,
-`Deleted` and `VersionDeleted`. `ContentStore<T>` reports every successful write through
+`Deleted` (moved to the recycle bin), `VersionDeleted`, `Submitted`, `Approved`, `Rejected`, `RestoredFromBin` and
+`Purged` (deleted for good). `ContentStore<T>` reports every successful write through
 `IContentChangeRecorder`, which is the scope's `ContentLifecycle`.
 
 - **After the commit, never before.** A write inside a transaction counts once the outermost transaction

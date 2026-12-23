@@ -53,7 +53,7 @@ IPageReader, IArticleReader, IImageReader, IContentBlockReader, IContentZoneRead
 
 **Parent and child types:**
 - Every type has a **write handler** (`ContentWriteHandler<TDto>`, registered with `AddContentWriteHandler<T>()` in both modes) and an **admin handler** (`AdminCrudModel<TDto>`, registered with `AddAdminCrudHandler<T>()` in admin mode), which gives it its own admin list/edit UI and MCP tools.
-- A type that belongs to another (an article to its list, a page to its parent page, a zone item to its zone) declares a **containment** relation on its upsert view model (`[ContentRelation("<parent>", Kind = ContentRelationKind.Containment)]`). The parent's edit screen then lists its children with a **New** link that preselects the parent, the children are deleted with the parent, and MCP's child tools reach them — with no per-type code. See [Content Relations](architecture/17-content-relations.md).
+- A type that belongs to another (an article to its list, a page to its parent page, a zone item to its zone) declares a **containment** relation on its upsert view model (`[ContentRelation("<parent>", Kind = ContentRelationKind.Containment)]`). The parent's edit screen then lists its children with a **New** link that preselects the parent, the children are deleted with the parent (to the recycle bin, and restored with it), and MCP's child tools reach them — with no per-type code. See [Content Relations](architecture/17-content-relations.md).
 
 When adding a new standalone content type, write one of each.
 
@@ -332,7 +332,8 @@ public sealed class MyContentModel : ContentWriteHandler<MyContentDTO>
     public override Task<object?> GetRestoreVersionViewModelAsync(Guid historicalId, CancellationToken ct = default)
         => MapRestoreAsync(historicalId, _mapper.Map<MyContentUpsertViewModel>, ct);
 
-    // Override DeleteSelfAsync only to delete more than this node (the base deletes it from Store).
+    // Override DeleteSelfAsync only to delete more than this node (the base deletes it from Store). A delete moves
+    // the item to the recycle bin; DeleteSelfAsync runs when it is purged. Override UsesRecycleBin => false to skip the bin.
 }
 
 // Its admin screens, which the MCP tools drive too. Every write is delegated to MyContentModel.

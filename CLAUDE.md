@@ -52,7 +52,7 @@ put new detail there, not here** (add here only a rule that is easy to break wit
 | Host tables/migrations, `IWebWayCmsBuilder`, modules | [14-host-extensibility](docs/architecture/14-host-extensibility.md) |
 | JSON seed files, `@seed:`/`@media:` | [15-content-seeding](docs/architecture/15-content-seeding.md) |
 | Media and images | [16-media-and-images](docs/architecture/16-media-and-images.md) |
-| `[ContentRelation]`, containment, delete cascade, config relations | [17-content-relations](docs/architecture/17-content-relations.md) |
+| `[ContentRelation]`, containment, delete cascade, config relations, recycle bin | [17-content-relations](docs/architecture/17-content-relations.md) |
 | Output/data cache, generation stamp, registries | [18-caching](docs/architecture/18-caching.md) |
 | Sites, tenants, per-site settings, isolated hosts | [19-sites](docs/architecture/19-sites.md) |
 | Guards, lifecycle events, actors | [20-content-lifecycle](docs/architecture/20-content-lifecycle.md) |
@@ -80,6 +80,8 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - Edits are drafts until an explicit publish, including zone items (published with their page or page layout) and slug/
   route/parent changes. Pass `expectedVersionNumber` through every write; a conflict returns `StaleVersionMessage`.
 - Removing a zone item saves an `IsActive=false` version; it is never a delete.
+- A content delete moves the item to the **recycle bin** (`IsDeleted`, routes removed, rows kept); `DeleteSelfAsync` is the
+  permanent delete a purge runs. Code that frees or reuses data on a delete must wait for the purge.
 - **Every write entry point runs inside the lifecycle gate** (`Lifecycle.RunAsync` / `RunGatedAsync`). In a
   `ContentWriteHandler` override the protected `…CoreAsync` hook (and `DeleteSelfAsync`), not the public method. A log entry
   "Content write outside the lifecycle gate" means one was missed.

@@ -78,7 +78,7 @@ public record ContentNode
     public Guid SiteId { get; set; }           // the node's site (FK → Sites); set at create, never by a save
     public DateTime CreatedUtc { get; set; }
     public Guid? CreatedBy { get; set; }
-    public bool IsDeleted { get; set; }
+    public bool IsDeleted { get; set; }        // in the recycle bin (see below); every read skips it
     public bool IsArchived { get; set; }
     public bool IsHidden { get; set; }
 }
@@ -121,6 +121,7 @@ public record ContentVersion
     public string? ChangeNote { get; set; }
     public Guid ChangeSetId { get; set; }
     public List<CustomField> CustomFields { get; set; } = new();  // JSONB
+    public Guid? RecycleBinEntryId { get; set; }   // a binned translation's versions; no FK
 }
 ```
 
@@ -235,6 +236,16 @@ DB backstop:
 > constraints and ignores transactions, so the indexes themselves can only be verified against real
 > PostgreSQL (via `./scripts/StartIntegrationHost.sh`), not unit tests. See the note in
 > `tests/WebWayCMS.Data.Tests/TestContexts.cs`.
+
+### `RecycleBinEntryDTO` / `RecycleBinEntryNodeDTO` — the recycle bin
+
+One `RecycleBinEntries` row per delete (site, the item's node, content type and title, `Culture`/`Segment` for a binned
+translation, `DeletedUtc`, `DeletedBy`), with one `RecycleBinEntryNodes` row per member node and its depth below the item
+(the purge order). The members' nodes carry `IsDeleted`; a translation's versions carry `RecycleBinEntryId`. The entry
+names nodes without a foreign key, so a member purged on its own (a module's purge) leaves no broken key. Both tables
+are site-scoped by the `Site` query filter. `IRecycleBinStore` (`RecycleBinStore`) moves, lists, restores and removes
+entries; `IRecycleBinWriter` (implemented by `ContentStore<T>`) is the per-type part (restore a binned item's versions as
+drafts, purge a translation's versions). Semantics: [17 §5](17-content-relations.md#recycle-bin).
 
 ### `CustomField`
 
@@ -504,7 +515,7 @@ item that has sat in its zone tree. Snapshot mode without a snapshot falls back 
 | `PublishAsync(nodeId)` | Promotes the current draft to `Published`; archives any prior published version. |
 | `UnpublishAsync(nodeId)` | Published current → `Draft`; or, with a separate draft, archives the published row and leaves the draft. |
 | `RestoreAsync(versionId)` | Clones the historical type-table row + `ContentVersion` (and its relations) into a new draft at the DTO level (no ViewModel round-trip, so no field is dropped). |
-| `DeleteAsync(nodeId, softDelete)` | Soft ⇒ `Node.IsDeleted = true`; hard ⇒ removes type rows, versions (their relation rows cascade), and node, and every page-history snapshot that captured one of those versions. This deletes one node only; the relation cascade (children, owned targets, references) is `ContentDeleteService`'s job, one layer up. |
+| `DeleteAsync(nodeId, softDelete)` | Soft ⇒ `Node.IsDeleted = true` (the recycle bin marks its members through `IRecycleBinStore` instead); hard ⇒ removes type rows, versions (their relation rows cascade), and node, and every page-history snapshot that captured one of those versions. This deletes one node only; the relation cascade (children, owned targets, references) is `ContentDeleteService`'s job, one layer up. |
 | `DeleteVersionAsync(versionId)` | Removes a single version row + its type row — **but refuses the highest-numbered version** for the node (matching the admin UI, which hides Delete on the latest version; a node's single version is its max) **and any version whose `State` is `Published`** — that version is what is live, and deleting it would silently unpublish content while route projections keep resolving; unpublish first, then the row deletes as an ordinary Archived version. Snapshots that captured the version go with it (user-initiated deletes of captured versions are refused earlier, by the handlers). |
 
 **Concurrency:** the unique index `UX_ContentVersion_Number` is the backstop; `ContentStore<T>` catches
@@ -562,6 +573,7 @@ routes, invalidated on every write and on every cross-host generation bump — s
 | `IsPatternAvailableAsync(pattern, excludeNodeId?, excludeRouteId?, ct?, excludeRouteNodeId?)` | `true` if no route occupies that pattern in the write culture or an overlapping fallback culture (optional exclusions for edit-in-place and same route item; NULL-owner rows are handled explicitly, not dropped by SQL three-valued logic) |
 | `UpsertAsync(route)` | Keys the replace on `(OwningContentNodeId, Pattern)`; returns `(bool Success, string? ErrorMessage, CMSRouteDTO? Route)` — a foreign owner on the same pattern is a collision (failure), never a silent steal |
 | `DeleteAsync(id)` / `DeleteByOwningContentAsync(nodeId)` | Hard-delete route(s) |
+| `DeleteByNodesAsync(nodeIds)` | Hard-deletes every route a node owns or a route item names, for a move to the recycle bin (a restore leaves the item unpublished; its publish adds them again) |
 
 Three registration services back the registries (form components are unversioned and expose a full
 CRUD surface — `UpsertAsync`/`DeleteAsync` — alongside the reads):
