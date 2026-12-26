@@ -188,6 +188,25 @@ public static class McpToolHelpers
             throw new McpException($"This action requires the '{ContentPermissions.View}' permission on '{contentType}'.");
     }
 
+    /// <summary>
+    /// Refuses a read of a content type's form (its fields, no item) unless the caller may view or create items of the type,
+    /// at least their own. Without the service (unit tests) every read is allowed.
+    /// </summary>
+    public static async Task RequireTypeFormAsync(
+        IMcpCaller caller, IPermissionService? permissions, string contentType, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        if (permissions == null)
+            return;
+        var subject = PermissionSubject.From(caller.User);
+        foreach (var permission in new[] { ContentPermissions.View, ContentPermissions.Create })
+            if ((await permissions.CheckAsync(subject,
+                new PermissionRequest(permission) { ContentType = contentType, CreatedBy = subject.UserId }, ct)).Allowed)
+                return;
+        throw new McpException(
+            $"This action requires the '{ContentPermissions.View}' or '{ContentPermissions.Create}' permission on '{contentType}'.");
+    }
+
     /// <summary>Refuses the call unless the caller holds the content <paramref name="permission"/> on <paramref name="nodeId"/>.</summary>
     public static async Task RequireOnItemAsync(
         IMcpCaller caller, IItemPermissions? items, string permission, Guid nodeId, CancellationToken ct = default)

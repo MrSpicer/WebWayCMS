@@ -1245,6 +1245,9 @@
   <data name="This item is in the recycle bin: restore it first." xml:space="preserve">
     <value>Este elemento está en la papelera: restáurelo primero.</value>
   </data>
+  <data name="You are not allowed to redact this content." xml:space="preserve">
+    <value>No tiene permiso para anonimizar este contenido.</value>
+  </data>
   <data name="You are not allowed to permanently delete this content." xml:space="preserve">
     <value>No tiene permiso para eliminar definitivamente este contenido.</value>
   </data>

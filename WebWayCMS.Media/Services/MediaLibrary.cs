@@ -101,6 +101,7 @@ public sealed class MediaLibrary : IMediaLibrary
         _context.Set<MediaBlobDTO>()
             .AsNoTracking()
             .OrderByDescending(b => b.CreatedUtc)
+            .ThenBy(b => b.Hash)
             .Skip(skip < 0 ? 0 : skip)
             .Take(take < 1 ? 1 : take)
             .ToListAsync(ct);

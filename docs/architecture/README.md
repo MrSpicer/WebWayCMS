@@ -232,6 +232,10 @@ Per-site public and admin themes from compiled Razor class libraries: `AddTheme`
 theme selects lookup before host/package views, seed/MCP select themes, and the zone editor, pickers and admin/account
 styles follow the page and side. Theme packages must be deployed to rendering-only hosts too.
 
+### [Area 27: Personal Data Redaction](27-personal-data-redaction.md)
+Replaces a chosen text in every version of one item, in place: what it rewrites, routes, page history, and the seed
+ledger.
+
 ---
 
 ## Dependency Direction Guide

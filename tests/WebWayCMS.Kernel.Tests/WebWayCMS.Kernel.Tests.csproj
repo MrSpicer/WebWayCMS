@@ -5,6 +5,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" />
     <ProjectReference Include="..\..\WebWayCMS.Kernel\WebWayCMS.Kernel.csproj" />
     <ProjectReference Include="..\Fixtures\ThemeFixture\ThemeFixture.csproj" />
   </ItemGroup>

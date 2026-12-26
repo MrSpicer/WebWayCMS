@@ -29,9 +29,12 @@ public class MediaApiController : ControllerBase
     private readonly IMediaLibrary _mediaLibrary;
     private readonly MediaOptions _options;
     private readonly ISiteSettings? _siteSettings;
+    private readonly IMediaAccess? _access;
 
-    public MediaApiController(IMediaLibrary mediaLibrary, IOptions<MediaOptions> options, ISiteSettings? siteSettings = null)
+    public MediaApiController(
+        IMediaLibrary mediaLibrary, IOptions<MediaOptions> options, ISiteSettings? siteSettings = null, IMediaAccess? access = null)
     {
+        _access = access;
         _mediaLibrary = mediaLibrary ?? throw new ArgumentNullException(nameof(mediaLibrary));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _siteSettings = siteSettings;
@@ -104,13 +107,13 @@ public class MediaApiController : ControllerBase
         }
     }
 
-    /// <summary>Lists catalogued media, newest first. Metadata only — never bytes.</summary>
+    /// <summary>Lists catalogued media the user is served, newest first. Metadata only — never bytes.</summary>
     [HttpGet("list")]
     public async Task<IActionResult> List(int skip = 0, int take = 100, CancellationToken ct = default)
     {
         try
         {
-            var blobs = await _mediaLibrary.ListAsync(skip, take, ct);
+            var blobs = await _mediaLibrary.ListVisibleAsync(_access, skip, take, ct);
             return Ok(blobs.Select(b => new
             {
                 hash = b.Hash,

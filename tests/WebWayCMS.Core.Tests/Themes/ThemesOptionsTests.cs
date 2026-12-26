@@ -2,7 +2,7 @@ using NUnit.Framework;
 
 using WebWayCMS;
 
-namespace WebWayCMS.Kernel.Tests.Themes;
+namespace WebWayCMS.Core.Tests.Themes;
 
 [TestFixture]
 public class ThemesOptionsTests

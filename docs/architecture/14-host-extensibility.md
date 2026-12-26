@@ -36,7 +36,7 @@ the rest of the registration; their effects are recorded in plain catalogs that 
 |---|---|
 | `AddApplicationAssembly(Assembly)` | one call → EF model scan (only when the assembly has an `IEntityTypeConfiguration<T>`) **+** the registration seeders **+** MVC `AssemblyPart`/`CompiledRazorAssemblyPart` |
 | `AddModelConfiguration<TConfig>()` / `AddModelConfiguration(ICmsModelExtension)` / `ConfigureModel(Action<ModelBuilder>)` | explicit model contribution |
-| `AddContentType<T>(string key, string? displayName = null, string? pluralDisplayName = null)` | registers `IContentStore<T>` and a `ContentTypeDescriptor` (the type joins `IContentTypeRegistry` and gets a content type registration at boot; the names are its starting names) |
+| `AddContentType<T>(string key, string? displayName = null, string? pluralDisplayName = null, ContentTypeScope scope = Site)` | registers `IContentStore<T>` and a `ContentTypeDescriptor` (the type joins `IContentTypeRegistry` and gets a content type registration at boot; the names are its starting names) |
 | `AddMappingProfile(Profile)` | contributes to the `IMapper` singleton |
 | `AddMigrationsContext<TContext>(string historyTable)` | `AddDbContext<TContext>` over Npgsql with that history table, and enrolls it in the migration runner |
 | `AddContentSeedFile(string path)` | registers a JSON content seed file applied at startup (admin mode only) |

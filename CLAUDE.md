@@ -60,6 +60,10 @@ put new detail there, not here** (add here only a rule that is easy to break wit
 | Scheduled publish/unpublish | [22-scheduled-publishing](docs/architecture/22-scheduled-publishing.md) |
 | Languages, segments, per-culture routes, admin culture | [23-content-variants](docs/architecture/23-content-variants.md) |
 | Permissions, rules, the permission catalogue | [24-permissions](docs/architecture/24-permissions.md) |
+| Themes: packages, which theme applies, view lookup | [25-themes](docs/architecture/25-themes.md) |
+| Cookie consent, cookie declarations | [26-consent](docs/architecture/26-consent.md) |
+| Personal data: what an operator must do | [gdpr-guide](docs/gdpr-guide.md) |
+| Redacting text from content history | [27-personal-data-redaction](docs/architecture/27-personal-data-redaction.md) |
 | Open defects | [known-issues](docs/known-issues.md) |
 | What a host must change per version | [release-notes](docs/release-notes.md) |
 

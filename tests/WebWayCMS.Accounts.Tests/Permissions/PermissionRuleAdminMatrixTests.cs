@@ -125,7 +125,7 @@ public class PermissionRuleAdminMatrixTests : PermissionRuleAdminFixture
 
         Assert.Multiple(() =>
         {
-            Assert.That(widgets.Columns.Select(c => c.DisplayName), Is.EqualTo(new[] { PermissionRuleAdmin.AllPermissionsName, "View", "Use", "Configure" }));
+            Assert.That(widgets.Columns.Select(c => c.DisplayName), Is.EqualTo(new[] { PermissionRuleAdmin.AllPermissionsName, "View", "Use", "Configure", "Delete" }));
             Assert.That(widgets.Rows.Single().Key, Is.EqualTo("RichText"));
             Assert.That(widgets.Rows.Single().Cells.Single(c => c.Permission == ContentPermissions.Create).Effect, Is.EqualTo(PermissionEffect.Allow));
             Assert.That(pageTypes.Rows.Single().Key, Is.EqualTo("Standard"));

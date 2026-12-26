@@ -69,7 +69,7 @@ public sealed class ContentPersonalDataContributor : IPersonalDataContributor, I
             })
             .ToListAsync(ct);
 
-        return new { Items = items, Versions = versions };
+        return new { Items = items, Versions = versions, ScheduledPublishes = await ListScheduledPublishesAsync(userId, ct) };
     }
 
     public async Task EraseAsync(string userId, CancellationToken ct = default)

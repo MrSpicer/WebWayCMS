@@ -57,4 +57,25 @@ public class SiteDeclarationsTests
                 Is.EqualTo(new[] { true, false }));
         });
     }
+
+    [Test]
+    public void Merge_TheTenantAndEachSetting_ComeFromTheFirstDeclarationThatHasThem()
+    {
+        var (tenant, later) = (Guid.NewGuid(), Guid.NewGuid());
+
+        var site = SiteDeclarations.Merge([
+            new SiteDefinition(A, "Name", [], "first.json") { Settings = new Dictionary<string, string> { ["Mcp:Enabled"] = "false" } },
+            new SiteDefinition(A, null, [], "second.json")
+            {
+                TenantId = tenant,
+                Settings = new Dictionary<string, string> { ["mcp:enabled"] = "true", ["Smtp:Host"] = "mail" },
+            },
+            new SiteDefinition(A, null, [], "third.json") { TenantId = later }]).Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(site.TenantId, Is.EqualTo(tenant));
+            Assert.That(site.Settings, Is.EquivalentTo(new Dictionary<string, string> { ["Mcp:Enabled"] = "false", ["Smtp:Host"] = "mail" }));
+        });
+    }
 }

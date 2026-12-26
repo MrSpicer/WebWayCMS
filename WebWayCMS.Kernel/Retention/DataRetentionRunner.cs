@@ -11,8 +11,8 @@ namespace WebWayCMS.Retention;
 
 /// <summary>
 /// The default <see cref="IDataRetentionRunner"/> (a singleton). One host at a time runs it (the
-/// <see cref="IProvisioningLock"/>). Each rule with a limit runs as the system, on its own DI scope: once per site of an
-/// active tenant (in that site's <see cref="ISiteScope"/>) or once with no site. A failing rule, or one site's failure, is
+/// <see cref="IProvisioningLock"/>). Each rule with a limit runs as the system, on its own DI scope: once per site this host
+/// serves (in that site's <see cref="ISiteScope"/>) or once with no site. A failing rule, or one site's failure, is
 /// logged and skipped; what it did not delete goes at the next run.
 /// </summary>
 public sealed class DataRetentionRunner : IDataRetentionRunner
@@ -21,18 +21,21 @@ public sealed class DataRetentionRunner : IDataRetentionRunner
     private readonly IReadOnlyList<IDataRetentionRule> _rules;
     private readonly DataRetentionOptions _options;
     private readonly ISiteRegistry? _sites;
+    private readonly TenancyOptions _tenancy;
     private readonly TimeProvider _time;
     private readonly ILogger _logger = Log.ForContext<DataRetentionRunner>();
 
     /// <param name="sites">The sites a per-site rule runs in; null: the current one only.</param>
+    /// <param name="tenancy">The tenants and sites this host serves; null: all.</param>
     public DataRetentionRunner(
         IServiceScopeFactory scopes, IEnumerable<IDataRetentionRule> rules, IOptions<DataRetentionOptions> options,
-        ISiteRegistry? sites = null, TimeProvider? time = null)
+        ISiteRegistry? sites = null, TimeProvider? time = null, IOptions<TenancyOptions>? tenancy = null)
     {
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _rules = rules?.ToList() ?? throw new ArgumentNullException(nameof(rules));
         _options = (options ?? throw new ArgumentNullException(nameof(options))).Value;
         _sites = sites;
+        _tenancy = tenancy?.Value ?? new TenancyOptions();
         _time = time ?? TimeProvider.System;
     }
 
@@ -69,7 +72,7 @@ public sealed class DataRetentionRunner : IDataRetentionRunner
                 removed += await RunAsync(rule, cutoff, null, ct);
                 continue;
             }
-            foreach (var siteId in _sites.SiteIds.Where(_sites.IsTenantActive).ToList())
+            foreach (var siteId in _sites.ServedSites(_tenancy))
             {
                 using (new SiteScope().Use(siteId))
                     removed += await RunAsync(rule, cutoff, siteId, ct);

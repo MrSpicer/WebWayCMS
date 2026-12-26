@@ -9,6 +9,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Review;
 using WebWayCMS.Data.Services.Variants;
 
@@ -36,7 +37,8 @@ public class ContentZoneServiceTests
         IContentReadContext? readContext = null,
         ICMSRouteService? routeService = null,
         IContentVariantScope? variantScope = null,
-        IContentDraftOpener? draftOpener = null)
+        IContentDraftOpener? draftOpener = null,
+        IContentPermissionFilters? readFilters = null)
     {
         var context = ctx ?? NewContext();
         var rc = readContext ?? new TestReadContext(ContentReadMode.Published);
@@ -45,7 +47,7 @@ public class ContentZoneServiceTests
         itemStore ??= new ContentStore<ContentZoneItemDTO>(context, rc, scope, new DefaultContentUserContext(), "contentzoneitems", variantScope: variantScope);
         routeService ??= Substitute.For<ICMSRouteService>();
         return new ContentZoneService(context, zoneStore, itemStore, rc, scope, routeService, new PageZoneTree(context, variantScope), _recorder,
-            variantScope: variantScope, draftOpener: draftOpener);
+            variantScope: variantScope, draftOpener: draftOpener, readFilters: readFilters);
     }
 
     private static ContentZoneDTO Zone(Guid? nodeId = null, int version = 0, string name = "Zone",
@@ -2917,6 +2919,31 @@ public class ContentZoneServiceTests
         await itemStore.DidNotReceive().DeleteVersionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task DeleteZoneAsync_AStrayItemOrTranslationInTheBin_KeepsItsVersions(bool wholeItem)
+    {
+        var main = await SeedPageZoneAsync(Guid.NewGuid(), "Main");
+        var doomed = Guid.NewGuid();
+        await SeedZonesAsync(Zone(doomed, 0, "Doomed"));
+        var itemNodeId = Guid.NewGuid();
+        var live = Item(main, itemNodeId, version: 1, ordinal: 1, state: ContentVersionState.Published);
+        var stray = Item(doomed, itemNodeId, version: 0, ordinal: 1, state: ContentVersionState.Draft, currentDraft: false);
+        stray.Version.Node = live.Version.Node;
+        live.Version.Node.IsDeleted = wholeItem;
+        if (!wholeItem)
+            (stray.Version.Culture, stray.Version.RecycleBinEntryId) = ("fr", Guid.NewGuid());
+        await SeedItemsAsync(live, stray);
+
+        var ok = await NewService().DeleteZoneAsync(doomed);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(ok, Is.True);
+            Assert.That(await NewContext().Set<ContentVersion>().CountAsync(v => v.NodeId == itemNodeId), Is.EqualTo(2));
+        });
+    }
+
     [Test]
     public async Task DeleteZoneAsync_DroppingAStrayVersionFails_KeepsTheZone()
     {
@@ -3497,5 +3524,60 @@ public class ContentZoneServiceTests
             result = await gated.UnpublishRootZoneVariantAsync(pageNodeId);
 
         Assert.That(result, Is.Empty);
+    }
+
+    /// <summary>Read filters whose user may not view <paramref name="hidden"/>, inside a read scope only.</summary>
+    private static IContentPermissionFilters Hiding(params ContentZoneItemDTO[] hidden)
+    {
+        var ids = hidden.Select(h => h.Version.NodeId).ToHashSet();
+        var active = false;
+        var filters = Substitute.For<IContentPermissionFilters>();
+        filters.IsActive.Returns(_ => active);
+        filters.Use().Returns(_ =>
+        {
+            active = true;
+            var scope = Substitute.For<IDisposable>();
+            scope.When(s => s.Dispose()).Do(_ => active = false);
+            return scope;
+        });
+        filters.VisibleAsync("contentzoneitems", Arg.Any<IReadOnlyList<ContentZoneItemDTO>>(), Arg.Any<CancellationToken>())
+            .Returns(c => c.Arg<IReadOnlyList<ContentZoneItemDTO>>().Where(i => !active || !ids.Contains(i.Version.NodeId)).ToList());
+        return filters;
+    }
+
+    [Test]
+    public async Task MoveItemAsync_CountsThePositionInWhatTheUserSees()
+    {
+        var zone = await SeedPageZoneAsync(Guid.NewGuid());
+        var hidden = Item(zone, ordinal: 1);
+        var a = Item(zone, ordinal: 2);
+        var b = Item(zone, ordinal: 3);
+        var c = Item(zone, ordinal: 4);
+        await SeedItemsAsync(hidden, a, b, c);
+
+        // The user sees a, b, c and drops c between a and b.
+        await NewService(readFilters: Hiding(hidden)).MoveItemAsync(c.Version.NodeId, zone, 1);
+
+        Assert.That(Ids(await DraftItemsAsync(zone)), Is.EqualTo(Ids([hidden, a, c, b])));
+    }
+
+    [Test]
+    public async Task GetItemOwnedZonesForPageAsync_InAnAdminRead_LeavesOutZonesOfWidgetsTheUserMayNotView()
+    {
+        var pageNodeId = Guid.NewGuid();
+        var main = await SeedPageZoneAsync(pageNodeId);
+        var layout = Item(main, component: "Layout");
+        var hidden = Item(main, component: "Layout");
+        await SeedItemsAsync(layout, hidden);
+        var shown = await SeedOwnedZoneAsync(layout.Version.NodeId, "Left");
+        var under = await SeedOwnedZoneAsync(hidden.Version.NodeId, "Left");
+        await SeedItemsAsync(Item(shown), Item(under));
+        var filters = Hiding(hidden);
+
+        List<ItemOwnedZone> zones;
+        using (filters.Use())
+            zones = await NewService(readContext: new TestReadContext(ContentReadMode.Draft), readFilters: filters).GetItemOwnedZonesForPageAsync(pageNodeId);
+
+        Assert.That(zones.Select(z => z.ZoneNodeId), Is.EqualTo(new[] { shown }));
     }
 }

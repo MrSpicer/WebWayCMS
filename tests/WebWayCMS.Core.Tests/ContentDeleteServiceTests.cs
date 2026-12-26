@@ -7,6 +7,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Attributes;
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Core.Tests.Lifecycle;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
@@ -778,4 +779,71 @@ public class ContentDeleteServiceTests
     [Test]
     public void PurgeAsync_NoBinStore_Throws()
         => Assert.That(async () => await Service().PurgeAsync(Guid.NewGuid()), Throws.InvalidOperationException);
+
+    /// <summary>A page with a zone, a widget in it, a child page and an owned route item.</summary>
+    private (Guid Page, Guid Widget, Guid Child) PageWithEverything()
+    {
+        var page = Node("pages", "Page");
+        var zone = Node("contentzones", "Main");
+        var widget = Node("contentzoneitems", "Widget");
+        var child = Node("pages", "Child");
+        Child(page, zone);
+        Child(zone, widget);
+        Child(page, child);
+        _owned[page] = [Node("routes", "Route"), Guid.NewGuid()];
+        return (page, widget, child);
+    }
+
+    private static ContentOperation Delete(string type, Guid id) => new(ContentLifecycleAction.Delete, type, id);
+
+    [Test]
+    public async Task MoveToBinAsync_ChecksEachWidgetAndContentItem_NotTheZonesAndRoutesOfItsPage()
+    {
+        var (page, widget, child) = PageWithEverything();
+        var lifecycle = new CapturingContentLifecycle();
+        _services.AddSingleton<IContentLifecycle>(lifecycle);
+        Bin();
+
+        var result = await Service().MoveToBinAsync(page);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Success, Is.True);
+            Assert.That(lifecycle.Runs, Is.EquivalentTo(new[] { Delete("contentzoneitems", widget), Delete("pages", child) }),
+                "the page itself is the action's own item");
+        });
+    }
+
+    [Test]
+    public async Task MoveToBinAsync_ARefusedItem_RefusesTheDelete_AndNothingMoves()
+    {
+        var (page, _, _) = PageWithEverything();
+        _services.AddSingleton<IContentLifecycle>(new CapturingContentLifecycle { DenyReason = "Not that one." });
+        var bin = Bin();
+
+        var result = await Service().MoveToBinAsync(page);
+
+        Assert.That(result, Is.EqualTo((false, (string?)"Not that one.", 0)));
+        await bin.DidNotReceive().MoveAsync(Arg.Any<IReadOnlyList<RecycleBinMember>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task DeleteAsync_ARefusedItem_RefusesTheDelete_AndNothingIsDeleted()
+    {
+        var topic = Node("faqtopics", "Topic");
+        var faq = Node("faqs", "A");
+        Child(topic, faq);
+        AddDeleter("faqs");
+        var lifecycle = new CapturingContentLifecycle { DenyReason = "Not that one." };
+        _services.AddSingleton<IContentLifecycle>(lifecycle);
+
+        var result = await Service().DeleteAsync(topic, Self());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo((false, (string?)"Not that one.", 0)));
+            Assert.That(lifecycle.Runs, Is.EqualTo(new[] { Delete("faqs", faq) }));
+            Assert.That(_deleted, Is.Empty);
+        });
+    }
 }

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Tenancy;
@@ -28,7 +29,7 @@ internal static class CmsSiteBoot
     }
 
     /// <summary>
-    /// Runs <paramref name="run"/> once for every site, the default one first; once with no site when none exists (the
+    /// Runs <paramref name="run"/> once for every site this host serves, the default one first; once with no site when none exists (the
     /// site step was skipped), where creating site content throws. A failure is handed to <paramref name="failed"/>; it
     /// stops the boot when <paramref name="throwOnError"/>, else the next site runs. Sites of a tenant that is not active
     /// are skipped, and where a failure would stop the boot, one of a non-default tenant only marks that tenant unavailable.
@@ -46,6 +47,11 @@ internal static class CmsSiteBoot
         {
             app.RunWithNoSite(throwOnError, failed, run);
             return;
+        }
+        else
+        {
+            var tenancy = app.Services.GetRequiredService<IOptions<TenancyOptions>>().Value;
+            Guard(throwOnError, failed, () => siteIds = registry.ServedSites(tenancy));
         }
 
         var sites = app.Services.GetRequiredService<ISiteScope>();

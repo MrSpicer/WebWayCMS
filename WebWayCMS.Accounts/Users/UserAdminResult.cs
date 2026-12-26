@@ -6,6 +6,9 @@ namespace WebWayCMS.Data.Services.Users;
 /// </summary>
 public sealed record UserAdminResult(bool Success, string? ErrorMessage = null, string? UserId = null, string? PreviousEmail = null)
 {
+    /// <summary>What a write that succeeded could not finish (a renamed role's item rules in a tenant database that is down).</summary>
+    public string? Warning { get; init; }
+
     public static UserAdminResult Ok(string? userId = null, string? previousEmail = null) => new(true, null, userId, previousEmail);
 
     public static UserAdminResult Fail(string message) => new(false, message);

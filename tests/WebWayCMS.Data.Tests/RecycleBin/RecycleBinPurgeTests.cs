@@ -165,4 +165,88 @@ public class RecycleBinPurgeTests
         protected override Task<int> SaveChangesAsync(CancellationToken ct)
             => throw new DbUpdateException("conflict", (Exception?)null);
     }
+
+    [Test]
+    public async Task VersionReads_SkipABinnedTranslation_AndABinnedItem()
+    {
+        var (node, entry) = await BinnedTranslationAsync();
+        await using var ctx = NewContext();
+        var tagged = await ctx.Set<ContentVersion>().Where(v => v.RecycleBinEntryId == entry.Id).Select(v => v.Id).SingleAsync();
+        var kept = await ctx.Set<ContentVersion>().Where(v => v.NodeId == node && v.RecycleBinEntryId == null).Select(v => v.Id).SingleAsync();
+        var store = Store(ctx);
+
+        var binnedTranslation = await store.GetVersionAsync(tagged);
+        var live = await store.GetVersionAsync(kept);
+        await store.DeleteAsync(node, softDelete: true);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(binnedTranslation, Is.Null);
+            Assert.That(live, Is.Not.Null);
+            Assert.That(await store.GetVersionAsync(kept), Is.Null);
+            Assert.That(await store.GetAllVersionsAsync(node), Is.Empty);
+            Assert.That(await new ContentVariantLookup(ctx).GetAsync([node]), Is.Empty);
+            Assert.That((await store.RestoreAsync(kept)).Success, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task DeleteVersionAsync_AVersionInTheBin_IsRefused()
+    {
+        var item = await TranslatedTwiceAsync();
+        await using var ctx = NewContext();
+        var store = Store(ctx);
+        await store.DeleteVariantAsync(item, Fr);
+        var tagged = await ctx.Set<ContentVersion>().InVariant(Fr).Where(v => v.NodeId == item).OrderBy(v => v.VersionNumber).Select(v => v.Id).FirstAsync();
+        var older = await ctx.Set<ContentVersion>().InVariant(ContentVariant.Default).Where(v => v.NodeId == item)
+            .OrderBy(v => v.VersionNumber).Select(v => v.Id).FirstAsync();
+
+        var ofTranslation = await store.DeleteVersionAsync(tagged);
+        await store.DeleteAsync(item, softDelete: true);
+        var ofItem = await store.DeleteVersionAsync(older);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That((ofTranslation, ofItem), Is.EqualTo((false, false)));
+            Assert.That(await ctx.Set<ContentVersion>().CountAsync(v => v.Id == tagged || v.Id == older), Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task DeleteAsync_ForGood_TakesTheItemsBinnedTranslationsEntries()
+    {
+        var (node, _) = await BinnedTranslationAsync();
+        var (_, other) = await BinnedTranslationOfAnotherAsync();
+
+        await using (var ctx = NewContext())
+            Assert.That(await Store(ctx).DeleteAsync(node, softDelete: false), Is.True);
+
+        await using var check = NewContext();
+        Assert.That(await check.Set<RecycleBinEntryDTO>().Select(e => e.Id).ToListAsync(), Is.EqualTo(new[] { other }));
+    }
+
+    /// <summary>A second item with a binned French translation; its node and entry id.</summary>
+    private async Task<(Guid Node, Guid Entry)> BinnedTranslationOfAnotherAsync()
+    {
+        var item = await TranslatedTwiceAsync();
+        await using var ctx = NewContext();
+        await Store(ctx).DeleteVariantAsync(item, Fr);
+        return (item, await ctx.Set<RecycleBinEntryDTO>().Where(e => e.NodeId == item).Select(e => e.Id).SingleAsync());
+    }
+
+    /// <summary>An item with two versions in the default variant and two in French.</summary>
+    private async Task<Guid> TranslatedTwiceAsync()
+    {
+        await using var ctx = NewContext();
+        var scope = new ContentVariantScope();
+        var store = TestStore.Create<ContentBlockDTO>(ctx, Type, variantScope: scope);
+        var dto = new ContentBlockDTO { Content = "c", Version = new ContentVersion { Title = "Twice", Node = new ContentNode() } };
+        await store.SaveDraftAsync(dto, null);
+        var node = dto.Version.NodeId;
+        await store.SaveDraftAsync((await store.GetCurrentDraftAsync(node))!, null);
+        await store.CreateVariantAsync(node, Fr);
+        using (scope.Use(Fr))
+            await store.SaveDraftAsync((await store.GetCurrentDraftAsync(node))!, null);
+        return node;
+    }
 }

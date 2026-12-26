@@ -95,7 +95,9 @@ site's routes, seed ledger and settings. The default site can't be deleted.
 them. It loads on first use, with a synchronous query (the site is read while EF evaluates the filter's parameters), and
 again after a change of a site or a public change on any host (with the other registries, see [Area 18](18-caching.md)) or
 after 60 seconds. A
-failed reload keeps the last good snapshot.
+failed reload keeps the last good snapshot. What a load logs asks the registry again (the database log sink tags each entry
+with its site's tenant): such a call is answered from the last snapshot and never starts another load. `IsolatedSiteRegistry`
+does the same.
 
 **Upgrading a database** that predates sites: the `AddSites` migration inserts a default site under a
 generated id, but only when `ContentNodes` or `CMSRoutes` already has rows. It places every existing
@@ -312,10 +314,11 @@ make that user its owner.
 | `Provisioning` | Created, not finished yet |
 | `Active` | Served |
 | `Unavailable` | Its database failed: its host names answer **503**, every other tenant is served as usual |
-| `Disabled` | Turned off by a system Admin: 503, and nothing retries it |
+| `Disabled` | Turned off by a system Admin: 503, and nothing retries it. A mark in its own database (`SiteSettingKeys.TenantDisabled`, not a setting anyone can store) tells the isolated hosts |
 
 **The periodic run** (`TenantReconcileService`, every `Tenancy:ReconcileInterval`) copies each active tenant's sites and settings
-again, in case a copy failed, and retries the tenants that are `Unavailable` or still `Provisioning`.
+again, in case a copy failed, and retries the tenants that are `Unavailable` or still `Provisioning`. It also marks a disabled
+tenant whose database could not be reached when it was turned off, and logs a warning while it still can't.
 
 **The copy** (`TenantMirror`) is what a host that sees only the tenant's database reads: sites, host names, languages,
 settings and the role permission rules that apply to the tenant. Edit the catalog, never the copy. It is
@@ -333,7 +336,7 @@ other requests to it fail with 500, and it is served again as soon as the databa
 | `Tenancy:Provision` | `true` | Whether this host migrates, seeds and provisions. Off, it only serves; an isolated host never does |
 | `Tenancy:ReconcileInterval` | `00:05:00` | Time between periodic runs; `0` turns them off |
 | `Tenancy:MaxPoolSize` | `20` | The most connections one host opens to one tenant's database. A `Maximum Pool Size` in the connection string wins. PostgreSQL allows 100 connections by default, for all hosts and tenants on the server together |
-| `Tenancy:Served` | *(all)* | Tenant or site ids this host serves |
+| `Tenancy:Served` | *(all)* | Tenant or site ids this host serves. Other host names answer 404, and polling, health checks, scheduled publishing, retention, pruning and the per-site boot work leave the others out |
 | `Tenancy:Tenants` | *(none)* | Isolated mode: `TenantId`, `ConnectionString` and optionally `Sites` of each tenant |
 
 ### The key ring must be encrypted
@@ -369,6 +372,7 @@ takes over that host reaches only that customer's data.
 - Its first tenant is its default one: a host name none of its sites declares shows that tenant's default site, unless
   `Sites:UnknownHost=NotFound`.
 - Publishes, host names and settings arrive within one poll ([Area 18](18-caching.md)), through the tenant's database.
+- A tenant that is disabled answers 503 here too, within one poll; once it is active again it is served within a minute.
 - It protects cookies and form tokens with the first tenant's key ring. That ring is not encrypted by
   `DataProtection:Certificates`: it protects only what is in the same database.
 

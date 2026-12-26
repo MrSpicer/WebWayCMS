@@ -219,6 +219,39 @@ public class ContentFieldAccessSettingsTests
     }
 
     [Test]
+    public async Task KnownComponentsAsync_KeepsThoseTheUserMayViewOrUse()
+    {
+        _refused.UnionWith([(ContentPermissions.View, null, "Banner"), (ContentPermissions.Create, null, "Hero"),
+            (ContentPermissions.View, null, "Secret"), (ContentPermissions.Create, null, "Secret")]);
+
+        var known = await Access().KnownComponentsAsync(Items, ["Hero", "Banner", "Secret"]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(known, Is.EquivalentTo(new[] { "Hero", "Banner" }));
+            Assert.That(known.Contains("hero"), Is.True);
+            Assert.That(_asked.All(r => r.ContentType == Items && r.ComponentKind == PermissionTargetKind.Widget && r.CreatedBy == "u1"));
+        });
+    }
+
+    [Test]
+    public async Task KnownComponentsAsync_IsAll_ForTheSystem_OrATypeWithoutComponents()
+    {
+        var otherType = await Access().KnownComponentsAsync("faqs", ["Hero"]);
+        AsSystem();
+        var system = await Access().KnownComponentsAsync(Items, ["Hero"]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(otherType, Is.EquivalentTo(new[] { "Hero" }));
+            Assert.That(system, Is.EquivalentTo(new[] { "Hero" }));
+            Assert.That(_asked, Is.Empty);
+            Assert.ThrowsAsync<ArgumentException>(() => Access().KnownComponentsAsync(" ", []));
+            Assert.ThrowsAsync<ArgumentNullException>(() => Access().KnownComponentsAsync(Items, null!));
+        });
+    }
+
+    [Test]
     public async Task UsableComponentsAsync_IsAll_ForTheSystem_NoKeys_OrATypeWithoutComponents()
     {
         _refused.Add((ContentPermissions.Create, null, "Hero"));

@@ -14,9 +14,11 @@ public sealed class ItemPermissions : IItemPermissions
     private readonly CmsDbContext _context;
     private readonly IContentAncestry _ancestry;
     private readonly IPermissionService _permissions;
+    private readonly IContentVariantScope? _variants;
 
-    public ItemPermissions(CmsDbContext context, IContentAncestry ancestry, IPermissionService permissions)
+    public ItemPermissions(CmsDbContext context, IContentAncestry ancestry, IPermissionService permissions, IContentVariantScope? variants = null)
     {
+        _variants = variants;
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _ancestry = ancestry ?? throw new ArgumentNullException(nameof(ancestry));
         _permissions = permissions ?? throw new ArgumentNullException(nameof(permissions));
@@ -33,13 +35,19 @@ public sealed class ItemPermissions : IItemPermissions
         string permission, Guid nodeId, ContentVersionState? state = null, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(permission);
+        return await RequestAsync(permission, nodeId, state, _variants?.Current ?? ContentVariant.Default, ct);
+    }
+
+    private async Task<PermissionRequest?> RequestAsync(
+        string permission, Guid nodeId, ContentVersionState? state, ContentVariant variant, CancellationToken ct)
+    {
         var contentType = await _context.Set<ContentNode>().AsNoTracking()
             .Where(n => n.Id == nodeId)
             .Select(n => n.ContentTypeKey)
             .FirstOrDefaultAsync(ct);
         if (contentType == null)
             return null;
-        var facts = await _ancestry.DescribeAsync(nodeId, ContentVariant.Default, ct);
+        var facts = await _ancestry.DescribeAsync(nodeId, variant, ct);
         return new PermissionRequest(permission)
         {
             ContentType = contentType,
@@ -47,6 +55,10 @@ public sealed class ItemPermissions : IItemPermissions
             Ancestors = facts.Ancestors,
             CreatedBy = facts.CreatedBy,
             State = state ?? facts.State,
+            Culture = variant.Culture,
+            Segment = variant.Segment,
+            ComponentKind = facts.ComponentKind,
+            ComponentKey = facts.ComponentKey,
         };
     }
 
@@ -77,9 +89,15 @@ public sealed class ItemPermissions : IItemPermissions
         ArgumentException.ThrowIfNullOrWhiteSpace(permission);
         var version = await _context.Set<ContentVersion>().AsNoTracking()
             .Where(v => v.Id == versionId)
-            .Select(v => new { v.NodeId, v.State })
+            .Select(v => new { v.NodeId, v.State, v.Culture, v.Segment, v.Node.ContentTypeKey })
             .FirstOrDefaultAsync(ct);
-        return version != null && await AllowsAsync(user, permission, version.NodeId, version.State, ct);
+        if (version == null
+            || await RequestAsync(permission, version.NodeId, version.State, new ContentVariant(version.Culture, version.Segment), ct) is not { } request)
+            return false;
+        // The version's own component: the item may have had another widget or page type then.
+        if ((await ContentComponents.OfVersionsAsync(_context, [(versionId, version.ContentTypeKey)], ct)).TryGetValue(versionId, out var component))
+            request = request with { ComponentKind = component.Kind, ComponentKey = component.Key };
+        return (await _permissions.CheckAsync(PermissionSubject.From(user), request, ct)).Allowed;
     }
 
     public async Task<Guid?> NodeOfVersionAsync(Guid versionId, CancellationToken ct = default)

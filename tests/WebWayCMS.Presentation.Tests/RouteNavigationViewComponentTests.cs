@@ -5,6 +5,7 @@ using NUnit.Framework;
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Linking;
@@ -357,4 +358,51 @@ public class RouteNavigationViewComponentTests
     [Test]
     public void Invoke_AdminRoutes_WithoutASiteContext_UseTheContentCulture()
         => Assert.That(AdminMenuTitles("fr", withSites: false), Is.EqualTo(new[] { "Dashboard" }));
+
+    /// <summary>A component whose user may not view <paramref name="refused"/>.</summary>
+    private void WithPermissions(params Guid[] refused)
+    {
+        var pages = Substitute.For<IContentStore<PageDTO>>();
+        var all = new List<PageDTO> { new(), new() };
+        pages.GetAllAsync(Arg.Any<CancellationToken>()).Returns(all);
+        var filters = Substitute.For<IContentPermissionFilters>();
+        var asked = false;
+        filters.VisibleAsync("pages", Arg.Is<IReadOnlyList<PageDTO>>(l => l == all), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                asked = true;
+                return new List<PageDTO>();
+            });
+        filters.WasRefused(Arg.Any<Guid>()).Returns(c => asked && refused.Contains(c.Arg<Guid>()));
+        _component = new RouteNavigationViewComponent(_routeRegistry, pages: pages, readFilters: filters);
+        _widget = WidgetComponentHarness.Attach(_component);
+        _widget.Hit("RouteNavigation", WidgetRenderMode.View, "default", "view.Default");
+    }
+
+    private static CMSRouteDTO PageRoute(string pattern, Guid page) => Route(pattern) with { OwningContentNodeId = page, OwningContentType = "Page" };
+
+    [Test]
+    public void Invoke_LeavesOutPagesTheUserMayNotView_AndTheirWidgetsRoutes()
+    {
+        var (open, secret) = (Guid.NewGuid(), Guid.NewGuid());
+        WithPermissions(secret);
+        Routes(
+            PageRoute("/open", open),
+            PageRoute("/secret", secret),
+            Route("/secret/list") with { OwningContentNodeId = Guid.NewGuid(), DataTokensJson = $$"""{"ParentPageNodeId":"{{secret}}"}""" },
+            Route("/code") with { DataTokensJson = """{"ParentPageNodeId":"no id"}""" },
+            Route("/manual") with { DataTokensJson = "not json" });
+
+        Assert.That(Invoke().Items.Select(i => i.Path), Is.EqualTo(new[] { "/code", "/manual", "/open" }));
+    }
+
+    [Test]
+    public void Invoke_TheAdminMenu_IsNotFiltered()
+    {
+        var page = Guid.NewGuid();
+        WithPermissions(page);
+        Routes(PageRoute("/wadmin/users", page));
+
+        Assert.That(Invoke(new RouteNavigationConfiguration { AdminRoutes = true }).Items, Has.Count.EqualTo(1));
+    }
 }

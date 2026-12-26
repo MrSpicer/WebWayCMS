@@ -253,4 +253,20 @@ public class EfEditorPresenceStoreTests
 
         Assert.That(active.Select(p => p.NodeId), Is.EqualTo(new[] { mine }));
     }
+
+    [Test]
+    public async Task ListActiveAsync_SkipsEditorsOfAnItemOrRootInTheBin()
+    {
+        var (binned, live) = (Guid.NewGuid(), Guid.NewGuid());
+        _ctx.Set<ContentNode>().AddRange(
+            new ContentNode { Id = binned, ContentTypeKey = "pages", IsDeleted = true },
+            new ContentNode { Id = live, ContentTypeKey = "pages" });
+        await _ctx.SaveChangesAsync();
+        var shown = Guid.NewGuid();
+        await _store.BeatAsync(Beat(Guid.NewGuid(), node: binned));
+        await _store.BeatAsync(Beat(Guid.NewGuid(), node: live, root: binned));
+        await _store.BeatAsync(Beat(shown, node: live));
+
+        Assert.That((await _store.ListActiveAsync(null, T0)).Select(p => p.SessionId), Is.EqualTo(new[] { shown }));
+    }
 }

@@ -334,4 +334,42 @@ public class AdminContentControllerReadTests
 
         await _fields.Received(1).HideSettingsAsync("ct", Item, edit.Model!, Arg.Any<CancellationToken>());
     }
+
+    [Test]
+    public async Task AnOldVersionsForm_FollowsTheFieldRulesOfTheVersionsOwnItem()
+    {
+        var version = Guid.NewGuid();
+        _handler.SupportsVersionHistory.Returns(true);
+        _handler.GetRestoreVersionViewModelAsync(version, Arg.Any<CancellationToken>()).Returns(new FakeUpsert());
+        _items.NodeOfVersionAsync(version, Arg.Any<CancellationToken>()).Returns(Item);
+        _fields.ForFormAsync("ct", Item, typeof(FakeUpsert), Arg.Any<CancellationToken>()).Returns(new ContentFormFieldAccess(["Hidden"], ["Name"]));
+
+        // The URL may name any node.
+        var form = (ViewResult)await Controller().VersionRestoreEdit("ct", Guid.NewGuid(), version, default);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(form.ViewData[FormFieldsTagHelper.ExcludedPropertiesViewDataKey], Is.EqualTo(new[] { "Hidden" }));
+            Assert.That(form.ViewData[FormFieldsTagHelper.LockedPropertiesViewDataKey], Is.EqualTo(new[] { "Name" }));
+        });
+        await _fields.Received(1).HideSettingsAsync("ct", Item, Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task AnOldVersionsForm_ShowsTheCurrentValueOfALockedField_SoTheSaveIsNotRefused()
+    {
+        _handler.SupportsVersionHistory.Returns(true);
+        _handler.GetRestoreVersionViewModelAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => new FakeUpsert { Name = "old" });
+        _fields.ForFormAsync("ct", Item, typeof(FakeUpsert), Arg.Any<CancellationToken>())
+            .Returns(ContentFormFieldAccess.Open, new ContentFormFieldAccess([], ["Name"]));
+
+        var open = (ViewResult)await Controller().VersionRestoreEdit("ct", Item, Guid.NewGuid(), default);
+        var locked = (ViewResult)await Controller().VersionRestoreEdit("ct", Item, Guid.NewGuid(), default);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(((FakeUpsert)open.Model!).Name, Is.EqualTo("old"));
+            Assert.That(((FakeUpsert)locked.Model!).Name, Is.EqualTo("stored"));
+        });
+    }
 }

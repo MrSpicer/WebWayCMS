@@ -83,7 +83,8 @@ the seeder owns identity and must never let a file trigger a stale-version failu
 
 More top-level properties say which site, and which tenant, the document's items belong to:
 
-- **`site`** (`id`, optional `name`, `default`, `hostnames`, `cultures`, `defaultPageLayout`) declares a site, and the document's
+- **`site`** (`id`, optional `name`, `default`, `hostnames`, `cultures`, `defaultPageLayout`, `publicTheme`, `adminTheme`,
+  `settings`, `tenant`) declares a site, and the document's
   items belong to it. The boot site step creates and syncs the declared sites in **both** modes, before any content; see
   [Area 19: Sites](19-sites.md#9-declaring-sites-in-seed-files). `defaultPageLayout` (a page layout node id or `@seed:`
   reference) is applied by the seeder itself, after all items (every boot): it becomes that site's default page layout; an

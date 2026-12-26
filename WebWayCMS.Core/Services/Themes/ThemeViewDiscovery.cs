@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Services.Sites;
@@ -14,6 +15,7 @@ public sealed class ThemeViewDiscovery : IThemeViewDiscovery
     private readonly ISiteRegistry? _registry;
     private readonly IThemeCatalog? _catalog;
     private readonly IHttpContextAccessor? _httpContextAccessor;
+    private readonly ThemesOptions? _options;
 
     public ThemeViewDiscovery(
         IViewDiscoveryService discovery,
@@ -21,7 +23,8 @@ public sealed class ThemeViewDiscovery : IThemeViewDiscovery
         ISiteContext? siteContext = null,
         ISiteRegistry? registry = null,
         IThemeCatalog? catalog = null,
-        IHttpContextAccessor? httpContextAccessor = null)
+        IHttpContextAccessor? httpContextAccessor = null,
+        IOptions<ThemesOptions>? options = null)
     {
         _discovery = discovery ?? throw new ArgumentNullException(nameof(discovery));
         _themes = themes ?? throw new ArgumentNullException(nameof(themes));
@@ -29,6 +32,7 @@ public sealed class ThemeViewDiscovery : IThemeViewDiscovery
         _registry = registry;
         _catalog = catalog;
         _httpContextAccessor = httpContextAccessor;
+        _options = options?.Value;
     }
 
     public IReadOnlyList<ThemeViewOption> GetAvailableViews(string componentName, WidgetRenderMode mode)
@@ -114,7 +118,8 @@ public sealed class ThemeViewDiscovery : IThemeViewDiscovery
 
     private string? ResolveTheme(string? name, bool admin)
     {
-        if (string.IsNullOrWhiteSpace(name))
+        // A side whose themes are turned off (Themes:Ignore) renders without one, so nothing of it is offered.
+        if (string.IsNullOrWhiteSpace(name) || _options?.Ignores(admin) == true)
             return null;
         if (_catalog == null)
             return name;

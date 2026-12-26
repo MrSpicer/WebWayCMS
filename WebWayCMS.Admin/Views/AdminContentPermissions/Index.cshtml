@@ -122,6 +122,26 @@
                 <label class="checkbox is-size-7"><input type="checkbox" name="ownContentOnly" value="true" /> @Localizer["Only content they created"]</label>
             </div>
             <div class="control">
+                <label class="label is-small" for="rule-culture">@Localizer["Language"]</label>
+                <input class="input is-small" id="rule-culture" name="culture" maxlength="@PermissionRuleDTO.CultureMaxLength" placeholder="fr" />
+            </div>
+            <div class="control">
+                <label class="label is-small" for="rule-segment">@Localizer["Segment"]</label>
+                <input class="input is-small" id="rule-segment" name="segment" maxlength="@PermissionRuleDTO.SegmentMaxLength" />
+            </div>
+            <div class="control">
+                <label class="label is-small" for="rule-state">@Localizer["Version state"]</label>
+                <div class="select is-small">
+                    <select id="rule-state" name="state">
+                        <option value="">@Localizer["Any"]</option>
+                        @foreach (var state in new[] { ContentVersionState.Draft, ContentVersionState.InReview, ContentVersionState.Approved, ContentVersionState.Published })
+                        {
+                            <option value="@state">@Localizer.GetString(state.ToString())</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="control">
                 <span class="label is-small">&nbsp;</span>
                 <button type="submit" class="button is-primary is-small">@Localizer["Add rule"]</button>
             </div>

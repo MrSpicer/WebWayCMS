@@ -9,7 +9,7 @@ public static class SiteDeclarations
     /// <summary>
     /// One definition per declared site, in declaration order, exactly one of them the default: the first marked
     /// <see cref="SiteDefinition.IsDefault"/>, else the first. Several declarations of one site add up: its name, host
-    /// names and cultures each come from the first declaration that has them, so a second file can name the site its
+    /// names, cultures, themes, tenant and each setting come from the first declaration that has them, so a second file can name the site its
     /// content belongs to by id alone. Declarations without an id are dropped.
     /// </summary>
     public static IReadOnlyList<SiteDefinition> Merge(IReadOnlyList<SiteDefinition> declared)
@@ -31,6 +31,9 @@ public static class SiteDeclarations
                     IsDefault = merged.IsDefault || next.IsDefault,
                     PublicTheme = merged.PublicTheme ?? next.PublicTheme,
                     AdminTheme = merged.AdminTheme ?? next.AdminTheme,
+                    TenantId = merged.TenantId ?? next.TenantId,
+                    Settings = merged.Settings.Concat(next.Settings).DistinctBy(s => s.Key, StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(s => s.Key, s => s.Value, StringComparer.OrdinalIgnoreCase),
                 };
             }))
             .ToList();

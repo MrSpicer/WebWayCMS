@@ -182,4 +182,21 @@ public class ThemeViewDiscoveryTests
             Assert.That(() => new ThemeViewDiscovery(_discovery, null!), Throws.ArgumentNullException);
         });
     }
+
+    [TestCase("Public", new[] { "Base", "AdmOnly", "SharedOnly" }, true)]
+    [TestCase("Admin", new[] { "Base", "PubOnly", "SharedOnly" }, false)]
+    [TestCase("All", new[] { "Base" }, true)]
+    public void ASideThatIgnoresThemes_OffersNothingOfItsTheme(string ignore, string[] expected, bool layoutMissing)
+    {
+        _registry.ThemesOf(SiteId).Returns(new SiteThemes("Pub", "Adm"));
+        var service = new ThemeViewDiscovery(_discovery, _themes, _siteContext, _registry,
+            Catalog(Theme("Pub", "public"), Theme("Adm", "admin")), _accessor,
+            Microsoft.Extensions.Options.Options.Create(new ThemesOptions { Ignore = ignore }));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(service.GetAvailableViews("Widget", WidgetRenderMode.View).Select(v => v.Value), Is.EqualTo(expected));
+            Assert.That(service.IsLayoutMissingFromPublicTheme("PubLayout"), Is.EqualTo(layoutMissing));
+        });
+    }
 }

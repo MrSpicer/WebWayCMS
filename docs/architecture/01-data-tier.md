@@ -121,7 +121,7 @@ public record ContentVersion
     public string? ChangeNote { get; set; }
     public Guid ChangeSetId { get; set; }
     public List<CustomField> CustomFields { get; set; } = new();  // JSONB
-    public Guid? RecycleBinEntryId { get; set; }   // a binned translation's versions; no FK
+    public Guid? RecycleBinEntryId { get; set; }   // a binned translation's versions (FK → RecycleBinEntries, SetNull)
 }
 ```
 
@@ -242,7 +242,7 @@ DB backstop:
 One `RecycleBinEntries` row per delete (site, the item's node, content type and title, `Culture`/`Segment` for a binned
 translation, `DeletedUtc`, `DeletedBy`), with one `RecycleBinEntryNodes` row per member node and its depth below the item
 (the purge order). The members' nodes carry `IsDeleted`; a translation's versions carry `RecycleBinEntryId`. The entry
-names nodes without a foreign key, so a member purged on its own (a module's purge) leaves no broken key. Both tables
+names nodes without a foreign key (a version's `RecycleBinEntryId` has one), so a member purged on its own (a module's purge) leaves no broken key. Both tables
 are site-scoped by the `Site` query filter. `IRecycleBinStore` (`RecycleBinStore`) moves, lists, restores and removes
 entries; `IRecycleBinWriter` (implemented by `ContentStore<T>`) is the per-type part (restore a binned item's versions as
 drafts, purge a translation's versions). Semantics: [17 §5](17-content-relations.md#recycle-bin).
@@ -494,8 +494,8 @@ item that has sat in its zone tree. Snapshot mode without a snapshot falls back 
 
 | Method | Behaviour |
 |---|---|
-| `GetVersionAsync(versionId)` | Exact version row |
-| `GetAllVersionsAsync(nodeId)` | All versions newest-first |
+| `GetVersionAsync(versionId)` | Exact version row; null for one in the recycle bin |
+| `GetAllVersionsAsync(nodeId)` | All versions newest-first, none for an item in the recycle bin |
 | `GetCurrentDraftAsync(nodeId)` | The `IsCurrentDraft` row (invariant variant) — **excludes `Node.IsDeleted`** (matching `AtReadContext`), so soft-deleted items never leak into admin lists |
 | `GetCurrentDraftBySlugAsync(slug)` | The `IsCurrentDraft` row by slug (invariant variant, `IsDeleted` excluded); returns null for blank slugs |
 | `GetAllCurrentDraftsAsync()` | Every current-draft row (pickers) — **excludes `Node.IsDeleted`** |
@@ -516,7 +516,7 @@ item that has sat in its zone tree. Snapshot mode without a snapshot falls back 
 | `UnpublishAsync(nodeId)` | Published current → `Draft`; or, with a separate draft, archives the published row and leaves the draft. |
 | `RestoreAsync(versionId)` | Clones the historical type-table row + `ContentVersion` (and its relations) into a new draft at the DTO level (no ViewModel round-trip, so no field is dropped). |
 | `DeleteAsync(nodeId, softDelete)` | Soft ⇒ `Node.IsDeleted = true` (the recycle bin marks its members through `IRecycleBinStore` instead); hard ⇒ removes type rows, versions (their relation rows cascade), and node, and every page-history snapshot that captured one of those versions. This deletes one node only; the relation cascade (children, owned targets, references) is `ContentDeleteService`'s job, one layer up. |
-| `DeleteVersionAsync(versionId)` | Removes a single version row + its type row — **but refuses the highest-numbered version** for the node (matching the admin UI, which hides Delete on the latest version; a node's single version is its max) **and any version whose `State` is `Published`** — that version is what is live, and deleting it would silently unpublish content while route projections keep resolving; unpublish first, then the row deletes as an ordinary Archived version. Snapshots that captured the version go with it (user-initiated deletes of captured versions are refused earlier, by the handlers). |
+| `DeleteVersionAsync(versionId)` | Removes a single version row + its type row — **but refuses a version in the recycle bin, the highest-numbered version** for the node (matching the admin UI, which hides Delete on the latest version; a node's single version is its max) **and any version whose `State` is `Published`** — that version is what is live, and deleting it would silently unpublish content while route projections keep resolving; unpublish first, then the row deletes as an ordinary Archived version. Snapshots that captured the version go with it (user-initiated deletes of captured versions are refused earlier, by the handlers). |
 
 **Concurrency:** the unique index `UX_ContentVersion_Number` is the backstop; `ContentStore<T>` catches
 `DbUpdateException` and maps it to the same stale-version message, so a true race degrades to the

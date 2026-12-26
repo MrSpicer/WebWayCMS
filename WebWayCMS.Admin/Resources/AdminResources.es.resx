@@ -1425,4 +1425,13 @@
   <data name="The redaction failed." xml:space="preserve">
     <value>La anonimización falló.</value>
   </data>
+  <data name="Segment" xml:space="preserve">
+    <value>Segmento</value>
+  </data>
+  <data name="Version state" xml:space="preserve">
+    <value>Estado de la versión</value>
+  </data>
+  <data name="Any" xml:space="preserve">
+    <value>Cualquiera</value>
+  </data>
 </root>

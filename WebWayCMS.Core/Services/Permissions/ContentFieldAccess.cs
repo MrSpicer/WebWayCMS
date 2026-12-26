@@ -110,13 +110,35 @@ public sealed class ContentFieldAccess : IContentFieldAccess
             ancestors.Add(parent);
             ancestors.AddRange(await _ancestry.AncestorsAsync(parent, ct));
         }
+        return await AllowedComponentsAsync(ContentPermissions.Create, contentType, describer.Kind, ancestors, all, ct);
+    }
+
+    public async Task<IReadOnlySet<string>> KnownComponentsAsync(
+        string contentType, IReadOnlyCollection<string> keys, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+        ArgumentNullException.ThrowIfNull(keys);
+        var all = keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (_actors.Current.IsSystem || Describer(contentType) is not { } describer)
+            return all;
+
+        var known = await AllowedComponentsAsync(ContentPermissions.View, contentType, describer.Kind, [], all, ct);
+        known.UnionWith(await AllowedComponentsAsync(ContentPermissions.Create, contentType, describer.Kind, [], all, ct));
+        return known;
+    }
+
+    /// <summary>The components of <paramref name="keys"/> the actor holds <paramref name="permission"/> on, for an item of their own.</summary>
+    private async Task<HashSet<string>> AllowedComponentsAsync(
+        string permission, string contentType, PermissionTargetKind kind, IReadOnlyList<Guid> ancestors, IReadOnlyCollection<string> keys,
+        CancellationToken ct)
+    {
         var variant = _variants?.Current ?? ContentVariant.Default;
         var userId = PermissionSubject.From(_actors.Current.Principal).UserId;
         var ordered = keys.ToList();
-        var decisions = await _permissions.CheckManyAsync(ordered.Select(key => new PermissionRequest(ContentPermissions.Create)
+        var decisions = await _permissions.CheckManyAsync(ordered.Select(key => new PermissionRequest(permission)
         {
             ContentType = contentType,
-            ComponentKind = describer.Kind,
+            ComponentKind = kind,
             ComponentKey = key,
             Ancestors = ancestors,
             Culture = variant.Culture,

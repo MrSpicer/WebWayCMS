@@ -10,11 +10,12 @@ namespace WebWayCMS.Data.Tests;
 internal static class SiteContexts
 {
     /// <summary>A context over <paramref name="db"/> scoped to <paramref name="siteId"/> (null: a site context with no site).</summary>
-    public static CmsDbContext Cms(string db, Guid? siteId) =>
+    public static CmsDbContext Cms(string db, Guid? siteId, params IInterceptor[] interceptors) =>
         new(new DbContextOptionsBuilder<CmsDbContext>()
                 .UseInMemoryDatabase(db)
                 .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
                 .ReplaceService<IModelCacheKeyFactory, CmsModelCacheKeyFactory>()
+                .AddInterceptors(interceptors)
                 .Options,
             ModuleModelExtension.Content,
             siteContext: new TestSiteContext(siteId));

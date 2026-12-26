@@ -681,4 +681,10 @@
   <data name="Delete {0} permanently? Their roles, logins, passkeys, API tokens and profile go too, and the email becomes free. This cannot be undone. This also cancels {1} pending scheduled publish(es): {2}." xml:space="preserve">
     <value>¿Eliminar permanentemente a {0}? También se eliminan sus roles, inicios de sesión, claves de acceso, tokens de API y perfil, y el correo electrónico queda libre. Esta acción no se puede deshacer. También cancela {1} publicación(es) programada(s) pendiente(s): {2}.</value>
   </data>
+  <data name="Role renamed to '{0}'. The item rules of this role could not be changed in the database of: {1}." xml:space="preserve">
+    <value>Rol renombrado a «{0}». No se pudieron cambiar las reglas de elemento de este rol en la base de datos de: {1}.</value>
+  </data>
+  <data name="Role '{0}' deleted. The item rules of this role could not be changed in the database of: {1}." xml:space="preserve">
+    <value>Rol «{0}» eliminado. No se pudieron cambiar las reglas de elemento de este rol en la base de datos de: {1}.</value>
+  </data>
 </root>

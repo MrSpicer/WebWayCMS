@@ -1245,6 +1245,9 @@
   <data name="This item is in the recycle bin: restore it first." xml:space="preserve">
     <value>此项目在回收站中：请先将其恢复。</value>
   </data>
+  <data name="You are not allowed to redact this content." xml:space="preserve">
+    <value>您无权匿名化此内容。</value>
+  </data>
   <data name="You are not allowed to permanently delete this content." xml:space="preserve">
     <value>您无权永久删除此内容。</value>
   </data>

@@ -382,7 +382,7 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
 
     /// <summary>
     /// The item's versions. A container's page also lists every version of every widget inside it (nested
-    /// containers included), newest first, each row labelled with its widget and restorable on its own.
+    /// containers included) the user may view, newest first, each row labelled with its widget and restorable on its own.
     /// </summary>
     public async Task<VersionHistoryViewModel?> GetVersionHistoryViewModelAsync(Guid nodeId, CancellationToken ct = default)
     {
@@ -391,12 +391,15 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
 
         var title = ItemTitle(versions.First());
         var rows = VersionRows(versions, $"{title} (this container)");
+        var histories = new List<List<ContentZoneItemDTO>>();
         foreach (var descendantId in await _model.GetDescendantItemNodeIdsAsync(nodeId, ct))
         {
             var nested = InBestVariant(await _model.GetAllItemVersionsAsync(descendantId, ct));
             if (nested.Count > 0)
-                rows.AddRange(VersionRows(nested, ItemTitle(nested.First())));
+                histories.Add(nested);
         }
+        foreach (var nested in await ViewableAsync(histories, ct))
+            rows.AddRange(VersionRows(nested, ItemTitle(nested.First())));
 
         var current = versions.FirstOrDefault(v => v.Version.IsCurrentDraft) ?? versions.First();
         var isCombined = rows.Count > versions.Count;
@@ -412,6 +415,19 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
                 ? rows.OrderByDescending(r => r.ModificationDate).ThenByDescending(r => r.Version).ToList()
                 : rows
         };
+    }
+
+    /// <summary>
+    /// The nested widgets' histories the user may view, each decided whole by the widget's current draft (its newest version
+    /// without one), as the history of the widget itself is.
+    /// </summary>
+    private async Task<IEnumerable<List<ContentZoneItemDTO>>> ViewableAsync(List<List<ContentZoneItemDTO>> histories, CancellationToken ct)
+    {
+        if (_services?.GetService<IContentPermissionFilters>() is not { } filters)
+            return histories;
+        var current = histories.Select(h => h.FirstOrDefault(v => v.Version.IsCurrentDraft) ?? h.First()).ToList();
+        var visible = (await filters.VisibleAsync(ContentType, current, ct)).Select(v => v.VersionId).ToHashSet();
+        return histories.Where((_, i) => visible.Contains(current[i].VersionId));
     }
 
     private List<ContentZoneItemDTO> InBestVariant(List<ContentZoneItemDTO> versions)

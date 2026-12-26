@@ -304,7 +304,7 @@ stays non-destructive (an inactive version that a restore brings back with its c
 ## 8a. Moving Items (drag-and-drop)
 
 `IContentZoneService.MoveItemAsync(itemNodeId, targetZoneNodeId, position, expectedVersionNumber)` moves an item to a 0-based
-position (clamped) among the target zone's active items, returning `(bool Success, string? ErrorMessage)`.
+position (clamped) among the target zone's active items the user may view (what their editor shows), returning `(bool Success, string? ErrorMessage)`.
 Removed (inactive) items in the target zone are renumbered in place along with the live ones, so ordinals
 stay unique if a removal is later discarded; a cross-zone move also renumbers the source zone's remaining
 items. `expectedVersionNumber` (the moved item's version as the client rendered it, `data-version` on the

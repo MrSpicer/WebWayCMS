@@ -19,7 +19,7 @@ public sealed class ContentScheduleStore : IContentScheduleStore, ITenantSchedul
     private IQueryable<ContentVersion> Versions => _context.Set<ContentVersion>().AsNoTracking();
 
     public async Task<IReadOnlyList<ScheduledAction>> FindDueAsync(DateTime nowUtc, int take, CancellationToken ct = default)
-        => await FindDueAsync(Versions, nowUtc, take, ct);
+        => await FindDueAsync(Versions.Where(v => v.Node.SiteId != null), nowUtc, take, ct);
 
     public async Task<IReadOnlyList<ScheduledAction>> FindDueTenantAsync(DateTime nowUtc, int take, CancellationToken ct = default)
         => await FindDueAsync(Versions.IgnoreQueryFilters([Data.DbContexts.CmsQueryFilters.Site]).Where(v => v.Node.SiteId == null), nowUtc, take, ct);

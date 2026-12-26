@@ -1425,4 +1425,13 @@
   <data name="The redaction failed." xml:space="preserve">
     <value>匿名化失败。</value>
   </data>
+  <data name="Segment" xml:space="preserve">
+    <value>细分</value>
+  </data>
+  <data name="Version state" xml:space="preserve">
+    <value>版本状态</value>
+  </data>
+  <data name="Any" xml:space="preserve">
+    <value>任意</value>
+  </data>
 </root>

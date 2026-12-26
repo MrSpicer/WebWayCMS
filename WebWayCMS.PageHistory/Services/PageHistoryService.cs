@@ -54,8 +54,12 @@ public sealed class PageHistoryService : IPageHistoryService
 
     // ─── reads ────────────────────────────────────────────────────────────────
 
+    /// <summary>The entries of every page and page layout but those in the recycle bin (a restore brings their history back).</summary>
+    private IQueryable<PageSetSnapshot> OutOfBin()
+        => _context.Set<PageSetSnapshot>().Where(s => !_context.Set<ContentNode>().Any(n => n.Id == s.PageNodeId && n.IsDeleted));
+
     public Task<List<PageSetSnapshot>> ListAsync(Guid pageNodeId, CancellationToken ct = default)
-        => Newest(_context.Set<PageSetSnapshot>()
+        => Newest(OutOfBin()
                 .AsNoTracking()
                 .Include(s => s.Items)
                 .Where(s => s.PageNodeId == pageNodeId
@@ -68,7 +72,7 @@ public sealed class PageHistoryService : IPageHistoryService
         skip = Math.Max(skip, 0);
         take = Math.Clamp(take, 1, IPageHistoryService.MaxPageSize);
 
-        var snapshots = _context.Set<PageSetSnapshot>().AsNoTracking()
+        var snapshots = OutOfBin().AsNoTracking()
             .Where(s => s.PageNodeId == pageNodeId
                      && s.Culture == Variant.Culture && s.Segment == Variant.Segment);
         var total = await snapshots.CountAsync(ct);
@@ -80,7 +84,7 @@ public sealed class PageHistoryService : IPageHistoryService
     }
 
     public Task<PageSetSnapshot?> GetAsync(Guid snapshotId, CancellationToken ct = default)
-        => _context.Set<PageSetSnapshot>()
+        => OutOfBin()
             .AsNoTracking()
             .Include(s => s.Items)
             // An entry has no site of its own: it is its page's (the node set is site-filtered).
@@ -88,7 +92,7 @@ public sealed class PageHistoryService : IPageHistoryService
             .FirstOrDefaultAsync(s => s.Id == snapshotId, ct);
 
     public async Task<Guid?> GetLatestIdAsync(Guid pageNodeId, CancellationToken ct = default)
-        => await Newest(_context.Set<PageSetSnapshot>()
+        => await Newest(OutOfBin()
                 .Where(s => s.PageNodeId == pageNodeId
                          && s.Culture == Variant.Culture && s.Segment == Variant.Segment))
             .Select(s => (Guid?)s.Id)
@@ -100,7 +104,7 @@ public sealed class PageHistoryService : IPageHistoryService
 
         // Entries sharing the snapshot's timestamp are ordered by id exactly as ListAsync orders them (in the
         // database, whose uuid order need not match Guid.CompareTo), so the neighbour may be one of them.
-        var tied = await Newest(_context.Set<PageSetSnapshot>()
+        var tied = await Newest(OutOfBin()
                 .Where(s => s.PageNodeId == snapshot.PageNodeId
                          && s.Culture == snapshot.Culture && s.Segment == snapshot.Segment
                          && s.CreatedUtc == snapshot.CreatedUtc))
@@ -110,7 +114,7 @@ public sealed class PageHistoryService : IPageHistoryService
         if (next > 0 && next < tied.Count)
             return await GetAsync(tied[next], ct);
 
-        return await Newest(_context.Set<PageSetSnapshot>()
+        return await Newest(OutOfBin()
                 .AsNoTracking()
                 .Include(s => s.Items)
                 .Where(s => s.PageNodeId == snapshot.PageNodeId

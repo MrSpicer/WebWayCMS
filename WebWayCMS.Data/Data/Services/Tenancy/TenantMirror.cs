@@ -80,6 +80,39 @@ public sealed class TenantMirror : ITenantMirror
         }
     }
 
+    public async Task TryMarkDisabledAsync(Guid tenantId, CancellationToken ct = default)
+    {
+        try
+        {
+            using var tenantScope = TenantOverrideScope.Use(tenantId);
+            using var scope = _scopes.CreateScope();
+            var catalog = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+            if (!await IsDisabledAsync(catalog, tenantId, ct))
+                return;
+
+            // Only the mark: nothing migrates a disabled tenant's database, so the rest of it may be behind.
+            var tenant = scope.ServiceProvider.GetRequiredService<CmsDbContext>();
+            if (await tenant.Set<SiteSettingDTO>().AnyAsync(s => s.Key == Settings.SiteSettingKeys.TenantDisabled && s.ScopeId == tenantId, ct))
+                return;
+            tenant.Set<SiteSettingDTO>().Add(DisabledMark(tenantId));
+            await tenant.SaveChangesAsync(ct);
+            await _cacheGeneration.BumpAsync(ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            Serilog.Log.ForContext<TenantMirror>().Warning(ex,
+                "Disabled tenant {TenantId} could not be marked in its database, so an isolated host keeps serving it; the next periodic run tries again.", tenantId);
+        }
+    }
+
+    private static Task<bool> IsDisabledAsync(CatalogDbContext catalog, Guid tenantId, CancellationToken ct)
+        => catalog.Tenants.AnyAsync(t => t.Id == tenantId && t.State == TenantState.Disabled, ct);
+
+    private static SiteSettingDTO DisabledMark(Guid tenantId) => new()
+    {
+        Id = Guid.NewGuid(), Scope = SiteSettingScope.Tenant, ScopeId = tenantId, Key = Settings.SiteSettingKeys.TenantDisabled, Value = "true"
+    };
+
     /// <summary>Copies the sites; true when it saved a part already, which the caller's change tracker no longer shows.</summary>
     private static async Task<bool> MirrorSitesAsync(CmsDbContext tenant, Guid tenantId, IReadOnlyList<SiteDTO> sites, CancellationToken ct)
     {
@@ -146,6 +179,8 @@ public sealed class TenantMirror : ITenantMirror
             .Where(s => (s.Scope == SiteSettingScope.Tenant && s.ScopeId == tenantId)
                 || (s.Scope == SiteSettingScope.Site && siteIds.Contains(s.ScopeId)))
             .ToListAsync(ct);
+        if (await IsDisabledAsync(catalog, tenantId, ct))
+            rows.Add(DisabledMark(tenantId));
         // Without a row in the catalog a mirrored one goes, so those of a deleted site do too.
         var mirrored = await tenant.Set<SiteSettingDTO>().ToListAsync(ct);
 

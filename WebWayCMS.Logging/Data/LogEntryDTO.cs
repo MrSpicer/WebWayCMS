@@ -2,7 +2,7 @@ namespace WebWayCMS.Data.Models;
 
 /// <summary>
 /// A persisted log entry (table <c>LogEntries</c>), written by <see cref="Services.Logging.EfLogEntryStore"/>.
-/// Not versioned and never a public change. Rows are never pruned by the CMS.
+/// Not versioned and never a public change. The retention rule <c>DataRetention:Logs</c> deletes old rows (30 days by default).
 /// </summary>
 public record LogEntryDTO
 {

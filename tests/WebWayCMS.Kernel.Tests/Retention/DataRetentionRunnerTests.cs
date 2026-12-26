@@ -150,4 +150,16 @@ public class DataRetentionRunnerTests
             Assert.That(() => new DataRetentionRunner(scopes, [], options), Throws.Nothing);
         });
     }
+
+    [Test]
+    public async Task RunOnceAsync_RunsPerSiteRulesOnlyInTheSitesTheHostServes()
+    {
+        var bin = new RecordingRule("RecycleBin", 30, perSite: true);
+        var runner = new DataRetentionRunner(_services.GetRequiredService<IServiceScopeFactory>(), [bin], Options.Create(new DataRetentionOptions()),
+            _sites, new FixedTime(Now), Options.Create(new TenancyOptions { Served = [_siteB.ToString()] }));
+
+        await runner.RunOnceAsync();
+
+        Assert.That(bin.Runs.Select(r => r.Site), Is.EqualTo(new Guid?[] { _siteB }));
+    }
 }

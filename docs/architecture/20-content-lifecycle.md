@@ -10,7 +10,7 @@
 - `WebWayCMS.Services.ContentWriting` — `ContentWriteServices` (how a `ContentWriteHandler` receives the gate)
 - `WebWayCMS.Startup` — `HttpContentActorContext`
 
-**Depends on:** Data (`CmsDbContext`, `ContentStore<T>`), Core (admin handler registry, for the role guard)
+**Depends on:** Data (`CmsDbContext`, `ContentStore<T>`), Core (`PermissionLifecycleGuard`)
 **Consumed by:** every content write: the admin UI, the zone editor API, MCP, the JSON content seeder, the
 registration syncs and zone auto-creation
 
@@ -33,9 +33,9 @@ caller ──► IContentLifecycle.RunAsync(operation, work, denied)
 ```
 
 The gate is the seam for features that need to refuse or observe content changes: granular permissions,
-workflow, scheduled publishing, webhooks, audit logs, search indexing. The CMS ships one guard (the existing
-role rule, §4) and one handler, `ContentActivityLifecycleHandler` (admin mode), which records each user's committed
-changes for the open editors ([Area 21](21-editing-awareness.md)). Neither changes what a write does.
+workflow, scheduled publishing, webhooks, audit logs, search indexing. The CMS ships two guards (the
+permission rules and the recycle bin, §4) and one handler, `ContentActivityLifecycleHandler` (admin mode), which records each user's committed
+changes for the open editors ([Area 21](21-editing-awareness.md)). The handler changes nothing about a write.
 
 The `InReview` and `Approved` version states are the review actions' (`Submit`, `Approve`, `Reject`): who may take them,
 and which types are published only once approved, is [Area 24](24-permissions.md#10-review).
@@ -68,8 +68,10 @@ on the page as well as the item.
   without running `work`. A guard that denies without a reason gets `ContentLifecycle.DeniedMessage(action)`
   ("You are not allowed to publish this content.").
 - If a run **is** active, the nested call **joins** it, and its writes become part of the outer event. For a user, a
-  nested call on another item (or another action) asks the guards **for that item**: each item of a cascade (a page
-  publish's zone items, a delete's containment children, a move's descendants) is checked on its own. A refusal throws
+  nested call on another item (or another action) asks the guards **for that item**. A cascade that writes straight to a
+  store asks with `CheckItemAsync(operation)` (`ContentLifecycleExtensions`) before each item: the zone items of a page or
+  layout publish, everything that goes with a delete, and each zone item a revert or discard changes. **Zones and page route
+  items are not asked**: they are part of their page and follow its rights. A refusal throws
   `ContentLifecycleDeniedException`, and the outermost run refuses the whole action with that reason. The system's nested
   calls, and a nested call repeating the run's own action on its own item, are not asked again.
 - **A user's action is all or nothing.** The outermost run of a user's action opens a transaction (unless one is open

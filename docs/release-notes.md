@@ -60,15 +60,64 @@ The Admin **Version history** screen has a **Redact personal data** action (`con
 literal search string:
 - Replaces the text (case-insensitive) in every version of the item across all variants/states — titles, slugs, change notes,
   custom fields, mapped string fields (built-in and host types), configuration/metadata JSON string values, relation qualifiers,
-  routes and page-history notes/state hashes — through the lifecycle gate in one transaction; a route conflict rolls it back.
+  the item's own routes and page-history notes/state hashes — through the lifecycle gate in one transaction; a route conflict rolls it back.
+  The URLs of its child pages and their widgets follow its new slug; other items' routes are never changed.
 - Marks the item's `ContentSeedRecords` rows (`RedactedUtc`, additive Kernel migration `SeedRedaction`) so a later seed run
   does not restore the text. Logs the actor, item and version count only, never the text.
 - New content action `content.redact`; new `IContentRedactionHook` (implemented by Page History);
   `IContentRedactionService`. Content text outside one item, media text and backups remain outside the action — see the
   [GDPR operator guide](gdpr-guide.md).
 
-## 0.0.10
+### Fixes
+- **Cascades check each item.** Publishing, deleting, reverting or discarding a page (or layout) now asks the user's rights on
+  each widget and child item it affects, and one refusal rolls the whole action back. A custom role with rights on `pages`
+  only also needs them on `contentzoneitems` (or on the widgets) for pages that have widgets. Zones and route items follow
+  their page: deleting a page no longer needs Delete on `contentzones`.
+- **The zone editor and version history respect `content.view`.** The zone editors answer 404 for a page or layout the user may
+  not view, and they, draft previews and MCP's zone reads leave out widgets the user may not view (also by a rule on the
+  widget). A container widget's history leaves out nested widgets they may not view. An old version's edit form hides and locks
+  fields as the normal form does. `AdminContentZoneController` has a new optional constructor parameter (`IItemPermissions`).
+- **A `content.view` rule on a widget or page type now applies in the admin and MCP too**, not only on the public site: its pages
+  and widgets leave lists, pickers, counts and zones, and are 404 by id. Item checks also use the selected language and segment
+  (a version's own for a historical version), so a rule for one language no longer misses, and Explain on an item names a rule
+  on its widget or page type. Check existing View rules on components: a role they deny loses those items in the admin.
+- **Permission screens and MCP.** An item's Permissions screen can set a rule's language, segment and version state; the role
+  matrix has a Delete column for widgets and page types; "Copy as…" leaves out rules on items the user may not view. Renaming or
+  deleting a role says so when its item rules in a tenant's database could not be changed (`UserAdminResult.Warning`).
+  MCP: `list_active_editors` needs `admin.use`; `describe_content_type` needs view or create on the type; the registry tools
+  list only the widgets and page types the caller may view or use. The media picker and `list_media` leave out files used only
+  by images the user may not view. New interface members: `IContentFieldAccess.KnownComponentsAsync`, `IMediaAccess.RefusedAsync`.
+- **Recycle bin.** The versions of an item in the bin are no longer read: version history, `GetVersionAsync`,
+  `GetAllVersionsAsync`, `get_content_state`, page history and the "who is editing" list skip it, and a single version in the
+  bin cannot be deleted or restored on its own. Deleting an item for good also removes the bin entries of its translations.
+  A user without the restore or purge permission lists only entries whose every content item they created.
+- **Navigation menus respect `content.view`.** The RouteNavigation widget leaves out pages the visitor may not view, and routes
+  of widgets on them. The admin navbar still lists every screen.
+- A host in the Development environment starts again: `ThemePreviewMiddleware` no longer takes a scoped service from the root
+  provider. Its constructor lost the `IPageThemeResolver` parameter; `InvokeAsync` takes it. Previews of another tenant's pages
+  now find their theme in that tenant's database.
+- With database logging on, reloading the site registry no longer recurses until the process dies of a stack overflow. It
+  happened in Development (EF logs every command), and could happen anywhere while the sites' database was unreachable.
+- **Themes.** A draft page below `/wadmin` that was never published previews and is edited with the admin theme.
+  `Themes:Ignore` also applies to the view pickers and the page layouts list. A theme that is not installed is warned about
+  wherever it is first needed. `set_site_themes` can change one side while the other names a theme that was removed.
+  `ThemesOptions` moved from the kernel's assembly to `WebWayCMS.Core` (same namespace).
+- **Tenants.** Scheduled publishes of content a tenant's sites share run once per tenant, in that tenant's database, after the
+  site passes; editor presence and change notices are pruned in every tenant's database. `Tenancy:Served` also limits scheduled
+  publishing, retention, that pruning and the per-site boot work. The boot repair of tenant-scoped types runs in every tenant's
+  database, and items with no site of a per-site type are reported. A default-site change is copied to both tenants. A
+  `tenant` or `settings` that only a later seed declaration of a site carries is no longer dropped.
+  `IContentScheduleStore.FindDueAsync` leaves out shared content (`ITenantScheduleStore` returns it). An isolated host stops
+  serving a tenant that is disabled. A host with its own `ITenantMirror` must add `TryMarkDisabledAsync`.
+- **Content type registrations can be deleted**, permanently, in the admin and over MCP: useful for an orphaned one. The next start
+  registers a type again that the code still has. `ContentTypeRegistrationModel.DeleteRefusedMessage` is gone.
+- **Redaction** of a page includes its route items (link text and explicit patterns), so its next publish no longer writes the text
+  back to its routes. The technical JSON of routes is left alone: redacting a word in a controller's name broke the page. A refusal
+  says "redact".
+- **Personal data.** The export lists the scheduled publishes the user set. An erasure also deletes the log rows with the user's
+  email in the tenants' databases, where isolated hosts log.
 
+## 0.0.10
 ### Themes
 A site can now choose a **public theme** and an **admin theme** from installed Razor class libraries. See
 [Themes](architecture/25-themes.md).

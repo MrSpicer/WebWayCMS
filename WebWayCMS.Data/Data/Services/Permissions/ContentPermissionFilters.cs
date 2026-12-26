@@ -11,8 +11,8 @@ namespace WebWayCMS.Data.Services.Permissions;
 
 /// <summary>
 /// Builds each content type's filter once per request (scoped). Every state and creator is decided from the type's rules;
-/// the items an item rule may decide (the rule's item, or its descendants) are decided one by one, with their real
-/// parents, creator and state.
+/// the items an item rule may decide (the rule's item, or its descendants), and those whose widget or page type has a rule,
+/// are decided one by one, with their real parents, creator, state and component.
 /// </summary>
 public sealed class ContentPermissionFilters : IContentPermissionFilters
 {
@@ -61,7 +61,7 @@ public sealed class ContentPermissionFilters : IContentPermissionFilters
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
         ArgumentNullException.ThrowIfNull(items);
-        if (!IsPublic || ContentLifecycle.IsRunning || items.Count == 0)
+        if (!(IsPublic || IsActive) || ContentLifecycle.IsRunning || items.Count == 0)
             return items.ToList();
         var evaluator = await _permissions.EvaluatorAsync(ct);
         if (evaluator.IsUnrestricted)
@@ -223,7 +223,13 @@ public sealed class ContentPermissionFilters : IContentPermissionFilters
                 grants.Add(new ContentPermissionGrant(state, own == others ? null : own));
         }
 
-        var touched = await TouchedAsync(evaluator.Rules, subject, permission, ct);
+        // An item of a component with a rule is decided one by one too: its row does not tell the database which rule wins.
+        var components = ContentComponents.KindOf(contentType) is { } kind
+            ? evaluator.Rules.ComponentsWithRules(subject, permission, kind)
+            : [];
+        var touched = (await TouchedAsync(evaluator.Rules, subject, permission, ct)).ToHashSet();
+        if (components.Count > 0)
+            touched.UnionWith(await ContentComponents.NodesOfAsync(_context, contentType, components, ct));
         if (touched.Count == 0)
             return new ContentPermissionFilter(false, grants, userId, [], []);
 
@@ -239,6 +245,8 @@ public sealed class ContentPermissionFilters : IContentPermissionFilters
                 Ancestors = f.Value.Ancestors,
                 CreatedBy = f.Value.CreatedBy,
                 State = f.Value.State,
+                ComponentKind = f.Value.ComponentKind,
+                ComponentKey = f.Value.ComponentKey,
             }).Allowed)
             .Select(f => f.Key)
             .ToList();

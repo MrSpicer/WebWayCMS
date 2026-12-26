@@ -7,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Caching;
 using WebWayCMS.Data.Services.ContentTypes;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Redaction;
@@ -194,6 +195,77 @@ public class ContentRedactionServiceTests
         });
     }
 
+    private async Task<ContentNode> OwnedAsync(ContentNode page, string type, IVersionedContent content, string title)
+    {
+        var node = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = type, SiteId = Site };
+        content.Version = new ContentVersion
+        {
+            Id = Guid.NewGuid(), NodeId = node.Id, Node = node, VersionNumber = 1, IsCurrentDraft = true, Title = title,
+            Slug = "s", CreatedUtc = DateTime.UtcNow, ChangeSetId = Guid.NewGuid(),
+        };
+        content.VersionId = content.Version.Id;
+        var source = await _ctx.Set<ContentVersion>().FirstAsync(v => v.NodeId == page.Id && v.Culture == string.Empty);
+        _ctx.AddRange(node, content.Version, content);
+        _ctx.Add(new ContentRelation { Id = Guid.NewGuid(), SourceVersionId = source.Id, TargetNodeId = node.Id, Name = "RouteIds", Kind = RelationKind.Owned });
+        await _ctx.SaveChangesAsync();
+        _ctx.ChangeTracker.Clear();
+        return node;
+    }
+
+    [TestCase("[redacted]", "/redacted-path")]
+    [TestCase("Jane_Q", "/Jane_Q-path")]
+    public async Task RedactAsync_Page_TakesItsRouteItemsAlong_ButNoOtherOwnedItem(string replacement, string pattern)
+    {
+        var (page, _, _) = await SeedAsync();
+        var route = await OwnedAsync(page, "routes", new RouteDTO { Mode = RouteMode.Explicit, Pattern = "/john-path", NavigationName = "John" }, "John's route");
+        var other = await OwnedAsync(page, "contentzoneitems", new ContentZoneItemDTO(), "John's widget");
+
+        var result = await Service().RedactAsync("pages", page.Id, "John", replacement);
+
+        _ctx.ChangeTracker.Clear();
+        var item = await _ctx.Set<RouteDTO>().Include(r => r.Version).SingleAsync(r => r.Version.NodeId == route.Id);
+        Assert.Multiple(async () =>
+        {
+            Assert.That(result.VersionsChanged, Is.EqualTo(3));
+            Assert.That(item.NavigationName, Is.EqualTo(replacement));
+            Assert.That(item.Pattern, Is.EqualTo(pattern), "stays a usable URL");
+            Assert.That(item.Version.Title, Is.EqualTo($"{replacement}'s route"));
+            Assert.That((await _ctx.Set<ContentVersion>().SingleAsync(v => v.NodeId == other.Id)).Title, Is.EqualTo("John's widget"));
+        });
+        await _hooks[0].Received(1).RedactAsync(
+            page.Id, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(item.VersionId)), "John", replacement, Arg.Any<CancellationToken>());
+        await _changes.Received(1).RecordAsync(
+            Arg.Is<ContentChange>(c => c.NodeId == route.Id && c.ContentTypeKey == "routes" && c.VersionId == item.VersionId), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task RedactAsync_PublishedText_EvictsThePublicCaches()
+    {
+        var store = Substitute.For<ICacheGenerationStore>();
+        store.BumpAsync(Arg.Any<CancellationToken>()).Returns((true, 1L, null));
+        var db = TestContexts.NewDb();
+        var node = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = "pages", SiteId = Site };
+        await using (var seed = SiteContexts.Cms(db, Site))
+        {
+            var version = new ContentVersion
+            {
+                Id = Guid.NewGuid(), NodeId = node.Id, Node = node, VersionNumber = 1, State = ContentVersionState.Published,
+                Title = "John", Slug = "john", CreatedUtc = DateTime.UtcNow, ChangeSetId = Guid.NewGuid(),
+            };
+            seed.AddRange(node, version, new PageDTO { VersionId = version.Id, Version = version, ControllerName = "GenericPage" });
+            await seed.SaveChangesAsync();
+        }
+        await using var context = SiteContexts.Cms(db, Site, new PublicContentChangeInterceptor(store, new CmsCacheGeneration()));
+        var service = new ContentRedactionService(context, _types, PassThroughContentLifecycle.Instance, _changes, _routes);
+
+        await service.RedactAsync("pages", node.Id, "Nobody", "Anon");
+        await store.DidNotReceiveWithAnyArgs().BumpAsync(default);
+        var result = await service.RedactAsync("pages", node.Id, "John", "Anon");
+
+        Assert.That(result.ErrorMessage, Is.Null);
+        await store.ReceivedWithAnyArgs().BumpAsync(default);
+    }
+
     [Test]
     public async Task RedactAsync_NoMatches_IsANoOp()
     {
@@ -214,13 +286,27 @@ public class ContentRedactionServiceTests
     public async Task RedactAsync_RouteConflict_IsReportedAndRolledBack()
     {
         var (node, _, _) = await SeedAsync();
-        _routes.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns([new CMSRouteDTO { Id = Guid.NewGuid(), Pattern = "john-doe", SiteId = Site }]);
+        _routes.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns([new CMSRouteDTO { Id = Guid.NewGuid(), OwningContentNodeId = node.Id, Pattern = "john-doe", SiteId = Site }]);
         _routes.UpsertAsync(Arg.Any<CMSRouteDTO>(), Arg.Any<CancellationToken>()).Returns((false, "This route pattern is already in use by another content item.", null));
 
         var result = await Service().RedactAsync("pages", node.Id, "John", "Anon");
 
         Assert.That(result.Success, Is.False);
         Assert.That(result.ErrorMessage, Does.Contain("already in use"));
+    }
+
+    [Test]
+    public async Task RedactAsync_ConflictOnTheItemsOwnRoute_IsReported()
+    {
+        var (node, _, _) = await SeedAsync();
+        _routes.GetAllRoutesAsync(Arg.Any<CancellationToken>()).Returns([new CMSRouteDTO { Id = Guid.NewGuid(), OwningContentNodeId = node.Id, Pattern = "/john-doe", SiteId = Site }]);
+        _routes.UpsertAsync(Arg.Any<CMSRouteDTO>(), Arg.Any<CancellationToken>()).Returns((false, "This route pattern is already in use by another content item.", null));
+
+        var result = await Service().RedactAsync("pages", node.Id, "John", "Anon");
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.ErrorMessage, Does.Contain("already in use"));
+        await _hooks[0].DidNotReceiveWithAnyArgs().RedactAsync(default, default!, default!, default!, default);
     }
 
     [Test]

@@ -122,6 +122,21 @@ public class ContentPersonalDataContributorTests
     }
 
     [Test]
+    public async Task Export_ListsTheScheduledPublishesTheUserSet()
+    {
+        var due = DateTime.UtcNow.AddDays(3);
+        var (mine, theirs) = (Node(), Node());
+        _context.Set<ContentVersion>().AddRange(Version(mine, 1, UserId, start: due), Version(theirs, 1, OtherUserId, start: due));
+        await _context.SaveChangesAsync();
+
+        var json = JsonSerializer.SerializeToNode(await _contributor.ExportAsync(UserId.ToString()))!;
+
+        var scheduled = json["ScheduledPublishes"]!.AsArray();
+        Assert.That(scheduled.Select(s => (s!["NodeId"]!.GetValue<Guid>(), s["Kind"]!.GetValue<string>(), s["DueUtc"]!.GetValue<DateTime>())),
+            Is.EqualTo(new[] { (mine.Id, "Publish", due) }));
+    }
+
+    [Test]
     public async Task Export_WithNoData_ReturnsEmptyLists()
     {
         var json = JsonSerializer.SerializeToNode(await _contributor.ExportAsync(Guid.NewGuid().ToString()))!;

@@ -159,6 +159,23 @@ public class AdminContentPermissionsControllerTests
     }
 
     [Test]
+    public async Task Add_TakesTheConditions_ABlankOneMeansAny()
+    {
+        _admin.AddRuleAsync(Arg.Any<ClaimsPrincipal>(), Arg.Any<PermissionRuleDTO>(), Arg.Any<CancellationToken>()).Returns((true, (string?)null));
+
+        await _controller.Add("pages", Node, "Editor", "content.edit", PermissionEffect.Allow, PermissionItemCoverage.Item, false, default,
+            " fr ", " vip ", ContentVersionState.InReview);
+        await _controller.Add("pages", Node, "Editor", "content.edit", PermissionEffect.Allow, PermissionItemCoverage.Item, false, default, " ", "");
+
+        await _admin.Received(1).AddRuleAsync(Arg.Any<ClaimsPrincipal>(),
+            Arg.Is<PermissionRuleDTO>(r => r.Culture == "fr" && r.Segment == "vip" && r.VersionState == ContentVersionState.InReview),
+            Arg.Any<CancellationToken>());
+        await _admin.Received(1).AddRuleAsync(Arg.Any<ClaimsPrincipal>(),
+            Arg.Is<PermissionRuleDTO>(r => r.Culture == null && r.Segment == null && r.VersionState == null),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task Remove_RemovesTheItemsRule_AndFlashes()
     {
         var id = Guid.NewGuid();

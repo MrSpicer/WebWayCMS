@@ -782,12 +782,11 @@ public sealed class UserAdminService : IUserAdminService
         await _context.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         _changes?.Record(AccessChange.RoleRenamed(oldName!, newName));
-        // The rules follow the role; a tenant database that can't be reached is logged by the rule service.
-        if (_permissionRules != null)
-            await _permissionRules.RenameRoleAsync(oldName!, newName, ct);
+        // The rules follow the role; the role is renamed already, so a tenant database that can't be reached is a warning.
+        var warning = _permissionRules == null ? null : (await _permissionRules.RenameRoleAsync(oldName!, newName, ct)).ErrorMessage;
 
         _logger.Information("User management: {Actor} renamed role {Role} to {NewRole}", actorId, oldName, newName);
-        return UserAdminResult.Ok();
+        return UserAdminResult.Ok() with { Warning = warning };
     }
 
     public async Task<UserAdminResult> DeleteRoleAsync(string name, string actorId, CancellationToken ct = default)
@@ -806,11 +805,10 @@ public sealed class UserAdminService : IUserAdminService
         if (!deleted.Succeeded)
             return Fail(deleted);
         _changes?.Record(AccessChange.RoleDeleted(role.Name!));
-        if (_permissionRules != null)
-            await _permissionRules.DeleteRoleAsync(role.Name!, ct);
+        var warning = _permissionRules == null ? null : (await _permissionRules.DeleteRoleAsync(role.Name!, ct)).ErrorMessage;
 
         _logger.Information("User management: {Actor} deleted role {Role}", actorId, role.Name);
-        return UserAdminResult.Ok();
+        return UserAdminResult.Ok() with { Warning = warning };
     }
 
     public async Task RecordLoginAsync(string userId, CancellationToken ct = default)

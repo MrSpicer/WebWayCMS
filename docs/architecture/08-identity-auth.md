@@ -25,7 +25,7 @@ Three roles are seeded at startup. What a role may do is not built in: it is the
 | Role | Starts with |
 |------|-------------|
 | `Admin` | Every permission (`*`) |
-| `Editor` | `admin.use`, and view, create, edit, publish, unpublish, restore, move and submit on every content type except the registry types (content types, widgets, page types, form components, CMS routes), which are denied; not delete, approve or the named permissions for users, roles, logs and MCP |
+| `Editor` | `admin.use`, and view, create, edit, publish, unpublish, restore, move, submit and restore deleted on every content type except the registry types (content types, widgets, page types, form components, CMS routes), which are denied; not delete, delete for good, approve, reject, redact or the named permissions for users, roles, settings, logs, MCP and emptying the recycle bin |
 | `User` | Nothing beyond what `Everyone` and `Signed-in users` hold (viewing published content) |
 
 **A role is granted somewhere** (`SiteGrants`, `SiteGrantDTO`): on one **site**, on every site of a **tenant**, or
@@ -664,8 +664,11 @@ versions created/published; clears `RecycleBinEntries.DeletedBy` and cancels the
 Admin by default) runs through the lifecycle gate as `ContentLifecycleAction.Redact` (one transaction, `ContentChangeKind.Redacted`,
 audit log names actor/item/count only) and replaces a literal case-insensitive search string with a replacement in every
 version of the item across variants and states — title, slug, change note, custom fields, mapped DTO string fields, JSON string
-values, relation qualifiers, routes and page-history notes/state hashes — and marks its seed ledger rows `RedactedUtc` so a
-later seed run skips them. A route conflict rolls the whole action back. See [GDPR operator guide](../gdpr-guide.md).
+values, relation qualifiers, a page's route items, the item's routes and page-history notes/state hashes — and marks its seed ledger rows `RedactedUtc` so a
+later seed run skips them. Of the CMS routes it rewrites only the item's own (the slug part of a page URL, the part after the
+page's URL for a widget) and moves the URLs built on them: child pages at every depth and the widgets on those pages. Explicit
+routes of child pages and other items' routes keep their text. A route conflict rolls the whole action back. See
+[Area 27](27-personal-data-redaction.md) and the [GDPR operator guide](../gdpr-guide.md).
 
 **Self-service pages.** `Manage/PersonalData.cshtml`'s "Download" button posts the password (when the account has one) to
 `DownloadPersonalData`, which asks `IPersonalDataService` for the export and returns `PersonalData.json`.

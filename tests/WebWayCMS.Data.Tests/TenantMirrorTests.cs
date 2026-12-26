@@ -193,6 +193,48 @@ public class TenantMirrorTests
     }
 
     [Test]
+    public async Task DisabledTenant_IsMarkedInItsDatabaseOnce_UntilItIsActiveAgain()
+    {
+        await AddSiteAsync();
+        await AddTenantAsync(TenantState.Disabled);
+
+        await Mirror().TryMarkDisabledAsync(Tenant);
+        await Mirror().TryMarkDisabledAsync(Tenant);
+
+        Assert.That(Settings().Select(s => (s.Scope, s.ScopeId, s.Key)),
+            Is.EqualTo(new[] { (SiteSettingScope.Tenant, Tenant, SiteSettingKeys.TenantDisabled) }));
+        Assert.That(_bumpedTenant, Is.EqualTo(Tenant));
+        await _generation.Received(1).BumpAsync(Arg.Any<CancellationToken>());
+
+        await Mirror().MirrorAsync(Tenant);
+        Assert.That(Settings(), Has.Count.EqualTo(1), "a copy of a disabled tenant keeps the mark");
+
+        await CatalogAsync(c => c.Tenants.Single(t => t.Id == Tenant).State = TenantState.Active);
+        await Mirror().MirrorAsync(Tenant);
+        Assert.That(Settings(), Is.Empty);
+        Assert.That(SiteSettingKeys.IsAllowed(SiteSettingKeys.TenantDisabled), Is.False, "nobody sets it as a setting");
+    }
+
+    [Test]
+    public async Task TryMarkDisabledAsync_ATenantThatIsNotDisabled_IsLeftAlone()
+    {
+        await AddTenantAsync(TenantState.Active);
+
+        await Mirror().TryMarkDisabledAsync(Tenant);
+
+        Assert.That(Settings(), Is.Empty);
+    }
+
+    [Test]
+    public async Task TryMarkDisabledAsync_ItsDatabaseFails_IsOnlyLogged()
+    {
+        await AddTenantAsync(TenantState.Disabled);
+        _generation.BumpAsync(Arg.Any<CancellationToken>()).Returns<Task<(bool, long?, string?)>>(_ => throw new InvalidOperationException("down"));
+
+        Assert.That(() => Mirror().TryMarkDisabledAsync(Tenant), Throws.Nothing);
+    }
+
+    [Test]
     public void Constructor_NullArguments_Throw()
     {
         var scopes = _provider.GetRequiredService<IServiceScopeFactory>();

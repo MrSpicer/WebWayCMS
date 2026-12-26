@@ -38,8 +38,8 @@ sync keeps one versioned **`ContentTypeRegistrations`** row per key (`ContentTyp
 `ContentTypeKey`/`ClrTypeName`, admin-edited `DisplayName`, `PluralDisplayName`, `Description`, `Category`,
 `IconClass`, `Order`; no `IsActive` — a registration is metadata only and never changes whether a type works).
 `ContentTypeRegistrationModel` (key `contenttypes`, navbar Advanced → Content Types) edits, publishes
-and restores them; create and delete are refused (admin and MCP), and a row whose key is no longer registered is
-flagged "Orphaned". The **published** registration's names (`IContentTypeRegistrationService`, read once per
+and restores them; create is refused (admin and MCP), and a row whose key is no longer registered is flagged "Orphaned".
+A delete is permanent, and the next start registers a type again that the code still has. The **published** registration's names (`IContentTypeRegistrationService`, read once per
 request; `ContentTypeRegistrationNames.DisplayNameOr/PluralDisplayNameOr` with the caller's fallback) label the
 admin navbar's content items, the children panel heading ("Posts") and its New button ("New Post"), the entity
 picker's New/Edit buttons and placeholders ("New Article List", "-- Select Article List --"), MCP
@@ -313,7 +313,7 @@ the type differs (`PageModel` and `RouteModel` delete more than their node; `Rou
 
 **Shared admin markup.** Index and edit views compose `_AdminPageHeader`, `_EmptyState`, `_RowPublishToggle`,
 `_RowMenu` and `_UpsertForm` (see the CLAUDE.md conventions); `AdminContentController` starts every action with
-one `Guard(contentType, out handler, supports:, roles:)` (404 / 404 / 403).
+one `Guard(contentType, out handler, supports:)` (404 / 404); what the user may do is asked per action (§10).
 
 ---
 

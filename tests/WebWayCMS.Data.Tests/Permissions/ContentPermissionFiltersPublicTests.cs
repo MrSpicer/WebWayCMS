@@ -262,4 +262,21 @@ public class ContentPermissionFiltersPublicTests
             Assert.That(() => filters.AnyVisibleToEveryoneAsync<PageDTO>("pages", null!), Throws.ArgumentNullException);
         });
     }
+
+    [Test]
+    public async Task VisibleAsync_InAnAdminRead_HidesWhatTheUserMayNotView_ByItsWidgetToo()
+    {
+        _subject = Editor;
+        _rules.Add(Rule(PermissionEffect.Allow));
+        _rules.Add(Rule(PermissionEffect.Deny, PermissionTargetKind.Widget, "Hidden"));
+        var filters = Filters();
+        var shown = new ContentZoneItemDTO { Version = new ContentVersion { NodeId = Node(), State = ContentVersionState.Draft }, ComponentName = "Shown" };
+        var hidden = shown with { Version = new ContentVersion { NodeId = Node(), State = ContentVersionState.Draft }, ComponentName = "Hidden" };
+
+        List<ContentZoneItemDTO> visible;
+        using (filters.Use())
+            visible = await filters.VisibleAsync("contentzoneitems", [shown, hidden]);
+
+        Assert.That(visible.Select(w => w.ComponentName), Is.EqualTo(new[] { "Shown" }));
+    }
 }

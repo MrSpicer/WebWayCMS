@@ -135,6 +135,7 @@ public sealed class PermissionRuleAdmin : IPermissionRuleAdmin
                 new(ContentPermissions.View, "View"),
                 new(ContentPermissions.Create, "Use"),
                 new(ContentPermissions.Edit, "Configure"),
+                new(ContentPermissions.Delete, "Delete"),
             ],
             PermissionMatrixTab.Fields => [all, new(ContentPermissions.View, "View"), new(ContentPermissions.Edit, "Edit")],
             _ => [new(string.Empty, "Rule")],
@@ -353,6 +354,7 @@ public sealed class PermissionRuleAdmin : IPermissionRuleAdmin
         {
             var copy = rule with { Id = Guid.Empty, RoleName = name };
             var refused = await ScopeRefusalAsync(actor, copy.Scope, copy.ScopeId, ct) != null
+                || (copy.NodeId is { } node && !await _items.AllowsAsync(actor, ContentPermissions.View, node, null, ct))
                 || (copy.Effect == PermissionEffect.Allow && await GrantRefusalAsync(evaluator, copy, ct) != null);
             if (refused || !(await _rules.AddAsync(copy, ct)).Success)
             {

@@ -225,10 +225,29 @@ public class AdminContentController : Controller
         if (_fields == null || !handler.IsContentType || id is not { } nodeId || nodeId == Guid.Empty)
             return;
         var access = await _fields.ForFormAsync(handler.ContentType, nodeId, model.GetType(), ct);
-        if (access.Hidden.Count == 0 || await handler.GetUpsertViewModelAsync(nodeId, Request.Query, ct) is not { } stored
+        await CopyStoredAsync(handler, nodeId, model, access.Hidden, ct);
+    }
+
+    /// <summary>
+    /// Shows the current values of the fields the user may not edit in the form of an old version: a locked field posts its
+    /// value back, and the save refuses an old one as a change.
+    /// </summary>
+    private async Task KeepLockedFieldsAsync(IAdminCrudHandler handler, Guid nodeId, object model, CancellationToken ct)
+    {
+        if (_fields == null || !handler.IsContentType)
+            return;
+        var access = await _fields.ForFormAsync(handler.ContentType, nodeId, model.GetType(), ct);
+        await CopyStoredAsync(handler, nodeId, model, access.ReadOnly, ct);
+    }
+
+    /// <summary>Copies the item's current values of <paramref name="names"/> into <paramref name="model"/>.</summary>
+    private async Task CopyStoredAsync(
+        IAdminCrudHandler handler, Guid nodeId, object model, IReadOnlyList<string> names, CancellationToken ct)
+    {
+        if (names.Count == 0 || await handler.GetUpsertViewModelAsync(nodeId, Request.Query, ct) is not { } stored
             || stored.GetType() != model.GetType())
             return;
-        foreach (var name in access.Hidden)
+        foreach (var name in names)
         {
             var property = model.GetType().GetProperty(name)!;
             if (property.CanWrite)
@@ -923,6 +942,9 @@ public class AdminContentController : Controller
 
         var vm = await handler.GetRestoreVersionViewModelAsync(id, ct);
         if (vm == null) return NotFound();
+        var item = _items == null ? nodeId : await _items.NodeOfVersionAsync(id, ct) ?? nodeId;
+        await KeepLockedFieldsAsync(handler, item, vm, ct);
+        await ApplyFieldAccessAsync(handler, item, vm, ct);
         await SetPageThemeAsync(contentType, nodeId, null, ct);
         return View(handler.UpsertViewPath, vm);
     }

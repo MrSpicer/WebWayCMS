@@ -138,4 +138,22 @@ public class CmsSiteBootTests
 
         Assert.That(_ran, Is.Empty);
     }
+
+    [Test]
+    public async Task ForEachSite_RunsOnlyTheSitesTheHostServes_ButANamedSubsetAlways()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddSingleton(_sites).AddSingleton<ISiteScope>(new SiteScope()).AddSingleton(_provisioner)
+            .Configure<TenancyOptions>(o => o.Served = [Broken.ToString(), Healthy.ToString()]);
+        await _app.DisposeAsync();
+        _app = builder.Build();
+
+        Boot(throwOnError: true, failing: null);
+        Assert.That(_ran, Is.EqualTo(new Guid?[] { BrokenOne, BrokenTwo, Healthy }));
+
+        _ran.Clear();
+        using (CmsSiteBoot.Only([Main]))
+            Boot(throwOnError: true, failing: null);
+        Assert.That(_ran, Is.EqualTo(new Guid?[] { Main }));
+    }
 }

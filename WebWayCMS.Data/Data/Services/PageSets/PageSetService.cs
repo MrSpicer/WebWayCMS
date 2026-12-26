@@ -11,6 +11,8 @@ namespace WebWayCMS.Data.Services.PageSets;
 /// <inheritdoc cref="IPageSetService"/>
 public sealed class PageSetService : IPageSetService
 {
+    private const string ItemTypeKey = "contentzoneitems";
+
     private readonly CmsDbContext _context;
     private readonly IContentStore<PageDTO> _pageStore;
     private readonly IContentStore<ContentZoneItemDTO> _itemStore;
@@ -172,7 +174,11 @@ public sealed class PageSetService : IPageSetService
         await _transaction.RunAsync(async token =>
         {
             error = await ApplyPageAsync(current.Page, targetPage, token)
-                 ?? await ApplyItemsAsync(current.Items, targetItems, currentByNode, fallbacks, restorableMetadata, token);
+                 ?? await ApplyItemsAsync(
+                     current.Items, targetItems, currentByNode, fallbacks, restorableMetadata,
+                     new ContentOperation(
+                         kind == ChangeSetKind.Discard ? ContentLifecycleAction.Discard : ContentLifecycleAction.Revert,
+                         ItemTypeKey, RootNodeId: pageNodeId), token);
             return error == null;
         }, ct);
 
@@ -289,6 +295,7 @@ public sealed class PageSetService : IPageSetService
         Dictionary<Guid, ContentZoneItemDTO> currentByNode,
         Dictionary<Guid, ContentZoneItemDTO> fallbacks,
         RestorableMetadata restorableMetadata,
+        ContentOperation operation,
         CancellationToken ct)
     {
         var writes = new List<(ContentZoneItemDTO Current, ContentZoneItemDTO Target)>();
@@ -351,7 +358,9 @@ public sealed class PageSetService : IPageSetService
             if (PageSetEquality.ItemsEqual(existing, reverted))
                 continue;
 
-            if (await FieldRefusalAsync(existing, reverted, ct) is { } refused)
+            // The restore is an action on the page or layout; each widget it changes is checked on its own.
+            var item = operation with { NodeId = existing.Version.NodeId, ComponentKey = reverted.ComponentName };
+            if ((await _lifecycle.CheckItemAsync(item, ct) ?? await FieldRefusalAsync(existing, reverted, ct)) is { } refused)
                 return refused;
             var save = await _itemStore.SaveDraftAsync(reverted, existing.Version.VersionNumber, ct);
             if (!save.Success)

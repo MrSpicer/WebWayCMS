@@ -413,14 +413,14 @@ public sealed class SiteService : ISiteService
     public async Task<(bool Success, string? ErrorMessage)> SetThemesAsync(
         Guid siteId, string? publicTheme, string? adminTheme, CancellationToken ct = default)
     {
-        var publicChoice = ResolveTheme(publicTheme, admin: false);
+        var site = await TrackedSiteAsync(s => s.Id == siteId, ct);
+        // A side that keeps its theme is not checked: one uninstalled since must not block a change of the other side.
+        var publicChoice = ChooseTheme(publicTheme, site?.PublicTheme, admin: false);
         if (publicChoice.Error != null)
             return (false, publicChoice.Error);
-        var adminChoice = ResolveTheme(adminTheme, admin: true);
+        var adminChoice = ChooseTheme(adminTheme, site?.AdminTheme, admin: true);
         if (adminChoice.Error != null)
             return (false, adminChoice.Error);
-
-        var site = await TrackedSiteAsync(s => s.Id == siteId, ct);
         if (site == null)
             return (false, "Site not found.");
 
@@ -436,6 +436,11 @@ public sealed class SiteService : ISiteService
         }
         return (true, null);
     }
+
+    private (string? Name, string? Error) ChooseTheme(string? name, string? stored, bool admin)
+        => stored != null && string.Equals(name?.Trim(), stored, StringComparison.OrdinalIgnoreCase)
+            ? (stored, null)
+            : ResolveTheme(name, admin);
 
     public async Task<IReadOnlyList<Guid>> GetSitesUsingDefaultPageLayoutAsync(Guid pageLayoutNodeId, CancellationToken ct = default)
     {
@@ -628,8 +633,9 @@ public sealed class SiteService : ISiteService
         target.IsDefault = true;
         await _context.SaveChangesAsync(ct);
         _registry.Invalidate();
-        if (currentDefault != null)
+        if (currentDefault != null && currentDefault.TenantId != target.TenantId)
             await MirrorAsync(currentDefault.TenantId, ct);
+        await MirrorAsync(target.TenantId, ct);
         return true;
     }
 

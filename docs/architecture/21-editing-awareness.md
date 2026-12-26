@@ -11,7 +11,7 @@
   `WebWayCMS.Admin.Partials.EditingAwarenessViewModel`
 - `WebWayCMS.Admin.Slots`: `EditingScreenObserver`, `EditingAwarenessSlotViewComponent`
 - `WebWayCMS.Startup`: `HttpEditorSessionContext`, `CmsEditingRegistration`; `WebWayCMS.Editing`: `EditingAwarenessPruneService`
-- `WebWayCMS.Mcp`: `EditingToolset` (`list_active_editors`)
+- `WebWayCMS.Mcp`: `EditingToolset` (`list_active_editors`, needs `admin.use`)
 
 **Depends on:** the [content lifecycle gate](20-content-lifecycle.md) (the change feed is one of its handlers),
 `PageZoneTree` (which page or layout an item belongs to), `IUserAdminService` (display names)

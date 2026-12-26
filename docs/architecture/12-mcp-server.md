@@ -187,7 +187,7 @@ throttle and `ApiTokenService` are unit-tested to the 100% gate.
 | Tool | Purpose |
 |---|---|
 | `list_content_types` | Enumerate the registered `IAdminCrudHandler`s plus every content type registered with a store but without a handler (`hasAdminHandler: false`); each with its `secondaryApiListKeys`, `childTypes` (the types a containment places under it), `isContentType` (false for `cmsroutes`/`formcomponents`) and the published content type registration's `displayName`, `pluralDisplayName`, `description` and `category` |
-| `describe_content_type` | Field/metadata description for one type. A `[ContentRelation]` field carries `relation: { kind, target, many, required }` (kind `containment`/`reference`/`owned`); its value is the target's node id, or an array of ids when `many` |
+| `describe_content_type` | Field/metadata description for one type. A `[ContentRelation]` field carries `relation: { kind, target, many, required }` (kind `containment`/`reference`/`owned`); its value is the target's node id, or an array of ids when `many`. Needs `content.view` or `content.create` on the type, at least for the caller's own items |
 | `list_content` | List items of a type, one page at a time: `skip` (default 0) and `take` (default 50, max 200) give `{ items: [{ id, title }], total, skip, take }`, newest first (pages add `path`). Paged in the database through `IAdminCrudHandler.GetApiListPageAsync` (`AdminCrudModel`: the store page titled by `PickerTitle`; the interface default pages `GetApiListAsync` in memory) |
 | `list_secondary_content` | List a type's additional named list, keyed by one of its `secondaryApiListKeys`; same `skip`/`take` paging and result shape as `list_content` |
 | `get_content` | Fetch a single item |
@@ -198,8 +198,8 @@ throttle and `ApiTokenService` are unit-tested to the 100% gate.
 | `unpublish_content` | Unpublish the published version of an item |
 | `review_content(contentType, nodeId, action, reason?)` | Review the current draft: `submit` (Draft → InReview), `approve` (→ Approved), `reject` (→ Draft, the reason kept in its change note). Needs that action's permission (approving one's own change also `content.approve-own`). A type listed in the `Review:ApprovalTypes` site setting is published only from an approved draft; `publish_content` says so ([Area 24](24-permissions.md#10-review)) |
 | `get_content_state` | Report an item's published/draft/current-version state |
-| `list_registry` | The type's registry list, where it exposes one |
-| `get_registry_properties` | Form property definitions for a registry entry |
+| `list_registry` | The type's registry list, where it exposes one: the widgets or page types the caller may view or use; another registry needs `content.view` on the type |
+| `get_registry_properties` | Form property definitions for a registry entry, under the same rights |
 
 **`RecycleBinToolset`** — the recycle bin ([17 §5](17-content-relations.md#recycle-bin)), over `IRecycleBinService`:
 
@@ -312,7 +312,7 @@ An agent's own writes need nothing: the change feed records them (`via: Mcp`), a
 
 | Tool | Purpose |
 |---|---|
-| `list_active_editors(nodeId?)` | The admin editor screens open right now: user, name, content type, item, its page or layout, screen (`Form`, `PageZones`, `LayoutZones`, `Zone`), started and last seen. With `nodeId`, only those on that item or in its page's zone tree. Empty when `EditingAwareness:Enabled` is false (`ReadOnly`) |
+| `list_active_editors(nodeId?)` | The admin editor screens open right now: user, name, content type, item, its page or layout, screen (`Form`, `PageZones`, `LayoutZones`, `Zone`), started and last seen. With `nodeId`, only those on that item or in its page's zone tree, and only on items the caller may view. Needs `admin.use`. Empty when `EditingAwareness:Enabled` is false (`ReadOnly`) |
 
 **`SiteToolset`** — the sites ([Area 19](19-sites.md)). Everyone lists the sites they have a grant on; every change needs a
 system Admin.
@@ -354,7 +354,8 @@ Because `list_content_types` reads the handler registrations, the content-type k
 are the admin URL segments: `pages`, `contentblocks`, `images`, `articlelists`, `articles`,
 `contentzones`, `contentzoneitems`, `widgets`, `pagetypes`, `contenttypes`, `formcomponents`, `cmsroutes`,
 `routes` (plus any host types). `contenttypes` registrations can be read, edited and published over MCP but
-`create_content`/`delete_content` refuse them: they come from code.
+`create_content` refuses them: they come from code. `delete_content` removes one for good; the next start registers it again if the
+code still has the type.
 
 Articles and article lists are two ordinary top-level types: create a list with
 `create_content("articlelists", …)`, then an article with `create_content("articles", …)` whose `fields`

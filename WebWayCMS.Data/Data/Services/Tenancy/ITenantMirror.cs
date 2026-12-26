@@ -11,4 +11,11 @@ public interface ITenantMirror
     /// and a tenant that is not active is left alone. Provisioning mirrors it in both cases.
     /// </summary>
     Task TryMirrorAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Marks a disabled tenant in its own database, so an isolated host stops serving it too; one that is not disabled is
+    /// left alone. A failure is logged, never thrown: the periodic run tries again. The mark goes when the tenant is mirrored
+    /// as an active one.
+    /// </summary>
+    Task TryMarkDisabledAsync(Guid tenantId, CancellationToken ct = default);
 }

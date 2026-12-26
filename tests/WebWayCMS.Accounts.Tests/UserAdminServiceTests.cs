@@ -1168,6 +1168,25 @@ public class UserAdminServiceTests
     }
 
     [Test]
+    public async Task RenameAndDeleteRole_ARuleThatStaysBehind_IsAWarning_NotAFailure()
+    {
+        var rules = Substitute.For<IPermissionRuleService>();
+        rules.RenameRoleAsync("Authors", "Writers", Arg.Any<CancellationToken>()).Returns((false, "Tenant B is down."));
+        rules.DeleteRoleAsync("Writers", Arg.Any<CancellationToken>()).Returns((false, "Tenant C is down."));
+        var service = WithRules(rules);
+        await service.CreateRoleAsync("Authors", _actorId);
+
+        var renamed = await service.RenameRoleAsync("Authors", "Writers", _actorId);
+        var deleted = await service.DeleteRoleAsync("Writers", _actorId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((renamed.Success, renamed.ErrorMessage, renamed.Warning), Is.EqualTo((true, (string?)null, "Tenant B is down.")));
+            Assert.That((deleted.Success, deleted.ErrorMessage, deleted.Warning), Is.EqualTo((true, (string?)null, "Tenant C is down.")));
+        });
+    }
+
+    [Test]
     public async Task RenameAndDeleteRole_TakeTheRolesPermissionRulesAlong()
     {
         var rules = Substitute.For<IPermissionRuleService>();

@@ -400,6 +400,7 @@ public class ContentLifecycleTests
     [TestCase(ContentLifecycleAction.Reject, "reject")]
     [TestCase(ContentLifecycleAction.RestoreDeleted, "restore")]
     [TestCase(ContentLifecycleAction.Purge, "permanently delete")]
+    [TestCase(ContentLifecycleAction.Redact, "redact")]
     public void DeniedMessage_NamesTheAction(ContentLifecycleAction action, string verb)
         => Assert.That(ContentLifecycle.DeniedMessage(action), Is.EqualTo($"You are not allowed to {verb} this content."));
 

@@ -1366,4 +1366,37 @@ public class PageHistoryServiceTests
             Assert.That(await NewGraph(context: SiteContexts.Cms(_db, siteB)).History.GetAsync(entry.Id), Is.Null);
         });
     }
+
+    [Test]
+    public async Task Reads_OfAPageInTheRecycleBin_FindNothing_AndComeBackWithIt()
+    {
+        var page = await CreatePageAsync();
+        await CaptureAsync(page);
+        await RenamePageAsync(page, "Second");
+        await NewGraph().Pages.PublishAsync(page);
+        var newest = await CaptureAsync(page);
+        await SetBinnedAsync(page, true);
+
+        var g = NewGraph();
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await g.History.ListAsync(page), Is.Empty);
+            Assert.That((await g.History.ListPageAsync(page, 0, 10)).TotalCount, Is.Zero);
+            Assert.That(await g.History.GetLatestIdAsync(page), Is.Null);
+            Assert.That(await g.History.GetAsync(newest.Id), Is.Null);
+            Assert.That(await g.History.GetPreviousAsync(newest), Is.Null);
+            Assert.That(await g.History.GetSnapshotStateAsync(newest.Id), Is.Null);
+            Assert.That(await g.History.GetReadSnapshotAsync(newest.Id), Is.Null);
+        });
+
+        await SetBinnedAsync(page, false);
+        Assert.That(await NewGraph().History.ListAsync(page), Is.Not.Empty);
+    }
+
+    private async Task SetBinnedAsync(Guid nodeId, bool binned)
+    {
+        await using var ctx = NewContext();
+        (await ctx.Set<ContentNode>().SingleAsync(n => n.Id == nodeId)).IsDeleted = binned;
+        await ctx.SaveChangesAsync();
+    }
 }

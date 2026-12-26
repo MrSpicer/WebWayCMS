@@ -13,19 +13,20 @@ namespace WebWayCMS;
 public sealed class ThemePreviewMiddleware
 {
     private readonly RequestDelegate _next;
-    private readonly IPageThemeResolver _resolver;
     private readonly IThemeContext _themes;
 
-    public ThemePreviewMiddleware(RequestDelegate next, IPageThemeResolver resolver, IThemeContext themes)
+    public ThemePreviewMiddleware(RequestDelegate next, IThemeContext themes)
     {
         _next = next ?? throw new ArgumentNullException(nameof(next));
-        _resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
         _themes = themes ?? throw new ArgumentNullException(nameof(themes));
     }
 
-    public async Task InvokeAsync(HttpContext context)
+    /// <param name="resolver">The request's own: it is scoped (it reads the site's database), and the middleware is
+    /// created once, from the root provider.</param>
+    public async Task InvokeAsync(HttpContext context, IPageThemeResolver resolver)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(resolver);
         if (!context.Request.Path.StartsWithSegments(PreviewConstants.PathPrefix, StringComparison.OrdinalIgnoreCase)
             || context.Items[CMSRouteTransformer.PageDataItemKey] is not PageDTO page)
         {
@@ -33,7 +34,7 @@ public sealed class ThemePreviewMiddleware
             return;
         }
 
-        var theme = await _resolver.ResolvePageThemeAsync(page.Version.NodeId, ct: context.RequestAborted);
+        var theme = await resolver.ResolvePageThemeAsync(page.Version.NodeId, ct: context.RequestAborted);
         using var scope = _themes.UseForPage(theme);
         await _next(context);
     }

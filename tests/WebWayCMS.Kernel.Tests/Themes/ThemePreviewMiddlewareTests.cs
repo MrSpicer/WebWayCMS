@@ -25,10 +25,10 @@ public class ThemePreviewMiddlewareTests
         RequestDelegate next = _ => Task.CompletedTask;
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ThemePreviewMiddleware(null!, _resolver, _themes), Throws.ArgumentNullException);
-            Assert.That(() => new ThemePreviewMiddleware(next, null!, _themes), Throws.ArgumentNullException);
-            Assert.That(() => new ThemePreviewMiddleware(next, _resolver, null!), Throws.ArgumentNullException);
-            Assert.That(() => new ThemePreviewMiddleware(next, _resolver, _themes).InvokeAsync(null!), Throws.ArgumentNullException);
+            Assert.That(() => new ThemePreviewMiddleware(null!, _themes), Throws.ArgumentNullException);
+            Assert.That(() => new ThemePreviewMiddleware(next, null!), Throws.ArgumentNullException);
+            Assert.That(() => new ThemePreviewMiddleware(next, _themes).InvokeAsync(null!, _resolver), Throws.ArgumentNullException);
+            Assert.That(() => new ThemePreviewMiddleware(next, _themes).InvokeAsync(new DefaultHttpContext(), null!), Throws.ArgumentNullException);
         });
     }
 
@@ -40,14 +40,14 @@ public class ThemePreviewMiddlewareTests
         {
             seen.Add((_themes.Current, _themes.IsPageSpecific));
             return Task.CompletedTask;
-        }, _resolver, _themes);
+        }, _themes);
 
         var normal = new DefaultHttpContext { Request = { Path = "/about" } };
         normal.Items[CMSRouteTransformer.PageDataItemKey] = Page();
-        await middleware.InvokeAsync(normal);
+        await middleware.InvokeAsync(normal, _resolver);
 
         var previewWithoutPage = new DefaultHttpContext { Request = { Path = PreviewConstants.PathPrefix + "/x" } };
-        await middleware.InvokeAsync(previewWithoutPage);
+        await middleware.InvokeAsync(previewWithoutPage, _resolver);
 
         Assert.Multiple(() =>
         {
@@ -66,11 +66,11 @@ public class ThemePreviewMiddlewareTests
         {
             seen = (_themes.Current, _themes.IsPageSpecific);
             return Task.CompletedTask;
-        }, _resolver, _themes);
+        }, _themes);
         var context = new DefaultHttpContext { Request = { Path = PreviewConstants.PathPrefix + "/" + _pageId } };
         context.Items[CMSRouteTransformer.PageDataItemKey] = Page();
 
-        await middleware.InvokeAsync(context);
+        await middleware.InvokeAsync(context, _resolver);
 
         Assert.Multiple(() =>
         {

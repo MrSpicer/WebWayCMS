@@ -680,4 +680,47 @@ public class SiteServiceTests
         Assert.That((info!.PublicTheme, info.AdminTheme), Is.EqualTo(("Acme", "Acme")));
     }
 
+    [Test]
+    public async Task SetThemes_AThemeUninstalledSince_DoesNotBlockTheOtherSide_ButCannotBeChosenAgain()
+    {
+        await AddSiteAsync(Declared, "Site", isDefault: true);
+        await NewService(themes: Catalog(Theme("Old", "public", "admin"))).SetThemesAsync(Declared, "Old", "Old");
+        var service = NewService(themes: Catalog(Theme("New", "public", "admin")));
+
+        var kept = await service.SetThemesAsync(Declared, "old ", "New");
+        var stored = await StoredAsync(Declared);
+        await service.SetThemesAsync(Declared, null, "New");
+        var again = await service.SetThemesAsync(Declared, "Old", "New");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(kept, Is.EqualTo((true, (string?)null)));
+            Assert.That((stored.PublicTheme, stored.AdminTheme), Is.EqualTo(("Old", "New")));
+            Assert.That(again, Is.EqualTo((false, "Theme 'Old' is not installed.")));
+        });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task SetDefault_CopiesTheChangeToEveryTenantItTouches(bool sameTenant)
+    {
+        var second = Guid.NewGuid();
+        await AddSiteAsync(Declared, "Former", isDefault: true);
+        await AddSiteAsync(second, "Next", isDefault: false);
+        var formerTenant = Guid.NewGuid();
+        var nextTenant = sameTenant ? formerTenant : Guid.NewGuid();
+        await using (var ctx = TestContexts.Cms(_db))
+        {
+            (await ctx.Set<SiteDTO>().SingleAsync(s => s.Id == Declared)).TenantId = formerTenant;
+            (await ctx.Set<SiteDTO>().SingleAsync(s => s.Id == second)).TenantId = nextTenant;
+            await ctx.SaveChangesAsync();
+        }
+        var mirrored = new List<Guid>();
+        var mirror = Substitute.For<ITenantMirror>();
+        mirror.TryMirrorAsync(Arg.Do<Guid>(mirrored.Add), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+
+        await new SiteService(TestContexts.Cms(_db), _registry, mirror: mirror).SetDefaultAsync(second);
+
+        Assert.That(mirrored, Is.EqualTo(sameTenant ? new[] { formerTenant } : new[] { formerTenant, nextTenant }));
+    }
 }

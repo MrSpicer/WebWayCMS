@@ -98,11 +98,11 @@ public class ContentToolsetTests
     }
 
     [Test]
-    public void DescribeContentType_ReturnsFieldContract()
+    public async Task DescribeContentType_ReturnsFieldContract()
     {
         _handler.CreateEmptyUpsertViewModel().Returns(new FakeUpsertViewModel());
 
-        var description = _tools.DescribeContentType("contentblocks");
+        var description = await _tools.DescribeContentType("contentblocks");
 
         Assert.Multiple(() =>
         {

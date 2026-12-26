@@ -1,5 +1,9 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.Extensions.DependencyInjection;
+
+using NSubstitute;
 
 using NUnit.Framework;
 
@@ -68,6 +72,46 @@ public class ThemeViewLocationExpanderTests
             "/Views/{1}/{0}.cshtml",
             "/Themes/Acme/Views/Shared/{0}.cshtml",
             "~/Views/Shared/{0}.cshtml",
+        }));
+    }
+
+    [Test]
+    public void PopulateValues_ReadsTheHostsOwnThemeContext()
+    {
+        var themes = Substitute.For<IThemeContext>();
+        themes.Current.Returns("Host");
+        var http = new DefaultHttpContext { RequestServices = new ServiceCollection().AddSingleton(themes).BuildServiceProvider() };
+        var context = new ViewLocationExpanderContext(new ActionContext { HttpContext = http }, "Index", "Home", null, null, true)
+        {
+            Values = new Dictionary<string, string?>(),
+        };
+
+        using (new ThemeContext().Use("Ambient"))
+        {
+            new ThemeViewLocationExpander().PopulateValues(context);
+            Assert.That(context.Values[ThemeViewLocationExpander.ThemeKey], Is.EqualTo("Host"));
+
+            http.RequestServices = new ServiceCollection().BuildServiceProvider();
+            new ThemeViewLocationExpander().PopulateValues(context);
+            Assert.That(context.Values[ThemeViewLocationExpander.ThemeKey], Is.EqualTo("Ambient"));
+        }
+    }
+
+    [Test]
+    public void ExpandViewLocations_AreaLocations_AreThemedToo()
+    {
+        var context = Context();
+        context.Values[ThemeViewLocationExpander.ThemeKey] = "Acme";
+
+        var themed = new ThemeViewLocationExpander().ExpandViewLocations(context,
+            ["/Areas/{2}/Views/{1}/{0}.cshtml", "/Areas/{2}/Pages/Shared/{0}.cshtml"]);
+
+        Assert.That(themed, Is.EqualTo(new[]
+        {
+            "/Themes/Acme/Areas/{2}/Views/{1}/{0}.cshtml",
+            "/Areas/{2}/Views/{1}/{0}.cshtml",
+            "/Themes/Acme/Areas/{2}/Pages/Shared/{0}.cshtml",
+            "/Areas/{2}/Pages/Shared/{0}.cshtml",
         }));
     }
 }

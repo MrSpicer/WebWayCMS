@@ -210,13 +210,17 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
     // ─── version-explicit ─────────────────────────────────────────────────────
 
     public Task<T?> GetVersionAsync(Guid versionId, CancellationToken ct = default)
-        => _set.AsNoTracking().FirstOrDefaultAsync(e => e.VersionId == versionId, ct);
+        => OutOfBin().FirstOrDefaultAsync(e => e.VersionId == versionId, ct);
 
     public Task<List<T>> GetAllVersionsAsync(Guid nodeId, CancellationToken ct = default)
-        => _set.AsNoTracking()
-               .Where(e => e.Version.NodeId == nodeId && e.Version.RecycleBinEntryId == null)
+        => OutOfBin()
+               .Where(e => e.Version.NodeId == nodeId)
                .OrderByDescending(e => e.Version.VersionNumber)
                .ToListAsync(ct);
+
+    /// <summary>Every version but those in the recycle bin: a binned item's, and a binned translation's of a live item.</summary>
+    private IQueryable<T> OutOfBin()
+        => _set.AsNoTracking().Where(e => e.Version.RecycleBinEntryId == null && !e.Version.Node.IsDeleted);
 
     // ─── current-draft reads (admin) ──────────────────────────────────────────
 
@@ -866,8 +870,8 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         var historical = await _set
             .Include(e => e.Version)
             .FirstOrDefaultAsync(e => e.VersionId == versionId, ct);
-        // A version of a translation in the recycle bin comes back only with it.
-        if (historical == null || historical.Version.RecycleBinEntryId != null)
+        // A version in the recycle bin comes back only with its item or translation.
+        if (historical == null || IsInBin(historical.Version))
             return new ContentWriteResult(false, "Version not found.");
 
         var nodeId = historical.Version.NodeId;
@@ -1193,6 +1197,9 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
 
         _set.RemoveRange(typeRows);
         _versions.RemoveRange(versionRows);
+        // Its translations deleted earlier have bin entries of their own, which now hold nothing.
+        _context.Set<RecycleBinEntryDTO>().RemoveRange(
+            await _context.Set<RecycleBinEntryDTO>().Where(e => e.NodeId == nodeId && e.Culture != null).ToListAsync(ct));
         _nodes.Remove(node);
 
         try
@@ -1210,12 +1217,15 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         return true;
     }
 
+    private static bool IsInBin(ContentVersion version) => version.RecycleBinEntryId != null || version.Node.IsDeleted;
+
     public async Task<bool> DeleteVersionAsync(Guid versionId, CancellationToken ct = default)
     {
         var entity = await _set
             .Include(e => e.Version)
             .FirstOrDefaultAsync(e => e.VersionId == versionId, ct);
-        if (entity == null)
+        // A version in the recycle bin goes only with its item or translation: a restore needs it.
+        if (entity == null || IsInBin(entity.Version))
             return false;
 
         // A published version is what is live; deleting it would silently unpublish content while

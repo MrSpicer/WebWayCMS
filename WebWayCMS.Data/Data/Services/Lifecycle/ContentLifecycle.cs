@@ -225,6 +225,7 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ContentLifecycleAction.Reject => "reject",
         ContentLifecycleAction.RestoreDeleted => "restore",
         ContentLifecycleAction.Purge => "permanently delete",
+        ContentLifecycleAction.Redact => "redact",
         _ => "discard changes to"
     };
 

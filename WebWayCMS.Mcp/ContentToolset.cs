@@ -140,10 +140,12 @@ public sealed class ContentToolset
 
     [McpServerTool(Name = "describe_content_type", ReadOnly = true, OpenWorld = false)]
     [Description("Describes the editable fields (name, label, editor type, whether required) for a content type's create/edit form. A field that links to other content carries a relation block { kind, target, many, required }: send the target item's id (or an array of ids when many). Call this before create_content or update_content to learn which fields to send. For a content zone item, componentPropertiesJson is the widget's configuration (get_registry_properties on \"widgets\" lists its fields); a relation field there can inherit from the item's ancestors instead of naming an item: send \"{field}@inherit\": { \"type\": \"<content type>\", \"relation\": \"<relation name>\" or null } in place of the id.")]
-    public McpContentTypeDescription DescribeContentType(
-        [Description("The content type, e.g. \"contentblocks\" or \"pages\".")] string contentType)
+    public async Task<McpContentTypeDescription> DescribeContentType(
+        [Description("The content type, e.g. \"contentblocks\" or \"pages\".")] string contentType,
+        CancellationToken ct = default)
     {
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
+        await McpToolHelpers.RequireTypeFormAsync(_caller, _permissions, handler.ContentType, ct);
         var vm = handler.CreateEmptyUpsertViewModel();
         return new McpContentTypeDescription(
             handler.ContentType,
@@ -416,8 +418,29 @@ public sealed class ContentToolset
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         if (handler.RegistryHandler == null)
             throw new McpException($"Content type '{contentType}' has no registry.");
-        return McpToolHelpers.Unwrap(await handler.RegistryHandler.GetAllAsync(ct))!;
+        var type = await RequireRegistryAsync(handler, handler.RegistryHandler, ct);
+        var entries = McpToolHelpers.Unwrap(await handler.RegistryHandler.GetAllAsync(ct))!;
+        if (type == null || entries is not IEnumerable<object> all)
+            return entries;
+        var named = all.Select(entry => (Entry: entry, Name: NameOf(entry))).ToList();
+        var known = await _fields!.KnownComponentsAsync(type, named.Select(e => e.Name).ToList(), ct);
+        return named.Where(e => known.Contains(e.Name)).Select(e => e.Entry).ToList();
     }
+
+    /// <summary>
+    /// The content type whose items use the registry's entries as their component, when the caller's rights are asked per
+    /// entry; else null, once the caller may view the registry's own type.
+    /// </summary>
+    private async Task<string?> RequireRegistryAsync(IAdminCrudHandler handler, IAdminRegistryHandler registry, CancellationToken ct)
+    {
+        if (registry.ItemContentType is { Length: > 0 } type)
+            return _fields == null ? null : type;
+        await McpToolHelpers.RequireTypeViewAsync(_caller, _permissions, handler.ContentType, ct);
+        return null;
+    }
+
+    /// <summary>A listed entry's name (every registry lists its entries as <c>{ name, … }</c>).</summary>
+    private static string NameOf(object entry) => (string)entry.GetType().GetProperty("name")!.GetValue(entry)!;
 
     [McpServerTool(Name = "get_registry_properties", ReadOnly = true, OpenWorld = false)]
     [Description("Gets the configurable properties for a single registry entry (e.g. a page controller's configuration fields). A widget field marked inheritable (a content relation) can take its value from the item's ancestors: in the item's componentPropertiesJson send \"{name}@inherit\": { \"type\": \"faqs\", \"relation\": \"FaqTopicId\" } (the nearest ancestor rendering that type, then its relation; relation null = the item itself) instead of an id; a binding with no providing ancestor renders empty.")]
@@ -429,6 +452,9 @@ public sealed class ContentToolset
         var handler = McpToolHelpers.ResolveHandler(_registry, contentType);
         if (handler.RegistryHandler == null)
             throw new McpException($"Content type '{contentType}' has no registry.");
+        var type = await RequireRegistryAsync(handler, handler.RegistryHandler, ct);
+        if (type != null && !(await _fields!.KnownComponentsAsync(type, [name], ct)).Contains(name))
+            throw new McpException($"You do not have permission to view or use '{name}'.");
         return McpToolHelpers.Unwrap(await handler.RegistryHandler.GetPropertiesAsync(name, ct))!;
     }
 }

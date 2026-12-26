@@ -74,7 +74,8 @@ public class AdminContentPermissionsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Add(
         string contentType, Guid nodeId, string? roleName, string? permission, PermissionEffect effect,
-        PermissionItemCoverage coverage, bool ownContentOnly, CancellationToken ct)
+        PermissionItemCoverage coverage, bool ownContentOnly, CancellationToken ct,
+        string? culture = null, string? segment = null, ContentVersionState? state = null)
     {
         if (await LabelAsync(contentType, nodeId, ct) == null)
             return NotFound();
@@ -88,6 +89,9 @@ public class AdminContentPermissionsController : Controller
             NodeId = nodeId,
             Coverage = coverage,
             OwnContentOnly = ownContentOnly,
+            Culture = string.IsNullOrWhiteSpace(culture) ? null : culture.Trim(),
+            Segment = string.IsNullOrWhiteSpace(segment) ? null : segment.Trim(),
+            VersionState = state,
         }, ct);
         TempData.Flash(added, added ? RuleAddedMessage : error);
         return RedirectToAction(nameof(Index), new { contentType, nodeId });

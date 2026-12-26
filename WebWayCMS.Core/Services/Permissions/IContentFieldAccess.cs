@@ -43,4 +43,11 @@ public interface IContentFieldAccess
     /// </summary>
     Task<IReadOnlySet<string>> UsableComponentsAsync(
         string contentType, Guid? parentNodeId, IReadOnlyCollection<string> keys, CancellationToken ct = default);
+
+    /// <summary>
+    /// The components of <paramref name="keys"/> the actor may view or use on an item of <paramref name="contentType"/> of
+    /// their own, whose description and settings a read may name; all of them for the system or a type without components.
+    /// </summary>
+    Task<IReadOnlySet<string>> KnownComponentsAsync(
+        string contentType, IReadOnlyCollection<string> keys, CancellationToken ct = default);
 }
