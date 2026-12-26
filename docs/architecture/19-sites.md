@@ -137,13 +137,14 @@ the admin paths either. Until then it does, as in an installation that declares 
 A kind is not access control. Whoever can reach the server can send any `Host` header, so the admin still depends on its
 sign-in. To keep the admin off a public server, deploy a rendering-only host ([Area 11](11-deployment-modes.md)).
 
-Account links in emails and MCP metadata use `PublicUrl:BaseUrl`, which a site can set for itself.
+Account links in emails and MCP metadata use the site's own `PublicUrl:BaseUrl` setting, else the host's, else `https://` and the
+site's primary host name. They never use the request's `Host` header outside Development.
 
 ### Settings of a site
 
 Some settings can be different per site or per tenant. They are read in layers: the site's value, else its tenant's, else the
 host's configuration. A site Admin sets them with MCP `set_site_setting`; `SiteSettingKeys` lists what can be set (public URL,
-SMTP, CSP, CKEditor key, media limits, registration, robots.txt, the types that need approval: `Review:ApprovalTypes`,
+SMTP, turning MCP off, CSP, CKEditor key, media limits, registration, robots.txt, the types that need approval: `Review:ApprovalTypes`,
 [Area 24](24-permissions.md#10-review)) and what only a system Admin sets (`Smtp:*`, `PublicUrl:*`). A
 secret is stored encrypted and never shown.
 

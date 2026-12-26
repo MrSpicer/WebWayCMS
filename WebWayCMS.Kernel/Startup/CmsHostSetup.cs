@@ -84,6 +84,7 @@ internal static class CmsHostSetup
         else
             Log.ForContext(typeof(CmsHostSetup)).Information(
                 "This host prepares no database (Tenancy); it is not ready until another host has prepared them.");
+        PublicUrlCheck.Run(app.Services);
         return app.ConfigureCmsPipeline();
     }
 

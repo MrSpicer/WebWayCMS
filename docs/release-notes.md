@@ -71,6 +71,8 @@ literal search string:
   [GDPR operator guide](gdpr-guide.md).
 
 ### Fixes
+- **Public address per site.** Outside Development a host now also starts without `PublicUrl:BaseUrl` when its default site has its
+  own setting or a host name. A link without any address fails instead of using the request's `Host`.
 - **Cascades check each item.** Publishing, deleting, reverting or discarding a page (or layout) now asks the user's rights on
   each widget and child item it affects, and one refusal rolls the whole action back. A custom role with rights on `pages`
   only also needs them on `contentzoneitems` (or on the widgets) for pages that have widgets. Zones and route items follow

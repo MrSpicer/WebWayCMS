@@ -124,9 +124,11 @@ reset — from the `Register`, `ExternalLogin`, `ForgotPassword` and `ResendEmai
 `UserAccountLinks` for admin/MCP-sent mail) is built by `IPublicUrlBuilder` (`WebWayCMS.Core/Hosting`) on the
 configured `PublicUrl:BaseUrl`, never on the request's `Host` header. The `Host` header is chosen by the client:
 built from it, an anonymous `POST ForgotPassword` with `Host: attacker.example` would mail the victim a valid
-reset token on a link to the attacker's site. `PublicUrlOptions` requires the setting outside Development
-(`ValidateOnStart`; an absolute http(s) URL, optional base path, no query/fragment/user info); in Development an
-unset value falls back to the request's origin. The pages pass `Url.Page(...)` (relative, with `PathBase`) to
+reset token on a link to the attacker's site. A site can have its own value, and without either value the site's primary
+host name is used ([Area 19](19-sites.md#settings-of-a-site)). The value is an absolute http(s) URL, optional base path, no
+query/fragment/user info (`ValidateOnStart`). Outside Development a host whose default site has none of these does not start
+(`PublicUrlCheck`), and a link that has no address fails instead of using the request; a page then gets a relative canonical
+link. In Development the request's origin is used. The pages pass `Url.Page(...)` (relative, with `PathBase`) to
 `AbsoluteFromRequestPath`, which swaps the `PathBase` for the base URL.
 
 **Integration host:** `WebWayCMS.TestHost`'s compose stack runs an smtp4dev mail catcher (UI + REST API

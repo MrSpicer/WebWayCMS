@@ -292,8 +292,8 @@ regardless, so — unlike an MCP personal access token — it is not a server-si
 ## 9. Checklist for a Production Host
 
 - [ ] `ConnectionStrings:DefaultConnection` in user-secrets or environment, not `appsettings.json`
-- [ ] `PublicUrl:BaseUrl` set to the site's public address (required outside Development; account-email links
-      are built on it)
+- [ ] `PublicUrl:BaseUrl` set to the site's public address (account-email links are built on it; outside
+      Development the host starts without it only when the default site has its own or a host name)
 - [ ] `AdminUser:Password` in user-secrets or environment for the first boot only; remove it once the admin
       exists (a boot that finds the account logs a warning) and rotate the password
 - [ ] `Mcp:Enabled` left `false` unless you genuinely need it; if enabled, give personal access tokens an

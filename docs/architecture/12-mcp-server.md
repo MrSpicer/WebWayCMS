@@ -41,7 +41,7 @@ Bound from the `"Mcp"` section into `McpOptions`:
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `Mcp:Enabled` | `bool` | `false` | Whether the endpoint is mapped. **Opt-in.** |
+| `Mcp:Enabled` | `bool` | `false` | Whether the endpoint is mapped. **Opt-in.** A site can turn it off for itself with the setting of the same name (the endpoint answers 404 there), never on when the host has it off |
 | `Mcp:Path` | `string` | `"/mcp"` | Route the server is mapped to |
 | `Mcp:SeedTokens` | list of `{ UserEmail, Name, Token }` | empty | Tokens created at startup for development/test stacks (see §3) |
 | `Mcp:AllowSeedTokensOutsideDevelopment` | `bool` | `false` | Apply `SeedTokens` outside the Development environment (throwaway Production-mode test stacks only) |

@@ -711,4 +711,14 @@ public class PageHeadBuilderTests
             Assert.That(head.AlternatesHtml, Does.Contain("hreflang=\"en-us\""));
         });
     }
+
+    [Test]
+    public async Task BuildAsync_WithoutAPublicAddress_ThePageStillRenders_WithARelativeCanonical()
+    {
+        _urls.Absolute(Arg.Any<string>()).Returns(_ => throw new InvalidOperationException("no address"));
+
+        var head = await _builder.BuildAsync(Context(Page(), null), null);
+
+        Assert.That(head!.CanonicalUrl, Is.EqualTo("/about"));
+    }
 }
