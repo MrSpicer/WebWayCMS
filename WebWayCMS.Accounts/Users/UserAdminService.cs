@@ -693,26 +693,14 @@ public sealed class UserAdminService : IUserAdminService
         if (profile?.IsDeleted != true)
             return UserAdminResult.Fail("Delete the user first; only a deleted user can be deleted permanently.");
 
-        if (_personalData != null)
-        {
-            if (!await _personalData.CanPurgeAsync(actorId, user.Id, ct))
-                return UserAdminResult.Fail(PurgeOutsideSiteMessage);
-            var erasureRoles = await AllRolesAsync(user, ct);
-            var erased = await _personalData.EraseAsync(user.Id, ct);
-            if (!erased.Success)
-                return UserAdminResult.Fail(erased.ErrorMessage ?? "The user could not be erased.");
-            RecordEverywhere(user, erasureRoles, []);
-            Audit(actorId, "permanently deleted", user);
-            return UserAdminResult.Ok(user.Id);
-        }
-
-        if (await OutsideSiteAsync(actorId, user.Id, ct) != null)
+        // Never the account alone: that would leave the user's data behind.
+        var personalData = _personalData ?? throw new InvalidOperationException("A permanent delete needs the personal data service.");
+        if (!await personalData.CanPurgeAsync(actorId, user.Id, ct))
             return UserAdminResult.Fail(PurgeOutsideSiteMessage);
-
         var roles = await AllRolesAsync(user, ct);
-        var deleted = await _users.DeleteAsync(user);
-        if (!deleted.Succeeded)
-            return Fail(deleted);
+        var erased = await personalData.EraseAsync(user.Id, ct);
+        if (!erased.Success)
+            return UserAdminResult.Fail(erased.ErrorMessage ?? "The user could not be erased.");
         RecordEverywhere(user, roles, []);
 
         Audit(actorId, "permanently deleted", user);
