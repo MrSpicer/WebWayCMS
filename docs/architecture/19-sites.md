@@ -373,8 +373,10 @@ takes over that host reaches only that customer's data.
   `Sites:UnknownHost=NotFound`.
 - Publishes, host names and settings arrive within one poll ([Area 18](18-caching.md)), through the tenant's database.
 - A tenant that is disabled answers 503 here too, within one poll; once it is active again it is served within a minute.
-- It protects cookies and form tokens with the first tenant's key ring. That ring is not encrypted by
-  `DataProtection:Certificates`: it protects only what is in the same database.
+- Each tenant's cookies, form tokens and secret settings use the key ring in that tenant's own database
+  (`IsolatedDataProtectionProvider`), so a cookie or token of one tenant's site is refused by another's. These rings are not
+  encrypted by `DataProtection:Certificates`: each protects only what is in the same database. With
+  `DataProtection:PersistToDatabase=false` the host's own key storage is used for all of them.
 
 Give the tenant's database a user of its own that can't connect to the main database. The TestHost's `isolated` service is a
 worked example.

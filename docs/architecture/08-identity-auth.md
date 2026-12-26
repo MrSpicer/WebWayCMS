@@ -237,6 +237,8 @@ database (`DataProtectionKeys`, via `CmsKeyRepository`) under one application na
 - the admin host and a rendering-only host (and any number of instances of either) accept each other's cookies and
   tokens.
 
+An isolated host uses the key ring of the tenant it serves instead ([Area 19 §11](19-sites.md#11-isolated-hosts)).
+
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `DataProtection:ApplicationName` | `string` | `WebWayCMS` | The application discriminator. Hosts that must share cookies use the same name; two sites on one database that must not trust each other's cookies use different names. Must not be empty (`ValidateOnStart`). |

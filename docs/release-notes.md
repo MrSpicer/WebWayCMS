@@ -108,7 +108,8 @@ literal search string:
   database, and items with no site of a per-site type are reported. A default-site change is copied to both tenants. A
   `tenant` or `settings` that only a later seed declaration of a site carries is no longer dropped.
   `IContentScheduleStore.FindDueAsync` leaves out shared content (`ITenantScheduleStore` returns it). An isolated host stops
-  serving a tenant that is disabled. A host with its own `ITenantMirror` must add `TryMarkDisabledAsync`.
+  serving a tenant that is disabled, and uses each tenant's own Data Protection keys instead of the first tenant's for all: the
+  secret settings of its other tenants can be read now, and their visitors' cookies and form tokens from before are refused once. A host with its own `ITenantMirror` must add `TryMarkDisabledAsync`.
 - **Content type registrations can be deleted**, permanently, in the admin and over MCP: useful for an orphaned one. The next start
   registers a type again that the code still has. `ContentTypeRegistrationModel.DeleteRefusedMessage` is gone.
 - **Redaction** of a page includes its route items (link text and explicit patterns), so its next publish no longer writes the text
