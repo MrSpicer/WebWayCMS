@@ -447,6 +447,9 @@
   <data name="The password and confirmation password do not match." xml:space="preserve">
     <value>La contraseña y su confirmación no coinciden.</value>
   </data>
+  <data name="The user's roles were changed at the same time. Try again." xml:space="preserve">
+    <value>Los roles del usuario se modificaron al mismo tiempo. Inténtelo de nuevo.</value>
+  </data>
   <data name="The {0} must be at least {2} and at max {1} characters long." xml:space="preserve">
     <value>El campo {0} debe tener entre {2} y {1} caracteres.</value>
   </data>

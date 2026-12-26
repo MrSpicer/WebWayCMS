@@ -1,5 +1,6 @@
 @using WebWayCMS.Controllers.Admin
 @using WebWayCMS.Data.Services
+@using WebWayCMS.Data.Services.Sites
 @using WebWayCMS.Services.Permissions
 @model IReadOnlyList<ApiTokenListItem>
 @inject IPermissionCatalogue Catalogue
@@ -9,6 +10,10 @@
     ViewData["Title"] = Localizer.GetString("API Tokens").Value;
     var now = DateTime.UtcNow;
     var siteNames = (IReadOnlyDictionary<Guid, string>)ViewData[AdminApiTokensController.SiteNamesKey]!;
+    var choosable = (IReadOnlyList<SiteInfo>)ViewData[AdminApiTokensController.ChoosableSitesKey]!;
+    string SiteNames(IReadOnlyList<Guid> ids) => ids.Count == 0
+        ? Localizer.GetString("Every site").Value
+        : string.Join(", ", ids.Select(id => siteNames.GetValueOrDefault(id) ?? Localizer.GetString("Another site").Value));
     var header = new AdminPageHeaderModel(Localizer.GetString("API Tokens").Value)
     {
         Actions = @<a href="/Identity/Account/Manage/ApiTokens" class="button is-primary is-small">
@@ -62,9 +67,31 @@
                             <td>@(token.ExpiresUtc?.ToString("yyyy-MM-dd HH:mm") ?? Localizer.GetString("Never").Value)</td>
                             <td>@(token.LastUsedUtc?.ToString("yyyy-MM-dd HH:mm") ?? Localizer.GetString("Never").Value)</td>
                             <td data-testid="token-access">@ApiTokenAccess.Describe(token, Catalogue.Permissions, text => Localizer.GetString(text).Value)</td>
-                            <td>@(item.SiteIds.Count == 0
-                                    ? Localizer.GetString("Every site").Value
-                                    : string.Join(", ", item.SiteIds.Select(id => siteNames.GetValueOrDefault(id) ?? Localizer.GetString("Another site").Value)))</td>
+                            <td data-testid="token-site-list">
+                                @if (revoked || choosable.Count == 0)
+                                {
+                                    <span>@SiteNames(item.SiteIds)</span>
+                                }
+                                else
+                                {
+                                    <details>
+                                        <summary aria-label="@Localizer.GetString("Change the sites of {0}", token.Name)">@SiteNames(item.SiteIds)</summary>
+                                        <form method="post" asp-action="Sites" asp-route-id="@token.Id" class="mt-2">
+                                            @foreach (var other in item.SiteIds.Except(choosable.Select(s => s.Id)))
+                                            {
+                                                <input type="hidden" name="siteIds" value="@other" />
+                                            }
+                                            <div class="checkboxes mb-2">
+                                                @foreach (var site in choosable)
+                                                {
+                                                    <label class="checkbox"><input type="checkbox" name="siteIds" value="@site.Id" checked="@item.SiteIds.Contains(site.Id)" /> @site.Name</label>
+                                                }
+                                            </div>
+                                            <button type="submit" class="button is-small">@Localizer["Save sites"]</button>
+                                        </form>
+                                    </details>
+                                }
+                            </td>
                             <td>
                                 @if (revoked)
                                 {

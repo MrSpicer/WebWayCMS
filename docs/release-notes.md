@@ -1,74 +1,8 @@
 # Release Notes
 
-## 0.0.11
+## 0.0.12
 
-### GDPR: personal data export and erasure
-Personal data export and erasure now span the catalog and every tenant database. See
-[Identity and authentication §13](architecture/08-identity-auth.md#13-personal-data-export-and-erasure).
-
-- **Export** (self-service, admin "Export data", MCP `export_user_data`) collects every package's contributor: accounts and
-  profile, roles and grants, passkeys' names/dates, API token metadata, content authorship, editing activity and scheduled
-  publishes. It never exports password hashes, authenticator keys, recovery codes, security stamps or token hashes; the
-  download sends `no-store` and asks for the password again.
-- **Erasure** (self-service delete, admin purges) runs one transaction per tenant database, then clears the catalog and deletes
-  the Identity user. An unreachable tenant leaves a `PendingErasures` row (Accounts migration `PendingErasures`) that is retried
-  until it succeeds; the account stays locked in the meantime. Log rows carrying the erased email are deleted, user
-  `InvitedBy`/`DeletedBy` references are cleared, and the user's scheduled publishes are cancelled (listed before a purge is
-  confirmed). Content keeps its bare `CreatedBy`/`PublishedBy` ids; version-history screens show the name or "Deleted user".
-- **Permissions:** new named permissions `users.export` and `users.purge`; export and purge check them on every site the
-  user's data or grants span (`IPersonalDataContributor.SitesAsync` names the data's; a host's contributor with per-site data
-  should implement it). Admin (and a system Admin) hold them through the existing default rules.
-- `IPersonalDataContributor` / `IWebWayCmsBuilder.AddPersonalDataContributor<T>()`, `IPersonalDataService`; new optional
-  constructor parameters (`IUserAdminService` on `AdminContentController` and `PageHistoryModel`, `IPersonalDataService` on
-  `UserAdminService`, the user widget/controller and MCP tools).
-- Prerequisites: apply the additive Accounts migration `PendingErasures`.
-
-
-### Retention rules
-Data retention now prunes more than the recycle bin, on the admin host that prepares databases. A rendering-only host with no
-admin host beside it can run it with `DataRetention:Enabled=true`:
-
-- **Logs:** `LogEntries` older than `DataRetention:Logs` days (30 by default) are deleted in batches through the new
-  `ILogEntryStore.DeleteBeforeAsync` (`0` keeps forever), in the main database and in each tenant's (`IDataRetentionRule.PerTenant`).
-- **Accounts:** soft-deleted users `DataRetention:DeletedUsers` days (30) after `DeletedUtc` are erased through the personal
-  data service (same last-Admin guard as a manual purge); unaccepted invitations `DataRetention:ExpiredInvitations` days (30)
-  after their link expires are erased too.
-- **First run on an existing database deletes old rows** beyond these defaults; each rule logs how many rows it removed.
-  Set a rule's days to `0` to keep its data forever.
-- Serilog's file sink rolls daily and keeps its default of 31 files; the database log is pruned by the `Logs` rule.
-- Custom `ILogEntryStore` implementations must add `DeleteBeforeAsync`.
-
-
-### Cookie consent
-A new `WebWayCMS.Consent` module adds a cookie registry, a restylable consent banner and cookie list, and a browser gate.
-See [Cookie consent](architecture/26-consent.md).
-
-- Every module declares its first-party cookies with `cms.AddCookie(new CookieDeclaration(name, purpose, lifetime, category))`;
-  `ICookieRegistry` lists them (the banner and cookie list widgets read it).
-- **Consent Banner** and **Cookie List** are ordinary widgets (themes can restyle them). Accept and Reject are equally
-  prominent, no optional category is preselected, and the cookie list reopens the banner.
-- The choice is a first-party `wwc_consent` cookie per host name with the per-site `Consent:PolicyVersion` setting (default
-  `1`); raising the version asks again. Anonymous pages stay output-cached: the server renders the same markup and the
-  script decides in the browser.
-- Blocked scripts/embeds use markup that does nothing before consent (`type="text/plain"` + `data-consent-category` with
-  `data-consent-src`); the script activates them once allowed, dispatch `cms:consent` on `document`, and deletes category
-  cookies and reloads when a category is withdrawn. The CSP still needs the host's third-party origins; rich-text embeds
-  remain stripped by the sanitizer.
-- Public strings and cookie purposes ship in fr/es/zh-Hans. New project `WebWayCMS.Consent` (in the metapackage) and
-  `tests/WebWayCMS.Consent.Tests`; host-tested in the TestHost's worked theme privacy page.
-
-### GDPR: personal-data redaction in content history
-The Admin **Version history** screen has a **Redact personal data** action (`content.redact`, Admin by default) for a chosen
-literal search string:
-- Replaces the text (case-insensitive) in every version of the item across all variants/states — titles, slugs, change notes,
-  custom fields, mapped string fields (built-in and host types), configuration/metadata JSON string values, relation qualifiers,
-  the item's own routes and page-history notes/state hashes — through the lifecycle gate in one transaction; a route conflict rolls it back.
-  The URLs of its child pages and their widgets follow its new slug; other items' routes are never changed.
-- Marks the item's `ContentSeedRecords` rows (`RedactedUtc`, additive Kernel migration `SeedRedaction`) so a later seed run
-  does not restore the text. Logs the actor, item and version count only, never the text.
-- New content action `content.redact`; new `IContentRedactionHook` (implemented by Page History);
-  `IContentRedactionService`. Content text outside one item, media text and backups remain outside the action — see the
-  [GDPR operator guide](gdpr-guide.md).
+Prerequisites: apply the additive Accounts migration `UniqueSystemGrants`.
 
 ### Fixes
 - **Public address per site.** Outside Development a host now also starts without `PublicUrl:BaseUrl` when its default site has its
@@ -121,8 +55,83 @@ literal search string:
   says "redact".
 - **Personal data.** The export lists the scheduled publishes the user set. An erasure also deletes the log rows with the user's
   email in the tenants' databases, where isolated hosts log.
+- **Roles and API tokens.** A system-wide role can no longer be stored twice for a user, and `set_site_grants` answers with an error
+  when the same user's roles are changed at the same time. `/wadmin/apitokens` can change the sites a token works on.
+- **Export and purge permissions** are also checked on the sites a user's data is on: `IPersonalDataContributor.SitesAsync` names them.
+  A host's contributor with per-site data should implement it.
+- **Retention** removes old log entries in each tenant's database too (`IDataRetentionRule.PerTenant`). A rendering-only host with no
+  admin host beside it can run it with `DataRetention:Enabled=true`.
+- **Redacting an item changes only its own routes.** The URLs of its child pages and their widgets follow its new slug.
+
+## 0.0.11
+
+### GDPR: personal data export and erasure
+Personal data export and erasure now span the catalog and every tenant database. See
+[Identity and authentication §13](architecture/08-identity-auth.md#13-personal-data-export-and-erasure).
+
+- **Export** (self-service, admin "Export data", MCP `export_user_data`) collects every package's contributor: accounts and
+  profile, roles and grants, passkeys' names/dates, API token metadata, content authorship, editing activity and scheduled
+  publishes. It never exports password hashes, authenticator keys, recovery codes, security stamps or token hashes; the
+  download sends `no-store` and asks for the password again.
+- **Erasure** (self-service delete, admin purges) runs one transaction per tenant database, then clears the catalog and deletes
+  the Identity user. An unreachable tenant leaves a `PendingErasures` row (Accounts migration `PendingErasures`) that is retried
+  until it succeeds; the account stays locked in the meantime. Log rows carrying the erased email are deleted, user
+  `InvitedBy`/`DeletedBy` references are cleared, and the user's scheduled publishes are cancelled (listed before a purge is
+  confirmed). Content keeps its bare `CreatedBy`/`PublishedBy` ids; version-history screens show the name or "Deleted user".
+- **Permissions:** new named permissions `users.export` and `users.purge`; export and purge check them on every site the
+  user's data or grants span. Admin (and a system Admin) hold them through the existing default rules.
+- `IPersonalDataContributor` / `IWebWayCmsBuilder.AddPersonalDataContributor<T>()`, `IPersonalDataService`; new optional
+  constructor parameters (`IUserAdminService` on `AdminContentController` and `PageHistoryModel`, `IPersonalDataService` on
+  `UserAdminService`, the user widget/controller and MCP tools).
+- Prerequisites: apply the additive Accounts migration `PendingErasures`.
+
+
+### Retention rules
+Data retention now prunes more than the recycle bin, on the admin host that prepares databases:
+
+- **Logs:** `LogEntries` older than `DataRetention:Logs` days (30 by default) are deleted in batches through the new
+  `ILogEntryStore.DeleteBeforeAsync` (`0` keeps forever).
+- **Accounts:** soft-deleted users `DataRetention:DeletedUsers` days (30) after `DeletedUtc` are erased through the personal
+  data service (same last-Admin guard as a manual purge); unaccepted invitations `DataRetention:ExpiredInvitations` days (30)
+  after their link expires are erased too.
+- **First run on an existing database deletes old rows** beyond these defaults; each rule logs how many rows it removed.
+  Set a rule's days to `0` to keep its data forever.
+- Serilog's file sink rolls daily and keeps its default of 31 files; the database log is pruned by the `Logs` rule.
+- Custom `ILogEntryStore` implementations must add `DeleteBeforeAsync`.
+
+
+### Cookie consent
+A new `WebWayCMS.Consent` module adds a cookie registry, a restylable consent banner and cookie list, and a browser gate.
+See [Cookie consent](architecture/26-consent.md).
+
+- Every module declares its first-party cookies with `cms.AddCookie(new CookieDeclaration(name, purpose, lifetime, category))`;
+  `ICookieRegistry` lists them (the banner and cookie list widgets read it).
+- **Consent Banner** and **Cookie List** are ordinary widgets (themes can restyle them). Accept and Reject are equally
+  prominent, no optional category is preselected, and the cookie list reopens the banner.
+- The choice is a first-party `wwc_consent` cookie per host name with the per-site `Consent:PolicyVersion` setting (default
+  `1`); raising the version asks again. Anonymous pages stay output-cached: the server renders the same markup and the
+  script decides in the browser.
+- Blocked scripts/embeds use markup that does nothing before consent (`type="text/plain"` + `data-consent-category` with
+  `data-consent-src`); the script activates them once allowed, dispatch `cms:consent` on `document`, and deletes category
+  cookies and reloads when a category is withdrawn. The CSP still needs the host's third-party origins; rich-text embeds
+  remain stripped by the sanitizer.
+- Public strings and cookie purposes ship in fr/es/zh-Hans. New project `WebWayCMS.Consent` (in the metapackage) and
+  `tests/WebWayCMS.Consent.Tests`; host-tested in the TestHost's worked theme privacy page.
+
+### GDPR: personal-data redaction in content history
+The Admin **Version history** screen has a **Redact personal data** action (`content.redact`, Admin by default) for a chosen
+literal search string:
+- Replaces the text (case-insensitive) in every version of the item across all variants/states — titles, slugs, change notes,
+  custom fields, mapped string fields (built-in and host types), configuration/metadata JSON string values, relation qualifiers,
+  routes and page-history notes/state hashes — through the lifecycle gate in one transaction; a route conflict rolls it back.
+- Marks the item's `ContentSeedRecords` rows (`RedactedUtc`, additive Kernel migration `SeedRedaction`) so a later seed run
+  does not restore the text. Logs the actor, item and version count only, never the text.
+- New content action `content.redact`; new `IContentRedactionHook` (implemented by Page History);
+  `IContentRedactionService`. Content text outside one item, media text and backups remain outside the action — see the
+  [GDPR operator guide](gdpr-guide.md).
 
 ## 0.0.10
+
 ### Themes
 A site can now choose a **public theme** and an **admin theme** from installed Razor class libraries. See
 [Themes](architecture/25-themes.md).

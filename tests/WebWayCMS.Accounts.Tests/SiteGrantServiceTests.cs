@@ -2,6 +2,11 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+
+using NSubstitute;
 
 using NUnit.Framework;
 
@@ -216,5 +221,43 @@ public class SiteGrantServiceTests
                 (AccessChangeKind.UserRolesChanged, _userId, PermissionRuleScope.Tenant, _tenant, "", "Admin"),
                 (AccessChangeKind.UserRolesChanged, _userId, PermissionRuleScope.System, null, "Editor", "Admin,Editor"),
             }));
+    }
+
+    [Test]
+    public void ASystemGrant_IsUniquePerUserAndRole_ThoughItNamesNoScope()
+    {
+        var index = _context.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(SiteGrantDTO))!.GetIndexes()
+            .SingleOrDefault(i => i.Properties.Select(p => p.Name).SequenceEqual(["UserId", "RoleName", "Scope"]));
+
+        Assert.That(index?.IsUnique, Is.True);
+        Assert.That(index!.GetFilter(), Is.EqualTo("\"ScopeId\" IS NULL"));
+    }
+
+    [Test]
+    public async Task SetGrantsAsync_WhenAnotherSaveWasFaster_IsRefused_AndTheContextStaysUsable()
+    {
+        var name = TestContexts.NewDb();
+        using var context = TestContexts.Accounts(name, new FailingSave());
+        context.Set<IdentityUser>().Add(new IdentityUser { Id = _userId, UserName = "u" });
+        context.Set<IdentityRole>().Add(new IdentityRole("Admin") { NormalizedName = "ADMIN" });
+        await context.SaveChangesAsync();
+        var changes = Substitute.For<IAccessChangeRecorder>();
+
+        var (success, error) = await new SiteGrantService(context, changes).SetGrantsAsync(_userId, ["Admin"], SiteGrantScope.System, null);
+
+        Assert.That(success, Is.False);
+        Assert.That(error, Is.EqualTo("The user's roles were changed at the same time. Try again."));
+        Assert.That(context.ChangeTracker.HasChanges(), Is.False);
+        changes.DidNotReceiveWithAnyArgs().Record(default!);
+    }
+
+    /// <summary>Fails the save of a grant as the database does when the row exists already.</summary>
+    private sealed class FailingSave : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            => eventData.Context!.ChangeTracker.Entries<SiteGrantDTO>().Any()
+                ? throw new DbUpdateException("duplicate key")
+                : ValueTask.FromResult(result);
     }
 }

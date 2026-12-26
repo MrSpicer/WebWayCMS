@@ -113,7 +113,16 @@ public sealed class SiteGrantService : ISiteGrantService
                 ScopeId = scopeId
             });
         }
-        await _context.SaveChangesAsync(ct);
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // A concurrent change of the same grants was saved first.
+            _context.ChangeTracker.Clear();
+            return (false, "The user's roles were changed at the same time. Try again.");
+        }
 
         var before = existing.Select(g => g.RoleName).Concat(membershipsBefore).ToList();
         var after = scope == SiteGrantScope.System ? known.Concat(await MembershipsAsync(userId, ct)).ToList() : known;
@@ -135,15 +144,15 @@ public sealed class SiteGrantService : ISiteGrantService
 
     private static string? UserId(ClaimsPrincipal? user) => user?.FindFirstValue(ClaimTypes.NameIdentifier);
 
-    /// <summary>
-    /// Takes the user's Admin membership away (it means system Admin just as the grant does), or returns the refusal when
-    /// they are a system Admin and no other active one would remain. The caller saves.
-    /// </summary>
     /// <summary>The names of <paramref name="userId"/>'s role memberships.</summary>
     private async Task<List<string>> MembershipsAsync(string userId, CancellationToken ct)
         => await _context.Set<IdentityUserRole<string>>().AsNoTracking().Where(ur => ur.UserId == userId)
             .Join(_context.Set<IdentityRole>(), ur => ur.RoleId, r => r.Id, (ur, r) => r.Name!).ToListAsync(ct);
 
+    /// <summary>
+    /// Takes the user's Admin membership away (it means system Admin just as the grant does), or returns the refusal when
+    /// they are a system Admin and no other active one would remain. The caller saves.
+    /// </summary>
     private async Task<string?> RemoveAdminMembershipAsync(string userId, CancellationToken ct)
     {
         var adminRoles = _context.Set<IdentityRole>()

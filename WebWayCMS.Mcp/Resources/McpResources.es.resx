@@ -96,6 +96,9 @@
   <data name="No API tokens yet" xml:space="preserve">
     <value>Aún no hay tokens de API</value>
   </data>
+  <data name="Only a system Admin can let a token work on every site. Revoke it instead." xml:space="preserve">
+    <value>Solo un administrador del sistema puede permitir que un token funcione en todos los sitios. Revóquelo en su lugar.</value>
+  </data>
   <data name="Personal access tokens for the MCP endpoint. A token acts as its user with that user's current roles. Users create their own under their account's API tokens page." xml:space="preserve">
     <value>Tokens de acceso personal para el punto de conexión MCP. Un token actúa como su usuario, con los roles actuales de ese usuario. Los usuarios crean los suyos en la página Tokens de API de su cuenta.</value>
   </data>
@@ -152,6 +155,9 @@
   </data>
   <data name="You already have a token named '{0}'." xml:space="preserve">
     <value>Ya tiene un token llamado «{0}».</value>
+  </data>
+  <data name="You can only change the sites you administer." xml:space="preserve">
+    <value>Solo puede cambiar los sitios que administra.</value>
   </data>
   <data name="You have no API tokens yet." xml:space="preserve">
     <value>Aún no tiene tokens de API.</value>

@@ -96,6 +96,9 @@
   <data name="No API tokens yet" xml:space="preserve">
     <value>暂无 API 令牌</value>
   </data>
+  <data name="Only a system Admin can let a token work on every site. Revoke it instead." xml:space="preserve">
+    <value>只有系统管理员才能允许令牌用于所有站点。请改为撤销该令牌。</value>
+  </data>
   <data name="Personal access tokens for the MCP endpoint. A token acts as its user with that user's current roles. Users create their own under their account's API tokens page." xml:space="preserve">
     <value>MCP 端点的个人访问令牌。令牌以其用户身份、按该用户当前的角色执行操作。用户可在其账户的“API 令牌”页面创建自己的令牌。</value>
   </data>
@@ -152,6 +155,9 @@
   </data>
   <data name="You already have a token named '{0}'." xml:space="preserve">
     <value>您已有名为“{0}”的令牌。</value>
+  </data>
+  <data name="You can only change the sites you administer." xml:space="preserve">
+    <value>您只能更改自己管理的站点。</value>
   </data>
   <data name="You have no API tokens yet." xml:space="preserve">
     <value>您还没有 API 令牌。</value>

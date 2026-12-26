@@ -96,6 +96,9 @@
   <data name="No API tokens yet" xml:space="preserve">
     <value>Aucun jeton d’API pour l’instant</value>
   </data>
+  <data name="Only a system Admin can let a token work on every site. Revoke it instead." xml:space="preserve">
+    <value>Seul un administrateur système peut autoriser un jeton sur tous les sites. Révoquez-le plutôt.</value>
+  </data>
   <data name="Personal access tokens for the MCP endpoint. A token acts as its user with that user's current roles. Users create their own under their account's API tokens page." xml:space="preserve">
     <value>Jetons d’accès personnels pour le point de terminaison MCP. Un jeton agit au nom de son utilisateur, avec les rôles actuels de celui-ci. Les utilisateurs créent les leurs depuis la page Jetons d’API de leur compte.</value>
   </data>
@@ -152,6 +155,9 @@
   </data>
   <data name="You already have a token named '{0}'." xml:space="preserve">
     <value>Vous avez déjà un jeton nommé « {0} ».</value>
+  </data>
+  <data name="You can only change the sites you administer." xml:space="preserve">
+    <value>Vous ne pouvez modifier que les sites que vous administrez.</value>
   </data>
   <data name="You have no API tokens yet." xml:space="preserve">
     <value>Vous n’avez encore aucun jeton d’API.</value>

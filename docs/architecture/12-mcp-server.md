@@ -67,7 +67,9 @@ effect on the next call. Who holds `users.manage` sees and revokes every user's 
 (`AdminApiTokensController`, navbar **Advanced → API Tokens**).
 
 **A token can be limited to sites** (`ApiTokenSites`): its user picks them on the same page, when creating it or later. The
-endpoint answers 403 on a host name of any other site. `/wadmin/apitokens` shows each token's sites. There is no MCP tool for
+endpoint answers 403 on a host name of any other site. `/wadmin/apitokens` shows each token's sites,
+and an Admin can change them there: a site Admin only adds or takes away sites they administer, and never the last one (no
+site means every site). There is no MCP tool for
 tokens, on purpose: an agent must not be able to widen the token it was given or make itself another.
 
 **A token can be limited to permissions** (`ApiTokens.Permissions`): **Full access** (the user's rights), **Read only**
