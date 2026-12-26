@@ -241,7 +241,10 @@ public sealed class PersonalDataService : IPersonalDataService
         return sites.Count > 0 && await _sitePermissions.AllowsAsync(actorId, permission, sites, ct);
     }
 
-    /// <summary>The sites the user's data spans: the current site, every site their grants reach, and all sites for a system grant.</summary>
+    /// <summary>
+    /// The sites the user's data spans: the current site, every site their grants reach (all for a system grant), and those
+    /// each tenant's contributors name. A tenant that can't be read counts with all its sites.
+    /// </summary>
     private async Task<IReadOnlyList<Guid>> SpannedSitesAsync(string userId, CancellationToken ct)
     {
         var all = _sites?.SiteIds ?? [];
@@ -256,6 +259,22 @@ public sealed class PersonalDataService : IPersonalDataService
                 sites.UnionWith(_sites?.SiteIdsOfTenant(tenant) ?? []);
             else if (grant.Scope == SiteGrantScope.Site && grant.ScopeId is { } site)
                 sites.Add(site);
+        }
+        foreach (var tenantId in await TenantIdsAsync(ct))
+        {
+            var named = new HashSet<Guid?>();
+            try
+            {
+                await RunTenantContributorsAsync(tenantId, async contributor => named.UnionWith(await contributor.SitesAsync(userId, ct)), ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                _logger.Warning(ex, "Could not read which sites of tenant {TenantId} hold data of user {UserId}; counting all.", tenantId, userId);
+                named.Add(null);
+            }
+            sites.UnionWith(named.OfType<Guid>());
+            if (named.Contains(null))
+                sites.UnionWith(_sites?.SiteIdsOfTenant(tenantId) ?? []);
         }
         return sites.ToList();
     }

@@ -145,4 +145,27 @@ public class EditingAwarenessPersonalDataTests
     {
         Assert.That(() => new EfEditorPresenceStore(_ctx).DeleteForUserAsync(null!), Throws.ArgumentNullException);
     }
+
+    [Test]
+    public async Task Contributor_Sites_AreThoseOfTheItemsTheUserEdited()
+    {
+        var (opened, edited, purged) = (Presence(Guid.NewGuid(), "u1"), Activity("u1"), Activity("u1"));
+        var (siteA, siteB) = (Guid.NewGuid(), Guid.NewGuid());
+        _ctx.Set<ContentNode>().AddRange(
+            new ContentNode { Id = opened.NodeId, ContentTypeKey = "pages", SiteId = siteA },
+            new ContentNode { Id = edited.NodeId, ContentTypeKey = "pages", SiteId = siteB },
+            new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = "pages", SiteId = Guid.NewGuid() });
+        await _ctx.SaveChangesAsync();
+        var presence = Substitute.For<IEditorPresenceStore>();
+        var activity = Substitute.For<IContentActivityStore>();
+        presence.ListForUserAsync("u1", Arg.Any<CancellationToken>()).Returns([opened]);
+        activity.ListForUserAsync("u1", Arg.Any<CancellationToken>()).Returns([edited, purged]);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await new EditingAwarenessPersonalDataContributor(presence, activity, _ctx).SitesAsync("u1"),
+                Is.EquivalentTo(new Guid?[] { siteA, siteB }));
+            Assert.That(await new EditingAwarenessPersonalDataContributor(presence, activity).SitesAsync("u1"), Is.Empty);
+        });
+    }
 }

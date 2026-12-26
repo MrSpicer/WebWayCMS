@@ -33,7 +33,7 @@ public sealed class UserAdminService : IUserAdminService
     public const string DeletedMessage = "This user is deleted. Restore the user first.";
     public const string OutsideSiteMessage = "This user has access outside this site; only a system Admin can change their account.";
     public const string RolesOutsideSiteMessage = "This user has roles that apply beyond this site; only a system Admin can remove them.";
-    public const string PurgeOutsideSiteMessage = "This user has grants outside this site; only a system Admin can delete them permanently.";
+    public const string PurgeOutsideSiteMessage = "This user has access or content on other sites; only a system Admin can delete them permanently.";
 
     private readonly AccountsDbContext _context;
     private readonly UserManager<IdentityUser> _users;

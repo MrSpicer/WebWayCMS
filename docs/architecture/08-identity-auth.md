@@ -657,7 +657,11 @@ versions created/published; clears `RecycleBinEntries.DeletedBy` and cancels the
   `PendingErasures`) and the account stays locked until `PendingErasureService` retries and finishes it on catalog-mode hosts.
   A crash at any point is safe to repeat. Content keeps its bare `CreatedBy` / `PublishedBy` ids; `VersionHistory` and the
   page-history views show the display name or "Deleted user".
-- `UserAdminService.PurgeAsync` uses the service and needs `users.purge` on every site the user's grants reach. The user
+- **The sites the data spans** are the current one, those the user's grants reach, and those each tenant contributor names in
+  `SitesAsync(userId)`: the sites of the content the user created, changed, published or deleted (Kernel) and of the items in
+  their editing activity (Editing Awareness). `null` in that list is content shared by the whole tenant (images, for example)
+  and counts as each of its sites; so does a tenant that can't be read. A contributor whose data belongs to a site must name it.
+- `UserAdminService.PurgeAsync` uses the service and needs `users.purge` on every site the data spans. The user
   screen lists the scheduled publishes an erase cancels before the Admin confirms the purge.
 - After restoring a backup the erased user's rows return: keep erased user ids outside the database (and re-run the erasure)
   or restore only a backup that predates the erasure's completion.

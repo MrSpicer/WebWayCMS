@@ -171,7 +171,7 @@ checked.
 | Every admin controller and `/wadmin` page (`GenericAdminPageController`), the zone editor and its API, media, editing presence, page layout preview | `admin.use` |
 | User management (`AdminUserManagementController`, the Users widget, the user MCP tools), every user's API tokens (`/wadmin/apitokens`) | `users.manage` |
 | Exporting a user's personal data (the user screen's "Export data" action, MCP `export_user_data`) | `users.manage`, and `users.export` on every site the user's data spans |
-| Purging a user (the user screen, MCP `purge_user`) | `users.purge` on every site the user's grants reach (a system Admin holds it everywhere) |
+| Purging a user (the user screen, MCP `purge_user`) | `users.purge` on every site the user's data spans (a system Admin holds it everywhere) |
 | The User Roles widget, its role matrix and its create, rename and delete posts (`AdminUserManagementController` `roles/*`), the role MCP tools | `roles.manage` |
 | An item's permission rules (`/wadmin/{type}/permissions/{id}`), its row-menu and page-header links | `roles.manage`, and `content.view` on the item (404 otherwise) |
 | The Log Viewer widget, `list_logs`/`get_log` | `logs.view` |

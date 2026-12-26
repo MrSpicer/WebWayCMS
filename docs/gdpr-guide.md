@@ -68,15 +68,16 @@ for embeds and tag them as above. See [Cookie consent](architecture/26-consent.m
 
 ## 4. Retention
 
-The host-level `DataRetention` section controls pruning on an admin host that prepares databases (never on an isolated
-render stack). `0` keeps a kind of data forever. The first run on an existing database deletes rows older than the defaults;
+The host-level `DataRetention` section controls pruning on an admin host that prepares databases, or on a
+rendering-only host with `DataRetention:Enabled=true` when there is no admin host (never on an isolated render stack). `0` keeps a kind of data forever. The first run on an existing database deletes rows older than the defaults;
 each rule logs how many rows it removed.
 
 | Key | Default days | What it removes | Rule location |
 |---|---|---|---|
 | `DataRetention:Interval` | `06:00:00` | How often the rules run | Kernel |
+| `DataRetention:Enabled` | *(an admin host only)* | Nothing by itself: whether this host runs the rules | Kernel |
 | `DataRetention:RecycleBin` | `30` | Recycle-bin entries older than this, deleted for good | Kernel |
-| `DataRetention:Logs` | `30` | `LogEntries` older than this, in batches | Logging |
+| `DataRetention:Logs` | `30` | `LogEntries` older than this, in batches, in the main database and every tenant's | Logging |
 | `DataRetention:DeletedUsers` | `30` | Soft-deleted users `DeletedUtc` days after their deletion, through the erasure service (same last-Admin guard as a manual purge) | Accounts |
 | `DataRetention:ExpiredInvitations` | `30` | Unaccepted invitations this many days after their link expires (`UserManagement:InvitationLifetimeDays`, default 7) | Accounts |
 

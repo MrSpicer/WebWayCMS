@@ -163,16 +163,17 @@ their admin screens.
 
 **Data retention** (kernel, `CmsRetentionRegistration`): `DataRetentionOptions` from the host-level `DataRetention` section
 (`ValidateOnStart`), `IDataRetentionRunner` and, on an admin host that prepares databases, the hosted
-`DataRetentionService`. Every `Interval` (default `06:00:00`) it takes the provisioning lock and runs each
+`DataRetentionService`. A rendering-only host with no admin host beside it runs it when `DataRetention:Enabled` is `true`. Every `Interval` (default `06:00:00`) it takes the provisioning lock and runs each
 `IDataRetentionRule` (registered with DI by the module that owns the data) whose days are above 0: per site of every active
-tenant for a `PerSite` rule, else once, each as the system on a scope of its own. A rule that fails is logged and the
-others still run. Each other key of the section sets a rule's days, `0` keeping forever:
+tenant for a `PerSite` rule, once in the main database and once in each other tenant's for a `PerTenant` rule, else once, each as the system on a scope of its own. A rule that fails is logged and the
+others still run. Each key but the first two sets a rule's days, `0` keeping forever:
 
 | Key | Default | Rule |
 |---|---|---|
 | `DataRetention:Interval` | `06:00:00` | How often the rules run |
+| `DataRetention:Enabled` | *(an admin host only)* | Whether this host runs them. An isolated host, or one with `Tenancy:Provision=false`, never does |
 | `DataRetention:RecycleBin` | `30` | Recycle bin entries older than this are deleted for good ([17 §5](17-content-relations.md#recycle-bin)) |
-| `DataRetention:Logs` | `30` | `LogEntries` older than this are deleted in batches through `ILogEntryStore.DeleteBeforeAsync` (Logging module) |
+| `DataRetention:Logs` | `30` | `LogEntries` older than this are deleted in batches through `ILogEntryStore.DeleteBeforeAsync` (Logging module), in every tenant's database |
 | `DataRetention:DeletedUsers` | `30` | Soft-deleted users `DeletedUtc` days old are erased through `IPersonalDataService` (Accounts), using the last-Admin guard |
 | `DataRetention:ExpiredInvitations` | `30` | Unaccepted invitations whose link expired this many days ago (after `UserManagement:InvitationLifetimeDays`) are erased through `IPersonalDataService` (Accounts) |
 

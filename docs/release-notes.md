@@ -16,7 +16,8 @@ Personal data export and erasure now span the catalog and every tenant database.
   `InvitedBy`/`DeletedBy` references are cleared, and the user's scheduled publishes are cancelled (listed before a purge is
   confirmed). Content keeps its bare `CreatedBy`/`PublishedBy` ids; version-history screens show the name or "Deleted user".
 - **Permissions:** new named permissions `users.export` and `users.purge`; export and purge check them on every site the
-  user's data or grants span. Admin (and a system Admin) hold them through the existing default rules.
+  user's data or grants span (`IPersonalDataContributor.SitesAsync` names the data's; a host's contributor with per-site data
+  should implement it). Admin (and a system Admin) hold them through the existing default rules.
 - `IPersonalDataContributor` / `IWebWayCmsBuilder.AddPersonalDataContributor<T>()`, `IPersonalDataService`; new optional
   constructor parameters (`IUserAdminService` on `AdminContentController` and `PageHistoryModel`, `IPersonalDataService` on
   `UserAdminService`, the user widget/controller and MCP tools).
@@ -24,10 +25,11 @@ Personal data export and erasure now span the catalog and every tenant database.
 
 
 ### Retention rules
-Data retention now prunes more than the recycle bin, on the admin host that prepares databases:
+Data retention now prunes more than the recycle bin, on the admin host that prepares databases. A rendering-only host with no
+admin host beside it can run it with `DataRetention:Enabled=true`:
 
 - **Logs:** `LogEntries` older than `DataRetention:Logs` days (30 by default) are deleted in batches through the new
-  `ILogEntryStore.DeleteBeforeAsync` (`0` keeps forever).
+  `ILogEntryStore.DeleteBeforeAsync` (`0` keeps forever), in the main database and in each tenant's (`IDataRetentionRule.PerTenant`).
 - **Accounts:** soft-deleted users `DataRetention:DeletedUsers` days (30) after `DeletedUtc` are erased through the personal
   data service (same last-Admin guard as a manual purge); unaccepted invitations `DataRetention:ExpiredInvitations` days (30)
   after their link expires are erased too.

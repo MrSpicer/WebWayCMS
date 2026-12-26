@@ -276,4 +276,46 @@ public class ContentPersonalDataContributorTests
 
         Assert.That(list.Single().TenantId, Is.EqualTo(Guid.Empty));
     }
+
+    [Test]
+    public async Task Sites_AreThoseOfTheItemsTheUserCreatedChangedPublishedOrDeleted()
+    {
+        var sites = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToArray();
+        ContentNode On(Guid? site, Guid? createdBy = null)
+        {
+            var node = Node(createdBy);
+            node.SiteId = site;
+            return node;
+        }
+        var (changed, published, others) = (On(sites[1]), On(sites[2]), On(sites[4], OtherUserId));
+        On(sites[0], UserId);
+        On(null, UserId);
+        _context.Set<ContentVersion>().AddRange(
+            Version(changed, 1, UserId), Version(published, 1, OtherUserId, UserId), Version(others, 1, OtherUserId));
+        _context.Set<RecycleBinEntryDTO>().Add(new RecycleBinEntryDTO { Id = Guid.NewGuid(), SiteId = sites[3], DeletedBy = UserId });
+        await _context.SaveChangesAsync();
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await _contributor.SitesAsync(UserId.ToString()),
+                Is.EquivalentTo(new Guid?[] { sites[0], sites[1], sites[2], sites[3], null }));
+            Assert.That(await _contributor.SitesAsync("not-a-guid"), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Sites_AreNoneForAContributorThatNamesNone()
+    {
+        IPersonalDataContributor contributor = new NoSites();
+
+        Assert.That(await contributor.SitesAsync(UserId.ToString()), Is.Empty);
+    }
+
+    private sealed class NoSites : IPersonalDataContributor
+    {
+        public string SectionName => "None";
+        public PersonalDataStore Store => PersonalDataStore.Tenant;
+        public Task<object?> ExportAsync(string userId, CancellationToken ct = default) => Task.FromResult<object?>(null);
+        public Task EraseAsync(string userId, CancellationToken ct = default) => Task.CompletedTask;
+    }
 }

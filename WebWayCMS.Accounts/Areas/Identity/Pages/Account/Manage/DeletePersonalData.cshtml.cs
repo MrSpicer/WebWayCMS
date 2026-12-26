@@ -32,15 +32,15 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
             SignInManager<IdentityUser> signInManager,
             ILogger<DeletePersonalDataModel> logger,
             IUserAdminService userAdmin,
-            IAccessChangeRecorder changes = null,
-            IPersonalDataService personalData = null)
+            IPersonalDataService personalData,
+            IAccessChangeRecorder changes = null)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _logger = logger;
             _userAdmin = userAdmin ?? throw new ArgumentNullException(nameof(userAdmin));
             _changes = changes;
-            _personalData = personalData;
+            _personalData = personalData ?? throw new ArgumentNullException(nameof(personalData));
         }
 
         /// <summary>
@@ -115,22 +115,11 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account.Manage
 
             var roles = await _userAdmin.ListRolesEverywhereAsync(user.Id);
             var userId = await _userManager.GetUserIdAsync(user);
-            if (_personalData != null)
+            var erased = await _personalData.EraseAsync(userId, ct);
+            if (!erased.Success && !erased.Pending)
             {
-                var erased = await _personalData.EraseAsync(userId, ct);
-                if (!erased.Success && !erased.Pending)
-                {
-                    ModelState.AddModelError(string.Empty, erased.ErrorMessage ?? "The account could not be erased.");
-                    return Page();
-                }
-            }
-            else
-            {
-                var result = await _userManager.DeleteAsync(user);
-                if (!result.Succeeded)
-                {
-                    throw new InvalidOperationException($"Unexpected error occurred deleting user.");
-                }
+                ModelState.AddModelError(string.Empty, erased.ErrorMessage ?? "The account could not be erased.");
+                return Page();
             }
             if (roles.Count > 0)
                 _changes?.Record(AccessChange.UserRoles(userId, PermissionRuleScope.System, null, roles, []));

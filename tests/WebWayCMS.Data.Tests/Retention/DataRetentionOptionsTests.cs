@@ -18,6 +18,9 @@ public class DataRetentionOptionsTests
             Assert.That(options.Invalid, Is.Empty);
             Assert.That(options.DaysFor(new Rule("RecycleBin")), Is.EqualTo(5));
             Assert.That(options.DaysFor(new Rule("Logs")), Is.EqualTo(30));
+            Assert.That(options.Enabled, Is.Null);
+            Assert.That(new DataRetentionOptions { Enabled = true }.Enabled, Is.True);
+            Assert.That(((IDataRetentionRule)new Rule("Logs")).PerTenant, Is.False);
             Assert.That(() => options.DaysFor(null!), Throws.ArgumentNullException);
         });
     }
