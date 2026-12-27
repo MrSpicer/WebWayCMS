@@ -290,12 +290,13 @@ registry. `Themes:Ignore` (`Admin`, `Public`, `All`) disables themes for a side.
 
 A tenant is one customer's data: its sites, content, routes and media in **a database of its own**. What belongs to the
 installation stays in the **main database**, the *catalog*: users and their grants, API tokens, tenants, sites, host names,
-languages, settings, role permission rules, logs and the Data Protection keys. The default tenant's content is in the main database too, so an
+languages, settings, role permission rules, the host's own log and the Data Protection keys. The default tenant's content is in the main database too, so an
 installation without other tenants has one database.
 
 ```
 main database                                tenant database
-  users, grants, tokens, logs                  content, routes, media, registrations
+  users, grants, tokens                        content, routes, media, registrations
+  the host's log                               the tenant's log
   tenants (with their connection strings)      copy of the tenant's sites, host names,
   sites, host names, languages, settings  ──►  languages and settings
   Data Protection keys                         the tenant's own Data Protection keys
@@ -328,6 +329,17 @@ site's default page layout, since the layout itself is in that database.
 
 **A database that goes down while its tenant is served** does not change the tenant's state. Its cached pages are still shown,
 other requests to it fail with 500, and it is served again as soon as the database answers.
+
+### Logs
+
+With the Logging module, an entry logged for a tenant (by a request to one of its sites, or by background work for it) is written
+to that tenant's own database. Every other entry goes to the main database: those of the default tenant and those of the host
+itself, such as startup. The main database also takes a tenant's entries while the tenant is not `Active` or its database fails,
+so the errors about that database are kept; a database that failed is tried again after a minute.
+
+`/wadmin/logs` and MCP `list_logs` show, on a tenant's site, the tenant's own database together with what the main one holds of that
+tenant and, for a system Admin, of the host itself. So a tenant's log is read on the tenant's own site, not on the default one. An
+entry in the tenant's own database has a negative id there.
 
 ### `Tenancy` settings
 
@@ -368,8 +380,12 @@ takes over that host reaches only that customer's data.
 
 - It needs no `ConnectionStrings:DefaultConnection`.
 - It never migrates or seeds. Until a host with the main database has provisioned the tenant, `/healthz/ready` answers 503.
-- It has no accounts: `/Identity` is 404, like the admin.
-- Its database log (Logging module) is written to its first tenant's database.
+- It has no accounts: the Accounts, external sign-in and Mcp modules are left out, with their services, pages and endpoints
+  (`IWebWayCmsModule.NeedsCatalog`). `/Identity` is 404, like the admin, and so is a page that a visitor may not view. A view of the
+  host's own that injects an Identity service, or uses the Accounts package's `_LoginNavPartial`, must do without them there
+  (`<partial name="_LoginNavPartial" optional="true" />`).
+- Its database log (Logging module) is written to the tenants' databases; entries of no tenant go to its first one's. Read them on
+  the tenant's site on the admin host.
 - Its first tenant is its default one: a host name none of its sites declares shows that tenant's default site, unless
   `Sites:UnknownHost=NotFound`.
 - Publishes, host names and settings arrive within one poll ([Area 18](18-caching.md)), through the tenant's database.

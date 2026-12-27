@@ -13,6 +13,8 @@ namespace WebWayCMS.Accounts.GitHub;
 [ExcludeFromCodeCoverage(Justification = "Registration only; validated by running a host.")]
 public sealed class GitHubSignInModule : IWebWayCmsModule
 {
+    public bool NeedsCatalog => true;
+
     public IReadOnlyCollection<Type> DependsOn => [typeof(WebWayCMS.Accounts.AccountsModule)];
 
     public void Configure(IWebWayCmsBuilder cms)

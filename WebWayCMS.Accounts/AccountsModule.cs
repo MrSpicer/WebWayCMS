@@ -19,6 +19,8 @@ namespace WebWayCMS.Accounts;
 [ExcludeFromCodeCoverage(Justification = "Registration only; validated by running a host.")]
 public sealed class AccountsModule : IWebWayCmsModule
 {
+    public bool NeedsCatalog => true;
+
     public void Configure(IWebWayCmsBuilder cms)
     {
         ArgumentNullException.ThrowIfNull(cms);
@@ -42,8 +44,7 @@ public sealed class AccountsModule : IWebWayCmsModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<WebWayCMS.Data.Services.Retention.IDataRetentionRule, WebWayCMS.Accounts.Retention.DeletedUsersRetentionRule>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<WebWayCMS.Data.Services.Retention.IDataRetentionRule, WebWayCMS.Accounts.Retention.ExpiredInvitationsRetentionRule>());
         services.TryAddScoped<WebWayCMS.Accounts.PersonalData.IUserSitePermissionChecker, WebWayCMS.Accounts.PersonalData.UserSitePermissionChecker>();
-        if (!(cms.Configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>()?.IsIsolated ?? false))
-            services.AddHostedService<WebWayCMS.Accounts.PersonalData.PendingErasureService>();
+        services.AddHostedService<WebWayCMS.Accounts.PersonalData.PendingErasureService>();
         cms.AddMigrationsContext<AccountsDbContext>(AccountsDbContext.HistoryTable);
         CmsIdentityRegistration.ConfigureAuthorization(services, cms.Configuration);
         CmsIdentityRegistration.ConfigureRateLimiting(services, cms.Configuration);

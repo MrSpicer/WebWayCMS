@@ -7,6 +7,8 @@ public sealed class ConfigurableModule<TMarker> : IWebWayCmsModule
 
     public IReadOnlyCollection<Type> DependsOn { get; init; } = [];
 
+    public bool NeedsCatalog { get; init; }
+
     public int Configured { get; private set; }
 
     public void Configure(IWebWayCmsBuilder cms) => Configured++;

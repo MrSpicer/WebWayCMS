@@ -78,7 +78,7 @@ A rendering-only host's readiness therefore tracks the database it shares with t
 ## 2. What Each Mode Registers
 
 Both modes put the host together the same way (`CmsHostSetup`): the kernel, then every referenced module that applies to
-this kind of host (`IWebWayCmsModule.HostKinds`), then the host's own callback.
+this kind of host (`IWebWayCmsModule.HostKinds`, and `NeedsCatalog` on an isolated one), then the host's own callback.
 
 **The kernel, in both modes** — the database, forwarded headers, the content services and registries, the write handlers
 and readers of pages, page layouts and zones, the mapper, the Data Protection key ring, the health checks, caching,
@@ -86,10 +86,11 @@ localization and `CspOptions`. Full catalog in
 [07-cms-bootstrap](07-cms-bootstrap.md#2-addwebwaycmsrendering--di-registration-catalog).
 
 **Modules in both modes** — Accounts and its external sign-ins, Media, Articles, ContentBlocks,
-PageHistory, Logging and Mcp. On a rendering-only host they register no admin handlers, admin screens or MCP tools, and the
-Mcp module only keeps revoking the API tokens of users whose access ended.
+PageHistory, EditingAwareness, Logging and Mcp. On a rendering-only host they register no admin handlers, admin screens or MCP tools, and the
+Mcp module only keeps revoking the API tokens of users whose access ended. An isolated host has none of Accounts, the external
+sign-ins and Mcp.
 
-**Modules in admin mode only** — Admin, Dashboard, EditingAwareness, Scheduling and UserManagement.
+**Modules in admin mode only** — Admin, Dashboard, Scheduling and UserManagement.
 
 A rendering-only host therefore has the write handlers, but nothing reaches them: no controller exposes one, rendering
 reads through the read-only `I…Reader`s, and the lifecycle gate refuses every write that is not the system's, because

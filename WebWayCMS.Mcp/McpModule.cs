@@ -25,6 +25,8 @@ namespace WebWayCMS.Mcp;
 [ExcludeFromCodeCoverage(Justification = "Registration only; validated by running a host.")]
 public sealed class McpModule : IWebWayCmsModule
 {
+    public bool NeedsCatalog => true;
+
     public IReadOnlyCollection<Type> DependsOn => [typeof(WebWayCMS.Accounts.AccountsModule)];
 
     public void Configure(IWebWayCmsBuilder cms)

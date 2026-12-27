@@ -50,11 +50,19 @@ Prerequisites: apply the additive Accounts migration `UniqueSystemGrants`.
   secret settings of its other tenants can be read now, and their visitors' cookies and form tokens from before are refused once. A host with its own `ITenantMirror` must add `TryMarkDisabledAsync`.
 - **Content type registrations can be deleted**, permanently, in the admin and over MCP: useful for an orphaned one. The next start
   registers a type again that the code still has. `ContentTypeRegistrationModel.DeleteRefusedMessage` is gone.
+- **An isolated host has no accounts code at all.** The Accounts, external sign-in and Mcp modules are left out there with their
+  services, pages and endpoints, through the new `IWebWayCmsModule.NeedsCatalog` (default false). A module of your own that depends
+  on one of them must set it to true, or an isolated host that references it refuses to start. A layout that uses
+  `_LoginNavPartial` on such a host needs `optional="true"`. An isolated host also starts in Development again.
 - **Redaction** of a page includes its route items (link text and explicit patterns), so its next publish no longer writes the text
   back to its routes. The technical JSON of routes is left alone: redacting a word in a controller's name broke the page. A refusal
   says "redact".
 - **Personal data.** The export lists the scheduled publishes the user set. An erasure also deletes the log rows with the user's
-  email in the tenants' databases, where isolated hosts log.
+  email in the tenants' databases.
+- **A tenant's log is in the tenant's own database.** Every host writes the entries of a tenant there; the main database takes them
+  while the tenant's can't be written. `/wadmin/logs` and `list_logs` on a tenant's site show both databases, so the entries of
+  isolated hosts too, and no longer show a tenant's new entries on the default site. Entries written before stay in the main
+  database until retention removes them. A host's own `ILogEntryStore` is not affected.
 - **Roles and API tokens.** A system-wide role can no longer be stored twice for a user, and `set_site_grants` answers with an error
   when the same user's roles are changed at the same time. `/wadmin/apitokens` can change the sites a token works on.
 - **Export and purge permissions** are also checked on the sites a user's data is on: `IPersonalDataContributor.SitesAsync` names them.
