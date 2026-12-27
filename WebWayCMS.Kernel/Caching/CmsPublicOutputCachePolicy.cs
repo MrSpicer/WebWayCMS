@@ -120,7 +120,6 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
         return default;
     }
 
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private Guid? Tenant()
     {
         if (_siteContext == null || _sites == null)

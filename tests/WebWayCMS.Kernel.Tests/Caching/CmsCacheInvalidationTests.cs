@@ -175,4 +175,60 @@ public class CmsCacheInvalidationTests
 
         _routeRegistry.Received().Invalidate();
     }
+
+    /// <summary>The tags of the tenant that the change belongs to are evicted, and no other tenant's.</summary>
+    [TestCase("site", true)]
+    [TestCase("named", true)]
+    [TestCase("site, no default known", true)]
+    [TestCase("named, no default known", true)]
+    [TestCase("default site", false)]
+    [TestCase("named default", false)]
+    [TestCase("named built-in default", false)]
+    [TestCase("no site", false)]
+    [TestCase("no site, no default known", false)]
+    [TestCase("no scope", false)]
+    public async Task GenerationChanged_EvictsTheTenantOfTheWork(string work, bool own)
+    {
+        var tenant = Guid.NewGuid();
+        var defaultTenant = Guid.NewGuid();
+        var site = Guid.NewGuid();
+        var context = Substitute.For<ISiteContext>();
+        context.SiteId.Returns(_ => work switch
+        {
+            "no site" or "no site, no default known" => null,
+            "site" or "default site" or "site, no default known" => site,
+            _ => throw new InvalidOperationException()
+        });
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.DefaultTenantId.Returns(work.EndsWith("no default known", StringComparison.Ordinal) ? null : defaultTenant);
+        sites.TenantOfSite(site).Returns(work.StartsWith("site", StringComparison.Ordinal) ? tenant : defaultTenant);
+        var evicted = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _dataCache.When(d => d.RemoveByTagAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())).Do(c => evicted.TrySetResult(c.Arg<string>()));
+        _ = new CmsCacheInvalidation(_generation, _outputStore, _dataCache, _routeRegistry, _widgetRegistry, _pageControllerRegistry,
+            _formComponentRegistry, sites, context);
+
+        using (work switch
+        {
+            "named" or "named, no default known" => TenantOverrideScope.Use(tenant),
+            "named default" => TenantOverrideScope.Use(defaultTenant),
+            "named built-in default" => TenantOverrideScope.Use(TenantDefaults.DefaultTenantId),
+            _ => null
+        })
+            _generation.Advance(5);
+
+        var suffix = own ? $":{tenant}" : string.Empty;
+        Assert.That(await evicted.Task.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(HybridContentReadCache.Tag + suffix));
+        await _outputStore.Received(1).EvictByTagAsync(CmsPublicOutputCachePolicy.Tag + suffix, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public void GenerationChanged_WithoutASiteContext_EvictsTheDefaultTenant()
+    {
+        _ = new CmsCacheInvalidation(_generation, _outputStore, _dataCache, _routeRegistry, _widgetRegistry, _pageControllerRegistry,
+            _formComponentRegistry, Substitute.For<ISiteRegistry>());
+
+        _generation.Advance(5);
+
+        _outputStore.Received(1).EvictByTagAsync(CmsPublicOutputCachePolicy.Tag, Arg.Any<CancellationToken>());
+    }
 }

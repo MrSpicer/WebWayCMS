@@ -132,4 +132,101 @@ public class CatalogToolsetSecurityTests
     [Test]
     public void WithoutAGrantService_ASitesAdminRoleIsNoSystemAdmin()
         => Assert.That(() => new TenantToolset(Substitute.For<ITenantService>(), _caller).ListTenants(), Throws.InstanceOf<McpException>());
+
+    [Test]
+    public async Task SiteTools_NeedASystemAdmin()
+    {
+        _grants.IsSystemAdminAsync(Arg.Any<ClaimsPrincipal?>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => Tools().CreateSite("X"), Throws.InstanceOf<McpException>());
+            Assert.That(() => Tools().UpdateSite(Site, "X"), Throws.InstanceOf<McpException>());
+            Assert.That(() => Tools().DeleteSite(Site, true), Throws.InstanceOf<McpException>());
+            Assert.That(() => Tools().SetSiteHostnames(Site, []), Throws.InstanceOf<McpException>());
+            Assert.That(() => Tools().SetDefaultSite(Site), Throws.InstanceOf<McpException>());
+        });
+        await _sites.DidNotReceiveWithAnyArgs().CreateAsync(default!);
+        await _sites.DidNotReceiveWithAnyArgs().RenameAsync(default, default!);
+        await _sites.DidNotReceiveWithAnyArgs().DeleteAsync(default, default);
+        await _sites.DidNotReceiveWithAnyArgs().EnsureSitesAsync(default!);
+        await _sites.DidNotReceiveWithAnyArgs().SetDefaultAsync(default);
+    }
+
+    [Test]
+    public async Task ListSites_ShowsOnlyTheSitesTheCallerHasAGrantOn()
+    {
+        var hidden = new SiteInfo(Guid.NewGuid(), "Hidden", false, []);
+        _sites.ListAsync(Arg.Any<CancellationToken>()).Returns([new SiteInfo(Site, "S", true, []), hidden]);
+        _registry.TenantOfSite(Site).Returns(Site);
+        Guid? tenant = null;
+        _grants.VisibleSiteIdsAsync(default, default!, default!).ReturnsForAnyArgs(call =>
+        {
+            tenant = call.Arg<Func<Guid, Guid?>>()(Site);
+            return [Site];
+        });
+
+        Assert.That((await Tools().ListSites()).Select(s => s.Id), Is.EqualTo(new[] { Site }));
+        Assert.That(tenant, Is.EqualTo(Site));
+    }
+
+    [Test]
+    public async Task CreateSite_InAnInstallationWithNoKinds_ServesBoth()
+    {
+        SiteDefinition? created = null;
+        _sites.CreateAsync(Arg.Do<SiteDefinition>(d => created = d), Arg.Any<CancellationToken>()).Returns(new SiteInfo(Site, "X", false, ["x.example.com"]));
+
+        var info = await Tools().CreateSite(" X ", ["x.example.com"], ["en-us", "fr"]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(created!.Name, Is.EqualTo("X"));
+            Assert.That(created.HostnameKinds["x.example.com"], Is.EqualTo(SiteHostnameKind.Both));
+            Assert.That(created.Cultures!.Select(c => c.IsDefault), Is.EqualTo(new[] { true, false }));
+            Assert.That(info.HostnameKinds, Is.Null);
+        });
+        Assert.That(() => Tools().CreateSite(" "), Throws.InstanceOf<McpException>());
+    }
+
+    [Test]
+    public async Task CreateSite_WhereASiteLimitsItsAdmin_IsPublic()
+    {
+        SiteDefinition? created = null;
+        _registry.UsesHostnameKinds.Returns(true);
+        _sites.CreateAsync(Arg.Do<SiteDefinition>(d => created = d), Arg.Any<CancellationToken>()).Returns(new SiteInfo(Site, "X", false, []));
+
+        await Tools().CreateSite("X", ["x.example.com"]);
+
+        Assert.That(created!.HostnameKinds["x.example.com"], Is.EqualTo(SiteHostnameKind.Public));
+    }
+
+    [Test]
+    public async Task UpdateSite_NameOnly_Renames()
+    {
+        _sites.RenameAsync(Site, "New", Arg.Any<CancellationToken>()).Returns(true);
+
+        await Tools().UpdateSite(Site, "New");
+
+        Assert.That(_declared, Is.Null);
+        Assert.That(() => Tools().UpdateSite(Site, "Taken"), Throws.InstanceOf<McpException>());
+    }
+
+    [Test]
+    public async Task SetDefaultSite_AnUnknownSite_IsRefused()
+    {
+        _sites.SetDefaultAsync(Site, Arg.Any<CancellationToken>()).Returns(true);
+
+        Assert.That((await Tools().SetDefaultSite(Site)).Id, Is.EqualTo(Site));
+        Assert.That(() => Tools().SetDefaultSite(Guid.NewGuid()), Throws.InstanceOf<McpException>());
+    }
+
+    [Test]
+    public async Task SetSiteHostnames_OfASiteWithNoKinds_ServesBoth()
+    {
+        _sites.GetAsync(Site, Arg.Any<CancellationToken>()).Returns(new SiteInfo(Site, "S", false, []));
+
+        await new SiteToolset(_sites, _siteContext, _caller, _grants).SetSiteHostnames(Site, ["x.example.com"]);
+
+        Assert.That(_declared!.HostnameKinds["x.example.com"], Is.EqualTo(SiteHostnameKind.Both));
+    }
 }

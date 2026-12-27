@@ -82,7 +82,6 @@ public sealed class HybridContentReadCache : IContentReadCache
         }
     }
 
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private Guid? Tenant()
     {
         if (_sites == null || _siteContext == null)
