@@ -43,7 +43,7 @@ and which types are published only once approved, is [Area 24](24-permissions.md
 ## 2. Actions and Operations
 
 A caller names an action as a `ContentOperation(Action, ContentTypeKey, NodeId?, RootNodeId?)`. The gate adds
-the **actor** to it, which makes it a `ContentLifecycleRequest`.
+the **actor** to it, which makes it a `ContentLifecycleRequest`. Adding a zone item also names the zone it goes in (`ParentNodeId`).
 
 | `ContentLifecycleAction` | Used for |
 |---|---|

@@ -189,9 +189,9 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
                 IsActive = vm.IsActive,
             };
             await _model.ApplyConfigRelationsAsync(newItem.Version, newItem.ComponentName, relations, ct);
+            ZoneRelations.Place(newItem.Version, vm.ContentZoneNodeId, 0);
             if (await FieldRefusalAsync(null, null, newItem, ct) is { } createRefusal)
                 return createRefusal;
-            ZoneRelations.Place(newItem.Version, vm.ContentZoneNodeId, 0);
             var lengthError = WidgetConfigurationJson.LengthError(
                 newItem.ComponentPropertiesJson, $"{vm.ComponentName} configuration");
             if (lengthError != null)

@@ -72,7 +72,7 @@ public class ContentZoneServiceLifecycleTests
         await _service.AddItemAsync(_zone, NewItem());
 
         Assert.That(_lifecycle.Runs.First().Operation,
-            Is.EqualTo(new ContentOperation(ContentLifecycleAction.Save, "contentzoneitems", null, _page, ComponentKey: "ContentBlock")));
+            Is.EqualTo(new ContentOperation(ContentLifecycleAction.Save, "contentzoneitems", null, _page, ComponentKey: "ContentBlock", ParentNodeId: _zone)));
     }
 
     [Test]

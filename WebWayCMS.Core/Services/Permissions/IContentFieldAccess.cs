@@ -19,6 +19,13 @@ public interface IContentFieldAccess
     /// </summary>
     Task<ContentFormFieldAccess> ForSettingsAsync(string contentType, Guid? nodeId, string componentKey, CancellationToken ct = default);
 
+    /// <summary>
+    /// As <see cref="ForSettingsAsync"/>, for a new item put in <paramref name="parentNodeId"/> (a zone item's zone): the rules
+    /// on that item and its parents count too.
+    /// </summary>
+    Task<ContentFormFieldAccess> ForNewItemSettingsAsync(
+        string contentType, Guid parentNodeId, string componentKey, CancellationToken ct = default);
+
     /// <summary>Leaves the settings the actor may not view out of <paramref name="form"/>, a form of <paramref name="contentType"/>.</summary>
     Task HideSettingsAsync(string contentType, Guid? nodeId, object form, CancellationToken ct = default);
 

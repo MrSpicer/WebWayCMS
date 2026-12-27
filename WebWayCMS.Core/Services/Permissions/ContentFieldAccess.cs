@@ -42,10 +42,18 @@ public sealed class ContentFieldAccess : IContentFieldAccess
             .Select(f => f.Key![(contentType.Length + 1)..])
             .Select(name => (Field: name, Property: formType.GetProperty(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)!.Name))
             .ToList();
-        return await AccessAsync(contentType, nodeId, null, fields, ct);
+        return await AccessAsync(contentType, nodeId, null, null, fields, ct);
     }
 
-    public async Task<ContentFormFieldAccess> ForSettingsAsync(string contentType, Guid? nodeId, string componentKey, CancellationToken ct = default)
+    public Task<ContentFormFieldAccess> ForSettingsAsync(string contentType, Guid? nodeId, string componentKey, CancellationToken ct = default)
+        => ForSettingsAsync(contentType, nodeId, null, componentKey, ct);
+
+    public Task<ContentFormFieldAccess> ForNewItemSettingsAsync(
+        string contentType, Guid parentNodeId, string componentKey, CancellationToken ct = default)
+        => ForSettingsAsync(contentType, null, parentNodeId, componentKey, ct);
+
+    private async Task<ContentFormFieldAccess> ForSettingsAsync(
+        string contentType, Guid? nodeId, Guid? parentNodeId, string componentKey, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
         ArgumentException.ThrowIfNullOrWhiteSpace(componentKey);
@@ -54,7 +62,7 @@ public sealed class ContentFieldAccess : IContentFieldAccess
             return ContentFormFieldAccess.Open;
 
         var settings = ComponentSettings.Of(componentKey, settingsType).Select(s => (s.Field, s.Property)).ToList();
-        return await AccessAsync(contentType, nodeId, (describer.Kind, componentKey), settings, ct);
+        return await AccessAsync(contentType, nodeId, parentNodeId, (describer.Kind, componentKey), settings, ct);
     }
 
     public async Task HideSettingsAsync(string contentType, Guid? nodeId, object form, CancellationToken ct = default)
@@ -153,7 +161,7 @@ public sealed class ContentFieldAccess : IContentFieldAccess
 
     /// <summary>Hidden: may not view; read-only: may view but not edit. A component's settings are asked on the component.</summary>
     private async Task<ContentFormFieldAccess> AccessAsync(
-        string contentType, Guid? nodeId, (PermissionTargetKind Kind, string Key)? component,
+        string contentType, Guid? nodeId, Guid? parentNodeId, (PermissionTargetKind Kind, string Key)? component,
         IReadOnlyList<(string Field, string Property)> fields, CancellationToken ct)
     {
         if (fields.Count == 0)
@@ -161,6 +169,7 @@ public sealed class ContentFieldAccess : IContentFieldAccess
 
         var variant = _variants?.Current ?? ContentVariant.Default;
         var facts = nodeId is { } id ? await _ancestry.DescribeAsync(id, variant, ct) : ContentItemFacts.None;
+        IReadOnlyList<Guid> ancestors = parentNodeId is { } parent ? [parent, .. await _ancestry.AncestorsAsync(parent, ct)] : facts.Ancestors;
         PermissionRequest Ask(string permission, string field) => new(permission)
         {
             ContentType = contentType,
@@ -168,7 +177,7 @@ public sealed class ContentFieldAccess : IContentFieldAccess
             ComponentKind = component?.Kind,
             ComponentKey = component?.Key,
             NodeId = nodeId,
-            Ancestors = facts.Ancestors,
+            Ancestors = ancestors,
             Culture = variant.Culture,
             Segment = variant.Segment,
             State = facts.State,

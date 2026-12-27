@@ -144,7 +144,8 @@ system, and asks every other actor's rules for the content permissions of the ac
 The request carries the item's creator, its current draft's state in the variant (and, for the guard, the draft's author), and
 its containment parents nearest first
 (`IContentAncestry`: a zone item's zone, the zone's page or container item, a page's parent page, an article's list), plus the
-page or layout a zone item belongs to. A create's creator is the actor.
+page or layout a zone item belongs to. A create's creator is the actor; a new zone item's parents are the zone it is put in
+(`ContentOperation.ParentNodeId`) and that zone's, so a rule on a zone or container widget says who may add widgets there.
 
 **Cascades.** The gate asks the guard again for each nested write of a user's action on another item, and one refusal
 refuses and rolls back the whole action ([Area 20](20-content-lifecycle.md#3-runs-one-check-per-user-action)). Publishing a
@@ -173,7 +174,7 @@ checked.
 | Exporting a user's personal data (the user screen's "Export data" action, MCP `export_user_data`) | `users.manage`, and `users.export` on every site the user's data spans |
 | Purging a user (the user screen, MCP `purge_user`) | `users.purge` on every site the user's data spans (a system Admin holds it everywhere) |
 | The User Roles widget, its role matrix and its create, rename and delete posts (`AdminUserManagementController` `roles/*`), the role MCP tools | `roles.manage` |
-| An item's permission rules (`/wadmin/{type}/permissions/{id}`), its row-menu and page-header links | `roles.manage`, and `content.view` on the item (404 otherwise) |
+| An item's permission rules (`/wadmin/{type}/permissions/{id}` and its `/grid`), its row-menu and page-header links, the zone editor's Permissions tab and zone cog | `roles.manage`, and `content.view` on the item (404 otherwise) |
 | The Log Viewer widget, `list_logs`/`get_log` | `logs.view` |
 | The MCP endpoint, the account's own API tokens page and its menu link | `mcp.use` |
 | The Dashboard widgets, MCP `list_active_editors` | `admin.use` |
@@ -273,10 +274,11 @@ settings JSON (relation settings included) and the settings type; `ComponentSett
 by name.
 
 - **Writes.** The field guard compares the settings when the component is unchanged, against the settings type's defaults
-  when it is new or another one, and refuses a changed setting the user may not edit. The admin's page and zone item forms,
+  when it is new or another one (a new item with the rules of the parents its version is placed in), and refuses a changed setting the user may not edit. The admin's page and zone item forms,
   the zone editor's save (`/api/contentzones/items`, 403 `{ error }`) and MCP are all checked.
 - **Reads.** `ForSettingsAsync(type, nodeId, componentKey)` says which settings the user may not view or edit. A component's
-  settings form (`/wadmin/{widgets|pages}/registry/{name}/form?itemId=`) leaves the hidden ones out and locks the read-only
+  settings form (`/wadmin/{widgets|pages}/registry/{name}/form?itemId=`, or `?zoneId=` for a new widget:
+  `ForNewItemSettingsAsync`) leaves the hidden ones out and locks the read-only
   ones; the zone editor's item read and the page form's stored settings never carry a hidden one (`HideSettingsAsync`), nor do
   MCP's read tools. On a save the hidden settings keep their stored values (`KeepHiddenSettingsAsync`).
 
@@ -348,7 +350,7 @@ submit, approval or rejection ([Area 21](21-editing-awareness.md)); none of them
 
 ## 11. Permission screens
 
-Rules are edited on two screens, both through **`IPermissionRuleAdmin`** (`PermissionRuleAdmin`, Accounts), which checks every
+Rules are edited on two screens and in the zone editor, all through **`IPermissionRuleAdmin`** (`PermissionRuleAdmin`, Accounts), which checks every
 change before it saves it. MCP's rule tools use the same service.
 
 **The role matrix** (`/wadmin/roles?role={name}`, the User Roles widget; `_RolePermissions`). Each role row on the Roles page links
@@ -375,6 +377,16 @@ cell: they are listed below the grid, where one can be added or removed (`roles/
 edit page header for a user holding `roles.manage`). It lists the rules set on the item, adds one (role, permission, Allow or
 Deny, coverage: this item only, this item and the items below, only the items below, and the optional conditions: own content only, language, segment, version
 state) and removes one.
+
+**In the zone editor** (`/wadmin/{type}/permissions/{id}/grid`, the same controller; `_ItemPermissionGrid`). The widget settings
+dialog (cog) has a **Permissions** tab, and each zone a cog of its own, with the item's rules as a grid: a row per role, then
+Signed-in users and Everyone; the columns (`ItemPermissionColumns`) All permissions, View, Edit, Move and reorder, Publish, Restore a
+version, and for a zone or a widget that holds zones **Add widgets** (`content.create`). A cell (Inherit, Allow, Deny) is the role's
+unconditional Site rule on the item and everything inside it; the grey result is what the role gets without it (View: of published
+content). A zone's columns are asked for the widgets in it, since the zone itself is never checked. The item's other rules
+(conditions, another coverage or scope, other permissions) are counted, with a link to the full screen. **Save permissions** posts the
+changed cells (`SetItemCellsAsync`); each is checked and refused on its own. Rules are not versioned: a change is live at once, not
+with the page's publish.
 
 **Who may change what.** Every change needs `roles.manage` and a role that exists. Then:
 

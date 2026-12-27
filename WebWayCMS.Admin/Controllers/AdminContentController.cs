@@ -836,21 +836,25 @@ public class AdminContentController : Controller
         }
         else
             form = await handler.RegistryHandler!.GetFormAsync(name, valuesJson, mode, ct: ct);
-        await ApplySettingsAccessAsync(handler.RegistryHandler!, name, itemId, form, ct);
+        await ApplySettingsAccessAsync(handler.RegistryHandler!, name, itemId, zoneId, form, ct);
         return form;
     }
 
     /// <summary>
-    /// A component's settings form (a widget's, a page type's) for the item <paramref name="itemId"/> (none: a new one): the
+    /// A component's settings form (a widget's, a page type's) for the item <paramref name="itemId"/> (none: a new one, in the
+    /// zone <paramref name="zoneId"/> when it names one): the
     /// settings the user may not view are left out, those they may not edit render locked.
     /// </summary>
     private async Task ApplySettingsAccessAsync(
-        IAdminRegistryHandler registry, string name, Guid? itemId, IActionResult form, CancellationToken ct)
+        IAdminRegistryHandler registry, string name, Guid? itemId, Guid? zoneId, IActionResult form, CancellationToken ct)
     {
         if (_fields == null || form is not PartialViewResult { ViewData: { } viewData }
             || registry.ItemContentType is not { Length: > 0 } itemType)
             return;
-        var access = await _fields.ForSettingsAsync(itemType, itemId is { } id && id != Guid.Empty ? id : null, name, ct);
+        Guid? existing = itemId is { } id && id != Guid.Empty ? id : null;
+        var access = existing == null && zoneId is { } zone && zone != Guid.Empty
+            ? await _fields.ForNewItemSettingsAsync(itemType, zone, name, ct)
+            : await _fields.ForSettingsAsync(itemType, existing, name, ct);
         if (access.Hidden.Count > 0)
             viewData[FormFieldsTagHelper.ExcludedPropertiesViewDataKey] = access.Hidden;
         if (access.ReadOnly.Count > 0)

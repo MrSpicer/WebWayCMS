@@ -70,6 +70,19 @@ public class ContentFieldAccessSettingsTests
     }
 
     [Test]
+    public async Task ForNewItemSettingsAsync_AsksUnderTheParentAndItsParents_AsTheActorsOwn()
+    {
+        var access = await Access().ForNewItemSettingsAsync(Items, Page, "Hero");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(access.Hidden, Is.EqualTo(new[] { "Secret" }));
+            Assert.That(_asked, Is.Not.Empty);
+            Assert.That(_asked.All(r => r.NodeId == null && r.CreatedBy == "u1" && r.Ancestors.SequenceEqual(new[] { Page, Guid.Empty })));
+        });
+    }
+
+    [Test]
     public async Task ForSettingsAsync_IsOpen_ForTheSystem_ATypeWithoutComponents_OrAComponentWithoutSettings()
     {
         var other = await Access().ForSettingsAsync("faqs", Item, "Hero");

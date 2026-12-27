@@ -1434,4 +1434,55 @@
   <data name="Any" xml:space="preserve">
     <value>任意</value>
   </data>
+  <data name="Zone permissions" xml:space="preserve">
+    <value>区域权限</value>
+  </data>
+  <data name="Permissions of zone {0}" xml:space="preserve">
+    <value>区域 {0} 的权限</value>
+  </data>
+  <data name="Zone Permissions — {0}" xml:space="preserve">
+    <value>区域权限 — {0}</value>
+  </data>
+  <data name="Save permissions" xml:space="preserve">
+    <value>保存权限</value>
+  </data>
+  <data name="Add widgets" xml:space="preserve">
+    <value>添加小部件</value>
+  </data>
+  <data name="Permissions saved. Changed cells: {0}." xml:space="preserve">
+    <value>权限已保存。已更改的单元格：{0}。</value>
+  </data>
+  <data name="Rules here cover this item and everything inside it. They take effect as soon as you save them, without a publish. In grey: what the role gets without the cell's rule." xml:space="preserve">
+    <value>此处的规则适用于此项目及其包含的所有内容。保存后立即生效，无需发布。灰色：没有该单元格规则时角色获得的结果。</value>
+  </data>
+  <data name="Inherit" xml:space="preserve">
+    <value>继承</value>
+  </data>
+  <data name="inherits Allow" xml:space="preserve">
+    <value>继承：允许</value>
+  </data>
+  <data name="inherits Deny" xml:space="preserve">
+    <value>继承：拒绝</value>
+  </data>
+  <data name="{0}: {1}" xml:space="preserve">
+    <value>{0}：{1}</value>
+  </data>
+  <data name="Other rules set here that the grid does not show: {0}." xml:space="preserve">
+    <value>此处设置的、网格未显示的其他规则：{0}。</value>
+  </data>
+  <data name="Open all permissions (new tab)" xml:space="preserve">
+    <value>打开所有权限（新标签页）</value>
+  </data>
+  <data name="The permission changes could not be read." xml:space="preserve">
+    <value>无法读取权限更改。</value>
+  </data>
+  <data name="Loading permissions…" xml:space="preserve">
+    <value>正在加载权限…</value>
+  </data>
+  <data name="Failed to load the permissions" xml:space="preserve">
+    <value>加载权限失败</value>
+  </data>
+  <data name="Failed to save the permissions" xml:space="preserve">
+    <value>保存权限失败</value>
+  </data>
 </root>

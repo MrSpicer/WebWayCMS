@@ -112,7 +112,7 @@ In normal (non-admin) mode the component renders nothing if the zone has no item
 
 Clicking a page's title in the admin Pages list (or its **Edit zones** button) opens the page zone editor
 (`/wadmin/contentzones/page/{pageNodeId}`): every zone assigned to the page, stacked on one screen in
-the normal zone editor (Add Widget, edit, cog settings, delete, drag to move; nested Layout zones inline). A toolbar
+the normal zone editor (Add Widget, edit, cog settings and permissions, delete, drag to move; nested Layout zones inline). A toolbar
 shows the draft status with **Publish**, **Discard changes**, **Unpublish**, **Edit page**, and **Back**;
 a **Preview** tab shows the draft page in an iframe.
 

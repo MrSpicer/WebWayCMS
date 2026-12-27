@@ -1434,4 +1434,55 @@
   <data name="Any" xml:space="preserve">
     <value>Tous</value>
   </data>
+  <data name="Zone permissions" xml:space="preserve">
+    <value>Autorisations de la zone</value>
+  </data>
+  <data name="Permissions of zone {0}" xml:space="preserve">
+    <value>Autorisations de la zone {0}</value>
+  </data>
+  <data name="Zone Permissions — {0}" xml:space="preserve">
+    <value>Autorisations de la zone — {0}</value>
+  </data>
+  <data name="Save permissions" xml:space="preserve">
+    <value>Enregistrer les autorisations</value>
+  </data>
+  <data name="Add widgets" xml:space="preserve">
+    <value>Ajouter des widgets</value>
+  </data>
+  <data name="Permissions saved. Changed cells: {0}." xml:space="preserve">
+    <value>Autorisations enregistrées. Cellules modifiées : {0}.</value>
+  </data>
+  <data name="Rules here cover this item and everything inside it. They take effect as soon as you save them, without a publish. In grey: what the role gets without the cell's rule." xml:space="preserve">
+    <value>Ces règles couvrent cet élément et tout ce qu'il contient. Elles prennent effet dès l'enregistrement, sans publication. En gris : ce que le rôle obtient sans la règle de la cellule.</value>
+  </data>
+  <data name="Inherit" xml:space="preserve">
+    <value>Hériter</value>
+  </data>
+  <data name="inherits Allow" xml:space="preserve">
+    <value>hérite Autoriser</value>
+  </data>
+  <data name="inherits Deny" xml:space="preserve">
+    <value>hérite Refuser</value>
+  </data>
+  <data name="{0}: {1}" xml:space="preserve">
+    <value>{0} : {1}</value>
+  </data>
+  <data name="Other rules set here that the grid does not show: {0}." xml:space="preserve">
+    <value>Autres règles définies ici que la grille n'affiche pas : {0}.</value>
+  </data>
+  <data name="Open all permissions (new tab)" xml:space="preserve">
+    <value>Ouvrir toutes les autorisations (nouvel onglet)</value>
+  </data>
+  <data name="The permission changes could not be read." xml:space="preserve">
+    <value>Les modifications d'autorisations n'ont pas pu être lues.</value>
+  </data>
+  <data name="Loading permissions…" xml:space="preserve">
+    <value>Chargement des autorisations…</value>
+  </data>
+  <data name="Failed to load the permissions" xml:space="preserve">
+    <value>Échec du chargement des autorisations</value>
+  </data>
+  <data name="Failed to save the permissions" xml:space="preserve">
+    <value>Échec de l'enregistrement des autorisations</value>
+  </data>
 </root>

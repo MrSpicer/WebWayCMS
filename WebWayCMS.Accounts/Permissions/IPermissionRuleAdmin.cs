@@ -45,6 +45,20 @@ public interface IPermissionRuleAdmin
         ClaimsPrincipal actor, Guid ruleId, Guid? nodeId = null, CancellationToken ct = default);
 
     /// <summary>
+    /// The rules of <paramref name="nodeId"/> as a grid: a row per role, then Signed-in users and Everyone, a cell per column.
+    /// Null when the user may not manage roles or may not view the item.
+    /// </summary>
+    Task<ItemPermissionGrid?> GetItemGridAsync(
+        ClaimsPrincipal actor, Guid nodeId, IReadOnlyList<ItemPermissionColumn> columns, CancellationToken ct = default);
+
+    /// <summary>
+    /// Sets cells of <paramref name="nodeId"/>'s grid (<see cref="GetItemGridAsync"/>); each change is checked on its own, as
+    /// <see cref="SetRuleAsync"/> and <see cref="RemoveRuleAsync"/> check it. A cell that already says so is left alone.
+    /// </summary>
+    Task<PermissionChangeResult> SetItemCellsAsync(
+        ClaimsPrincipal actor, Guid nodeId, IReadOnlyList<ItemPermissionCellChange> changes, CancellationToken ct = default);
+
+    /// <summary>
     /// Creates <paramref name="newRole"/> with a copy of <paramref name="sourceRole"/>'s rules: its role rules at the scopes
     /// the user may manage, and its rules on items of this site. Rules the user may not grant are left out; members are not copied.
     /// </summary>

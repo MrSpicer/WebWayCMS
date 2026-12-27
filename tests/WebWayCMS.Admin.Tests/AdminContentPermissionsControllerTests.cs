@@ -27,6 +27,7 @@ public class AdminContentPermissionsControllerTests
     private IPermissionRuleService _rules = null!;
     private IItemPermissions _items = null!;
     private IUserAdminService _users = null!;
+    private IContentAncestry _ancestry = null!;
     private AdminContentPermissionsController _controller = null!;
 
     [SetUp]
@@ -44,7 +45,9 @@ public class AdminContentPermissionsControllerTests
             .Returns(new Dictionary<Guid, ContentItemLabel> { [Node] = new("pages", "About") });
         _users = Substitute.For<IUserAdminService>();
         _users.ListRolesAsync(Arg.Any<CancellationToken>()).Returns([new RoleSummary("Editor", 1, true)]);
-        _controller = new AdminContentPermissionsController(_registry, _admin, _rules, _items, _users);
+        _ancestry = Substitute.For<IContentAncestry>();
+        _ancestry.DescendantsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<Guid>());
+        _controller = new AdminContentPermissionsController(_registry, _admin, _rules, _items, _users, _ancestry);
         new MvcHarness().Configure(_controller, ["Admin"]);
         _controller.HttpContext.Request.Path = "/wadmin/pages/permissions/x";
         _controller.HttpContext.Request.QueryString = new QueryString("?a=1");
@@ -55,11 +58,12 @@ public class AdminContentPermissionsControllerTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new AdminContentPermissionsController(null!, _admin, _rules, _items, _users), Throws.ArgumentNullException);
-            Assert.That(() => new AdminContentPermissionsController(_registry, null!, _rules, _items, _users), Throws.ArgumentNullException);
-            Assert.That(() => new AdminContentPermissionsController(_registry, _admin, null!, _items, _users), Throws.ArgumentNullException);
-            Assert.That(() => new AdminContentPermissionsController(_registry, _admin, _rules, null!, _users), Throws.ArgumentNullException);
-            Assert.That(() => new AdminContentPermissionsController(_registry, _admin, _rules, _items, null!), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentPermissionsController(null!, _admin, _rules, _items, _users, _ancestry), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentPermissionsController(_registry, null!, _rules, _items, _users, _ancestry), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentPermissionsController(_registry, _admin, null!, _items, _users, _ancestry), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentPermissionsController(_registry, _admin, _rules, null!, _users, _ancestry), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentPermissionsController(_registry, _admin, _rules, _items, null!, _ancestry), Throws.ArgumentNullException);
+            Assert.That(() => new AdminContentPermissionsController(_registry, _admin, _rules, _items, _users, null!), Throws.ArgumentNullException);
         });
     }
 

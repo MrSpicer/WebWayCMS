@@ -301,6 +301,22 @@ public class AdminContentControllerReadTests
     }
 
     [Test]
+    public async Task RegistryForm_ANewItemInAZone_IsAskedUnderTheZone()
+    {
+        var zone = Guid.NewGuid();
+        var form = Partial();
+        Widgets("contentzoneitems", form);
+        _fields.ForNewItemSettingsAsync("contentzoneitems", zone, "Hero", Arg.Any<CancellationToken>()).Returns(new ContentFormFieldAccess([], ["Heading"]));
+        _fields.ForSettingsAsync("contentzoneitems", null, "Hero", Arg.Any<CancellationToken>()).Returns(ContentFormFieldAccess.Open);
+
+        await Controller().RegistryForm("widgets", "Hero", "{}", zoneId: zone);
+        Assert.That(form.ViewData[FormFieldsTagHelper.LockedPropertiesViewDataKey], Is.EqualTo(new[] { "Heading" }));
+
+        await Controller().RegistryForm("widgets", "Hero", "{}", zoneId: Guid.Empty);
+        await _fields.Received(1).ForSettingsAsync("contentzoneitems", null, "Hero", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task RegistryForm_OfNoComponent_NotAPartial_OrWithoutTheService_IsLeftAlone()
     {
         Widgets(null, Partial());

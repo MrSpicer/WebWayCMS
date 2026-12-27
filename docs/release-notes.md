@@ -4,6 +4,18 @@
 
 Prerequisites: apply the additive Accounts migration `UniqueSystemGrants`.
 
+### New
+- **Permissions in the zone editor.** Who may manage roles sets a widget's rules in its settings dialog (cog, Permissions tab) and a
+  zone's with the cog beside its name, as a grid of roles and permissions. A change is live at once, without a publish.
+  New interface members: `IPermissionRuleAdmin.GetItemGridAsync` and `SetItemCellsAsync`. `AdminContentPermissionsController` has a new
+  constructor parameter (`IContentAncestry`).
+
+### Changes
+- **Rules on a zone or container widget apply to adding widgets.** Adding a widget is checked with the rules on the zone it goes in and
+  everything above it, not on the page only: **check existing Create and Edit rules on zones and container widgets, which now take
+  effect there.** `ContentOperation` and `ContentLifecycleRequest` have a new optional last parameter `ParentNodeId`, and
+  `IContentFieldAccess` a new member `ForNewItemSettingsAsync`.
+
 ### Fixes
 - **Public address per site.** Outside Development a host now also starts without `PublicUrl:BaseUrl` when its default site has its
   own setting or a host name. A link without any address fails instead of using the request's `Host`.

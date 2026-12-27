@@ -13,7 +13,7 @@ namespace WebWayCMS.Controllers.Admin;
 
 /// <summary>
 /// An item's Permissions screen (<c>/wadmin/{type}/permissions/{id}</c>): the rules set on the item, forms to add and remove
-/// them, and an Explain box. It needs <c>roles.manage</c> and <c>content.view</c> on the item (404 otherwise); each change is
+/// them, and an Explain box; and the same rules as a grid of roles and permissions, for the zone editor's dialog. It needs <c>roles.manage</c> and <c>content.view</c> on the item (404 otherwise); each change is
 /// checked by <see cref="IPermissionRuleAdmin"/> (delegation), which says why it refused.
 /// </summary>
 [RequirePermission(KernelPermissions.UseAdmin)]
@@ -24,22 +24,26 @@ public class AdminContentPermissionsController : Controller
     public const string ViewPath = "~/Views/AdminContentPermissions/Index.cshtml";
     public const string RuleAddedMessage = "Rule added.";
     public const string RuleRemovedMessage = "Rule removed.";
+    public const string GridViewPath = "~/Views/Shared/_ItemPermissionGrid.cshtml";
+    public const string BadCellsMessage = "The permission changes could not be read.";
 
     private readonly IAdminHandlerRegistry _registry;
     private readonly IPermissionRuleAdmin _admin;
     private readonly IPermissionRuleService _rules;
     private readonly IItemPermissions _items;
     private readonly IUserAdminService _users;
+    private readonly IContentAncestry _ancestry;
 
     public AdminContentPermissionsController(
         IAdminHandlerRegistry registry, IPermissionRuleAdmin admin, IPermissionRuleService rules, IItemPermissions items,
-        IUserAdminService users)
+        IUserAdminService users, IContentAncestry ancestry)
     {
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _admin = admin ?? throw new ArgumentNullException(nameof(admin));
         _rules = rules ?? throw new ArgumentNullException(nameof(rules));
         _items = items ?? throw new ArgumentNullException(nameof(items));
         _users = users ?? throw new ArgumentNullException(nameof(users));
+        _ancestry = ancestry ?? throw new ArgumentNullException(nameof(ancestry));
     }
 
     [HttpGet("{contentType:admincontenttype}/permissions/{nodeId:guid}")]
@@ -106,6 +110,56 @@ public class AdminContentPermissionsController : Controller
         var (removed, error) = await _admin.RemoveRuleAsync(User, ruleId, nodeId, ct);
         TempData.Flash(removed, removed ? RuleRemovedMessage : error);
         return RedirectToAction(nameof(Index), new { contentType, nodeId });
+    }
+
+    /// <summary>The item's rules as a grid of roles and permissions (a partial).</summary>
+    [HttpGet("{contentType:admincontenttype}/permissions/{nodeId:guid}/grid")]
+    public async Task<IActionResult> Grid(string contentType, Guid nodeId, CancellationToken ct)
+        => await LabelAsync(contentType, nodeId, ct) == null ? NotFound() : await GridAsync(contentType, nodeId, null, ct);
+
+    /// <summary>Saves the changed cells, live at once, and answers with the grid as it now is, what was saved and what was refused.</summary>
+    [HttpPost("{contentType:admincontenttype}/permissions/{nodeId:guid}/grid")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveGrid(
+        string contentType, Guid nodeId, [FromBody] ItemPermissionCellsRequest? request, CancellationToken ct)
+    {
+        if (await LabelAsync(contentType, nodeId, ct) == null)
+            return NotFound();
+        if (ChangesOf(request) is not { } changes)
+            return BadRequest(new { error = BadCellsMessage });
+        return await GridAsync(contentType, nodeId, await _admin.SetItemCellsAsync(User, nodeId, changes, ct), ct);
+    }
+
+    private async Task<IActionResult> GridAsync(string contentType, Guid nodeId, PermissionChangeResult? result, CancellationToken ct)
+    {
+        var hasChildren = (await _ancestry.DescendantsAsync([nodeId], ct)).Count > 0;
+        var grid = await _admin.GetItemGridAsync(User, nodeId, ItemPermissionColumns.For(contentType, hasChildren), ct);
+        return grid == null
+            ? NotFound()
+            : PartialView(GridViewPath, new ItemPermissionGridViewModel { ContentType = contentType, NodeId = nodeId, Grid = grid, Result = result });
+    }
+
+    /// <summary>The posted cells; null when there are none or one can't be read.</summary>
+    private static List<ItemPermissionCellChange>? ChangesOf(ItemPermissionCellsRequest? request)
+    {
+        if (request?.Cells is not { Count: > 0 } cells)
+            return null;
+        var changes = new List<ItemPermissionCellChange>();
+        foreach (var cell in cells)
+        {
+            if (string.IsNullOrWhiteSpace(cell?.Role) || string.IsNullOrWhiteSpace(cell.Permission))
+                return null;
+            PermissionEffect? effect = cell.Effect switch
+            {
+                nameof(PermissionEffect.Allow) => PermissionEffect.Allow,
+                nameof(PermissionEffect.Deny) => PermissionEffect.Deny,
+                _ => null,
+            };
+            if (effect == null && !string.IsNullOrEmpty(cell.Effect))
+                return null;
+            changes.Add(new ItemPermissionCellChange(cell.Role, cell.Permission, effect));
+        }
+        return changes;
     }
 
     /// <summary>The item's label when it is an item of <paramref name="contentType"/> the user may view; else null.</summary>

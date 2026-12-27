@@ -279,6 +279,124 @@ function initContentZones() {
             let settingsComponentName = null;
             let settingsItemVersion = null;
 
+            // The Permissions panel, rendered only for who may manage roles: a grid loaded when the tab is first
+            // opened, saved on its own. A zone's cog opens the dialog with only this panel.
+            const settingsForm = settingsModal.querySelector('.cz-settings-form');
+            const settingsSave = settingsModal.querySelector('.cz-settings-save');
+            const settingsTabs = settingsModal.querySelector('.cz-settings-tabs');
+            const permissionsPanel = settingsModal.querySelector('.cz-permissions-panel');
+            const permissionsSave = settingsModal.querySelector('.cz-permissions-save');
+            let permissionsUrl = null;
+            let permissionsLoaded = false;
+            // Counts the dialog's openings: an answer that arrives after it was closed or opened for another item is dropped.
+            let permissionsOpening = 0;
+
+            function changedPermissionCells() {
+                return Array.from(permissionsPanel.querySelectorAll('.cz-permission-cell')).filter(function (select) {
+                    return select.value !== select.dataset.was;
+                });
+            }
+
+            async function loadPermissions() {
+                const opening = permissionsOpening;
+                permissionsLoaded = true;
+                permissionsPanel.textContent = WebWayText('Loading permissions…');
+                try {
+                    const html = await window.WebWayAdmin.fetchText(permissionsUrl, { fallbackError: 'Failed to load the permissions' });
+                    if (opening === permissionsOpening) permissionsPanel.innerHTML = html;
+                } catch (error) {
+                    if (opening !== permissionsOpening) return;
+                    console.error('Error loading permissions:', error);
+                    permissionsPanel.textContent = '';
+                    permissionsLoaded = false;
+                    showSettingsError(error.message);
+                }
+            }
+
+            function showSettingsTab(name) {
+                if (!permissionsPanel) return;
+                const permissions = name === 'permissions';
+                settingsTabs.querySelectorAll('[data-settings-tab]').forEach(function (tab) {
+                    const active = tab.dataset.settingsTab === name;
+                    tab.classList.toggle('is-active', active);
+                    tab.querySelector('a').setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                settingsForm.hidden = permissions;
+                settingsSave.hidden = permissions;
+                permissionsPanel.hidden = !permissions;
+                permissionsSave.hidden = !permissions;
+                settingsModal.classList.toggle('is-permissions', permissions);
+                hideSettingsError();
+                if (permissions && !permissionsLoaded) loadPermissions();
+            }
+
+            // Starts the dialog for another item (or none): nothing of the last one stays.
+            function resetPermissions(url) {
+                if (!permissionsPanel) return;
+                permissionsOpening++;
+                permissionsUrl = url;
+                permissionsLoaded = false;
+                permissionsPanel.textContent = '';
+                permissionsSave.disabled = true;
+                settingsTabs.hidden = false;
+                showSettingsTab('settings');
+            }
+
+            if (permissionsPanel) {
+                settingsTabs.querySelectorAll('[data-settings-tab]').forEach(function (tab) {
+                    tab.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        showSettingsTab(tab.dataset.settingsTab);
+                    });
+                });
+
+                permissionsPanel.addEventListener('change', function () {
+                    permissionsSave.disabled = changedPermissionCells().length === 0;
+                });
+
+                permissionsSave.addEventListener('click', async function () {
+                    const opening = permissionsOpening;
+                    const cells = changedPermissionCells().map(function (select) {
+                        return {
+                            role: select.closest('[data-role]').dataset.role,
+                            permission: select.closest('[data-permission]').dataset.permission,
+                            effect: select.value
+                        };
+                    });
+                    if (cells.length === 0) return;
+
+                    permissionsSave.disabled = true;
+                    hideSettingsError();
+                    try {
+                        const html = await window.WebWayAdmin.fetchText(permissionsUrl, {
+                            method: 'POST',
+                            json: { cells: cells },
+                            fallbackError: 'Failed to save the permissions'
+                        });
+                        if (opening !== permissionsOpening) return;
+                        permissionsPanel.innerHTML = html;
+                        permissionsPanel.querySelector('.cz-permission-result')?.focus();
+                    } catch (error) {
+                        if (opening !== permissionsOpening) return;
+                        console.error('Error saving permissions:', error);
+                        permissionsSave.disabled = false;
+                        showSettingsError(error.message);
+                    }
+                });
+
+                const zoneButton = document.querySelector('.zone-permissions[data-zone-container="' + container.id + '"]');
+                if (zoneButton) {
+                    zoneButton.addEventListener('click', function () {
+                        resetPermissions(zoneButton.dataset.permissionsUrl);
+                        settingsTitle.textContent = WebWayText('Zone Permissions — {0}', zoneButton.dataset.zoneName);
+                        settingsFields.innerHTML = '';
+                        settingsTabs.hidden = true;
+                        settingsModal.classList.add('is-active');
+                        showSettingsTab('permissions');
+                    });
+                }
+            }
+
             function showSettingsError(message) {
                 settingsError.textContent = message;
                 settingsError.style.display = '';
@@ -294,6 +412,7 @@ function initContentZones() {
                 settingsItemId = null;
                 settingsComponentName = null;
                 settingsItemVersion = null;
+                resetPermissions(null);
             }
 
             settingsModal.querySelector('.modal-background').addEventListener('click', closeSettings);
@@ -318,6 +437,7 @@ function initContentZones() {
                     settingsTitle.textContent = WebWayText('Widget Settings — {0}', settingsComponentName);
                     settingsFields.innerHTML = '<p class="has-text-grey">Loading settings…</p>';
                     hideSettingsError();
+                    resetPermissions(zoneObject.dataset.permissionsUrl);
                     settingsModal.classList.add('is-active');
 
                     try {

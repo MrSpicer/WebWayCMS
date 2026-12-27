@@ -1434,4 +1434,55 @@
   <data name="Any" xml:space="preserve">
     <value>Cualquiera</value>
   </data>
+  <data name="Zone permissions" xml:space="preserve">
+    <value>Permisos de la zona</value>
+  </data>
+  <data name="Permissions of zone {0}" xml:space="preserve">
+    <value>Permisos de la zona {0}</value>
+  </data>
+  <data name="Zone Permissions — {0}" xml:space="preserve">
+    <value>Permisos de la zona — {0}</value>
+  </data>
+  <data name="Save permissions" xml:space="preserve">
+    <value>Guardar permisos</value>
+  </data>
+  <data name="Add widgets" xml:space="preserve">
+    <value>Añadir widgets</value>
+  </data>
+  <data name="Permissions saved. Changed cells: {0}." xml:space="preserve">
+    <value>Permisos guardados. Celdas cambiadas: {0}.</value>
+  </data>
+  <data name="Rules here cover this item and everything inside it. They take effect as soon as you save them, without a publish. In grey: what the role gets without the cell's rule." xml:space="preserve">
+    <value>Estas reglas cubren este elemento y todo lo que contiene. Se aplican en cuanto se guardan, sin publicar. En gris: lo que obtiene el rol sin la regla de la celda.</value>
+  </data>
+  <data name="Inherit" xml:space="preserve">
+    <value>Heredar</value>
+  </data>
+  <data name="inherits Allow" xml:space="preserve">
+    <value>hereda Permitir</value>
+  </data>
+  <data name="inherits Deny" xml:space="preserve">
+    <value>hereda Denegar</value>
+  </data>
+  <data name="{0}: {1}" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Other rules set here that the grid does not show: {0}." xml:space="preserve">
+    <value>Otras reglas definidas aquí que la cuadrícula no muestra: {0}.</value>
+  </data>
+  <data name="Open all permissions (new tab)" xml:space="preserve">
+    <value>Abrir todos los permisos (pestaña nueva)</value>
+  </data>
+  <data name="The permission changes could not be read." xml:space="preserve">
+    <value>No se pudieron leer los cambios de permisos.</value>
+  </data>
+  <data name="Loading permissions…" xml:space="preserve">
+    <value>Cargando permisos…</value>
+  </data>
+  <data name="Failed to load the permissions" xml:space="preserve">
+    <value>Error al cargar los permisos</value>
+  </data>
+  <data name="Failed to save the permissions" xml:space="preserve">
+    <value>Error al guardar los permisos</value>
+  </data>
 </root>

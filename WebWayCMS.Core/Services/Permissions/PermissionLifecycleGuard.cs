@@ -115,7 +115,8 @@ public sealed class PermissionLifecycleGuard : IContentAuthorizationGuard
 
     /// <summary>
     /// The item the request acts on. A reorder acts on the children of <see cref="ContentLifecycleRequest.NodeId"/>, so the
-    /// parent leads its ancestors; a create's creator is the actor. A zone item's page or layout is always an ancestor.
+    /// parent leads its ancestors, as a create's parent does when it is named; a create's creator is the actor. A zone item's
+    /// page or layout is always an ancestor.
     /// </summary>
     /// <summary>The item the action is on (or the parent a create is under), and who made its current draft.</summary>
     private async Task<(PermissionRequest Target, string? Author)> TargetAsync(
@@ -134,7 +135,7 @@ public sealed class PermissionLifecycleGuard : IContentAuthorizationGuard
             state = facts.State;
             author = facts.Author;
         }
-        else if (request.NodeId is { } parent)
+        else if ((request.NodeId ?? request.ParentNodeId) is { } parent)
         {
             ancestors.Add(parent);
             ancestors.AddRange(await _ancestry.AncestorsAsync(parent, ct));

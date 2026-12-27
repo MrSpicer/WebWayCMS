@@ -386,6 +386,16 @@ The model is `IPageHistoryModel` (Core) over `IPageHistoryService` (Data). The c
 
 ---
 
+## 8c. Permissions in the Zone Editor
+
+For a user holding `roles.manage`, the widget settings dialog (cog) has a **Permissions** tab, and each saved zone a cog beside its
+name that opens the same dialog with only that panel. Both show the item's rules as a grid of roles and permissions
+([Area 24 §11](24-permissions.md#11-permission-screens)), loaded by `content-zone-edit.js` from the `data-permissions-url` of the
+widget or cog. It has its own **Save permissions** button: rules are not versioned, so a change is live at once and makes no new
+version of the widget.
+
+---
+
 ## 9. Component Configuration Contract
 
 **Storage:** `ContentZoneItemDTO.ComponentPropertiesJson` — a JSON string written when the admin saves the widget's config form.

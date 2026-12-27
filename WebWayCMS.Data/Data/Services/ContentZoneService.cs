@@ -507,7 +507,7 @@ public sealed class ContentZoneService : IContentZoneService
 
         return await _lifecycle.RunAsync(
             new ContentOperation(ContentLifecycleAction.Save, ItemTypeKey, null, await GetParentPageNodeForZoneAsync(zoneNodeId, ct),
-                ComponentKey: item.ComponentName),
+                ComponentKey: item.ComponentName, ParentNodeId: zoneNodeId),
             c => AddItemCoreAsync(zoneNodeId, item, c),
             reason => throw new InvalidOperationException(reason), ct);
     }
