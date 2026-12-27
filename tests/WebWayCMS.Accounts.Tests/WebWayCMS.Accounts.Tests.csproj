@@ -20,11 +20,4 @@
     <Compile Include="..\WebWayCMS.Data.Tests\ModuleModelExtension.cs" Link="Shared\ModuleModelExtension.cs" />
     <Compile Include="..\WebWayCMS.Core.Tests\Users\IdentityTestDoubles.cs" Link="Shared\IdentityTestDoubles.cs" />
   </ItemGroup>
-  <!-- Sample content types: modules' own source files, so the project still references only its source project. -->
-  <ItemGroup>
-    <Compile Include="..\..\WebWayCMS.Mcp\Data\ApiTokenRules.cs" Link="Samples\ApiTokenRules.cs" />
-    <Compile Include="..\..\WebWayCMS.Mcp\Data\ApiTokenDTO.cs" Link="Samples\ApiTokenDTO.cs" />
-    <Compile Include="..\..\WebWayCMS.Mcp\Data\ApiTokenDTOEntityConfiguration.cs" Link="Samples\ApiTokenDTOEntityConfiguration.cs" />
-    <Compile Include="..\..\WebWayCMS.Mcp\Tokens\ApiTokenCredentialSource.cs" Link="Samples\ApiTokenCredentialSource.cs" />
-  </ItemGroup>
 </Project>

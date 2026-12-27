@@ -66,8 +66,8 @@ retried as an update. A session id that belongs to another user is refused. A ro
 - `Action`: the user action. A page publish's zone items carry `Publish`.
 - `Kind`: the `ContentChangeKind`.
 - `UserId`.
-- `EditorSessionId`: the editor page that made the change. Null for MCP and other callers.
-- `Via`: `Admin`, `Mcp` or `Other`.
+- `EditorSessionId`: the editor page that made the change. Null for MCP, the API and other callers.
+- `Via`: `Admin`, `Mcp`, `Api` or `Other`.
 - `OccurredUtc`.
 
 Neither table is content, and neither bumps the cache generation stamp (`PublicContentChangeDetector` ignores
@@ -101,10 +101,11 @@ request flow (see [20 → Events](20-content-lifecycle.md#6-events)).
   reads the request:
   - Session id: the `X-WebWay-Editor-Session` header (every `WebWayAdmin.request`), else the `__wwEditorSession`
     field of a form the request has already read (`admin.js` adds it to native POST forms). It never reads a body.
-  - Channel: `Mcp` when the principal was signed in by the MCP token scheme, `Admin` for any other signed-in
-    request.
+  - Channel: `Mcp` when the principal was signed in by the MCP token scheme, `Api` by the general token scheme (`ApiToken`, the
+    management API), `Admin` for any other signed-in request.
 
-MCP writes therefore need no extra code. They are recorded with `Via = Mcp` and shown as "… via MCP".
+MCP writes therefore need no extra code. They are recorded with `Via = Mcp` and shown as "… via MCP", those of the
+management API with `Via = Api` as "… via the API".
 
 ## 4. The Model
 

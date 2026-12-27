@@ -48,5 +48,6 @@ public sealed class PageUpsertViewModel : BaseContentViewModel
     /// <summary>The route items owned by this page; a new page mints one Derived route.</summary>
     [ContentRelation(RouteModel.ContentTypeKey, Kind = ContentRelationKind.Owned)]
     [FormProperty(Label = "Routes", Order = 5)]
+    [NotDelivered]
     public List<Guid> RouteIds { get; set; } = [];
 }

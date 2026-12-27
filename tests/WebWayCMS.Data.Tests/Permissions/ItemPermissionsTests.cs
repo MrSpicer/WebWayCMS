@@ -6,6 +6,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Tests.Permissions;
 
@@ -144,6 +145,22 @@ public class ItemPermissionsTests
             Assert.That(await Items().NodeOfVersionAsync(version), Is.EqualTo(page));
             Assert.That(await Items().NodeOfVersionAsync(Guid.NewGuid()), Is.Null);
         });
+    }
+
+    [Test]
+    public async Task VariantOfVersionAsync_TheVersionsLanguageAndSegment_OrNull()
+    {
+        var page = Page();
+        var version = Guid.NewGuid();
+        await using (var db = TestContexts.Cms(_db))
+        {
+            db.Add(new ContentVersion { Id = version, NodeId = page, State = ContentVersionState.Archived, Culture = "fr", Segment = "vip" });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.That(
+            (await Items().VariantOfVersionAsync(version), await Items().VariantOfVersionAsync(Guid.NewGuid())),
+            Is.EqualTo(((ContentVariant?)new ContentVariant("fr", "vip"), (ContentVariant?)null)));
     }
 
     [Test]

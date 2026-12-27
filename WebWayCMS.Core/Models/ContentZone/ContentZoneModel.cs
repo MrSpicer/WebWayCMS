@@ -321,12 +321,12 @@ public class ContentZoneModel : ContentWriteHandler<ContentZoneDTO>, IContentZon
         // Zones are created by what owns them (a page, a page layout or a container widget) the first time it
         // renders the slot; a zone created here would belong to nothing, so nothing could render or publish it.
         if (vm.NodeId is not { } nodeId || nodeId == Guid.Empty)
-            return new AdminSaveResult(false, CreateRefusedMessage);
+            return AdminSaveResult.NotSupported(CreateRefusedMessage);
 
         // An edit starts from the current draft, keeping what the form doesn't carry.
         var baseline = await _zoneStore.GetCurrentDraftAsync(nodeId, ct);
         if (baseline == null)
-            return new AdminSaveResult(false, "Content zone not found.");
+            return AdminSaveResult.NotFound("Content zone not found.");
 
         var zone = baseline with
         {

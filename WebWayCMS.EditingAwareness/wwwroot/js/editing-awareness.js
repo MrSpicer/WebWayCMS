@@ -138,7 +138,7 @@
             const clause = change.isSelf
                 ? forms[0].replace('{0}', variantLabel(change.variant))
                 : forms[1].replace('{0}', change.name + variantLabel(change.variant));
-            const where = change.via === 'Mcp' ? T(' via MCP') : (change.isSelf ? T(' in another tab') : '');
+            const where = change.via === 'Mcp' ? T(' via MCP') : change.via === 'Api' ? T(' via the API') : (change.isSelf ? T(' in another tab') : '');
             return T('{0}{1} {2}.', clause, where, ago(change.occurredUtc));
         }
 

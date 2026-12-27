@@ -20,7 +20,7 @@ All tables live in one PostgreSQL database connected via `DefaultConnection`. At
 | Context | Tables |
 |---|---|
 | `CmsDbContext` (content) | nodes, versions, relations, sites, routes, registrations, the key ring, and the tables of every installed content module and the host |
-| `AccountsDbContext` (an `IdentityDbContext`; users are `IdentityUser`, roles `IdentityRole`) | the ASP.NET Identity tables, `UserProfiles`, and what modules hang off a user (`ApiTokens`) |
+| `AccountsDbContext` (an `IdentityDbContext`; users are `IdentityUser`, roles `IdentityRole`) | the ASP.NET Identity tables, `UserProfiles`, `ApiTokens`, and what modules hang off a user |
 | `LoggingDbContext` | `LogEntries` |
 
 **Content is one context on purpose.** `ContentStore<T>` writes a node, its version, its relations and its type's row in

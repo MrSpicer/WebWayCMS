@@ -1485,4 +1485,70 @@
   <data name="Failed to save the permissions" xml:space="preserve">
     <value>保存权限失败</value>
   </data>
+  <data name="API Tokens" xml:space="preserve">
+    <value>API 令牌</value>
+  </data>
+  <data name="Another site" xml:space="preserve">
+    <value>其他站点</value>
+  </data>
+  <data name="Change the sites of {0}" xml:space="preserve">
+    <value>更改 {0} 的站点</value>
+  </data>
+  <data name="Every site" xml:space="preserve">
+    <value>所有站点</value>
+  </data>
+  <data name="Every user's API tokens" xml:space="preserve">
+    <value>所有用户的 API 令牌</value>
+  </data>
+  <data name="Expired" xml:space="preserve">
+    <value>已过期</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>过期时间</value>
+  </data>
+  <data name="Last used" xml:space="preserve">
+    <value>上次使用</value>
+  </data>
+  <data name="My tokens" xml:space="preserve">
+    <value>我的令牌</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>从未</value>
+  </data>
+  <data name="No API tokens yet" xml:space="preserve">
+    <value>暂无 API 令牌</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>撤销</value>
+  </data>
+  <data name="Revoke {0} for {1}" xml:space="preserve">
+    <value>撤销 {1} 的 {0}</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>已撤销</value>
+  </data>
+  <data name="Save sites" xml:space="preserve">
+    <value>保存站点</value>
+  </data>
+  <data name="Sites" xml:space="preserve">
+    <value>站点</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>令牌</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>用户</value>
+  </data>
+  <data name="Access" xml:space="preserve">
+    <value>访问权限</value>
+  </data>
+  <data name="Personal access tokens, for programs that use the CMS such as AI agents and scripts. A token acts as its user with that user's current roles. Users create their own under their account's API tokens page." xml:space="preserve">
+    <value>个人访问令牌，供使用 CMS 的程序（例如 AI 代理和脚本）使用。令牌以其用户身份、按该用户当前的角色执行操作。用户可在其账户的“API 令牌”页面创建自己的令牌。</value>
+  </data>
+  <data name="You can only change the sites you administer." xml:space="preserve">
+    <value>您只能更改自己管理的站点。</value>
+  </data>
+  <data name="Only a system Admin can let a token work on every site. Revoke it instead." xml:space="preserve">
+    <value>只有系统管理员才能允许令牌用于所有站点。请改为撤销该令牌。</value>
+  </data>
 </root>

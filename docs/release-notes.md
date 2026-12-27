@@ -5,18 +5,45 @@
 Prerequisites: apply the additive Accounts migration `UniqueSystemGrants`.
 
 ### New
+- **Content delivery API** (package `WebWayCMS.ContentDelivery`, in the metapackage): published items, and pages by URL with their
+  zones and widgets, as JSON at `/content-api`, on every kind of host. **Off by default. Turning it on (`ContentDelivery:Enabled`)
+  returns the published items of every content type to anyone, your own types included.** Before you do, keep a type out with
+  `AddContentType(..., delivered: false)` and a field or widget setting with `[NotDelivered]`, and check that page types that need a
+  sign-in say so with an authorization attribute. `ContentDelivery:AllowedOrigins` lists the origins whose pages may read it. The path
+  `/content-api` is now reserved wherever the package is installed. See [Area 28](architecture/28-content-api.md).
+- **Content management API** (package `WebWayCMS.ContentApi`, in the metapackage, admin hosts): what the MCP content tools do, over REST at
+  `/api/content`. It needs the new permission `api.use`, which only Admins have by default. API tokens may use it once
+  `ContentApi:Enabled` is on; the admin's own scripts always may. A token limited to some permissions also works here.
 - **Permissions in the zone editor.** Who may manage roles sets a widget's rules in its settings dialog (cog, Permissions tab) and a
   zone's with the cog beside its name, as a grid of roles and permissions. A change is live at once, without a publish.
   New interface members: `IPermissionRuleAdmin.GetItemGridAsync` and `SetItemCellsAsync`. `AdminContentPermissionsController` has a new
   constructor parameter (`IContentAncestry`).
 
 ### Changes
+- **API tokens belong to `WebWayCMS.Accounts`.** Same tables, migrations and history table, so existing tokens keep working and nothing
+  is migrated. A host with Accounts but without MCP gets the empty tables at its next start. What moves for code that uses them:
+  - The token types (`IApiTokenService`, `ApiTokenDTO`, `ApiTokenRules`, …) keep their namespaces and are now in the Accounts assembly.
+  - `McpAuthFailureThrottle` is `ApiTokenFailureThrottle`, `McpTokenSiteRequirement` is `ApiTokenSiteRequirement` (with its handler), both in
+    `WebWayCMS.Accounts.Tokens`; `McpPersonalDataContributor` is `ApiTokensPersonalDataContributor`.
+  - The page `/wadmin/apitokens` is in `WebWayCMS.Admin`, and the account page's view and script in Accounts: move an override of
+    `_content/WebWayCMS.Mcp/js/api-tokens.js` or of its translations along.
+  - An endpoint of your own that takes tokens registers an `ApiTokenUse`; the account page shows for whoever holds the permission of any.
+- **MCP: adding a widget follows the zone's rules from the start.** `create_content` and `create_child` for a widget no longer refuse a user
+  whose right to add widgets comes from a rule on the zone, and a refusal by the zone's rules says so instead of failing.
+- **The content rules around the admin handlers are one service**, `IContentOperations` (Core). The MCP toolsets take it in their
+  constructors. New members: `IContentWriteHandler.CreateTargetOf` (with a default), `IContentZoneReader.GetItemZoneSlotsAsync`,
+  `IContentZoneService.GetOwnedZonesForItemsAsync`, and a last parameter `delivered` on `IWebWayCmsBuilder.AddContentType`.
+  `IItemPermissions` has a new member `VariantOfVersionAsync`.
+  `AdminSaveResult` is sealed and has a `FailureKind`; return `AdminSaveResult.NotFound(…)`, `NotSupported(…)` or `Denied(…)` where one fits.
 - **Rules on a zone or container widget apply to adding widgets.** Adding a widget is checked with the rules on the zone it goes in and
   everything above it, not on the page only: **check existing Create and Edit rules on zones and container widgets, which now take
   effect there.** `ContentOperation` and `ContentLifecycleRequest` have a new optional last parameter `ParentNodeId`, and
   `IContentFieldAccess` a new member `ForNewItemSettingsAsync`.
 
 ### Fixes
+- **A write by id checks the item's type.** Delete, publish, unpublish and review answer "not found" for an item of another content type
+  than the one named: the rights on one type no longer reach items of another. MCP's create and update tools refuse a `nodeId` in the
+  fields that names another item, and creating a page follows Create rules on its page type.
 - **Public address per site.** Outside Development a host now also starts without `PublicUrl:BaseUrl` when its default site has its
   own setting or a host name. A link without any address fails instead of using the request's `Host`.
 - **Cascades check each item.** Publishing, deleting, reverting or discarding a page (or layout) now asks the user's rights on

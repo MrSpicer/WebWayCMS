@@ -3580,4 +3580,23 @@ public class ContentZoneServiceTests
 
         Assert.That(zones.Select(z => z.ZoneNodeId), Is.EqualTo(new[] { shown }));
     }
+
+    [Test]
+    public async Task GetOwnedZonesForItemsAsync_ListsEveryZoneOfTheItems_EmptyOnesToo()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var left = await SeedOwnedZoneAsync(first, "Left");
+        var right = await SeedOwnedZoneAsync(second, "Right");
+        await SeedOwnedZoneAsync(Guid.NewGuid(), "Foreign");
+
+        var zones = await NewService().GetOwnedZonesForItemsAsync([first, second]);
+
+        Assert.That(zones.Select(z => (z.ParentItemNodeId, z.SlotName, z.ZoneNodeId)),
+            Is.EquivalentTo(new[] { ((Guid?)first, "Left", left), ((Guid?)second, "Right", right) }));
+    }
+
+    [Test]
+    public async Task GetOwnedZonesForItemsAsync_WithNoItems_IsEmpty()
+        => Assert.That(await NewService().GetOwnedZonesForItemsAsync([]), Is.Empty);
 }

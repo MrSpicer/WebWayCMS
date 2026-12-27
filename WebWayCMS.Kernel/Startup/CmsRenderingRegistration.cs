@@ -193,13 +193,14 @@ internal static class CmsRenderingRegistration
         services.TryAddSingleton<IContentTypeRegistry, ContentTypeRegistry>();
         services.AddScoped<IContentTypeRegistrationService, ContentTypeRegistrationService>();
         AddContentStore<PageDTO>(services, "pages", "Page", "Pages");
-        AddContentStore<PageLayoutDTO>(services, "pagelayouts", "Page Layout", "Page Layouts");
-        AddContentStore<ContentZoneDTO>(services, "contentzones", "Content Zone", "Content Zones");
-        AddContentStore<ContentZoneItemDTO>(services, "contentzoneitems", "Content Zone Item", "Content Zone Items");
-        AddContentStore<WidgetRegistrationDTO>(services, "widgets", "Widget", "Widgets", ContentTypeScope.Tenant);
-        AddContentStore<PageControllerRegistrationDTO>(services, "pagetypes", "Page Type", "Page Types", ContentTypeScope.Tenant);
-        AddContentStore<RouteDTO>(services, "routes", "Route", "Routes");
-        AddContentStore<ContentTypeRegistrationDTO>(services, ContentTypeRegistrationModel.ContentTypeKey, "Content Type", "Content Types", ContentTypeScope.Tenant);
+        // Zones and widgets are delivered only inside their page; the rest describes the installation, not its content.
+        AddContentStore<PageLayoutDTO>(services, "pagelayouts", "Page Layout", "Page Layouts", delivered: false);
+        AddContentStore<ContentZoneDTO>(services, "contentzones", "Content Zone", "Content Zones", delivered: false);
+        AddContentStore<ContentZoneItemDTO>(services, "contentzoneitems", "Content Zone Item", "Content Zone Items", delivered: false);
+        AddContentStore<WidgetRegistrationDTO>(services, "widgets", "Widget", "Widgets", ContentTypeScope.Tenant, delivered: false);
+        AddContentStore<PageControllerRegistrationDTO>(services, "pagetypes", "Page Type", "Page Types", ContentTypeScope.Tenant, delivered: false);
+        AddContentStore<RouteDTO>(services, "routes", "Route", "Routes", delivered: false);
+        AddContentStore<ContentTypeRegistrationDTO>(services, ContentTypeRegistrationModel.ContentTypeKey, "Content Type", "Content Types", ContentTypeScope.Tenant, delivered: false);
 
         // JSON content seeding writes through the write handlers. Every host runs it, so a standalone kernel host has a
         // Home page; hosts that share a database take turns.
@@ -220,10 +221,11 @@ internal static class CmsRenderingRegistration
 
     internal static void AddContentStore<T>(
         IServiceCollection services, string contentTypeKey, string? displayName = null, string? pluralDisplayName = null,
-        ContentTypeScope scope = ContentTypeScope.Site)
+        ContentTypeScope scope = ContentTypeScope.Site, bool delivered = true)
         where T : class, IVersionedContent
     {
-        services.AddSingleton(new ContentTypeDescriptor(contentTypeKey, typeof(T), displayName, pluralDisplayName, scope));
+        services.AddSingleton(new ContentTypeDescriptor(contentTypeKey, typeof(T), displayName, pluralDisplayName, scope) { IsDelivered = delivered });
+        services.AddKeyedScoped<IPublishedContentReader, PublishedContentReader<T>>(IPublishedContentReader.KeyOf(contentTypeKey));
         services.AddScoped<IContentStore<T>>(sp => new ContentStore<T>(
             sp.GetRequiredService<CmsDbContext>(),
             sp.GetRequiredService<IContentReadContext>(),
@@ -248,6 +250,7 @@ internal static class CmsRenderingRegistration
         services.AddSingleton<ICMSRouteRegistry, CMSRouteRegistry>();
         services.AddScoped<ICMSRouteService, CMSRouteService>();
         services.AddScoped<IRouteRegistrationService, RouteRegistrationService>();
+        services.AddScoped<ICmsUrlMatcher, CmsUrlMatcher>();
         services.AddScoped<CMSRouteTransformer>();
     }
 

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 
+using WebWayCMS.Accounts.Tokens;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Editing;
 using WebWayCMS.Mcp;
@@ -12,7 +13,7 @@ namespace WebWayCMS.Startup;
 /// <see cref="HeaderName"/> header (every <c>WebWayAdmin.request</c>) or a native form post carries as the
 /// <see cref="FormFieldName"/> field (added by <c>admin.js</c> on submit). Only a form the request has already read is
 /// looked at, so this never reads a request body. The channel is MCP for a principal signed in by the MCP token
-/// scheme, the admin for any other signed-in request.
+/// scheme, the API for one signed in by the general API token scheme, the admin for any other signed-in request.
 /// </summary>
 internal sealed class HttpEditorSessionContext : IEditorSessionContext
 {
@@ -53,9 +54,12 @@ internal sealed class HttpEditorSessionContext : IEditorSessionContext
             if (identity?.IsAuthenticated != true)
                 return ContentActivitySource.Other;
 
-            return identity.AuthenticationType == McpAuthentication.SchemeName
-                ? ContentActivitySource.Mcp
-                : ContentActivitySource.Admin;
+            return identity.AuthenticationType switch
+            {
+                McpAuthentication.SchemeName => ContentActivitySource.Mcp,
+                ApiTokenAuthenticationHandler.SchemeName => ContentActivitySource.Api,
+                _ => ContentActivitySource.Admin,
+            };
         }
     }
 }

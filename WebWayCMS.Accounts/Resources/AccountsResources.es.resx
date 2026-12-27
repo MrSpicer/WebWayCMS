@@ -681,4 +681,223 @@
   <data name="The tenant database could not be read." xml:space="preserve">
     <value>No se pudo leer la base de datos del inquilino.</value>
   </data>
+  <data name="A seed token must be at least {0} characters." xml:space="preserve">
+    <value>Un token inicial debe tener al menos {0} caracteres.</value>
+  </data>
+  <data name="A token name can be at most {0} characters." xml:space="preserve">
+    <value>Un nombre de token puede tener como máximo {0} caracteres.</value>
+  </data>
+  <data name="A token name is required." xml:space="preserve">
+    <value>Se requiere un nombre de token.</value>
+  </data>
+  <data name="A user is required." xml:space="preserve">
+    <value>Se requiere un usuario.</value>
+  </data>
+  <data name="API Tokens" xml:space="preserve">
+    <value>Tokens de API</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>Acciones</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>Activo</value>
+  </data>
+  <data name="Another site" xml:space="preserve">
+    <value>Otro sitio</value>
+  </data>
+  <data name="Change the sites of {0}" xml:space="preserve">
+    <value>Cambiar los sitios de {0}</value>
+  </data>
+  <data name="Choose an expiry from the list." xml:space="preserve">
+    <value>Elija una caducidad de la lista.</value>
+  </data>
+  <data name="Choose the token's sites from the list." xml:space="preserve">
+    <value>Elija los sitios del token en la lista.</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>Copiado</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copiar</value>
+  </data>
+  <data name="Create token" xml:space="preserve">
+    <value>Crear token</value>
+  </data>
+  <data name="Every site" xml:space="preserve">
+    <value>Todos los sitios</value>
+  </data>
+  <data name="Every user's API tokens" xml:space="preserve">
+    <value>Tokens de API de todos los usuarios</value>
+  </data>
+  <data name="Expired" xml:space="preserve">
+    <value>Caducado</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>Caduca</value>
+  </data>
+  <data name="Last used" xml:space="preserve">
+    <value>Último uso</value>
+  </data>
+  <data name="My tokens" xml:space="preserve">
+    <value>Mis tokens</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>Nunca</value>
+  </data>
+  <data name="New token" xml:space="preserve">
+    <value>Nuevo token</value>
+  </data>
+  <data name="No API tokens yet" xml:space="preserve">
+    <value>Aún no hay tokens de API</value>
+  </data>
+  <data name="Press Ctrl+C" xml:space="preserve">
+    <value>Pulse Ctrl+C</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>Revocar</value>
+  </data>
+  <data name="Revoke {0} for {1}" xml:space="preserve">
+    <value>Revocar {0} de {1}</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>Revocado</value>
+  </data>
+  <data name="Save sites" xml:space="preserve">
+    <value>Guardar sitios</value>
+  </data>
+  <data name="Sites" xml:space="preserve">
+    <value>Sitios</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Estado</value>
+  </data>
+  <data name="That seed token is already issued to another user." xml:space="preserve">
+    <value>Ese token inicial ya está asignado a otro usuario.</value>
+  </data>
+  <data name="That seed token was revoked and stays revoked. Remove it from configuration or configure a new token." xml:space="preserve">
+    <value>Ese token inicial se revocó y sigue revocado. Quítelo de la configuración o configure un token nuevo.</value>
+  </data>
+  <data name="The expiry must be in the future." xml:space="preserve">
+    <value>La caducidad debe ser futura.</value>
+  </data>
+  <data name="The token was revoked." xml:space="preserve">
+    <value>Se revocó el token.</value>
+  </data>
+  <data name="The token works only on the sites you tick. Tick none for every site you can use." xml:space="preserve">
+    <value>El token solo funciona en los sitios que marque. No marque ninguno para todos los sitios que puede usar.</value>
+  </data>
+  <data name="The token's sites were saved." xml:space="preserve">
+    <value>Se guardaron los sitios del token.</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>Token</value>
+  </data>
+  <data name="Token &lt;strong&gt;{0}&lt;/strong&gt; created. Copy it now: it won't be shown again." xml:space="preserve">
+    <value>Token &lt;strong&gt;{0}&lt;/strong&gt; creado. Cópielo ahora: no se volverá a mostrar.</value>
+  </data>
+  <data name="Token not found." xml:space="preserve">
+    <value>No se encontró el token.</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>Usuario</value>
+  </data>
+  <data name="You already have a token named '{0}'." xml:space="preserve">
+    <value>Ya tiene un token llamado «{0}».</value>
+  </data>
+  <data name="You have no API tokens yet." xml:space="preserve">
+    <value>Aún no tiene tokens de API.</value>
+  </data>
+  <data name="View" xml:space="preserve">
+    <value>Ver</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>Crear</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>Editar</value>
+  </data>
+  <data name="Publish" xml:space="preserve">
+    <value>Publicar</value>
+  </data>
+  <data name="Unpublish" xml:space="preserve">
+    <value>Despublicar</value>
+  </data>
+  <data name="Restore a version" xml:space="preserve">
+    <value>Restaurar una versión</value>
+  </data>
+  <data name="Move and reorder" xml:space="preserve">
+    <value>Mover y reordenar</value>
+  </data>
+  <data name="Submit for approval" xml:space="preserve">
+    <value>Enviar para aprobación</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>Aprobar</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>Rechazar</value>
+  </data>
+  <data name="Approve own changes" xml:space="preserve">
+    <value>Aprobar sus propios cambios</value>
+  </data>
+  <data name="Manage users" xml:space="preserve">
+    <value>Gestionar usuarios</value>
+  </data>
+  <data name="Manage roles and permissions" xml:space="preserve">
+    <value>Gestionar roles y permisos</value>
+  </data>
+  <data name="View logs" xml:space="preserve">
+    <value>Ver registros</value>
+  </data>
+  <data name="Manage settings" xml:space="preserve">
+    <value>Gestionar la configuración</value>
+  </data>
+  <data name="Use the admin" xml:space="preserve">
+    <value>Usar la administración</value>
+  </data>
+  <data name="Permissions" xml:space="preserve">
+    <value>Permisos</value>
+  </data>
+  <data name="Access" xml:space="preserve">
+    <value>Acceso</value>
+  </data>
+  <data name="Full access" xml:space="preserve">
+    <value>Acceso completo</value>
+  </data>
+  <data name="Read only" xml:space="preserve">
+    <value>Solo lectura</value>
+  </data>
+  <data name="Only the permissions below" xml:space="preserve">
+    <value>Solo los permisos de abajo</value>
+  </data>
+  <data name="A token can do at most what you can. Read only lets it view content; a token limited to some permissions is refused everything else, including site and tenant administration." xml:space="preserve">
+    <value>Un token no puede hacer más que usted. Solo lectura le permite ver el contenido; a un token limitado a algunos permisos se le deniega todo lo demás, incluida la administración de sitios e inquilinos.</value>
+  </data>
+  <data name="Choose at least one permission for the token." xml:space="preserve">
+    <value>Elija al menos un permiso para el token.</value>
+  </data>
+  <data name="Choose the token's permissions from the list." xml:space="preserve">
+    <value>Elija los permisos del token de la lista.</value>
+  </data>
+  <data name="The token's permissions are not valid." xml:space="preserve">
+    <value>Los permisos del token no son válidos.</value>
+  </data>
+  <data name="Restore deleted" xml:space="preserve">
+    <value>Restaurar lo eliminado</value>
+  </data>
+  <data name="Delete for good" xml:space="preserve">
+    <value>Eliminar definitivamente</value>
+  </data>
+  <data name="Empty the recycle bin" xml:space="preserve">
+    <value>Vaciar la papelera</value>
+  </data>
+  <data name="A personal access token lets a program use the CMS as you, with your current roles. Send it as &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt;. Anyone who has the token can act as you, so keep it secret and revoke it when it's no longer needed." xml:space="preserve">
+    <value>Un token de acceso personal permite que un programa use el CMS como usted, con sus roles actuales. Envíelo como &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt;. Cualquiera que tenga el token puede actuar como usted, así que manténgalo en secreto y revóquelo cuando ya no lo necesite.</value>
+  </data>
+  <data name="Your tokens work for: {0}." xml:space="preserve">
+    <value>Sus tokens sirven para: {0}.</value>
+  </data>
+  <data name="e.g. My laptop" xml:space="preserve">
+    <value>p. ej., Mi portátil</value>
+  </data>
 </root>

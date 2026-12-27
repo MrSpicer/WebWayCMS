@@ -29,6 +29,7 @@ public class PageConfiguration
     [FormProperty(Label = "Page Layout", Group = LayoutGroup, Order = 999,
         HelpText = "The layout this page renders in. Leave empty to use the site's default page layout.")]
     [ContentRelation("pagelayouts")]
+    [NotDelivered]
     public Guid? PageLayoutNodeId { get; set; }
 
     [FormProperty("SEO Title", EditorType.Text,
@@ -79,11 +80,13 @@ public class PageConfiguration
         HelpText = "Inline CSS styles to be injected into the page head. Do not include <style> tags.",
         Group = AdvancedGroup, Order = 1020,
         FormComponent = "TextArea")]
+    [NotDelivered]
     public string Style { get; set; } = string.Empty;
 
     [FormProperty("Additional Head Tags", EditorType.TextArea,
         HelpText = "Extra <meta> and <link> tags for the page head, e.g. <meta name=\"author\" content=\"...\">. Other markup is removed.",
         Group = AdvancedGroup, Order = 1021,
         FormComponent = "TextArea")]
+    [NotDelivered]
     public string Meta { get; set; } = string.Empty;
 }

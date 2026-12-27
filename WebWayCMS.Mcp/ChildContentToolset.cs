@@ -1,19 +1,11 @@
 using System.ComponentModel;
 using System.Text.Json;
 
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 using WebWayCMS.Controllers.Admin.Handlers;
-using WebWayCMS.Data.Services.Lifecycle;
-using WebWayCMS.Data.Services.Permissions;
-using WebWayCMS.Data.Services.Sites;
-using WebWayCMS.Data.Services.Variants;
-using WebWayCMS.Forms;
 using WebWayCMS.Models.Shared;
-using WebWayCMS.Services.Permissions;
-using WebWayCMS.Services.Relations;
-using WebWayCMS.Services.Variants;
+using WebWayCMS.Services.ContentOperations;
 
 namespace WebWayCMS.Mcp;
 
@@ -26,63 +18,16 @@ namespace WebWayCMS.Mcp;
 [McpServerToolType]
 public sealed class ChildContentToolset
 {
-    private readonly IAdminHandlerRegistry _registry;
-    private readonly ContentRelationRegistry _relations;
+    private readonly IContentOperations _content;
     private readonly IMcpCaller _caller;
-    private readonly IContentLifecycle? _lifecycle;
-    private readonly IContentVariantScope? _variantScope;
-    private readonly ISiteContext? _siteContext;
-    private readonly IEnumerable<IContentVariantAxis>? _variantAxes;
-    private readonly IItemPermissions? _items;
-    private readonly IContentFieldAccess? _fields;
 
-    /// <param name="items">Refuses reads of items the caller may not view; none (unit tests) refuses none.</param>
-    /// <param name="fields">Empties the fields the caller may not view; none (unit tests) empties none.</param>
-    public ChildContentToolset(
-        IAdminHandlerRegistry registry, ContentRelationRegistry relations, IMcpCaller caller,
-        IContentLifecycle? lifecycle = null, IContentVariantScope? variantScope = null,
-        ISiteContext? siteContext = null, IEnumerable<IContentVariantAxis>? variantAxes = null,
-        IItemPermissions? items = null, IContentFieldAccess? fields = null)
+    public ChildContentToolset(IContentOperations content, IMcpCaller caller)
     {
-        _items = items;
-        _fields = fields;
-        _lifecycle = lifecycle;
-        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
-        _relations = relations ?? throw new ArgumentNullException(nameof(relations));
+        _content = content ?? throw new ArgumentNullException(nameof(content));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
-        _variantScope = variantScope;
-        _siteContext = siteContext;
-        _variantAxes = variantAxes;
     }
 
-    /// <summary>
-    /// The child type's handler and the one containment that places it under <paramref name="parentType"/>
-    /// (named by <paramref name="relation"/> when there are several).
-    /// </summary>
-    private (IAdminCrudHandler Child, string Relation) ResolveContainment(string parentType, string childType, string? relation)
-    {
-        var parent = McpToolHelpers.ResolveHandler(_registry, parentType);
-        var child = McpToolHelpers.ResolveHandler(_registry, childType);
-        var candidates = _relations.GetContainmentsTargeting(parent.ContentType)
-            .Where(d => string.Equals(d.SourceContentType, child.ContentType, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        var matching = string.IsNullOrWhiteSpace(relation)
-            ? candidates
-            : candidates.Where(d => string.Equals(d.Name, relation, StringComparison.OrdinalIgnoreCase)).ToList();
-
-        return matching.Count switch
-        {
-            1 => (child, matching[0].Name),
-            0 => throw new McpException(candidates.Count == 0
-                ? $"Content type '{child.ContentType}' is not placed under '{parent.ContentType}' by any containment."
-                : $"Content type '{child.ContentType}' has no containment '{relation}' under '{parent.ContentType}'."),
-            _ => throw new McpException(
-                $"Content type '{child.ContentType}' is placed under '{parent.ContentType}' by several relations " +
-                $"({string.Join(", ", matching.Select(d => d.Name))}); pass relation."),
-        };
-    }
-
-    private IAdminCrudHandler ResolveVersioned(string childType) => McpToolHelpers.ResolveVersioned(_registry, childType);
+    private ContentOperationCaller Caller(string? culture, string? segment) => new(_caller.User, culture, segment);
 
     [McpServerTool(Name = "list_children", ReadOnly = true, OpenWorld = false)]
     [Description("Lists the items placed under a parent by a containment, as { id, title, state, ordinal } (current drafts, by position): e.g. parentType \"articlelists\" + childType \"articles\", \"pages\" + \"pages\" for child pages, or \"contentzones\" + \"contentzoneitems\" for a zone's items. list_content_types shows each type's childTypes.")]
@@ -94,11 +39,7 @@ public sealed class ChildContentToolset
         [Description("Optional: the variant culture to list; the site's default culture when omitted.")] string? culture = null,
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
-    {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        var (child, name) = ResolveContainment(parentType, childType, relation);
-        return await child.GetRelatedChildrenAsync(name, parentKey, ct);
-    }
+        => McpToolHelpers.Answer(await _content.ListChildrenAsync(Caller(culture, segment), new ContentParent(parentType, parentKey, relation), childType, ct));
 
     [McpServerTool(Name = "get_child", ReadOnly = true, OpenWorld = false)]
     [Description("Gets the editable fields of one child item by its id (the same as get_content on the child's type).")]
@@ -108,14 +49,7 @@ public sealed class ChildContentToolset
         [Description("Optional: the variant culture to read; the site's default culture when omitted.")] string? culture = null,
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
-    {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        var child = McpToolHelpers.ResolveHandler(_registry, childType);
-        await McpToolHelpers.RequireViewAsync(_caller, _items, childType, id, ct);
-        var vm = await child.GetUpsertViewModelAsync(id, McpToolHelpers.EmptyQuery, ct)
-            ?? throw new McpException($"No '{childType}' item found with id '{id}'.");
-        return await McpToolHelpers.HideFieldsAsync(_fields, child.ContentType, id, vm, ct);
-    }
+        => McpToolHelpers.Answer(await _content.GetAsync(Caller(culture, segment), childType, id, ct));
 
     [McpServerTool(Name = "get_child_version", ReadOnly = true, OpenWorld = false)]
     [Description("Gets the editable fields of one historical version of a child item, identified by that version's id.")]
@@ -125,14 +59,7 @@ public sealed class ChildContentToolset
         [Description("Optional: the variant culture; the default variant when omitted (a version id already names its variant).")] string? culture = null,
         [Description("Optional: the variant segment; the default variant when omitted.")] string? segment = null,
         CancellationToken ct = default)
-    {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        var child = ResolveVersioned(childType);
-        var node = await McpToolHelpers.RequireVersionViewAsync(_caller, _items, versionId, ct);
-        var vm = await child.GetRestoreVersionViewModelAsync(versionId, ct)
-            ?? throw new McpException($"No version found with id '{versionId}'.");
-        return await McpToolHelpers.HideFieldsAsync(_fields, child.ContentType, node, vm, ct);
-    }
+        => McpToolHelpers.Answer(await _content.GetVersionAsync(Caller(culture, segment), childType, versionId, ct));
 
     [McpServerTool(Name = "create_child", Destructive = false, OpenWorld = false)]
     [Description("Creates an item under a parent: create_content on the child type with its containment field set to the parent. Supply the other fields as a JSON object (describe_content_type on the child type lists them). A content zone item (childType \"contentzoneitems\", parentType \"contentzones\") is added last in the zone, as a draft until its page is published (live at once in a global zone).")]
@@ -145,16 +72,7 @@ public sealed class ChildContentToolset
         [Description("Optional: the variant culture to create in; the site's default culture when omitted.")] string? culture = null,
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
-    {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        var (child, name) = ResolveContainment(parentType, childType, relation);
-        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Save, null, _caller, _lifecycle, ct);
-        var model = McpToolHelpers.Merge(child.CreateEmptyUpsertViewModel(), fields);
-        RelationProperties.Write(model, RelationProperties.Read(model)
-            .Where(v => v.Name != name)
-            .Append(new RelationValue(name, parentKey, 0, string.Empty)));
-        return await child.SaveUpsertAsync(model, ct);
-    }
+        => McpToolHelpers.Answer(await _content.CreateAsync(Caller(culture, segment), childType, fields, new ContentParent(parentType, parentKey, relation), ct));
 
     [McpServerTool(Name = "update_child", OpenWorld = false)] // Destructive left at its true default: overwrites existing values
     [Description("Updates an existing child item. Only supplied fields are changed. A content zone item never changes zone this way (use move_child). Changing a container content zone item's view (e.g. a Layout from two columns to three) moves the widgets in its old zones into the new view's zones: same-named zones keep their widgets, the rest pair up in order, and any left over go to the last zone.")]
@@ -165,15 +83,7 @@ public sealed class ChildContentToolset
         [Description("Optional: the variant culture to edit; the site's default culture when omitted.")] string? culture = null,
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
-    {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        var child = McpToolHelpers.ResolveHandler(_registry, childType);
-        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Save, id, _caller, _lifecycle, ct);
-        var existing = await McpToolHelpers.GetUpsertForVariantAsync(
-                child, id, _variantScope, McpToolHelpers.EmptyQuery, ct)
-            ?? throw new McpException($"No '{childType}' item found with id '{id}'.");
-        return await child.SaveUpsertAsync(McpToolHelpers.Merge(existing, fields), ct);
-    }
+        => McpToolHelpers.Answer(await _content.UpdateAsync(Caller(culture, segment), childType, id, fields, ct: ct));
 
     [McpServerTool(Name = "delete_child", OpenWorld = false)] // Destructive left at its true default
     [Description("Deletes a child item by id (delete_content on its type: what it contains goes with it, to the recycle bin, and deletedDescendants counts that). A content zone item is not deleted but removed: it gets an inactive version (a draft on a page until the page is published; live at once in a global zone), so restore_child_version or a page history revert can bring it back. With culture/segment selecting a non-default variant it deletes only that translation (the child's other languages are kept); a content zone item is instead removed in that variant (an inactive version there). Use delete_variant to delete a zone item's translation.")]
@@ -184,21 +94,8 @@ public sealed class ChildContentToolset
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        var child = McpToolHelpers.ResolveHandler(_registry, childType);
-        var variant = McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope);
-        // A zone item is removed in the variant (an inactive version), never deleted with its variant.
-        if (variant != ContentVariant.Default && !child.DeleteRemovesItem)
-        {
-            // A culture selects one translation: delete only it, never the whole item.
-            await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.DeleteVariant, id, _caller, _lifecycle, ct);
-            return await McpToolHelpers.DeleteVariantAsync(child, id, variant, ct);
-        }
-        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Delete, id, _caller, _lifecycle, ct);
-        var result = await child.TryDeleteAsync(id, ct);
-        if (!result.Success && result.ErrorMessage != null)
-            throw new McpException(result.ErrorMessage);
-        return new McpDeleteResult(result.Success, result.DeletedDescendants);
+        var deletion = McpToolHelpers.Answer(await _content.DeleteAsync(Caller(culture, segment), childType, id, ct));
+        return new McpDeleteResult(deletion.Deleted, deletion.DeletedDescendants);
     }
 
     [McpServerTool(Name = "reorder_children", Destructive = false, OpenWorld = false)]
@@ -213,12 +110,8 @@ public sealed class ChildContentToolset
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        var (child, name) = ResolveContainment(parentType, childType, relation);
-        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Reorder, parentKey, _caller, _lifecycle, ct);
-        var (success, errorMessage) = await child.ReorderRelatedAsync(name, parentKey, orderedIds, ct);
-        if (!success)
-            throw new McpException(errorMessage ?? "The reorder failed.");
+        McpToolHelpers.Require((await _content.ReorderChildrenAsync(
+            Caller(culture, segment), new ContentParent(parentType, parentKey, relation), childType, orderedIds, ct)).Error);
         return new McpReorderResult(true);
     }
 
@@ -236,12 +129,8 @@ public sealed class ChildContentToolset
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        var (child, name) = ResolveContainment(parentType, childType, relation);
-        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Move, childId, _caller, _lifecycle, ct);
-        var (success, errorMessage) = await child.MoveRelatedAsync(name, childId, targetParentKey, position, expectedVersionNumber, ct);
-        if (!success)
-            throw new McpException(errorMessage ?? "The move failed.");
+        McpToolHelpers.Require((await _content.MoveAsync(
+            Caller(culture, segment), new ContentParent(parentType, targetParentKey, relation), childType, childId, position, expectedVersionNumber, ct)).Error);
         return new McpMoveResult(true);
     }
 
@@ -254,14 +143,11 @@ public sealed class ChildContentToolset
         [Description("Optional: the variant segment; the default segment when omitted.")] string? segment = null,
         CancellationToken ct = default)
     {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        var child = ResolveVersioned(childType);
-        await McpToolHelpers.RequireViewAsync(_caller, _items, childType, nodeId, ct);
-        var vm = await child.GetVersionHistoryViewModelAsync(nodeId, ct)
-            ?? throw new McpException($"No version history found for node '{nodeId}'.");
-        // The selected variant's history (its version numbers count up separately from the other languages').
-        vm.RestrictToVariant(McpToolHelpers.ToVariant(culture, segment, _siteContext, _variantAxes, _variantScope));
-        return vm;
+        var history = await _content.ListVersionsAsync(Caller(culture, segment), childType, nodeId, ct);
+        // This tool names its argument "node" in the message, list_versions "nodeId".
+        return McpToolHelpers.Answer(history.Error is { } error
+            ? history with { Error = error with { Message = error.Message.Replace("for nodeId '", "for node '", StringComparison.Ordinal) } }
+            : history);
     }
 
     [McpServerTool(Name = "restore_child_version", Destructive = false, OpenWorld = false)]
@@ -273,12 +159,7 @@ public sealed class ChildContentToolset
         [Description("Optional: the variant culture; the version id already names its variant when omitted.")] string? culture = null,
         [Description("Optional: the variant segment.")] string? segment = null,
         CancellationToken ct = default)
-    {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        var child = ResolveVersioned(childType);
-        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.Restore, null, _caller, _lifecycle, ct);
-        return await McpToolHelpers.RestoreVersionAsync(child, versionId, expectedVersionNumber, ct);
-    }
+        => McpToolHelpers.Answer(await _content.RestoreVersionAsync(Caller(culture, segment), childType, versionId, expectedVersionNumber, ct));
 
     [McpServerTool(Name = "delete_child_version", OpenWorld = false)] // Destructive left at its true default: permanently deletes a child version
     [Description("Permanently deletes a single historical version of a child item by its id. The latest version is never deleted (deleted: false). A version that is part of a page history entry is refused with an error naming the entry; delete that entry first (delete_page_history_entry).")]
@@ -288,10 +169,5 @@ public sealed class ChildContentToolset
         [Description("Optional: the variant culture; a version id already names its variant when omitted.")] string? culture = null,
         [Description("Optional: the variant segment.")] string? segment = null,
         CancellationToken ct = default)
-    {
-        using var _ = McpToolHelpers.UseVariant(_variantScope, culture, segment, _siteContext, _variantAxes);
-        var child = ResolveVersioned(childType);
-        await McpToolHelpers.RequireAsync(child, ContentLifecycleAction.DeleteVersion, null, _caller, _lifecycle, ct);
-        return McpToolHelpers.DeleteResult(await child.TryDeleteVersionAsync(versionId, ct));
-    }
+        => new(McpToolHelpers.Answer(await _content.DeleteVersionAsync(Caller(culture, segment), childType, versionId, ct)).Deleted);
 }

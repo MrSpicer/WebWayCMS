@@ -1,10 +1,11 @@
 # Area 12: MCP Server
 
 **Namespaces:**
-- `WebWayCMS.Mcp` — `McpOptions`/`McpSeedToken`, `McpServiceCollectionExtensions`, `McpApplicationBuilderExtensions`, `McpTokenAuthenticationHandler`, `McpAuthFailureThrottle`, `HttpMcpCaller`, `ContentToolset`, `VersionToolset`, `ChildContentToolset`, `SiteToolset` (package `WebWayCMS.Mcp`)
+- `WebWayCMS.Mcp` — `McpOptions`/`McpSeedToken`, `McpServiceCollectionExtensions`, `McpApplicationBuilderExtensions`, `McpTokenAuthenticationHandler`, `HttpMcpCaller`, `ContentToolset`, `VersionToolset`, `ChildContentToolset`, `SiteToolset` (package `WebWayCMS.Mcp`)
 - `WebWayCMS.Mcp` — `AddMcpToolset<T>()`, `IMcpCaller`, `McpToolHelpers` (package `WebWayCMS.Mcp.Tools`, which a module references to offer tools without the server)
 - `WebWayCMS.Mcp` — `MediaToolset`, `PageHistoryToolset`, `LogToolset`, `UserToolset`, `EditingToolset`, each in its feature's package
-- `WebWayCMS.Data.Services` — `IApiTokenService`/`ApiTokenService` (the `ApiTokens` table)
+- `WebWayCMS.Services.ContentOperations` — `IContentOperations`, what the content tools do (package `WebWayCMS.Core`)
+- The personal access tokens are the Accounts module's ([Area 8 §11](08-identity-auth.md#11-personal-access-tokens))
 
 **Depends on:** Admin CRUD Framework (`IAdminHandlerRegistry`, `IAdminCrudHandler`), Form Generation Metadata, the official `ModelContextProtocol.AspNetCore` SDK
 **Consumed by:** MCP clients (Claude Code, Claude Desktop, any MCP-capable agent)
@@ -16,8 +17,9 @@
 `WebWayCMS.Mcp` exposes the CMS admin feature set — content CRUD, child entities, version history,
 and the registries — to AI agents over the Model Context Protocol.
 
-The design point is that **there is no per-type tool code**. The toolsets resolve
-`IAdminHandlerRegistry` and drive exactly the same `IAdminCrudHandler` methods the admin UI drives.
+The design point is that **there is no per-type tool code**. The content toolsets are thin calls
+to `IContentOperations` ([Area 6 §12](06-admin-crud-framework.md#12-content-operations)), which drives exactly the same
+`IAdminCrudHandler` methods the admin UI drives.
 Every content type registered today, and every one added later, is covered automatically — including
 the rich-text sanitization and the required-field validation that `ContentWriteHandler<T>.SaveUpsertAsync`
 performs, since MCP writes go through the same save choke point. A field `describe_content_type`
@@ -66,6 +68,10 @@ so the versions an agent writes carry the user's id in `CreatedBy`, and a role c
 effect on the next call. Who holds `users.manage` sees and revokes every user's tokens at `/wadmin/apitokens`
 (`AdminApiTokensController`, navbar **Advanced → API Tokens**).
 
+The tokens belong to the Accounts module, which stores, lists and validates them for every endpoint that takes one
+([Area 8 §11](08-identity-auth.md#11-personal-access-tokens)). This module registers what it uses them for:
+`new ApiTokenUse("mcp.use", "MCP")`, with the `.mcp.json` shown beside a new token (`McpTokenSetup`).
+
 **A token can be limited to sites** (`ApiTokenSites`): its user picks them on the same page, when creating it or later. The
 endpoint answers 403 on a host name of any other site. `/wadmin/apitokens` shows each token's sites,
 and an Admin can change them there: a site Admin only adds or takes away sites they administer, and never the last one (no
@@ -86,7 +92,8 @@ list, and a limited token is never an Admin, so the catalogue tools (sites, tena
   token named" error, not a 500. The Manage page refuses an expiry that isn't one of its choices and sends the
   new plaintext with `Cache-Control: no-store`. `LastUsedUtc` is written at most once a minute.
   Deleting a user cascades to their tokens.
-- **Authentication.** `McpTokenAuthenticationHandler` (scheme `McpToken`) validates the token, loads the user
+- **Authentication.** `McpTokenAuthenticationHandler` (scheme `McpToken`; it adds the resource metadata URL to
+  `ApiTokenAuthenticationHandler`) validates the token, loads the user
   (refusing a locked-out one) and builds the principal with `IUserClaimsPrincipalFactory<IdentityUser>`, so
   `HttpContentUserContext` finds the `NameIdentifier` claim; a `wwc:token_id` claim names the token, and a limited token's
 `wwc:token_permissions` claim its permissions. The scheme
@@ -111,7 +118,7 @@ list, and a limited token is never an Admin, so the catalogue tools (sites, tena
   `AddMcp()` serves the RFC 9728 document at `/.well-known/oauth-protected-resource` (resource = the MCP URL,
   `authorization_servers` empty). Replacing the token check with JWT bearer from an external IdP later leaves the
   tools untouched.
-- **Failed-attempt throttle.** `McpAuthFailureThrottle` counts failed token validations per client IP; after 10
+- **Failed-attempt throttle.** `ApiTokenFailureThrottle` counts failed token validations per client IP, over every endpoint that takes a token; after 10
   in a minute (fixed window from the first failure) every further **failed** token from that IP gets `429` with
   `Retry-After: 60` until the window ends. The throttle is checked only after a token fails to validate, so valid
   tokens from a blocked address (a shared NAT or proxy egress) still work, and successful calls are never
@@ -129,8 +136,7 @@ list, and a limited token is never an Admin, so the catalogue tools (sites, tena
   and the Manage page's `.mcp.json` snippet are built on `PublicUrl:BaseUrl` (`IPublicUrlBuilder`), never the
   request's `Host` header.
 - **Admin mode only.** `MapWebWayCmsMcp()` is a pipeline step registered in admin mode, so a rendering-only host never
-  maps it, and the token service is registered in admin mode only (the Manage page 404s and its nav link hides
-  on a rendering-only host). See [Area 11](11-deployment-modes.md).
+  maps it. See [Area 11](11-deployment-modes.md).
 
 A token is still an admin credential: give it an expiry, revoke what you no longer use, and prefer not to
 enable MCP on an internet-facing host.
@@ -142,9 +148,8 @@ enable MCP on an internet-facing host.
 **DI** — `AddWebWayCmsMcp(services, configuration)`, called from `AddWebWayCmsAdmin`:
 - binds `McpOptions`
 - registers the `McpToken` authentication scheme, `AddMcp()` (resource metadata; registered with no display
-  name, so Identity does not list it as an external login on the Login/Register pages), the singleton
-  `McpAuthFailureThrottle` and the scoped `IMcpCaller` (the request's user, which the toolsets check); the
-  `IApiTokenService` itself is registered by the admin type map
+  name, so Identity does not list it as an external login on the Login/Register pages) and the scoped `IMcpCaller`
+  (the request's user, which the toolsets check)
 - registers `ContentToolset`, `VersionToolset`, `ChildContentToolset` as **scoped**, so each tool
   call resolves fresh scoped admin handlers
 - builds `McpServerTool`s by reflecting over each toolset's `[McpServerTool]` methods and registers
@@ -177,8 +182,8 @@ overwriting or irreversible `update_*`/`delete_*`/`publish_content`/`unpublish_c
 with `RequireAuthorization` on a policy of the `McpToken` scheme + `mcp.use` + the token's sites.
 
 Both extension classes and `McpTokenAuthenticationHandler` are `[ExcludeFromCodeCoverage]` — they are
-SDK/transport wiring validated by running the app. The toolset logic (role checks included), the caller, the
-throttle and `ApiTokenService` are unit-tested to the 100% gate.
+SDK/transport wiring validated by running the app. The toolset logic (role checks included) and the
+caller are unit-tested to the 100% gate.
 
 ---
 
@@ -399,5 +404,5 @@ pattern into a real deployment.
 drive, and [13-security](13-security.md) for the sanitization that applies to MCP writes.
 
 `export_user_data` exports a user's personal data (catalog sections and one entry per tenant database); it needs
-`users.manage` and `users.export` on every site the data spans. The MCP module's personal data contributor exports and
+`users.manage` and `users.export` on every site the data spans. The Accounts module's API token contributor exports and
 erases the user's API tokens (name, created, expiry and last used; never the token hash) in the catalog.

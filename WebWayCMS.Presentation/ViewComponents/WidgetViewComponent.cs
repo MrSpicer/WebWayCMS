@@ -11,6 +11,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Forms;
 using WebWayCMS.Models;
+using WebWayCMS.Services.WidgetInheritance;
 using WebWayCMS.Services;
 using WebWayCMS.ViewComponents.SlotDiscovery;
 
@@ -75,14 +76,8 @@ public abstract class WidgetViewComponent : ViewComponent
         if (config?.ZoneItemNodeId is Guid itemNodeId)
         {
             ViewData[ParentItemViewDataKey] = itemNodeId;
-            ViewData[WidgetContext.ViewDataKey] = WidgetContext.Push(new WidgetContextFrame
-            {
-                Kind = WidgetContextFrameKind.Item,
-                NodeId = itemNodeId,
-                ComponentName = ComponentName,
-                Configuration = config,
-                Subjects = [.. RuntimeSubjects(config, model), .. ConfiguredSubjects(config)]
-            });
+            ViewData[WidgetContext.ViewDataKey] = WidgetContext.Push(
+                WidgetContextFrames.OfItem(itemNodeId, ComponentName, config, RuntimeSubjects(config, model)));
         }
 
         var mode = GetContextMode(config);
@@ -142,16 +137,6 @@ public abstract class WidgetViewComponent : ViewComponent
             .Where(p => p.CanRead && p.GetIndexParameters().Length == 0 && typeof(BaseContentViewModel).IsAssignableFrom(p.PropertyType))
             .Select(p => (p.GetValue(model) as BaseContentViewModel)?.NodeId)
             .FirstOrDefault(id => id is { } value && value != Guid.Empty);
-    }
-
-    /// <summary>Every non-empty <c>[ContentRelation]</c> value of <paramref name="config"/>, in declaration order.</summary>
-    private static IEnumerable<WidgetContextSubject> ConfiguredSubjects(WidgetConfiguration config)
-    {
-        var declared = RelationProperties.Describe(config.GetType());
-        return RelationProperties.Read(config).Select(value => new WidgetContextSubject(
-            value.TargetNodeId,
-            declared.First(d => d.Name == value.Name).Attribute.TargetContentType,
-            value.Name));
     }
 
     /// <summary>

@@ -1,7 +1,7 @@
 # Area 3: CMS Routing Subsystem
 
 **Namespaces:**
-- `WebWayCMS.Routing` — `CMSRouteTransformer`, `NotReservedConstraint`
+- `WebWayCMS.Routing` — `CMSRouteTransformer`, `ICmsUrlMatcher` / `CmsUrlMatcher`, `NotReservedConstraint`
 - `WebWayCMS.Pages` — `PageControllerRegistry`, `IPageControllerRegistry`, `PageControllerInfo`
 - `WebWayCMS.Data.Services` — `ICMSRouteService`, `CMSRouteService`, `CMSRouteMatchResult`
 - `WebWayCMS.Interfaces` — `IRouteRegistrationService`, `IRoutableContent`, `IRoutableViewComponent`
@@ -78,6 +78,11 @@ content type).
      `Activator.CreateInstance(ConfigurationType)` on a parse failure or when no page data is loaded
 8. **Dispatch** — store the matched route as `"CMS:RouteData"` and return
    `{ controller, action }` merged with every extracted route value
+
+Steps 1 and 3–7 are `CmsUrlMatcher` (`ICmsUrlMatcher`): `Read(path)` normalizes the path and takes the language off it, and
+`MatchAsync(path)` returns the route, its values, the page, its page type and its settings, without touching the request. The transformer
+puts them into `HttpContext.Items`; the delivery API ([Area 28](28-content-api.md)) uses the same matcher to answer "which page is at
+this URL".
 
 When `TransformAsync` returns `null!`, routing falls through to the conventional
 `{controller}/{action}/{id?}` route, which normally results in a 404.

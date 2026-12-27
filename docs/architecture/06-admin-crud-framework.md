@@ -11,7 +11,7 @@
 > exposes `SupportsPublishing`, `PublishAsync`, `UnpublishAsync` and one-step
 > `RestoreVersionAsync`, behind the routes `POST publish|unpublish/{nodeId}`,
 > `POST versions/{nodeId}/restore/{id}` and `GET preview/{nodeId}`. See [01-data-tier](01-data-tier.md).
-**Consumed by:** The MCP toolsets, which dispatch through the same `IAdminHandlerRegistry`. Otherwise a leaf layer
+**Consumed by:** The MCP toolsets, through `IContentOperations` (§12). Otherwise a leaf layer
 
 > **Where this lives.** The contracts (`IAdminCrudHandler` and friends) and `AdminCrudModel<T>` stay
 > in `WebWayCMS.Core`, so the domain models can implement them without depending on the admin
@@ -472,5 +472,38 @@ styled by `WebWayCMS.Accounts/Styles/admin/_admin-list.scss` (compiled into `adm
 - Wrap the table in `div.table-container.admin-list-container` (overflow visible so menus aren't clipped) with
   `table.admin-list-table`; mark secondary columns `is-hidden-mobile`. Below 769px rows stack (title, then
   status + actions).
+
+## 12. Content Operations
+
+`IContentOperations` (Core, `Services/ContentOperations/`; registered with the admin) is what a caller without the admin's
+screens does with content: list, read, create, change, publish, translate, move, restore, delete, and the recycle bin. The MCP
+content tools are thin calls to it. It is generic over the content type, drives the same `IAdminCrudHandler`s as the
+admin screens, and knows neither HTTP nor MCP. It adds what the handlers leave to their caller:
+
+- **The variant is always explicit.** A `ContentOperationCaller` names the user, culture and segment, and every operation opens
+  that variant's scope, the default one included. The admin's language cookie never decides where a write goes.
+- **Reads are narrowed** to what the caller may view (`IContentPermissionFilters.Use()`), whatever middleware ran. An item or
+  version they may not view is "not found", and form fields they may not view are emptied and named in `HiddenFields`.
+- **The early permission check asks the write's own question.** A zone item's names its zone and component
+  (`IContentWriteHandler.CreateTargetOf`), so a rule on a zone decides who adds widgets there; a page's names its page type.
+- **A write stays on the item it names.** Fields that name another item (`nodeId`, or `id` on a form without one) are `Invalid`, on a
+  create any item. `ContentWriteHandler` answers "not found" to a delete, publish, unpublish or review of an item of another content type.
+- **A refusal is a result, not an exception.** `ContentOperationResult<T>` holds a value or a `ContentOperationError` with a
+  message, the field it is about, and a kind:
+
+| `ContentFailureKind` | When |
+|---|---|
+| `NotFound` | an unknown type, item or version, or one the caller may not view |
+| `Forbidden` | the lifecycle gate or a field rule refuses |
+| `Invalid` | an unknown field, a validation or relation error, an unknown culture or segment |
+| `Stale` | the item changed since the version the caller expected |
+| `Refused` | the item's state does not allow it: still referenced, needs approval, in the recycle bin, the latest version |
+| `NotSupported` | the type has no publishing, versions, registry or such a relation |
+
+`AdminSaveResult.FailureKind` carries the reason from the write handler that knows it, so nothing is worked out from a message. A
+handler of your own returns `AdminSaveResult.Denied`, `NotFound`, `NotSupported` or `FieldDenied` where one fits; a failure without
+a kind counts as `Invalid`.
+
+---
 
 *See also:* [docs/content-system.md](../content-system.md) for the full walkthrough.

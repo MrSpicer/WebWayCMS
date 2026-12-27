@@ -1,6 +1,7 @@
 using System.Security.Claims;
 
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Variants;
 
 namespace WebWayCMS.Data.Services.Permissions;
 
@@ -21,6 +22,9 @@ public interface IItemPermissions
 
     /// <summary>The item the version <paramref name="versionId"/> belongs to; null for an unknown version.</summary>
     Task<Guid?> NodeOfVersionAsync(Guid versionId, CancellationToken ct = default);
+
+    /// <summary>The language and segment of the version <paramref name="versionId"/>; null for an unknown version.</summary>
+    Task<ContentVariant?> VariantOfVersionAsync(Guid versionId, CancellationToken ct = default);
 
     /// <summary>
     /// The request <see cref="AllowsAsync"/> asks for <paramref name="permission"/> on <paramref name="nodeId"/>: its type,

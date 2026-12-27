@@ -111,6 +111,8 @@ public abstract class AdminCrudModel<TDto> : IAdminCrudHandler
 
     public object CreateEmptyUpsertViewModel() => _writes.CreateEmptyUpsertViewModel();
 
+    public (Guid? ParentNodeId, string? ComponentKey) CreateTargetOf(object model) => _writes.CreateTargetOf(model);
+
     public Task<AdminSaveResult> SaveUpsertAsync(object model, CancellationToken ct = default)
         => _writes.SaveUpsertAsync(model, ct);
 

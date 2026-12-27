@@ -25,7 +25,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
     public const string StaleVersionMessage = "This item was changed by someone else since you opened it.";
     public const string AlreadyExistsMessage = "An item with this id already exists.";
     public const string TenantContainmentMessage = "A tenant-wide item cannot be contained under a site item.";
-    internal const string NotFoundMessage = "Content item not found.";
+    public const string NotFoundMessage = "Content item not found.";
 
     /// <summary>The change note of a variant's first version when no ambient note names the change.</summary>
     public const string VariantCreatedNote = "Variant created";

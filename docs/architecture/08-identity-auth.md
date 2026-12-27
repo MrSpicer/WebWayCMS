@@ -353,7 +353,7 @@ Areas/Identity/Pages/Account/
         Disable2fa.cshtml.cs
         ResetAuthenticator.cshtml.cs
         Passkeys.cshtml.cs
-        ApiTokens.cshtml.cs   (WebWayCMS addition: MCP personal access tokens)
+        ApiTokens.cshtml.cs   (WebWayCMS addition: personal access tokens)
         ManageNavPages.cs
 ```
 
@@ -525,22 +525,44 @@ host to pin the expected RP domain; it is left unset for development (host-heade
 
 ---
 
-## 11. MCP Personal Access Tokens
+## 11. Personal Access Tokens
 
-`Manage/ApiTokens.cshtml` (not scaffolded; a WebWayCMS page in the same area) lets a user who holds `mcp.use`
-issue and revoke their own MCP tokens. It requires that permission (`[RequirePermission(McpPermissions.Use)]`), as the MCP
-endpoint does, and so does its `_ManageNav` link (`AccountNavLink.Permission`); it 404s (its `_ManageNav` link hidden) on a rendering-only host, where `IApiTokenService` is not registered.
+A personal access token (`wwc_…`) lets a program act as the user who made it, with that user's current rights. The Accounts
+module owns all of it: the `ApiTokens` and `ApiTokenSites` tables (hash only, FK to `AspNetUsers` with cascade delete),
+`IApiTokenService`, the pages' rules, the personal data contributor and the authentication. It knows nothing of who takes
+tokens. **An endpoint that takes tokens registers what for:**
+
+```csharp
+services.AddSingleton(new ApiTokenUse("mcp.use", "MCP") { Setup = McpTokenSetup.For });
+```
+
+- The account page opens for a user who holds **any** registered use's permission (policy `ApiTokenUseRequirement.PolicyName`), and so
+  does its `_ManageNav` link (`AccountNavLink.AnyPermission`). With no use registered nobody sees it.
+- A limited token always carries every use's permission, so a list never has to name them. Its user must hold them too: a check
+  asks both.
+- `Setup` returns a text to paste into a program, shown once with a new token.
+
+**The page.** `Manage/ApiTokens.cshtml` (not scaffolded; a WebWayCMS page in the same area) issues and revokes the user's own
+tokens. It 404s on a rendering-only host, where `IApiTokenService` is not registered.
 A token is created with **Full access**, **Read only** or a picked list of permissions ([Area 24 §12](24-permissions.md#12-tokens-mcp-and-seeding));
 the list of tokens shows each one's access.
 A new token's plaintext is rendered straight from the create POST (never through TempData) with copy buttons
-(`wwwroot/js/api-tokens.js`) and a ready-to-paste `.mcp.json`. Tokens live in the `ApiTokens` table (hash only,
-FK to `AspNetUsers` with cascade delete). The token itself authenticates through the `McpToken` scheme, which
-only the `/mcp` endpoint uses; see [Area 12](12-mcp-server.md). A token stops working while its user is locked
+(`wwwroot/js/api-tokens.js`). Every user's tokens are at `/wadmin/apitokens` (`AdminApiTokensController`, Admin module).
+
+**Schemes.** `ApiTokenAuthenticationHandler` (scheme `ApiToken`) reads the `Authorization` header. It is never a default scheme:
+only an endpoint whose policy names it accepts a token, so a token cannot sign in to the admin. An endpoint of another kind derives from
+it under its own scheme name, as MCP does (`McpToken`, [Area 12 §3](12-mcp-server.md#3-security-model)), and its calls can be told apart
+by the identity's authentication type. A policy for tokens also adds `ApiTokenSiteRequirement` (the token's sites).
+`ApiTokenFailureThrottle` counts failed tokens per client address over all of them.
+A token stops working while its user is locked
 out or has an unconfirmed email (the same rule as a cookie sign-in), so an admin email change suspends it until
 the new address is confirmed.
 
 An Admin of several sites can limit a token to some of them, when creating it or later in its row (`OnPostSitesAsync`). Only
 sites they are an Admin of are offered; with none ticked it works on every site they can use. On any other site the token gets 403.
+
+The tables have their own migrations context (`ApiTokensMigrationsDbContext`) with the history table `__EFMigrationsHistory_Mcp`.
+Never rename it: the migrations would run again on a database that has the tables.
 
 ---
 

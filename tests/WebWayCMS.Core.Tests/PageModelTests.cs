@@ -435,6 +435,10 @@ public class PageModelTests
     }
 
     [Test]
+    public void CreateTargetOf_IsThePageType_AsTheSaveNamesIt()
+        => Assert.That(((IContentWriteHandler)_model).CreateTargetOf(new PageUpsertViewModel { ControllerName = "GenericPage" }), Is.EqualTo(((Guid?)null, (string?)"GenericPage")));
+
+    [Test]
     public async Task SavePageUpsertAsync_CreateAndUpdate()
     {
         _store.SaveDraftAsync(Arg.Any<PageDTO>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())

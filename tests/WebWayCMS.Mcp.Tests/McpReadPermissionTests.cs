@@ -57,12 +57,12 @@ public class McpReadPermissionTests
             .Returns(new PermissionDecision(false, PermissionDecisionReason.NoRule));
     }
 
-    private ContentToolset Content() => new(_registry, [_handler], TestCaller.Editor, items: _items, fields: _fields, permissions: _permissions);
+    private ContentToolset Content() => Toolsets.Content(_registry, [_handler], TestCaller.Editor, items: _items, fields: _fields, permissions: _permissions);
 
-    private VersionToolset Versions() => new(_registry, TestCaller.Editor, items: _items, fields: _fields);
+    private VersionToolset Versions() => Toolsets.Versions(_registry, TestCaller.Editor, items: _items, fields: _fields);
 
     private ChildContentToolset Children()
-        => new(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Editor, items: _items, fields: _fields);
+        => Toolsets.Children(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Editor, items: _items, fields: _fields);
 
     private static IResolveConstraint NotFound => Throws.TypeOf<McpException>();
 
@@ -141,7 +141,7 @@ public class McpReadPermissionTests
                 Arg.Is<PermissionRequest>(r => r.Permission == held && r.ContentType == "contentblocks" && r.CreatedBy == "u1"), Arg.Any<CancellationToken>())
             .Returns(new PermissionDecision(true, PermissionDecisionReason.Rule));
 
-        var described = await new ContentToolset(_registry, [_handler], mcpCaller, permissions: _permissions).DescribeContentType("contentblocks");
+        var described = await Toolsets.Content(_registry, [_handler], mcpCaller, permissions: _permissions).DescribeContentType("contentblocks");
 
         Assert.That(described.ContentType, Is.EqualTo("contentblocks"));
     }

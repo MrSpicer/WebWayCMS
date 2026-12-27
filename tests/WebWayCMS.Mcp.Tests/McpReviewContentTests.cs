@@ -36,7 +36,7 @@ public class McpReviewContentTests
         _lifecycle.AuthorizeAsync(Arg.Any<ContentOperation>(), Arg.Any<CancellationToken>()).Returns(_ => _decision);
     }
 
-    private ContentToolset Content() => new(_registry, [_blocks], TestCaller.Admin, lifecycle: _lifecycle);
+    private ContentToolset Content() => Toolsets.Content(_registry, [_blocks], TestCaller.Admin, lifecycle: _lifecycle);
 
     [TestCase("submit", ContentLifecycleAction.Submit)]
     [TestCase(" Approve ", ContentLifecycleAction.Approve)]

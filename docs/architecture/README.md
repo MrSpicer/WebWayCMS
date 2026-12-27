@@ -27,7 +27,7 @@ To stand up a new site, see [getting-started](../getting-started.md).
 
 | Library | Contents | Host kinds |
 |---|---|---|
-| `WebWayCMS.Accounts` | ASP.NET Core Identity and its pages, passkeys, two-factor sign-in, email, rate limits, users and roles, and the styles the admin shares with the account pages | all |
+| `WebWayCMS.Accounts` | ASP.NET Core Identity and its pages, passkeys, two-factor sign-in, email, rate limits, users and roles, personal API tokens, and the styles the admin shares with the account pages | all |
 | `WebWayCMS.Accounts.Google` / `.Microsoft` / `.GitHub` | One external sign-in each, with its own NuGet dependency | all |
 | `WebWayCMS.Admin` | `/wadmin`: content screens, zone editor, preview, form controls, the role guard | admin |
 | `WebWayCMS.Media` | Images, the media library, `/media`, the image picker, social images, the Image widget | all |
@@ -39,7 +39,9 @@ To stand up a new site, see [getting-started](../getting-started.md).
 | `WebWayCMS.UserManagement` | The Users and User Roles widgets and pages | admin |
 | `WebWayCMS.Dashboard` | The Dashboard widgets on `/wadmin` | admin |
 | `WebWayCMS.Logging` | The database log: store, Serilog sink, Log Viewer widget and page | all |
-| `WebWayCMS.Mcp` | The MCP server and the personal API tokens it accepts | all (the server itself: admin) |
+| `WebWayCMS.Mcp` | The MCP server | all (the server itself: admin) |
+| `WebWayCMS.ContentApi` | The management API at `/api/content` | admin |
+| `WebWayCMS.ContentDelivery` | The delivery API at `/content-api`: published content as JSON | all |
 | `WebWayCMS.Consent` | Cookie registry widgets: consent banner, cookie list and the browser gate | all |
 
 `WebWayCMS.Mcp.Tools` is not a module: it is the small library a module references to offer MCP tools (`AddMcpToolset<T>`) without referencing the server. `WebWayCMS.Widgets` is a second metapackage, with the modules that bring a content widget: ContentBlocks, Media, Articles and Logging.
@@ -62,7 +64,8 @@ Project references (nothing else; dependencies only flow downward):
 | `EditingAwareness`, `UserManagement` | Kernel, Accounts, Admin, Mcp.Tools |
 | `Dashboard` | Kernel, Accounts, Admin |
 | `Mcp` | Kernel, Accounts, Admin, Mcp.Tools |
-| `Consent` | Kernel |
+| `ContentApi` | Kernel, Accounts, Admin |
+| `Consent`, `ContentDelivery` | Kernel |
 | `WebWayCMS`, `WebWayCMS.Widgets` | modules only; no code of their own |
 
 A module may depend on the kernel and on modules it names, never on a metapackage. A feature without its optional partners still works: articles need no admin, and a page's social image field is hidden when Media is not installed.
@@ -185,7 +188,7 @@ The host project is the top of the dependency graph. It provides five extension 
 The CMS boots either full-stack or rendering-only. `AddWebWayCmsAdmin`/`UseWebWayCmsAdmin` (aliased as `AddWebWayCms`/`UseWebWayCms`) start every installed module, the admin ones included. `AddWebWayCmsRendering`/`UseWebWayCmsRendering` serve published content only. The mode decides which modules take part; the package references decide which code is deployed at all.
 
 ### [Area 12: MCP Server](12-mcp-server.md)
-`WebWayCMS.Mcp` exposes the admin feature set to AI agents over the Model Context Protocol. Opt-in via the `"Mcp"` config section; every caller sends a per-user personal access token and acts as that user, with the Admin role required and each write checked against its type's roles. Its content toolsets dispatch generically through `IAdminHandlerRegistry`, so every content type is covered without per-type tool code.
+`WebWayCMS.Mcp` exposes the admin feature set to AI agents over the Model Context Protocol. Opt-in via the `"Mcp"` config section; every caller sends a per-user personal access token and acts as that user, with the Admin role required and each write checked against its type's roles. Its content toolsets dispatch generically through `IContentOperations`, so every content type is covered without per-type tool code.
 
 ### [Area 13: Security](13-security.md)
 Cross-cutting defences: a configurable Content-Security-Policy plus fixed security headers, server-side rich-text sanitization at the single save choke point, per-IP rate limiting on the Identity auth endpoints, Identity lockout and cookie hardening, and how the CKEditor license key reaches the browser without an inline script.
@@ -235,6 +238,10 @@ styles follow the page and side. Theme packages must be deployed to rendering-on
 ### [Area 27: Personal Data Redaction](27-personal-data-redaction.md)
 Replaces a chosen text in every version of one item, in place: what it rewrites, routes, page history, and the seed
 ledger.
+
+### [Area 28: Content API](28-content-api.md)
+JSON over HTTP, in two packages: the management API (every content operation, for API tokens and the admin's scripts) and the
+delivery API (published items, and pages with their zones and widgets, for public front ends).
 
 ---
 

@@ -6,6 +6,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Mapping;
 using WebWayCMS.Security;
+using WebWayCMS.Services.ContentOperations;
 
 namespace WebWayCMS.Models.CMSRoute;
 
@@ -132,7 +133,7 @@ public sealed class CMSRouteModel : ICMSRouteModel, IAdminCrudHandler
         var result = await SaveRouteUpsertAsync(vm, ct);
         return result.Success
             ? new AdminSaveResult(true)
-            : new AdminSaveResult(false, result.ErrorMessage);
+            : new AdminSaveResult(false, result.ErrorMessage) { FailureKind = ContentFailureKind.Invalid };
     }
 
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)

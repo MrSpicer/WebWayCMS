@@ -37,6 +37,14 @@ public class InterfaceDefaultsTests
     }
 
     [Test]
+    public void IContentWriteHandler_CreateTargetOf_NamesNoParentOrComponent_ByDefault()
+    {
+        IContentWriteHandler handler = new MinimalHandler();
+
+        Assert.That(handler.CreateTargetOf(new object()), Is.EqualTo(((Guid?)null, (string?)null)));
+    }
+
+    [Test]
     public async Task IAdminCrudHandler_VariantDefaults_AreUnsupported()
     {
         IAdminCrudHandler handler = new MinimalHandler();

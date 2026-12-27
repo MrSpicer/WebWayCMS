@@ -105,4 +105,12 @@ public sealed class ItemPermissions : IItemPermissions
             .Where(v => v.Id == versionId)
             .Select(v => (Guid?)v.NodeId)
             .FirstOrDefaultAsync(ct);
+
+    public async Task<ContentVariant?> VariantOfVersionAsync(Guid versionId, CancellationToken ct = default)
+        => await _context.Set<ContentVersion>().AsNoTracking()
+            .Where(v => v.Id == versionId)
+            .Select(v => new { v.Culture, v.Segment })
+            .FirstOrDefaultAsync(ct) is { } version
+            ? new ContentVariant(version.Culture, version.Segment)
+            : null;
 }

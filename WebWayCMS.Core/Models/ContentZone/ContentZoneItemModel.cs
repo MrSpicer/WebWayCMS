@@ -5,6 +5,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.PageLayout;
@@ -50,7 +51,7 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
     private async Task<AdminSaveResult?> FieldRefusalAsync(Guid? nodeId, ContentZoneItemDTO? before, ContentZoneItemDTO after, CancellationToken ct)
         => _services?.GetService<IContentFieldGuard>() is { } fields
            && await fields.RefusalAsync(ContentType, nodeId, before, after, ct) is { } refusal
-            ? new AdminSaveResult(false, refusal)
+            ? AdminSaveResult.FieldDenied(refusal)
             : null;
 
     /// <summary>
@@ -109,6 +110,13 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
     }
 
     public object CreateEmptyUpsertViewModel() => new ContentZoneItemUpsertViewModel();
+
+    /// <summary>The zone and widget of a new item, which <see cref="IContentZoneService.AddItemAsync"/> names to the gate.</summary>
+    public (Guid? ParentNodeId, string? ComponentKey) CreateTargetOf(object model)
+    {
+        var item = (ContentZoneItemUpsertViewModel)model;
+        return (item.ContentZoneNodeId, item.ComponentName);
+    }
 
     /// <summary>
     /// Whether <paramref name="zoneNodeId"/> is an existing zone. Zones are owned by the default variant (their node
@@ -196,7 +204,15 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
                 newItem.ComponentPropertiesJson, $"{vm.ComponentName} configuration");
             if (lengthError != null)
                 return new AdminSaveResult(false, lengthError, nameof(vm.ComponentPropertiesJson));
-            var createdItem = await _model.AddItemAsync(vm.ContentZoneNodeId, newItem, ct);
+            ContentZoneItemDTO createdItem;
+            try
+            {
+                createdItem = await _model.AddItemAsync(vm.ContentZoneNodeId, newItem, ct);
+            }
+            catch (InvalidOperationException ex) when (ex.InnerException is ContentLifecycleDeniedException)
+            {
+                return AdminSaveResult.Denied(ex.Message);
+            }
             await _model.RegisterWidgetRouteIfRoutableAsync(
                 createdItem.ComponentName, createdItem.Version.Node!.Id, vm.ContentZoneNodeId,
                 createdItem.IsActive, ct);
@@ -204,7 +220,7 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
         }
 
         if (existing == null)
-            return new AdminSaveResult(false, "Content zone item not found.");
+            return AdminSaveResult.NotFound("Content zone item not found.");
 
         // The caller's view of the item: an edit made since it was loaded is never silently overwritten. An item
         // shown through its fallback starts this variant, so only its own draft counts.

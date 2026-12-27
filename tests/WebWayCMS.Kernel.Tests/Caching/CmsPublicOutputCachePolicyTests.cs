@@ -593,4 +593,19 @@ public class CmsPublicOutputCachePolicyTests
 
         Assert.That(context.Tags, Is.EqualTo(new[] { CmsPublicOutputCachePolicy.Tag }));
     }
+
+    [TestCase("/shared/items", "Origin,X-Kind")]
+    [TestCase("/shared-else", "")]
+    public async Task CacheRequestAsync_VariesByTheHeadersOfItsPath(string path, string expected)
+    {
+        var vary = new OutputCacheVaryOptions();
+        vary.HeadersByPath["/shared"] = "Origin, X-Kind";
+        var policy = new CmsPublicOutputCachePolicy(
+            _generation, Options.Create(new CacheOptions()), Uncached(), vary: Options.Create(vary));
+        var context = NewContext(path);
+
+        await policy.CacheRequestAsync(context, CancellationToken.None);
+
+        Assert.That(string.Join(",", context.CacheVaryByRules.HeaderNames.ToArray()), Is.EqualTo(expected));
+    }
 }

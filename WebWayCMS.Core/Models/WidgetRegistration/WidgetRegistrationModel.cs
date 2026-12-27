@@ -9,6 +9,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Shared;
+using WebWayCMS.Services.ContentOperations;
 using WebWayCMS.Services;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
@@ -68,7 +69,7 @@ public sealed class WidgetRegistrationModel : ContentWriteHandler<WidgetRegistra
 
         var (propertyDefinitionsJson, propError) = PropertyDefinitionsJson.TryBuild(vm.ConfigurationTypeName);
         if (propError != null)
-            return new AdminSaveResult(false, propError);
+            return new AdminSaveResult(false, propError) { FailureKind = ContentFailureKind.Invalid };
 
         // An edit starts from the current draft (keeping what the form doesn't carry); a create from an empty item.
         var baseline = new WidgetRegistrationDTO { Version = new ContentVersion() };
@@ -76,7 +77,7 @@ public sealed class WidgetRegistrationModel : ContentWriteHandler<WidgetRegistra
         {
             var existing = await _store.GetCurrentDraftAsync(vm.NodeId!.Value, ct);
             if (existing == null)
-                return new AdminSaveResult(false, "Widget registration not found.");
+                return AdminSaveResult.NotFound("Widget registration not found.");
             baseline = existing;
         }
 

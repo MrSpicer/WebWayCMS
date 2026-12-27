@@ -83,6 +83,17 @@ public sealed class ContentZoneReader : IContentZoneReader
             .ToList();
     }
 
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<PageZoneSlot>>> GetItemZoneSlotsAsync(
+        IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
+        => (await _service.GetOwnedZonesForItemsAsync(itemNodeIds, ct))
+            .GroupBy(a => a.ParentItemNodeId.GetValueOrDefault())
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<PageZoneSlot>)g
+                    .OrderBy(a => a.SlotName, StringComparer.OrdinalIgnoreCase)
+                    .Select(a => new PageZoneSlot(a.SlotName, a.ZoneNodeId))
+                    .ToList());
+
     public Task<Guid?> GetParentPageNodeForZoneAsync(Guid zoneNodeId, CancellationToken ct = default)
         => _service.GetParentPageNodeForZoneAsync(zoneNodeId, ct);
 
@@ -123,6 +134,8 @@ public sealed class ContentZoneReader : IContentZoneReader
                 Ordinal = i.Ordinal,
                 ZoneId = i.ContentZoneNodeId,
                 VersionNumber = i.Version.VersionNumber,
+                Culture = i.Version.Culture,
+                Segment = i.Version.Segment,
                 ComponentName = i.ComponentName,
                 ComponentProperties = properties,
                 Metadata = properties is WidgetConfiguration config ? config.Metadata! : ZoneItemPropertiesBuilder.EffectiveMetadata(i, widget)

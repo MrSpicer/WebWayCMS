@@ -7,7 +7,6 @@ using NUnit.Framework;
 using WebWayCMS.Accounts.Localization;
 using WebWayCMS.Admin.Localization;
 using WebWayCMS.EditingAwareness.Localization;
-using WebWayCMS.Mcp.Localization;
 using WebWayCMS.Media.Localization;
 
 namespace WebWayCMS.Host.Tests.Localization;
@@ -242,7 +241,7 @@ public class TranslationCompletenessTests
     public void EveryScriptText_IsListedAndTranslated()
     {
         var resources = LoadResources();
-        var listed = new[] { AdminScriptTexts.Keys, AccountsScriptTexts.Keys, EditingScriptTexts.Keys, McpScriptTexts.Keys, MediaScriptTexts.Keys }
+        var listed = new[] { AdminScriptTexts.Keys, AccountsScriptTexts.Keys, EditingScriptTexts.Keys, MediaScriptTexts.Keys }
             .SelectMany(k => k).ToHashSet(StringComparer.Ordinal);
         var used = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var script in SourceFiles("*.js").Where(IsScriptSource))

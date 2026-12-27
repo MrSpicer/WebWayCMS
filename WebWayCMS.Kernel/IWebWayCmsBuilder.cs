@@ -57,9 +57,11 @@ public interface IWebWayCmsBuilder
     /// <c>IContentTypeRegistry</c> and gets a content type registration (<c>/wadmin/contenttypes</c>) at boot.
     /// <paramref name="displayName"/> / <paramref name="pluralDisplayName"/> are the registration's starting
     /// names; when omitted they come from the type's admin handler, else from <typeparamref name="T"/>'s name.
+    /// A host that turns the content delivery API on returns the type's published items to anyone, unless
+    /// <paramref name="delivered"/> is false.
     /// </summary>
     IWebWayCmsBuilder AddContentType<T>(string contentTypeKey, string? displayName = null, string? pluralDisplayName = null,
-        Data.Services.ContentTypes.ContentTypeScope scope = Data.Services.ContentTypes.ContentTypeScope.Site)
+        Data.Services.ContentTypes.ContentTypeScope scope = Data.Services.ContentTypes.ContentTypeScope.Site, bool delivered = true)
         where T : class, IVersionedContent;
 
     /// <summary>Contributes a mapping profile to the shared <see cref="IMapper"/> singleton.</summary>

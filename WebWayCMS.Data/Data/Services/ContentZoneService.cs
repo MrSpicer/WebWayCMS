@@ -182,6 +182,17 @@ public sealed class ContentZoneService : IContentZoneService
             .Where(a => a.ParentPageNodeId == pageNodeId)
             .ToListAsync(ct);
 
+    public async Task<List<OwnedZone>> GetOwnedZonesForItemsAsync(IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(itemNodeIds);
+        if (itemNodeIds.Count == 0)
+            return [];
+        var owners = itemNodeIds.Select(id => (Guid?)id).ToList();
+        return await _tree.ZoneOwners()
+            .Where(a => owners.Contains(a.ParentItemNodeId))
+            .ToListAsync(ct);
+    }
+
     public async Task<List<ContentZoneDTO>> GetAllByPageAsync(Guid pageNodeId, CancellationToken ct = default)
     {
         var nodeIds = await _tree.ZoneOwners()
@@ -509,7 +520,8 @@ public sealed class ContentZoneService : IContentZoneService
             new ContentOperation(ContentLifecycleAction.Save, ItemTypeKey, null, await GetParentPageNodeForZoneAsync(zoneNodeId, ct),
                 ComponentKey: item.ComponentName, ParentNodeId: zoneNodeId),
             c => AddItemCoreAsync(zoneNodeId, item, c),
-            reason => throw new InvalidOperationException(reason), ct);
+            // The inner exception tells a caller that the gate refused, apart from the message.
+            reason => throw new InvalidOperationException(reason, new ContentLifecycleDeniedException(reason)), ct);
     }
 
     private async Task<ContentZoneItemDTO> AddItemCoreAsync(Guid zoneNodeId, ContentZoneItemDTO item, CancellationToken ct)

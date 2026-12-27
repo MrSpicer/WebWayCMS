@@ -28,7 +28,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     /// </summary>
     public const string RefusedPageItemKey = "CMS:RefusedPage";
 
-    private readonly ICMSRouteService _routeService;
+    private readonly ICmsUrlMatcher _urls;
     private readonly IPageControllerRegistry _registry;
     private readonly IContentStore<PageDTO> _pageStore;
     private readonly IPageSetSnapshotSource? _snapshots;
@@ -50,7 +50,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         IItemPermissions? items = null,
         IContentPermissionFilters? readFilters = null)
     {
-        _routeService = routeService ?? throw new ArgumentNullException(nameof(routeService));
+        ArgumentNullException.ThrowIfNull(routeService);
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _pageStore = pageStore ?? throw new ArgumentNullException(nameof(pageStore));
         // Required, so a host that never registered the deployment mode fails at resolution
@@ -60,6 +60,7 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         _layoutStore = layoutStore;
         // Optional: without it a request reads the default variant only (tests, a bare host).
         _siteContext = siteContext;
+        _urls = new CmsUrlMatcher(routeService, registry, pageStore, siteContext);
         // Optional: without it (no page history installed) a history preview URL is not found.
         _snapshots = snapshots;
         // Optional: without the permission rules nobody previews a draft or a history entry.
@@ -73,21 +74,14 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
     {
         var path = httpContext.Request.Path.Value;
 
-        if (string.IsNullOrEmpty(path))
-            path = "/";
-        path = path.ToLowerInvariant();
-        if (path.Length > 1 && path.EndsWith('/'))
-            path = path.TrimEnd('/');
-
-        // A non-default enabled culture's first segment is a URL prefix: strip it and remember the culture for the
-        // resolver. A reserved path behind the prefix (/fr-ca/wadmin, …) is a 404, never stripped into the site.
-        if (TryStripCulture(httpContext, path, out var culture, out var strippedPath))
-        {
-            if (CmsReservedPaths.IsReserved(strippedPath))
-                return null!;
-            httpContext.Items[CmsRequestCulture.ItemKey] = culture;
-            path = strippedPath;
-        }
+        // A non-default enabled culture's first segment is a URL prefix: it is remembered for the resolver. A reserved path
+        // behind the prefix (/fr-ca/wadmin, …) is a 404, never stripped into the site.
+        var url = _urls.Read(path);
+        if (url.IsUnreachable)
+            return null!;
+        if (url.Culture.Length > 0)
+            httpContext.Items[CmsRequestCulture.ItemKey] = url.Culture;
+        path = url.Path;
 
         var previewNodeId = TryParsePreviewNodeId(path);
         if (previewNodeId.HasValue)
@@ -103,67 +97,22 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
             return (await ResolveHistoryPreviewAsync(httpContext, historyPreview.Value.PageNodeId, historyPreview.Value.EntryId)) ?? null!;
         }
 
-        var match = await _routeService.MatchRouteAsync(path);
+        var match = await _urls.MatchAsync(path, httpContext.RequestAborted);
         if (match == null)
             return null!;
+        if (match.MissingPageNodeId is { } missing)
+            return NotFound(httpContext, missing);
 
-        var route = match.Route;
-
-        var defaults = TryDeserialize<Dictionary<string, string>>(route.DefaultsJson)
-            ?? new Dictionary<string, string>();
-
-        if (!defaults.TryGetValue("controller", out var controllerName))
-            return null!;
-
-        var isCodeBased = string.Equals(route.OwningContentType, "CodeBased", StringComparison.OrdinalIgnoreCase);
-
-        if (!isCodeBased)
-        {
-            PageDTO? page = null;
-
-            // A route that names its page renders only while that page is visible: a page hidden by
-            // containment (e.g. under an unpublished parent) is a 404, never the bare controller.
-            if (route.OwningContentType == "Page" && route.OwningContentNodeId.HasValue)
-            {
-                page = await _pageStore.GetAsync(route.OwningContentNodeId.Value);
-                if (page == null)
-                    return NotFound(httpContext, route.OwningContentNodeId.Value);
-            }
-            else
-            {
-                var dataTokens = TryDeserialize<Dictionary<string, string>>(route.DataTokensJson);
-                if (dataTokens != null
-                    && dataTokens.TryGetValue("ParentPageNodeId", out var pageNodeStr)
-                    && Guid.TryParse(pageNodeStr, out var pageNodeId))
-                {
-                    page = await _pageStore.GetAsync(pageNodeId);
-                    if (page == null)
-                        return NotFound(httpContext, pageNodeId);
-                }
-            }
-
-            if (page != null)
-            {
-                if (await StashPageControllerContextAsync(httpContext, page, httpContext.RequestAborted) == null)
-                    return null!;
-            }
-            else
-            {
-                var controllerInfo = await _registry.GetByNameAsync(controllerName, httpContext.RequestAborted);
-                if (controllerInfo == null)
-                    return null!;
-                if (controllerInfo.ConfigurationType != null)
-                    httpContext.Items[PageConfigItemKey] =
-                        DeserializeConfig(null, controllerInfo.ConfigurationType, null);
-            }
-        }
-
-        httpContext.Items[RouteDataItemKey] = route;
+        if (match.Page != null)
+            httpContext.Items[PageDataItemKey] = match.Page;
+        if (match.Configuration != null)
+            httpContext.Items[PageConfigItemKey] = match.Configuration;
+        httpContext.Items[RouteDataItemKey] = match.Route;
 
         var routeValues = new RouteValueDictionary
         {
-            { "controller", controllerName },
-            { "action", defaults.GetValueOrDefault("action", "Index") }
+            { "controller", match.ControllerName },
+            { "action", match.Action }
         };
 
         foreach (var kvp in match.RouteValues)
@@ -189,45 +138,11 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
             return null;
 
         httpContext.Items[PageDataItemKey] = page;
-
-        if (controllerInfo.ConfigurationType != null)
-        {
-            httpContext.Items[PageConfigItemKey] =
-                DeserializeConfig(page.ConfigurationJson, controllerInfo.ConfigurationType, page.Version.EffectiveRelations());
-        }
+        if (CmsUrlMatcher.ConfigurationOf(controllerInfo, page) is { } configuration)
+            httpContext.Items[PageConfigItemKey] = configuration;
 
         return controllerInfo;
     }
-
-    /// <summary>
-    /// When the path's first segment is an enabled non-default culture of the current site, strips it and returns the
-    /// culture and the remaining path; otherwise returns false and leaves the path alone.
-    /// </summary>
-    private bool TryStripCulture(HttpContext httpContext, string path, out string culture, out string strippedPath)
-    {
-        culture = string.Empty;
-        strippedPath = path;
-
-        if (_siteContext == null)
-            return false;
-
-        var segments = path.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Length == 0 || !IsEnabledNonDefaultCulture(segments[0]))
-            return false;
-
-        culture = segments[0];
-        strippedPath = segments.Length == 1 ? "/" : "/" + string.Join('/', segments.Skip(1));
-        return true;
-    }
-
-    /// <summary>
-    /// Cultures are enabled per site; only a non-default public one is a URL prefix (the default's URLs are bare, and
-    /// an admin-only culture's prefix is never stripped, so its paths stay a 404). Callers hold a site context (they
-    /// check for one first).
-    /// </summary>
-    private bool IsEnabledNonDefaultCulture(string segment)
-        => _siteContext!.Cultures.Any(c => !c.IsDefault && c.IsPublic
-            && string.Equals(c.Culture, segment, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// A preview may name a culture (<c>?culture=</c>) and a segment (<c>?segment=</c>). It reads that variant's
@@ -432,47 +347,4 @@ public class CMSRouteTransformer : DynamicRouteValueTransformer
         };
     }
 
-    private static T? TryDeserialize<T>(string json) where T : class
-    {
-        if (string.IsNullOrWhiteSpace(json) || json == "{}")
-            return null;
-        try
-        {
-            return JsonSerializer.Deserialize<T>(json,
-                CmsJson.CaseInsensitive);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static object DeserializeConfig(string? json, Type configurationType, IEnumerable<ContentRelation>? relations)
-    {
-        object config;
-        if (string.IsNullOrWhiteSpace(json) || json == "{}")
-            config = Activator.CreateInstance(configurationType)!;
-        else
-        {
-            try
-            {
-                config = JsonSerializer.Deserialize(json, configurationType,
-                    CmsJson.CaseInsensitive)
-                    ?? Activator.CreateInstance(configurationType)!;
-            }
-            catch
-            {
-                config = Activator.CreateInstance(configurationType)!;
-            }
-        }
-
-        if (relations != null)
-        {
-            RelationProperties.Write(
-                config,
-                relations.Select(r => new RelationValue(r.Name, r.TargetNodeId, r.Ordinal, r.Qualifier)),
-                RelationProperties.ConfigPrefix);
-        }
-        return config;
-    }
 }

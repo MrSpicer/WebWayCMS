@@ -86,11 +86,11 @@ localization and `CspOptions`. Full catalog in
 [07-cms-bootstrap](07-cms-bootstrap.md#2-addwebwaycmsrendering--di-registration-catalog).
 
 **Modules in both modes** — Accounts and its external sign-ins, Media, Articles, ContentBlocks,
-PageHistory, EditingAwareness, Logging and Mcp. On a rendering-only host they register no admin handlers, admin screens or MCP tools, and the
-Mcp module only keeps revoking the API tokens of users whose access ended. An isolated host has none of Accounts, the external
+PageHistory, EditingAwareness, Logging, ContentDelivery and Mcp. On a rendering-only host they register no admin handlers, admin screens or MCP tools, the
+Mcp module does nothing, and Accounts keeps revoking the API tokens of users whose access ended. An isolated host has none of Accounts, the external
 sign-ins and Mcp.
 
-**Modules in admin mode only** — Admin, Dashboard, Scheduling and UserManagement.
+**Modules in admin mode only** — Admin, Dashboard, Scheduling, UserManagement and ContentApi.
 
 A rendering-only host therefore has the write handlers, but nothing reaches them: no controller exposes one, rendering
 reads through the read-only `I…Reader`s, and the lifecycle gate refuses every write that is not the system's, because

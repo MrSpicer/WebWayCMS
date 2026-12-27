@@ -45,6 +45,9 @@ public sealed record ContentTypeDescriptor
     /// <summary>Whether its nodes belong to one site or to the whole tenant.</summary>
     public ContentTypeScope Scope { get; }
 
+    /// <summary>Whether the content delivery API may return its published items; a type opts out with false.</summary>
+    public bool IsDelivered { get; init; } = true;
+
     /// <summary>
     /// A name from the CLR type when nothing better is known: the type name without a "DTO" suffix, split into
     /// words ("ArticleListDTO" → "Article List", "FAQTopicDTO" → "FAQ Topic").

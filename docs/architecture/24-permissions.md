@@ -40,7 +40,7 @@ and the admin and MCP show only the content a user may view (§7): no code check
 | Kind | Keys | Declared by |
 |---|---|---|
 | Content actions (`ContentPermissions`) | `content.view`, `.create`, `.edit`, `.delete`, `.publish`, `.unpublish`, `.restore`, `.move`, `.submit`, `.approve`, `.reject`, `.approve-own`, `.restore-deleted`, `.purge`, `.redact` | the kernel |
-| Named | `settings.manage`, `admin.use` and `recyclebin.empty` (kernel), `users.manage`, `users.export`, `users.purge` and `roles.manage` (Accounts), `mcp.use` (Mcp), `logs.view` (Logging) | the kernel (`KernelPermissions`); each module, with `cms.AddPermission(key, displayName, module)` |
+| Named | `settings.manage`, `admin.use` and `recyclebin.empty` (kernel), `users.manage`, `users.export`, `users.purge` and `roles.manage` (Accounts), `mcp.use` (Mcp), `api.use` (ContentApi), `logs.view` (Logging) | the kernel (`KernelPermissions`); each module, with `cms.AddPermission(key, displayName, module)` |
 
 A rule may also name `*`, every permission. Two declarations of one key (case-insensitive) stop the startup, and so does a
 module declaring a content action.
@@ -176,7 +176,9 @@ checked.
 | The User Roles widget, its role matrix and its create, rename and delete posts (`AdminUserManagementController` `roles/*`), the role MCP tools | `roles.manage` |
 | An item's permission rules (`/wadmin/{type}/permissions/{id}` and its `/grid`), its row-menu and page-header links, the zone editor's Permissions tab and zone cog | `roles.manage`, and `content.view` on the item (404 otherwise) |
 | The Log Viewer widget, `list_logs`/`get_log` | `logs.view` |
-| The MCP endpoint, the account's own API tokens page and its menu link | `mcp.use` |
+| The MCP endpoint | `mcp.use` |
+| The management API (`/api/content`), by token and by cookie | `api.use` |
+| The account's own API tokens page and its menu link | the permission of any use of tokens (`ApiTokenUse`): `mcp.use`, `api.use` |
 | The Dashboard widgets, MCP `list_active_editors` | `admin.use` |
 | MCP `describe_content_type` | `content.view` or `content.create` on the type, as for the caller's own item |
 | MCP `list_registry`, `get_registry_properties` | the widgets or page types the caller may view or use (`IContentFieldAccess.KnownComponentsAsync`); another registry: `content.view` on its type |
@@ -409,9 +411,9 @@ item (`ExplainAsync`, `PermissionExplanation`). A user who can't sign in is repo
 
 ## 12. Tokens, MCP and seeding
 
-**A token can be limited to permissions** (`ApiTokens.Permissions`, Mcp). Its user picks, on the API tokens page, **Full
+**A token can be limited to permissions** (`ApiTokens.Permissions`, Accounts). Its user picks, on the API tokens page, **Full
 access** (null: the user's rights), **Read only** (`content.view`) or a list from the catalogue. The token's principal carries
-`wwc:token_permissions` (the list, plus `mcp.use`), and `PermissionSubject.Limit` makes every check ask both: the user's rules
+`wwc:token_permissions` (the list, plus the permission of every `ApiTokenUse`), and `PermissionSubject.Limit` makes every check ask both: the user's rules
 and the token's list (§4). A limited token is never an Admin: `PermissionSubject.HasAllRights` is false, so the system-Admin
 bypass, `ISiteGrantService`'s Admin checks (which guard the catalogue tools: sites, tenants, settings) and the review bypass
 (§10) all treat it as a user. A token cannot widen its own list: there is no MCP tool for tokens.

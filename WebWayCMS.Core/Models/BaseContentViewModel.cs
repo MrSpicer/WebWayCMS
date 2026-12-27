@@ -33,13 +33,16 @@ public abstract class BaseContentViewModel
     /// (see <c>ContentScheduleQueries</c>); a past one is only a display date.
     /// </summary>
     [FormProperty(Label = "Publication Date", EditorType = EditorType.DateTime, Group = "Publishing", Order = 10, HelpText = "In your local time. A future date schedules the publish: Save and Publish (or Publish) makes it go live at that time. Clear it to publish now. Needs publish rights.", FormComponent = "DateTime", FieldViewName = "utc")]
+    [NotDelivered]
     public DateTime? PublicationDate { get; set; }
 
     /// <summary>UTC (entered in local time). A future date schedules the live version's unpublish, once this version is published.</summary>
     [FormProperty(Label = "Publication End Date", EditorType = EditorType.DateTime, Group = "Publishing", Order = 11, HelpText = "In your local time. A future date takes the item down at that time, once it is published. Must be after the publication date.", FormComponent = "DateTime", FieldViewName = "utc")]
+    [NotDelivered]
     public DateTime? PublicationEndDate { get; set; }
 
     [FormProperty(Label = "Hidden", EditorType = EditorType.Checkbox, Group = "Status", Order = 21, FormComponent = "Checkbox")]
+    [NotDelivered]
     public bool IsHidden { get; set; }
 
     [FormProperty(EditorType = EditorType.Hidden, Order = 99, FormComponent = "Hidden")]

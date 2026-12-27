@@ -40,7 +40,7 @@ public class RelationToolTests
         registry.GetHandler("articlelists").Returns(handler);
         handler.TryDeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns((true, (string?)null, 3), (false, (string?)null, 0), (false, (string?)"'Logo' is used by 1 item(s): 'Home'.", 0));
-        var tools = new ContentToolset(registry, [handler], TestCaller.Admin, lifecycle: new RoleGate(() => TestCaller.Admin.User));
+        var tools = Toolsets.Content(registry, [handler], TestCaller.Admin, lifecycle: new RoleGate(() => TestCaller.Admin.User));
 
         var cascaded = await tools.DeleteContent("articlelists", Guid.NewGuid());
         var failed = await tools.DeleteContent("articlelists", Guid.NewGuid());

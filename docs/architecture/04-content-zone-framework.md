@@ -256,7 +256,8 @@ relations), and each `ContentZone` — after its
 view model is built and before it renders — resolves its items' `"{Field}@inherit"` bindings against the
 context (`IWidgetInheritanceResolver`), then pushes its own zone frame. Slot-discovery renders build no frames
 and resolve nothing. A container's zones show in the zone editor only through its `edit.*` view (the generic edit
-card renders none), so a widget with a drop zone ships one. See [Widget Context and Inherited Fields](../widget-system.md#widget-context-and-inherited-fields).
+card renders none), so a widget with a drop zone ships one. See [Widget Context and Inherited Fields](../widget-system.md#widget-context-and-inherited-fields). The frames are built by
+`WidgetContextFrames` (Core), which the delivery API ([Area 28](28-content-api.md)) uses too, so both inherit alike.
 
 ### Changing a container's view
 

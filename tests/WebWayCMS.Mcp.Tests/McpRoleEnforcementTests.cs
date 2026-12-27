@@ -52,12 +52,12 @@ public class McpRoleEnforcementTests
         _gate = new RoleGate(() => _caller.User);
     }
 
-    private ContentToolset Content(IMcpCaller caller) => new(_registry, [_blocks], _caller = caller, lifecycle: _gate);
+    private ContentToolset Content(IMcpCaller caller) => Toolsets.Content(_registry, [_blocks], _caller = caller, lifecycle: _gate);
 
-    private VersionToolset Versions(IMcpCaller caller) => new(_registry, _caller = caller, _gate);
+    private VersionToolset Versions(IMcpCaller caller) => Toolsets.Versions(_registry, _caller = caller, _gate);
 
     private ChildContentToolset Children(IMcpCaller caller)
-        => new(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), _caller = caller, _gate);
+        => Toolsets.Children(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), _caller = caller, _gate);
 
     private static void AssertDenied(Func<Task> call, string expectedFragment) =>
         Assert.That(call, Throws.TypeOf<McpException>().With.Message.Contains(expectedFragment));
@@ -169,9 +169,9 @@ public class McpRoleEnforcementTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ContentToolset(_registry, [_blocks], null!), Throws.ArgumentNullException);
-            Assert.That(() => new VersionToolset(_registry, null!), Throws.ArgumentNullException);
-            Assert.That(() => new ChildContentToolset(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), null!), Throws.ArgumentNullException);
+            Assert.That(() => Toolsets.Content(_registry, [_blocks], null!), Throws.ArgumentNullException);
+            Assert.That(() => Toolsets.Versions(_registry, null!), Throws.ArgumentNullException);
+            Assert.That(() => Toolsets.Children(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), null!), Throws.ArgumentNullException);
         });
     }
 }

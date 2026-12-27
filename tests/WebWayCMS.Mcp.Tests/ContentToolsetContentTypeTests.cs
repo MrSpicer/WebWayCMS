@@ -49,7 +49,7 @@ public class ContentToolsetContentTypeTests
             },
         });
 
-        var tools = new ContentToolset(registry, [pages, routes], TestCaller.Admin, null, contentTypes, registrations, lifecycle: new RoleGate(() => TestCaller.Admin.User));
+        var tools = Toolsets.Content(registry, [pages, routes], TestCaller.Admin, null, contentTypes, registrations, lifecycle: new RoleGate(() => TestCaller.Admin.User));
         var listed = tools.ListContentTypes().ToDictionary(i => i.ContentType);
 
         Assert.Multiple(() =>

@@ -15,10 +15,12 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Hooks;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
+using WebWayCMS.Services.ContentOperations;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services;
 using WebWayCMS.Models.Shared;
@@ -923,6 +925,31 @@ public class ContentZoneModelTests
             Assert.That(created.NodeId, Is.EqualTo(createdNodeId));
             Assert.That(updated.NodeId, Is.EqualTo(item.Version.Node.Id));
         });
+    }
+
+    [Test]
+    public async Task ChildHandler_SaveChildUpsert_TheGateRefusesTheWidget_ReturnsTheRefusal()
+    {
+        var zoneId = Guid.NewGuid();
+        _service.AddItemAsync(zoneId, Arg.Any<ContentZoneItemDTO>(), Arg.Any<CancellationToken>())
+            .Returns<ContentZoneItemDTO>(_ => throw new InvalidOperationException("Not here.", new ContentLifecycleDeniedException("Not here.")));
+
+        var result = await CreateInZoneAsync(zoneId, new ContentZoneItemUpsertViewModel { ComponentName = "C" });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(new AdminSaveResult(false, "Not here.")));
+            Assert.That(result.FailureKind, Is.EqualTo(ContentFailureKind.Forbidden));
+        });
+    }
+
+    [Test]
+    public void ChildHandler_CreateTargetOf_IsTheZoneAndTheWidget()
+    {
+        var zoneId = Guid.NewGuid();
+
+        Assert.That(Items.CreateTargetOf(new ContentZoneItemUpsertViewModel { ContentZoneNodeId = zoneId, ComponentName = "C" }),
+            Is.EqualTo(((Guid?)zoneId, "C")));
     }
 
     [Test]

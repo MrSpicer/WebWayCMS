@@ -7,6 +7,7 @@ public static class EditingScriptTexts
     [
         " in another tab",
         " via MCP",
+        " via the API",
         "1 day ago",
         "1 hour ago",
         "1 minute ago",

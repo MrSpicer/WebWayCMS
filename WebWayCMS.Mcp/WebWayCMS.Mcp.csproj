@@ -1,20 +1,15 @@
-<Project Sdk="Microsoft.NET.Sdk.Razor">
-  <!-- The MCP server and the API tokens it accepts. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The MCP server. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
-    <Description>The MCP server and the API tokens it accepts.</Description>
+    <Description>The MCP server.</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="WebWayCMS.Mcp.Tests" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
     <ProjectReference Include="..\WebWayCMS.Kernel\WebWayCMS.Kernel.csproj" />
     <ProjectReference Include="..\WebWayCMS.Accounts\WebWayCMS.Accounts.csproj" />
     <ProjectReference Include="..\WebWayCMS.Admin\WebWayCMS.Admin.csproj" />

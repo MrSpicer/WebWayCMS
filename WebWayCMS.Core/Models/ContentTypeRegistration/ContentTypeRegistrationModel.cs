@@ -64,11 +64,11 @@ public sealed class ContentTypeRegistrationModel : ContentWriteHandler<ContentTy
     {
         var vm = (ContentTypeRegistrationUpsertViewModel)model;
         if (vm.NodeId is not { } nodeId || nodeId == Guid.Empty)
-            return new AdminSaveResult(false, CreateRefusedMessage);
+            return AdminSaveResult.NotSupported(CreateRefusedMessage);
 
         var existing = await _store.GetCurrentDraftAsync(nodeId, ct);
         if (existing == null)
-            return new AdminSaveResult(false, "Content type registration not found.");
+            return AdminSaveResult.NotFound("Content type registration not found.");
 
         // The key and CLR type stay as the code synced them, whatever the form or an MCP caller sent.
         var dto = existing with

@@ -188,7 +188,9 @@ The host picks a key that does not collide with the built-ins (two handlers, or 
 key throw at first resolution). `AddContentType` also registers the type in `IContentTypeRegistry`, so it gets
 a content type registration (`/wadmin/contenttypes`, named from the `AddContentType` names, else its handler's
 `DisplayName`) and appears in MCP `list_content_types` — with `hasAdminHandler: false` when the host registers
-a store but no handler. An admin handler whose `ContentType` has no content store or no write handler stops the admin boot.
+a store but no handler. The management API serves it too. The delivery API returns its published items to anyone once the host turns
+that on; `delivered: false` on `AddContentType` keeps the type out and `[NotDelivered]` one field
+([Area 28](28-content-api.md#8-what-is-delivered)). An admin handler whose `ContentType` has no content store or no write handler stops the admin boot.
 
 ### The model contract
 

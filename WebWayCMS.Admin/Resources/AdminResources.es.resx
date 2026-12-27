@@ -1485,4 +1485,70 @@
   <data name="Failed to save the permissions" xml:space="preserve">
     <value>Error al guardar los permisos</value>
   </data>
+  <data name="API Tokens" xml:space="preserve">
+    <value>Tokens de API</value>
+  </data>
+  <data name="Another site" xml:space="preserve">
+    <value>Otro sitio</value>
+  </data>
+  <data name="Change the sites of {0}" xml:space="preserve">
+    <value>Cambiar los sitios de {0}</value>
+  </data>
+  <data name="Every site" xml:space="preserve">
+    <value>Todos los sitios</value>
+  </data>
+  <data name="Every user's API tokens" xml:space="preserve">
+    <value>Tokens de API de todos los usuarios</value>
+  </data>
+  <data name="Expired" xml:space="preserve">
+    <value>Caducado</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>Caduca</value>
+  </data>
+  <data name="Last used" xml:space="preserve">
+    <value>Último uso</value>
+  </data>
+  <data name="My tokens" xml:space="preserve">
+    <value>Mis tokens</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>Nunca</value>
+  </data>
+  <data name="No API tokens yet" xml:space="preserve">
+    <value>Aún no hay tokens de API</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>Revocar</value>
+  </data>
+  <data name="Revoke {0} for {1}" xml:space="preserve">
+    <value>Revocar {0} de {1}</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>Revocado</value>
+  </data>
+  <data name="Save sites" xml:space="preserve">
+    <value>Guardar sitios</value>
+  </data>
+  <data name="Sites" xml:space="preserve">
+    <value>Sitios</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>Token</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>Usuario</value>
+  </data>
+  <data name="Access" xml:space="preserve">
+    <value>Acceso</value>
+  </data>
+  <data name="Personal access tokens, for programs that use the CMS such as AI agents and scripts. A token acts as its user with that user's current roles. Users create their own under their account's API tokens page." xml:space="preserve">
+    <value>Tokens de acceso personal, para los programas que usan el CMS, como los agentes de IA y los scripts. Un token actúa como su usuario, con los roles actuales de ese usuario. Los usuarios crean los suyos en la página Tokens de API de su cuenta.</value>
+  </data>
+  <data name="You can only change the sites you administer." xml:space="preserve">
+    <value>Solo puede cambiar los sitios que administra.</value>
+  </data>
+  <data name="Only a system Admin can let a token work on every site. Revoke it instead." xml:space="preserve">
+    <value>Solo un administrador del sistema puede permitir que un token funcione en todos los sitios. Revóquelo en su lugar.</value>
+  </data>
 </root>

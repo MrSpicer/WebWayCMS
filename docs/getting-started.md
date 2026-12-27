@@ -138,7 +138,9 @@ references the `WebWayCMS` metapackage; to leave it out, see
   "AdminUser": { "Email": "admin@example.com", "Password": "<strong-password>" },
   "CKEditor": { "LicenseKey": "" },
   "Csp": { "Enabled": true, "ReportOnly": false, "Directives": {} },
-  "Mcp": { "Enabled": false, "Path": "/mcp" }
+  "Mcp": { "Enabled": false, "Path": "/mcp" },
+  "ContentApi": { "Enabled": false },
+  "ContentDelivery": { "Enabled": false, "AllowedOrigins": [] }
 }
 ```
 
@@ -162,6 +164,11 @@ references the `WebWayCMS` metapackage; to leave it out, see
   token on Identity → Manage → API tokens and sends it as a bearer token (there is no
   shared key). Only mapped by the admin bootstrap path. See
   [architecture/12-mcp-server.md](architecture/12-mcp-server.md).
+- `ContentApi` — off by default. With `Enabled: true`, programs may manage content at `/api/content` with an API token.
+- `ContentDelivery` — off by default. With `Enabled: true`, `/content-api` returns the published items of **every** content type to
+  anyone, your own types included; opt a type out with `AddContentType(..., delivered: false)`, a field with `[NotDelivered]`.
+  `AllowedOrigins` lists the sites whose pages may read it in a browser. For both see
+  [architecture/28-content-api.md](architecture/28-content-api.md).
 
 Set secrets for local dev:
 

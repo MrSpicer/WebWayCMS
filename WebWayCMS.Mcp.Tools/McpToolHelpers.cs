@@ -1,4 +1,4 @@
-using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 
 using Microsoft.AspNetCore.Http;
@@ -7,25 +7,21 @@ using Microsoft.Extensions.Primitives;
 
 using ModelContextProtocol;
 
-using WebWayCMS.Attributes;
 using WebWayCMS.Content;
 using WebWayCMS.Controllers.Admin.Handlers;
-using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
-using WebWayCMS.Data.Services.RecycleBin;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
-using WebWayCMS.Forms;
+using WebWayCMS.Services.ContentOperations;
 using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Variants;
 
 namespace WebWayCMS.Mcp;
 
 /// <summary>
-/// Shared helpers for the MCP toolsets: handler resolution that mirrors
-/// <c>AdminContentController</c>'s guards, JSON field binding, and reflection over
-/// <c>[FormProperty]</c> metadata.
+/// Shared helpers for MCP toolsets: the checks of <see cref="ContentOperationRules"/> and the answers of
+/// <see cref="IContentOperations"/>, with a refusal thrown as a protocol error.
 /// </summary>
 public static class McpToolHelpers
 {
@@ -43,21 +39,9 @@ public static class McpToolHelpers
         string? culture, string? segment, ISiteContext? site = null,
         IEnumerable<IContentVariantAxis>? axes = null, IContentVariantScope? scope = null)
     {
-        var normalized = string.IsNullOrWhiteSpace(culture) ? string.Empty : SiteCultures.Normalize(culture);
-        if (normalized == null)
-            throw new McpException($"'{culture}' is not a valid culture tag.");
-
-        var resolved = SiteCultures.ResolveVariantCulture(normalized, site?.Cultures);
-        if (resolved == null)
-            throw new McpException($"'{culture}' is not an enabled culture of this site.");
-
-        var normalizedSegment = ContentSegments.Normalize(segment);
-        if (normalizedSegment == null)
-            throw new McpException($"The segment '{segment}' is too long (maximum {ContentSegments.MaxLength} characters).");
-        if (!ContentVariantAxes.IsKnownSegment(normalizedSegment, axes, scope))
-            throw new McpException($"'{segment}' is not a known segment.");
-
-        return new ContentVariant(resolved, normalizedSegment);
+        var (variant, error) = ContentOperationRules.ToVariant(culture, segment, site, axes, scope);
+        Require(error);
+        return variant;
     }
 
     /// <summary>
@@ -79,16 +63,9 @@ public static class McpToolHelpers
     /// point when that variant has no draft yet (the save then starts the translation). Null when the item does not
     /// exist at all.
     /// </summary>
-    public static async Task<object?> GetUpsertForVariantAsync(
+    public static Task<object?> GetUpsertForVariantAsync(
         IAdminCrudHandler handler, Guid id, IContentVariantScope? scope, IQueryCollection query, CancellationToken ct)
-    {
-        var model = await handler.GetUpsertViewModelAsync(id, query, ct);
-        if (model != null || scope == null || scope.Current == ContentVariant.Default)
-            return model;
-
-        using (scope.Use(ContentVariant.Default))
-            return await handler.GetUpsertViewModelAsync(id, query, ct);
-    }
+        => ContentOperationRules.GetUpsertForVariantAsync(handler, id, scope, query, ct);
 
     /// <summary>
     /// Deletes only one non-default variant of an item (a translation) instead of the whole item; a protocol error
@@ -145,33 +122,14 @@ public static class McpToolHelpers
     public static async Task RequireAsync(
         IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, IMcpCaller caller,
         IContentLifecycle? lifecycle, CancellationToken ct = default)
-    {
-        var decision = lifecycle == null
-            ? null
-            : await lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct);
-        if (decision is { Allowed: true })
-            return;
-        // A draft that still needs approval, or an item in the recycle bin, is told so, not reported as a missing permission.
-        if (decision?.Reason is PermissionLifecycleGuard.ApprovalRequiredMessage or RecycleBinLifecycleGuard.InBinMessage)
-            throw new McpException(decision.Reason);
-        throw new McpException(action switch
-        {
-            ContentLifecycleAction.Publish or ContentLifecycleAction.Unpublish
-                => $"You do not have permission to publish '{handler.ContentType}' content.",
-            ContentLifecycleAction.Submit or ContentLifecycleAction.Approve or ContentLifecycleAction.Reject
-                => $"You do not have permission to {action.ToString().ToLowerInvariant()} '{handler.ContentType}' content.",
-            _ => $"You do not have permission to change '{handler.ContentType}' content.",
-        });
-    }
+        => Require(await ContentOperationRules.RefuseAsync(handler, new ContentOperation(action, handler.ContentType, nodeId), lifecycle, ct));
 
     /// <summary>Refuses the call unless the caller holds the named <paramref name="permission"/> on the current site.</summary>
     public static async Task RequirePermissionAsync(
         IMcpCaller caller, IPermissionService? permissions, string permission, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(caller);
-        if (permissions == null
-            || !(await permissions.CheckAsync(PermissionSubject.From(caller.User), new PermissionRequest(permission), ct)).Allowed)
-            throw new McpException($"This action requires the '{permission}' permission.");
+        Require(await ContentOperationRules.RefusePermissionAsync(caller.User, permissions, permission, ct));
     }
 
     /// <summary>
@@ -182,10 +140,7 @@ public static class McpToolHelpers
         IMcpCaller caller, IPermissionService? permissions, string contentType, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(caller);
-        if (permissions != null
-            && !(await permissions.CheckAsync(PermissionSubject.From(caller.User),
-                new PermissionRequest(ContentPermissions.View) { ContentType = contentType }, ct)).Allowed)
-            throw new McpException($"This action requires the '{ContentPermissions.View}' permission on '{contentType}'.");
+        Require(await ContentOperationRules.RefuseTypeViewAsync(caller.User, permissions, contentType, ct));
     }
 
     /// <summary>
@@ -196,15 +151,7 @@ public static class McpToolHelpers
         IMcpCaller caller, IPermissionService? permissions, string contentType, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(caller);
-        if (permissions == null)
-            return;
-        var subject = PermissionSubject.From(caller.User);
-        foreach (var permission in new[] { ContentPermissions.View, ContentPermissions.Create })
-            if ((await permissions.CheckAsync(subject,
-                new PermissionRequest(permission) { ContentType = contentType, CreatedBy = subject.UserId }, ct)).Allowed)
-                return;
-        throw new McpException(
-            $"This action requires the '{ContentPermissions.View}' or '{ContentPermissions.Create}' permission on '{contentType}'.");
+        Require(await ContentOperationRules.RefuseTypeFormAsync(caller.User, permissions, contentType, ct));
     }
 
     /// <summary>Refuses the call unless the caller holds the content <paramref name="permission"/> on <paramref name="nodeId"/>.</summary>
@@ -224,8 +171,7 @@ public static class McpToolHelpers
         IMcpCaller caller, IItemPermissions? items, string contentType, Guid nodeId, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(caller);
-        if (items != null && !await items.AllowsAsync(caller.User, ContentPermissions.View, nodeId, ct: ct))
-            throw new McpException($"No '{contentType}' item found with id '{nodeId}'.");
+        Require(await ContentOperationRules.RefuseViewAsync(caller.User, items, contentType, nodeId, ct));
     }
 
     /// <summary>
@@ -236,11 +182,9 @@ public static class McpToolHelpers
         IMcpCaller caller, IItemPermissions? items, Guid versionId, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(caller);
-        if (items == null)
-            return null;
-        if (!await items.AllowsVersionAsync(caller.User, ContentPermissions.View, versionId, ct))
-            throw new McpException($"No version found with id '{versionId}'.");
-        return await items.NodeOfVersionAsync(versionId, ct);
+        var (node, error) = await ContentOperationRules.VersionNodeAsync(caller.User, items, versionId, ct);
+        Require(error);
+        return node;
     }
 
     /// <summary>
@@ -251,17 +195,7 @@ public static class McpToolHelpers
     public static async Task<object> HideFieldsAsync(
         IContentFieldAccess? fields, string contentType, Guid? nodeId, object form, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(form);
-        if (fields == null)
-            return form;
-        var access = await fields.ForFormAsync(contentType, nodeId, form.GetType(), ct);
-        foreach (var name in access.Hidden)
-        {
-            var property = form.GetType().GetProperty(name)!;
-            if (property.CanWrite)
-                property.SetValue(form, property.PropertyType.IsValueType ? Activator.CreateInstance(property.PropertyType) : null);
-        }
-        await fields.HideSettingsAsync(contentType, nodeId, form, ct);
+        await ContentOperationRules.HideFieldsAsync(fields, contentType, nodeId, form, ct);
         return form;
     }
 
@@ -278,12 +212,7 @@ public static class McpToolHelpers
     }
 
     /// <summary>Extracts the payload value from a handler registry <see cref="IActionResult"/>.</summary>
-    public static object? Unwrap(IActionResult result) => result switch
-    {
-        JsonResult jr => jr.Value,
-        ObjectResult or => or.Value,
-        _ => null,
-    };
+    public static object? Unwrap(IActionResult result) => ContentOperationService.Unwrap(result);
 
     /// <summary>
     /// Produces a new instance of <paramref name="baseModel"/>'s type with the supplied
@@ -303,40 +232,31 @@ public static class McpToolHelpers
     /// contract. A relation field carries its <see cref="McpRelationDescription"/>.
     /// </summary>
     public static IReadOnlyList<McpFieldInfo> DescribeFields(object upsertViewModel)
+        => ToFields(ContentOperationRules.DescribeFields(upsertViewModel));
+
+    /// <summary>The fields as the MCP tools report them.</summary>
+    public static IReadOnlyList<McpFieldInfo> ToFields(IEnumerable<ContentFieldInfo> fields)
+        => fields.Select(f => new McpFieldInfo(f.Name, f.Label, f.EditorType, f.Required, f.HelpText, f.Order,
+            f.Relation == null ? null : new McpRelationDescription(f.Relation.Kind, f.Relation.Target, f.Relation.Many, f.Relation.Required))).ToList();
+
+    /// <summary>
+    /// A content operation's answer as a tool gives it: the value, also when it is a write the handler refused (the result
+    /// says so); any other refusal is a protocol error with its message.
+    /// </summary>
+    public static T Answer<T>(ContentOperationResult<T> result) where T : class
     {
-        var fields = new List<McpFieldInfo>();
-        var relations = RelationProperties.Describe(upsertViewModel.GetType());
+        ArgumentNullException.ThrowIfNull(result);
+        if (result.Value == null)
+            Require(result.Error);
+        return result.Value!;
+    }
 
-        foreach (var prop in upsertViewModel.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            // A [ContentRelation] is a form field on its own (it implies the entity picker).
-            var form = prop.GetCustomAttribute<FormPropertyAttribute>();
-            var relation = relations.FirstOrDefault(r => r.Property.Name == prop.Name);
-            if ((form == null && relation == null) || form?.EditorType == EditorType.Hidden)
-                continue;
-
-            var required = form?.IsRequired == true
-                || relation?.Attribute.Required == true
-                || prop.GetCustomAttribute<System.ComponentModel.DataAnnotations.RequiredAttribute>() != null;
-
-            fields.Add(new McpFieldInfo(
-                Name: JsonNamingPolicy.CamelCase.ConvertName(prop.Name),
-                Label: string.IsNullOrEmpty(form?.Label) ? prop.Name : form.Label,
-                EditorType: relation != null && (form == null || form.EditorType == EditorType.Text)
-                    ? nameof(EditorType.Guid)
-                    : form!.EditorType.ToString(),
-                Required: required,
-                HelpText: string.IsNullOrEmpty(form?.HelpText) ? null : form.HelpText,
-                Order: form?.Order ?? 0,
-                Relation: relation == null
-                    ? null
-                    : new McpRelationDescription(
-                        JsonNamingPolicy.CamelCase.ConvertName(relation.Attribute.Kind.ToString()),
-                        relation.Attribute.TargetContentType,
-                        relation.IsMany,
-                        relation.Attribute.Required)));
-        }
-
-        return fields.OrderBy(f => f.Order).ToList();
+    /// <summary>Throws <paramref name="error"/>, when there is one, as a protocol error.</summary>
+    public static void Require(ContentOperationError? error)
+    {
+        if (error?.Cause != null)
+            ExceptionDispatchInfo.Throw(error.Cause);
+        if (error != null)
+            throw new McpException(error.Message);
     }
 }
