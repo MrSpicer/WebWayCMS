@@ -14,7 +14,7 @@ legal advice; the retention defaults and consent wording need a legal review bef
 | Catalog: `PendingErasures` | User ids of erasures waiting on an unreachable tenant database | Removed when the erasure finishes |
 | Tenant database content: `ContentNodes`, `ContentVersions`, `ChangeSets`, `PageSetSnapshots`, `RecycleBinEntries`, content type rows, `ContentRelations` | Authored content, titles/slugs, change notes, configuration JSON, zone slots, recycle-bin deleted-by, content authorship ids (`CreatedBy`/`PublishedBy`) | Content text is not automatically erased; use the redaction action for chosen text. `RecycleBinEntries.DeletedBy` is cleared; scheduled publishes are exported, and cancelled by an erase. `CreatedBy`/`PublishedBy` stay as bare ids |
 | Tenant database: `EditorPresence`, `ContentActivity` (Editing Awareness) | Who has an editor screen open, committed changes, channel and times | Editing Awareness contributor |
-| Tenant database: `LogEntries` (Logging module) | The log of the isolated hosts that serve the tenant; as above | Logging contributor deletes rows carrying the user's email |
+| Tenant database: `LogEntries` (Logging module) | The log of every host's work for the tenant; as above | Logging contributor deletes rows carrying the user's email |
 | Tenant database: `ContentSeedRecords` | Seed ledger hashes mapped to nodes | Redaction marks the rows `RedactedUtc` so a later seed run does not restore the text |
 | Backup copies | Everything above at backup time | Not reachable by an erase: see §5 |
 

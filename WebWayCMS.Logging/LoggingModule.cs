@@ -27,6 +27,7 @@ public sealed class LoggingModule : IWebWayCmsModule
         cms.AddApplicationAssembly(typeof(LoggingModule).Assembly);
         LoggingPermissions.Declare(cms);
         cms.AddMigrationsContext<LoggingDbContext>(LoggingDbContext.HistoryTable);
+        services.TryAddSingleton<TenantLogOutages>();
         // TryAdd, so a host's own store wins.
         services.TryAddScoped<ILogEntryStore, EfLogEntryStore>();
         cms.AddPersonalDataContributor<PersonalData.LoggingPersonalDataContributor>();

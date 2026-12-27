@@ -4,7 +4,7 @@ using WebWayCMS.PersonalData;
 namespace WebWayCMS.Logging.PersonalData;
 
 /// <summary>
-/// The log rows in a tenant's own database, where the isolated hosts write theirs: deletes those that carry the user's
+/// The log rows in a tenant's own database, where every host writes that tenant's entries: deletes those that carry the user's
 /// email, as <see cref="LoggingPersonalDataContributor"/> does in the catalog. Nothing is exported.
 /// </summary>
 public sealed class TenantLoggingPersonalDataContributor : IPersonalDataContributor

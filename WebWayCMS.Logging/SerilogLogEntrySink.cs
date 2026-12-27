@@ -10,6 +10,7 @@ using Serilog.Parsing;
 
 using WebWayCMS.Data.Services.Logging;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Tenancy;
 
 namespace WebWayCMS.Logging;
 
@@ -51,8 +52,9 @@ public sealed class SerilogLogEntrySink : ILogEventSink
             var site = scope.IsOpen
                 ? scope.SiteId
                 : http?.HttpContext is { } context ? SiteResolution.Of(context)?.SiteId : null;
+            // Work for a tenant as a whole (its retention, say) has no site.
             if (site is not { } siteId)
-                return (null, null);
+                return (TenantOverrideScope.TenantId, null);
             return (registry.TenantOfSite(siteId), siteId);
         }
         return new SerilogLogEntrySink(services.GetService<ILogEntryQueue>(), Environment.MachineName, Ambient);

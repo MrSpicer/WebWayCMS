@@ -9,6 +9,8 @@ using Serilog.Events;
 using Serilog.Parsing;
 
 using WebWayCMS.Data.Services.Logging;
+using WebWayCMS.Data.Services.Tenancy;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Logging;
 
 namespace WebWayCMS.Host.Tests.Logging;
@@ -135,5 +137,35 @@ public class SerilogLogEntrySinkTests
             Assert.That(() => SerilogLogEntrySink.FromServices(null!), Throws.ArgumentNullException);
         });
         queue.Received(1).TryEnqueue(Arg.Is<CmsLogEntry>(e => e.MachineName == Environment.MachineName));
+    }
+
+    [Test]
+    public void FromServices_TagsWorkOfATenantWithoutASite_WithThatTenant()
+    {
+        var tenant = Guid.NewGuid();
+        var siteTenant = Guid.NewGuid();
+        var site = Guid.NewGuid();
+        var seen = new List<CmsLogEntry>();
+        var queue = Substitute.For<ILogEntryQueue>();
+        queue.TryEnqueue(Arg.Do<CmsLogEntry>(seen.Add)).Returns(true);
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.TenantOfSite(site).Returns(siteTenant);
+        var scope = new SiteScope();
+        var sink = SerilogLogEntrySink.FromServices(new ServiceCollection()
+            .AddSingleton(queue).AddSingleton(sites).AddSingleton<ISiteScope>(scope).BuildServiceProvider());
+
+        using (TenantOverrideScope.Use(tenant))
+        {
+            using (scope.UseNoSite())
+                sink.Emit(Event());
+            using (scope.Use(site))
+                sink.Emit(Event());
+        }
+        sink.Emit(Event());
+
+        Assert.That(seen.Select(e => (e.TenantId, e.SiteId)), Is.EqualTo(new (Guid?, Guid?)[]
+        {
+            (tenant, null), (siteTenant, site), (null, null)
+        }));
     }
 }

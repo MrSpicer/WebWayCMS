@@ -16,7 +16,7 @@ public sealed class LoggingRetentionRule : IDataRetentionRule
 
     public bool PerSite => false;
 
-    /// <summary>Isolated hosts write their log to their tenant's own database.</summary>
+    /// <summary>A tenant's entries are in the tenant's own database.</summary>
     public bool PerTenant => true;
 
     public async Task<int> RunAsync(IServiceProvider services, DateTime cutoffUtc, CancellationToken ct = default)

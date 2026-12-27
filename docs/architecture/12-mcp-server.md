@@ -168,7 +168,7 @@ Because `SessionMode` is `Stateless`, the endpoint is **Streamable-HTTP only**: 
 A client that sends an `Mcp-Session-Id` header gets `400: Mcp-Session-Id header is not supported in
 stateless mode`; reconnecting without the header fixes it.
 
-The tools carry accurate annotation hints for MCP clients: the 16 pure-read tools are `ReadOnly`, the
+The tools carry accurate annotation hints for MCP clients: the pure-read tools are `ReadOnly`, the
 recoverable writes (`create_*`/`reorder_children`/`move_child`/`restore_*`/`revert_page_to_entry`/`review_content`) are marked non-destructive, and the
 overwriting or irreversible `update_*`/`delete_*`/`publish_content`/`unpublish_content` tools keep the
 `Destructive` default (with `publish_content` additionally `Idempotent`).
@@ -302,7 +302,8 @@ non-destructive; and `update_*`, `delete_*`, `publish_content`, and `unpublish_c
 
 **`LogToolset`** — the application log the CMS keeps in its `ILogEntryStore` (what `/wadmin/logs` shows; see
 [07 → Database logging](07-cms-bootstrap.md#database-logging)). `logs.view`, read-only. Only levels at or above
-`DatabaseLogging:MinimumLevel` (Warning by default) are stored.
+`DatabaseLogging:MinimumLevel` (Warning by default) are stored. On a tenant's site they read the tenant's own database too, where an
+entry's id is negative; the default site does not show a tenant's entries ([Area 19](19-sites.md#logs)).
 
 | Tool | Purpose |
 |---|---|
