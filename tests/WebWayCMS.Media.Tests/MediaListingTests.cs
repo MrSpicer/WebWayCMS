@@ -62,6 +62,6 @@ public class MediaListingTests
 
         Assert.That(page.Select(b => b.Hash), Is.EqualTo(new[] { "h5", "h6" }));
         await _library.Received(1).ListAsync(5, 2, Arg.Any<CancellationToken>());
-        Assert.ThrowsAsync<ArgumentNullException>(() => MediaListing.ListVisibleAsync(null!, _access, 0, 1));
+        Assert.That(() => MediaListing.ListVisibleAsync(null!, _access, 0, 1), Throws.TypeOf<ArgumentNullException>());
     }
 }

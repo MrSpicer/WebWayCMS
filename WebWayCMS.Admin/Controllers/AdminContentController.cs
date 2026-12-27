@@ -790,7 +790,7 @@ public class AdminContentController : Controller
     public async Task<IActionResult> RegistryList(string contentType, CancellationToken ct = default)
     {
         if (Guard(contentType, out var handler, supports: h => h.RegistryHandler != null) is { } denied) return denied;
-        return await handler.RegistryHandler.GetAllAsync(ct);
+        return await handler.RegistryHandler!.GetAllAsync(ct);
     }
 
     [HttpGet("{contentType:admincontenttype}/registry/{name}/properties")]
@@ -799,7 +799,7 @@ public class AdminContentController : Controller
     {
         if (Guard(contentType, out var handler, supports: h => h.RegistryHandler != null) is { } denied) return denied;
         await SetPageThemeAsync(contentType, itemId, zoneId, ct);
-        return await handler.RegistryHandler.GetPropertiesAsync(name, ct);
+        return await handler.RegistryHandler!.GetPropertiesAsync(name, ct);
     }
 
     [HttpPost("{contentType:admincontenttype}/registry/{name}/form")]
@@ -832,11 +832,11 @@ public class AdminContentController : Controller
             // Adding (no item yet): a widget dropped into a parent's zone shows the parent's related content by
             // default, so its relation fields start in inherit mode.
             var adding = itemId is not { } existing || existing == Guid.Empty;
-            form = await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, options, inheritByDefault: adding, ct: ct);
+            form = await handler.RegistryHandler!.GetFormAsync(name, valuesJson, mode, options, inheritByDefault: adding, ct: ct);
         }
         else
-            form = await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, ct: ct);
-        await ApplySettingsAccessAsync(handler.RegistryHandler, name, itemId, form, ct);
+            form = await handler.RegistryHandler!.GetFormAsync(name, valuesJson, mode, ct: ct);
+        await ApplySettingsAccessAsync(handler.RegistryHandler!, name, itemId, form, ct);
         return form;
     }
 

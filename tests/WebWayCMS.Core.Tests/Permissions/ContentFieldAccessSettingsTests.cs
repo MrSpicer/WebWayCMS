@@ -85,8 +85,8 @@ public class ContentFieldAccessSettingsTests
             Assert.That(unknown, Is.SameAs(ContentFormFieldAccess.Open));
             Assert.That(system, Is.SameAs(ContentFormFieldAccess.Open));
             Assert.That(_asked, Is.Empty);
-            Assert.ThrowsAsync<ArgumentException>(() => Access().ForSettingsAsync(" ", Item, "Hero"));
-            Assert.ThrowsAsync<ArgumentException>(() => Access().ForSettingsAsync(Items, Item, " "));
+            Assert.That(() => Access().ForSettingsAsync(" ", Item, "Hero"), Throws.TypeOf<ArgumentException>());
+            Assert.That(() => Access().ForSettingsAsync(Items, Item, " "), Throws.TypeOf<ArgumentException>());
         });
     }
 
@@ -118,8 +118,8 @@ public class ContentFieldAccessSettingsTests
             Assert.That(visible.Settings, Is.EqualTo("{\"secret\":\"s\"}"));
             Assert.That(noKey.Settings, Is.EqualTo("{\"secret\":\"s\"}"));
             Assert.That(otherType.Settings, Is.EqualTo("{\"secret\":\"s\"}"));
-            Assert.ThrowsAsync<ArgumentException>(() => Access().HideSettingsAsync(" ", Item, visible));
-            Assert.ThrowsAsync<ArgumentNullException>(() => Access().HideSettingsAsync(Items, Item, null!));
+            Assert.That(() => Access().HideSettingsAsync(" ", Item, visible), Throws.TypeOf<ArgumentException>());
+            Assert.That(() => Access().HideSettingsAsync(Items, Item, null!), Throws.TypeOf<ArgumentNullException>());
         });
     }
 
@@ -149,9 +149,9 @@ public class ContentFieldAccessSettingsTests
             Assert.That(blank, Is.EqualTo("{}"));
             Assert.That(otherType, Is.EqualTo("{\"a\":1}"));
             Assert.That(visible, Is.EqualTo("{\"secret\":\"new\"}"));
-            Assert.ThrowsAsync<ArgumentException>(() => Access().KeepHiddenSettingsAsync(" ", Item, stored, "Hero", "{}"));
-            Assert.ThrowsAsync<ArgumentNullException>(() => Access().KeepHiddenSettingsAsync(Items, Item, null!, "Hero", "{}"));
-            Assert.ThrowsAsync<ArgumentException>(() => Access().KeepHiddenSettingsAsync(Items, Item, stored, " ", "{}"));
+            Assert.That(() => Access().KeepHiddenSettingsAsync(" ", Item, stored, "Hero", "{}"), Throws.TypeOf<ArgumentException>());
+            Assert.That(() => Access().KeepHiddenSettingsAsync(Items, Item, null!, "Hero", "{}"), Throws.TypeOf<ArgumentNullException>());
+            Assert.That(() => Access().KeepHiddenSettingsAsync(Items, Item, stored, " ", "{}"), Throws.TypeOf<ArgumentException>());
         });
     }
 
@@ -185,8 +185,8 @@ public class ContentFieldAccessSettingsTests
             Assert.That(visible.Settings, Is.EqualTo("{\"heading\":\"new\"}"));
             Assert.That(noKey.Settings, Is.EqualTo("{\"heading\":\"new\"}"));
             Assert.That(otherType.Settings, Is.EqualTo("{\"heading\":\"new\"}"));
-            Assert.ThrowsAsync<ArgumentException>(() => Access().KeepHiddenSettingsAsync(" ", Item, stored, visible));
-            Assert.ThrowsAsync<ArgumentNullException>(() => Access().KeepHiddenSettingsAsync(Items, Item, stored, (object)null!));
+            Assert.That(() => Access().KeepHiddenSettingsAsync(" ", Item, stored, visible), Throws.TypeOf<ArgumentException>());
+            Assert.That(() => Access().KeepHiddenSettingsAsync(Items, Item, stored, (object)null!), Throws.TypeOf<ArgumentNullException>());
         });
     }
 
@@ -246,8 +246,8 @@ public class ContentFieldAccessSettingsTests
             Assert.That(otherType, Is.EquivalentTo(new[] { "Hero" }));
             Assert.That(system, Is.EquivalentTo(new[] { "Hero" }));
             Assert.That(_asked, Is.Empty);
-            Assert.ThrowsAsync<ArgumentException>(() => Access().KnownComponentsAsync(" ", []));
-            Assert.ThrowsAsync<ArgumentNullException>(() => Access().KnownComponentsAsync(Items, null!));
+            Assert.That(() => Access().KnownComponentsAsync(" ", []), Throws.TypeOf<ArgumentException>());
+            Assert.That(() => Access().KnownComponentsAsync(Items, null!), Throws.TypeOf<ArgumentNullException>());
         });
     }
 
@@ -266,8 +266,8 @@ public class ContentFieldAccessSettingsTests
             Assert.That(none, Is.Empty);
             Assert.That(system, Is.EquivalentTo(new[] { "Hero" }));
             Assert.That(_asked, Is.Empty);
-            Assert.ThrowsAsync<ArgumentException>(() => Access().UsableComponentsAsync(" ", Page, []));
-            Assert.ThrowsAsync<ArgumentNullException>(() => Access().UsableComponentsAsync(Items, Page, null!));
+            Assert.That(() => Access().UsableComponentsAsync(" ", Page, []), Throws.TypeOf<ArgumentException>());
+            Assert.That(() => Access().UsableComponentsAsync(Items, Page, null!), Throws.TypeOf<ArgumentNullException>());
         });
     }
 }

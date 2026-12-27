@@ -99,7 +99,7 @@ public class MediaAccessTests
         {
             Assert.That(refused, Is.EquivalentTo(new[] { Hash }));
             Assert.That(none, Is.Empty);
-            Assert.ThrowsAsync<ArgumentNullException>(() => Access().RefusedAsync(null!));
+            Assert.That(() => Access().RefusedAsync(null!), Throws.TypeOf<ArgumentNullException>());
         });
     }
 
