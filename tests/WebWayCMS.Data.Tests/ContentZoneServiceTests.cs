@@ -2681,6 +2681,30 @@ public class ContentZoneServiceTests
         });
     }
 
+    // Each move and edit in the other zone left a version there, so several go in one request.
+    [Test]
+    public async Task ReturnStrayItemsAsync_SeveralVersionsHere_DropsThemAll()
+    {
+        var main = await SeedPageZoneAsync(Guid.NewGuid(), "Main");
+        var other = Guid.NewGuid();
+        await SeedZonesAsync(Zone(other, 0, "Other"));
+        var itemNodeId = Guid.NewGuid();
+        var live = Item(main, itemNodeId, version: 1, ordinal: 1, state: ContentVersionState.Published, currentDraft: false);
+        var older = Item(other, itemNodeId, version: 2, ordinal: 1, state: ContentVersionState.Archived, currentDraft: false);
+        var newer = Item(other, itemNodeId, version: 3, ordinal: 1, state: ContentVersionState.Draft);
+        older.Version.Node = newer.Version.Node = live.Version.Node;
+        await SeedItemsAsync(live, older, newer);
+
+        var ok = await NewService().ReturnStrayItemsAsync(other);
+
+        await using var verify = NewContext();
+        Assert.Multiple(() =>
+        {
+            Assert.That(ok, Is.True);
+            Assert.That(ZoneFixture.ItemsIn(verify, other).Any(), Is.False);
+        });
+    }
+
     [Test]
     public async Task GetPagesWithPendingZoneChangesAsync_ComparesContent()
     {

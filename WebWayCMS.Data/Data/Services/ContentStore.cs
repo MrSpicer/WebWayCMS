@@ -1226,6 +1226,8 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         // A version in the recycle bin goes only with its item or translation: a restore needs it.
         if (entity == null || IsInBin(entity.Version))
             return false;
+        // Read now: EF may clear the entity's reference to its version when the save deletes both.
+        var nodeId = entity.Version.NodeId;
 
         // A published version is what is live; deleting it would silently unpublish content while
         // route projections keep resolving. Unpublish first, then the version is an ordinary
@@ -1240,7 +1242,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         var culture = entity.Version.Culture;
         var segment = entity.Version.Segment;
         var maxVersion = await _set
-            .Where(e => e.Version.NodeId == entity.Version.NodeId
+            .Where(e => e.Version.NodeId == nodeId
                      && e.Version.Culture == culture
                      && e.Version.Segment == segment)
             .MaxAsync(e => (int?)e.Version.VersionNumber, ct) ?? 0;
@@ -1265,7 +1267,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
             _context.ChangeTracker.Clear();
             return false;
         }
-        await RecordAsync(entity.Version.NodeId, versionId, ContentChangeKind.VersionDeleted, ct);
+        await RecordAsync(nodeId, versionId, ContentChangeKind.VersionDeleted, ct);
         return true;
     }
 
