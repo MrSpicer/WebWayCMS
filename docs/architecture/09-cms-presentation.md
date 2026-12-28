@@ -226,7 +226,7 @@ services.AddScoped<IAdminScreenObserver, MyScreenObserver>();
 | `Head` | end of every admin page's `<head>` | none |
 | `ScreenNotice` | top of every admin page's content, above the flash messages | none |
 | `Scripts` | after the admin's own scripts | none |
-| `PageEditorActions` | the buttons of the page and page layout zone editor | `PageZonesEditViewModel` |
+| `PageEditorActions` | the ⋯ menu of the page and page layout zone editor: render `a` or `button` elements with class `dropdown-item` | `PageZonesEditViewModel` |
 
 `_AdminSlot` invokes each registered view component, in registration order, with `slot` and `context`; a component with
 nothing to show returns empty content. The layout's slots do not render in a modal frame. An `IAdminScreenObserver` is

@@ -19,7 +19,7 @@ public enum AdminSlot
     FormScripts,
 
     /// <summary>
-    /// The buttons of the page and page layout zone editor. The context is its <c>PageZonesEditViewModel</c>.
+    /// The "⋯" menu of the page and page layout zone editor: render <c>dropdown-item</c> elements. The context is its <c>PageZonesEditViewModel</c>.
     /// </summary>
     PageEditorActions,
 }

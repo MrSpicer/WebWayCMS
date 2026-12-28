@@ -67,6 +67,20 @@ public class AdminCultureControllerTests
     }
 
     [Test]
+    public void Change_Stay_ReturnsToTheSameItemScreen()
+    {
+        var controller = Build(English, French);
+
+        var result = controller.Change("fr-ca", "/wadmin/contentzones/page/123?segment=seg&culture=en-us", stay: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(((LocalRedirectResult)result).Url, Is.EqualTo("/wadmin/contentzones/page/123?segment=seg"));
+            Assert.That(controller.Response.Headers.SetCookie.ToString(), Does.Contain($"{AdminCultureSelection.CookieName}=fr-ca"));
+        });
+    }
+
+    [Test]
     public void Change_NonContentTypeEditScreen_StaysOnTheSameScreen()
     {
         var site = Substitute.For<ISiteContext>();

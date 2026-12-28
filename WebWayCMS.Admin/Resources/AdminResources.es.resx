@@ -99,12 +99,6 @@
   <data name="Back" xml:space="preserve">
     <value>Volver</value>
   </data>
-  <data name="Back to Page Layouts" xml:space="preserve">
-    <value>Volver a diseños de página</value>
-  </data>
-  <data name="Back to Pages" xml:space="preserve">
-    <value>Volver a páginas</value>
-  </data>
   <data name="Back to listing" xml:space="preserve">
     <value>Volver a la lista</value>
   </data>
@@ -729,9 +723,6 @@
   <data name="Pattern" xml:space="preserve">
     <value>Patrón</value>
   </data>
-  <data name="Pending changes" xml:space="preserve">
-    <value>Cambios pendientes</value>
-  </data>
   <data name="Please select a component." xml:space="preserve">
     <value>Seleccione un componente.</value>
   </data>
@@ -980,9 +971,6 @@
   </data>
   <data name="Unpublish" xml:space="preserve">
     <value>Despublicar</value>
-  </data>
-  <data name="Up to date" xml:space="preserve">
-    <value>Actualizado</value>
   </data>
   <data name="Update scheduled" xml:space="preserve">
     <value>Actualización programada</value>
@@ -1550,5 +1538,20 @@
   </data>
   <data name="Only a system Admin can let a token work on every site. Revoke it instead." xml:space="preserve">
     <value>Solo un administrador del sistema puede permitir que un token funcione en todos los sitios. Revóquelo en su lugar.</value>
+  </data>
+  <data name="Live, up to date" xml:space="preserve">
+    <value>En línea, al día</value>
+  </data>
+  <data name="Live, unpublished changes" xml:space="preserve">
+    <value>En línea, con cambios sin publicar</value>
+  </data>
+  <data name="No version" xml:space="preserve">
+    <value>Sin versión</value>
+  </data>
+  <data name="Editor mode" xml:space="preserve">
+    <value>Modo del editor</value>
+  </data>
+  <data name="Zones" xml:space="preserve">
+    <value>Zonas</value>
   </data>
 </root>

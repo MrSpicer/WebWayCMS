@@ -197,4 +197,22 @@ public class VariantSwitcherViewComponentTests
 
         Assert.That(model.Axes.Single().Options.Select(o => o.IsCurrent), Is.EqualTo(new[] { true, false }));
     }
+
+    [Test]
+    public void Invoke_WithSegmentStates_ReturnsPillsWithEachSegmentsState()
+    {
+        var scope = new ContentVariantScope();
+        var component = new VariantSwitcherViewComponent([SegmentAxis(scope), Axis("other", "", "b")], scope);
+        Attach(component);
+
+        var result = (ViewViewComponentResult)component.Invoke(new Dictionary<string, string> { [""] = "Live" });
+
+        var axes = ((VariantSwitcherModel)result.ViewData!.Model!).Axes;
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.ViewName, Is.EqualTo("Pills"));
+            Assert.That(axes[0].Options.Select(o => o.State), Is.EqualTo(new[] { "Live", "No version" }));
+            Assert.That(axes[1].Options.Select(o => o.State), Is.All.Null, "only the segment axis has states");
+        });
+    }
 }

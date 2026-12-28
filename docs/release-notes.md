@@ -20,6 +20,9 @@ Prerequisites: apply the additive Accounts migration `UniqueSystemGrants`.
   constructor parameter (`IContentAncestry`).
 
 ### Changes
+- **The zone editor has a new header.** The status, Publish and Discard are in the page header, the item's languages are tabs and its
+  segments pills. `AdminSlot.PageEditorActions` is now a ⋯ menu: a component you add there renders its links and buttons with the class
+  `dropdown-item` instead of `button`.
 - **API tokens belong to `WebWayCMS.Accounts`.** Same tables, migrations and history table, so existing tokens keep working and nothing
   is migrated. A host with Accounts but without MCP gets the empty tables at its next start. What moves for code that uses them:
   - The token types (`IApiTokenService`, `ApiTokenDTO`, `ApiTokenRules`, …) keep their namespaces and are now in the Accounts assembly.

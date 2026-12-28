@@ -112,16 +112,17 @@ In normal (non-admin) mode the component renders nothing if the zone has no item
 
 Clicking a page's title in the admin Pages list (or its **Edit zones** button) opens the page zone editor
 (`/wadmin/contentzones/page/{pageNodeId}`): every zone assigned to the page, stacked on one screen in
-the normal zone editor (Add Widget, edit, cog settings and permissions, delete, drag to move; nested Layout zones inline). A toolbar
-shows the draft status with **Publish**, **Discard changes**, **Unpublish**, **Edit page**, and **Back**;
-a **Preview** tab shows the draft page in an iframe.
+the normal zone editor (Add Widget, edit, cog settings and permissions, delete, drag to move; nested Layout zones inline). The
+header shows the draft status, **Publish** and **Discard changes** when there are changes, and a ⋯ menu with **History**,
+**Edit layout** and **Unpublish**; its **Preview** switch shows the draft page in an iframe. Below it are the page's
+languages (tabs) and segments (pills).
 
 - **Edits to a page's zones are drafts.** Adding, editing, re-configuring, reordering, or deleting a
   widget in any zone under a page (nested zones included) saves a draft version; the live site is
   unchanged. Removing a widget saves an inactive version (never a delete), so it can be restored from its
   history; removing one that holds widgets asks first and says how many are inside.
   This applies to every write path — this editor, the single-zone editor, the Advanced item pages, MCP.
-- **Publishing the page publishes its zones.** Any page publish (this toolbar, the Pages list, the page
+- **Publishing the page publishes its zones.** Any page publish (this editor, the Pages list, the page
   form, MCP `publish_content`) publishes the page and every pending zone item under it in one change
   set. The Pages list shows **Live · Changes pending** while zone drafts exist.
 - **Discard changes** returns the page and its widgets to what is live, as new versions recorded in page

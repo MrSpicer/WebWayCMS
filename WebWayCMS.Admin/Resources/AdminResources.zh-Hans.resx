@@ -99,12 +99,6 @@
   <data name="Back" xml:space="preserve">
     <value>返回</value>
   </data>
-  <data name="Back to Page Layouts" xml:space="preserve">
-    <value>返回页面布局</value>
-  </data>
-  <data name="Back to Pages" xml:space="preserve">
-    <value>返回页面</value>
-  </data>
   <data name="Back to listing" xml:space="preserve">
     <value>返回列表</value>
   </data>
@@ -729,9 +723,6 @@
   <data name="Pattern" xml:space="preserve">
     <value>模式</value>
   </data>
-  <data name="Pending changes" xml:space="preserve">
-    <value>待发布的更改</value>
-  </data>
   <data name="Please select a component." xml:space="preserve">
     <value>请选择一个组件。</value>
   </data>
@@ -980,9 +971,6 @@
   </data>
   <data name="Unpublish" xml:space="preserve">
     <value>取消发布</value>
-  </data>
-  <data name="Up to date" xml:space="preserve">
-    <value>已是最新</value>
   </data>
   <data name="Update scheduled" xml:space="preserve">
     <value>已计划更新</value>
@@ -1550,5 +1538,20 @@
   </data>
   <data name="Only a system Admin can let a token work on every site. Revoke it instead." xml:space="preserve">
     <value>只有系统管理员才能允许令牌用于所有站点。请改为撤销该令牌。</value>
+  </data>
+  <data name="Live, up to date" xml:space="preserve">
+    <value>线上，内容最新</value>
+  </data>
+  <data name="Live, unpublished changes" xml:space="preserve">
+    <value>线上，有未发布的更改</value>
+  </data>
+  <data name="No version" xml:space="preserve">
+    <value>无版本</value>
+  </data>
+  <data name="Editor mode" xml:space="preserve">
+    <value>编辑器模式</value>
+  </data>
+  <data name="Zones" xml:space="preserve">
+    <value>区域</value>
   </data>
 </root>

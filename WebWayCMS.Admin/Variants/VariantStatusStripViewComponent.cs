@@ -13,6 +13,7 @@ namespace WebWayCMS.Admin.Variants;
 /// ("English: Live · Français: Draft · Español: Not translated"), replacing the variant switcher's culture row.
 /// Each entry posts the selected-culture change and stays on the item (the <c>AdminCulture</c> flow). Hidden on a
 /// one-culture site, on a culture-neutral screen, in the picker modal, and for a node that is not an item.
+/// <c>tabs</c> draws the entries as a row of tabs (the zone editor) instead of buttons.
 /// </summary>
 [ViewComponent(Name = "VariantStatusStrip")]
 public sealed class VariantStatusStripViewComponent : ViewComponent
@@ -29,7 +30,7 @@ public sealed class VariantStatusStripViewComponent : ViewComponent
         _registry = registry;
     }
 
-    public async Task<IViewComponentResult> InvokeAsync(string? contentType, Guid? nodeId)
+    public async Task<IViewComponentResult> InvokeAsync(string? contentType, Guid? nodeId, bool tabs = false)
     {
         if (nodeId is not { } id || id == Guid.Empty || _registry == null)
             return Content(string.Empty);
@@ -57,15 +58,13 @@ public sealed class VariantStatusStripViewComponent : ViewComponent
                 {
                     Culture = c.Culture,
                     Label = AdminCultureSelection.DisplayName(c.Culture),
-                    State = summary == null
-                        ? "Not translated"
-                        : summary.IsPublished ? (summary.HasDraft ? "Live · Draft" : "Live") : "Draft",
+                    State = VariantItemStates.Of(summary, VariantItemStates.NotTranslated),
                     IsCurrent = string.Equals(c.Culture, selected, StringComparison.OrdinalIgnoreCase),
                 };
             })
             .ToList();
 
-        return View(new VariantStatusStripModel
+        return View(tabs ? "Tabs" : null, new VariantStatusStripModel
         {
             Items = items,
             ReturnUrl = AdminCultureUrls.CultureSwitchReturnUrl(HttpContext),

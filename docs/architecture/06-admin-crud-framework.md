@@ -336,11 +336,15 @@ focused handle — each move is a draft via `POST /api/contentzones/items/{id}/m
 [04 → Moving Items](04-content-zone-framework.md#8a-moving-items-drag-and-drop)). The request sets `PreviewConstants.DraftRequestItemKey`, so
 `PreviewAwareReadContext` serves drafts for it alone. Above the zones:
 
-- **Toolbar** — status tag (Not published / Pending changes / Up to date), **Publish** and
-  **Unpublish** (post to the existing `AdminContentController` actions with `returnUrl` = the editor),
-  **Discard changes** (only when zone drafts are pending; confirm first), **Edit page**, **Back to Pages**.
-- **Tabs** — *Edit zones* (default) and *Preview*, an iframe of `/wadmin/pages/preview/{id}` (redirects
-  to `/_preview/{id}`, which alone reads drafts — the live site is unaffected), reloaded each time the tab opens. The active tab is kept
+- **Header row** (`_PageZonesActions`, in the page header) — the draft status (Not published / Live, unpublished changes /
+  Live, up to date), the *Zones* / *Preview* switch, **Discard changes** (only when zone drafts are pending; confirm first),
+  **Publish** (only when there is something to publish) and a ⋯ menu: what modules add (`AdminSlot.PageEditorActions`),
+  **Edit layout** and **Unpublish**. Publish and Unpublish post to the `AdminContentController` actions with `returnUrl` =
+  the editor. The crumbs lead to the page's form and to the list.
+- **Versions** — the item's languages as tabs under the header, then its segments as pills, each with its state
+  (see [23 §11](23-content-variants.md#11-admin-variant-switcher)). A language tab stays in the editor.
+- **Preview** is an iframe of `/wadmin/pages/preview/{id}` (redirects
+  to `/_preview/{id}`, which alone reads drafts — the live site is unaffected), reloaded each time it opens. The choice is kept
   in the URL hash (`#preview`) so the reload after every zone edit keeps it.
 - **Empty page** — slots are created lazily by the page template, so with none yet the editor loads the
   preview in the background and reloads once (sessionStorage guard) to show the slots it created.

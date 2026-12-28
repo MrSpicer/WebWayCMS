@@ -1,0 +1,96 @@
+@using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Slots
+@using WebWayCMS.Data.Services.Variants
+@using WebWayCMS.Models.ContentZone
+@model PageZonesEditViewModel
+@*
+    The zone editor's end of the page header: the draft status, the Zones / Preview switch, the actions that apply right
+    now (Publish and Discard show only when there is something to publish or discard), and a menu for the rest. Zone edits
+    are drafts until Publish. The crumbs link to the page's form and to the list.
+*@
+@{
+    var contentType = Model.ContentType;
+    var current = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
+    var segment = current.Segment.Length > 0 ? current.Segment : null;
+    var editorUrl = Model.IsLayout
+        ? Url.Action("LayoutZones", "AdminContentZone", new { layoutNodeId = Model.PageNodeId, segment })
+        : Url.Action("PageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId, segment });
+    var (dot, status) = (Model.IsPublished, Model.HasPendingChanges) switch
+    {
+        (false, _) => ("is-draft", "Not published"),
+        (true, true) => ("is-changed", "Live, unpublished changes"),
+        (true, false) => ("is-live", "Live, up to date"),
+    };
+}
+<div class="page-zones-actions">
+    <span class="page-zones-status" data-testid="page-zones-status"><span class="variant-dot @dot" aria-hidden="true"></span>@Localizer.GetString(status)</span>
+
+    <div class="page-zones-mode" role="tablist" aria-label="@Localizer["Editor mode"]">
+        <button type="button" class="button is-small" role="tab" data-tab="zones" id="page-zones-tab-zones" aria-controls="page-zones-panel-zones" aria-selected="true">
+            <span class="icon"><i class="fas fa-th-large" aria-hidden="true"></i></span>
+            <span>@Localizer["Zones"]</span>
+        </button>
+        <button type="button" class="button is-small" role="tab" data-tab="preview" id="page-zones-tab-preview" aria-controls="page-zones-panel-preview" aria-selected="false">
+            <span class="icon"><i class="fas fa-eye" aria-hidden="true"></i></span>
+            <span>@Localizer["Preview"]</span>
+        </button>
+    </div>
+
+    @if (Model.HasPendingZoneChanges)
+    {
+        <form action="@(Model.IsLayout ? Url.Action("DiscardLayoutZones", "AdminContentZone", new { layoutNodeId = Model.PageNodeId }) : Url.Action("DiscardPageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId }))" method="post"
+              data-confirm="@(Model.IsLayout ? Localizer.GetString("Return this page layout and its widgets to what is live? This is recorded in page history and can be undone from there.") : Localizer.GetString("Return this page and its widgets to what is live? This is recorded in page history and can be undone from there."))">
+            @Html.AntiForgeryToken()
+            <partial name="_VariantHidden" />
+            <button type="submit" class="button is-small is-danger is-light">
+                <span class="icon"><i class="fas fa-undo" aria-hidden="true"></i></span>
+                <span>@Localizer["Discard changes"]</span>
+            </button>
+        </form>
+    }
+    @if (Model.HasPendingChanges || !Model.IsPublished)
+    {
+        <form asp-controller="AdminContent" asp-action="Publish" asp-route-contentType="@contentType" asp-route-nodeId="@Model.PageNodeId" method="post">
+            <partial name="_VariantHidden" />
+            <input type="hidden" name="returnUrl" value="@editorUrl" />
+            <button type="submit" class="button is-small is-success">
+                <span class="icon"><i class="fas fa-upload" aria-hidden="true"></i></span>
+                <span>@Localizer["Publish"]</span>
+            </button>
+        </form>
+    }
+
+    <div class="dropdown is-right admin-row-menu">
+        <div class="dropdown-trigger">
+            <button type="button" class="button is-small admin-row-menu-trigger" data-row-menu-trigger data-testid="page-zones-menu"
+                    aria-haspopup="true" aria-expanded="false" aria-controls="page-zones-menu"
+                    aria-label="@Localizer.GetString("More actions for {0}", Model.PageTitle)">
+                <span class="icon"><i class="fas fa-ellipsis-v" aria-hidden="true"></i></span>
+            </button>
+        </div>
+        <div class="dropdown-menu" id="page-zones-menu">
+            <div class="dropdown-content">
+                <partial name="_AdminSlot" model="new AdminSlotModel(AdminSlot.PageEditorActions, Model)" />
+                @if (Model.LayoutNodeId is { } layoutNodeId)
+                {
+                    <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layoutNodeId" asp-route-segment="@segment" class="dropdown-item">
+                        <span class="icon"><i class="fas fa-columns" aria-hidden="true"></i></span>
+                        <span>@Localizer["Edit layout"]</span>
+                    </a>
+                }
+                @if (Model.IsPublished)
+                {
+                    <hr class="dropdown-divider" />
+                    <form asp-controller="AdminContent" asp-action="Unpublish" asp-route-contentType="@contentType" asp-route-nodeId="@Model.PageNodeId" method="post">
+                        <partial name="_VariantHidden" />
+                        <input type="hidden" name="returnUrl" value="@editorUrl" />
+                        <button type="submit" class="dropdown-item">
+                            <span class="icon"><i class="fas fa-ban" aria-hidden="true"></i></span>
+                            <span>@Localizer["Unpublish"]</span>
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,4 +1,4 @@
-// Page zone editor: Edit zones / Preview tabs and the draft preview iframe.
+// Page zone editor: the Zones / Preview switch and the draft preview iframe.
 // No inline script (the CSP forbids it) and no jQuery.
 (function () {
     'use strict';
@@ -8,7 +8,7 @@
     if (!zonesPanel || !previewPanel) return;
 
     const iframe = previewPanel.querySelector('iframe.page-zones-preview');
-    const tabs = Array.from(document.querySelectorAll('.tabs [data-tab]'));
+    const tabs = Array.from(document.querySelectorAll('.page-zones-mode [data-tab]'));
     const isEmpty = zonesPanel.dataset.empty === 'true';
     const reloadGuardKey = 'wwcms:page-zones-discovery:' + window.location.pathname;
 
@@ -20,10 +20,7 @@
 
     function activate(name, updateHash) {
         tabs.forEach(function (tab) {
-            const active = tab.dataset.tab === name;
-            tab.classList.toggle('is-active', active);
-            const link = tab.querySelector('a');
-            if (link) link.setAttribute('aria-selected', active ? 'true' : 'false');
+            tab.setAttribute('aria-selected', tab.dataset.tab === name ? 'true' : 'false');
         });
         zonesPanel.hidden = name !== 'zones';
         previewPanel.hidden = name !== 'preview';
@@ -33,8 +30,7 @@
     }
 
     tabs.forEach(function (tab) {
-        tab.addEventListener('click', function (e) {
-            e.preventDefault();
+        tab.addEventListener('click', function () {
             activate(tab.dataset.tab, true);
         });
     });

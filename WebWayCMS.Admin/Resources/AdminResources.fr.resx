@@ -99,12 +99,6 @@
   <data name="Back" xml:space="preserve">
     <value>Retour</value>
   </data>
-  <data name="Back to Page Layouts" xml:space="preserve">
-    <value>Retour aux mises en page</value>
-  </data>
-  <data name="Back to Pages" xml:space="preserve">
-    <value>Retour aux pages</value>
-  </data>
   <data name="Back to listing" xml:space="preserve">
     <value>Retour à la liste</value>
   </data>
@@ -729,9 +723,6 @@
   <data name="Pattern" xml:space="preserve">
     <value>Modèle</value>
   </data>
-  <data name="Pending changes" xml:space="preserve">
-    <value>Modifications en attente</value>
-  </data>
   <data name="Please select a component." xml:space="preserve">
     <value>Veuillez choisir un composant.</value>
   </data>
@@ -980,9 +971,6 @@
   </data>
   <data name="Unpublish" xml:space="preserve">
     <value>Dépublier</value>
-  </data>
-  <data name="Up to date" xml:space="preserve">
-    <value>À jour</value>
   </data>
   <data name="Update scheduled" xml:space="preserve">
     <value>Mise à jour planifiée</value>
@@ -1550,5 +1538,20 @@
   </data>
   <data name="Only a system Admin can let a token work on every site. Revoke it instead." xml:space="preserve">
     <value>Seul un administrateur système peut autoriser un jeton sur tous les sites. Révoquez-le plutôt.</value>
+  </data>
+  <data name="Live, up to date" xml:space="preserve">
+    <value>En ligne, à jour</value>
+  </data>
+  <data name="Live, unpublished changes" xml:space="preserve">
+    <value>En ligne, modifications non publiées</value>
+  </data>
+  <data name="No version" xml:space="preserve">
+    <value>Aucune version</value>
+  </data>
+  <data name="Editor mode" xml:space="preserve">
+    <value>Mode de l’éditeur</value>
+  </data>
+  <data name="Zones" xml:space="preserve">
+    <value>Zones</value>
   </data>
 </root>

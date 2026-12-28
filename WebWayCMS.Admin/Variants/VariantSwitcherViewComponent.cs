@@ -31,7 +31,11 @@ public sealed class VariantSwitcherViewComponent : ViewComponent
         _registry = registry;
     }
 
-    public IViewComponentResult Invoke()
+    /// <param name="segmentStates">
+    /// The item's state per segment (<see cref="VariantItemStates.SegmentsAsync"/>): when given, the axes are drawn as
+    /// pills, and each segment shows its state.
+    /// </param>
+    public IViewComponentResult Invoke(IReadOnlyDictionary<string, string>? segmentStates = null)
     {
         if (AdminModal.IsModalRequest(Request))
             return Content(string.Empty);
@@ -48,7 +52,7 @@ public sealed class VariantSwitcherViewComponent : ViewComponent
                 var options = ContentVariantAxes.GetOptions(axis, _scope);
                 var hasCurrent = !string.IsNullOrEmpty(current.GetValueOrDefault(axis.Name, string.Empty));
                 return options.Count > 1 || hasCurrent
-                    ? BuildAxis(axis, options, current)
+                    ? BuildAxis(axis, options, current, segmentStates)
                     : null;
             })
             .Where(axis => axis != null)
@@ -57,12 +61,14 @@ public sealed class VariantSwitcherViewComponent : ViewComponent
         if (axes.Count == 0)
             return Content(string.Empty);
 
-        return View(new VariantSwitcherModel { Axes = axes });
+        return View(segmentStates == null ? null : "Pills", new VariantSwitcherModel { Axes = axes });
     }
 
     private VariantAxisModel BuildAxis(
-        IContentVariantAxis axis, IReadOnlyList<ContentVariantAxisOption> options, Dictionary<string, string> current)
+        IContentVariantAxis axis, IReadOnlyList<ContentVariantAxisOption> options, Dictionary<string, string> current,
+        IReadOnlyDictionary<string, string>? segmentStates)
     {
+        var states = axis.Name == "segment" ? segmentStates : null;
         var rendered = new List<VariantAxisOptionModel>();
         foreach (var option in options)
         {
@@ -75,6 +81,7 @@ public sealed class VariantSwitcherViewComponent : ViewComponent
                 Label = option.Label,
                 Url = UrlFor(values),
                 IsCurrent = string.Equals(option.Value, current.GetValueOrDefault(axis.Name, string.Empty), StringComparison.Ordinal),
+                State = states?.GetValueOrDefault(option.Value, VariantItemStates.NoVersion),
             });
         }
 

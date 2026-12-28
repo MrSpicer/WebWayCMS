@@ -1,0 +1,23 @@
+@using WebWayCMS.Admin.Partials
+@using WebWayCMS.Admin.Variants
+@model VariantStatusStripModel
+
+@* The language status strip as a row of tabs under the page header (the zone editor). Each tab posts the
+   selected-culture change (AdminCulture) and stays in the editor (stay), in that language. *@
+<div class="variant-tabs">
+    <div class="container is-fluid variant-tabs-row" role="group" aria-label="@Localizer["Language"]">
+        @foreach (var item in Model.Items)
+        {
+            <form asp-controller="AdminCulture" asp-action="Change" method="post" data-testid="variant-status-item">
+                <input type="hidden" name="culture" value="@item.Culture" />
+                <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                <input type="hidden" name="stay" value="true" />
+                <button type="submit" class="variant-tab" title="@Localizer.GetString("Switch to {0}", item.Label)" aria-current="@(item.IsCurrent ? "true" : null)">
+                    <span class="variant-dot @VariantItemStates.DotClass(item.State)" aria-hidden="true"></span>
+                    <span>@item.Label</span>
+                    <span class="variant-tab-state">@Localizer.GetString(item.State)</span>
+                </button>
+            </form>
+        }
+    </div>
+</div>
