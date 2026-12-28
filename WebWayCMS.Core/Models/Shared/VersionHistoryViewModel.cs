@@ -16,7 +16,7 @@ public sealed class VersionHistoryViewModel
     public string? ReturnUrl { get; set; }
 
     /// <summary>The current draft's version number (a restore's expected version), when known.</summary>
-    public int? CurrentVersionNumber { get; init; }
+    public int? CurrentVersionNumber { get; set; }
 
     public string? ParentKey { get; init; }
     public string? ChildType { get; init; }
@@ -30,7 +30,7 @@ public sealed class VersionHistoryViewModel
     public List<VersionItemViewModel> Versions { get; init; } = new();
 
     /// <summary>
-    /// Keeps only <paramref name="variant"/>'s versions and recomputes "latest" (and the heading) within that variant:
+    /// Keeps only <paramref name="variant"/>'s versions and recomputes "latest", the current version number (and the heading) within that variant:
     /// version numbers count up per variant, so the newest default version says nothing about a translation's. A
     /// combined history already computes latest per widget and is only filtered.
     /// </summary>
@@ -41,6 +41,8 @@ public sealed class VersionHistoryViewModel
         // (the top-level handler reads every variant) must be recomputed after its other rows are dropped.
         var mixed = Versions.Any(v => v.Culture != variant.Culture || v.Segment != variant.Segment);
         Versions.RemoveAll(v => v.Culture != variant.Culture || v.Segment != variant.Segment);
+        if (!IsCombined)
+            CurrentVersionNumber = Versions.FirstOrDefault(v => v.IsCurrentDraft)?.Version ?? (mixed ? null : CurrentVersionNumber);
         if (!mixed || Versions.Count == 0 || IsCombined)
             return;
 

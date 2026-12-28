@@ -643,4 +643,52 @@ public class ContentOperationServiceTests
         });
         await _setup.Articles.Received(1).SaveUpsertAsync(Arg.Is<object>(o => ((OperationForm)o).ListId == _id), Arg.Any<CancellationToken>());
     }
+
+    /// <summary>The save writes version 8; whoever reads the item afterwards finds somebody else's version 9.</summary>
+    private AdminSaveResult SavesEight(ContentVariant variant = default)
+    {
+        SavedVersionScope.Report(_id, variant, 8);
+        Stored(new OperationForm { ExpectedVersionNumber = 9 });
+        return new AdminSaveResult(true, NodeId: _id);
+    }
+
+    [Test]
+    public async Task Writes_GiveTheVersionNumberTheyWrote_NotALaterOne()
+    {
+        Stored(new OperationForm { ExpectedVersionNumber = 7 });
+        var articles = _setup.Articles;
+        articles.SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>()).Returns(_ => SavesEight());
+        articles.PublishAsync(_id, Arg.Any<CancellationToken>()).Returns(_ => SavesEight());
+        articles.UnpublishAsync(_id, Arg.Any<CancellationToken>()).Returns(_ => SavesEight());
+        articles.ReviewAsync(_id, ContentLifecycleAction.Submit, null, Arg.Any<CancellationToken>()).Returns(_ => SavesEight());
+        articles.CreateVariantAsync(_id, "fr", "", null, Arg.Any<CancellationToken>()).Returns(_ => SavesEight(new ContentVariant("fr", "")));
+        articles.MoveRelatedAsync(Arg.Any<string>(), _id, Arg.Any<Guid>(), null, null, Arg.Any<CancellationToken>()).Returns(_ => (SavesEight().Success, null));
+        var s = _setup.Service;
+
+        int?[] numbers =
+        [
+            (await s.UpdateAsync(Caller, "articles", _id, Json("{}"))).VersionNumber,
+            (await s.CreateAsync(Caller, "articles", Json("{}"))).VersionNumber,
+            (await s.PublishAsync(Caller, "articles", _id)).VersionNumber,
+            (await s.UnpublishAsync(Caller, "articles", _id)).VersionNumber,
+            (await s.ReviewAsync(Caller, "articles", _id, "submit", null)).VersionNumber,
+            (await s.CreateVariantAsync(French, "articles", _id)).VersionNumber,
+            (await s.MoveAsync(Caller, new ContentParent("lists", Guid.NewGuid()), "articles", _id)).VersionNumber,
+        ];
+
+        Assert.That(numbers, Is.All.EqualTo(8));
+    }
+
+    [Test]
+    public async Task Writes_ThatFail_OrReportNothing_GiveNoVersionNumber()
+    {
+        _setup.Articles.PublishAsync(_id, Arg.Any<CancellationToken>()).Returns(
+            _ => { SavesEight(); return new AdminSaveResult(false, "No."); },
+            _ => new AdminSaveResult(true));
+
+        var failed = await _setup.Service.PublishAsync(Caller, "articles", _id);
+        var silent = await _setup.Service.PublishAsync(Caller, "articles", _id);
+
+        Assert.That((failed.VersionNumber, silent.VersionNumber), Is.EqualTo(((int?)null, (int?)null)));
+    }
 }

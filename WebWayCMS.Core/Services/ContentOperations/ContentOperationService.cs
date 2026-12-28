@@ -267,7 +267,7 @@ public sealed partial class ContentOperationService : IContentOperations
 
     public Task<ContentOperationResult<AdminSaveResult>> CreateAsync(
         ContentOperationCaller caller, string contentType, JsonElement fields, ContentParent? parent = null, CancellationToken ct = default)
-        => InVariantAsync<AdminSaveResult>(caller, async _ =>
+        => InVariantAsync<AdminSaveResult>(caller, async variant =>
         {
             IAdminCrudHandler? handler;
             string? relation = null;
@@ -301,13 +301,14 @@ public sealed partial class ContentOperationService : IContentOperations
             if (ItemIdOf(model) is { Id: { } named } item && named != Guid.Empty)
                 return new ContentOperationError(ContentFailureKind.Invalid,
                     $"A new item gets its own id: leave '{JsonNamingPolicy.CamelCase.ConvertName(item.Field!)}' out, or update the item instead.", item.Field);
-            return Saved(await handler.SaveUpsertAsync(model, ct));
+            using var written = SavedVersionScope.Begin();
+            return Saved(await handler.SaveUpsertAsync(model, ct), written, null, variant);
         });
 
     public Task<ContentOperationResult<AdminSaveResult>> UpdateAsync(
         ContentOperationCaller caller, string contentType, Guid id, JsonElement fields, int? expectedVersionNumber = null,
         CancellationToken ct = default)
-        => WriteAsync<AdminSaveResult>(caller, contentType, ContentLifecycleAction.Save, id, async (handler, _) =>
+        => WriteAsync<AdminSaveResult>(caller, contentType, ContentLifecycleAction.Save, id, async (handler, variant) =>
         {
             var existing = await ContentOperationRules.GetUpsertForVariantAsync(handler, id, _variantScope, QueryCollection.Empty, ct);
             if (existing == null)
@@ -330,7 +331,7 @@ public sealed partial class ContentOperationService : IContentOperations
             // The save checks it again, in the store, against a write that came in between.
             if (expectedVersionNumber != null)
                 ExpectedVersionOf(model)!.SetValue(model, expectedVersionNumber);
-            return Saved(await handler.SaveUpsertAsync(model, ct));
+            return await SavedAsync(id, variant, () => handler.SaveUpsertAsync(model, ct));
         }, ct);
 
     public Task<ContentOperationResult<ContentDeletion>> DeleteAsync(
@@ -368,16 +369,16 @@ public sealed partial class ContentOperationService : IContentOperations
 
     public Task<ContentOperationResult<AdminSaveResult>> PublishAsync(
         ContentOperationCaller caller, string contentType, Guid id, CancellationToken ct = default)
-        => WriteAsync<AdminSaveResult>(caller, contentType, ContentLifecycleAction.Publish, id, async (handler, _) =>
+        => WriteAsync<AdminSaveResult>(caller, contentType, ContentLifecycleAction.Publish, id, async (handler, variant) =>
             handler.SupportsPublishing
-                ? Saved(await handler.PublishAsync(id, ct))
+                ? await SavedAsync(id, variant, () => handler.PublishAsync(id, ct))
                 : NotSupported($"Content type '{contentType}' does not support publishing."), ct);
 
     public Task<ContentOperationResult<AdminSaveResult>> UnpublishAsync(
         ContentOperationCaller caller, string contentType, Guid id, CancellationToken ct = default)
-        => WriteAsync<AdminSaveResult>(caller, contentType, ContentLifecycleAction.Unpublish, id, async (handler, _) =>
+        => WriteAsync<AdminSaveResult>(caller, contentType, ContentLifecycleAction.Unpublish, id, async (handler, variant) =>
             handler.SupportsPublishing
-                ? Saved(await handler.UnpublishAsync(id, ct))
+                ? await SavedAsync(id, variant, () => handler.UnpublishAsync(id, ct))
                 : NotSupported($"Content type '{contentType}' does not support publishing."), ct);
 
     public async Task<ContentOperationResult<AdminSaveResult>> ReviewAsync(
@@ -392,9 +393,9 @@ public sealed partial class ContentOperationService : IContentOperations
         };
         if (review == null)
             return new ContentOperationError(ContentFailureKind.Invalid, $"Unknown review action '{action}': use submit, approve or reject.");
-        return await WriteAsync<AdminSaveResult>(caller, contentType, review.Value, id, async (handler, _) =>
+        return await WriteAsync<AdminSaveResult>(caller, contentType, review.Value, id, async (handler, variant) =>
             handler.SupportsPublishing
-                ? Saved(await handler.ReviewAsync(id, review.Value, reason, ct))
+                ? await SavedAsync(id, variant, () => handler.ReviewAsync(id, review.Value, reason, ct))
                 : NotSupported($"Content type '{contentType}' does not support review."), ct);
     }
 
@@ -455,7 +456,7 @@ public sealed partial class ContentOperationService : IContentOperations
         var operation = new ContentOperation(action, handler.ContentType, id, Variant: variant);
         if (await ContentOperationRules.RefuseAsync(handler, operation, _lifecycle, ct) is { } refused)
             return refused;
-        return Saved(await write(handler, variant));
+        return await SavedAsync(id, variant, () => write(handler, variant));
     }
 
     // ─── shared ─────────────────────────────────────────────────────────────
@@ -512,10 +513,22 @@ public sealed partial class ContentOperationService : IContentOperations
         };
     }
 
-    /// <summary>The write handler's answer; one it refused is both the answer and the error.</summary>
-    private static ContentOperationResult<AdminSaveResult> Saved(AdminSaveResult result) => new()
+    /// <summary>Runs a write of <paramref name="id"/> and answers with the version number that write left the variant at.</summary>
+    private static async Task<ContentOperationResult<AdminSaveResult>> SavedAsync(Guid id, ContentVariant variant, Func<Task<AdminSaveResult>> write)
+    {
+        using var written = SavedVersionScope.Begin();
+        return Saved(await write(), written, id, variant);
+    }
+
+    /// <summary>
+    /// The write handler's answer; one it refused is both the answer and the error. <paramref name="id"/> is the item written,
+    /// none for a new one, which the answer names.
+    /// </summary>
+    private static ContentOperationResult<AdminSaveResult> Saved(
+        AdminSaveResult result, SavedVersionScope written, Guid? id, ContentVariant variant) => new()
     {
         Value = result,
+        VersionNumber = result is { Success: true } && (id ?? result.NodeId) is { } saved ? written.NumberOf(saved, variant) : null,
         Error = result is { Success: false }
             ? new ContentOperationError(result.FailureKind!.Value, result.ErrorMessage ?? "The change was not made.", result.ErrorField)
             : null,

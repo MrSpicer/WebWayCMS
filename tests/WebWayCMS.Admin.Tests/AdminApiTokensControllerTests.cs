@@ -181,7 +181,7 @@ public class AdminApiTokensControllerTests
 
         Assert.That(await SetSites(TokenOn(Other), Other, Mine), Is.Null, "adds their own");
         Assert.That(await SetSites(TokenOn(Other, Mine), Other), Is.Null, "removes their own");
-        Assert.That(await SetSites(TokenOn(), Mine), Is.Null, "narrows an unlimited token");
+        Assert.That(await SetSites(TokenOn(), Mine), Is.EqualTo("You can only change the sites you administer."), "an unlimited token works on the sites of others");
         Assert.That(await SetSites(TokenOn()), Is.Null, "nothing changes");
         Assert.That(await SetSites(TokenOn(Mine), Mine, Other), Is.EqualTo("You can only change the sites you administer."));
         Assert.That(await SetSites(TokenOn(Mine, Other), Mine), Is.EqualTo("You can only change the sites you administer."));
@@ -204,5 +204,17 @@ public class AdminApiTokensControllerTests
     public async Task Sites_WithoutSiteServices_RefusesAnySite()
     {
         Assert.That(await SetSites(TokenOn(), Mine), Is.EqualTo("You can only change the sites you administer."));
+    }
+
+    [Test]
+    public async Task Sites_SiteAdmin_CannotCutAnUnlimitedTokenOffFromSitesOfOthers()
+    {
+        AsAdminOf(system: false, Mine, Other);
+        Assert.That(await SetSites(TokenOn(), Mine), Is.EqualTo("You can only change the sites you administer."));
+
+        AsAdminOf(system: false, Mine);
+        Assert.That(await SetSites(TokenOn(), Mine), Is.Null, "an Admin of every installed site may");
+        AsAdminOf(system: true, Mine, Other);
+        Assert.That(await SetSites(TokenOn(), Mine), Is.Null, "and so may a system Admin");
     }
 }

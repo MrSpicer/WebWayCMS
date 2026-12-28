@@ -1,5 +1,6 @@
 using NUnit.Framework;
 
+using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Shared;
 
@@ -46,5 +47,35 @@ public class VersionHistoryRestrictTests
             Assert.That(combined.Versions, Has.Count.EqualTo(1));
             Assert.That(new[] { own, combined, empty }.Select(h => h.ItemTitle), Is.All.EqualTo("Item"));
         });
+    }
+
+    [Test]
+    public void CurrentVersionNumber_IsTheVariantsCurrentDraft()
+    {
+        static VersionItemViewModel Current(int version, string culture) => new() { Version = version, Culture = culture, IsCurrentDraft = true };
+        var mixed = History(false, Current(5, ""), Row(4), Current(2, "fr"), Row(1, "fr"));
+        var untranslated = new VersionHistoryViewModel { CurrentVersionNumber = 5, Versions = [Current(5, "")] };
+        var unmarked = new VersionHistoryViewModel { CurrentVersionNumber = 3, Versions = [Row(3, "fr")] };
+        var combined = new VersionHistoryViewModel { IsCombined = true, CurrentVersionNumber = 1, Versions = [Current(7, "fr"), Current(1, "fr")] };
+
+        foreach (var history in new[] { mixed, untranslated, unmarked, combined })
+            history.RestrictToVariant(French);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(mixed.CurrentVersionNumber, Is.EqualTo(2));
+            Assert.That(untranslated.CurrentVersionNumber, Is.Null, "another language's number is no use to this one");
+            Assert.That(unmarked.CurrentVersionNumber, Is.EqualTo(3), "a handler that knows only the number keeps it");
+            Assert.That(combined.CurrentVersionNumber, Is.EqualTo(1), "the container's own, not a nested widget's");
+        });
+    }
+
+    [Test]
+    public void From_MarksTheCurrentDraft()
+    {
+        static VersionItemViewModel RowOf(bool current) => VersionItemViewModel.From(
+            new ContentBlockDTO { Version = new ContentVersion { VersionNumber = 1, IsCurrentDraft = current, Node = new ContentNode() } }, 1, "t");
+
+        Assert.That((RowOf(true).IsCurrentDraft, RowOf(false).IsCurrentDraft), Is.EqualTo((true, false)));
     }
 }

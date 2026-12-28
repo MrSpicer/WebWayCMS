@@ -1,4 +1,5 @@
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 
 namespace WebWayCMS.Services.ContentOperations;
@@ -62,14 +63,17 @@ public sealed partial class ContentOperationService
     private Task<ContentOperationResult<bool>> PlaceAsync(
         ContentOperationCaller caller, ContentParent parent, string childType, ContentLifecycleAction action, Guid nodeId, string failed,
         Func<IAdminCrudHandler, string, Task<(bool Success, string? ErrorMessage)>> place, CancellationToken ct)
-        => InVariantAsync<bool>(caller, async _ =>
+        => InVariantAsync<bool>(caller, async variant =>
         {
             var (child, relation, error) = ResolveContainment(parent, childType);
             if (error != null)
                 return error;
             if (await ContentOperationRules.RefuseAsync(child!, new ContentOperation(action, child!.ContentType, nodeId), _lifecycle, ct) is { } refused)
                 return refused;
+            using var written = SavedVersionScope.Begin();
             var (success, message) = await place(child, relation!);
-            return success ? true : new ContentOperationError(await KindAsync(message, nodeId, ct), message ?? failed);
+            return success
+                ? new ContentOperationResult<bool> { Value = true, VersionNumber = written.NumberOf(nodeId, variant) }
+                : new ContentOperationError(await KindAsync(message, nodeId, ct), message ?? failed);
         });
 }

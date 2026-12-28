@@ -56,6 +56,24 @@ public class AdminCrudModelScheduledPublishTests
     }
 
     [Test]
+    public async Task PublishAsync_DraftWaitingOnItsStart_ReportsTheVersionItScheduled()
+    {
+        _store.GetCurrentDraftAsync(_node, Arg.Any<CancellationToken>()).Returns(new ContentBlockDTO
+        {
+            Version = new ContentVersion
+            {
+                NodeId = _node, VersionNumber = 6, IsCurrentDraft = true, State = ContentVersionState.Draft,
+                CreatedUtc = DateTime.UtcNow.AddMinutes(-5), PublishStartUtc = DateTime.UtcNow.AddHours(2)
+            }
+        });
+
+        using var saved = SavedVersionScope.Begin();
+        await _model.PublishAsync(_node);
+
+        Assert.That(saved.NumberOf(_node, default), Is.EqualTo(6));
+    }
+
+    [Test]
     public async Task PublishAsync_NoScheduleOrNoDraft_PublishesNow()
     {
         CurrentDraft(null);

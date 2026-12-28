@@ -6,6 +6,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.RecycleBin;
 using WebWayCMS.Data.Services.Variants;
@@ -218,5 +219,21 @@ public class ContentOperationServiceHistoryTests
             Assert.That(refused.Error!.Kind, Is.EqualTo(ContentFailureKind.Forbidden));
         });
         await _setup.Bin.Received(1).EmptyAsync(ct: Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task RestoreVersionAsync_GivesTheVersionNumberItWrote_NotALaterOne()
+    {
+        var french = new ContentVariant("fr", "");
+        _setup.Items.VariantOfVersionAsync(_id, Arg.Any<CancellationToken>()).Returns(french);
+        _setup.Articles.RestoreVersionAsync(_id, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            SavedVersionScope.Report(_setup.Node, french, 8);
+            return new AdminSaveResult(true);
+        });
+        _setup.Articles.GetUpsertViewModelAsync(_setup.Node, Arg.Any<IQueryCollection>(), Arg.Any<CancellationToken>())
+            .Returns(new OperationForm { ExpectedVersionNumber = 9 });
+
+        Assert.That((await _setup.Service.RestoreVersionAsync(Caller, "articles", _id)).VersionNumber, Is.EqualTo(8));
     }
 }

@@ -60,7 +60,10 @@ public abstract class ContentApiController : ControllerBase
         return Json(map == null ? result.Value : map(result.Value!));
     }
 
-    /// <summary>What a write that saved the item <paramref name="id"/> answers: the item and its version number now.</summary>
+    /// <summary>
+    /// What a write that saved the item <paramref name="id"/> answers: the item and the version number the write left it at. That
+    /// is read again only for a type whose writes report none: by then it could be somebody else's.
+    /// </summary>
     protected async Task<IActionResult> SavedAsync<T>(
         ContentOperationResult<T> result, ContentOperationCaller caller, string type, Guid? id, CancellationToken ct,
         int status = StatusCodes.Status200OK)

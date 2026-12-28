@@ -1565,6 +1565,23 @@ public class ContentZoneServiceTests
     }
 
     [Test]
+    public async Task MoveItemAsync_ReportsTheItemsVersion_WhetherItWroteOrNot()
+    {
+        var zone = await SeedPageZoneAsync(Guid.NewGuid());
+        var a = Item(zone, ordinal: 1);
+        var b = Item(zone, ordinal: 2, version: 4);
+        await SeedItemsAsync(a, b);
+        var id = b.Version.Node.Id;
+
+        using var saved = SavedVersionScope.Begin();
+        await NewService().MoveItemAsync(id, zone, 1);
+        var unmoved = saved.NumberOf(id, default);
+        await NewService().MoveItemAsync(id, zone, 0);
+
+        Assert.That((unmoved, saved.NumberOf(id, default)), Is.EqualTo(((int?)4, (int?)5)));
+    }
+
+    [Test]
     public async Task MoveItemAsync_PositionIsClamped()
     {
         var zone = await SeedPageZoneAsync(Guid.NewGuid());

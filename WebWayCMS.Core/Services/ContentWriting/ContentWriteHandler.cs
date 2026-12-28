@@ -718,10 +718,11 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
         => RunOnOwnItemAsync(ContentLifecycleAction.Publish, nodeId, async c =>
         {
             var draft = (await Store.GetCurrentDraftAsync(nodeId, c))?.Version;
-            return draft != null && ContentVersionStates.IsPending(draft.State)
-                && await _hooks.CheckPublishAsync(draft, c) is { IsDeferred: true } deferred
-                ? new AdminSaveResult(true, deferred.Message, NodeId: nodeId)
-                : await PublishCoreAsync(nodeId, c);
+            if (draft == null || !ContentVersionStates.IsPending(draft.State)
+                || await _hooks.CheckPublishAsync(draft, c) is not { IsDeferred: true } deferred)
+                return await PublishCoreAsync(nodeId, c);
+            SavedVersionScope.Report(nodeId, new ContentVariant(draft.Culture, draft.Segment), draft.VersionNumber);
+            return new AdminSaveResult(true, deferred.Message, NodeId: nodeId);
         }, ct);
 
     /// <summary>Puts the item's current draft live; runs inside the gate.</summary>

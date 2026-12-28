@@ -660,7 +660,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
             return new ContentWriteResult(false, NotFoundMessage);
 
         if (currentDraft.State == ContentVersionState.Published)
-            return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+            return Written(currentDraft, nodeId, Variant);
 
         // A direct caller (e.g. a page's publish) gets the refusal; a write handler answers a deferred one itself.
         if (await _hooks.CheckPublishAsync(currentDraft, ct) is { } refusal)
@@ -716,8 +716,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
 
         // Report the version this publish archived (at most one Published per variant), so a caller
         // whose follow-up step fails can hand it to RevertPublishAsync.
-        return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId,
-            DisplacedVersionId: otherPublished.Select(v => v.Id).FirstOrDefault());
+        return Written(currentDraft, nodeId, Variant) with { DisplacedVersionId = otherPublished.Select(v => v.Id).FirstOrDefault() };
     }
 
     /// <summary>Only a draft can be sent for approval.</summary>
@@ -758,7 +757,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         currentDraft.ChangeSetId = _changeSetScope.Current;
         await SaveChangesAsync(ct);
         await RecordAsync(nodeId, currentDraft.Id, kind, ct);
-        return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+        return Written(currentDraft, nodeId, Variant);
     }
 
     public async Task<ContentWriteResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)
@@ -781,7 +780,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
             await SaveChangesAsync(ct);
             if (published.Count > 0)
                 await RecordAsync(nodeId, currentDraft.Id, ContentChangeKind.Unpublished, ct);
-            return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+            return Written(currentDraft, nodeId, Variant);
         }
 
         if (currentDraft.State == ContentVersionState.Published)
@@ -790,10 +789,10 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
             currentDraft.ChangeSetId = _changeSetScope.Current;
             await SaveChangesAsync(ct);
             await RecordAsync(nodeId, currentDraft.Id, ContentChangeKind.Unpublished, ct);
-            return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+            return Written(currentDraft, nodeId, Variant);
         }
 
-        return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+        return Written(currentDraft, nodeId, Variant);
     }
 
     /// <summary>
@@ -881,7 +880,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         var currentDraft = await TrackedCurrentDraftAsync(nodeId, variant, ct);
 
         if (currentDraft != null && currentDraft.VersionId == versionId)
-            return new ContentWriteResult(true, VersionId: versionId, NodeId: nodeId);
+            return Written(currentDraft.Version, nodeId, variant);
 
         var maxNumber = await MaxVersionNumberAsync(nodeId, variant, ct);
         var newNumber = maxNumber + 1;
@@ -940,7 +939,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         }
 
         await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.Restored, variant, ct);
-        return new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId);
+        return Written(newVersion, nodeId, variant);
     }
 
     /// <summary>The change note of a draft a recycle bin restore brings back.</summary>
@@ -1057,7 +1056,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
 
         var existing = await _versions.InVariant(variant).FirstOrDefaultAsync(v => v.NodeId == nodeId && v.IsCurrentDraft, ct);
         if (existing != null)
-            return new ContentWriteResult(true, VersionId: existing.Id, NodeId: nodeId);
+            return Written(existing, nodeId, variant);
 
         var source = sourceVersionId is { } id
             ? await _set.Include(e => e.Version).FirstOrDefaultAsync(e => e.VersionId == id && e.Version.NodeId == nodeId, ct)
@@ -1099,7 +1098,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         }
 
         await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.Created, variant, ct);
-        return new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId);
+        return Written(newVersion, nodeId, variant);
     }
 
     /// <summary>The default variant is kept; deleting it is always refused.</summary>
@@ -1328,7 +1327,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
 
         _set.Add(entity);
         await SaveChangesAsync(ct);
-        return new ContentWriteResult(true, VersionId: version.Id, NodeId: node.Id);
+        return Written(version, node.Id, Variant);
     }
 
     /// <remarks>
@@ -1434,7 +1433,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
             throw;
         }
 
-        return (new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId), startsVariant);
+        return (Written(newVersion, nodeId, Variant), startsVariant);
     }
 
     /// <summary>
@@ -1570,6 +1569,13 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         => await _set.InVariant(variant)
                .Where(e => e.Version.NodeId == nodeId)
                .MaxAsync(e => (int?)e.Version.VersionNumber, ct) is { } max ? max + 1 : 0;
+
+    /// <summary>A success that leaves <paramref name="current"/> as the variant's current draft, told to the open <see cref="SavedVersionScope"/>.</summary>
+    private static ContentWriteResult Written(ContentVersion current, Guid nodeId, ContentVariant variant)
+    {
+        SavedVersionScope.Report(nodeId, variant, current.VersionNumber);
+        return new ContentWriteResult(true, VersionId: current.Id, NodeId: nodeId);
+    }
 
     /// <summary>Reports one successful write to the lifecycle gate, under the change set open now.</summary>
     private Task RecordAsync(Guid nodeId, Guid versionId, ContentChangeKind kind, CancellationToken ct)

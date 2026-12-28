@@ -7,6 +7,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
 
 namespace WebWayCMS.Data.Tests.Lifecycle;
@@ -259,6 +260,30 @@ public class ContentLifecycleTests
 
         // The outer run, then the handler's own run: each asked the guard.
         await guard.Received(2).CheckAsync(Arg.Any<ContentLifecycleRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task RunAsync_WhatAHandlerWrites_IsNotTheCallersSavedVersion()
+    {
+        var node = Guid.NewGuid();
+        var handler = Substitute.For<IContentLifecycleHandler>();
+        handler.HandleAsync(Arg.Any<ContentLifecycleEvent>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            SavedVersionScope.Report(node, default, 9);
+            return Task.CompletedTask;
+        });
+        var lifecycle = new LifecycleHarness(NewHarness([]).Context, null, handler).Lifecycle;
+
+        using var saved = SavedVersionScope.Begin();
+        await lifecycle.RunAsync(SavePage, async c =>
+        {
+            SavedVersionScope.Report(node, default, 8);
+            await lifecycle.RecordAsync(LifecycleHarness.Change(), c);
+            return 1;
+        }, _ => 0);
+
+        await handler.ReceivedWithAnyArgs(1).HandleAsync(default!, default);
+        Assert.That(saved.NumberOf(node, default), Is.EqualTo(8));
     }
 
     [Test]

@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Http;
 
 using WebWayCMS.Controllers.Admin.Handlers;
+using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Lifecycle;
+using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.Shared;
 
 namespace WebWayCMS.Services.ContentOperations;
@@ -52,27 +54,26 @@ public sealed partial class ContentOperationService
         ContentOperationCaller caller, string contentType, Guid versionId, int? expectedVersionNumber = null, CancellationToken ct = default)
         => OnVersionAsync<AdminSaveResult>(caller, contentType, ContentLifecycleAction.Restore, async handler =>
         {
+            using var written = SavedVersionScope.Begin();
             var result = expectedVersionNumber.HasValue
                 ? await handler.RestoreVersionAsync(versionId, expectedVersionNumber, ct)
                 : await handler.RestoreVersionAsync(versionId, ct);
             if (result is { Success: false, ErrorMessage: IAdminCrudHandler.VersionNotFoundMessage })
                 return ContentOperationRules.VersionNotFound(versionId);
             var node = _items == null ? null : await _items.NodeOfVersionAsync(versionId, ct);
-            return Saved(result) with
-            {
-                NodeId = node,
-                VersionNumber = result.Success && node is { } id ? await RestoredNumberAsync(handler, id, versionId, ct) : null,
-            };
+            var variant = node == null ? null : await _items!.VariantOfVersionAsync(versionId, ct);
+            var answer = Saved(result, written, node, variant ?? ContentVariant.Default) with { NodeId = node };
+            return result.Success && node is { } id && variant is { } restored && answer.VersionNumber == null
+                ? answer with { VersionNumber = await RestoredNumberAsync(handler, id, restored, ct) }
+                : answer;
         }, ct);
 
     /// <summary>
-    /// The item's version number after a restore of <paramref name="versionId"/>, in that version's own language and segment:
-    /// the restore writes there, whatever variant the caller named, and each variant counts its versions separately.
+    /// The item's version number after a restore whose handler reported none, in the restored version's own language and
+    /// segment: the restore writes there, whatever variant the caller named, and each variant counts its versions separately.
     /// </summary>
-    private async Task<int?> RestoredNumberAsync(IAdminCrudHandler handler, Guid nodeId, Guid versionId, CancellationToken ct)
+    private async Task<int?> RestoredNumberAsync(IAdminCrudHandler handler, Guid nodeId, ContentVariant variant, CancellationToken ct)
     {
-        if (await _items!.VariantOfVersionAsync(versionId, ct) is not { } variant)
-            return null;
         using var scope = _variantScope?.Use(variant);
         return VersionNumberOf(await handler.GetUpsertViewModelAsync(nodeId, QueryCollection.Empty, ct));
     }

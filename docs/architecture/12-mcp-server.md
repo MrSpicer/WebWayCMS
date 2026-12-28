@@ -75,7 +75,7 @@ The tokens belong to the Accounts module, which stores, lists and validates them
 **A token can be limited to sites** (`ApiTokenSites`): its user picks them on the same page, when creating it or later. The
 endpoint answers 403 on a host name of any other site. `/wadmin/apitokens` shows each token's sites,
 and an Admin can change them there: a site Admin only adds or takes away sites they administer, and never the last one (no
-site means every site). There is no MCP tool for
+site means every site). For the same reason only an Admin of every installed site can limit a token that has none. There is no MCP tool for
 tokens, on purpose: an agent must not be able to widen the token it was given or make itself another.
 
 **A token can be limited to permissions** (`ApiTokens.Permissions`): **Full access** (the user's rights), **Read only**

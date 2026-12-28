@@ -15,7 +15,7 @@ public sealed record ContentOperationResult<T>
     /// <summary>The fields (camelCase) of a form that were emptied because the caller may not view them.</summary>
     public IReadOnlyList<string> HiddenFields { get; init; } = [];
 
-    /// <summary>The version number of the item's current draft in the caller's variant (after a version's restore, in that version's), where the operation knows it.</summary>
+    /// <summary>The version number of the item's current draft in the caller's variant (after a version's restore, in that version's), where the operation knows it: for a write, the number that write left it at.</summary>
     public int? VersionNumber { get; init; }
 
     /// <summary>The item, where the operation finds it out and its caller did not name it (a version's restore).</summary>

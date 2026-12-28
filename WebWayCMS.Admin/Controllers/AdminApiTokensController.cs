@@ -79,7 +79,11 @@ public class AdminApiTokensController : Controller
         var changed = current.Except(wanted).Concat(wanted.Except(current)).ToList();
         if (changed.Count == 0)
             return null;
-        var administered = (await AdministeredSitesAsync(await InstalledSitesAsync(ct), ct)).Select(s => s.Id).ToHashSet();
+        var installed = await InstalledSitesAsync(ct);
+        // No site is every site, so the first one takes the token away from all the others.
+        if (current.Count == 0)
+            changed.AddRange(installed.Select(s => s.Id));
+        var administered = (await AdministeredSitesAsync(installed, ct)).Select(s => s.Id).ToHashSet();
         if (!changed.TrueForAll(administered.Contains))
             return "You can only change the sites you administer.";
         // No site is every site, so taking the last one away would open the sites of others too.

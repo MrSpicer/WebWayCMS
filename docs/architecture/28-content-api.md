@@ -93,6 +93,12 @@ version restore: the write is refused with **412** when the item has changed sin
 and answers **409**; when both are sent and differ, that is a 400. On any other write `If-Match` is a 400, because nothing would check
 it. Neither is required.
 
+A write answers with the version number it left the item at, also when somebody else saved again before the answer was sent: the next
+`If-Match` with it is then refused. The store reports that number to the `SavedVersionScope` that `IContentOperations` opens around
+the write; a write handler that does not save through `IContentStore` calls `SavedVersionScope.Report` itself, or the number is read
+after the write. In the list of an item's versions, `currentVersionNumber` is the selected variant's current draft, which a restore can
+expect.
+
 A version restore writes in the restored version's own language and segment, whatever `?culture=` says; the version number and `ETag` it
 answers are that variant's.
 

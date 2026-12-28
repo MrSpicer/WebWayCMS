@@ -864,6 +864,8 @@ public sealed class ContentZoneService : IContentZoneService
         // so a drop can never silently overwrite a concurrent edit.
         if (expectedVersionNumber.HasValue && item.Version.VersionNumber != expectedVersionNumber.Value)
             return (false, ContentStore<ContentZoneItemDTO>.StaleVersionMessage);
+        // A move to where the widget already is saves nothing.
+        SavedVersionScope.Report(itemNodeId, new ContentVariant(item.Version.Culture, item.Version.Segment), item.Version.VersionNumber);
 
         using (UseDefaultZoneVariant())
         if (await _zoneStore.GetCurrentDraftAsync(targetZoneNodeId, ct) == null)
