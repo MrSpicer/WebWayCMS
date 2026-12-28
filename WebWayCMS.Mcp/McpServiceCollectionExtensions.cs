@@ -34,10 +34,7 @@ public static class McpServiceCollectionExtensions
         // endpoint's policy uses it. AddMcp() serves the RFC 9728 protected resource metadata the
         // challenge points at; it lists no authorization servers, because tokens are issued in the
         // admin (Identity → Manage → API tokens), not through an OAuth flow.
-        services.AddMemoryCache();
-        services.AddSingleton<McpAuthFailureThrottle>();
         services.AddScoped<IMcpCaller, HttpMcpCaller>();
-        services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, McpTokenSiteAuthorizationHandler>();
         services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, McpTokenAuthenticationHandler>(McpTokenAuthenticationHandler.SchemeName, null)
             // No display name: Identity lists every scheme that has one as an external login provider, which

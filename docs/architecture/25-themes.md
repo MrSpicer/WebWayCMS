@@ -80,16 +80,18 @@ isolated host reads them from its tenant copy. A change to either column is a pu
 and the mirrored save updates an isolated host's tenant stamp.
 
 `ISiteService.SetThemesAsync(siteId, publicTheme, adminTheme)` validates each name against installed themes and their
-supported sides (an empty/null value clears that side), saves, mirrors and invalidates the site registry. Its result is
+supported sides (an empty/null value clears that side; a side that keeps its theme is not checked, so one whose package was
+removed doesn't block a change of the other side), saves, mirrors and invalidates the site registry. Its result is
 `(bool Success, string? ErrorMessage)`.
 
 A seed `site` block may name `"publicTheme"` and `"adminTheme"`. Each fills only a null stored value; an existing value is
 never replaced, so a restart cannot undo an administrator's choice. Clearing a theme while the seed names one lasts only
 until the next boot.
 
-A name that is not installed (or does not support the side) logs a warning once per site and name and renders without a
-theme; it is never an error page. `Themes:Ignore` (`Admin`, `Public` or `All`, read once at startup) turns themes off for
-that side. `Public` or `All` also removes the public theme from account pages, so a broken public theme cannot lock
+A name that is not installed (or does not support the side) renders without a theme; it is never an error page. The first
+rendering of that side, a request, a draft preview or the zone editor, logs a warning: once per site and name in each process
+(`SiteThemeResolution`). `Themes:Ignore` (`Admin`, `Public` or `All`, read once at startup) turns themes off for
+that side: nothing of the theme is rendered, offered in a picker, or counted when a page layout's file is looked up. `Public` or `All` also removes the public theme from account pages, so a broken public theme cannot lock
 administrators out of signing in.
 
 ### Which theme applies
@@ -103,8 +105,13 @@ administrators out of signing in.
 | Zone editor: the screen around the zones | admin |
 | Zone editor: `edit.*` widget views, slots and pickers | that of the page edited (a page layout's zones use public) |
 
+A page is an **admin page** when its URL is under `/wadmin` (`IPageThemeResolver`): its published route's URL, or, for a page
+that was never published, the one its draft would get (an explicit route item, else its slug below its nearest published
+parent). The default language decides, since every language of a page is on the same side.
+
 The request middleware selects public or admin after site resolution (`/wadmin` and `/api` are admin; Identity is public).
-A post-routing middleware switches a draft preview to the previewed page's theme. The zone editor opens the page's theme
+A post-routing middleware switches a draft preview to the previewed page's theme, with the request's own
+`IPageThemeResolver` (scoped: it reads the site's tenant's database). The zone editor opens the page's theme
 around each `ContentZone` invocation in its view, so the admin layout around it keeps the admin theme. Page forms record
 the page theme on the request for pickers rendered after the action; registry form/property endpoints do the same from
 `itemId`/`zoneId`. Slot discovery outside a request (`ContentZoneModel`) opens the zone's page theme around discovery.
@@ -113,7 +120,8 @@ the page theme on the request for pickers rendered after the action; registry fo
 
 Lookup order is: the active theme (`/Themes/{name}/Views/...`), the host's `Views/`, then CMS packages' compiled views.
 
-1. `ThemeViewLocationExpander` prepends `/Themes/{name}` to every view location (including Razor Pages area locations) and
+1. `ThemeViewLocationExpander` prepends `/Themes/{name}` to every view location, areas included
+   (`/Themes/{name}/Areas/{area}/Views/{controller}/{view}.cshtml`, `/Themes/{name}/Areas/{area}/Pages/…`), and
    writes the theme into `ViewLocationExpanderContext.Values`, so MVC's lookup cache is keyed by theme.
 2. `ThemeRazorViewEngine` (a `RazorViewEngine` subclass, replaced as `IRazorViewEngine`) re-tries absolute `/Views/...` and
    `~/Views/...` paths under `/Themes/{name}` before the base path. It must be a subclass: `RazorViewEngine` passes itself
@@ -121,6 +129,9 @@ Lookup order is: the active theme (`/Themes/{name}/Views/...`), the host's `View
 3. `IThemeContext` is ambient (`AsyncLocal`, like `ISiteScope`): `Current` is the theme name, `Use` opens a request/side
    scope, and `UseForPage` marks a page-specific scope. `PageThemeRequest` records the page theme on a request when a
    result's pickers render after an action returns.
+
+A host may turn on Razor runtime compilation (`AddRazorRuntimeCompilation()`, as the TestHost does in Development): a theme's
+compiled views are found the same way. Changes to a theme's `.cshtml` files still need a build.
 
 `PageControllerBase.View` falls back to the controller's default view (with a warning) when a stored page `ViewName` is not
 found in the active theme or base views. Widgets already fall back between variants and to `default`; a missing page layout

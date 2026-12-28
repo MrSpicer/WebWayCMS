@@ -97,4 +97,25 @@ public class DataRetentionOptionsTests
 
         public Task<int> RunAsync(IServiceProvider services, DateTime cutoffUtc, CancellationToken ct = default) => Task.FromResult(0);
     }
+
+    [TestCase(null, null, true)]
+    [TestCase("true", true, true)]
+    [TestCase("False", false, true)]
+    [TestCase("maybe", null, false)]
+    public void Enabled_IsReadAndChecked(string? value, bool? expected, bool valid)
+    {
+        var options = Read(value == null ? [] : new() { ["DataRetention:Enabled"] = value });
+        var result = new DataRetentionOptionsValidator().Validate(null, options);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(options.Enabled, Is.EqualTo(expected));
+            Assert.That(options.Days, Is.Empty);
+            Assert.That(result.Succeeded, Is.EqualTo(valid));
+            Assert.That(result.Failures ?? [], valid ? Is.Empty : Has.One.Contains("DataRetention:Enabled must be true or false"));
+        });
+    }
+
+    [Test]
+    public void PerTenant_IsOffUnlessARuleSaysSo() => Assert.That(((IDataRetentionRule)new Rule("Logs")).PerTenant, Is.False);
 }

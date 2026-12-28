@@ -26,7 +26,7 @@ public class RecycleBinToolsetTests
         _permissions = Substitute.For<IPermissionService>();
         _permissions.CheckAsync(Arg.Any<PermissionSubject>(), Arg.Any<PermissionRequest>(), Arg.Any<CancellationToken>())
             .Returns(new PermissionDecision(true, PermissionDecisionReason.Rule));
-        _tools = new RecycleBinToolset(_bin, TestCaller.Admin, _permissions);
+        _tools = Toolsets.RecycleBin(_bin, TestCaller.Admin, _permissions);
     }
 
     [Test]
@@ -35,7 +35,7 @@ public class RecycleBinToolsetTests
         Assert.Multiple(() =>
         {
             Assert.That(() => new RecycleBinToolset(null!, TestCaller.Admin), Throws.ArgumentNullException);
-            Assert.That(() => new RecycleBinToolset(_bin, null!), Throws.ArgumentNullException);
+            Assert.That(() => Toolsets.RecycleBin(_bin, null!), Throws.ArgumentNullException);
         });
     }
 
@@ -118,7 +118,7 @@ public class RecycleBinToolsetTests
         _bin.EmptyAsync(null, Arg.Any<CancellationToken>()).Returns((3, 1));
 
         var result = await _tools.EmptyRecycleBin();
-        var refused = new RecycleBinToolset(_bin, TestCaller.Admin);
+        var refused = Toolsets.RecycleBin(_bin, TestCaller.Admin);
 
         Assert.Multiple(async () =>
         {

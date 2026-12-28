@@ -77,6 +77,18 @@ public class CmsModuleOrderTests
     }
 
     [Test]
+    public void AddModule_DependencyThatNeedsTheCatalog_OnAnIsolatedHost_SaysSo()
+    {
+        var isolated = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Tenancy:Mode"] = "Isolated" }).Build();
+        var builder = new WebWayCmsBuilder(new ServiceCollection(), isolated, CmsHostKinds.Rendering);
+        builder.AddModule(new ConfigurableModule<int> { NeedsCatalog = true });
+
+        Assert.That(() => builder.AddModule(new ConfigurableModule<string> { DependsOn = [typeof(ConfigurableModule<int>)] }),
+            Throws.InvalidOperationException.With.Message.Contains("does not apply to this kind of host (isolated)"));
+    }
+
+    [Test]
     public void AddModule_DependencyAdded_Configures()
     {
         var module = new ConfigurableModule<int> { DependsOn = [typeof(OtherModule)] };
@@ -95,6 +107,7 @@ public class CmsModuleOrderTests
         {
             Assert.That(module.HostKinds, Is.EqualTo(CmsHostKinds.All));
             Assert.That(module.DependsOn, Is.Empty);
+            Assert.That(module.NeedsCatalog, Is.False);
         });
     }
 }

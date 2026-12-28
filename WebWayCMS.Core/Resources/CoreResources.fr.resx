@@ -1167,8 +1167,8 @@
   <data name="The default tenant cannot be disabled." xml:space="preserve">
     <value>Le locataire par défaut ne peut pas être désactivé.</value>
   </data>
-  <data name="This user has grants outside this site; only a system Admin can delete them permanently." xml:space="preserve">
-    <value>Cet utilisateur possède des autorisations hors de ce site ; seul un Admin système peut le supprimer définitivement.</value>
+  <data name="This user has access or content on other sites; only a system Admin can delete them permanently." xml:space="preserve">
+    <value>Cet utilisateur a des accès ou du contenu sur d'autres sites ; seul un Admin système peut le supprimer définitivement.</value>
   </data>
   <data name="That setting is not allowed for a site." xml:space="preserve">
     <value>Ce paramètre n'est pas autorisé pour un site.</value>
@@ -1244,6 +1244,9 @@
   </data>
   <data name="This item is in the recycle bin: restore it first." xml:space="preserve">
     <value>Cet élément est dans la corbeille : restaurez-le d'abord.</value>
+  </data>
+  <data name="You are not allowed to redact this content." xml:space="preserve">
+    <value>Vous n'êtes pas autorisé à anonymiser ce contenu.</value>
   </data>
   <data name="You are not allowed to permanently delete this content." xml:space="preserve">
     <value>Vous n'êtes pas autorisé à supprimer définitivement ce contenu.</value>

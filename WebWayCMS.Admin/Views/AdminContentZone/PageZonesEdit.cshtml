@@ -1,4 +1,5 @@
 @using Microsoft.Extensions.DependencyInjection
+@using WebWayCMS.Admin.Variants
 @using WebWayCMS.Data.Services.Variants
 @using WebWayCMS.Models.ContentZone
 @using WebWayCMS.Services.Themes
@@ -10,9 +11,6 @@
     var variant = Context.RequestServices.GetService<IContentVariantScope>()?.Current ?? ContentVariant.Default;
     var previewCulture = variant.Culture.Length > 0 ? variant.Culture : null;
     var segment = variant.Segment.Length > 0 ? variant.Segment : null;
-    var editorUrl = Model.IsLayout
-        ? Url.Action("LayoutZones", "AdminContentZone", new { layoutNodeId = Model.PageNodeId, segment })
-        : Url.Action("PageZones", "AdminContentZone", new { pageNodeId = Model.PageNodeId, segment });
     var header = new AdminPageHeaderModel((string)ViewData["Title"]!)
     {
         Crumbs =
@@ -20,95 +18,18 @@
             new AdminCrumb(Localizer.Name(Model.ListLabel), Url.Action("Index", "AdminContent", new { contentType })!),
             new AdminCrumb(Model.PageTitle, Url.Action("Edit", "AdminContent", new { contentType, id = Model.PageNodeId, segment })!),
         ],
+        Actions = @<text>@await Html.PartialAsync("~/Views/AdminContentZone/_PageZonesActions.cshtml", Model)</text>,
     };
+    var segmentStates = await VariantItemStates.SegmentsAsync(Context.RequestServices, contentType, Model.PageNodeId, Context.RequestAborted);
 }
 
 <partial name="_AdminPageHeader" model="header" />
+@* The item's versions: a tab per language, then a pill per segment. Both are hidden where there is only one. *@
+@await Component.InvokeAsync("VariantStatusStrip", new { contentType = Model.ContentType, nodeId = Model.PageNodeId, tabs = true })
 
 <div class="container is-fluid admin-page-body">
 
-    @* Toolbar: draft status plus the page's (or layout's) publish actions. Zone edits below are drafts until Publish. *@
-    <div class="level box py-2 mb-3 page-zones-toolbar">
-        <div class="level-left">
-            @await Component.InvokeAsync("VariantStatusStrip", new { contentType = Model.ContentType, nodeId = Model.PageNodeId })
-            @await Component.InvokeAsync("VariantSwitcher")
-            <div class="level-item">
-                @if (!Model.IsPublished)
-                {
-                    <span class="tag is-warning">@Localizer["Not published"]</span>
-                }
-                else if (Model.HasPendingChanges)
-                {
-                    <span class="tag is-warning">@Localizer["Pending changes"]</span>
-                }
-                else
-                {
-                    <span class="tag is-success">@Localizer["Up to date"]</span>
-                }
-            </div>
-        </div>
-        <div class="level-right">
-            <div class="level-item">
-                <div class="buttons are-small">
-                    <form asp-controller="AdminContent" asp-action="Publish" asp-route-contentType="@contentType" asp-route-nodeId="@Model.PageNodeId" method="post" class="is-inline-block">
-                        <partial name="_VariantHidden" />
-                        <input type="hidden" name="returnUrl" value="@editorUrl" />
-                        <button type="submit" class="button is-success" @(Model.HasPendingChanges || !Model.IsPublished ? "" : "disabled")>
-                            <span class="icon"><i class="fas fa-upload" aria-hidden="true"></i></span>
-                            <span>@Localizer["Publish"]</span>
-                        </button>
-                    </form>
-                    @if (Model.HasPendingZoneChanges)
-                    {
-                        <form action="@(Model.IsLayout ? Url.Action("DiscardLayoutZones", new { layoutNodeId = Model.PageNodeId }) : Url.Action("DiscardPageZones", new { pageNodeId = Model.PageNodeId }))" method="post" class="is-inline-block"
-                              data-confirm="@(Model.IsLayout ? Localizer.GetString("Return this page layout and its widgets to what is live? This is recorded in page history and can be undone from there.") : Localizer.GetString("Return this page and its widgets to what is live? This is recorded in page history and can be undone from there."))">
-                            @Html.AntiForgeryToken()
-                            <partial name="_VariantHidden" />
-                            <button type="submit" class="button is-danger is-light">
-                                <span class="icon"><i class="fas fa-undo" aria-hidden="true"></i></span>
-                                <span>@Localizer["Discard changes"]</span>
-                            </button>
-                        </form>
-                    }
-                    @if (Model.IsPublished)
-                    {
-                        <form asp-controller="AdminContent" asp-action="Unpublish" asp-route-contentType="@contentType" asp-route-nodeId="@Model.PageNodeId" method="post" class="is-inline-block">
-                            <partial name="_VariantHidden" />
-                            <input type="hidden" name="returnUrl" value="@editorUrl" />
-                            <button type="submit" class="button is-warning is-light">@Localizer["Unpublish"]</button>
-                        </form>
-                    }
-                    <partial name="_AdminSlot" model="new WebWayCMS.Admin.Slots.AdminSlotModel(WebWayCMS.Admin.Slots.AdminSlot.PageEditorActions, Model)" />
-                    @if (Model.LayoutNodeId is { } layoutNodeId)
-                    {
-                        <a asp-controller="AdminContentZone" asp-action="LayoutZones" asp-route-layoutNodeId="@layoutNodeId" asp-route-segment="@segment" class="button">
-                            <span class="icon"><i class="fas fa-columns" aria-hidden="true"></i></span>
-                            <span>@Localizer["Edit layout"]</span>
-                        </a>
-                    }
-                    <a asp-controller="AdminContent" asp-action="Edit" asp-route-contentType="@contentType" asp-route-id="@Model.PageNodeId" asp-route-segment="@segment" class="button">@(Model.IsLayout ? Localizer["Edit page layout"] : Localizer["Edit page"])</a>
-                    <a asp-controller="AdminContent" asp-action="Index" asp-route-contentType="@contentType" class="button">@(Model.IsLayout ? Localizer["Back to Page Layouts"] : Localizer["Back to Pages"])</a>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="tabs is-boxed mb-0" role="tablist">
-        <ul>
-            <li class="is-active" data-tab="zones">
-                <a href="#zones" role="tab" id="page-zones-tab-zones" aria-controls="page-zones-panel-zones" aria-selected="true">
-                    <span class="icon is-small"><i class="fas fa-th-large" aria-hidden="true"></i></span>
-                    <span>@Localizer["Edit zones"]</span>
-                </a>
-            </li>
-            <li data-tab="preview">
-                <a href="#preview" role="tab" id="page-zones-tab-preview" aria-controls="page-zones-panel-preview" aria-selected="false">
-                    <span class="icon is-small"><i class="fas fa-eye" aria-hidden="true"></i></span>
-                    <span>@Localizer["Preview"]</span>
-                </a>
-            </li>
-        </ul>
-    </div>
+    @await Component.InvokeAsync("VariantSwitcher", new { segmentStates })
 
     <div id="page-zones-panel-zones" class="page-zones-panel" role="tabpanel" aria-labelledby="page-zones-tab-zones"
          data-empty="@(Model.Slots.Count == 0 ? "true" : "false")">

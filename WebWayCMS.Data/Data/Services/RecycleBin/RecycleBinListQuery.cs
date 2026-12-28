@@ -14,6 +14,6 @@ public sealed record RecycleBinListQuery(string? ContentType = null, int Skip = 
     /// </summary>
     public Expression<Func<ContentVersion, bool>>? Visible { get; init; }
 
-    /// <summary>With <see cref="Visible"/>: the entries of items this user created are listed too.</summary>
+    /// <summary>With <see cref="Visible"/>: the entries whose every content item this user created are listed too.</summary>
     public Guid? CreatedBy { get; init; }
 }

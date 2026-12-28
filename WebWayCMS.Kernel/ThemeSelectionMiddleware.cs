@@ -1,11 +1,10 @@
-using System.Collections.Concurrent;
-
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Themes;
 using WebWayCMS.Services.Themes;
+using WebWayCMS.Startup;
 
 namespace WebWayCMS;
 
@@ -15,8 +14,6 @@ namespace WebWayCMS;
 /// </summary>
 public sealed class ThemeSelectionMiddleware
 {
-    private static readonly ConcurrentDictionary<(Guid SiteId, string Theme), byte> Warned = new();
-
     private readonly RequestDelegate _next;
     private readonly ISiteResolver _resolver;
     private readonly ISiteRegistry _registry;
@@ -61,20 +58,7 @@ public sealed class ThemeSelectionMiddleware
 
     private string? ResolveTheme(Guid siteId, bool admin)
     {
-        var name = admin ? _registry.ThemesOf(siteId)?.AdminTheme : _registry.ThemesOf(siteId)?.PublicTheme;
-        if (string.IsNullOrWhiteSpace(name))
-            return null;
-
-        var installed = _catalog.Find(name);
-        if (installed != null && (admin ? installed.SupportsAdmin : installed.SupportsPublic))
-            return installed.Name;
-
-        if (Warned.TryAdd((siteId, name), 0))
-        {
-            Serilog.Log.ForContext<ThemeSelectionMiddleware>().Warning(
-                "Site {SiteId} names theme '{Theme}' for the {Side} side, but it is not installed or does not support that side; rendering without a theme.",
-                siteId, name, admin ? "admin" : "public");
-        }
-        return null;
+        var themes = _registry.ThemesOf(siteId);
+        return SiteThemeResolution.Resolve(_catalog, siteId, admin ? themes?.AdminTheme : themes?.PublicTheme, admin);
     }
 }

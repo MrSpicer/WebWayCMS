@@ -84,6 +84,20 @@ public class PermissionLifecycleGuardTests
     }
 
     [Test]
+    public async Task CheckAsync_ACreateInANamedParent_IsUnderTheParentAndItsParents()
+    {
+        await Guard().CheckAsync(Request(ContentLifecycleAction.Save, null, Page) with { ParentNodeId = Zone });
+
+        var request = _asked.Single().Request;
+        Assert.Multiple(() =>
+        {
+            Assert.That(request.Permission, Is.EqualTo(ContentPermissions.Create));
+            Assert.That(request.NodeId, Is.Null);
+            Assert.That(request.Ancestors, Is.EqualTo(new[] { Zone, Page }));
+        });
+    }
+
+    [Test]
     public async Task CheckAsync_AReorder_IsAMoveOfTheParentsChildren()
     {
         await Guard().CheckAsync(Request(ContentLifecycleAction.Reorder, Zone, Page));

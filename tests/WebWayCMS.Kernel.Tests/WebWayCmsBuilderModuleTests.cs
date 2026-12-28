@@ -73,6 +73,25 @@ public class WebWayCmsBuilderModuleTests
         Assert.That(builder.SkippedAssemblies, Is.EqualTo(new[] { module.GetType().Assembly.GetName().Name }));
     }
 
+    [TestCase("Isolated", true, false)]
+    [TestCase("Isolated", false, true)]
+    [TestCase("Catalog", true, true)]
+    [TestCase(null, true, true)]
+    public void AddModule_ThatNeedsTheCatalog_IsSkippedOnAnIsolatedHost(string? mode, bool needsCatalog, bool configured)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Tenancy:Mode"] = mode }).Build();
+        var builder = new WebWayCmsBuilder(new ServiceCollection(), configuration, CmsHostKinds.Rendering);
+        var module = Substitute.For<IWebWayCmsModule>();
+        module.HostKinds.Returns(CmsHostKinds.All);
+        module.NeedsCatalog.Returns(needsCatalog);
+
+        builder.AddModule(module);
+
+        module.Received(configured ? 1 : 0).Configure(Arg.Any<IWebWayCmsBuilder>());
+        Assert.That(builder.SkippedAssemblies, Has.Count.EqualTo(configured ? 0 : 1));
+    }
+
     [Test]
     public void AddMigrationsContext_WithoutADatabase_AddsNothing()
     {

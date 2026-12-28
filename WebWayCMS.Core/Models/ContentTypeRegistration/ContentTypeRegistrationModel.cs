@@ -13,15 +13,14 @@ namespace WebWayCMS.Models.ContentTypeRegistration;
 /// <summary>
 /// Admin CRUD for the content type registry (<c>/wadmin/contenttypes</c>, Admin only). Registrations come from
 /// code (the boot sync inserts one per registered content type), so they can be edited, published and restored,
-/// never created or deleted here or over MCP; an edit changes only the admin-owned fields.
+/// never created here or over MCP; an edit changes only the admin-owned fields. A delete is permanent, and the next start
+/// registers a type again that the code still has.
 /// </summary>
 public sealed class ContentTypeRegistrationModel : ContentWriteHandler<ContentTypeRegistrationDTO>
 {
     public const string ContentTypeKey = "contenttypes";
 
     public const string CreateRefusedMessage = "Content type registrations are created from code (a registered content store), not here.";
-
-    public const string DeleteRefusedMessage = "Content type registrations are managed by code and can't be deleted.";
 
     private readonly IContentStore<ContentTypeRegistrationDTO> _store;
 
@@ -65,11 +64,11 @@ public sealed class ContentTypeRegistrationModel : ContentWriteHandler<ContentTy
     {
         var vm = (ContentTypeRegistrationUpsertViewModel)model;
         if (vm.NodeId is not { } nodeId || nodeId == Guid.Empty)
-            return new AdminSaveResult(false, CreateRefusedMessage);
+            return AdminSaveResult.NotSupported(CreateRefusedMessage);
 
         var existing = await _store.GetCurrentDraftAsync(nodeId, ct);
         if (existing == null)
-            return new AdminSaveResult(false, "Content type registration not found.");
+            return AdminSaveResult.NotFound("Content type registration not found.");
 
         // The key and CLR type stay as the code synced them, whatever the form or an MCP caller sent.
         var dto = existing with
@@ -90,14 +89,8 @@ public sealed class ContentTypeRegistrationModel : ContentWriteHandler<ContentTy
         return await SaveDraftAsync(dto, vm, "Save failed.", ct);
     }
 
-    protected override Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteCoreAsync(Guid id, CancellationToken ct = default)
-        => Task.FromResult<(bool, string?, int)>((false, DeleteRefusedMessage, 0));
-
     /// <summary>Startup recreates registrations from code: a delete removes one for good.</summary>
     public override bool UsesRecycleBin => false;
-
-    protected override Task<bool> DeleteSelfAsync(Guid id, CancellationToken ct = default)
-        => Task.FromResult(false);
 
     public override Task<object?> GetRestoreVersionViewModelAsync(Guid historicalId, CancellationToken ct = default)
         => MapRestoreAsync(historicalId, ToUpsertViewModel, ct);

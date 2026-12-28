@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The management API: the content operations as JSON over HTTP, at /api/content. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- The OpenAPI document takes its descriptions from the XML comments. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <Description>A JSON API for managing content of every type.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WebWayCMS.ContentApi.Tests" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <ProjectReference Include="..\WebWayCMS.Kernel\WebWayCMS.Kernel.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Accounts\WebWayCMS.Accounts.csproj" />
+    <ProjectReference Include="..\WebWayCMS.Admin\WebWayCMS.Admin.csproj" />
+  </ItemGroup>
+</Project>

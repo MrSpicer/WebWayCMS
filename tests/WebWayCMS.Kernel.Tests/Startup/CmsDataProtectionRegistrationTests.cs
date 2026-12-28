@@ -13,6 +13,7 @@ using Microsoft.Extensions.Options;
 using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
+using WebWayCMS.Data.Services.Tenancy;
 
 namespace WebWayCMS.Host.Tests.Startup;
 
@@ -55,6 +56,25 @@ public class CmsDataProtectionRegistrationTests
 
         Assert.That(sp.GetRequiredService<IOptions<DataProtectionOptions>>().Value.ApplicationDiscriminator,
             Is.EqualTo("my-site"));
+    }
+
+    [Test]
+    public void IsolatedHost_ProtectsWithTheKeysOfTheTenantItServes()
+    {
+        (string, string?)[] isolated =
+        [
+            ("Tenancy:Mode", "Isolated"),
+            ("Tenancy:Tenants:0:TenantId", Guid.NewGuid().ToString()), ("Tenancy:Tenants:0:ConnectionString", "Host=localhost;Database=a"),
+            ("Tenancy:Tenants:1:TenantId", Guid.NewGuid().ToString()), ("Tenancy:Tenants:1:ConnectionString", "Host=localhost;Database=b"),
+        ];
+        using var sp = Build(isolated);
+        using var ownKeys = Build([.. isolated, ("DataProtection:PersistToDatabase", "false")]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sp.GetRequiredService<IDataProtectionProvider>(), Is.InstanceOf<IsolatedDataProtectionProvider>());
+            Assert.That(ownKeys.GetRequiredService<IDataProtectionProvider>(), Is.Not.InstanceOf<IsolatedDataProtectionProvider>());
+        });
     }
 
     [Test]

@@ -64,4 +64,17 @@ public class MediaToolsetTests
         Assert.That(result, Is.Empty);
         await _library.Received(1).ListAsync(5, 10, Arg.Any<CancellationToken>());
     }
+
+    [Test]
+    public async Task ListMedia_LeavesOutAFileTheCallerIsNotServed()
+    {
+        _library.ListAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns([new MediaBlobDTO { Hash = "seen", ContentType = "image/png" }, new MediaBlobDTO { Hash = "hidden", ContentType = "image/png" }]);
+        var access = Substitute.For<IMediaAccess>();
+        access.RefusedAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(new HashSet<string> { "hidden" });
+
+        var result = await new MediaToolset(_library, access).ListMedia();
+
+        Assert.That(result.Select(m => m.Hash), Is.EqualTo(new[] { "seen" }));
+    }
 }

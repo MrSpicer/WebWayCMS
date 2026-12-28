@@ -195,7 +195,7 @@ Every change to a page or its widgets records a **page history entry** — the p
 its zones (nested zones included) as they were right after that change, with a note such as "Added
 ContentBlock to Main" — and every publish records a **Published** entry (what went live). Every save of a
 widget is also its own version, so a single widget's history shows each edit, move and removal. In the page zone editor
-(`/wadmin/contentzones/page/{nodeId}`), the toolbar's **History** button lists the entries. Each one can
+(`/wadmin/contentzones/page/{nodeId}`), **History** in the ⋯ menu lists the entries. Each one can
 be viewed (what changed against the previous entry), compared with the current draft, previewed (the
 page and its widgets as they were; everything else as published now), deleted, or **reverted to**. A
 revert restores the page and all of its widgets as drafts; widgets added since are removed (as inactive

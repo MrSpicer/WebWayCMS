@@ -20,6 +20,7 @@ namespace WebWayCMS;
 internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
 {
     private readonly bool _withDatabase;
+    private readonly bool _isIsolated;
     private readonly HashSet<string> _skippedAssemblies = new(StringComparer.Ordinal);
     private readonly List<Assembly> _assemblies = new();
     private readonly List<Assembly> _themeAssemblies = new();
@@ -39,6 +40,7 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
         Services = services ?? throw new ArgumentNullException(nameof(services));
         _withDatabase = withDatabase;
         Configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+        _isIsolated = configuration.GetSection(TenancyOptions.SectionName).Get<TenancyOptions>() is { IsIsolated: true };
     }
 
     public IServiceCollection Services { get; }
@@ -47,7 +49,7 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
 
     public CmsHostKinds HostKind { get; }
 
-    /// <summary>Names of the assemblies of modules that do not apply to this kind of host.</summary>
+    /// <summary>Names of the assemblies of modules that do not apply to this kind of host, or need the catalog an isolated one lacks.</summary>
     internal IReadOnlyCollection<string> SkippedAssemblies => _skippedAssemblies;
 
     internal IReadOnlyList<Assembly> Assemblies => _assemblies;
@@ -138,11 +140,11 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
     }
 
     public IWebWayCmsBuilder AddContentType<T>(string contentTypeKey, string? displayName = null, string? pluralDisplayName = null,
-        Data.Services.ContentTypes.ContentTypeScope scope = Data.Services.ContentTypes.ContentTypeScope.Site)
+        Data.Services.ContentTypes.ContentTypeScope scope = Data.Services.ContentTypes.ContentTypeScope.Site, bool delivered = true)
         where T : class, IVersionedContent
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(contentTypeKey);
-        CmsRenderingRegistration.AddContentStore<T>(Services, contentTypeKey, displayName, pluralDisplayName, scope);
+        CmsRenderingRegistration.AddContentStore<T>(Services, contentTypeKey, displayName, pluralDisplayName, scope, delivered);
         return this;
     }
 
@@ -227,7 +229,7 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
         var type = module.GetType();
         if (_moduleTypes.Contains(type))
             return this;
-        if (!module.HostKinds.HasFlag(HostKind))
+        if (!module.HostKinds.HasFlag(HostKind) || (_isIsolated && module.NeedsCatalog))
         {
             _otherHostModuleTypes.Add(type);
             _skippedAssemblies.Add(type.Assembly.GetName().Name!);
@@ -241,7 +243,7 @@ internal sealed class WebWayCmsBuilder : IWebWayCmsBuilder
             throw new InvalidOperationException(
                 $"WebWayCMS module '{type.FullName}' needs module '{dependency.FullName}', which "
                 + (_otherHostModuleTypes.Contains(dependency)
-                    ? $"does not apply to this kind of host ({HostKind})."
+                    ? $"does not apply to this kind of host ({(_isIsolated ? "isolated" : HostKind)})."
                     : "is not installed. Reference its package, or add it before this module."));
         }
 

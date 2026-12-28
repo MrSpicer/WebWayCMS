@@ -174,8 +174,16 @@ public sealed class RecycleBinStore : IRecycleBinStore
                 .Where(visible)
                 .Select(v => v.NodeId);
             var createdBy = query.CreatedBy;
-            var own = _context.Set<ContentNode>().Where(n => createdBy != null && n.CreatedBy == createdBy).Select(n => n.Id);
-            entries = entries.Where(e => allowed.Contains(e.NodeId) || own.Contains(e.NodeId));
+            var nodes = _context.Set<ContentNode>();
+            // The user's own: they created the translated item, or every content item in the entry (its zones and widgets
+            // count as the page's), which is who may purge it without the permission (PermissionLifecycleGuard).
+            entries = entries.Where(e => allowed.Contains(e.NodeId)
+                || (createdBy != null
+                    && nodes.Any(n => n.Id == e.NodeId && n.CreatedBy == createdBy)
+                    && (e.Culture != null
+                        || !e.Members.Any(m => nodes.Any(n => n.Id == m.NodeId
+                            && n.CreatedBy != createdBy
+                            && n.ContentTypeKey != "contentzones" && n.ContentTypeKey != "contentzoneitems")))));
         }
         var total = await entries.CountAsync(ct);
         var page = await entries

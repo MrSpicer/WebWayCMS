@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 using Serilog;
 
@@ -8,6 +9,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Scheduling;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Tenancy;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Users;
@@ -21,7 +23,8 @@ namespace WebWayCMS.Scheduling;
 /// bump and the lifecycle event all apply as for a click in the admin. It acts as the user who set the date (the
 /// gate checks that user's current roles), or as the system when the system set it. A schedule that cannot run
 /// stays due: it is retried every tick and logged once per process (and again after it succeeds and fails anew).
-/// Every site is run in turn, in its own <see cref="ISiteScope"/>; one that fails as a whole does not stop the others.
+/// Every site this host serves is run in turn, in its own <see cref="ISiteScope"/>, then what a tenant's sites share, once
+/// per tenant in its database; one that fails as a whole does not stop the others.
 /// </summary>
 public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
 {
@@ -33,14 +36,17 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
 
     private readonly IServiceScopeFactory _scopes;
     private readonly ISiteRegistry? _sites;
+    private readonly TenancyOptions _tenancy;
     private readonly ConcurrentDictionary<(Guid VersionId, ScheduledActionKind Kind), byte> _failing = new();
     private readonly ILogger _logger = Log.ForContext<ScheduledPublishingRunner>();
 
     /// <param name="sites">The sites to run; null: the current one only.</param>
-    public ScheduledPublishingRunner(IServiceScopeFactory scopes, ISiteRegistry? sites = null)
+    /// <param name="tenancy">The tenants and sites this host serves; null: all.</param>
+    public ScheduledPublishingRunner(IServiceScopeFactory scopes, ISiteRegistry? sites = null, IOptions<TenancyOptions>? tenancy = null)
     {
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _sites = sites;
+        _tenancy = tenancy?.Value ?? new TenancyOptions();
     }
 
     public async Task<int> RunOnceAsync(CancellationToken ct = default)
@@ -50,7 +56,7 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
 
         var succeeded = 0;
         var failures = new List<Exception>();
-        foreach (var siteId in _sites.SiteIds.Where(_sites.IsTenantActive).ToList())
+        foreach (var siteId in _sites.ServedSites(_tenancy))
         {
             using var site = new SiteScope().Use(siteId);
             try
@@ -63,8 +69,10 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
             }
         }
 
-        using (new SiteScope().UseNoSite())
+        foreach (var tenantId in _sites.TenantsToRun(_tenancy))
         {
+            using var tenant = TenantOverrideScope.Use(tenantId);
+            using var noSite = new SiteScope().UseNoSite();
             try
             {
                 succeeded += await RunPassAsync(tenantOnly: true, ct);
@@ -77,7 +85,7 @@ public sealed class ScheduledPublishingRunner : IScheduledPublishingRunner
 
         return failures.Count == 0
             ? succeeded
-            : throw new AggregateException("Scheduled publishing failed for a site.", failures);
+            : throw new AggregateException("Scheduled publishing failed for a site or tenant.", failures);
     }
 
     /// <summary>Runs what is due in the current site, or (tenant-only) for tenant-scoped content in the current tenant.</summary>

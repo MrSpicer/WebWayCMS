@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.StaticAssets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
 
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Caching;
@@ -40,6 +41,7 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
     private readonly CmsHealthCheckOptions _healthOptions;
     private readonly ISiteContext? _siteContext;
     private readonly ISiteRegistry? _sites;
+    private readonly OutputCacheVaryOptions _vary;
 
     public CmsPublicOutputCachePolicy(
         ICmsCacheGeneration generation,
@@ -47,7 +49,8 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
         IOptions<UncachedPathOptions> uncachedPaths,
         IOptions<CmsHealthCheckOptions>? healthOptions = null,
         ISiteContext? siteContext = null,
-        ISiteRegistry? sites = null)
+        ISiteRegistry? sites = null,
+        IOptions<OutputCacheVaryOptions>? vary = null)
     {
         _generation = generation ?? throw new ArgumentNullException(nameof(generation));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
@@ -55,6 +58,7 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
         _healthOptions = healthOptions?.Value ?? new CmsHealthCheckOptions();
         _siteContext = siteContext;
         _sites = sites;
+        _vary = vary?.Value ?? new OutputCacheVaryOptions();
     }
 
     public ValueTask CacheRequestAsync(OutputCacheContext context, CancellationToken cancellationToken = default)
@@ -90,6 +94,9 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
             // The catch-all route puts the page path in the query-less slug, but admin pages pass
             // ?role= and friends: vary on the whole query string.
             context.CacheVaryByRules.QueryKeys = "*";
+            foreach (var (_, headers) in _vary.HeadersByPath.Where(v => OnSegment(request.Path, v.Key)))
+                context.CacheVaryByRules.HeaderNames = StringValues.Concat(
+                    context.CacheVaryByRules.HeaderNames, headers.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
             context.Tags.Add(tenant is null ? Tag : $"{Tag}:{tenant}");
             context.ResponseExpirationTimeSpan = _options.OutputCacheExpiration;
         }
@@ -120,7 +127,6 @@ public sealed class CmsPublicOutputCachePolicy : IOutputCachePolicy
         return default;
     }
 
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private Guid? Tenant()
     {
         if (_siteContext == null || _sites == null)

@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 using WebWayCMS.Admin.Localization;
+using WebWayCMS.Admin.Navigation;
 using WebWayCMS.Admin.Slots;
 using WebWayCMS.Caching;
 using WebWayCMS.Controllers.Admin;
@@ -49,7 +50,10 @@ public sealed class AdminModule : IWebWayCmsModule
             o.ConstraintMap["notreserved"] = typeof(NotReservedConstraint);
             o.ConstraintMap[AdminContentTypeConstraint.Name] = typeof(AdminContentTypeConstraint);
         });
+        services.AddSingleton(new AdminNavLink("/wadmin/apitokens", "API Tokens"));
         services.AddScoped<IAdminHandlerRegistry, AdminHandlerRegistry>();
+        // What the MCP tools and the management API do with content, over the admin handlers.
+        services.AddScoped<WebWayCMS.Services.ContentOperations.IContentOperations, WebWayCMS.Services.ContentOperations.ContentOperationService>();
         services.AddCmsBootStep(CmsBootPosition.BeforeRegistrations, "Content type and relation checks", CmsRelationValidator.ValidateAsync);
         // The selected-culture cookie sets the request culture and write variant before routing, so the Dashboard and
         // the admin editors load the selected culture (an unknown/disabled tag falls back to default).

@@ -87,6 +87,8 @@ public sealed class EfEditorPresenceStore : IEditorPresenceStore
         // The rows carry no site: only those on an item the current site can see count (the node set is site-filtered).
         if (_context.SiteFilterEnabled)
             rows = rows.Where(p => _context.Set<ContentNode>().Any(n => n.Id == p.NodeId));
+        // Nobody edits an item in the recycle bin, or one in the tree of a page there.
+        rows = rows.Where(p => !_context.Set<ContentNode>().Any(n => n.IsDeleted && (n.Id == p.NodeId || n.Id == p.RootNodeId)));
         if (nodeIds is not null)
         {
             if (nodeIds.Count == 0)

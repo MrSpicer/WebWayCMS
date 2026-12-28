@@ -681,4 +681,10 @@
   <data name="Delete {0} permanently? Their roles, logins, passkeys, API tokens and profile go too, and the email becomes free. This cannot be undone. This also cancels {1} pending scheduled publish(es): {2}." xml:space="preserve">
     <value>永久删除 {0}？其角色、登录方式、通行密钥、API 令牌和资料也会一并删除，该电子邮箱将被释放。此操作无法撤销。这还会取消 {1} 个待处理的计划发布：{2}。</value>
   </data>
+  <data name="Role renamed to '{0}'. The item rules of this role could not be changed in the database of: {1}." xml:space="preserve">
+    <value>角色已重命名为“{0}”。无法在以下数据库中更改此角色的项目规则：{1}。</value>
+  </data>
+  <data name="Role '{0}' deleted. The item rules of this role could not be changed in the database of: {1}." xml:space="preserve">
+    <value>已删除角色“{0}”。无法在以下数据库中更改此角色的项目规则：{1}。</value>
+  </data>
 </root>

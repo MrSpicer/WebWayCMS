@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 using System.ComponentModel;
 
 using ModelContextProtocol;
@@ -14,7 +12,6 @@ namespace WebWayCMS.Mcp;
 
 /// <summary>MCP tools to read and change scoped role grants for a site (site Admin) or tenant/system (system Admin).</summary>
 [McpServerToolType]
-[ExcludeFromCodeCoverage]
 public sealed class SiteGrantToolset
 {
     private readonly ISiteGrantService _grants;

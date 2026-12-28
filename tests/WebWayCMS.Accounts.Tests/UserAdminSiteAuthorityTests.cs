@@ -8,6 +8,7 @@ using NSubstitute;
 
 using NUnit.Framework;
 
+using WebWayCMS.Accounts.PersonalData;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Sites;
@@ -60,7 +61,8 @@ public class UserAdminSiteAuthorityTests
         tenant.TenantId.Returns(TenantDefaults.DefaultTenantId);
         var site = Substitute.For<ISiteContext>();
         site.SiteId.Returns(Site);
-        _service = new UserAdminService(_context, _users, roles, [], tenant, site);
+        _service = new UserAdminService(_context, _users, roles, [], tenant, site,
+            personalData: Substitute.For<IPersonalDataService>()); // allows no purge
 
         _systemAdmin = await UserAsync("system@example.com", ("Admin", SiteGrantScope.System, null));
         _siteAdmin = await UserAsync("site@example.com", ("Admin", SiteGrantScope.Site, Site));

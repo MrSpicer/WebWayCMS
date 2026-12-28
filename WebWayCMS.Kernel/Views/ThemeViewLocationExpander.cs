@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.Extensions.DependencyInjection;
 
 using WebWayCMS.Services.Themes;
 
@@ -11,7 +12,9 @@ internal sealed class ThemeViewLocationExpander : IViewLocationExpander
     public void PopulateValues(ViewLocationExpanderContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        context.Values[ThemeKey] = ThemeContext.Ambient;
+        // The options hold one expander for every request, so the host's theme context comes from the request's services.
+        var services = context.ActionContext.HttpContext?.RequestServices;
+        context.Values[ThemeKey] = services?.GetService<IThemeContext>() is { } themes ? themes.Current : ThemeContext.Ambient;
     }
 
     public IEnumerable<string> ExpandViewLocations(ViewLocationExpanderContext context, IEnumerable<string> viewLocations)

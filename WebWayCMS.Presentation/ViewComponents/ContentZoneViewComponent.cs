@@ -272,48 +272,14 @@ public class ContentZoneViewComponent : ViewComponent
             }
         }
 
-        ViewData[WidgetContext.ViewDataKey] = context.Push(new WidgetContextFrame
-        {
-            Kind = WidgetContextFrameKind.Zone,
-            NodeId = vm.Id,
-            Slot = zoneName ?? vm.Name,
-            ZoneItems = items
-                .OrderBy(i => i.Ordinal)
-                .Select(i => new WidgetContextZoneItem(i.Id, i.ComponentName, i.Ordinal, i.ComponentProperties))
-                .ToList()
-        });
+        ViewData[WidgetContext.ViewDataKey] = context.Push(WidgetContextFrames.OfZone(vm, zoneName ?? vm.Name));
     }
 
-    /// <summary>
-    /// The root frame: the page itself (type <c>pages</c>) and the targets of its configuration's relations
-    /// (<c>config.*</c> rows on the page's version, typed by the page controller's configuration type).
-    /// </summary>
+    /// <summary>The root frame, with the settings type its page type declares.</summary>
     private async Task<WidgetContextFrame> PageFrameAsync(PageDTO page, CancellationToken ct)
     {
-        var subjects = new List<WidgetContextSubject> { new(page.Version.Node.Id, WidgetInheritOptionsProvider.PageContentType, null) };
-
         var pageControllers = HttpContext.RequestServices?.GetService<IPageControllerRegistry>();
-        var configType = pageControllers == null
-            ? null
-            : (await pageControllers.GetByNameAsync(page.ControllerName, ct))?.ConfigurationType;
-        if (configType != null)
-        {
-            var relations = page.Version.EffectiveRelations().ToList();
-            foreach (var declared in RelationProperties.Describe(configType))
-            {
-                subjects.AddRange(relations
-                    .Where(r => r.Name == RelationProperties.ConfigPrefix + declared.Name)
-                    .OrderBy(r => r.Ordinal)
-                    .Select(r => new WidgetContextSubject(r.TargetNodeId, declared.Attribute.TargetContentType, declared.Name)));
-            }
-        }
-
-        return new WidgetContextFrame
-        {
-            Kind = WidgetContextFrameKind.Page,
-            NodeId = page.Version.Node.Id,
-            ComponentName = page.ControllerName,
-            Subjects = subjects
-        };
+        return WidgetContextFrames.OfPage(
+            page, pageControllers == null ? null : (await pageControllers.GetByNameAsync(page.ControllerName, ct))?.ConfigurationType);
     }
 }

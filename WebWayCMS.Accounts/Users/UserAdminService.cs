@@ -33,7 +33,7 @@ public sealed class UserAdminService : IUserAdminService
     public const string DeletedMessage = "This user is deleted. Restore the user first.";
     public const string OutsideSiteMessage = "This user has access outside this site; only a system Admin can change their account.";
     public const string RolesOutsideSiteMessage = "This user has roles that apply beyond this site; only a system Admin can remove them.";
-    public const string PurgeOutsideSiteMessage = "This user has grants outside this site; only a system Admin can delete them permanently.";
+    public const string PurgeOutsideSiteMessage = "This user has access or content on other sites; only a system Admin can delete them permanently.";
 
     private readonly AccountsDbContext _context;
     private readonly UserManager<IdentityUser> _users;
@@ -693,26 +693,14 @@ public sealed class UserAdminService : IUserAdminService
         if (profile?.IsDeleted != true)
             return UserAdminResult.Fail("Delete the user first; only a deleted user can be deleted permanently.");
 
-        if (_personalData != null)
-        {
-            if (!await _personalData.CanPurgeAsync(actorId, user.Id, ct))
-                return UserAdminResult.Fail(PurgeOutsideSiteMessage);
-            var erasureRoles = await AllRolesAsync(user, ct);
-            var erased = await _personalData.EraseAsync(user.Id, ct);
-            if (!erased.Success)
-                return UserAdminResult.Fail(erased.ErrorMessage ?? "The user could not be erased.");
-            RecordEverywhere(user, erasureRoles, []);
-            Audit(actorId, "permanently deleted", user);
-            return UserAdminResult.Ok(user.Id);
-        }
-
-        if (await OutsideSiteAsync(actorId, user.Id, ct) != null)
+        // Never the account alone: that would leave the user's data behind.
+        var personalData = _personalData ?? throw new InvalidOperationException("A permanent delete needs the personal data service.");
+        if (!await personalData.CanPurgeAsync(actorId, user.Id, ct))
             return UserAdminResult.Fail(PurgeOutsideSiteMessage);
-
         var roles = await AllRolesAsync(user, ct);
-        var deleted = await _users.DeleteAsync(user);
-        if (!deleted.Succeeded)
-            return Fail(deleted);
+        var erased = await personalData.EraseAsync(user.Id, ct);
+        if (!erased.Success)
+            return UserAdminResult.Fail(erased.ErrorMessage ?? "The user could not be erased.");
         RecordEverywhere(user, roles, []);
 
         Audit(actorId, "permanently deleted", user);
@@ -782,12 +770,11 @@ public sealed class UserAdminService : IUserAdminService
         await _context.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         _changes?.Record(AccessChange.RoleRenamed(oldName!, newName));
-        // The rules follow the role; a tenant database that can't be reached is logged by the rule service.
-        if (_permissionRules != null)
-            await _permissionRules.RenameRoleAsync(oldName!, newName, ct);
+        // The rules follow the role; the role is renamed already, so a tenant database that can't be reached is a warning.
+        var warning = _permissionRules == null ? null : (await _permissionRules.RenameRoleAsync(oldName!, newName, ct)).ErrorMessage;
 
         _logger.Information("User management: {Actor} renamed role {Role} to {NewRole}", actorId, oldName, newName);
-        return UserAdminResult.Ok();
+        return UserAdminResult.Ok() with { Warning = warning };
     }
 
     public async Task<UserAdminResult> DeleteRoleAsync(string name, string actorId, CancellationToken ct = default)
@@ -806,11 +793,10 @@ public sealed class UserAdminService : IUserAdminService
         if (!deleted.Succeeded)
             return Fail(deleted);
         _changes?.Record(AccessChange.RoleDeleted(role.Name!));
-        if (_permissionRules != null)
-            await _permissionRules.DeleteRoleAsync(role.Name!, ct);
+        var warning = _permissionRules == null ? null : (await _permissionRules.DeleteRoleAsync(role.Name!, ct)).ErrorMessage;
 
         _logger.Information("User management: {Actor} deleted role {Role}", actorId, role.Name);
-        return UserAdminResult.Ok();
+        return UserAdminResult.Ok() with { Warning = warning };
     }
 
     public async Task RecordLoginAsync(string userId, CancellationToken ct = default)

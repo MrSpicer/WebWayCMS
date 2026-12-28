@@ -136,7 +136,7 @@ consume the whole thing as a NuGet package.
 | **Localization / multilingual content** | Yes — per-language versions, publish state, slugs and URLs, with fallback; admin UI in 4 languages | Yes | Yes | Yes | Yes |
 | **User role-based permissions** | Yes — Allow/Deny rules per role on content types, fields, widgets, page types and items, per site, tenant or globally | Yes | Yes | Yes | Yes |
 | **Multi-site / multi-tenant** | Yes — sites by host name, a database per tenant, isolated render hosts; managed through seed files and MCP, no admin screens yet (see [docs/architecture/19-sites.md](docs/architecture/19-sites.md)) | Yes | Yes | Yes | Yes |
-| **Headless** | Coming soon* | Yes | Yes (native for XM Cloud) | Yes (Content Delivery API) | Yes |
+| **Headless** | Yes (JSON delivery and management APIs) | Yes | Yes (native for XM Cloud) | Yes (Content Delivery API) | Yes |
 | **Content approval/workflow engine** | Partial — submit, approve and reject per content type; a configurable workflow engine coming later* (lifecycle guards and events exist as the hook) | Yes, configurable | Yes, configurable | Yes, configurable | Yes, configurable |
 | **Personalization / A-B testing** | Coming later* (segment variants exist as the hook; a host supplies the segments and the rule that picks one per visitor) | Yes, first-class | Yes, first-class | Limited, via marketplace packages | Yes, first-class |
 
@@ -213,6 +213,25 @@ revoke any token at `/wadmin/apitokens`.
 
 The endpoint is only mapped by the admin bootstrap path; a rendering-only host never exposes it.
 See [docs/architecture/12-mcp-server.md](docs/architecture/12-mcp-server.md).
+
+### Content API (optional)
+
+Two JSON APIs, both **off by default**:
+
+- **Delivery** (`/content-api`): published items, and pages by URL with their zones and widgets, for a front end of your own. Turning it
+  on returns the published items of **every** content type to anyone, your own types included, unless they opt out.
+- **Management** (`/api/content`, admin hosts): everything the admin does with content, for programs with an API token whose user has the
+  `api.use` permission.
+
+```jsonc
+"ContentDelivery": {
+  "Enabled": true,
+  "AllowedOrigins": [ "https://www.example.com" ]   // sites whose pages may read it in a browser
+},
+"ContentApi": { "Enabled": true }
+```
+
+See [docs/architecture/28-content-api.md](docs/architecture/28-content-api.md).
 
 ### CKEditor license key (optional)
 

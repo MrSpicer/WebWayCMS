@@ -204,9 +204,9 @@ public class ContentZoneApiController : ControllerBase
                     IsActive = true
                 };
                 WidgetConfigurationJson.ApplyRelations(item.Version, configType, relations);
+                ZoneRelations.Place(item.Version, zoneNodeId, 0);
                 if (await SettingsRefusalAsync(null, null, item, ct) is { } createRefused)
                     return createRefused;
-                ZoneRelations.Place(item.Version, zoneNodeId, 0);
 
                 var createdItem = await _service.AddItemAsync(zoneNodeId, item, ct);
 

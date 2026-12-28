@@ -68,6 +68,7 @@ public class LoggingRetentionTests
             Assert.That(rule.Key, Is.EqualTo("Logs"));
             Assert.That(rule.DefaultDays, Is.EqualTo(30));
             Assert.That(rule.PerSite, Is.False);
+            Assert.That(rule.PerTenant, Is.True);
         });
     }
 

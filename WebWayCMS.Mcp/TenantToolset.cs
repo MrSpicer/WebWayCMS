@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 using System.ComponentModel;
 
 using ModelContextProtocol;
@@ -13,7 +11,6 @@ namespace WebWayCMS.Mcp;
 
 /// <summary>System-Admin MCP tools for managing tenants: list, create (provisioning runs), update and state.</summary>
 [McpServerToolType]
-[ExcludeFromCodeCoverage]
 public sealed class TenantToolset
 {
     private readonly ITenantService _tenants;

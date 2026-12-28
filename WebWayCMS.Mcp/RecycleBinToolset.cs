@@ -1,34 +1,31 @@
 using System.ComponentModel;
 
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
-using WebWayCMS.Data.Services.Permissions;
-using WebWayCMS.Data.Services.RecycleBin;
-using WebWayCMS.Services.RecycleBin;
+using WebWayCMS.Services.ContentOperations;
 
 namespace WebWayCMS.Mcp;
 
 /// <summary>
-/// MCP tools for the recycle bin, over the same <see cref="IRecycleBinService"/> as the admin's Recycle bin page: a delete
+/// MCP tools for the recycle bin, answered by <see cref="IContentOperations"/>: a delete
 /// (delete_content, delete_child, delete_variant) moves content there, and these list it, bring it back or delete it for good.
 /// </summary>
 [McpServerToolType]
 public sealed class RecycleBinToolset
 {
     /// <summary>The most entries one page returns.</summary>
-    public const int MaxTake = 200;
+    public const int MaxTake = ContentOperationService.MaxDeletedTake;
 
-    private readonly IRecycleBinService _bin;
+    private readonly IContentOperations _content;
     private readonly IMcpCaller _caller;
-    private readonly IPermissionService? _permissions;
 
-    public RecycleBinToolset(IRecycleBinService bin, IMcpCaller caller, IPermissionService? permissions = null)
+    public RecycleBinToolset(IContentOperations content, IMcpCaller caller)
     {
-        _bin = bin ?? throw new ArgumentNullException(nameof(bin));
+        _content = content ?? throw new ArgumentNullException(nameof(content));
         _caller = caller ?? throw new ArgumentNullException(nameof(caller));
-        _permissions = permissions;
     }
+
+    private ContentOperationCaller Caller => new(_caller.User);
 
     [McpServerTool(Name = "list_deleted_content", ReadOnly = true, OpenWorld = false)]
     [Description("Lists the recycle bin of the site, newest first: each entry is one delete (an item with what it contained, or one translation), with what you may restore or delete for good. Entries are deleted for good after the host's retention period (30 days by default). Paged: total is the match count.")]
@@ -38,13 +35,11 @@ public sealed class RecycleBinToolset
         [Description("How many to return (default 50, max 200).")] int take = 50,
         CancellationToken ct = default)
     {
-        skip = Math.Max(0, skip);
-        take = Math.Clamp(take, 1, MaxTake);
-        var page = await _bin.ListAsync(new RecycleBinListQuery(string.IsNullOrWhiteSpace(contentType) ? null : contentType, skip, take), ct);
+        var page = McpToolHelpers.Answer(await _content.ListDeletedAsync(Caller, contentType, skip, take, ct));
         return new McpRecycleBinPage(
-            page.Entries.Select(e => new McpRecycleBinEntry(
-                e.Id, e.NodeId, e.ContentTypeKey, e.Title, e.Culture, e.Segment, e.DeletedUtc, e.DeletedBy, Math.Max(1, e.Members.Count))).ToList(),
-            page.Total, skip, take);
+            page.Items.Select(e => new McpRecycleBinEntry(
+                e.EntryId, e.NodeId, e.ContentType, e.Title, e.Culture, e.Segment, e.DeletedUtc, e.DeletedBy, e.ItemCount)).ToList(),
+            page.Total, page.Skip, page.Take);
     }
 
     [McpServerTool(Name = "restore_deleted_content", OpenWorld = false)]
@@ -55,13 +50,8 @@ public sealed class RecycleBinToolset
         [Description("Optional, when its parent is gone: restore it at the top level (a type that needs no parent).")] bool toTopLevel = false,
         CancellationToken ct = default)
     {
-        RestoredParent? parent = newParentId is { } chosen ? new RestoredParent(chosen) : toTopLevel ? new RestoredParent(null) : null;
-        var result = await _bin.RestoreAsync(entryId, parent, ct);
-        if (result.NeedsParent)
-            throw new McpException($"{result.ErrorMessage} Pass newParentId (or toTopLevel when its type needs no parent).");
-        if (!result.Success)
-            throw new McpException(result.ErrorMessage ?? "It could not be restored.");
-        return new McpRestoreDeletedResult(result.NodeId ?? Guid.Empty, result.Notice);
+        var restored = McpToolHelpers.Answer(await _content.RestoreDeletedAsync(Caller, entryId, newParentId, toTopLevel, ct));
+        return new McpRestoreDeletedResult(restored.NodeId, restored.Notice);
     }
 
     [McpServerTool(Name = "purge_deleted_content", OpenWorld = false)] // Destructive left at its true default: deletes for good
@@ -69,19 +59,13 @@ public sealed class RecycleBinToolset
     public async Task<McpDeleteResult> PurgeDeletedContent(
         [Description("The entry id (from list_deleted_content).")] Guid entryId,
         CancellationToken ct = default)
-    {
-        var (success, error) = await _bin.PurgeAsync(entryId, ct);
-        if (!success)
-            throw new McpException(error ?? RecycleBinStore.PurgeFailedMessage);
-        return new McpDeleteResult(true);
-    }
+        => new(McpToolHelpers.Answer(await _content.PurgeDeletedAsync(Caller, entryId, ct)).Deleted);
 
     [McpServerTool(Name = "empty_recycle_bin", OpenWorld = false)] // Destructive left at its true default: deletes everything in the bin for good
     [Description("Deletes every entry in the site's recycle bin for good. This cannot be undone. Needs the recyclebin.empty permission. An entry whose content type is not installed stays.")]
     public async Task<McpEmptyRecycleBinResult> EmptyRecycleBin(CancellationToken ct = default)
     {
-        await McpToolHelpers.RequirePermissionAsync(_caller, _permissions, KernelPermissions.EmptyRecycleBin, ct);
-        var (purged, kept) = await _bin.EmptyAsync(ct: ct);
-        return new McpEmptyRecycleBinResult(purged, kept);
+        var emptied = McpToolHelpers.Answer(await _content.EmptyRecycleBinAsync(Caller, ct));
+        return new McpEmptyRecycleBinResult(emptied.Purged, emptied.Kept);
     }
 }

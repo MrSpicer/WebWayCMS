@@ -65,7 +65,7 @@ public interface IContentPermissionFilters
     /// <summary>
     /// The <paramref name="items"/> of <paramref name="contentType"/>, read in the read context, the visitor may view: each
     /// is decided with its version's state and variant, its creator, its parents when an item rule may reach it, and its
-    /// component (<see cref="IComponentContent"/>). All of them outside <see cref="UsePublic"/>.
+    /// component (<see cref="IComponentContent"/>). All of them outside <see cref="UsePublic"/> and <see cref="Use"/>.
     /// </summary>
     Task<List<T>> VisibleAsync<T>(string contentType, IReadOnlyList<T> items, CancellationToken ct = default)
         where T : IVersionedContent;

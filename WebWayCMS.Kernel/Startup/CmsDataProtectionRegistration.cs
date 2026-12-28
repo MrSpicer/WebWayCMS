@@ -18,7 +18,7 @@ internal static class CmsDataProtectionRegistration
     /// <summary>
     /// Persists the Data Protection key ring to the CMS database under one application name (both modes), so every
     /// host on the database shares cookies, antiforgery tokens and emailed account tokens. See
-    /// <see cref="CmsDataProtectionOptions"/>. An invalid section fails startup (<c>ValidateOnStart</c>).
+    /// <see cref="CmsDataProtectionOptions"/>. An isolated host uses each tenant's own ring. An invalid section fails startup (<c>ValidateOnStart</c>).
     /// </summary>
     internal static void ConfigureDataProtection(IServiceCollection services, IConfiguration configuration)
     {
@@ -37,6 +37,8 @@ internal static class CmsDataProtectionRegistration
         var tenancy = configuration.GetSection(WebWayCMS.TenancyOptions.SectionName).Get<WebWayCMS.TenancyOptions>();
         if (tenancy is { IsIsolated: true })
         {
+            // Each tenant's own ring; the framework's key manager, which starts with the host, gets the first one's.
+            services.AddSingleton<IDataProtectionProvider, IsolatedDataProtectionProvider>();
             services.AddDataProtection()
                 .SetApplicationName(TenantDataProtection.ApplicationName(tenancy.Tenants[0].TenantId))
                 .PersistKeysToDbContext<CatalogDbContext>();

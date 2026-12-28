@@ -7,8 +7,7 @@
     var permissions = Context.RequestServices.GetService<IPermissionService>();
     var moduleLinks = new List<AccountNavLink>();
     foreach (var link in Context.RequestServices.GetServices<AccountNavLink>())
-        if (link.Permission == null
-            || (permissions != null && (await permissions.CheckAsync(PermissionSubject.From(User), new PermissionRequest(link.Permission))).Allowed))
+        if (await link.IsShownToAsync(User, permissions))
             moduleLinks.Add(link);
 }
 <aside class="menu">

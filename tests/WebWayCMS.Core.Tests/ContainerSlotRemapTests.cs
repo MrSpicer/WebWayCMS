@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+
 using NSubstitute;
 
 using NUnit.Framework;
@@ -5,6 +7,7 @@ using NUnit.Framework;
 using WebWayCMS.ContentZones;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Themes;
@@ -299,4 +302,31 @@ public class ContainerSlotRemapTests
         Assert.That(seen, Is.EqualTo(new[] { "Pub", "Pub" }));
     }
 
+    [Test]
+    public async Task ChildHandler_ContainerHistory_LeavesOutNestedWidgetsTheUserMayNotView()
+    {
+        var (shown, hidden) = (Guid.NewGuid(), Guid.NewGuid());
+        var t = DateTime.UtcNow;
+        var own = Layout("A", version: 0);
+        own.Version.IsCurrentDraft = true;
+        _itemStore.GetAllVersionsAsync(_layoutId, Arg.Any<CancellationToken>()).Returns(new List<ContentZoneItemDTO> { own });
+        _itemStore.GetAllVersionsAsync(shown, Arg.Any<CancellationToken>()).Returns(new List<ContentZoneItemDTO>
+        {
+            Version(shown, 1, t, current: true), Version(shown, 0, t, current: false)
+        });
+        _itemStore.GetAllVersionsAsync(hidden, Arg.Any<CancellationToken>()).Returns(new List<ContentZoneItemDTO>
+        {
+            // No current draft: its newest version decides.
+            Version(hidden, 0, t, current: false)
+        });
+        _service.GetDescendantItemNodeIdsAsync(_layoutId, Arg.Any<CancellationToken>()).Returns(new List<Guid> { shown, hidden });
+        var filters = Substitute.For<IContentPermissionFilters>();
+        filters.VisibleAsync("contentzoneitems", Arg.Any<IReadOnlyList<ContentZoneItemDTO>>(), Arg.Any<CancellationToken>())
+            .Returns(c => c.Arg<IReadOnlyList<ContentZoneItemDTO>>().Where(i => i.Version.Node.Id != hidden).ToList());
+        using var services = new ServiceCollection().AddSingleton(filters).BuildServiceProvider();
+
+        var vm = (await new ContentZoneItemModel(_model, services).GetVersionHistoryViewModelAsync(_layoutId))!;
+
+        Assert.That(vm.Versions.Select(v => v.NodeId), Is.EquivalentTo(new[] { _layoutId, shown, shown }));
+    }
 }

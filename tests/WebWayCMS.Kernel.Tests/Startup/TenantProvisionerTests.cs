@@ -137,6 +137,19 @@ public class TenantProvisionerTests
     }
 
     [Test]
+    public async Task Reconcile_MarksTheDisabledAgain()
+    {
+        var disabled = await TenantAsync(TenantState.Disabled);
+        await TenantAsync(TenantState.Disabled, connection: null);
+        await TenantAsync(TenantState.Active);
+
+        await New().ReconcileAsync();
+
+        Assert.That(_mirror.ReceivedCalls().Where(c => c.GetMethodInfo().Name == nameof(ITenantMirror.TryMarkDisabledAsync))
+            .Select(c => (Guid)c.GetArguments()[0]!), Is.EqualTo(new[] { disabled }));
+    }
+
+    [Test]
     public async Task Reconcile_MirrorsTheActive_AndTriesTheOthersAgain()
     {
         var active = await TenantAsync(TenantState.Active);

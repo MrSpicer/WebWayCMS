@@ -1,5 +1,118 @@
 # Release Notes
 
+## 0.0.12
+
+Prerequisites: apply the additive Accounts migration `UniqueSystemGrants`.
+
+### New
+- **Content delivery API** (package `WebWayCMS.ContentDelivery`, in the metapackage): published items, and pages by URL with their
+  zones and widgets, as JSON at `/content-api`, on every kind of host. **Off by default. Turning it on (`ContentDelivery:Enabled`)
+  returns the published items of every content type to anyone, your own types included.** Before you do, keep a type out with
+  `AddContentType(..., delivered: false)` and a field or widget setting with `[NotDelivered]`, and check that page types that need a
+  sign-in say so with an authorization attribute. `ContentDelivery:AllowedOrigins` lists the origins whose pages may read it. The path
+  `/content-api` is now reserved wherever the package is installed. See [Area 28](architecture/28-content-api.md).
+- **Content management API** (package `WebWayCMS.ContentApi`, in the metapackage, admin hosts): what the MCP content tools do, over REST at
+  `/api/content`. It needs the new permission `api.use`, which only Admins have by default. API tokens may use it once
+  `ContentApi:Enabled` is on; the admin's own scripts always may. A token limited to some permissions also works here.
+- **Permissions in the zone editor.** Who may manage roles sets a widget's rules in its settings dialog (cog, Permissions tab) and a
+  zone's with the cog beside its name, as a grid of roles and permissions. A change is live at once, without a publish.
+  New interface members: `IPermissionRuleAdmin.GetItemGridAsync` and `SetItemCellsAsync`. `AdminContentPermissionsController` has a new
+  constructor parameter (`IContentAncestry`).
+
+### Changes
+- **The zone editor has a new header.** The status, Publish and Discard are in the page header, the item's languages are tabs and its
+  segments pills. `AdminSlot.PageEditorActions` is now a ⋯ menu: a component you add there renders its links and buttons with the class
+  `dropdown-item` instead of `button`.
+- **API tokens belong to `WebWayCMS.Accounts`.** Same tables, migrations and history table, so existing tokens keep working and nothing
+  is migrated. A host with Accounts but without MCP gets the empty tables at its next start. What moves for code that uses them:
+  - The token types (`IApiTokenService`, `ApiTokenDTO`, `ApiTokenRules`, …) keep their namespaces and are now in the Accounts assembly.
+  - `McpAuthFailureThrottle` is `ApiTokenFailureThrottle`, `McpTokenSiteRequirement` is `ApiTokenSiteRequirement` (with its handler), both in
+    `WebWayCMS.Accounts.Tokens`; `McpPersonalDataContributor` is `ApiTokensPersonalDataContributor`.
+  - The page `/wadmin/apitokens` is in `WebWayCMS.Admin`, and the account page's view and script in Accounts: move an override of
+    `_content/WebWayCMS.Mcp/js/api-tokens.js` or of its translations along.
+  - An endpoint of your own that takes tokens registers an `ApiTokenUse`; the account page shows for whoever holds the permission of any.
+- **MCP: adding a widget follows the zone's rules from the start.** `create_content` and `create_child` for a widget no longer refuse a user
+  whose right to add widgets comes from a rule on the zone, and a refusal by the zone's rules says so instead of failing.
+- **The content rules around the admin handlers are one service**, `IContentOperations` (Core). The MCP toolsets take it in their
+  constructors. New members: `IContentWriteHandler.CreateTargetOf` (with a default), `IContentZoneReader.GetItemZoneSlotsAsync`,
+  `IContentZoneService.GetOwnedZonesForItemsAsync`, and a last parameter `delivered` on `IWebWayCmsBuilder.AddContentType`.
+  `IItemPermissions` has a new member `VariantOfVersionAsync`.
+  `AdminSaveResult` is sealed and has a `FailureKind`; return `AdminSaveResult.NotFound(…)`, `NotSupported(…)` or `Denied(…)` where one fits.
+- **Rules on a zone or container widget apply to adding widgets.** Adding a widget is checked with the rules on the zone it goes in and
+  everything above it, not on the page only: **check existing Create and Edit rules on zones and container widgets, which now take
+  effect there.** `ContentOperation` and `ContentLifecycleRequest` have a new optional last parameter `ParentNodeId`, and
+  `IContentFieldAccess` a new member `ForNewItemSettingsAsync`.
+
+### Fixes
+- **A write by id checks the item's type.** Delete, publish, unpublish and review answer "not found" for an item of another content type
+  than the one named: the rights on one type no longer reach items of another. MCP's create and update tools refuse a `nodeId` in the
+  fields that names another item, and creating a page follows Create rules on its page type.
+- **Public address per site.** Outside Development a host now also starts without `PublicUrl:BaseUrl` when its default site has its
+  own setting or a host name. A link without any address fails instead of using the request's `Host`.
+- **Cascades check each item.** Publishing, deleting, reverting or discarding a page (or layout) now asks the user's rights on
+  each widget and child item it affects, and one refusal rolls the whole action back. A custom role with rights on `pages`
+  only also needs them on `contentzoneitems` (or on the widgets) for pages that have widgets. Zones and route items follow
+  their page: deleting a page no longer needs Delete on `contentzones`.
+- **The zone editor and version history respect `content.view`.** The zone editors answer 404 for a page or layout the user may
+  not view, and they, draft previews and MCP's zone reads leave out widgets the user may not view (also by a rule on the
+  widget). A container widget's history leaves out nested widgets they may not view. An old version's edit form hides and locks
+  fields as the normal form does. `AdminContentZoneController` has a new optional constructor parameter (`IItemPermissions`).
+- **A `content.view` rule on a widget or page type now applies in the admin and MCP too**, not only on the public site: its pages
+  and widgets leave lists, pickers, counts and zones, and are 404 by id. Item checks also use the selected language and segment
+  (a version's own for a historical version), so a rule for one language no longer misses, and Explain on an item names a rule
+  on its widget or page type. Check existing View rules on components: a role they deny loses those items in the admin.
+- **Permission screens and MCP.** An item's Permissions screen can set a rule's language, segment and version state; the role
+  matrix has a Delete column for widgets and page types; "Copy as…" leaves out rules on items the user may not view. Renaming or
+  deleting a role says so when its item rules in a tenant's database could not be changed (`UserAdminResult.Warning`).
+  MCP: `list_active_editors` needs `admin.use`; `describe_content_type` needs view or create on the type; the registry tools
+  list only the widgets and page types the caller may view or use. The media picker and `list_media` leave out files used only
+  by images the user may not view. New interface members: `IContentFieldAccess.KnownComponentsAsync`, `IMediaAccess.RefusedAsync`.
+- **Recycle bin.** The versions of an item in the bin are no longer read: version history, `GetVersionAsync`,
+  `GetAllVersionsAsync`, `get_content_state`, page history and the "who is editing" list skip it, and a single version in the
+  bin cannot be deleted or restored on its own. Deleting an item for good also removes the bin entries of its translations.
+  A user without the restore or purge permission lists only entries whose every content item they created.
+- **Navigation menus respect `content.view`.** The RouteNavigation widget leaves out pages the visitor may not view, and routes
+  of widgets on them. The admin navbar still lists every screen.
+- A host in the Development environment starts again: `ThemePreviewMiddleware` no longer takes a scoped service from the root
+  provider. Its constructor lost the `IPageThemeResolver` parameter; `InvokeAsync` takes it. Previews of another tenant's pages
+  now find their theme in that tenant's database.
+- With database logging on, reloading the site registry no longer recurses until the process dies of a stack overflow. It
+  happened in Development (EF logs every command), and could happen anywhere while the sites' database was unreachable.
+- **Themes.** A draft page below `/wadmin` that was never published previews and is edited with the admin theme.
+  `Themes:Ignore` also applies to the view pickers and the page layouts list. A theme that is not installed is warned about
+  wherever it is first needed. `set_site_themes` can change one side while the other names a theme that was removed.
+  `ThemesOptions` moved from the kernel's assembly to `WebWayCMS.Core` (same namespace).
+- **Tenants.** Scheduled publishes of content a tenant's sites share run once per tenant, in that tenant's database, after the
+  site passes; editor presence and change notices are pruned in every tenant's database. `Tenancy:Served` also limits scheduled
+  publishing, retention, that pruning and the per-site boot work. The boot repair of tenant-scoped types runs in every tenant's
+  database, and items with no site of a per-site type are reported. A default-site change is copied to both tenants. A
+  `tenant` or `settings` that only a later seed declaration of a site carries is no longer dropped.
+  `IContentScheduleStore.FindDueAsync` leaves out shared content (`ITenantScheduleStore` returns it). An isolated host stops
+  serving a tenant that is disabled, and uses each tenant's own Data Protection keys instead of the first tenant's for all: the
+  secret settings of its other tenants can be read now, and their visitors' cookies and form tokens from before are refused once. A host with its own `ITenantMirror` must add `TryMarkDisabledAsync`.
+- **Content type registrations can be deleted**, permanently, in the admin and over MCP: useful for an orphaned one. The next start
+  registers a type again that the code still has. `ContentTypeRegistrationModel.DeleteRefusedMessage` is gone.
+- **An isolated host has no accounts code at all.** The Accounts, external sign-in and Mcp modules are left out there with their
+  services, pages and endpoints, through the new `IWebWayCmsModule.NeedsCatalog` (default false). A module of your own that depends
+  on one of them must set it to true, or an isolated host that references it refuses to start. A layout that uses
+  `_LoginNavPartial` on such a host needs `optional="true"`. An isolated host also starts in Development again.
+- **Redaction** of a page includes its route items (link text and explicit patterns), so its next publish no longer writes the text
+  back to its routes. The technical JSON of routes is left alone: redacting a word in a controller's name broke the page. A refusal
+  says "redact".
+- **Personal data.** The export lists the scheduled publishes the user set. An erasure also deletes the log rows with the user's
+  email in the tenants' databases.
+- **A tenant's log is in the tenant's own database.** Every host writes the entries of a tenant there; the main database takes them
+  while the tenant's can't be written. `/wadmin/logs` and `list_logs` on a tenant's site show both databases, so the entries of
+  isolated hosts too, and no longer show a tenant's new entries on the default site. Entries written before stay in the main
+  database until retention removes them. A host's own `ILogEntryStore` is not affected.
+- **Roles and API tokens.** A system-wide role can no longer be stored twice for a user, and `set_site_grants` answers with an error
+  when the same user's roles are changed at the same time. `/wadmin/apitokens` can change the sites a token works on.
+- **Export and purge permissions** are also checked on the sites a user's data is on: `IPersonalDataContributor.SitesAsync` names them.
+  A host's contributor with per-site data should implement it.
+- **Retention** removes old log entries in each tenant's database too (`IDataRetentionRule.PerTenant`). A rendering-only host with no
+  admin host beside it can run it with `DataRetention:Enabled=true`.
+- **Redacting an item changes only its own routes.** The URLs of its child pages and their widgets follow its new slug.
+
 ## 0.0.11
 
 ### GDPR: personal data export and erasure

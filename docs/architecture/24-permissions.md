@@ -39,8 +39,8 @@ and the admin and MCP show only the content a user may view (§7): no code check
 
 | Kind | Keys | Declared by |
 |---|---|---|
-| Content actions (`ContentPermissions`) | `content.view`, `.create`, `.edit`, `.delete`, `.publish`, `.unpublish`, `.restore`, `.move`, `.submit`, `.approve`, `.reject`, `.approve-own`, `.restore-deleted`, `.purge` | the kernel |
-| Named | `settings.manage`, `admin.use` and `recyclebin.empty` (kernel), `users.manage`, `users.export`, `users.purge` and `roles.manage` (Accounts), `mcp.use` (Mcp), `logs.view` (Logging) | the kernel (`KernelPermissions`); each module, with `cms.AddPermission(key, displayName, module)` |
+| Content actions (`ContentPermissions`) | `content.view`, `.create`, `.edit`, `.delete`, `.publish`, `.unpublish`, `.restore`, `.move`, `.submit`, `.approve`, `.reject`, `.approve-own`, `.restore-deleted`, `.purge`, `.redact` | the kernel |
+| Named | `settings.manage`, `admin.use` and `recyclebin.empty` (kernel), `users.manage`, `users.export`, `users.purge` and `roles.manage` (Accounts), `mcp.use` (Mcp), `api.use` (ContentApi), `logs.view` (Logging) | the kernel (`KernelPermissions`); each module, with `cms.AddPermission(key, displayName, module)` |
 
 A rule may also name `*`, every permission. Two declarations of one key (case-insensitive) stop the startup, and so does a
 module declaring a content action.
@@ -82,7 +82,8 @@ the database of its item. A change of a role rule moves the catalog stamp ([Area
 - `AddAsync(rule)` checks the rule (`PermissionRuleService.Validate`) and refuses one that is not well formed; `RemoveAsync(id)`;
 - `RenameRoleAsync(old, new)` and `DeleteRoleAsync(role)` change the role's rules in the main database and in every tenant
   database. `UserAdminService` calls them when a role is renamed or deleted. A tenant database that can't be reached is
-  named in the answer; its copy of the role rules follows at its next mirror, its item rules do not.
+  named in the answer, which the Roles screen and the MCP role tools show after "Role renamed" or "Role deleted"
+  (`UserAdminResult.Warning`; the role itself is changed); its copy of the role rules follows at its next mirror, its item rules do not.
 
 ## 4. Deciding
 
@@ -137,15 +138,24 @@ system, and asks every other actor's rules for the content permissions of the ac
 | Discard unpublished changes | edit and publish |
 | Submit, Approve, Reject | themselves; approving one's own change also approve-own (§10) |
 | Restore a recycle bin entry | restore-deleted |
+| Redact personal data | redact |
 | Purge a recycle bin entry | purge, or `recyclebin.empty`, or being the creator of every content item in the entry (zones and zone items count as their page's; a translation's entry checks its item) |
 
 The request carries the item's creator, its current draft's state in the variant (and, for the guard, the draft's author), and
 its containment parents nearest first
 (`IContentAncestry`: a zone item's zone, the zone's page or container item, a page's parent page, an article's list), plus the
-page or layout a zone item belongs to. A create's creator is the actor.
+page or layout a zone item belongs to. A create's creator is the actor; a new zone item's parents are the zone it is put in
+(`ContentOperation.ParentNodeId`) and that zone's, so a rule on a zone or container widget says who may add widgets there.
 
 **Cascades.** The gate asks the guard again for each nested write of a user's action on another item, and one refusal
-refuses and rolls back the whole action ([Area 20](20-content-lifecycle.md#3-runs-one-check-per-user-action)).
+refuses and rolls back the whole action ([Area 20](20-content-lifecycle.md#3-runs-one-check-per-user-action)). Publishing a
+page needs Publish on each widget that goes live with it; deleting it needs Delete on its widgets and child pages; a
+page-history revert or a discard needs its own permissions on each widget it changes. Zones and page route items follow
+their page's rights, so a role needs no rule for them. Unpublishing needs Unpublish on the page only: a translation's
+widgets go down with it unchecked.
+
+**A widget change on an approved page** also saves a new page draft, which re-opens the page's review. That draft needs no
+Edit on the page: the widget write is what is checked.
 
 **Fields.** `IContentFieldGuard` (`ContentFieldGuard`) compares the old and new value of each form field of the type
 (`PermissionCatalogue.Fields`, read by name from a form, a stored row, or its version) and asks `content.edit` on each changed
@@ -162,25 +172,32 @@ checked.
 | Every admin controller and `/wadmin` page (`GenericAdminPageController`), the zone editor and its API, media, editing presence, page layout preview | `admin.use` |
 | User management (`AdminUserManagementController`, the Users widget, the user MCP tools), every user's API tokens (`/wadmin/apitokens`) | `users.manage` |
 | Exporting a user's personal data (the user screen's "Export data" action, MCP `export_user_data`) | `users.manage`, and `users.export` on every site the user's data spans |
-| Purging a user (the user screen, MCP `purge_user`) | `users.purge` on every site the user's grants reach (a system Admin holds it everywhere) |
+| Purging a user (the user screen, MCP `purge_user`) | `users.purge` on every site the user's data spans (a system Admin holds it everywhere) |
 | The User Roles widget, its role matrix and its create, rename and delete posts (`AdminUserManagementController` `roles/*`), the role MCP tools | `roles.manage` |
-| An item's permission rules (`/wadmin/{type}/permissions/{id}`), its row-menu and page-header links | `roles.manage`, and `content.view` on the item (404 otherwise) |
+| An item's permission rules (`/wadmin/{type}/permissions/{id}` and its `/grid`), its row-menu and page-header links, the zone editor's Permissions tab and zone cog | `roles.manage`, and `content.view` on the item (404 otherwise) |
 | The Log Viewer widget, `list_logs`/`get_log` | `logs.view` |
-| The MCP endpoint, the account's own API tokens page and its menu link | `mcp.use` |
-| The Dashboard widgets | `admin.use` |
+| The MCP endpoint | `mcp.use` |
+| The management API (`/api/content`), by token and by cookie | `api.use` |
+| The account's own API tokens page and its menu link | the permission of any use of tokens (`ApiTokenUse`): `mcp.use`, `api.use` |
+| The Dashboard widgets, MCP `list_active_editors` | `admin.use` |
+| MCP `describe_content_type` | `content.view` or `content.create` on the type, as for the caller's own item |
+| MCP `list_registry`, `get_registry_properties` | the widgets or page types the caller may view or use (`IContentFieldAccess.KnownComponentsAsync`); another registry: `content.view` on its type |
+| The media picker's list and MCP `list_media` | shows the files the user is served (§9) |
 | A draft preview (`/_preview/{node}`) | `content.view` on that page or layout's draft |
 | Page history: its screens, its preview frame, its MCP tools | `content.restore` on the page or layout |
 | "New …" on a children panel, in the reference picker, a list's page header or empty state | a create of the target type, asked of the lifecycle gate (`ContentCreateAccess`) |
 | The admin's create form | a create of the type: 403 |
-| An item's edit form, version history and historical version; `get_content`, `get_content_state`, `list_versions`, `get_version` and their child tools | `content.view` on the item (a version: on its item, in its state): 404, as if it did not exist |
+| An item's edit form, version history and historical version; `get_content`, `get_content_state`, `list_versions`, `get_version` and their child tools | `content.view` on the item (a version: on its item, in its state): 404, as if it did not exist. A container widget's history leaves out the nested widgets the user may not view |
+| The zone editors (`/wadmin/contentzones/page/{id}`, `layout/{id}`, `zone-edit/{id}`) | `content.view` on the page or page layout (a zone follows it): 404 |
 | A type that is not content (CMS routes, form components): its list, form and picker lists; `list_content`, `get_content` | `content.view` on the type: 403 |
 | A list row's Publish/Unpublish toggle and its Delete; a version history's Restore and Delete | that permission on the item (`AdminRowRights`); the action is still checked when posted |
 
 The ways to check: `[RequirePermission(key)]` on a controller, action or Razor page (a signed-in user holding the
 permission on the request's site; `PermissionPolicyProvider` builds the policy `wwc.permission:{key}` and
 `PermissionAuthorizationHandler` asks `IPermissionService`); `WidgetViewComponent.IsAllowedAsync(key)` in a widget;
-`IItemPermissions.AllowsAsync(user, permission, nodeId)` for one existing item (its type, creator, state and parents looked up,
-false for an unknown item); `McpToolHelpers.RequirePermissionAsync`/`RequireOnItemAsync` in a tool. A host without the
+`IItemPermissions.AllowsAsync(user, permission, nodeId)` for one existing item in the selected language and segment (its type,
+creator, state, parents and component looked up, false for an unknown item; `AllowsVersionAsync` asks with the version's own
+language, segment, state and component); `McpToolHelpers.RequirePermissionAsync`/`RequireOnItemAsync` in a tool. A host without the
 permission rules refuses all of them.
 
 `NoHardCodedRoleChecksTests` (Host tests) fails on `IsInRole`, `[Authorize(Roles = …)]` or `RequireRole` anywhere in a CMS
@@ -201,12 +218,19 @@ the screens and tools that show one item check it (§6). The recycle bin's list 
 and MCP `list_deleted_content`) shows an entry when the user may restore it or purge it (restore-deleted or purge on its item,
 by `ForAsync`, or they created it), and every entry to a holder of `recyclebin.empty`.
 
+**Zones.** The zone service's items (`GetItemsAsync`) are narrowed inside `Use()` too, each decided with its widget
+(`VisibleAsync`, as on the public site), so the zone editor, a draft preview and MCP's zone reads leave out a widget the user
+may not view, and the Unplaced panel its nested zones. The editor does not say that one is hidden. A hidden widget is never
+moved by accident: a reorder keeps the place of every item it does not name, and a move's position counts only the items the
+user may view.
+
 **How a filter is built.** Once per request, type, permission and variant (`ForAsync`), from the rules in memory
 (`PermissionEvaluator`): for each version state, whether the user's role rules allow the permission on the type for any item,
 for their own items only (the item's creator), or for others' only. That becomes one query predicate on the version's state
 and creator (`ContentPermissionFilter`). Item rules can't be decided that way: the items they touch (their node, and its
 descendants of the type for a rule that covers them) are described in one batch (`IContentAncestry.DescribeManyAsync`) and
-decided exactly, and the predicate lists them as allowed or refused. A system admin and the system get no filter. The items a
+decided exactly, and the predicate lists them as allowed or refused. The items whose widget or page type has a rule for the
+permission (§8) are decided the same way, so a rule on a very common component makes a long list. A system admin and the system get no filter. The items a
 user's item rules for a permission touch are walked once per request, for every type.
 
 `AllowsAsync(type, permission, nodeId)` decides one item from the same filter (the row buttons), looking up its state and
@@ -214,14 +238,16 @@ creator only when they matter; `AllowedAsync(permission, nodeIds)` decides items
 `ReadPredicateAsync(types)` gives one predicate over several types (the Dashboard).
 
 **Elsewhere.** Editing presence ([Area 21](21-editing-awareness.md)) records and shows editors only on items the user may view.
-The Dashboard's counts and Recent Changes count only them. The admin navbar is not filtered; the RouteNavigation widget
-leaves out the pages a visitor may not view only because it reads them on the public site (§9).
+The Dashboard's counts and Recent Changes count only them. The admin navbar
+(`RouteNavigation` with `AdminRoutes`) is not filtered; any other RouteNavigation menu leaves out the routes of a page the user
+may not view, and those of the widgets on it.
 
 **Fields.** `IContentFieldAccess.ForFormAsync(type, nodeId, formType)` (Core, scoped) asks `content.view` and `content.edit`
 on each field of a form (`PermissionCatalogue.Fields`) for the item, or for a new item as the user's own. A field the user may
 not view is not rendered (the admin's edit and create forms) and is emptied in what MCP's read tools return; when the admin
 form is posted, its stored value is put back, so the save keeps it. A field they may view but not edit is rendered locked, and
-the save's field guard (§5) refuses a change to it.
+the save's field guard (§5) refuses a change to it. The form of an old version follows the same rules, and shows the current
+value of a locked field: its old value would be refused as a change.
 
 ## 8. Components
 
@@ -232,7 +258,8 @@ a target (a `Widget` or `PageType` rule):
 |---|---|---|
 | Use (add the widget, create a page of the type, switch an item to it) | `content.create` | the guard; the zone editor's widget list and the page form's page type list show only the components the user may use (`IContentFieldAccess.UsableComponentsAsync`), plus a page's current one |
 | Configure | `content.edit` | the guard, on the item's component |
-| View | `content.view` | the guard; the public site (§9): a page of the type, or a widget, the visitor may not view is left out |
+| Delete | `content.delete` | the guard, on each page of the type or widget a delete takes along (removing a widget from a zone is an edit) |
+| View | `content.view` | every read, on the public site (§9), in the admin and in MCP (§6, §7): a page of the type, or a widget, the user may not view is left out of lists and zones, and is 404 by id |
 
 Removing a widget saves an inactive version, so it needs Edit. Adding, removing, moving and reordering in a zone are the
 create, edit and move of zone items under their page or layout (§5).
@@ -249,10 +276,11 @@ settings JSON (relation settings included) and the settings type; `ComponentSett
 by name.
 
 - **Writes.** The field guard compares the settings when the component is unchanged, against the settings type's defaults
-  when it is new or another one, and refuses a changed setting the user may not edit. The admin's page and zone item forms,
+  when it is new or another one (a new item with the rules of the parents its version is placed in), and refuses a changed setting the user may not edit. The admin's page and zone item forms,
   the zone editor's save (`/api/contentzones/items`, 403 `{ error }`) and MCP are all checked.
 - **Reads.** `ForSettingsAsync(type, nodeId, componentKey)` says which settings the user may not view or edit. A component's
-  settings form (`/wadmin/{widgets|pages}/registry/{name}/form?itemId=`) leaves the hidden ones out and locks the read-only
+  settings form (`/wadmin/{widgets|pages}/registry/{name}/form?itemId=`, or `?zoneId=` for a new widget:
+  `ForNewItemSettingsAsync`) leaves the hidden ones out and locks the read-only
   ones; the zone editor's item read and the page form's stored settings never carry a hidden one (`HideSettingsAsync`), nor do
   MCP's read tools. On a save the hidden settings keep their stored values (`KeepHiddenSettingsAsync`).
 
@@ -324,7 +352,7 @@ submit, approval or rejection ([Area 21](21-editing-awareness.md)); none of them
 
 ## 11. Permission screens
 
-Rules are edited on two screens, both through **`IPermissionRuleAdmin`** (`PermissionRuleAdmin`, Accounts), which checks every
+Rules are edited on two screens and in the zone editor, all through **`IPermissionRuleAdmin`** (`PermissionRuleAdmin`, Accounts), which checks every
 change before it saves it. MCP's rule tools use the same service.
 
 **The role matrix** (`/wadmin/roles?role={name}`, the User Roles widget; `_RolePermissions`). Each role row on the Roles page links
@@ -332,9 +360,9 @@ to it, and so do **Signed-in users** and **Everyone**. It has five tabs (`Permis
 
 | Tab | Rows | Columns |
 |---|---|---|
-| Content types | Everything, then each content type | the content actions (`ContentPermissions.Actions`) |
-| Widgets | each widget | View, Create, Edit, Delete |
-| Page types | each page type | View, Create, Edit, Delete |
+| Content types | Everything, then each content type | the content actions (`ContentPermissions.Definitions`) |
+| Widgets | each widget | View, Use (create), Configure (edit), Delete |
+| Page types | each page type | View, Use (create), Configure (edit), Delete |
 | Fields | each content type's fields, grouped by type | View, Edit |
 | Named permissions | each named permission, grouped by module | one cell |
 
@@ -349,8 +377,18 @@ cell: they are listed below the grid, where one can be added or removed (`roles/
 
 **An item's rules** (`/wadmin/{type}/permissions/{id}`, `AdminContentPermissionsController`, linked from the row menu and the
 edit page header for a user holding `roles.manage`). It lists the rules set on the item, adds one (role, permission, Allow or
-Deny, coverage: this item only, this item and the items below, only the items below, and the optional conditions) and removes
-one.
+Deny, coverage: this item only, this item and the items below, only the items below, and the optional conditions: own content only, language, segment, version
+state) and removes one.
+
+**In the zone editor** (`/wadmin/{type}/permissions/{id}/grid`, the same controller; `_ItemPermissionGrid`). The widget settings
+dialog (cog) has a **Permissions** tab, and each zone a cog of its own, with the item's rules as a grid: a row per role, then
+Signed-in users and Everyone; the columns (`ItemPermissionColumns`) All permissions, View, Edit, Move and reorder, Publish, Restore a
+version, and for a zone or a widget that holds zones **Add widgets** (`content.create`). A cell (Inherit, Allow, Deny) is the role's
+unconditional Site rule on the item and everything inside it; the grey result is what the role gets without it (View: of published
+content). A zone's columns are asked for the widgets in it, since the zone itself is never checked. The item's other rules
+(conditions, another coverage or scope, other permissions) are counted, with a link to the full screen. **Save permissions** posts the
+changed cells (`SetItemCellsAsync`); each is checked and refused on its own. Rules are not versioned: a change is live at once, not
+with the page's publish.
 
 **Who may change what.** Every change needs `roles.manage` and a role that exists. Then:
 
@@ -364,7 +402,7 @@ one.
   a Site rule is on the current site.
 
 **Copy.** "Copy as…" on a role creates a new role with the rules of the original that the user may grant (`roles/copy`), and no
-members. The flash says how many rules were left out.
+members. A rule on an item the user may not view is left out. The flash says how many rules were left out.
 
 **Explain.** Both screens explain a decision: for a role or a user (by email), a permission and a target (an item, on the item
 screen), it shows Allowed or Denied and the rule that decided it, with its target, its scope and whether it was set on a parent
@@ -373,9 +411,9 @@ item (`ExplainAsync`, `PermissionExplanation`). A user who can't sign in is repo
 
 ## 12. Tokens, MCP and seeding
 
-**A token can be limited to permissions** (`ApiTokens.Permissions`, Mcp). Its user picks, on the API tokens page, **Full
+**A token can be limited to permissions** (`ApiTokens.Permissions`, Accounts). Its user picks, on the API tokens page, **Full
 access** (null: the user's rights), **Read only** (`content.view`) or a list from the catalogue. The token's principal carries
-`wwc:token_permissions` (the list, plus `mcp.use`), and `PermissionSubject.Limit` makes every check ask both: the user's rules
+`wwc:token_permissions` (the list, plus the permission of every `ApiTokenUse`), and `PermissionSubject.Limit` makes every check ask both: the user's rules
 and the token's list (§4). A limited token is never an Admin: `PermissionSubject.HasAllRights` is false, so the system-Admin
 bypass, `ISiteGrantService`'s Admin checks (which guard the catalogue tools: sites, tenants, settings) and the review bypass
 (§10) all treat it as a user. A token cannot widen its own list: there is no MCP tool for tokens.

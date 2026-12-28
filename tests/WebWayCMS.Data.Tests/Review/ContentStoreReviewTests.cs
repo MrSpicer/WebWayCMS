@@ -192,7 +192,7 @@ public class ContentStoreReviewTests
 
     [Test]
     public void ReviewAsync_NotAReviewAction_Throws()
-        => Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _store.ReviewAsync(Guid.NewGuid(), ContentLifecycleAction.Publish));
+        => Assert.That(() => _store.ReviewAsync(Guid.NewGuid(), ContentLifecycleAction.Publish), Throws.TypeOf<ArgumentOutOfRangeException>());
 
     [Test]
     public async Task PublishAsync_AnApprovedDraft_GoesLive()

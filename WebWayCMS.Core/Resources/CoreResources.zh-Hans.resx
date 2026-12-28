@@ -1167,8 +1167,8 @@
   <data name="The default tenant cannot be disabled." xml:space="preserve">
     <value>不能禁用默认租户。</value>
   </data>
-  <data name="This user has grants outside this site; only a system Admin can delete them permanently." xml:space="preserve">
-    <value>该用户在本站点之外有授权；只有系统管理员才能将其永久删除。</value>
+  <data name="This user has access or content on other sites; only a system Admin can delete them permanently." xml:space="preserve">
+    <value>该用户在其他站点有访问权限或内容；只有系统管理员才能将其永久删除。</value>
   </data>
   <data name="That setting is not allowed for a site." xml:space="preserve">
     <value>该设置不允许用于站点。</value>
@@ -1244,6 +1244,9 @@
   </data>
   <data name="This item is in the recycle bin: restore it first." xml:space="preserve">
     <value>此项目在回收站中：请先将其恢复。</value>
+  </data>
+  <data name="You are not allowed to redact this content." xml:space="preserve">
+    <value>您无权匿名化此内容。</value>
   </data>
   <data name="You are not allowed to permanently delete this content." xml:space="preserve">
     <value>您无权永久删除此内容。</value>

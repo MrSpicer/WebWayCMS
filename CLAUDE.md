@@ -60,6 +60,11 @@ put new detail there, not here** (add here only a rule that is easy to break wit
 | Scheduled publish/unpublish | [22-scheduled-publishing](docs/architecture/22-scheduled-publishing.md) |
 | Languages, segments, per-culture routes, admin culture | [23-content-variants](docs/architecture/23-content-variants.md) |
 | Permissions, rules, the permission catalogue | [24-permissions](docs/architecture/24-permissions.md) |
+| Themes: packages, which theme applies, view lookup | [25-themes](docs/architecture/25-themes.md) |
+| Cookie consent, cookie declarations | [26-consent](docs/architecture/26-consent.md) |
+| Personal data: what an operator must do | [gdpr-guide](docs/gdpr-guide.md) |
+| Redacting text from content history | [27-personal-data-redaction](docs/architecture/27-personal-data-redaction.md) |
+| The JSON APIs: management (`/api/content`), delivery (`/content-api`), `[NotDelivered]` | [28-content-api](docs/architecture/28-content-api.md) |
 | Open defects | [known-issues](docs/known-issues.md) |
 | What a host must change per version | [release-notes](docs/release-notes.md) |
 
@@ -124,6 +129,10 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
 - A content type has a write handler (`ContentWriteHandler<T>`, both modes: the seeder, scheduler and relation engine write
   through it) and an admin handler (`AdminCrudModel<T>`, which only delegates writes to it). MCP dispatches through the same
   `IAdminCrudHandler`s as the admin UI: no per-type tool code. Rendering reads through `I…Reader`s, never a write handler.
+- What a caller outside the admin screens does with content goes through `IContentOperations` (MCP tools and the management API share it):
+  a new content operation gets both an MCP tool and an endpoint (`ContentApiParityTests` fails otherwise).
+- The delivery API returns every content type and form field unless it opts out: a type or field that is not for the public is registered
+  with `delivered: false` or marked `[NotDelivered]`, and a page type that needs a sign-in says so with an attribute ([28](docs/architecture/28-content-api.md) §8).
 - With no `IContentAuthorizationGuard` registered (a host without the admin), the gate refuses every non-system write.
 - Never check a role by name (`IsInRole`, `[Authorize(Roles = …)]`, `RequireRole`): require a named or content permission
   ([24-permissions](docs/architecture/24-permissions.md) §6); a role's rights are default rules. `NoHardCodedRoleChecksTests` fails otherwise.

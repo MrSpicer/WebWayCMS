@@ -57,17 +57,17 @@ public interface IContentWriteHandler
         => (await DeleteAsync(id, ct), null, 0);
 
     Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default)
-        => Task.FromResult(new AdminSaveResult(false, "Publishing is not supported."));
+        => Task.FromResult(AdminSaveResult.NotSupported("Publishing is not supported."));
 
     Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)
-        => Task.FromResult(new AdminSaveResult(false, "Unpublishing is not supported."));
+        => Task.FromResult(AdminSaveResult.NotSupported("Unpublishing is not supported."));
 
     /// <summary>
     /// Submits, approves or rejects the item's current draft (<paramref name="action"/>) through the lifecycle gate; a
     /// rejection's <paramref name="reason"/> is added to the draft's change note.
     /// </summary>
     Task<AdminSaveResult> ReviewAsync(Guid nodeId, ContentLifecycleAction action, string? reason = null, CancellationToken ct = default)
-        => Task.FromResult(new AdminSaveResult(false, "Review is not supported."));
+        => Task.FromResult(AdminSaveResult.NotSupported("Review is not supported."));
 
     /// <summary>
     /// Gives the item a new draft (a copy of its current one, noted with <paramref name="note"/>) unless its current draft is
@@ -77,7 +77,7 @@ public interface IContentWriteHandler
     Task OpenDraftForReviewAsync(Guid nodeId, string note, CancellationToken ct = default) => Task.CompletedTask;
 
     Task<AdminSaveResult> RestoreVersionAsync(Guid versionId, CancellationToken ct = default)
-        => Task.FromResult(new AdminSaveResult(false, "Restoring versions is not supported."));
+        => Task.FromResult(AdminSaveResult.NotSupported("Restoring versions is not supported."));
 
     /// <summary>
     /// <see cref="RestoreVersionAsync(Guid, CancellationToken)"/>, refused when the item's current version is
@@ -138,11 +138,11 @@ public interface IContentWriteHandler
     /// </summary>
     Task<AdminSaveResult> CreateVariantAsync(
         Guid nodeId, string culture, string segment, Guid? sourceVersionId = null, CancellationToken ct = default)
-        => Task.FromResult(new AdminSaveResult(false, "Creating variants is not supported for this content type."));
+        => Task.FromResult(AdminSaveResult.NotSupported("Creating variants is not supported for this content type."));
 
     /// <summary>Deletes every version of one variant (never the default, never a live one).</summary>
     Task<AdminSaveResult> DeleteVariantAsync(Guid nodeId, string culture, string segment, CancellationToken ct = default)
-        => Task.FromResult(new AdminSaveResult(false, "Deleting variants is not supported for this content type."));
+        => Task.FromResult(AdminSaveResult.NotSupported("Deleting variants is not supported for this content type."));
 
     /// <summary>
     /// The flash when a variant delete removed the whole item: the deleted variant was its last one, so nothing in
@@ -183,6 +183,13 @@ public interface IContentWriteHandler
     /// </summary>
     async Task<(bool Success, string? ErrorMessage)> TryDeleteVersionAsync(Guid id, CancellationToken ct = default)
         => await DeleteVersionAsync(id, ct) ? (true, null) : (false, VersionNotDeletedMessage);
+
+    /// <summary>
+    /// Where a create puts the new item, as its save names it to the lifecycle gate: the item it goes in
+    /// (<see cref="Data.Services.Lifecycle.ContentOperation.ParentNodeId"/>) and its component, both null for a type whose
+    /// save names neither. A check made before the save asks with it, so that both ask the same question.
+    /// </summary>
+    (Guid? ParentNodeId, string? ComponentKey) CreateTargetOf(object model) => (null, null);
 
     /// <summary>Whether a delete moves the item to the recycle bin; false when it removes it for good.</summary>
     bool UsesRecycleBin => false;

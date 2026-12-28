@@ -3,7 +3,7 @@
 **Namespaces:**
 - `WebWayCMS.Data.Services.Caching` — `ICmsCacheGeneration` / `CmsCacheGeneration`, `ICacheGenerationStore` / `CacheGenerationStore`, `ICatalogGenerationStore` / `CatalogGenerationStore`, `CatalogChangeInterceptor`, `PublicContentChangeInterceptor`, `PublicContentChangeDetector`, `IContentReadCache` / `HybridContentReadCache` / `NullContentReadCache`, `ScopeRunner`
 - `WebWayCMS.Data.Models` — `CacheGenerationDTO`
-- `WebWayCMS.Caching` — `CacheOptions` / `CacheOptionsValidator`, `CmsPublicOutputCachePolicy`, `CmsCacheInvalidation`, `CacheGenerationMonitor`
+- `WebWayCMS.Caching` — `CacheOptions` / `CacheOptionsValidator`, `CmsPublicOutputCachePolicy`, `OutputCacheVaryOptions`, `CmsCacheInvalidation`, `CacheGenerationMonitor`
 - `WebWayCMS.Startup` — `CmsCachingRegistration` (the one DI registration point)
 
 **Depends on:** Data (entities, `CmsDbContext`), Core (the four registries), ContentZones
@@ -150,7 +150,8 @@ carries `VaryByValues["gen"] = <generation Key>`, so a bump on *any* host moves 
 responses stop matching even before the tag eviction arrives; it also varies on the **variant chain key**
 (`VaryByValues["variant"]`, the same key the data cache uses — the culture is in the path, a module's
 segment is not), on the host name and the site's id (`VaryByHost`, `VaryByValues["site"]`), on the whole query string (`QueryKeys = "*"`, admin-adjacent pages pass `?role=` and
-friends) and is tagged `cms-public`.
+friends) and is tagged `cms-public`. A module whose answers depend on a request header names it for its path in
+`OutputCacheVaryOptions.HeadersByPath` (the delivery API: `Origin` on `/content-api`).
 
 **Excluded paths** (segment-boundary match, so `/wadmin` excludes `/wadmin/users` but not
 `/wadmin-x`): `/wadmin`, `/_preview`, `/Identity`, `/api`, the MCP endpoint, `/media` (immutable

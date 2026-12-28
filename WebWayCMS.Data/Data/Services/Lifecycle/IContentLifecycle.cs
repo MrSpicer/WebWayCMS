@@ -14,8 +14,9 @@ public interface IContentLifecycle
 
     /// <summary>
     /// Runs <paramref name="work"/> as the action <paramref name="operation"/> by the current actor. Inside an
-    /// action already running on this async flow it just runs <paramref name="work"/>: it is part of that action
-    /// (no guard is asked, its writes join that action's event). Otherwise every guard is asked first — a refusal
+    /// action already running on this async flow it is part of that action, and its writes join that action's event: for a
+    /// user, the guards are asked when it names another item or action, and a refusal throws
+    /// <see cref="ContentLifecycleDeniedException"/> to refuse the whole action. Otherwise every guard is asked first — a refusal
     /// returns <paramref name="denied"/>(reason) without running <paramref name="work"/> — and once it returned, one
     /// <see cref="ContentLifecycleEvent"/> with every write it committed goes to the handlers.
     /// </summary>

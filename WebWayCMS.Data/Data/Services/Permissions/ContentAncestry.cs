@@ -33,7 +33,7 @@ public sealed class ContentAncestry : IContentAncestry
         var ids = nodeIds.Distinct().ToList();
         var nodes = await _context.Set<ContentNode>().AsNoTracking()
             .Where(n => ids.Contains(n.Id))
-            .Select(n => new { n.Id, n.CreatedBy })
+            .Select(n => new { n.Id, n.CreatedBy, n.ContentTypeKey })
             .ToListAsync(ct);
         if (nodes.Count == 0)
             return new Dictionary<Guid, ContentItemFacts>();
@@ -41,18 +41,26 @@ public sealed class ContentAncestry : IContentAncestry
         var found = nodes.Select(n => n.Id).ToList();
         var drafts = (await _context.Set<ContentVersion>().AsNoTracking()
                 .Where(v => found.Contains(v.NodeId) && v.IsCurrentDraft)
-                .Select(v => new { v.NodeId, v.Culture, v.Segment, v.State, v.CreatedBy })
+                .Select(v => new { v.Id, v.NodeId, v.Culture, v.Segment, v.State, v.CreatedBy })
                 .ToListAsync(ct))
             .ToLookup(d => d.NodeId);
         var ancestors = await AncestorsManyAsync(found, ct);
+        var described = nodes.Select(n => (Node: n, Draft:
+                drafts[n.Id].FirstOrDefault(d => d.Culture == variant.Culture && d.Segment == variant.Segment)
+                ?? drafts[n.Id].FirstOrDefault(d => d.Culture.Length == 0 && d.Segment.Length == 0)))
+            .ToList();
+        var components = await ContentComponents.OfVersionsAsync(_context,
+            described.Where(d => d.Draft != null).Select(d => (d.Draft!.Id, d.Node.ContentTypeKey)), ct);
 
-        return nodes.ToDictionary(n => n.Id, n =>
+        var facts = new Dictionary<Guid, ContentItemFacts>();
+        foreach (var (node, draft) in described)
         {
-            var own = drafts[n.Id].ToList();
-            var draft = own.FirstOrDefault(d => d.Culture == variant.Culture && d.Segment == variant.Segment)
-                ?? own.FirstOrDefault(d => d.Culture.Length == 0 && d.Segment.Length == 0);
-            return new ContentItemFacts(n.CreatedBy?.ToString(), draft?.State, ancestors[n.Id], draft?.CreatedBy?.ToString());
-        });
+            var known = new ContentItemFacts(node.CreatedBy?.ToString(), draft?.State, ancestors[node.Id], draft?.CreatedBy?.ToString());
+            facts[node.Id] = draft != null && components.TryGetValue(draft.Id, out var component)
+                ? known with { ComponentKind = component.Kind, ComponentKey = component.Key }
+                : known;
+        }
+        return facts;
     }
 
     public async Task<IReadOnlyList<Guid>> AncestorsAsync(Guid nodeId, CancellationToken ct = default)

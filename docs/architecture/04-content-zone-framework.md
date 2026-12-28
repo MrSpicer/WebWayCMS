@@ -256,7 +256,8 @@ relations), and each `ContentZone` — after its
 view model is built and before it renders — resolves its items' `"{Field}@inherit"` bindings against the
 context (`IWidgetInheritanceResolver`), then pushes its own zone frame. Slot-discovery renders build no frames
 and resolve nothing. A container's zones show in the zone editor only through its `edit.*` view (the generic edit
-card renders none), so a widget with a drop zone ships one. See [Widget Context and Inherited Fields](../widget-system.md#widget-context-and-inherited-fields).
+card renders none), so a widget with a drop zone ships one. See [Widget Context and Inherited Fields](../widget-system.md#widget-context-and-inherited-fields). The frames are built by
+`WidgetContextFrames` (Core), which the delivery API ([Area 28](28-content-api.md)) uses too, so both inherit alike.
 
 ### Changing a container's view
 
@@ -304,7 +305,7 @@ stays non-destructive (an inactive version that a restore brings back with its c
 ## 8a. Moving Items (drag-and-drop)
 
 `IContentZoneService.MoveItemAsync(itemNodeId, targetZoneNodeId, position, expectedVersionNumber)` moves an item to a 0-based
-position (clamped) among the target zone's active items, returning `(bool Success, string? ErrorMessage)`.
+position (clamped) among the target zone's active items the user may view (what their editor shows), returning `(bool Success, string? ErrorMessage)`.
 Removed (inactive) items in the target zone are renumbered in place along with the live ones, so ordinals
 stay unique if a removal is later discarded; a cross-zone move also renumbers the source zone's remaining
 items. `expectedVersionNumber` (the moved item's version as the client rendered it, `data-version` on the
@@ -369,7 +370,7 @@ page version + every active item in its zone tree, with a note such as "Added Co
 every publish records a **Published** one (what went live); an entry identical to the previous one is
 skipped (see [01 → PageSetSnapshot](01-data-tier.md)). **Discard changes** returns the page to what is live
 as new versions and is itself recorded, so it can be undone; it is offered only on a published page with
-changes. "Pending changes" compares content, so drafts equal to what is live are not pending. The page zone editor toolbar's **History** button opens
+changes. "Unpublished changes" compares content, so drafts equal to what is live are not pending. **History** in the page zone editor's ⋯ menu opens
 `AdminPageHistoryController` (`/wadmin/contentzones/page/{pageNodeId}/history`, every action needs `content.restore` on the page):
 
 | Route | Screen |
@@ -383,6 +384,16 @@ changes. "Pending changes" compares content, so drafts equal to what is live are
 
 The model is `IPageHistoryModel` (Core) over `IPageHistoryService` (Data). The confirmations are
 `form[data-confirm]` forms, handled by the shared listener in `wwwroot/js/admin.js`.
+
+---
+
+## 8c. Permissions in the Zone Editor
+
+For a user holding `roles.manage`, the widget settings dialog (cog) has a **Permissions** tab, and each saved zone a cog beside its
+name that opens the same dialog with only that panel. Both show the item's rules as a grid of roles and permissions
+([Area 24 §11](24-permissions.md#11-permission-screens)), loaded by `content-zone-edit.js` from the `data-permissions-url` of the
+widget or cog. It has its own **Save permissions** button: rules are not versioned, so a change is live at once and makes no new
+version of the widget.
 
 ---
 

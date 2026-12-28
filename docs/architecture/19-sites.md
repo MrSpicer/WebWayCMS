@@ -95,7 +95,9 @@ site's routes, seed ledger and settings. The default site can't be deleted.
 them. It loads on first use, with a synchronous query (the site is read while EF evaluates the filter's parameters), and
 again after a change of a site or a public change on any host (with the other registries, see [Area 18](18-caching.md)) or
 after 60 seconds. A
-failed reload keeps the last good snapshot.
+failed reload keeps the last good snapshot. What a load logs asks the registry again (the database log sink tags each entry
+with its site's tenant): such a call is answered from the last snapshot and never starts another load. `IsolatedSiteRegistry`
+does the same.
 
 **Upgrading a database** that predates sites: the `AddSites` migration inserts a default site under a
 generated id, but only when `ContentNodes` or `CMSRoutes` already has rows. It places every existing
@@ -135,13 +137,14 @@ the admin paths either. Until then it does, as in an installation that declares 
 A kind is not access control. Whoever can reach the server can send any `Host` header, so the admin still depends on its
 sign-in. To keep the admin off a public server, deploy a rendering-only host ([Area 11](11-deployment-modes.md)).
 
-Account links in emails and MCP metadata use `PublicUrl:BaseUrl`, which a site can set for itself.
+Account links in emails and MCP metadata use the site's own `PublicUrl:BaseUrl` setting, else the host's, else `https://` and the
+site's primary host name. They never use the request's `Host` header outside Development.
 
 ### Settings of a site
 
 Some settings can be different per site or per tenant. They are read in layers: the site's value, else its tenant's, else the
 host's configuration. A site Admin sets them with MCP `set_site_setting`; `SiteSettingKeys` lists what can be set (public URL,
-SMTP, CSP, CKEditor key, media limits, registration, robots.txt, the types that need approval: `Review:ApprovalTypes`,
+SMTP, turning MCP off, CSP, CKEditor key, media limits, registration, robots.txt, the types that need approval: `Review:ApprovalTypes`,
 [Area 24](24-permissions.md#10-review)) and what only a system Admin sets (`Smtp:*`, `PublicUrl:*`). A
 secret is stored encrypted and never shown.
 
@@ -287,12 +290,13 @@ registry. `Themes:Ignore` (`Admin`, `Public`, `All`) disables themes for a side.
 
 A tenant is one customer's data: its sites, content, routes and media in **a database of its own**. What belongs to the
 installation stays in the **main database**, the *catalog*: users and their grants, API tokens, tenants, sites, host names,
-languages, settings, role permission rules, logs and the Data Protection keys. The default tenant's content is in the main database too, so an
+languages, settings, role permission rules, the host's own log and the Data Protection keys. The default tenant's content is in the main database too, so an
 installation without other tenants has one database.
 
 ```
 main database                                tenant database
-  users, grants, tokens, logs                  content, routes, media, registrations
+  users, grants, tokens                        content, routes, media, registrations
+  the host's log                               the tenant's log
   tenants (with their connection strings)      copy of the tenant's sites, host names,
   sites, host names, languages, settings  ──►  languages and settings
   Data Protection keys                         the tenant's own Data Protection keys
@@ -312,10 +316,11 @@ make that user its owner.
 | `Provisioning` | Created, not finished yet |
 | `Active` | Served |
 | `Unavailable` | Its database failed: its host names answer **503**, every other tenant is served as usual |
-| `Disabled` | Turned off by a system Admin: 503, and nothing retries it |
+| `Disabled` | Turned off by a system Admin: 503, and nothing retries it. A mark in its own database (`SiteSettingKeys.TenantDisabled`, not a setting anyone can store) tells the isolated hosts |
 
 **The periodic run** (`TenantReconcileService`, every `Tenancy:ReconcileInterval`) copies each active tenant's sites and settings
-again, in case a copy failed, and retries the tenants that are `Unavailable` or still `Provisioning`.
+again, in case a copy failed, and retries the tenants that are `Unavailable` or still `Provisioning`. It also marks a disabled
+tenant whose database could not be reached when it was turned off, and logs a warning while it still can't.
 
 **The copy** (`TenantMirror`) is what a host that sees only the tenant's database reads: sites, host names, languages,
 settings and the role permission rules that apply to the tenant. Edit the catalog, never the copy. It is
@@ -325,6 +330,17 @@ site's default page layout, since the layout itself is in that database.
 **A database that goes down while its tenant is served** does not change the tenant's state. Its cached pages are still shown,
 other requests to it fail with 500, and it is served again as soon as the database answers.
 
+### Logs
+
+With the Logging module, an entry logged for a tenant (by a request to one of its sites, or by background work for it) is written
+to that tenant's own database. Every other entry goes to the main database: those of the default tenant and those of the host
+itself, such as startup. The main database also takes a tenant's entries while the tenant is not `Active` or its database fails,
+so the errors about that database are kept; a database that failed is tried again after a minute.
+
+`/wadmin/logs` and MCP `list_logs` show, on a tenant's site, the tenant's own database together with what the main one holds of that
+tenant and, for a system Admin, of the host itself. So a tenant's log is read on the tenant's own site, not on the default one. An
+entry in the tenant's own database has a negative id there.
+
 ### `Tenancy` settings
 
 | Key | Default | Meaning |
@@ -333,7 +349,7 @@ other requests to it fail with 500, and it is served again as soon as the databa
 | `Tenancy:Provision` | `true` | Whether this host migrates, seeds and provisions. Off, it only serves; an isolated host never does |
 | `Tenancy:ReconcileInterval` | `00:05:00` | Time between periodic runs; `0` turns them off |
 | `Tenancy:MaxPoolSize` | `20` | The most connections one host opens to one tenant's database. A `Maximum Pool Size` in the connection string wins. PostgreSQL allows 100 connections by default, for all hosts and tenants on the server together |
-| `Tenancy:Served` | *(all)* | Tenant or site ids this host serves |
+| `Tenancy:Served` | *(all)* | Tenant or site ids this host serves. Other host names answer 404, and polling, health checks, scheduled publishing, retention, pruning and the per-site boot work leave the others out |
 | `Tenancy:Tenants` | *(none)* | Isolated mode: `TenantId`, `ConnectionString` and optionally `Sites` of each tenant |
 
 ### The key ring must be encrypted
@@ -364,13 +380,20 @@ takes over that host reaches only that customer's data.
 
 - It needs no `ConnectionStrings:DefaultConnection`.
 - It never migrates or seeds. Until a host with the main database has provisioned the tenant, `/healthz/ready` answers 503.
-- It has no accounts: `/Identity` is 404, like the admin.
-- Its database log (Logging module) is written to its first tenant's database.
+- It has no accounts: the Accounts, external sign-in and Mcp modules are left out, with their services, pages and endpoints
+  (`IWebWayCmsModule.NeedsCatalog`). `/Identity` is 404, like the admin, and so is a page that a visitor may not view. A view of the
+  host's own that injects an Identity service, or uses the Accounts package's `_LoginNavPartial`, must do without them there
+  (`<partial name="_LoginNavPartial" optional="true" />`).
+- Its database log (Logging module) is written to the tenants' databases; entries of no tenant go to its first one's. Read them on
+  the tenant's site on the admin host.
 - Its first tenant is its default one: a host name none of its sites declares shows that tenant's default site, unless
   `Sites:UnknownHost=NotFound`.
 - Publishes, host names and settings arrive within one poll ([Area 18](18-caching.md)), through the tenant's database.
-- It protects cookies and form tokens with the first tenant's key ring. That ring is not encrypted by
-  `DataProtection:Certificates`: it protects only what is in the same database.
+- A tenant that is disabled answers 503 here too, within one poll; once it is active again it is served within a minute.
+- Each tenant's cookies, form tokens and secret settings use the key ring in that tenant's own database
+  (`IsolatedDataProtectionProvider`), so a cookie or token of one tenant's site is refused by another's. These rings are not
+  encrypted by `DataProtection:Certificates`: each protects only what is in the same database. With
+  `DataProtection:PersistToDatabase=false` the host's own key storage is used for all of them.
 
 Give the tenant's database a user of its own that can't connect to the main database. The TestHost's `isolated` service is a
 worked example.

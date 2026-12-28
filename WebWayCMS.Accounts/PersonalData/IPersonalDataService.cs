@@ -26,6 +26,6 @@ public interface IPersonalDataService
     /// <summary>Whether <paramref name="actorId"/> may export <paramref name="userId"/>: the export permission on every site the data spans.</summary>
     Task<bool> CanExportAsync(string actorId, string userId, CancellationToken ct = default);
 
-    /// <summary>Whether <paramref name="actorId"/> may purge <paramref name="userId"/>: the purge permission on every site the user has access to.</summary>
+    /// <summary>Whether <paramref name="actorId"/> may purge <paramref name="userId"/>: the purge permission on every site the data spans, or the user has access to.</summary>
     Task<bool> CanPurgeAsync(string actorId, string userId, CancellationToken ct = default);
 }

@@ -11,9 +11,9 @@ namespace WebWayCMS.Controllers.Admin;
 /// <summary>
 /// Concurrent editing awareness for the admin screens (<c>editing-awareness.js</c>): an open editor's heartbeat
 /// (presence in, presence and changes out), its leave beacon when the page closes, and the list screens' "who is
-/// editing" lookup. Every action answers 404 while the feature is off, and on a rendering-only host (whose
-/// application parts include this controller but which registers no editing model).
+/// editing" lookup. Every action answers 404 while the feature is off; a rendering-only host doesn't have the controller.
 /// </summary>
+[AdminHostOnly]
 [RequirePermission(KernelPermissions.UseAdmin)]
 [Route("wadmin/editing")]
 public class AdminEditingController : Controller

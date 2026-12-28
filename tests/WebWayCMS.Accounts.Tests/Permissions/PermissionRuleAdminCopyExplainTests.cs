@@ -48,6 +48,23 @@ public class PermissionRuleAdminCopyExplainTests : PermissionRuleAdminFixture
     }
 
     [Test]
+    public async Task CopyRoleAsync_LeavesOutTheRulesOfAnItemTheUserMayNotView()
+    {
+        Rules.SiteItems.Add(Page);
+        Rules.Rules.Add(ItemRule("Writers", ContentPermissions.Edit, Page));
+        Rules.Rules.Add(ItemRule("Writers", ContentPermissions.Delete, Page, PermissionEffect.Deny));
+        Items.AllowsAsync(Actor, ContentPermissions.View, Page, null, Arg.Any<CancellationToken>()).Returns(false);
+
+        var result = await Admin().CopyRoleAsync(Actor, "Writers", "Authors");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(new PermissionCopyResult(true, null, 0, 2)));
+            Assert.That(Rules.Rules.Where(r => r.RoleName == "Authors"), Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task CopyRoleAsync_AnActorWithoutAUserId_CreatesTheRoleAsNobody()
     {
         var root = new ClaimsPrincipal(new ClaimsIdentity([new Claim(PermissionSubject.SystemAdminClaim, "true")], "Test"));

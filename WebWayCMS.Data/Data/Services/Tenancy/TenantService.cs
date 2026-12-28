@@ -17,14 +17,17 @@ public sealed class TenantService : ITenantService
     private readonly ITenantConnectionResolver? _connections;
     private readonly ITenantSecretPolicy? _secrets;
 
+    private readonly ITenantMirror? _mirror;
+
     public TenantService(CatalogDbContext catalog, ITenantProvisioner provisioner, IDataProtectionProvider? dataProtection = null,
-        ITenantConnectionResolver? connections = null, ITenantSecretPolicy? secrets = null)
+        ITenantConnectionResolver? connections = null, ITenantSecretPolicy? secrets = null, ITenantMirror? mirror = null)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _provisioner = provisioner ?? throw new ArgumentNullException(nameof(provisioner));
         _dataProtection = dataProtection;
         _connections = connections;
         _secrets = secrets;
+        _mirror = mirror;
     }
 
     internal static string NoConnectionMessage(Guid tenantId)
@@ -124,6 +127,8 @@ public sealed class TenantService : ITenantService
         await _catalog.SaveChangesAsync(ct);
         if (state == TenantState.Active)
             await _provisioner.ProvisionAsync(id, ct);
+        else if (state == TenantState.Disabled && _mirror != null)
+            await _mirror.TryMarkDisabledAsync(id, ct);
         return (true, null);
     }
 }

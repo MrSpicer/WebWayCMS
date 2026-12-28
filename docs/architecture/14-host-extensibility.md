@@ -36,7 +36,7 @@ the rest of the registration; their effects are recorded in plain catalogs that 
 |---|---|
 | `AddApplicationAssembly(Assembly)` | one call → EF model scan (only when the assembly has an `IEntityTypeConfiguration<T>`) **+** the registration seeders **+** MVC `AssemblyPart`/`CompiledRazorAssemblyPart` |
 | `AddModelConfiguration<TConfig>()` / `AddModelConfiguration(ICmsModelExtension)` / `ConfigureModel(Action<ModelBuilder>)` | explicit model contribution |
-| `AddContentType<T>(string key, string? displayName = null, string? pluralDisplayName = null)` | registers `IContentStore<T>` and a `ContentTypeDescriptor` (the type joins `IContentTypeRegistry` and gets a content type registration at boot; the names are its starting names) |
+| `AddContentType<T>(string key, string? displayName = null, string? pluralDisplayName = null, ContentTypeScope scope = Site)` | registers `IContentStore<T>` and a `ContentTypeDescriptor` (the type joins `IContentTypeRegistry` and gets a content type registration at boot; the names are its starting names) |
 | `AddMappingProfile(Profile)` | contributes to the `IMapper` singleton |
 | `AddMigrationsContext<TContext>(string historyTable)` | `AddDbContext<TContext>` over Npgsql with that history table, and enrolls it in the migration runner |
 | `AddContentSeedFile(string path)` | registers a JSON content seed file applied at startup (admin mode only) |
@@ -71,6 +71,9 @@ package. `AddWebWayCmsRendering` (and so every `AddWebWayCms*` overload with a c
 - **Order:** dependencies first (`DependsOn`), otherwise by assembly name, then module type name. Each module type is configured once, whether discovered or
   added explicitly with `AddModule` (a host whose entry assembly is not the app, e.g. a test host, adds it that way).
 - **`HostKinds`** (default `All`) limits a module to admin or rendering-only hosts; on another kind it is skipped.
+- **`NeedsCatalog`** (default false) says that the module works on the catalog's own tables, such as the users. An isolated host
+  ([Area 19 §11](19-sites.md#11-isolated-hosts)) has no catalog, so the module is skipped there, with its pages and endpoints. A module that
+  depends on such a module (on Accounts, say) sets it too, or an isolated host refuses to start.
 - **`DependsOn`** (default none) names the module types this one builds on. A dependency that is not installed, or a
   cycle, stops the startup with a message naming the modules.
 - A module typically calls `AddApplicationAssembly` for its own assembly, so its widgets, page types, form components
@@ -185,7 +188,9 @@ The host picks a key that does not collide with the built-ins (two handlers, or 
 key throw at first resolution). `AddContentType` also registers the type in `IContentTypeRegistry`, so it gets
 a content type registration (`/wadmin/contenttypes`, named from the `AddContentType` names, else its handler's
 `DisplayName`) and appears in MCP `list_content_types` — with `hasAdminHandler: false` when the host registers
-a store but no handler. An admin handler whose `ContentType` has no content store or no write handler stops the admin boot.
+a store but no handler. The management API serves it too. The delivery API returns its published items to anyone once the host turns
+that on; `delivered: false` on `AddContentType` keeps the type out and `[NotDelivered]` one field
+([Area 28](28-content-api.md#8-what-is-delivered)). An admin handler whose `ContentType` has no content store or no write handler stops the admin boot.
 
 ### The model contract
 

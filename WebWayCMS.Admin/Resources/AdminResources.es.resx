@@ -99,12 +99,6 @@
   <data name="Back" xml:space="preserve">
     <value>Volver</value>
   </data>
-  <data name="Back to Page Layouts" xml:space="preserve">
-    <value>Volver a diseños de página</value>
-  </data>
-  <data name="Back to Pages" xml:space="preserve">
-    <value>Volver a páginas</value>
-  </data>
   <data name="Back to listing" xml:space="preserve">
     <value>Volver a la lista</value>
   </data>
@@ -729,9 +723,6 @@
   <data name="Pattern" xml:space="preserve">
     <value>Patrón</value>
   </data>
-  <data name="Pending changes" xml:space="preserve">
-    <value>Cambios pendientes</value>
-  </data>
   <data name="Please select a component." xml:space="preserve">
     <value>Seleccione un componente.</value>
   </data>
@@ -980,9 +971,6 @@
   </data>
   <data name="Unpublish" xml:space="preserve">
     <value>Despublicar</value>
-  </data>
-  <data name="Up to date" xml:space="preserve">
-    <value>Actualizado</value>
   </data>
   <data name="Update scheduled" xml:space="preserve">
     <value>Actualización programada</value>
@@ -1424,5 +1412,146 @@
   </data>
   <data name="The redaction failed." xml:space="preserve">
     <value>La anonimización falló.</value>
+  </data>
+  <data name="Segment" xml:space="preserve">
+    <value>Segmento</value>
+  </data>
+  <data name="Version state" xml:space="preserve">
+    <value>Estado de la versión</value>
+  </data>
+  <data name="Any" xml:space="preserve">
+    <value>Cualquiera</value>
+  </data>
+  <data name="Zone permissions" xml:space="preserve">
+    <value>Permisos de la zona</value>
+  </data>
+  <data name="Permissions of zone {0}" xml:space="preserve">
+    <value>Permisos de la zona {0}</value>
+  </data>
+  <data name="Zone Permissions — {0}" xml:space="preserve">
+    <value>Permisos de la zona — {0}</value>
+  </data>
+  <data name="Save permissions" xml:space="preserve">
+    <value>Guardar permisos</value>
+  </data>
+  <data name="Add widgets" xml:space="preserve">
+    <value>Añadir widgets</value>
+  </data>
+  <data name="Permissions saved. Changed cells: {0}." xml:space="preserve">
+    <value>Permisos guardados. Celdas cambiadas: {0}.</value>
+  </data>
+  <data name="Rules here cover this item and everything inside it. They take effect as soon as you save them, without a publish. In grey: what the role gets without the cell's rule." xml:space="preserve">
+    <value>Estas reglas cubren este elemento y todo lo que contiene. Se aplican en cuanto se guardan, sin publicar. En gris: lo que obtiene el rol sin la regla de la celda.</value>
+  </data>
+  <data name="Inherit" xml:space="preserve">
+    <value>Heredar</value>
+  </data>
+  <data name="inherits Allow" xml:space="preserve">
+    <value>hereda Permitir</value>
+  </data>
+  <data name="inherits Deny" xml:space="preserve">
+    <value>hereda Denegar</value>
+  </data>
+  <data name="{0}: {1}" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Other rules set here that the grid does not show: {0}." xml:space="preserve">
+    <value>Otras reglas definidas aquí que la cuadrícula no muestra: {0}.</value>
+  </data>
+  <data name="Open all permissions (new tab)" xml:space="preserve">
+    <value>Abrir todos los permisos (pestaña nueva)</value>
+  </data>
+  <data name="The permission changes could not be read." xml:space="preserve">
+    <value>No se pudieron leer los cambios de permisos.</value>
+  </data>
+  <data name="Loading permissions…" xml:space="preserve">
+    <value>Cargando permisos…</value>
+  </data>
+  <data name="Failed to load the permissions" xml:space="preserve">
+    <value>Error al cargar los permisos</value>
+  </data>
+  <data name="Failed to save the permissions" xml:space="preserve">
+    <value>Error al guardar los permisos</value>
+  </data>
+  <data name="API Tokens" xml:space="preserve">
+    <value>Tokens de API</value>
+  </data>
+  <data name="Another site" xml:space="preserve">
+    <value>Otro sitio</value>
+  </data>
+  <data name="Change the sites of {0}" xml:space="preserve">
+    <value>Cambiar los sitios de {0}</value>
+  </data>
+  <data name="Every site" xml:space="preserve">
+    <value>Todos los sitios</value>
+  </data>
+  <data name="Every user's API tokens" xml:space="preserve">
+    <value>Tokens de API de todos los usuarios</value>
+  </data>
+  <data name="Expired" xml:space="preserve">
+    <value>Caducado</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>Caduca</value>
+  </data>
+  <data name="Last used" xml:space="preserve">
+    <value>Último uso</value>
+  </data>
+  <data name="My tokens" xml:space="preserve">
+    <value>Mis tokens</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>Nunca</value>
+  </data>
+  <data name="No API tokens yet" xml:space="preserve">
+    <value>Aún no hay tokens de API</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>Revocar</value>
+  </data>
+  <data name="Revoke {0} for {1}" xml:space="preserve">
+    <value>Revocar {0} de {1}</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>Revocado</value>
+  </data>
+  <data name="Save sites" xml:space="preserve">
+    <value>Guardar sitios</value>
+  </data>
+  <data name="Sites" xml:space="preserve">
+    <value>Sitios</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>Token</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>Usuario</value>
+  </data>
+  <data name="Access" xml:space="preserve">
+    <value>Acceso</value>
+  </data>
+  <data name="Personal access tokens, for programs that use the CMS such as AI agents and scripts. A token acts as its user with that user's current roles. Users create their own under their account's API tokens page." xml:space="preserve">
+    <value>Tokens de acceso personal, para los programas que usan el CMS, como los agentes de IA y los scripts. Un token actúa como su usuario, con los roles actuales de ese usuario. Los usuarios crean los suyos en la página Tokens de API de su cuenta.</value>
+  </data>
+  <data name="You can only change the sites you administer." xml:space="preserve">
+    <value>Solo puede cambiar los sitios que administra.</value>
+  </data>
+  <data name="Only a system Admin can let a token work on every site. Revoke it instead." xml:space="preserve">
+    <value>Solo un administrador del sistema puede permitir que un token funcione en todos los sitios. Revóquelo en su lugar.</value>
+  </data>
+  <data name="Live, up to date" xml:space="preserve">
+    <value>En línea, al día</value>
+  </data>
+  <data name="Live, unpublished changes" xml:space="preserve">
+    <value>En línea, con cambios sin publicar</value>
+  </data>
+  <data name="No version" xml:space="preserve">
+    <value>Sin versión</value>
+  </data>
+  <data name="Editor mode" xml:space="preserve">
+    <value>Modo del editor</value>
+  </data>
+  <data name="Zones" xml:space="preserve">
+    <value>Zonas</value>
   </data>
 </root>

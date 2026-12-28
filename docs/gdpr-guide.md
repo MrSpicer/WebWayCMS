@@ -9,11 +9,12 @@ legal advice; the retention defaults and consent wording need a legal review bef
 | Where | What the CMS stores about a person | Erased by |
 |---|---|---|
 | Catalog (`AccountsDbContext`): `AspNetUsers`, `UserProfiles`, `SiteGrants`, `AspNetUserRoles`, `AspNetUserLogins`, `AspNetUserPasskeys`, `AspNetUserTokens` | Email, username, phone, password hash (never exported), profile names, last login, invitations/deletion stamps, roles/grants, external logins, passkeys (names and dates), 2FA material | Accounts contributor; the Identity user is deleted last |
-| Catalog: `ApiTokens` (MCP module) | Token name, created, expiry, last used, permissions, token hash | MCP contributor deletes the rows; hashes are never exported |
+| Catalog: `ApiTokens` (Accounts module) | Token name, created, expiry, last used, permissions, token hash | API token contributor deletes the rows; hashes are never exported |
 | Catalog: `LogEntries` (Logging module) | Log messages/exceptions/properties; rows written before Stage A can contain an email | Logging contributor deletes rows carrying the user's email before the account is removed; the `Logs` retention rule removes old rows |
 | Catalog: `PendingErasures` | User ids of erasures waiting on an unreachable tenant database | Removed when the erasure finishes |
-| Tenant database content: `ContentNodes`, `ContentVersions`, `ChangeSets`, `PageSetSnapshots`, `RecycleBinEntries`, content type rows, `ContentRelations` | Authored content, titles/slugs, change notes, configuration JSON, zone slots, recycle-bin deleted-by, content authorship ids (`CreatedBy`/`PublishedBy`) | Content text is not automatically erased; use the redaction action for chosen text. `RecycleBinEntries.DeletedBy` is cleared; scheduled publishes are cancelled. `CreatedBy`/`PublishedBy` stay as bare ids |
+| Tenant database content: `ContentNodes`, `ContentVersions`, `ChangeSets`, `PageSetSnapshots`, `RecycleBinEntries`, content type rows, `ContentRelations` | Authored content, titles/slugs, change notes, configuration JSON, zone slots, recycle-bin deleted-by, content authorship ids (`CreatedBy`/`PublishedBy`) | Content text is not automatically erased; use the redaction action for chosen text. `RecycleBinEntries.DeletedBy` is cleared; scheduled publishes are exported, and cancelled by an erase. `CreatedBy`/`PublishedBy` stay as bare ids |
 | Tenant database: `EditorPresence`, `ContentActivity` (Editing Awareness) | Who has an editor screen open, committed changes, channel and times | Editing Awareness contributor |
+| Tenant database: `LogEntries` (Logging module) | The log of every host's work for the tenant; as above | Logging contributor deletes rows carrying the user's email |
 | Tenant database: `ContentSeedRecords` | Seed ledger hashes mapped to nodes | Redaction marks the rows `RedactedUtc` so a later seed run does not restore the text |
 | Backup copies | Everything above at backup time | Not reachable by an erase: see §5 |
 
@@ -26,11 +27,12 @@ The Admin **Version history** screen of any item has a **Redact personal data** 
 granted to Admin by default, not to Editor). It replaces a literal search string (case-insensitive) with a replacement in
 **every version** of the item, across all variants and states, including binned versions and history. It covers titles,
 slugs, change notes, custom fields, every mapped string field of the content type (built-in and host types), string values
-in configuration/metadata JSON, relation qualifiers, affected routes and page-history notes/state hashes, and marks the
+in configuration/metadata JSON, relation qualifiers, a page's route items, the item's routes (with the URLs of its child pages, which contain its slug) and page-history notes/state hashes, and marks the
 item's seed ledger rows redacted. The action runs inside the lifecycle gate in one transaction; a route-pattern conflict
 rolls the whole redaction back. The audit log names the actor, the item and the number of versions — never the searched or
 replacement text. To redact the same text from several items, repeat the action on each item; media alt text, other items'
-text and backups are outside one item's action.
+text and backups are outside one item's action. A redacted seed item is never updated by its seed file again. Details:
+[Personal data redaction](architecture/27-personal-data-redaction.md).
 
 ## 2. Cookies
 
@@ -66,15 +68,16 @@ for embeds and tag them as above. See [Cookie consent](architecture/26-consent.m
 
 ## 4. Retention
 
-The host-level `DataRetention` section controls pruning on an admin host that prepares databases (never on an isolated
-render stack). `0` keeps a kind of data forever. The first run on an existing database deletes rows older than the defaults;
+The host-level `DataRetention` section controls pruning on an admin host that prepares databases, or on a
+rendering-only host with `DataRetention:Enabled=true` when there is no admin host (never on an isolated render stack). `0` keeps a kind of data forever. The first run on an existing database deletes rows older than the defaults;
 each rule logs how many rows it removed.
 
 | Key | Default days | What it removes | Rule location |
 |---|---|---|---|
 | `DataRetention:Interval` | `06:00:00` | How often the rules run | Kernel |
+| `DataRetention:Enabled` | *(an admin host only)* | Nothing by itself: whether this host runs the rules | Kernel |
 | `DataRetention:RecycleBin` | `30` | Recycle-bin entries older than this, deleted for good | Kernel |
-| `DataRetention:Logs` | `30` | `LogEntries` older than this, in batches | Logging |
+| `DataRetention:Logs` | `30` | `LogEntries` older than this, in batches, in the main database and every tenant's | Logging |
 | `DataRetention:DeletedUsers` | `30` | Soft-deleted users `DeletedUtc` days after their deletion, through the erasure service (same last-Admin guard as a manual purge) | Accounts |
 | `DataRetention:ExpiredInvitations` | `30` | Unaccepted invitations this many days after their link expires (`UserManagement:InvitationLifetimeDays`, default 7) | Accounts |
 

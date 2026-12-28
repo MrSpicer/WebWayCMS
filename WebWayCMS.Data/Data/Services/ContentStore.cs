@@ -25,7 +25,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
     public const string StaleVersionMessage = "This item was changed by someone else since you opened it.";
     public const string AlreadyExistsMessage = "An item with this id already exists.";
     public const string TenantContainmentMessage = "A tenant-wide item cannot be contained under a site item.";
-    internal const string NotFoundMessage = "Content item not found.";
+    public const string NotFoundMessage = "Content item not found.";
 
     /// <summary>The change note of a variant's first version when no ambient note names the change.</summary>
     public const string VariantCreatedNote = "Variant created";
@@ -210,13 +210,17 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
     // ─── version-explicit ─────────────────────────────────────────────────────
 
     public Task<T?> GetVersionAsync(Guid versionId, CancellationToken ct = default)
-        => _set.AsNoTracking().FirstOrDefaultAsync(e => e.VersionId == versionId, ct);
+        => OutOfBin().FirstOrDefaultAsync(e => e.VersionId == versionId, ct);
 
     public Task<List<T>> GetAllVersionsAsync(Guid nodeId, CancellationToken ct = default)
-        => _set.AsNoTracking()
-               .Where(e => e.Version.NodeId == nodeId && e.Version.RecycleBinEntryId == null)
+        => OutOfBin()
+               .Where(e => e.Version.NodeId == nodeId)
                .OrderByDescending(e => e.Version.VersionNumber)
                .ToListAsync(ct);
+
+    /// <summary>Every version but those in the recycle bin: a binned item's, and a binned translation's of a live item.</summary>
+    private IQueryable<T> OutOfBin()
+        => _set.AsNoTracking().Where(e => e.Version.RecycleBinEntryId == null && !e.Version.Node.IsDeleted);
 
     // ─── current-draft reads (admin) ──────────────────────────────────────────
 
@@ -656,7 +660,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
             return new ContentWriteResult(false, NotFoundMessage);
 
         if (currentDraft.State == ContentVersionState.Published)
-            return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+            return Written(currentDraft, nodeId, Variant);
 
         // A direct caller (e.g. a page's publish) gets the refusal; a write handler answers a deferred one itself.
         if (await _hooks.CheckPublishAsync(currentDraft, ct) is { } refusal)
@@ -712,8 +716,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
 
         // Report the version this publish archived (at most one Published per variant), so a caller
         // whose follow-up step fails can hand it to RevertPublishAsync.
-        return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId,
-            DisplacedVersionId: otherPublished.Select(v => v.Id).FirstOrDefault());
+        return Written(currentDraft, nodeId, Variant) with { DisplacedVersionId = otherPublished.Select(v => v.Id).FirstOrDefault() };
     }
 
     /// <summary>Only a draft can be sent for approval.</summary>
@@ -754,7 +757,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         currentDraft.ChangeSetId = _changeSetScope.Current;
         await SaveChangesAsync(ct);
         await RecordAsync(nodeId, currentDraft.Id, kind, ct);
-        return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+        return Written(currentDraft, nodeId, Variant);
     }
 
     public async Task<ContentWriteResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)
@@ -777,7 +780,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
             await SaveChangesAsync(ct);
             if (published.Count > 0)
                 await RecordAsync(nodeId, currentDraft.Id, ContentChangeKind.Unpublished, ct);
-            return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+            return Written(currentDraft, nodeId, Variant);
         }
 
         if (currentDraft.State == ContentVersionState.Published)
@@ -786,10 +789,10 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
             currentDraft.ChangeSetId = _changeSetScope.Current;
             await SaveChangesAsync(ct);
             await RecordAsync(nodeId, currentDraft.Id, ContentChangeKind.Unpublished, ct);
-            return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+            return Written(currentDraft, nodeId, Variant);
         }
 
-        return new ContentWriteResult(true, VersionId: currentDraft.Id, NodeId: nodeId);
+        return Written(currentDraft, nodeId, Variant);
     }
 
     /// <summary>
@@ -866,8 +869,8 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         var historical = await _set
             .Include(e => e.Version)
             .FirstOrDefaultAsync(e => e.VersionId == versionId, ct);
-        // A version of a translation in the recycle bin comes back only with it.
-        if (historical == null || historical.Version.RecycleBinEntryId != null)
+        // A version in the recycle bin comes back only with its item or translation.
+        if (historical == null || IsInBin(historical.Version))
             return new ContentWriteResult(false, "Version not found.");
 
         var nodeId = historical.Version.NodeId;
@@ -877,7 +880,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         var currentDraft = await TrackedCurrentDraftAsync(nodeId, variant, ct);
 
         if (currentDraft != null && currentDraft.VersionId == versionId)
-            return new ContentWriteResult(true, VersionId: versionId, NodeId: nodeId);
+            return Written(currentDraft.Version, nodeId, variant);
 
         var maxNumber = await MaxVersionNumberAsync(nodeId, variant, ct);
         var newNumber = maxNumber + 1;
@@ -936,7 +939,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         }
 
         await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.Restored, variant, ct);
-        return new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId);
+        return Written(newVersion, nodeId, variant);
     }
 
     /// <summary>The change note of a draft a recycle bin restore brings back.</summary>
@@ -1053,7 +1056,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
 
         var existing = await _versions.InVariant(variant).FirstOrDefaultAsync(v => v.NodeId == nodeId && v.IsCurrentDraft, ct);
         if (existing != null)
-            return new ContentWriteResult(true, VersionId: existing.Id, NodeId: nodeId);
+            return Written(existing, nodeId, variant);
 
         var source = sourceVersionId is { } id
             ? await _set.Include(e => e.Version).FirstOrDefaultAsync(e => e.VersionId == id && e.Version.NodeId == nodeId, ct)
@@ -1095,7 +1098,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         }
 
         await RecordAsync(nodeId, newVersion.Id, ContentChangeKind.Created, variant, ct);
-        return new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId);
+        return Written(newVersion, nodeId, variant);
     }
 
     /// <summary>The default variant is kept; deleting it is always refused.</summary>
@@ -1193,6 +1196,9 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
 
         _set.RemoveRange(typeRows);
         _versions.RemoveRange(versionRows);
+        // Its translations deleted earlier have bin entries of their own, which now hold nothing.
+        _context.Set<RecycleBinEntryDTO>().RemoveRange(
+            await _context.Set<RecycleBinEntryDTO>().Where(e => e.NodeId == nodeId && e.Culture != null).ToListAsync(ct));
         _nodes.Remove(node);
 
         try
@@ -1210,12 +1216,15 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         return true;
     }
 
+    private static bool IsInBin(ContentVersion version) => version.RecycleBinEntryId != null || version.Node.IsDeleted;
+
     public async Task<bool> DeleteVersionAsync(Guid versionId, CancellationToken ct = default)
     {
         var entity = await _set
             .Include(e => e.Version)
             .FirstOrDefaultAsync(e => e.VersionId == versionId, ct);
-        if (entity == null)
+        // A version in the recycle bin goes only with its item or translation: a restore needs it.
+        if (entity == null || IsInBin(entity.Version))
             return false;
 
         // A published version is what is live; deleting it would silently unpublish content while
@@ -1318,7 +1327,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
 
         _set.Add(entity);
         await SaveChangesAsync(ct);
-        return new ContentWriteResult(true, VersionId: version.Id, NodeId: node.Id);
+        return Written(version, node.Id, Variant);
     }
 
     /// <remarks>
@@ -1424,7 +1433,7 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
             throw;
         }
 
-        return (new ContentWriteResult(true, VersionId: newVersion.Id, NodeId: nodeId), startsVariant);
+        return (Written(newVersion, nodeId, Variant), startsVariant);
     }
 
     /// <summary>
@@ -1560,6 +1569,13 @@ public class ContentStore<T> : IContentStore<T>, IRecycleBinWriter where T : cla
         => await _set.InVariant(variant)
                .Where(e => e.Version.NodeId == nodeId)
                .MaxAsync(e => (int?)e.Version.VersionNumber, ct) is { } max ? max + 1 : 0;
+
+    /// <summary>A success that leaves <paramref name="current"/> as the variant's current draft, told to the open <see cref="SavedVersionScope"/>.</summary>
+    private static ContentWriteResult Written(ContentVersion current, Guid nodeId, ContentVariant variant)
+    {
+        SavedVersionScope.Report(nodeId, variant, current.VersionNumber);
+        return new ContentWriteResult(true, VersionId: current.Id, NodeId: nodeId);
+    }
 
     /// <summary>Reports one successful write to the lifecycle gate, under the change set open now.</summary>
     private Task RecordAsync(Guid nodeId, Guid versionId, ContentChangeKind kind, CancellationToken ct)

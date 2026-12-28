@@ -7,7 +7,7 @@ public interface IContentScheduleStore
 {
     /// <summary>
     /// Up to <paramref name="take"/> schedules due at <paramref name="nowUtc"/>: the unpublishes first, then the
-    /// publishes, each earliest first.
+    /// publishes, each earliest first. Content every site shares is left out (<see cref="ITenantScheduleStore"/>).
     /// </summary>
     Task<IReadOnlyList<ScheduledAction>> FindDueAsync(DateTime nowUtc, int take, CancellationToken ct = default);
 

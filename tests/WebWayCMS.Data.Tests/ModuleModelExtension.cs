@@ -16,8 +16,10 @@ internal sealed class ModuleModelExtension(Type contextType) : ICmsModelExtensio
 
     public void Configure(ModelBuilder modelBuilder)
     {
-        foreach (var assembly in ModuleAssemblies.All.Where(a => a != ContextType.Assembly))
+        // The context applies its own assembly's unmarked configurations itself; the marked ones come from outside, as in a host.
+        foreach (var assembly in ModuleAssemblies.All)
             modelBuilder.ApplyConfigurationsFromAssembly(assembly, t => t.Namespace == "WebWayCMS.Data.EntityConfiguration"
+                && (assembly != ContextType.Assembly || t.IsDefined(typeof(CmsEntityContextAttribute), false))
                 && (t.GetCustomAttribute<CmsEntityContextAttribute>()?.ContextType ?? typeof(CmsDbContext)) == ContextType);
     }
 }

@@ -156,6 +156,76 @@ public class SiteRegistryTests
         Assert.That(registry.DefaultSiteId, Is.EqualTo(site));
     }
 
+    /// <summary>
+    /// The log sink tags each event with its site's tenant, so what the load itself logs (EF logs every command in
+    /// Development, and a failed connection everywhere) asks the registry again on the same thread.
+    /// </summary>
+    [Test]
+    public async Task Load_ThatAsksTheRegistryAgain_IsAnsweredFromTheLastSnapshotAndLoadsOnce()
+    {
+        var site = Guid.NewGuid();
+        await AddSiteAsync(site, isDefault: true);
+        var answers = new List<Guid?>();
+        var scopes = Substitute.For<IServiceScopeFactory>();
+        SiteRegistry registry = null!;
+        scopes.CreateScope().Returns(_ =>
+        {
+            if (answers.Count > 5)
+                throw new InvalidOperationException("The load recursed.");
+            answers.Add(null);
+            answers[^1] = registry.DefaultSiteId;
+            return _services.CreateScope();
+        });
+        registry = new SiteRegistry(scopes);
+
+        var first = registry.DefaultSiteId;
+        registry.Invalidate();
+        var second = registry.DefaultSiteId;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first, Is.EqualTo(site));
+            Assert.That(second, Is.EqualTo(site));
+            Assert.That(answers, Is.EqualTo(new Guid?[] { null, site }), "nothing is known in the first load, the old snapshot in the second");
+        });
+    }
+
+    [Test]
+    public async Task FailedReload_ThatAsksTheRegistryAgain_KeepsTheLastGoodSnapshotAndCanLoadLater()
+    {
+        var site = Guid.NewGuid();
+        await AddSiteAsync(site, isDefault: true);
+        var down = false;
+        var attempts = 0;
+        var scopes = Substitute.For<IServiceScopeFactory>();
+        SiteRegistry registry = null!;
+        scopes.CreateScope().Returns(call =>
+        {
+            if (!down)
+                return _services.CreateScope();
+            if (++attempts <= 5)
+                _ = registry.DefaultSiteId;
+            throw new InvalidOperationException("The database is down.");
+        });
+        registry = new SiteRegistry(scopes);
+        _ = registry.DefaultSiteId;
+
+        down = true;
+        registry.Invalidate();
+        var whileDown = registry.DefaultSiteId;
+        var attemptsWhileDown = attempts;
+        down = false;
+        var other = Guid.NewGuid();
+        await AddSiteAsync(other, isDefault: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(whileDown, Is.EqualTo(site));
+            Assert.That(attemptsWhileDown, Is.EqualTo(1));
+            Assert.That(registry.SiteIds, Does.Contain(other), "the registry loads again after a failure");
+        });
+    }
+
     [Test]
     public void FailedFirstLoad_Throws()
     {

@@ -11,7 +11,7 @@
 > exposes `SupportsPublishing`, `PublishAsync`, `UnpublishAsync` and one-step
 > `RestoreVersionAsync`, behind the routes `POST publish|unpublish/{nodeId}`,
 > `POST versions/{nodeId}/restore/{id}` and `GET preview/{nodeId}`. See [01-data-tier](01-data-tier.md).
-**Consumed by:** The MCP toolsets, which dispatch through the same `IAdminHandlerRegistry`. Otherwise a leaf layer
+**Consumed by:** The MCP toolsets, through `IContentOperations` (§12). Otherwise a leaf layer
 
 > **Where this lives.** The contracts (`IAdminCrudHandler` and friends) and `AdminCrudModel<T>` stay
 > in `WebWayCMS.Core`, so the domain models can implement them without depending on the admin
@@ -38,8 +38,8 @@ sync keeps one versioned **`ContentTypeRegistrations`** row per key (`ContentTyp
 `ContentTypeKey`/`ClrTypeName`, admin-edited `DisplayName`, `PluralDisplayName`, `Description`, `Category`,
 `IconClass`, `Order`; no `IsActive` — a registration is metadata only and never changes whether a type works).
 `ContentTypeRegistrationModel` (key `contenttypes`, navbar Advanced → Content Types) edits, publishes
-and restores them; create and delete are refused (admin and MCP), and a row whose key is no longer registered is
-flagged "Orphaned". The **published** registration's names (`IContentTypeRegistrationService`, read once per
+and restores them; create is refused (admin and MCP), and a row whose key is no longer registered is flagged "Orphaned".
+A delete is permanent, and the next start registers a type again that the code still has. The **published** registration's names (`IContentTypeRegistrationService`, read once per
 request; `ContentTypeRegistrationNames.DisplayNameOr/PluralDisplayNameOr` with the caller's fallback) label the
 admin navbar's content items, the children panel heading ("Posts") and its New button ("New Post"), the entity
 picker's New/Edit buttons and placeholders ("New Article List", "-- Select Article List --"), MCP
@@ -313,7 +313,7 @@ the type differs (`PageModel` and `RouteModel` delete more than their node; `Rou
 
 **Shared admin markup.** Index and edit views compose `_AdminPageHeader`, `_EmptyState`, `_RowPublishToggle`,
 `_RowMenu` and `_UpsertForm` (see the CLAUDE.md conventions); `AdminContentController` starts every action with
-one `Guard(contentType, out handler, supports:, roles:)` (404 / 404 / 403).
+one `Guard(contentType, out handler, supports:)` (404 / 404); what the user may do is asked per action (§10).
 
 ---
 
@@ -336,11 +336,15 @@ focused handle — each move is a draft via `POST /api/contentzones/items/{id}/m
 [04 → Moving Items](04-content-zone-framework.md#8a-moving-items-drag-and-drop)). The request sets `PreviewConstants.DraftRequestItemKey`, so
 `PreviewAwareReadContext` serves drafts for it alone. Above the zones:
 
-- **Toolbar** — status tag (Not published / Pending changes / Up to date), **Publish** and
-  **Unpublish** (post to the existing `AdminContentController` actions with `returnUrl` = the editor),
-  **Discard changes** (only when zone drafts are pending; confirm first), **Edit page**, **Back to Pages**.
-- **Tabs** — *Edit zones* (default) and *Preview*, an iframe of `/wadmin/pages/preview/{id}` (redirects
-  to `/_preview/{id}`, which alone reads drafts — the live site is unaffected), reloaded each time the tab opens. The active tab is kept
+- **Header row** (`_PageZonesActions`, in the page header) — the draft status (Not published / Live, unpublished changes /
+  Live, up to date), the *Zones* / *Preview* switch, **Discard changes** (only when zone drafts are pending; confirm first),
+  **Publish** (only when there is something to publish) and a ⋯ menu: what modules add (`AdminSlot.PageEditorActions`),
+  **Edit layout** and **Unpublish**. Publish and Unpublish post to the `AdminContentController` actions with `returnUrl` =
+  the editor. The crumbs lead to the page's form and to the list.
+- **Versions** — the item's languages as tabs under the header, then its segments as pills, each with its state
+  (see [23 §11](23-content-variants.md#11-admin-variant-switcher)). A language tab stays in the editor.
+- **Preview** is an iframe of `/wadmin/pages/preview/{id}` (redirects
+  to `/_preview/{id}`, which alone reads drafts — the live site is unaffected), reloaded each time it opens. The choice is kept
   in the URL hash (`#preview`) so the reload after every zone edit keeps it.
 - **Empty page** — slots are created lazily by the page template, so with none yet the editor loads the
   preview in the background and reloads once (sessionStorage guard) to show the slots it created.
@@ -472,5 +476,38 @@ styled by `WebWayCMS.Accounts/Styles/admin/_admin-list.scss` (compiled into `adm
 - Wrap the table in `div.table-container.admin-list-container` (overflow visible so menus aren't clipped) with
   `table.admin-list-table`; mark secondary columns `is-hidden-mobile`. Below 769px rows stack (title, then
   status + actions).
+
+## 12. Content Operations
+
+`IContentOperations` (Core, `Services/ContentOperations/`; registered with the admin) is what a caller without the admin's
+screens does with content: list, read, create, change, publish, translate, move, restore, delete, and the recycle bin. The MCP
+content tools are thin calls to it. It is generic over the content type, drives the same `IAdminCrudHandler`s as the
+admin screens, and knows neither HTTP nor MCP. It adds what the handlers leave to their caller:
+
+- **The variant is always explicit.** A `ContentOperationCaller` names the user, culture and segment, and every operation opens
+  that variant's scope, the default one included. The admin's language cookie never decides where a write goes.
+- **Reads are narrowed** to what the caller may view (`IContentPermissionFilters.Use()`), whatever middleware ran. An item or
+  version they may not view is "not found", and form fields they may not view are emptied and named in `HiddenFields`.
+- **The early permission check asks the write's own question.** A zone item's names its zone and component
+  (`IContentWriteHandler.CreateTargetOf`), so a rule on a zone decides who adds widgets there; a page's names its page type.
+- **A write stays on the item it names.** Fields that name another item (`nodeId`, or `id` on a form without one) are `Invalid`, on a
+  create any item. `ContentWriteHandler` answers "not found" to a delete, publish, unpublish or review of an item of another content type.
+- **A refusal is a result, not an exception.** `ContentOperationResult<T>` holds a value or a `ContentOperationError` with a
+  message, the field it is about, and a kind:
+
+| `ContentFailureKind` | When |
+|---|---|
+| `NotFound` | an unknown type, item or version, or one the caller may not view |
+| `Forbidden` | the lifecycle gate or a field rule refuses |
+| `Invalid` | an unknown field, a validation or relation error, an unknown culture or segment |
+| `Stale` | the item changed since the version the caller expected |
+| `Refused` | the item's state does not allow it: still referenced, needs approval, in the recycle bin, the latest version |
+| `NotSupported` | the type has no publishing, versions, registry or such a relation |
+
+`AdminSaveResult.FailureKind` carries the reason from the write handler that knows it, so nothing is worked out from a message. A
+handler of your own returns `AdminSaveResult.Denied`, `NotFound`, `NotSupported` or `FieldDenied` where one fits; a failure without
+a kind counts as `Invalid`.
+
+---
 
 *See also:* [docs/content-system.md](../content-system.md) for the full walkthrough.

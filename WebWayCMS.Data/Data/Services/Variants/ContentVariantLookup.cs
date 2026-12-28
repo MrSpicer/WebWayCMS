@@ -24,7 +24,7 @@ public sealed class ContentVariantLookup : IContentVariantLookup
 
         var rows = await _context.Set<ContentVersion>()
             .AsNoTracking()
-            .Where(v => nodeIds.Contains(v.NodeId) && v.RecycleBinEntryId == null)
+            .Where(v => nodeIds.Contains(v.NodeId) && v.RecycleBinEntryId == null && !v.Node.IsDeleted)
             .Select(v => new { v.NodeId, v.Culture, v.Segment })
             .Distinct()
             .ToListAsync(ct);

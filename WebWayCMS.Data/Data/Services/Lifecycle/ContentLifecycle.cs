@@ -225,6 +225,7 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         ContentLifecycleAction.Reject => "reject",
         ContentLifecycleAction.RestoreDeleted => "restore",
         ContentLifecycleAction.Purge => "permanently delete",
+        ContentLifecycleAction.Redact => "redact",
         _ => "discard changes to"
     };
 
@@ -298,6 +299,7 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
     private async Task DispatchAsync(ContentLifecycleEvent lifecycleEvent)
     {
         CurrentRun.Value = null;
+        SavedVersionScope.Leave();
         using var site = _context.CurrentSiteId is { } siteId ? new SiteScope().Use(siteId) : null;
         using var scope = _scopes.CreateScope();
         foreach (var handler in scope.ServiceProvider.GetServices<IContentLifecycleHandler>())

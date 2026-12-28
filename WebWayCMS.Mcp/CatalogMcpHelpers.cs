@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 using ModelContextProtocol;
 
 using WebWayCMS.Data.Models;
@@ -10,7 +8,6 @@ using WebWayCMS.Data.Services.Users;
 namespace WebWayCMS.Mcp;
 
 /// <summary>Shared authorization and guard checks for catalog/topology toolsets.</summary>
-[ExcludeFromCodeCoverage]
 internal static class CatalogMcpHelpers
 {
     public const string ForbiddenMessage = "This action requires the system Admin role.";

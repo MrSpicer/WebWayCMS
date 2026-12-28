@@ -30,12 +30,12 @@ public class MediaAccessTests
 
     private MediaAccess Access() => new(TestContexts.Cms(_db), _filters);
 
-    private void Image(ContentVersionState state, bool currentDraft = true, bool deleted = false)
+    private void Image(ContentVersionState state, bool currentDraft = true, bool deleted = false, string hash = Hash)
     {
         using var context = TestContexts.Cms(_db);
         var node = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = "images", IsDeleted = deleted };
         var version = new ContentVersion { Id = Guid.NewGuid(), NodeId = node.Id, Node = node, State = state, IsCurrentDraft = currentDraft };
-        context.Add(new ImageDTO { VersionId = version.Id, Version = version, BlobHash = Hash, AltText = "alt" });
+        context.Add(new ImageDTO { VersionId = version.Id, Version = version, BlobHash = hash, AltText = "alt" });
         context.SaveChanges();
     }
 
@@ -77,6 +77,30 @@ public class MediaAccessTests
             Assert.That(allowed, Is.EqualTo(MediaAccessLevel.Private));
         });
         _filters.Received(2).UsePublic();
+    }
+
+    [Test]
+    public async Task RefusedAsync_IsTheFilesWhoseEveryImageIsHidden()
+    {
+        Image(ContentVersionState.Draft);
+        Image(ContentVersionState.Published, hash: "visible");
+        Image(ContentVersionState.Draft, hash: "visible");
+        Image(ContentVersionState.Published, hash: "everyone");
+        Image(ContentVersionState.Published, deleted: true, hash: "binned");
+        _filters.VisibleAsync(MediaAccess.ImageContentType, Arg.Any<IReadOnlyList<ImageDTO>>(), Arg.Any<CancellationToken>())
+            .Returns(c => c.Arg<IReadOnlyList<ImageDTO>>().Where(i => i.BlobHash == "visible").Take(1).ToList());
+        _filters.AnyVisibleToEveryoneAsync(MediaAccess.ImageContentType,
+            Arg.Is<IReadOnlyList<ImageDTO>>(l => l.All(i => i.BlobHash == "everyone")), Arg.Any<CancellationToken>()).Returns(true);
+
+        var refused = await Access().RefusedAsync([Hash, "visible", "everyone", "binned", "orphan"]);
+        var none = await Access().RefusedAsync(["orphan"]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(refused, Is.EquivalentTo(new[] { Hash }));
+            Assert.That(none, Is.Empty);
+            Assert.That(() => Access().RefusedAsync(null!), Throws.TypeOf<ArgumentNullException>());
+        });
     }
 
     [Test]

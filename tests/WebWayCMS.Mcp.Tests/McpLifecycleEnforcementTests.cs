@@ -53,11 +53,11 @@ public class McpLifecycleEnforcementTests
     }
 
     // An Admin caller: the handlers' role rule would allow every call, so a refusal is the gate's.
-    private ContentToolset Content() => new(_registry, [_blocks], TestCaller.Admin, lifecycle: _lifecycle);
+    private ContentToolset Content() => Toolsets.Content(_registry, [_blocks], TestCaller.Admin, lifecycle: _lifecycle);
 
-    private VersionToolset Versions() => new(_registry, TestCaller.Admin, _lifecycle);
+    private VersionToolset Versions() => Toolsets.Versions(_registry, TestCaller.Admin, _lifecycle);
 
-    private ChildContentToolset Children() => new(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Admin, _lifecycle);
+    private ChildContentToolset Children() => Toolsets.Children(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Admin, _lifecycle);
 
     private static void AssertDenied(Func<Task> call, string fragment)
         => Assert.That(call, Throws.TypeOf<McpException>().With.Message.Contains(fragment));

@@ -15,10 +15,13 @@ using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 
+using WebWayCMS.Accounts.PersonalData;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Users;
+using WebWayCMS.PersonalData;
 
 using WebWayCMS.Tests.Shared;
 
@@ -62,17 +65,32 @@ public class UserAdminServiceTests
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<AccountsDbContext>()
             .AddDefaultTokenProviders();
+        // The erasure behind a permanent delete: the accounts part of it, and the tenant database it opens.
+        services.AddDbContext<CmsDbContext>(o => o
+            .UseInMemoryDatabase(db + "-content")
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
+        services.AddScoped<IPersonalDataContributor, AccountsPersonalDataContributor>();
         _provider = services.BuildServiceProvider();
         _scope = _provider.CreateScope();
         _users = _scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         var roles = _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         _context = _scope.ServiceProvider.GetRequiredService<AccountsDbContext>();
-        _service = new UserAdminService(_context, _users, roles, Credentials);
+        _service = new UserAdminService(_context, _users, roles, Credentials, personalData: Erasure());
 
         foreach (var role in UserProfileRules.BuiltInRoles)
             await roles.CreateAsync(new IdentityRole(role));
 
         _actorId = (await CreateUserAsync("actor@example.com", UserProfileRules.AdminRole)).Id;
+    }
+
+    /// <summary>The real erasure service, for an actor who may purge everywhere.</summary>
+    private PersonalDataService Erasure()
+    {
+        var allowed = Substitute.For<IUserSitePermissionChecker>();
+        allowed.AllowsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(true);
+        var site = Substitute.For<ISiteContext>();
+        site.SiteId.Returns(Guid.NewGuid());
+        return new PersonalDataService(_provider.GetRequiredService<IServiceScopeFactory>(), _context, _users, Credentials, allowed, siteContext: site);
     }
 
     [TearDown]
@@ -747,7 +765,7 @@ public class UserAdminServiceTests
     {
         var changes = new ListAccessChangeRecorder();
         var roles = _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-        var service = new UserAdminService(_context, _users, roles, Credentials, changes: changes);
+        var service = new UserAdminService(_context, _users, roles, Credentials, changes: changes, personalData: Erasure());
         _context.Set<SiteGrantDTO>().Add(new SiteGrantDTO
         {
             Id = Guid.NewGuid(), UserId = _actorId, RoleName = "Editor", Scope = SiteGrantScope.Tenant, ScopeId = Guid.NewGuid(),
@@ -900,6 +918,18 @@ public class UserAdminServiceTests
     }
 
     [Test]
+    public async Task PurgeAsync_WithoutTheErasureService_DeletesNothing()
+    {
+        var user = await CreateUserAsync("kept@example.com");
+        await _service.SoftDeleteAsync(user.Id, _actorId);
+        var service = new UserAdminService(_context, _users,
+            _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), Credentials);
+
+        Assert.That(async () => await service.PurgeAsync(user.Id, _actorId), Throws.InvalidOperationException);
+        Assert.That(await ReloadAsync(user.Id), Is.Not.Null);
+    }
+
+    [Test]
     public async Task PurgeAsync_Refusals()
     {
         var live = await CreateUserAsync("live@example.com");
@@ -924,7 +954,7 @@ public class UserAdminServiceTests
         {
             // The service takes its logger when constructed.
             var service = new UserAdminService(_context, _users,
-                _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), Credentials);
+                _scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>(), Credentials, personalData: Erasure());
             await service.UpdateAsync(user.Id, new UserUpdate("after@example.com", null, new UserProfileInput(null, null, null)), _actorId);
             await service.SoftDeleteAsync(user.Id, _actorId);
             await service.PurgeAsync(user.Id, _actorId);
@@ -1164,6 +1194,25 @@ public class UserAdminServiceTests
             Assert.That((await _service.CreateRoleAsync(" Everyone ", _actorId)).ErrorMessage,
                 Is.EqualTo("'Everyone' is reserved for rules that apply to more than one role."));
             Assert.That((await _service.CreateRoleAsync("signed-in users", _actorId)).Success, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task RenameAndDeleteRole_ARuleThatStaysBehind_IsAWarning_NotAFailure()
+    {
+        var rules = Substitute.For<IPermissionRuleService>();
+        rules.RenameRoleAsync("Authors", "Writers", Arg.Any<CancellationToken>()).Returns((false, "Tenant B is down."));
+        rules.DeleteRoleAsync("Writers", Arg.Any<CancellationToken>()).Returns((false, "Tenant C is down."));
+        var service = WithRules(rules);
+        await service.CreateRoleAsync("Authors", _actorId);
+
+        var renamed = await service.RenameRoleAsync("Authors", "Writers", _actorId);
+        var deleted = await service.DeleteRoleAsync("Writers", _actorId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((renamed.Success, renamed.ErrorMessage, renamed.Warning), Is.EqualTo((true, (string?)null, "Tenant B is down.")));
+            Assert.That((deleted.Success, deleted.ErrorMessage, deleted.Warning), Is.EqualTo((true, (string?)null, "Tenant C is down.")));
         });
     }
 

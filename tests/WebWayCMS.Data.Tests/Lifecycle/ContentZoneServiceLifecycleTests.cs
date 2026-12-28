@@ -72,7 +72,7 @@ public class ContentZoneServiceLifecycleTests
         await _service.AddItemAsync(_zone, NewItem());
 
         Assert.That(_lifecycle.Runs.First().Operation,
-            Is.EqualTo(new ContentOperation(ContentLifecycleAction.Save, "contentzoneitems", null, _page, ComponentKey: "ContentBlock")));
+            Is.EqualTo(new ContentOperation(ContentLifecycleAction.Save, "contentzoneitems", null, _page, ComponentKey: "ContentBlock", ParentNodeId: _zone)));
     }
 
     [Test]
@@ -237,6 +237,46 @@ public class ContentZoneServiceLifecycleTests
                 new ContentOperation(ContentLifecycleAction.Delete, "contentzoneitems", itemNodeId, _page),
                 new ContentOperation(ContentLifecycleAction.Delete, "pages", _page)
             }));
+        });
+    }
+
+    [Test]
+    public async Task PublishPageZonesAsync_ChecksEachWidgetItPublishes_AndARefusedOneIsNotPublished()
+    {
+        var itemNodeId = await AddItemAsync();
+        (_lifecycle.DenyReason, _lifecycle.DenyType) = (Denied, "contentzoneitems");
+
+        var refused = await _service.PublishPageZonesAsync(_page);
+        var runs = _lifecycle.Runs.Select(r => r.Operation).ToList();
+        _lifecycle.DenyReason = null;
+        var published = await _service.PublishPageZoneItemsAsync(_page, [itemNodeId]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(refused.Errors, Is.EqualTo(new[] { Denied }));
+            Assert.That(refused.FailedItemNodeIds, Is.EqualTo(new[] { itemNodeId }));
+            Assert.That(runs, Is.EqualTo(new[]
+            {
+                new ContentOperation(ContentLifecycleAction.Publish, "pages", _page),
+                new ContentOperation(ContentLifecycleAction.Publish, "contentzoneitems", itemNodeId, _page)
+            }));
+            Assert.That(published.Published.Select(i => i.Version.NodeId), Is.EqualTo(new[] { itemNodeId }), "it was still pending");
+        });
+    }
+
+    /// <summary>Part of a page's delete, which the gate has allowed: a zone follows its page's rights.</summary>
+    [Test]
+    public async Task ReturnStrayItemsAsync_IsTheSystems_AndDeniedIsFalse()
+    {
+        var returned = await _service.ReturnStrayItemsAsync(_zone);
+        _lifecycle.DenyReason = Denied;
+        var refused = await _service.ReturnStrayItemsAsync(_zone);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(returned, Is.True);
+            Assert.That(refused, Is.False);
+            Assert.That(_lifecycle.Runs, Is.All.EqualTo((new ContentOperation(ContentLifecycleAction.Delete, "contentzones", _zone, _page), true)));
         });
     }
 }

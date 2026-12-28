@@ -83,7 +83,6 @@ public sealed class CmsCacheInvalidation
         _ = InvalidateAsync(value, tenant);
     }
 
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     private Guid? CurrentTenant()
     {
         if (_siteRegistry == null || _siteContext == null)

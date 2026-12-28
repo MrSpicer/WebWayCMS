@@ -5,8 +5,9 @@ namespace WebWayCMS.Hosting;
 /// out of band (account emails: invitation, confirm-email, password reset; the MCP resource-metadata URL and the
 /// API-token snippet) is built from <see cref="BaseUrl"/>, never from the request's <c>Host</c> header, which a
 /// client chooses: a password-reset request with a forged <c>Host</c> would otherwise mail the victim a valid
-/// reset token on a link to the attacker's site. Required outside Development (checked at startup); in
-/// Development an unset value falls back to the request's own origin.
+/// reset token on a link to the attacker's site. A site can have its own (the <c>PublicUrl:BaseUrl</c>
+/// setting), and without either its primary host name is used. Outside Development a host with none of them does not start;
+/// in Development the request's own origin is used.
 /// </summary>
 public sealed class PublicUrlOptions
 {
@@ -16,7 +17,7 @@ public sealed class PublicUrlOptions
     /// <summary>The startup validation message.</summary>
     public const string ValidationMessage =
         "'PublicUrl:BaseUrl' must be an absolute http(s) URL with no query or fragment (e.g. https://www.example.com), " +
-        "and it is required outside Development.";
+        "and it is required outside Development unless the default site has its own or a host name.";
 
     /// <summary>
     /// The public origin plus any base path the site is served under, e.g. <c>https://www.example.com</c> or

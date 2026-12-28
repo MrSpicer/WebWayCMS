@@ -188,4 +188,16 @@ public class VariantStatusStripViewComponentTests
             Assert.That(() => new VariantStatusStripViewComponent(Substitute.For<ISiteContext>(), null!), Throws.ArgumentNullException);
         });
     }
+
+    [TestCase(true, "Tabs")]
+    [TestCase(false, null)]
+    public async Task Invoke_Tabs_PicksTheTabsView(bool tabs, string? view)
+    {
+        _site.Cultures.Returns(TwoCultures);
+        Handler();
+
+        var result = (ViewViewComponentResult)await Component().InvokeAsync("pages", Guid.NewGuid(), tabs);
+
+        Assert.That(result.ViewName, Is.EqualTo(view));
+    }
 }

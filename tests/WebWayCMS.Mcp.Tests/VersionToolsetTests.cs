@@ -26,7 +26,7 @@ public class VersionToolsetTests
         _handler.SupportsVersionHistory.Returns(true);
         _registry.GetHandler(Arg.Any<string>()).Returns((IAdminCrudHandler?)null);
         _registry.GetHandler("contentblocks").Returns(_handler);
-        _tools = new VersionToolset(_registry, TestCaller.Admin, lifecycle: new RoleGate(() => TestCaller.Admin.User));
+        _tools = Toolsets.Versions(_registry, TestCaller.Admin, lifecycle: new RoleGate(() => TestCaller.Admin.User));
     }
 
     [Test]

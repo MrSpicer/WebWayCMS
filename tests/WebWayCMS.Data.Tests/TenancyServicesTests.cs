@@ -502,6 +502,19 @@ public class TenancyServicesTests
         catalog.Dispose();
     }
 
+    [TestCase(TenantState.Disabled, 1)]
+    [TestCase(TenantState.Unavailable, 0)]
+    public async Task SetStateAsync_Disabled_IsWrittenToTheTenantsDatabase(TenantState state, int marked)
+    {
+        var (catalog, provisioner, _, tenant) = await TenantAsync(TenantState.Active);
+        var mirror = Substitute.For<ITenantMirror>();
+
+        await new TenantService(catalog, provisioner, mirror: mirror).SetStateAsync(tenant.Id, state);
+
+        await mirror.Received(marked).TryMarkDisabledAsync(tenant.Id, Arg.Any<CancellationToken>());
+        catalog.Dispose();
+    }
+
     [Test]
     public async Task ANewTenant_IsProvisioning_UntilTheProvisionerSaysOtherwise()
     {
@@ -562,6 +575,46 @@ public class TenancyServicesTests
         resolver.Invalidate();
 
         Assert.That((cached, await resolver.ResolveAsync(id)), Is.EqualTo(("Host=1", "Host=2")));
+    }
+
+    [Test]
+    public void ServedSites_AreThoseOfActiveTenants_ThatTheHostNames()
+    {
+        var (tenant, disabled) = (Guid.NewGuid(), Guid.NewGuid());
+        var (main, one, two, off, orphan) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.SiteIds.Returns([main, one, two, off, orphan]);
+        sites.TenantIds.Returns([TenantDefaults.DefaultTenantId, tenant]);
+        sites.TenantOfSite(main).Returns(TenantDefaults.DefaultTenantId);
+        sites.TenantOfSite(one).Returns(tenant);
+        sites.TenantOfSite(two).Returns(tenant);
+        sites.TenantOfSite(off).Returns(disabled);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sites.ServedSites(new TenancyOptions()), Is.EqualTo(new[] { main, one, two, orphan }));
+            Assert.That(sites.ServedSites(new TenancyOptions { Served = [tenant.ToString(), "nonsense"] }), Is.EqualTo(new[] { one, two }));
+            Assert.That(sites.ServedSites(new TenancyOptions { Served = [two.ToString(), off.ToString()] }), Is.EqualTo(new[] { two }));
+            Assert.That(() => ((ISiteRegistry)null!).ServedSites(new TenancyOptions()), Throws.ArgumentNullException);
+            Assert.That(() => sites.ServedSites(null!), Throws.ArgumentNullException);
+        });
+    }
+
+    [Test]
+    public void TenantsToRun_AreTheServedOnes_OrTheDefaultWhileNoneIsKnown()
+    {
+        var tenant = Guid.NewGuid();
+        var known = Substitute.For<ISiteRegistry>();
+        known.TenantIds.Returns([TenantDefaults.DefaultTenantId, tenant]);
+        var empty = Substitute.For<ISiteRegistry>();
+        empty.TenantIds.Returns([]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(known.TenantsToRun(new TenancyOptions()), Is.EqualTo(new[] { TenantDefaults.DefaultTenantId, tenant }));
+            Assert.That(empty.TenantsToRun(new TenancyOptions()), Is.EqualTo(new[] { TenantDefaults.DefaultTenantId }));
+            Assert.That(known.TenantsToRun(new TenancyOptions { Served = [Guid.NewGuid().ToString()] }), Is.Empty);
+        });
     }
 
     [Test]

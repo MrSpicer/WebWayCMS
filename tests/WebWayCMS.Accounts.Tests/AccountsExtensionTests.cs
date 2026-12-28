@@ -34,7 +34,7 @@ public class AccountsExtensionTests
         using var context = new AccountsProbeContext(DesignTimeOptions.For<AccountsProbeContext>("h"),
             [new AssemblyModelExtension(typeof(AccountsProbeContext).Assembly, typeof(AccountsDbContext))]);
 
-        Assert.That(OwnTables(context), Is.EquivalentTo(new[] { "AccountProbes", "ApiTokens" }), "ApiTokens is a sample linked into this assembly");
+        Assert.That(OwnTables(context), Is.EquivalentTo(new[] { "AccountProbes" }));
     }
 
     private sealed class AccountsProbeContext(DbContextOptions<AccountsProbeContext> options, IEnumerable<ICmsModelExtension> extensions)

@@ -281,6 +281,10 @@ namespace WebWayCMS.Data.Migrations.Accounts
 
                     b.HasKey("Id");
 
+                    b.HasIndex("UserId", "RoleName", "Scope")
+                        .IsUnique()
+                        .HasFilter("\"ScopeId\" IS NULL");
+
                     b.HasIndex("UserId", "RoleName", "Scope", "ScopeId")
                         .IsUnique();
 

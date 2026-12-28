@@ -447,6 +447,9 @@
   <data name="The password and confirmation password do not match." xml:space="preserve">
     <value>密码与确认密码不匹配。</value>
   </data>
+  <data name="The user's roles were changed at the same time. Try again." xml:space="preserve">
+    <value>该用户的角色同时被更改。请重试。</value>
+  </data>
   <data name="The {0} must be at least {2} and at max {1} characters long." xml:space="preserve">
     <value>{0} 的长度必须介于 {2} 到 {1} 个字符之间。</value>
   </data>
@@ -677,5 +680,224 @@
   </data>
   <data name="The tenant database could not be read." xml:space="preserve">
     <value>无法读取租户数据库。</value>
+  </data>
+  <data name="A seed token must be at least {0} characters." xml:space="preserve">
+    <value>种子令牌至少需要 {0} 个字符。</value>
+  </data>
+  <data name="A token name can be at most {0} characters." xml:space="preserve">
+    <value>令牌名称最多 {0} 个字符。</value>
+  </data>
+  <data name="A token name is required." xml:space="preserve">
+    <value>令牌名称为必填项。</value>
+  </data>
+  <data name="A user is required." xml:space="preserve">
+    <value>必须指定用户。</value>
+  </data>
+  <data name="API Tokens" xml:space="preserve">
+    <value>API 令牌</value>
+  </data>
+  <data name="Actions" xml:space="preserve">
+    <value>操作</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>活跃</value>
+  </data>
+  <data name="Another site" xml:space="preserve">
+    <value>其他站点</value>
+  </data>
+  <data name="Change the sites of {0}" xml:space="preserve">
+    <value>更改 {0} 的站点</value>
+  </data>
+  <data name="Choose an expiry from the list." xml:space="preserve">
+    <value>请从列表中选择过期时间。</value>
+  </data>
+  <data name="Choose the token's sites from the list." xml:space="preserve">
+    <value>请从列表中选择令牌的站点。</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>已复制</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>复制</value>
+  </data>
+  <data name="Create token" xml:space="preserve">
+    <value>创建令牌</value>
+  </data>
+  <data name="Every site" xml:space="preserve">
+    <value>所有站点</value>
+  </data>
+  <data name="Every user's API tokens" xml:space="preserve">
+    <value>所有用户的 API 令牌</value>
+  </data>
+  <data name="Expired" xml:space="preserve">
+    <value>已过期</value>
+  </data>
+  <data name="Expires" xml:space="preserve">
+    <value>过期时间</value>
+  </data>
+  <data name="Last used" xml:space="preserve">
+    <value>上次使用</value>
+  </data>
+  <data name="My tokens" xml:space="preserve">
+    <value>我的令牌</value>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>从未</value>
+  </data>
+  <data name="New token" xml:space="preserve">
+    <value>新令牌</value>
+  </data>
+  <data name="No API tokens yet" xml:space="preserve">
+    <value>暂无 API 令牌</value>
+  </data>
+  <data name="Press Ctrl+C" xml:space="preserve">
+    <value>请按 Ctrl+C</value>
+  </data>
+  <data name="Revoke" xml:space="preserve">
+    <value>撤销</value>
+  </data>
+  <data name="Revoke {0} for {1}" xml:space="preserve">
+    <value>撤销 {1} 的 {0}</value>
+  </data>
+  <data name="Revoked" xml:space="preserve">
+    <value>已撤销</value>
+  </data>
+  <data name="Save sites" xml:space="preserve">
+    <value>保存站点</value>
+  </data>
+  <data name="Sites" xml:space="preserve">
+    <value>站点</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="That seed token is already issued to another user." xml:space="preserve">
+    <value>该种子令牌已颁发给其他用户。</value>
+  </data>
+  <data name="That seed token was revoked and stays revoked. Remove it from configuration or configure a new token." xml:space="preserve">
+    <value>该种子令牌已被撤销且保持撤销状态。请将其从配置中移除或配置新令牌。</value>
+  </data>
+  <data name="The expiry must be in the future." xml:space="preserve">
+    <value>过期时间必须在将来。</value>
+  </data>
+  <data name="The token was revoked." xml:space="preserve">
+    <value>令牌已撤销。</value>
+  </data>
+  <data name="The token works only on the sites you tick. Tick none for every site you can use." xml:space="preserve">
+    <value>令牌仅在您勾选的站点上有效。不勾选任何站点则适用于您可使用的所有站点。</value>
+  </data>
+  <data name="The token's sites were saved." xml:space="preserve">
+    <value>令牌的站点已保存。</value>
+  </data>
+  <data name="Token" xml:space="preserve">
+    <value>令牌</value>
+  </data>
+  <data name="Token &lt;strong&gt;{0}&lt;/strong&gt; created. Copy it now: it won't be shown again." xml:space="preserve">
+    <value>令牌 &lt;strong&gt;{0}&lt;/strong&gt; 已创建。请立即复制：它不会再次显示。</value>
+  </data>
+  <data name="Token not found." xml:space="preserve">
+    <value>未找到令牌。</value>
+  </data>
+  <data name="User" xml:space="preserve">
+    <value>用户</value>
+  </data>
+  <data name="You already have a token named '{0}'." xml:space="preserve">
+    <value>您已有名为“{0}”的令牌。</value>
+  </data>
+  <data name="You have no API tokens yet." xml:space="preserve">
+    <value>您还没有 API 令牌。</value>
+  </data>
+  <data name="View" xml:space="preserve">
+    <value>查看</value>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>创建</value>
+  </data>
+  <data name="Edit" xml:space="preserve">
+    <value>编辑</value>
+  </data>
+  <data name="Publish" xml:space="preserve">
+    <value>发布</value>
+  </data>
+  <data name="Unpublish" xml:space="preserve">
+    <value>取消发布</value>
+  </data>
+  <data name="Restore a version" xml:space="preserve">
+    <value>恢复版本</value>
+  </data>
+  <data name="Move and reorder" xml:space="preserve">
+    <value>移动和排序</value>
+  </data>
+  <data name="Submit for approval" xml:space="preserve">
+    <value>提交审批</value>
+  </data>
+  <data name="Approve" xml:space="preserve">
+    <value>批准</value>
+  </data>
+  <data name="Reject" xml:space="preserve">
+    <value>驳回</value>
+  </data>
+  <data name="Approve own changes" xml:space="preserve">
+    <value>批准自己的更改</value>
+  </data>
+  <data name="Manage users" xml:space="preserve">
+    <value>管理用户</value>
+  </data>
+  <data name="Manage roles and permissions" xml:space="preserve">
+    <value>管理角色和权限</value>
+  </data>
+  <data name="View logs" xml:space="preserve">
+    <value>查看日志</value>
+  </data>
+  <data name="Manage settings" xml:space="preserve">
+    <value>管理设置</value>
+  </data>
+  <data name="Use the admin" xml:space="preserve">
+    <value>使用管理后台</value>
+  </data>
+  <data name="Permissions" xml:space="preserve">
+    <value>权限</value>
+  </data>
+  <data name="Access" xml:space="preserve">
+    <value>访问权限</value>
+  </data>
+  <data name="Full access" xml:space="preserve">
+    <value>完全访问</value>
+  </data>
+  <data name="Read only" xml:space="preserve">
+    <value>只读</value>
+  </data>
+  <data name="Only the permissions below" xml:space="preserve">
+    <value>仅限以下权限</value>
+  </data>
+  <data name="A token can do at most what you can. Read only lets it view content; a token limited to some permissions is refused everything else, including site and tenant administration." xml:space="preserve">
+    <value>令牌的权限不会超过您本人。只读令牌可以查看内容；仅限部分权限的令牌将被拒绝其他所有操作，包括站点和租户管理。</value>
+  </data>
+  <data name="Choose at least one permission for the token." xml:space="preserve">
+    <value>请为令牌至少选择一项权限。</value>
+  </data>
+  <data name="Choose the token's permissions from the list." xml:space="preserve">
+    <value>请从列表中选择令牌的权限。</value>
+  </data>
+  <data name="The token's permissions are not valid." xml:space="preserve">
+    <value>令牌的权限无效。</value>
+  </data>
+  <data name="Restore deleted" xml:space="preserve">
+    <value>恢复已删除内容</value>
+  </data>
+  <data name="Delete for good" xml:space="preserve">
+    <value>永久删除</value>
+  </data>
+  <data name="Empty the recycle bin" xml:space="preserve">
+    <value>清空回收站</value>
+  </data>
+  <data name="A personal access token lets a program use the CMS as you, with your current roles. Send it as &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt;. Anyone who has the token can act as you, so keep it secret and revoke it when it's no longer needed." xml:space="preserve">
+    <value>个人访问令牌允许程序以您的身份、按您当前的角色使用 CMS。请以 &lt;code&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/code&gt; 的形式发送。任何持有该令牌的人都能以您的身份操作，因此请妥善保密，并在不再需要时撤销。</value>
+  </data>
+  <data name="Your tokens work for: {0}." xml:space="preserve">
+    <value>您的令牌可用于：{0}。</value>
+  </data>
+  <data name="e.g. My laptop" xml:space="preserve">
+    <value>例如：我的笔记本电脑</value>
   </data>
 </root>

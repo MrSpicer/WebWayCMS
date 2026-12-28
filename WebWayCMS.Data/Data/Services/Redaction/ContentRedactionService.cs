@@ -16,8 +16,9 @@ namespace WebWayCMS.Data.Services.Redaction;
 
 /// <summary>
 /// The default <see cref="IContentRedactionService"/>. Runs through <see cref="IContentLifecycle"/> as a
-/// <see cref="ContentLifecycleAction.Redact"/> (all or nothing, one transaction), rewrites every version of the item
-/// across variants and states, and updates routes, page history and the seed ledger without ever logging the text.
+/// <see cref="ContentLifecycleAction.Redact"/> (all or nothing, one transaction), rewrites every version of the item (a page's
+/// route items included)
+/// across variants and states, and updates its routes (with the URLs built on them), page history and the seed ledger without ever logging the text.
 /// </summary>
 public sealed class ContentRedactionService : IContentRedactionService
 {
@@ -28,6 +29,9 @@ public sealed class ContentRedactionService : IContentRedactionService
     public const string NoVersionsMessage = "This content type has no versions to redact.";
     public const string InvalidSearchMessage = "Enter the text to redact (at most 500 characters).";
     public const string InvalidReplacementMessage = "The replacement can be at most 500 characters.";
+
+    /// <summary>The content type key of a page's route items.</summary>
+    private const string RouteItemType = "routes";
 
     private static readonly HashSet<string> TechnicalProperties = new(StringComparer.Ordinal)
     {
@@ -101,21 +105,24 @@ public sealed class ContentRedactionService : IContentRedactionService
         var node = await _context.Set<ContentNode>().FirstOrDefaultAsync(n => n.Id == nodeId, ct);
         if (node == null || !string.Equals(node.ContentTypeKey, contentType, StringComparison.OrdinalIgnoreCase))
             return ContentRedactionResult.Fail(NotFoundMessage);
-        var descriptor = _contentTypes.Get(node.ContentTypeKey);
-        if (descriptor == null)
+        if (_contentTypes.Get(node.ContentTypeKey) == null)
             return ContentRedactionResult.Fail(NoVersionsMessage);
 
-        var versions = await _context.Set<ContentVersion>()
-            .Where(v => v.NodeId == nodeId)
-            .OrderBy(v => v.Culture).ThenBy(v => v.Segment).ThenBy(v => v.VersionNumber)
-            .ToListAsync(ct);
+        var versions = await VersionsAsync([nodeId], ct);
         if (versions.Count == 0)
             return ContentRedactionResult.Fail(NoVersionsMessage);
+        // A page's route items are part of it: left as they were, its next publish would write the text back to its routes.
+        var owned = versions.SelectMany(v => v.Relations).Where(r => r.Kind == RelationKind.Owned).Select(r => r.TargetNodeId).ToList();
+        var routeItems = await _context.Set<ContentNode>()
+            .Where(n => owned.Contains(n.Id) && n.ContentTypeKey == RouteItemType)
+            .Select(n => n.Id).ToListAsync(ct);
+        versions.AddRange(await VersionsAsync(routeItems, ct));
 
         var occurrences = 0;
-        var changedVersions = new List<ContentVersion>();
+        var changed = new List<(ContentVersion Version, string ContentType)>();
         foreach (var version in versions)
         {
+            var descriptor = _contentTypes.Get(version.NodeId == nodeId ? node.ContentTypeKey : RouteItemType)!;
             var before = occurrences;
             version.Title = Replace(version.Title, searchText, replacement, ref occurrences);
             var replacedSlug = Replace(version.Slug, searchText, replacement, ref occurrences);
@@ -132,12 +139,12 @@ public sealed class ContentRedactionService : IContentRedactionService
                 RewriteStrings(dto, searchText, replacement, ref occurrences);
 
             if (occurrences > before)
-                changedVersions.Add(version);
+                changed.Add((version, descriptor.Key));
         }
 
         if (occurrences > 0)
         {
-            var seedRows = await _context.Set<ContentSeedRecordDTO>().Where(r => r.NodeId == nodeId).ToListAsync(ct);
+            var seedRows = await _context.Set<ContentSeedRecordDTO>().Where(r => r.NodeId == nodeId || routeItems.Contains(r.NodeId)).ToListAsync(ct);
             foreach (var row in seedRows)
                 row.RedactedUtc = DateTime.UtcNow;
         }
@@ -145,7 +152,8 @@ public sealed class ContentRedactionService : IContentRedactionService
 
         if (occurrences > 0)
         {
-            await RewriteRoutesAsync(searchText, replacement, ct);
+            if (await new RedactionRouteRewriter(_context, _routes).RewriteAsync(node, searchText, replacement, ct) is { } refused)
+                throw new RedactionBlockedException(refused);
             if (_hooks.Count > 0)
             {
                 var versionIds = versions.Select(v => v.Id).ToList();
@@ -155,13 +163,19 @@ public sealed class ContentRedactionService : IContentRedactionService
             }
         }
 
-        foreach (var version in changedVersions)
+        foreach (var (version, type) in changed)
             await _changes.RecordAsync(new ContentChange(
-                nodeId, descriptor.Key, version.Id, Guid.Empty, ContentChangeKind.Redacted,
+                version.NodeId, type, version.Id, Guid.Empty, ContentChangeKind.Redacted,
                 new ContentVariant(version.Culture, version.Segment)), ct);
 
-        return ContentRedactionResult.Ok(changedVersions.Count, occurrences);
+        return ContentRedactionResult.Ok(changed.Count, occurrences);
     }
+
+    private Task<List<ContentVersion>> VersionsAsync(IReadOnlyCollection<Guid> nodeIds, CancellationToken ct)
+        => _context.Set<ContentVersion>()
+            .Where(v => nodeIds.Contains(v.NodeId))
+            .OrderBy(v => v.NodeId).ThenBy(v => v.Culture).ThenBy(v => v.Segment).ThenBy(v => v.VersionNumber)
+            .ToListAsync(ct);
 
     private static string Replace(string? value, string search, string replacement, ref int count)
         => RedactionText.Replace(value, search, replacement, ref count);
@@ -177,37 +191,15 @@ public sealed class ContentRedactionService : IContentRedactionService
                 continue;
             var updated = property.Name.EndsWith("Json", StringComparison.Ordinal)
                 ? RedactionText.ReplaceJson(value, search, replacement, ref occurrences)
-                : RedactionText.Replace(value, search, replacement, ref occurrences);
+                : RedactionText.Replace(value, search, property.Name == nameof(RouteDTO.Pattern) ? UrlText(replacement) : replacement, ref occurrences);
             if (!string.Equals(updated, value, StringComparison.Ordinal))
                 property.SetValue(dto, updated);
         }
     }
 
-    private async Task RewriteRoutesAsync(string searchText, string replacement, CancellationToken ct)
-    {
-        var patternReplacement = SlugNormalizer.Normalize(replacement);
-        foreach (var route in await _routes.GetAllRoutesAsync(ct))
-        {
-            var count = 0;
-            var pattern = RedactionText.Replace(route.Pattern, searchText, patternReplacement, ref count);
-            var navigation = route.NavigationName == null
-                ? null
-                : RedactionText.Replace(route.NavigationName, searchText, replacement, ref count);
-            var defaults = RedactionText.ReplaceJson(route.DefaultsJson, searchText, replacement, ref count);
-            var constraints = RedactionText.ReplaceJson(route.ConstraintsJson, searchText, replacement, ref count);
-            var tokens = RedactionText.ReplaceJson(route.DataTokensJson, searchText, replacement, ref count);
-            if (count == 0)
-                continue;
-            var updated = route with
-            {
-                Pattern = pattern, NavigationName = navigation,
-                DefaultsJson = defaults, ConstraintsJson = constraints, DataTokensJson = tokens,
-            };
-            var result = await _routes.UpsertAsync(updated, ct);
-            if (!result.Success)
-                throw new RedactionBlockedException(result.ErrorMessage ?? "A route pattern could not be updated.");
-        }
-    }
+    /// <summary>The replacement as it can stand in a URL pattern: as typed when it is made of plain URL characters, else as a slug.</summary>
+    private static string UrlText(string replacement)
+        => replacement.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? replacement : SlugNormalizer.Normalize(replacement);
 
     private sealed class RedactionBlockedException(string message) : Exception(message);
 }

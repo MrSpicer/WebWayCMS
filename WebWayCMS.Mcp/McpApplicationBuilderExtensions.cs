@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
+using WebWayCMS.Accounts.Tokens;
 using WebWayCMS.Services.Permissions;
 
 namespace WebWayCMS.Mcp;
@@ -30,7 +31,7 @@ public static class McpApplicationBuilderExtensions
 
         var policy = new AuthorizationPolicyBuilder(McpTokenAuthenticationHandler.SchemeName)
             .RequireAuthenticatedUser()
-            .AddRequirements(new PermissionRequirement(McpPermissions.Use), new McpTokenSiteRequirement())
+            .AddRequirements(new PermissionRequirement(McpPermissions.Use), new ApiTokenSiteRequirement())
             .Build();
 
         app.MapMcp(options.Path).RequireAuthorization(policy);

@@ -16,6 +16,9 @@ public static class ContentFieldMerger
     /// <summary>The error for a payload that is not a JSON object.</summary>
     public const string NotAnObjectMessage = "fields must be a JSON object";
 
+    /// <summary>The end of an unknown field's error, naming the MCP tool that lists them; another caller replaces it.</summary>
+    public const string FieldsHint = "describe_content_type lists the fields.";
+
     /// <summary>Web-default (camelCase) options used for the serialize/deserialize round-trip.</summary>
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -68,7 +71,7 @@ public static class ContentFieldMerger
             ? $"'{name}' (did you mean '{hint}'?)"
             : $"'{name}'");
         var prefix = unknown.Count == 1 ? "Unknown field" : "Unknown fields:";
-        return $"{prefix} {string.Join(", ", names)}. describe_content_type lists the fields.";
+        return $"{prefix} {string.Join(", ", names)}. {FieldsHint}";
     }
 
     /// <summary>

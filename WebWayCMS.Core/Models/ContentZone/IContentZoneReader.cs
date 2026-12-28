@@ -15,6 +15,13 @@ public interface IContentZoneReader
     /// <summary>The zone slots assigned directly to a page or page layout (the root), ordered by slot name.</summary>
     Task<IReadOnlyList<PageZoneSlot>> GetPageZoneSlotsAsync(Guid pageNodeId, CancellationToken ct = default);
 
+    /// <summary>
+    /// The zone slots the widgets own, by widget and ordered by slot name; a widget with none is left out. A slot stays when the
+    /// widget's view no longer shows it.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<PageZoneSlot>>> GetItemZoneSlotsAsync(
+        IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default);
+
     /// <summary>The root (page or page layout) whose zone tree contains the zone, or null for an ownerless zone.</summary>
     Task<Guid?> GetParentPageNodeForZoneAsync(Guid zoneNodeId, CancellationToken ct = default);
 

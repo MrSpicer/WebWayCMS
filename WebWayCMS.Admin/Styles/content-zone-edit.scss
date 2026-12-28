@@ -10,6 +10,39 @@
         padding: 0.25rem 0.5rem;
         font-family: 'Courier New', Courier, monospace;
     }
+
+    // The zone's own cog (its permissions), sized to sit beside the zone's name.
+    .zone-permissions {
+        margin-left: 0.25rem;
+        padding: 0.15rem;
+        background: none;
+        border: none;
+        border-radius: var(--admin-radius-sm, 4px);
+        color: var(--admin-text-muted, #64748b);
+        cursor: pointer;
+
+        &:hover {
+            color: var(--admin-primary, #4f46e5);
+            background: var(--admin-primary-light, #eef2ff);
+        }
+
+        &:focus-visible {
+            outline: 3px solid var(--admin-primary, #4f46e5);
+            outline-offset: 2px;
+        }
+    }
+}
+
+// The settings dialog while it shows the permission grid: a column per permission needs the room.
+.cz-settings-modal {
+    &.is-permissions .modal-card {
+        width: min(1100px, calc(100vw - 2rem));
+    }
+
+    // Bulma's display on buttons and tabs would win over the attribute.
+    [hidden] {
+        display: none !important;
+    }
 }
 
 .content-zone-edit {

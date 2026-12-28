@@ -131,11 +131,11 @@ public sealed class PageHeadBuilder : IPageHeadBuilder
         {
             var rowCulture = culture.IsDefault ? string.Empty : culture.Culture;
             if ((rows.FirstOrDefault(r => r.Culture == rowCulture) ?? defaultRow) is { } row)
-                alternates.Add((culture.Culture, _urls.Absolute(_links!.Url(row.Pattern, culture.Culture))));
+                alternates.Add((culture.Culture, Absolute(_links!.Url(row.Pattern, culture.Culture))));
         }
 
         if (defaultRow != null)
-            alternates.Add(("x-default", _urls.Absolute(defaultRow.Pattern)));
+            alternates.Add(("x-default", Absolute(defaultRow.Pattern)));
         return alternates;
     }
 
@@ -168,11 +168,11 @@ public sealed class PageHeadBuilder : IPageHeadBuilder
                 : Path(culture.Culture,
                     CultureVariantResolver.CultureEntries(culture.Culture, cultures).Select(e => e.Culture).Append(string.Empty));
             if (path != null)
-                alternates.Add((culture.Culture, _urls.Absolute(_links!.Url(path, culture.Culture))));
+                alternates.Add((culture.Culture, Absolute(_links!.Url(path, culture.Culture))));
         }
 
         if (Path(string.Empty, [string.Empty]) is { } xDefault)
-            alternates.Add(("x-default", _urls.Absolute(xDefault)));
+            alternates.Add(("x-default", Absolute(xDefault)));
         return alternates;
     }
 
@@ -238,7 +238,20 @@ public sealed class PageHeadBuilder : IPageHeadBuilder
             return uri.AbsoluteUri;
 
         var path = httpContext.Request.Path;
-        return _urls.Absolute(path.HasValue ? path.Value! : "/");
+        return Absolute(path.HasValue ? path.Value! : "/");
+    }
+
+    /// <summary>The public address of a path; the path itself while none is configured, so that a page still renders.</summary>
+    private string Absolute(string path)
+    {
+        try
+        {
+            return _urls.Absolute(path);
+        }
+        catch (InvalidOperationException)
+        {
+            return path;
+        }
     }
 
     private static string Robots(PageConfiguration? config)
@@ -257,7 +270,7 @@ public sealed class PageHeadBuilder : IPageHeadBuilder
             return null;
 
         var image = await _socialImages.GetAsync(id, ct);
-        return image == null ? null : (_urls.Absolute(image.Url), Clean(image.Alt));
+        return image == null ? null : (Absolute(image.Url), Clean(image.Alt));
     }
 
     private static string FirstNonEmpty(params string?[] values)

@@ -69,6 +69,7 @@
 // one keeps Bulma's 32px; give both the same modest gutter.
 @media screen and (max-width: $touch-max) {
   .admin-page-header > .container,
+  .variant-tabs-row.container,
   .admin-page-body.container {
     @include touch-gutter;
   }

@@ -32,8 +32,10 @@ public class AdminContentZoneController : Controller
     private readonly IContentVariantScope? _variantScope;
     private readonly IPageThemeResolver? _pageThemes;
     private readonly IReadOnlyList<IAdminScreenObserver> _observers;
+    private readonly IItemPermissions? _items;
 
     /// <param name="observers">What modules learn from an editing screen opening; none (unit tests) shows no presence.</param>
+    /// <param name="items">Whether the user may view what an editor shows; null (unit tests) checks nothing.</param>
     public AdminContentZoneController(
         IContentZoneReader model,
         IWidgetRegistry registry,
@@ -44,8 +46,10 @@ public class AdminContentZoneController : Controller
         ISiteContext siteContext,
         IEnumerable<IAdminScreenObserver>? observers = null,
         IContentVariantScope? variantScope = null,
-        IPageThemeResolver? pageThemes = null)
+        IPageThemeResolver? pageThemes = null,
+        IItemPermissions? items = null)
     {
+        _items = items;
         _observers = observers?.ToList() ?? [];
         _pageThemes = pageThemes;
         _model = model ?? throw new ArgumentNullException(nameof(model));
@@ -66,6 +70,13 @@ public class AdminContentZoneController : Controller
     }
 
     /// <summary>
+    /// Whether the user may view <paramref name="nodeId"/>. One they may not is answered as missing, and before any observer
+    /// hears of the screen. The widgets inside are narrowed by the zone reads themselves.
+    /// </summary>
+    private async Task<bool> MayViewAsync(Guid nodeId, CancellationToken ct)
+        => _items == null || await _items.AllowsAsync(User, ContentPermissions.View, nodeId, ct: ct);
+
+    /// <summary>
     /// Edits one zone. The editor writes current drafts (and checks each write against the version it
     /// rendered), so it reads drafts too — a page-owned zone's pending items would otherwise render
     /// their published version and every save would be rejected as stale.
@@ -73,6 +84,10 @@ public class AdminContentZoneController : Controller
     [HttpGet("zone-edit/{id:guid}")]
     public async Task<IActionResult> ZoneEdit(Guid id, CancellationToken ct)
     {
+        // A zone is part of its page or page layout and follows its rights.
+        var root = await _model.GetParentPageNodeForZoneAsync(id, ct);
+        if (!await MayViewAsync(root ?? id, ct)) return NotFound();
+
         PreviewConstants.MarkDraftRequest(HttpContext);
 
         await OpeningAsync("contentzones", id, EditorScreen.Zone, ct);
@@ -80,10 +95,7 @@ public class AdminContentZoneController : Controller
         if (zone == null) return NotFound();
 
         if (_pageThemes != null)
-        {
-            var root = await _model.GetParentPageNodeForZoneAsync(id, ct);
             zone.Theme = await _pageThemes.ResolvePageThemeAsync(root, ct: ct);
-        }
         ViewData["ZoneId"] = id;
         return View("~/Views/AdminContentZone/ZoneEdit.cshtml", zone);
     }
@@ -95,6 +107,8 @@ public class AdminContentZoneController : Controller
     [HttpGet("page/{pageNodeId:guid}")]
     public async Task<IActionResult> PageZones(Guid pageNodeId, CancellationToken ct)
     {
+        if (!await MayViewAsync(pageNodeId, ct)) return NotFound();
+
         await OpeningAsync("pages", pageNodeId, EditorScreen.PageZones, ct);
         var page = await _pageStore.GetCurrentDraftAsync(pageNodeId, ct);
         if (page == null) return await NotInVariantAsync(_pageStore, "pages", pageNodeId, isLayout: false, ct);
@@ -113,6 +127,8 @@ public class AdminContentZoneController : Controller
     [HttpGet("layout/{layoutNodeId:guid}")]
     public async Task<IActionResult> LayoutZones(Guid layoutNodeId, CancellationToken ct)
     {
+        if (!await MayViewAsync(layoutNodeId, ct)) return NotFound();
+
         await OpeningAsync(PageLayoutModel.ContentTypeKey, layoutNodeId, EditorScreen.LayoutZones, ct);
         var layout = await _layoutStore.GetCurrentDraftAsync(layoutNodeId, ct);
         if (layout == null)

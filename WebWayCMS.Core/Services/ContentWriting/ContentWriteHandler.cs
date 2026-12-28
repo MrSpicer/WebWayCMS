@@ -16,6 +16,7 @@ using WebWayCMS.Forms;
 using WebWayCMS.Models;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Security;
+using WebWayCMS.Services.ContentOperations;
 using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Relations;
 
@@ -96,13 +97,32 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     /// <summary>Runs <paramref name="work"/> as <paramref name="operation"/> through the lifecycle gate.</summary>
     private Task<AdminSaveResult> RunGatedAsync(
         ContentOperation operation, Func<CancellationToken, Task<AdminSaveResult>> work, CancellationToken ct)
-        => _lifecycle.RunAsync(operation, work, reason => new AdminSaveResult(false, reason), ct);
+        => _lifecycle.RunAsync(operation, work, AdminSaveResult.Denied, ct);
 
     /// <summary>
     /// The component a saved form gives its item (a page's page type), so the permission rules can name it
     /// (<see cref="ContentOperation.ComponentKey"/>); null for a type whose items have none.
     /// </summary>
     protected virtual string? ComponentKeyOf(object model) => null;
+
+    /// <summary>The component <see cref="ComponentKeyOf"/> names, as the save of a new item names it to the gate.</summary>
+    public (Guid? ParentNodeId, string? ComponentKey) CreateTargetOf(object model) => (null, ComponentKeyOf(model));
+
+    /// <summary>
+    /// Whether <paramref name="nodeId"/> is an item of another content type. The gate was asked about this type, and the
+    /// writes that know only an id would act on any item, so each of them answers "not found" for one.
+    /// </summary>
+    private async Task<bool> IsOfAnotherTypeAsync(Guid nodeId, CancellationToken ct)
+        => _relations != null
+           && (await _relations.GetNodesAsync([nodeId], ct)).TryGetValue(nodeId, out var node)
+           && !string.Equals(node.ContentTypeKey, ContentType, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary><see cref="RunGatedAsync(ContentLifecycleAction, Guid?, Func{CancellationToken, Task{AdminSaveResult}}, CancellationToken)"/> for an item of this type only.</summary>
+    private Task<AdminSaveResult> RunOnOwnItemAsync(
+        ContentLifecycleAction action, Guid nodeId, Func<CancellationToken, Task<AdminSaveResult>> work, CancellationToken ct)
+        => RunGatedAsync(action, nodeId, async c => await IsOfAnotherTypeAsync(nodeId, c)
+            ? AdminSaveResult.NotFound(ContentStore<TDto>.NotFoundMessage)
+            : await work(c), ct);
 
     /// <summary>The relation validator, for derived models that save relations outside the upsert view model (config JSON).</summary>
     protected IRelationBinder RelationBinder => _relationBinder;
@@ -183,7 +203,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
         if (_fields == null)
             return null;
         return await _fields.RefusalAsync(ContentType, nodeId, before, model, ct) is { } refusal
-            ? new AdminSaveResult(false, refusal)
+            ? AdminSaveResult.FieldDenied(refusal)
             : null;
     }
 
@@ -292,7 +312,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
             return null;
 
         var decision = await _lifecycle.AuthorizeAsync(new ContentOperation(ContentLifecycleAction.Publish, ContentType, nodeId), ct);
-        return decision.Allowed ? null : new AdminSaveResult(false, ScheduleDeniedMessage, field);
+        return decision.Allowed ? null : new AdminSaveResult(false, ScheduleDeniedMessage, field) { FailureKind = ContentFailureKind.Forbidden };
     }
 
     public async Task<IReadOnlyCollection<string>> GetDefaultOwnedFieldsAsync(
@@ -445,7 +465,9 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     public Task<(bool Success, string? ErrorMessage, int DeletedDescendants)> TryDeleteAsync(Guid id, CancellationToken ct = default)
         => _lifecycle.RunAsync(
             new ContentOperation(ContentLifecycleAction.Delete, ContentType, id),
-            c => TryDeleteCoreAsync(id, c),
+            async c => await IsOfAnotherTypeAsync(id, c)
+                ? (false, ContentStore<TDto>.NotFoundMessage, 0)
+                : await TryDeleteCoreAsync(id, c),
             reason => (false, (string?)reason, 0), ct);
 
     /// <summary>
@@ -693,13 +715,14 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     /// answer is a success whose message says when it goes live.
     /// </remarks>
     public Task<AdminSaveResult> PublishAsync(Guid nodeId, CancellationToken ct = default)
-        => RunGatedAsync(ContentLifecycleAction.Publish, nodeId, async c =>
+        => RunOnOwnItemAsync(ContentLifecycleAction.Publish, nodeId, async c =>
         {
             var draft = (await Store.GetCurrentDraftAsync(nodeId, c))?.Version;
-            return draft != null && ContentVersionStates.IsPending(draft.State)
-                && await _hooks.CheckPublishAsync(draft, c) is { IsDeferred: true } deferred
-                ? new AdminSaveResult(true, deferred.Message, NodeId: nodeId)
-                : await PublishCoreAsync(nodeId, c);
+            if (draft == null || !ContentVersionStates.IsPending(draft.State)
+                || await _hooks.CheckPublishAsync(draft, c) is not { IsDeferred: true } deferred)
+                return await PublishCoreAsync(nodeId, c);
+            SavedVersionScope.Report(nodeId, new ContentVariant(draft.Culture, draft.Segment), draft.VersionNumber);
+            return new AdminSaveResult(true, deferred.Message, NodeId: nodeId);
         }, ct);
 
     /// <summary>Puts the item's current draft live; runs inside the gate.</summary>
@@ -711,7 +734,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     {
         if (action is not (ContentLifecycleAction.Submit or ContentLifecycleAction.Approve or ContentLifecycleAction.Reject))
             throw new ArgumentOutOfRangeException(nameof(action), action, "Not a review action.");
-        return RunGatedAsync(action, nodeId, async c => AdminSaveResult.FromWrite(await Store.ReviewAsync(nodeId, action, reason, c)), ct);
+        return RunOnOwnItemAsync(action, nodeId, async c => AdminSaveResult.FromWrite(await Store.ReviewAsync(nodeId, action, reason, c)), ct);
     }
 
     public async Task OpenDraftForReviewAsync(Guid nodeId, string note, CancellationToken ct = default)
@@ -729,7 +752,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
 
     /// <summary>Unpublishes the item through the lifecycle gate (see <see cref="UnpublishCoreAsync"/>).</summary>
     public Task<AdminSaveResult> UnpublishAsync(Guid nodeId, CancellationToken ct = default)
-        => RunGatedAsync(ContentLifecycleAction.Unpublish, nodeId, c => UnpublishCoreAsync(nodeId, c), ct);
+        => RunOnOwnItemAsync(ContentLifecycleAction.Unpublish, nodeId, c => UnpublishCoreAsync(nodeId, c), ct);
 
     /// <summary>Takes the item off the live site; runs inside the gate.</summary>
     protected virtual async Task<AdminSaveResult> UnpublishCoreAsync(Guid nodeId, CancellationToken ct = default)
@@ -766,7 +789,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
                 using var variant = _variantScope.Use(new ContentVariant(historical.Version.Culture, historical.Version.Segment));
                 var current = await Store.GetCurrentDraftAsync(historical.Version.NodeId, c);
                 if (await _fields.RefusalAsync(ContentType, historical.Version.NodeId, current, historical, c) is { } refusal)
-                    return new AdminSaveResult(false, refusal);
+                    return AdminSaveResult.FieldDenied(refusal);
             }
             return await RestoreVersionCoreAsync(versionId, c);
         }, ct);

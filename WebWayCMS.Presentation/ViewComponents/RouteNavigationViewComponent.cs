@@ -1,8 +1,11 @@
+using System.Text.Json;
+
 using Microsoft.AspNetCore.Mvc;
 
 using WebWayCMS.Attributes;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Linking;
@@ -20,15 +23,29 @@ namespace WebWayCMS.ViewComponents;
 )]
 public class RouteNavigationViewComponent : WidgetViewComponent
 {
+    /// <summary><see cref="CMSRouteDTO.OwningContentType"/> of a page's own route.</summary>
+    private const string PageOwnerType = "Page";
+
+    /// <summary>The data token that names the page a widget's route is on.</summary>
+    private const string ParentPageToken = "ParentPageNodeId";
+
     private readonly ICMSRouteRegistry _routeRegistry;
     private readonly ICmsLinkBuilder? _links;
     private readonly ISiteContext? _sites;
+    private readonly IContentStore<PageDTO>? _pages;
+    private readonly IContentPermissionFilters? _readFilters;
 
+    /// <param name="pages">The pages the routes belong to.</param>
+    /// <param name="readFilters">Leaves out the pages the user may not view; null (or no pages) leaves out none.</param>
     public RouteNavigationViewComponent(
         ICMSRouteRegistry routeRegistry,
         ICmsLinkBuilder? links = null,
-        ISiteContext? sites = null)
+        ISiteContext? sites = null,
+        IContentStore<PageDTO>? pages = null,
+        IContentPermissionFilters? readFilters = null)
     {
+        _pages = pages;
+        _readFilters = readFilters;
         _routeRegistry = routeRegistry ?? throw new ArgumentNullException(nameof(routeRegistry));
         _links = links;
         _sites = sites;
@@ -47,6 +64,10 @@ public class RouteNavigationViewComponent : WidgetViewComponent
             ? routes.Where(r => AdminPathPrefix.Matches(r.Pattern))
             : routes.Where(r => !AdminPathPrefix.Matches(r.Pattern));
 
+        // The admin's own menu shows every screen; each screen checks its own rights.
+        if (!config.AdminRoutes)
+            routes = await ViewableAsync(routes.ToList(), HttpContext.RequestAborted);
+
         // A route item has one row per culture. Keep the best one in the request's culture chain (falling back to
         // the default row) and give its link the culture prefix. A row from a culture outside the chain is dropped:
         // it has no URL on this site in the request's language, so linking it would 404.
@@ -63,6 +84,39 @@ public class RouteNavigationViewComponent : WidgetViewComponent
 
         var items = BuildTree(routes);
         return ModeView(config, new RouteNavigationViewModel { Items = items });
+    }
+
+    /// <summary>
+    /// The routes without those of a page the user may not view: its own, and those of the widgets on it. A route that belongs
+    /// to no page stays.
+    /// </summary>
+    private async Task<IReadOnlyList<CMSRouteDTO>> ViewableAsync(IReadOnlyList<CMSRouteDTO> routes, CancellationToken ct)
+    {
+        if (_pages == null || _readFilters == null || !routes.Any(r => PageOf(r) != null))
+            return routes;
+        // Every page from the shared data cache, decided for this user after it. Only a refusal counts: a page missing for
+        // another reason has its own answer.
+        await _readFilters.VisibleAsync("pages", await _pages.GetAllAsync(ct), ct);
+        return routes.Where(r => PageOf(r) is not { } page || !_readFilters.WasRefused(page)).ToList();
+    }
+
+    /// <summary>The page a route shows: its owner, or the page its widget is on; null for any other route.</summary>
+    private static Guid? PageOf(CMSRouteDTO route)
+    {
+        if (route.OwningContentType == PageOwnerType)
+            return route.OwningContentNodeId;
+        try
+        {
+            return JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(route.DataTokensJson) is { } tokens
+                && tokens.TryGetValue(ParentPageToken, out var token)
+                && Guid.TryParse(token.ToString(), out var page)
+                    ? page
+                    : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

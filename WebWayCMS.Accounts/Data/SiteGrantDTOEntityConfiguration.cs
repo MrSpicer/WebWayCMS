@@ -16,6 +16,8 @@ public sealed class SiteGrantDTOEntityConfiguration : IEntityTypeConfiguration<S
         entity.Property(e => e.UserId).IsRequired().HasMaxLength(450);
         entity.Property(e => e.RoleName).IsRequired().HasMaxLength(256);
         entity.HasIndex(e => new { e.UserId, e.RoleName, e.Scope, e.ScopeId }).IsUnique();
+        // A system grant has no ScopeId, and the index above treats two nulls as different.
+        entity.HasIndex(e => new { e.UserId, e.RoleName, e.Scope }).IsUnique().HasFilter("\"ScopeId\" IS NULL");
         entity.HasOne<IdentityUser>()
               .WithMany()
               .HasForeignKey(e => e.UserId)

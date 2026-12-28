@@ -30,6 +30,13 @@ public interface IPersonalDataContributor
     /// </summary>
     Task<object?> ExportAsync(string userId, CancellationToken ct = default);
 
+    /// <summary>
+    /// The sites the user's data in the current tenant database belongs to; null in the list is data of the whole tenant (every
+    /// one of its sites). Exporting or purging the user needs the permission on each. None for a catalog contributor.
+    /// </summary>
+    Task<IReadOnlyCollection<Guid?>> SitesAsync(string userId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyCollection<Guid?>>([]);
+
     /// <summary>Erases the user's data.</summary>
     Task EraseAsync(string userId, CancellationToken ct = default);
 }

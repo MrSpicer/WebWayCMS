@@ -189,4 +189,17 @@ public class ContentZoneServiceReadCacheTests
 
         Assert.That(_cache.Tokens, Has.Count.EqualTo(1).And.All.EqualTo(cts.Token));
     }
+
+    [Test]
+    public async Task GetItemsAsync_InAnAdminRead_ShowsTheWidgetsTheUserMayView()
+    {
+        var zone = await SeedZoneAsync("Main", items: 2);
+        var filters = Substitute.For<IContentPermissionFilters>();
+        filters.IsActive.Returns(true);
+        filters.VisibleAsync("contentzoneitems", Arg.Any<IReadOnlyList<ContentZoneItemDTO>>(), Arg.Any<CancellationToken>())
+            .Returns(c => c.Arg<IReadOnlyList<ContentZoneItemDTO>>().Take(1).ToList());
+
+        Assert.That(await NewService(readFilters: filters).GetItemsAsync(zone.Version.NodeId), Has.Count.EqualTo(1));
+        await filters.Received(1).VisibleAsync("contentzoneitems", Arg.Any<IReadOnlyList<ContentZoneItemDTO>>(), Arg.Any<CancellationToken>());
+    }
 }

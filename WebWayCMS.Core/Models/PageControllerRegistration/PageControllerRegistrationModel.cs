@@ -7,6 +7,7 @@ using WebWayCMS.Data.Services;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Pages;
+using WebWayCMS.Services.ContentOperations;
 using WebWayCMS.Services.ContentWriting;
 using WebWayCMS.Services.Relations;
 
@@ -65,7 +66,7 @@ public sealed class PageControllerRegistrationModel : ContentWriteHandler<PageCo
 
         var (propertyDefinitionsJson, propError) = PropertyDefinitionsJson.TryBuild(vm.ConfigurationTypeName);
         if (propError != null)
-            return new AdminSaveResult(false, propError);
+            return new AdminSaveResult(false, propError) { FailureKind = ContentFailureKind.Invalid };
 
         // An edit starts from the current draft (keeping what the form doesn't carry); a create from an empty item.
         var baseline = new PageControllerRegistrationDTO { Version = new ContentVersion() };
@@ -73,7 +74,7 @@ public sealed class PageControllerRegistrationModel : ContentWriteHandler<PageCo
         {
             var existing = await _store.GetCurrentDraftAsync(vm.NodeId!.Value, ct);
             if (existing == null)
-                return new AdminSaveResult(false, "Page controller registration not found.");
+                return AdminSaveResult.NotFound("Page controller registration not found.");
             baseline = existing;
         }
 

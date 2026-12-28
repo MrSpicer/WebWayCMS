@@ -205,7 +205,9 @@ public sealed class UserManagementModel : IUserManagementModel
     }
 
     private static UserManagementResult Done(UserAdminResult result, string successMessage) =>
-        result.Success ? new UserManagementResult(true, successMessage, result.UserId) : Failed(result);
+        result.Success
+            ? new UserManagementResult(true, result.Warning == null ? successMessage : $"{successMessage} {result.Warning}", result.UserId)
+            : Failed(result);
 
     private static UserManagementResult Failed(UserAdminResult result) =>
         new(false, result.ErrorMessage ?? "The action failed.", result.UserId);

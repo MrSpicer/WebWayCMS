@@ -89,6 +89,22 @@ public class ContentFieldGuardTests
     }
 
     [Test]
+    public async Task RefusalAsync_ANewItemPlacedInAParent_IsAskedUnderItAndItsParents()
+    {
+        var parent = Guid.NewGuid();
+        var root = Guid.NewGuid();
+        _ancestry.AncestorsAsync(parent, Arg.Any<CancellationToken>()).Returns([root]);
+        var item = new FixtureFaqDTO { Answer = "a", Version = new ContentVersion { Title = "Q" } };
+        item.Version.SetRelation("Topic", Guid.NewGuid(), RelationKind.Reference);
+        item.Version.SetRelation("Parent", parent, RelationKind.Containment);
+
+        await Guard().RefusalAsync("faqs", null, null, item);
+
+        Assert.That(_asked, Is.Not.Empty);
+        Assert.That(_asked.All(r => r.NodeId == null && r.Ancestors.SequenceEqual(new[] { parent, root })));
+    }
+
+    [Test]
     public async Task RefusalAsync_ANewItem_IsTheActorsOwn_ComparedWithTheEmptyForm()
     {
         _refusedFields.Clear();

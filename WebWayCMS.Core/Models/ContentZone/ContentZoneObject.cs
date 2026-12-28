@@ -19,6 +19,12 @@ public class ContentZoneObject : IContentZoneObject
     /// </summary>
     public int VersionNumber { get; set; }
 
+    /// <summary>The variant the item was read in; empty for the default one.</summary>
+    public string Culture { get; set; } = string.Empty;
+
+    /// <inheritdoc cref="Culture"/>
+    public string Segment { get; set; } = string.Empty;
+
     public string ComponentName { get; set; } = string.Empty;
 
     /// <summary>

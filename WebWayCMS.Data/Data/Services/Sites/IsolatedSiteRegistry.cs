@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Data.Services.Tenancy;
 
 namespace WebWayCMS.Data.Services.Sites;
@@ -10,7 +11,9 @@ namespace WebWayCMS.Data.Services.Sites;
 /// <summary>
 /// The sites of an isolated host, read from the copies in the served tenants' own databases (it has no catalog). A
 /// tenant whose database can't be read keeps its last known sites; one never read is tried again every
-/// <see cref="RetryInterval"/>, and its sites are unknown until then.
+/// <see cref="RetryInterval"/>, and its sites are unknown until then. A disabled tenant's sites are known, but it is not in
+/// <see cref="TenantIds"/>, so its hosts answer 503. A call made by a load itself (the log sink tags what
+/// the load logs) is answered from the last snapshot, never by another load.
 /// </summary>
 public sealed class IsolatedSiteRegistry : ISiteRegistry
 {
@@ -24,9 +27,18 @@ public sealed class IsolatedSiteRegistry : ISiteRegistry
     private readonly Func<string, CatalogDbContext> _open;
     private readonly TimeProvider _time;
     private readonly object _gate = new();
-    private readonly Dictionary<Guid, IReadOnlyList<SiteDTO>> _known = new();
+    private readonly Dictionary<Guid, Known> _known = new();
     private volatile Snapshot? _snapshot;
     private long _generation;
+
+    /// <summary>A load is running (guarded by <see cref="_gate"/>, so only the loading thread ever reads it as true).</summary>
+    private bool _loading;
+
+    /// <summary>What a tenant's database said last: its sites, and whether the tenant is turned off.</summary>
+    private sealed record Known(IReadOnlyList<SiteDTO> Sites, bool Disabled)
+    {
+        public static readonly Known Nothing = new([], false);
+    }
 
     private sealed record Snapshot(
         IReadOnlyList<SiteDTO> Sites,
@@ -34,7 +46,12 @@ public sealed class IsolatedSiteRegistry : ISiteRegistry
         IReadOnlyDictionary<string, SiteHostnameInfo> Hostnames,
         IReadOnlyList<Guid> TenantIds,
         DateTimeOffset StaleAt,
-        long Generation);
+        long Generation)
+    {
+        /// <summary>No site is known (yet).</summary>
+        public static readonly Snapshot Empty = new(
+            [], new Dictionary<Guid, SiteDTO>(), new Dictionary<string, SiteHostnameInfo>(), [], DateTimeOffset.MinValue, 0);
+    }
 
     public IsolatedSiteRegistry(IOptions<TenancyOptions> options)
         : this(options, null)
@@ -93,7 +110,22 @@ public sealed class IsolatedSiteRegistry : ISiteRegistry
         if (Fresh() is { } fresh)
             return fresh;
         lock (_gate)
-            return Fresh() ?? (_snapshot = Load());
+        {
+            if (Fresh() is { } loaded)
+                return loaded;
+            if (_loading)
+                return _snapshot ?? Snapshot.Empty;
+
+            _loading = true;
+            try
+            {
+                return _snapshot = Load();
+            }
+            finally
+            {
+                _loading = false;
+            }
+        }
     }
 
     private Snapshot? Fresh()
@@ -112,7 +144,7 @@ public sealed class IsolatedSiteRegistry : ISiteRegistry
         {
             try
             {
-                _known[tenant.TenantId] = LoadSites(tenant);
+                _known[tenant.TenantId] = LoadTenant(tenant);
             }
             catch (Exception ex)
             {
@@ -122,7 +154,7 @@ public sealed class IsolatedSiteRegistry : ISiteRegistry
             }
         }
 
-        var sites = _served.SelectMany(t => _known.GetValueOrDefault(t.TenantId, []))
+        var sites = _served.SelectMany(t => _known.GetValueOrDefault(t.TenantId, Known.Nothing).Sites)
             .OrderByDescending(s => s.IsDefault).ThenBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.Id).ToList();
         var hostnames = new Dictionary<string, SiteHostnameInfo>(StringComparer.Ordinal);
         foreach (var hostname in sites.SelectMany(s => s.Hostnames))
@@ -133,16 +165,17 @@ public sealed class IsolatedSiteRegistry : ISiteRegistry
         }
 
         return new Snapshot(sites, sites.ToDictionary(s => s.Id), hostnames,
-            _served.Select(t => t.TenantId).Where(id => _known.GetValueOrDefault(id, []).Count > 0).ToList(),
+            _served.Select(t => t.TenantId).Where(id => _known.GetValueOrDefault(id) is { Sites.Count: > 0, Disabled: false }).ToList(),
             _time.GetUtcNow() + (failed ? RetryInterval : TimeToLive), generation);
     }
 
-    /// <summary>A tenant's sites, without those this host is told not to serve.</summary>
-    private List<SiteDTO> LoadSites(TenancyOptions.ServedTenant tenant)
+    /// <summary>A tenant and its sites, without those this host is told not to serve.</summary>
+    private Known LoadTenant(TenancyOptions.ServedTenant tenant)
     {
         using var context = _open(tenant.ConnectionString);
         var sites = context.Sites.AsNoTracking().Include(s => s.Hostnames).Include(s => s.Cultures)
             .Where(s => s.TenantId == tenant.TenantId).ToList();
-        return tenant.Sites is { Count: > 0 } served ? sites.Where(s => served.Contains(s.Id)).ToList() : sites;
+        var disabled = context.SiteSettings.Any(s => s.Key == SiteSettingKeys.TenantDisabled && s.ScopeId == tenant.TenantId);
+        return new Known(tenant.Sites is { Count: > 0 } served ? sites.Where(s => served.Contains(s.Id)).ToList() : sites, disabled);
     }
 }

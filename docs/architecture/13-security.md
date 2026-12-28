@@ -3,7 +3,7 @@
 **Namespaces:**
 - `WebWayCMS` — `CspOptions`, `CspPolicyBuilder`, `AuthRateLimiting`, the security-header middleware in `CmsMiddlewarePipeline`
 - `WebWayCMS.Security` — `RichTextSanitizer`, `ModelValidator`
-- `WebWayCMS.Mcp` — `McpTokenAuthenticationHandler`, `McpAuthFailureThrottle` (covered in [Area 12](12-mcp-server.md))
+- `WebWayCMS.Accounts.Tokens` — `ApiTokenAuthenticationHandler`, `ApiTokenFailureThrottle` (covered in [Area 8 §11](08-identity-auth.md#11-personal-access-tokens))
 
 **Depends on:** `Ganss.Xss` (`HtmlSanitizer`), ASP.NET Core rate limiting, ASP.NET Identity
 **Consumed by:** every request (the header middleware) and every content save (the sanitizer)
@@ -292,12 +292,15 @@ regardless, so — unlike an MCP personal access token — it is not a server-si
 ## 9. Checklist for a Production Host
 
 - [ ] `ConnectionStrings:DefaultConnection` in user-secrets or environment, not `appsettings.json`
-- [ ] `PublicUrl:BaseUrl` set to the site's public address (required outside Development; account-email links
-      are built on it)
+- [ ] `PublicUrl:BaseUrl` set to the site's public address (account-email links are built on it; outside
+      Development the host starts without it only when the default site has its own or a host name)
 - [ ] `AdminUser:Password` in user-secrets or environment for the first boot only; remove it once the admin
       exists (a boot that finds the account logs a warning) and rotate the password
 - [ ] `Mcp:Enabled` left `false` unless you genuinely need it; if enabled, give personal access tokens an
       expiry, revoke unused ones at `/wadmin/apitokens`, and restrict network access to the endpoint
+- [ ] `ContentApi:Enabled` left `false` unless programs need it; the same advice for its tokens applies
+- [ ] Before `ContentDelivery:Enabled`: it returns the published items of **every** content type to anyone. Opt your internal types and
+      fields out, and list only the origins that need it ([Area 28](28-content-api.md#8-what-is-delivered))
 - [ ] No `Mcp:SeedTokens` and no `Mcp:AllowSeedTokensOutsideDevelopment` on a real deployment
 - [ ] Configure `Smtp:*` (host, credentials, from address) so account confirmation and password-reset
       emails are actually delivered; supply `Smtp:Password` via user-secrets/environment. Leaving

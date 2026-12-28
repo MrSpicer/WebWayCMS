@@ -28,7 +28,8 @@ internal static class CmsHttpInfrastructureRegistration
         services.AddHttpContextAccessor();
         services.AddOptions<PublicUrlOptions>()
             .Bind(configuration.GetSection(PublicUrlOptions.SectionName))
-            .Validate<IHostEnvironment>((o, env) => o.IsValid(env.IsDevelopment()), PublicUrlOptions.ValidationMessage)
+            // Whether it may be unset depends on the sites: PublicUrlCheck, once they are known.
+            .Validate(o => o.IsValid(isDevelopment: true), PublicUrlOptions.ValidationMessage)
             .ValidateOnStart();
         services.AddScoped<IPublicUrlBuilder, PublicUrlBuilder>();
     }

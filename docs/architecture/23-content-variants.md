@@ -205,7 +205,10 @@ run in the **restored version's own variant**: the stale check compares against,
 language's draft — matching `ContentStore.RestoreAsync` — whatever the caller's selected culture was. A **language status strip** (`VariantStatusStrip` view component, from
 `GetVariantsAsync`) replaces the switcher's culture row on the edit form, the version history and the zone editor:
 one button per enabled culture with its state for the item ("English: Live · Français: Draft · Español: Not
-translated"), posting the selected-culture change and staying on the item. The shared page header
+translated"), posting the selected-culture change and staying on the item. The zone editor draws both as versions of
+the item: the strip as tabs (`tabs`, which post `stay` so the editor stays open; elsewhere a language change lands on the
+item's version history) and the segments as pills with their state in the selected language (`segmentStates`, from
+`VariantItemStates.SegmentsAsync`). The shared page header
 (`_AdminPageHeader`) tags the culture being worked in (`_CultureTag`), the translations tag lists cultures only,
 and `_SegmentsTag` names an item's segments by its axis labels. A create form in a non-default variant shows the
 notice that the item is created in that language only, with a link to the same form in the default language. The edit

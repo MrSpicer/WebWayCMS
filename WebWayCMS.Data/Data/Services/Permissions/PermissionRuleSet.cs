@@ -66,11 +66,25 @@ public sealed class PermissionRuleSet
     public IReadOnlyList<PermissionRuleDTO> ItemRulesFor(PermissionSubject subject, string permission)
     {
         ArgumentNullException.ThrowIfNull(subject);
-        return _itemRules.SelectMany(g => g)
-            .Where(r => (r.Permission == ContentPermissions.All || string.Equals(r.Permission, permission, StringComparison.OrdinalIgnoreCase))
-                && HolderRank(r, subject) >= 0)
+        return _itemRules.SelectMany(g => g).Where(r => IsFor(r, subject, permission)).ToList();
+    }
+
+    /// <summary>
+    /// The widgets or page types (<paramref name="kind"/>) with a rule that could apply to <paramref name="subject"/> for
+    /// <paramref name="permission"/>, as <see cref="ItemRulesFor"/> gives the items.
+    /// </summary>
+    public IReadOnlyList<string> ComponentsWithRules(PermissionSubject subject, string permission, PermissionTargetKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        return _roleRules.Where(r => r.TargetKind == kind && IsFor(r, subject, permission))
+            .Select(r => r.TargetKey ?? string.Empty)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
+
+    private static bool IsFor(PermissionRuleDTO rule, PermissionSubject subject, string permission)
+        => (rule.Permission == ContentPermissions.All || string.Equals(rule.Permission, permission, StringComparison.OrdinalIgnoreCase))
+            && HolderRank(rule, subject) >= 0;
 
     /// <summary>The rules of each target, from the most specific to everything.</summary>
     private IEnumerable<IEnumerable<PermissionRuleDTO>> Levels(PermissionRequest request)
@@ -96,8 +110,7 @@ public sealed class PermissionRuleSet
     }
 
     private static bool Applies(PermissionRuleDTO rule, PermissionSubject subject, PermissionRequest request, Guid? tenantId, Guid? siteId)
-        => (rule.Permission == ContentPermissions.All || string.Equals(rule.Permission, request.Permission, StringComparison.OrdinalIgnoreCase))
-            && HolderRank(rule, subject) >= 0
+        => IsFor(rule, subject, request.Permission)
             && rule.Scope switch
             {
                 PermissionRuleScope.System => true,

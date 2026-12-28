@@ -1,3 +1,6 @@
+using System.Security.Claims;
+
+using WebWayCMS.Admin.Slots;
 using Microsoft.AspNetCore.Mvc;
 
 using NSubstitute;
@@ -8,6 +11,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Admin;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.PageSets;
+using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
@@ -412,4 +416,32 @@ public class AdminContentZoneControllerPageZonesTests
         Assert.That(vm.Theme, Is.EqualTo("Acme"));
     }
 
+    [Test]
+    public async Task Editors_OfAPageLayoutOrZoneTheUserMayNotView_AreNotFound_AndTellNoOne()
+    {
+        var (page, layout, zone, loose) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        _pageStore.GetCurrentDraftAsync(page, Arg.Any<CancellationToken>()).Returns(Page(page, ContentVersionState.Draft));
+        _pageStore.GetAllVersionsAsync(page, Arg.Any<CancellationToken>()).Returns([]);
+        _pageHistory.GetPagesWithUnpublishedChangesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(new HashSet<Guid>());
+        _model.GetParentPageNodeForZoneAsync(zone, Arg.Any<CancellationToken>()).Returns(page);
+        _model.GetViewModelByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new ContentZoneViewModel());
+        var items = Substitute.For<IItemPermissions>();
+        var observer = Substitute.For<IAdminScreenObserver>();
+        var controller = new AdminContentZoneController(_model, RegistrySubstitutes.Widgets(), _pageStore, _pageHistory,
+            _layoutStore, _sites, _siteContext, [observer], items: items);
+        new MvcHarness().Configure(controller, ["Editor"]);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await controller.PageZones(page, default), Is.InstanceOf<NotFoundResult>());
+            Assert.That(await controller.LayoutZones(layout, default), Is.InstanceOf<NotFoundResult>());
+            Assert.That(await controller.ZoneEdit(zone, default), Is.InstanceOf<NotFoundResult>());
+            Assert.That(await controller.ZoneEdit(loose, default), Is.InstanceOf<NotFoundResult>());
+        });
+        await observer.DidNotReceiveWithAnyArgs().OpeningAsync(default!, default!, default);
+
+        items.AllowsAsync(Arg.Any<ClaimsPrincipal?>(), ContentPermissions.View, page, null, Arg.Any<CancellationToken>()).Returns(true);
+        Assert.That(await controller.ZoneEdit(zone, default), Is.InstanceOf<ViewResult>(), "a zone follows its page");
+        Assert.That(await controller.PageZones(page, default), Is.InstanceOf<ViewResult>());
+    }
 }

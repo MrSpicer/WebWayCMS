@@ -163,16 +163,17 @@ their admin screens.
 
 **Data retention** (kernel, `CmsRetentionRegistration`): `DataRetentionOptions` from the host-level `DataRetention` section
 (`ValidateOnStart`), `IDataRetentionRunner` and, on an admin host that prepares databases, the hosted
-`DataRetentionService`. Every `Interval` (default `06:00:00`) it takes the provisioning lock and runs each
+`DataRetentionService`. A rendering-only host with no admin host beside it runs it when `DataRetention:Enabled` is `true`. Every `Interval` (default `06:00:00`) it takes the provisioning lock and runs each
 `IDataRetentionRule` (registered with DI by the module that owns the data) whose days are above 0: per site of every active
-tenant for a `PerSite` rule, else once, each as the system on a scope of its own. A rule that fails is logged and the
-others still run. Each other key of the section sets a rule's days, `0` keeping forever:
+tenant for a `PerSite` rule, once in the main database and once in each other tenant's for a `PerTenant` rule, else once, each as the system on a scope of its own. A rule that fails is logged and the
+others still run. Each key but the first two sets a rule's days, `0` keeping forever:
 
 | Key | Default | Rule |
 |---|---|---|
 | `DataRetention:Interval` | `06:00:00` | How often the rules run |
+| `DataRetention:Enabled` | *(an admin host only)* | Whether this host runs them. An isolated host, or one with `Tenancy:Provision=false`, never does |
 | `DataRetention:RecycleBin` | `30` | Recycle bin entries older than this are deleted for good ([17 §5](17-content-relations.md#recycle-bin)) |
-| `DataRetention:Logs` | `30` | `LogEntries` older than this are deleted in batches through `ILogEntryStore.DeleteBeforeAsync` (Logging module) |
+| `DataRetention:Logs` | `30` | `LogEntries` older than this are deleted in batches through `ILogEntryStore.DeleteBeforeAsync` (Logging module), in every tenant's database |
 | `DataRetention:DeletedUsers` | `30` | Soft-deleted users `DeletedUtc` days old are erased through `IPersonalDataService` (Accounts), using the last-Admin guard |
 | `DataRetention:ExpiredInvitations` | `30` | Unaccepted invitations whose link expired this many days ago (after `UserManagement:InvitationLifetimeDays`) are erased through `IPersonalDataService` (Accounts) |
 
@@ -351,7 +352,8 @@ change the minimum level or add sinks.
 ### Database logging
 
 With the `WebWayCMS.Logging` package, log events are also written to the database (table `LogEntries`), in both deployment
-modes, so the admin host and rendering-only hosts log into one place (each row carries its `MachineName`). Without it a
+modes, so the admin host and rendering-only hosts log into one place (each row carries its `MachineName`). A tenant's entries
+are in the tenant's own database ([Area 19 §10](19-sites.md#logs)). Without the package a
 host logs to the console and the file only. Nothing in the pipeline depends on
 Serilog or on the database provider:
 
@@ -376,12 +378,13 @@ Serilog ──► SerilogLogEntrySink ──► ILogEntryQueue ──► LogEntr
   and is reported once per failure streak on stderr (not through the logger); logging never fails the app. On
   shutdown the queue is drained.
 - **`ILogEntryStore`** (`WriteAsync`, `ListAsync(LogEntryQuery)`, `GetAsync(id)`) is the storage seam;
-  `EfLogEntryStore` uses only portable LINQ (no provider functions or column types). A host keeps logs elsewhere by
-  registering its own `ILogEntryStore` (the default is `TryAdd`).
+  `EfLogEntryStore` uses only portable LINQ (no provider functions or column types). It also decides which database an entry is
+  written to and read from, by the entry's `TenantId`. A host keeps logs elsewhere by registering its own `ILogEntryStore`
+  (the default is `TryAdd`).
 - **Reading:** the MCP `list_logs` / `get_log` tools and the seeded `/wadmin/logs` page (Log Viewer widget), both
-  through `ILogEntryStore`, for who holds `logs.view`. A system Admin sees every entry; anyone else only those logged for
-  the current site.
-- **No pruning:** the CMS never deletes log rows; the table grows until someone deletes old rows.
+  through `ILogEntryStore`, for who holds `logs.view`. A system Admin sees every entry the current tenant's site can show;
+  anyone else only those logged for the current site.
+- **Retention:** the `DataRetention:Logs` rule deletes rows older than 30 days by default ([GDPR guide](../gdpr-guide.md)).
 
 Config section `DatabaseLogging` (`DatabaseLoggingOptions`, `ValidateOnStart`):
 

@@ -63,6 +63,7 @@ public sealed class ContentFieldGuard : IContentFieldGuard
 
         var variant = _variants?.Current ?? ContentVariant.Default;
         var facts = nodeId is { } id ? await _ancestry.DescribeAsync(id, variant, ct) : ContentItemFacts.None;
+        var ancestors = nodeId == null ? await NewItemAncestorsAsync(after, ct) : facts.Ancestors;
         var requests = changed.Select(f => new PermissionRequest(ContentPermissions.Edit)
         {
             ContentType = contentType,
@@ -70,7 +71,7 @@ public sealed class ContentFieldGuard : IContentFieldGuard
             ComponentKind = f.Component?.Kind,
             ComponentKey = f.Component?.Key,
             NodeId = nodeId,
-            Ancestors = facts.Ancestors,
+            Ancestors = ancestors,
             Culture = variant.Culture,
             Segment = variant.Segment,
             State = facts.State,
@@ -79,6 +80,18 @@ public sealed class ContentFieldGuard : IContentFieldGuard
         var decisions = await _permissions.CheckManyAsync(requests, ct);
         var refused = changed.Where((_, i) => !decisions[i].Allowed).Select(f => f.Label).ToList();
         return refused.Count == 0 ? null : RefusalMessage(refused);
+    }
+
+    /// <summary>The parents a new item's version is placed in, each followed by its own; none for a form or an unplaced item.</summary>
+    private async Task<IReadOnlyList<Guid>> NewItemAncestorsAsync(object item, CancellationToken ct)
+    {
+        var ancestors = new List<Guid>();
+        if (item is IVersionedContent { Version: { } version })
+        {
+            foreach (var parent in version.EffectiveRelations().Where(r => r.Kind == RelationKind.Containment).Select(r => r.TargetNodeId))
+                ancestors.AddRange([parent, .. await _ancestry.AncestorsAsync(parent, ct)]);
+        }
+        return ancestors;
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 @using WebWayCMS.Admin.Partials
+@using WebWayCMS.Admin.Variants
 @model NotInVariantModel
 
 @*
@@ -13,6 +14,7 @@
     {
         Crumbs = [new AdminCrumb(Localizer.GetString(listLabel).Value, Url.Action("Index", "AdminContent", new { contentType = Model.ContentType })!)],
     };
+    var segmentStates = await VariantItemStates.SegmentsAsync(Context.RequestServices, Model.ContentType, Model.NodeId, Context.RequestAborted);
     var (message, button) = (Model.IsLayout, Model.IsCulture) switch
     {
         (false, true) => ("This page has no version in this language yet. Translate it first, then edit its zones.", "Translate page"),
@@ -23,15 +25,11 @@
 }
 
 <partial name="_AdminPageHeader" model="header" />
+@await Component.InvokeAsync("VariantStatusStrip", new { contentType = Model.ContentType, nodeId = Model.NodeId, tabs = true })
 
 <div class="container is-fluid admin-page-body">
-    <div class="level box py-2 mb-3 page-zones-toolbar">
-        <div class="level-left">
-            @await Component.InvokeAsync("VariantStatusStrip", new { contentType = Model.ContentType, nodeId = Model.NodeId })
-            @await Component.InvokeAsync("VariantSwitcher")
-        </div>
-    </div>
-    <div class="notification is-info is-light" data-testid="zone-editor-not-in-variant">
+    @await Component.InvokeAsync("VariantSwitcher", new { segmentStates })
+    <div class="box has-text-centered py-6" data-testid="zone-editor-not-in-variant">
         <p class="mb-3">@Localizer.GetString(message)</p>
         <a class="button is-primary" href="@editUrl" data-testid="zone-editor-translate">
             <span class="icon"><i class="fas fa-language" aria-hidden="true"></i></span>

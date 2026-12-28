@@ -225,10 +225,29 @@ public class AdminContentController : Controller
         if (_fields == null || !handler.IsContentType || id is not { } nodeId || nodeId == Guid.Empty)
             return;
         var access = await _fields.ForFormAsync(handler.ContentType, nodeId, model.GetType(), ct);
-        if (access.Hidden.Count == 0 || await handler.GetUpsertViewModelAsync(nodeId, Request.Query, ct) is not { } stored
+        await CopyStoredAsync(handler, nodeId, model, access.Hidden, ct);
+    }
+
+    /// <summary>
+    /// Shows the current values of the fields the user may not edit in the form of an old version: a locked field posts its
+    /// value back, and the save refuses an old one as a change.
+    /// </summary>
+    private async Task KeepLockedFieldsAsync(IAdminCrudHandler handler, Guid nodeId, object model, CancellationToken ct)
+    {
+        if (_fields == null || !handler.IsContentType)
+            return;
+        var access = await _fields.ForFormAsync(handler.ContentType, nodeId, model.GetType(), ct);
+        await CopyStoredAsync(handler, nodeId, model, access.ReadOnly, ct);
+    }
+
+    /// <summary>Copies the item's current values of <paramref name="names"/> into <paramref name="model"/>.</summary>
+    private async Task CopyStoredAsync(
+        IAdminCrudHandler handler, Guid nodeId, object model, IReadOnlyList<string> names, CancellationToken ct)
+    {
+        if (names.Count == 0 || await handler.GetUpsertViewModelAsync(nodeId, Request.Query, ct) is not { } stored
             || stored.GetType() != model.GetType())
             return;
-        foreach (var name in access.Hidden)
+        foreach (var name in names)
         {
             var property = model.GetType().GetProperty(name)!;
             if (property.CanWrite)
@@ -771,7 +790,7 @@ public class AdminContentController : Controller
     public async Task<IActionResult> RegistryList(string contentType, CancellationToken ct = default)
     {
         if (Guard(contentType, out var handler, supports: h => h.RegistryHandler != null) is { } denied) return denied;
-        return await handler.RegistryHandler.GetAllAsync(ct);
+        return await handler.RegistryHandler!.GetAllAsync(ct);
     }
 
     [HttpGet("{contentType:admincontenttype}/registry/{name}/properties")]
@@ -780,7 +799,7 @@ public class AdminContentController : Controller
     {
         if (Guard(contentType, out var handler, supports: h => h.RegistryHandler != null) is { } denied) return denied;
         await SetPageThemeAsync(contentType, itemId, zoneId, ct);
-        return await handler.RegistryHandler.GetPropertiesAsync(name, ct);
+        return await handler.RegistryHandler!.GetPropertiesAsync(name, ct);
     }
 
     [HttpPost("{contentType:admincontenttype}/registry/{name}/form")]
@@ -813,25 +832,29 @@ public class AdminContentController : Controller
             // Adding (no item yet): a widget dropped into a parent's zone shows the parent's related content by
             // default, so its relation fields start in inherit mode.
             var adding = itemId is not { } existing || existing == Guid.Empty;
-            form = await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, options, inheritByDefault: adding, ct: ct);
+            form = await handler.RegistryHandler!.GetFormAsync(name, valuesJson, mode, options, inheritByDefault: adding, ct: ct);
         }
         else
-            form = await handler.RegistryHandler.GetFormAsync(name, valuesJson, mode, ct: ct);
-        await ApplySettingsAccessAsync(handler.RegistryHandler, name, itemId, form, ct);
+            form = await handler.RegistryHandler!.GetFormAsync(name, valuesJson, mode, ct: ct);
+        await ApplySettingsAccessAsync(handler.RegistryHandler!, name, itemId, zoneId, form, ct);
         return form;
     }
 
     /// <summary>
-    /// A component's settings form (a widget's, a page type's) for the item <paramref name="itemId"/> (none: a new one): the
+    /// A component's settings form (a widget's, a page type's) for the item <paramref name="itemId"/> (none: a new one, in the
+    /// zone <paramref name="zoneId"/> when it names one): the
     /// settings the user may not view are left out, those they may not edit render locked.
     /// </summary>
     private async Task ApplySettingsAccessAsync(
-        IAdminRegistryHandler registry, string name, Guid? itemId, IActionResult form, CancellationToken ct)
+        IAdminRegistryHandler registry, string name, Guid? itemId, Guid? zoneId, IActionResult form, CancellationToken ct)
     {
         if (_fields == null || form is not PartialViewResult { ViewData: { } viewData }
             || registry.ItemContentType is not { Length: > 0 } itemType)
             return;
-        var access = await _fields.ForSettingsAsync(itemType, itemId is { } id && id != Guid.Empty ? id : null, name, ct);
+        Guid? existing = itemId is { } id && id != Guid.Empty ? id : null;
+        var access = existing == null && zoneId is { } zone && zone != Guid.Empty
+            ? await _fields.ForNewItemSettingsAsync(itemType, zone, name, ct)
+            : await _fields.ForSettingsAsync(itemType, existing, name, ct);
         if (access.Hidden.Count > 0)
             viewData[FormFieldsTagHelper.ExcludedPropertiesViewDataKey] = access.Hidden;
         if (access.ReadOnly.Count > 0)
@@ -923,6 +946,9 @@ public class AdminContentController : Controller
 
         var vm = await handler.GetRestoreVersionViewModelAsync(id, ct);
         if (vm == null) return NotFound();
+        var item = _items == null ? nodeId : await _items.NodeOfVersionAsync(id, ct) ?? nodeId;
+        await KeepLockedFieldsAsync(handler, item, vm, ct);
+        await ApplyFieldAccessAsync(handler, item, vm, ct);
         await SetPageThemeAsync(contentType, nodeId, null, ct);
         return View(handler.UpsertViewPath, vm);
     }

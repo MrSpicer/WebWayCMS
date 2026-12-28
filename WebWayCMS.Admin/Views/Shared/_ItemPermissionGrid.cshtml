@@ -1,0 +1,69 @@
+@using WebWayCMS.Models.Permissions
+@model ItemPermissionGridViewModel
+@* An item's rules as a grid of roles and permissions, in the zone editor's dialog (content-zone-edit.js posts the changed cells). *@
+<div class="cz-permission-grid" data-testid="item-permission-grid">
+    @if (Model.Result is { } result)
+    {
+        <div class="cz-permission-result" role="status" tabindex="-1" data-testid="item-permission-result">
+            @if (result.Applied > 0 || result.Errors.Count == 0)
+            {
+                <div class="notification is-success is-light py-2 mb-2">@Localizer["Permissions saved. Changed cells: {0}.", result.Applied]</div>
+            }
+            @if (result.Errors.Count > 0)
+            {
+                <div class="notification is-danger is-light py-2 mb-2">
+                    @foreach (var error in result.Errors)
+                    {
+                        <p>@Localizer.GetString(error)</p>
+                    }
+                </div>
+            }
+        </div>
+    }
+    <p class="help mb-3">@Localizer["Rules here cover this item and everything inside it. They take effect as soon as you save them, without a publish. In grey: what the role gets without the cell's rule."]</p>
+    <div class="table-container mb-3">
+        <table class="table is-fullwidth is-narrow admin-list-table admin-permission-matrix">
+            <caption class="is-sr-only">@Localizer["Permissions"]</caption>
+            <thead>
+                <tr>
+                    <th scope="col">@Localizer["Role"]</th>
+                    @foreach (var column in Model.Grid.Columns)
+                    {
+                        <th scope="col">@Localizer.GetString(column.DisplayName)</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Grid.Rows)
+                {
+                    var roleName = Localizer.GetString(row.RoleName).Value;
+                    <tr data-role="@row.RoleName">
+                        <th scope="row">@roleName</th>
+                        @for (var i = 0; i < row.Cells.Count; i++)
+                        {
+                            var cell = row.Cells[i];
+                            var label = Localizer.GetString("{0}: {1}", roleName, Localizer.GetString(Model.Grid.Columns[i].DisplayName).Value).Value;
+                            <td data-permission="@cell.Permission">
+                                <div class="select is-small">
+                                    <select class="cz-permission-cell" aria-label="@label" autocomplete="off" data-was="@(cell.Effect?.ToString() ?? string.Empty)">
+                                        <option value="">@Localizer["Inherit"]</option>
+                                        <option value="@PermissionEffect.Allow" selected="@(cell.Effect == PermissionEffect.Allow)">@Localizer["Allow"]</option>
+                                        <option value="@PermissionEffect.Deny" selected="@(cell.Effect == PermissionEffect.Deny)">@Localizer["Deny"]</option>
+                                    </select>
+                                </div>
+                                <span class="is-block is-size-7 has-text-grey" data-inherited="@(cell.InheritedAllowed ? "allow" : "deny")">@(cell.InheritedAllowed ? Localizer["inherits Allow"] : Localizer["inherits Deny"])</span>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="is-size-7">
+        @if (Model.Grid.OtherRules > 0)
+        {
+            <span data-testid="item-permission-other">@Localizer["Other rules set here that the grid does not show: {0}.", Model.Grid.OtherRules]</span>
+        }
+        <a href="@Url.Action("Index", "AdminContentPermissions", new { contentType = Model.ContentType, nodeId = Model.NodeId })" target="_blank" rel="noopener">@Localizer["Open all permissions (new tab)"]</a>
+    </p>
+</div>

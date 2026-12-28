@@ -72,6 +72,14 @@ public class HttpEditorSessionContextTests
     }
 
     [Test]
+    public void Via_ACallByApiToken_IsTheApi()
+    {
+        var http = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([], "ApiToken")) };
+
+        Assert.That(For(http).Via, Is.EqualTo(ContentActivitySource.Api));
+    }
+
+    [Test]
     public void Via_ByHowTheUserSignedIn()
     {
         static HttpContext Signed(ClaimsPrincipal user) => new DefaultHttpContext { User = user };

@@ -5,6 +5,7 @@ using NUnit.Framework;
 
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
+using WebWayCMS.Data.Services.Settings;
 using WebWayCMS.Data.Services.Sites;
 
 namespace WebWayCMS.Data.Tests;
@@ -69,6 +70,60 @@ public class IsolatedSiteRegistryTests
 
     private IsolatedSiteRegistry Registry() => new(Options.Create(_options), Open, _time);
 
+    /// <summary>The log sink asks for the site's tenant, so what a load logs asks the registry again on the same thread.</summary>
+    [Test]
+    public void Load_ThatAsksTheRegistryAgain_IsAnsweredFromTheLastSnapshotAndLoadsOnce()
+    {
+        var answers = new List<int>();
+        IsolatedSiteRegistry registry = null!;
+        registry = new IsolatedSiteRegistry(Options.Create(_options), connection =>
+        {
+            if (answers.Count > 5)
+                throw new InvalidOperationException("The load recursed.");
+            answers.Add(-1);
+            var index = answers.Count - 1;
+            answers[index] = registry.SiteIds.Count;
+            return Open(connection);
+        }, _time);
+
+        var first = registry.SiteIds.Count;
+        _down = ["a", "b"];
+        registry.Invalidate();
+        var second = registry.SiteIds.Count;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first, Is.EqualTo(3));
+            Assert.That(second, Is.EqualTo(3));
+            Assert.That(answers, Is.EqualTo(new[] { 0, 0, 3, 3 }), "one read per tenant and load");
+        });
+    }
+
+    [Test]
+    public async Task ConcurrentFirstReads_ShareOneLoad()
+    {
+        var before = _opened;
+        using var started = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var registry = new IsolatedSiteRegistry(Options.Create(_options), connection =>
+        {
+            started.Set();
+            release.Wait();
+            return Open(connection);
+        }, _time);
+
+        var first = Task.Run(() => registry.SiteIds.Count);
+        started.Wait();
+        var waiting = new Thread(() => _ = registry.SiteIds);
+        waiting.Start();
+        SpinWait.SpinUntil(() => waiting.ThreadState.HasFlag(ThreadState.WaitSleepJoin), TimeSpan.FromSeconds(10));
+        release.Set();
+        await first;
+        waiting.Join();
+
+        Assert.That(_opened - before, Is.EqualTo(2), "one read per tenant");
+    }
+
     [Test]
     public void ItKnowsTheServedTenantsSites()
     {
@@ -107,6 +162,30 @@ public class IsolatedSiteRegistryTests
         _options.Tenants[0].Sites = [SiteA2];
 
         Assert.That(Registry().SiteIds, Is.EqualTo(new[] { SiteA2, SiteB }));
+    }
+
+    [Test]
+    public async Task ADisabledTenant_IsKnownButNotActive_UntilItIsOnAgain()
+    {
+        await using var database = Open("b");
+        var mark = database.SiteSettings.Add(new SiteSettingDTO
+        {
+            Id = Guid.NewGuid(), Scope = SiteSettingScope.Tenant, ScopeId = TenantB, Key = SiteSettingKeys.TenantDisabled, Value = "true"
+        });
+        await database.SaveChangesAsync();
+        var sites = Registry();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sites.FindHostname("b.example.com")!.SiteId, Is.EqualTo(SiteB), "its host answers 503, not another site");
+            Assert.That(sites.TenantIds, Is.EqualTo(new[] { TenantA }));
+            Assert.That((sites.IsTenantActive(SiteA), sites.IsTenantActive(SiteB)), Is.EqualTo((true, false)));
+        });
+
+        database.Remove(mark.Entity);
+        await database.SaveChangesAsync();
+        _time.Advance(IsolatedSiteRegistry.TimeToLive);
+        Assert.That(sites.IsTenantActive(SiteB), Is.True);
     }
 
     [Test]

@@ -8,6 +8,7 @@ using NUnit.Framework;
 using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Retention;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Tenancy;
 using WebWayCMS.Retention;
 
 namespace WebWayCMS.Kernel.Tests.Retention;
@@ -149,5 +150,65 @@ public class DataRetentionRunnerTests
             Assert.That(() => new DataRetentionRunner(scopes, [], null!), Throws.ArgumentNullException);
             Assert.That(() => new DataRetentionRunner(scopes, [], options), Throws.Nothing);
         });
+    }
+
+    [Test]
+    public async Task RunOnceAsync_RunsPerSiteRulesOnlyInTheSitesTheHostServes()
+    {
+        var bin = new RecordingRule("RecycleBin", 30, perSite: true);
+        var runner = new DataRetentionRunner(_services.GetRequiredService<IServiceScopeFactory>(), [bin], Options.Create(new DataRetentionOptions()),
+            _sites, new FixedTime(Now), Options.Create(new TenancyOptions { Served = [_siteB.ToString()] }));
+
+        await runner.RunOnceAsync();
+
+        Assert.That(bin.Runs.Select(r => r.Site), Is.EqualTo(new Guid?[] { _siteB }));
+    }
+
+    private sealed class TenantRule : IDataRetentionRule
+    {
+        public List<(Guid? Tenant, Guid? Site)> Runs { get; } = [];
+
+        public string Key => "Logs";
+
+        public int DefaultDays => 30;
+
+        public bool PerSite => false;
+
+        public bool PerTenant => true;
+
+        public Task<int> RunAsync(IServiceProvider services, DateTime cutoffUtc, CancellationToken ct = default)
+        {
+            Runs.Add((TenantOverrideScope.TenantId, new SiteScope().SiteId));
+            return Runs.Count == 1 ? throw new InvalidOperationException("db down") : Task.FromResult(1);
+        }
+    }
+
+    [Test]
+    public async Task RunOnceAsync_RunsPerTenantRulesInTheMainDatabaseAndEachServedTenants_AFailureSkipsOnlyItsOwn()
+    {
+        var (served, other) = (Guid.NewGuid(), Guid.NewGuid());
+        _sites.TenantIds.Returns([TenantDefaults.DefaultTenantId, served, other]);
+        var logs = new TenantRule();
+        var runner = new DataRetentionRunner(_services.GetRequiredService<IServiceScopeFactory>(), [logs], Options.Create(new DataRetentionOptions()),
+            _sites, new FixedTime(Now), Options.Create(new TenancyOptions { Served = [served.ToString()] }));
+
+        var removed = await runner.RunOnceAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(logs.Runs, Is.EqualTo(new[] { ((Guid?)TenantDefaults.DefaultTenantId, (Guid?)null), (served, null) }));
+            Assert.That(removed, Is.EqualTo(1));
+            Assert.That(TenantOverrideScope.TenantId, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task RunOnceAsync_PerTenantRuleWithoutSites_RunsInTheMainDatabase()
+    {
+        var logs = new TenantRule();
+
+        await Runner([logs]).RunOnceAsync();
+
+        Assert.That(logs.Runs, Is.EqualTo(new[] { ((Guid?)TenantDefaults.DefaultTenantId, (Guid?)null) }));
     }
 }

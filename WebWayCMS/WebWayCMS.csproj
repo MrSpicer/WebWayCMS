@@ -24,6 +24,8 @@
     <ProjectReference Include="..\WebWayCMS.UserManagement\WebWayCMS.UserManagement.csproj" />
     <ProjectReference Include="..\WebWayCMS.Dashboard\WebWayCMS.Dashboard.csproj" />
     <ProjectReference Include="..\WebWayCMS.Logging\WebWayCMS.Logging.csproj" />
+    <ProjectReference Include="..\WebWayCMS.ContentApi\WebWayCMS.ContentApi.csproj" />
+    <ProjectReference Include="..\WebWayCMS.ContentDelivery\WebWayCMS.ContentDelivery.csproj" />
     <ProjectReference Include="..\WebWayCMS.Mcp\WebWayCMS.Mcp.csproj" />
   </ItemGroup>
 </Project>

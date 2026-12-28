@@ -1,10 +1,11 @@
 # Area 12: MCP Server
 
 **Namespaces:**
-- `WebWayCMS.Mcp` — `McpOptions`/`McpSeedToken`, `McpServiceCollectionExtensions`, `McpApplicationBuilderExtensions`, `McpTokenAuthenticationHandler`, `McpAuthFailureThrottle`, `HttpMcpCaller`, `ContentToolset`, `VersionToolset`, `ChildContentToolset`, `SiteToolset` (package `WebWayCMS.Mcp`)
+- `WebWayCMS.Mcp` — `McpOptions`/`McpSeedToken`, `McpServiceCollectionExtensions`, `McpApplicationBuilderExtensions`, `McpTokenAuthenticationHandler`, `HttpMcpCaller`, `ContentToolset`, `VersionToolset`, `ChildContentToolset`, `SiteToolset` (package `WebWayCMS.Mcp`)
 - `WebWayCMS.Mcp` — `AddMcpToolset<T>()`, `IMcpCaller`, `McpToolHelpers` (package `WebWayCMS.Mcp.Tools`, which a module references to offer tools without the server)
 - `WebWayCMS.Mcp` — `MediaToolset`, `PageHistoryToolset`, `LogToolset`, `UserToolset`, `EditingToolset`, each in its feature's package
-- `WebWayCMS.Data.Services` — `IApiTokenService`/`ApiTokenService` (the `ApiTokens` table)
+- `WebWayCMS.Services.ContentOperations` — `IContentOperations`, what the content tools do (package `WebWayCMS.Core`)
+- The personal access tokens are the Accounts module's ([Area 8 §11](08-identity-auth.md#11-personal-access-tokens))
 
 **Depends on:** Admin CRUD Framework (`IAdminHandlerRegistry`, `IAdminCrudHandler`), Form Generation Metadata, the official `ModelContextProtocol.AspNetCore` SDK
 **Consumed by:** MCP clients (Claude Code, Claude Desktop, any MCP-capable agent)
@@ -16,8 +17,9 @@
 `WebWayCMS.Mcp` exposes the CMS admin feature set — content CRUD, child entities, version history,
 and the registries — to AI agents over the Model Context Protocol.
 
-The design point is that **there is no per-type tool code**. The toolsets resolve
-`IAdminHandlerRegistry` and drive exactly the same `IAdminCrudHandler` methods the admin UI drives.
+The design point is that **there is no per-type tool code**. The content toolsets are thin calls
+to `IContentOperations` ([Area 6 §12](06-admin-crud-framework.md#12-content-operations)), which drives exactly the same
+`IAdminCrudHandler` methods the admin UI drives.
 Every content type registered today, and every one added later, is covered automatically — including
 the rich-text sanitization and the required-field validation that `ContentWriteHandler<T>.SaveUpsertAsync`
 performs, since MCP writes go through the same save choke point. A field `describe_content_type`
@@ -41,7 +43,7 @@ Bound from the `"Mcp"` section into `McpOptions`:
 
 | Key | Type | Default | Description |
 |---|---|---|---|
-| `Mcp:Enabled` | `bool` | `false` | Whether the endpoint is mapped. **Opt-in.** |
+| `Mcp:Enabled` | `bool` | `false` | Whether the endpoint is mapped. **Opt-in.** A site can turn it off for itself with the setting of the same name (the endpoint answers 404 there), never on when the host has it off |
 | `Mcp:Path` | `string` | `"/mcp"` | Route the server is mapped to |
 | `Mcp:SeedTokens` | list of `{ UserEmail, Name, Token }` | empty | Tokens created at startup for development/test stacks (see §3) |
 | `Mcp:AllowSeedTokensOutsideDevelopment` | `bool` | `false` | Apply `SeedTokens` outside the Development environment (throwaway Production-mode test stacks only) |
@@ -66,8 +68,14 @@ so the versions an agent writes carry the user's id in `CreatedBy`, and a role c
 effect on the next call. Who holds `users.manage` sees and revokes every user's tokens at `/wadmin/apitokens`
 (`AdminApiTokensController`, navbar **Advanced → API Tokens**).
 
+The tokens belong to the Accounts module, which stores, lists and validates them for every endpoint that takes one
+([Area 8 §11](08-identity-auth.md#11-personal-access-tokens)). This module registers what it uses them for:
+`new ApiTokenUse("mcp.use", "MCP")`, with the `.mcp.json` shown beside a new token (`McpTokenSetup`).
+
 **A token can be limited to sites** (`ApiTokenSites`): its user picks them on the same page, when creating it or later. The
-endpoint answers 403 on a host name of any other site. `/wadmin/apitokens` shows each token's sites. There is no MCP tool for
+endpoint answers 403 on a host name of any other site. `/wadmin/apitokens` shows each token's sites,
+and an Admin can change them there: a site Admin only adds or takes away sites they administer, and never the last one (no
+site means every site). For the same reason only an Admin of every installed site can limit a token that has none. There is no MCP tool for
 tokens, on purpose: an agent must not be able to widen the token it was given or make itself another.
 
 **A token can be limited to permissions** (`ApiTokens.Permissions`): **Full access** (the user's rights), **Read only**
@@ -84,7 +92,8 @@ list, and a limited token is never an Admin, so the catalogue tools (sites, tena
   token named" error, not a 500. The Manage page refuses an expiry that isn't one of its choices and sends the
   new plaintext with `Cache-Control: no-store`. `LastUsedUtc` is written at most once a minute.
   Deleting a user cascades to their tokens.
-- **Authentication.** `McpTokenAuthenticationHandler` (scheme `McpToken`) validates the token, loads the user
+- **Authentication.** `McpTokenAuthenticationHandler` (scheme `McpToken`; it adds the resource metadata URL to
+  `ApiTokenAuthenticationHandler`) validates the token, loads the user
   (refusing a locked-out one) and builds the principal with `IUserClaimsPrincipalFactory<IdentityUser>`, so
   `HttpContentUserContext` finds the `NameIdentifier` claim; a `wwc:token_id` claim names the token, and a limited token's
 `wwc:token_permissions` claim its permissions. The scheme
@@ -109,7 +118,7 @@ list, and a limited token is never an Admin, so the catalogue tools (sites, tena
   `AddMcp()` serves the RFC 9728 document at `/.well-known/oauth-protected-resource` (resource = the MCP URL,
   `authorization_servers` empty). Replacing the token check with JWT bearer from an external IdP later leaves the
   tools untouched.
-- **Failed-attempt throttle.** `McpAuthFailureThrottle` counts failed token validations per client IP; after 10
+- **Failed-attempt throttle.** `ApiTokenFailureThrottle` counts failed token validations per client IP, over every endpoint that takes a token; after 10
   in a minute (fixed window from the first failure) every further **failed** token from that IP gets `429` with
   `Retry-After: 60` until the window ends. The throttle is checked only after a token fails to validate, so valid
   tokens from a blocked address (a shared NAT or proxy egress) still work, and successful calls are never
@@ -127,8 +136,7 @@ list, and a limited token is never an Admin, so the catalogue tools (sites, tena
   and the Manage page's `.mcp.json` snippet are built on `PublicUrl:BaseUrl` (`IPublicUrlBuilder`), never the
   request's `Host` header.
 - **Admin mode only.** `MapWebWayCmsMcp()` is a pipeline step registered in admin mode, so a rendering-only host never
-  maps it, and the token service is registered in admin mode only (the Manage page 404s and its nav link hides
-  on a rendering-only host). See [Area 11](11-deployment-modes.md).
+  maps it. See [Area 11](11-deployment-modes.md).
 
 A token is still an admin credential: give it an expiry, revoke what you no longer use, and prefer not to
 enable MCP on an internet-facing host.
@@ -140,9 +148,8 @@ enable MCP on an internet-facing host.
 **DI** — `AddWebWayCmsMcp(services, configuration)`, called from `AddWebWayCmsAdmin`:
 - binds `McpOptions`
 - registers the `McpToken` authentication scheme, `AddMcp()` (resource metadata; registered with no display
-  name, so Identity does not list it as an external login on the Login/Register pages), the singleton
-  `McpAuthFailureThrottle` and the scoped `IMcpCaller` (the request's user, which the toolsets check); the
-  `IApiTokenService` itself is registered by the admin type map
+  name, so Identity does not list it as an external login on the Login/Register pages) and the scoped `IMcpCaller`
+  (the request's user, which the toolsets check)
 - registers `ContentToolset`, `VersionToolset`, `ChildContentToolset` as **scoped**, so each tool
   call resolves fresh scoped admin handlers
 - builds `McpServerTool`s by reflecting over each toolset's `[McpServerTool]` methods and registers
@@ -166,7 +173,7 @@ Because `SessionMode` is `Stateless`, the endpoint is **Streamable-HTTP only**: 
 A client that sends an `Mcp-Session-Id` header gets `400: Mcp-Session-Id header is not supported in
 stateless mode`; reconnecting without the header fixes it.
 
-The tools carry accurate annotation hints for MCP clients: the 16 pure-read tools are `ReadOnly`, the
+The tools carry accurate annotation hints for MCP clients: the pure-read tools are `ReadOnly`, the
 recoverable writes (`create_*`/`reorder_children`/`move_child`/`restore_*`/`revert_page_to_entry`/`review_content`) are marked non-destructive, and the
 overwriting or irreversible `update_*`/`delete_*`/`publish_content`/`unpublish_content` tools keep the
 `Destructive` default (with `publish_content` additionally `Idempotent`).
@@ -175,8 +182,8 @@ overwriting or irreversible `update_*`/`delete_*`/`publish_content`/`unpublish_c
 with `RequireAuthorization` on a policy of the `McpToken` scheme + `mcp.use` + the token's sites.
 
 Both extension classes and `McpTokenAuthenticationHandler` are `[ExcludeFromCodeCoverage]` — they are
-SDK/transport wiring validated by running the app. The toolset logic (role checks included), the caller, the
-throttle and `ApiTokenService` are unit-tested to the 100% gate.
+SDK/transport wiring validated by running the app. The toolset logic (role checks included) and the
+caller are unit-tested to the 100% gate.
 
 ---
 
@@ -187,7 +194,7 @@ throttle and `ApiTokenService` are unit-tested to the 100% gate.
 | Tool | Purpose |
 |---|---|
 | `list_content_types` | Enumerate the registered `IAdminCrudHandler`s plus every content type registered with a store but without a handler (`hasAdminHandler: false`); each with its `secondaryApiListKeys`, `childTypes` (the types a containment places under it), `isContentType` (false for `cmsroutes`/`formcomponents`) and the published content type registration's `displayName`, `pluralDisplayName`, `description` and `category` |
-| `describe_content_type` | Field/metadata description for one type. A `[ContentRelation]` field carries `relation: { kind, target, many, required }` (kind `containment`/`reference`/`owned`); its value is the target's node id, or an array of ids when `many` |
+| `describe_content_type` | Field/metadata description for one type. A `[ContentRelation]` field carries `relation: { kind, target, many, required }` (kind `containment`/`reference`/`owned`); its value is the target's node id, or an array of ids when `many`. Needs `content.view` or `content.create` on the type, at least for the caller's own items |
 | `list_content` | List items of a type, one page at a time: `skip` (default 0) and `take` (default 50, max 200) give `{ items: [{ id, title }], total, skip, take }`, newest first (pages add `path`). Paged in the database through `IAdminCrudHandler.GetApiListPageAsync` (`AdminCrudModel`: the store page titled by `PickerTitle`; the interface default pages `GetApiListAsync` in memory) |
 | `list_secondary_content` | List a type's additional named list, keyed by one of its `secondaryApiListKeys`; same `skip`/`take` paging and result shape as `list_content` |
 | `get_content` | Fetch a single item |
@@ -198,8 +205,8 @@ throttle and `ApiTokenService` are unit-tested to the 100% gate.
 | `unpublish_content` | Unpublish the published version of an item |
 | `review_content(contentType, nodeId, action, reason?)` | Review the current draft: `submit` (Draft → InReview), `approve` (→ Approved), `reject` (→ Draft, the reason kept in its change note). Needs that action's permission (approving one's own change also `content.approve-own`). A type listed in the `Review:ApprovalTypes` site setting is published only from an approved draft; `publish_content` says so ([Area 24](24-permissions.md#10-review)) |
 | `get_content_state` | Report an item's published/draft/current-version state |
-| `list_registry` | The type's registry list, where it exposes one |
-| `get_registry_properties` | Form property definitions for a registry entry |
+| `list_registry` | The type's registry list, where it exposes one: the widgets or page types the caller may view or use; another registry needs `content.view` on the type |
+| `get_registry_properties` | Form property definitions for a registry entry, under the same rights |
 
 **`RecycleBinToolset`** — the recycle bin ([17 §5](17-content-relations.md#recycle-bin)), over `IRecycleBinService`:
 
@@ -300,7 +307,8 @@ non-destructive; and `update_*`, `delete_*`, `publish_content`, and `unpublish_c
 
 **`LogToolset`** — the application log the CMS keeps in its `ILogEntryStore` (what `/wadmin/logs` shows; see
 [07 → Database logging](07-cms-bootstrap.md#database-logging)). `logs.view`, read-only. Only levels at or above
-`DatabaseLogging:MinimumLevel` (Warning by default) are stored.
+`DatabaseLogging:MinimumLevel` (Warning by default) are stored. On a tenant's site they read the tenant's own database too, where an
+entry's id is negative; the default site does not show a tenant's entries ([Area 19](19-sites.md#logs)).
 
 | Tool | Purpose |
 |---|---|
@@ -312,7 +320,7 @@ An agent's own writes need nothing: the change feed records them (`via: Mcp`), a
 
 | Tool | Purpose |
 |---|---|
-| `list_active_editors(nodeId?)` | The admin editor screens open right now: user, name, content type, item, its page or layout, screen (`Form`, `PageZones`, `LayoutZones`, `Zone`), started and last seen. With `nodeId`, only those on that item or in its page's zone tree. Empty when `EditingAwareness:Enabled` is false (`ReadOnly`) |
+| `list_active_editors(nodeId?)` | The admin editor screens open right now: user, name, content type, item, its page or layout, screen (`Form`, `PageZones`, `LayoutZones`, `Zone`), started and last seen. With `nodeId`, only those on that item or in its page's zone tree, and only on items the caller may view. Needs `admin.use`. Empty when `EditingAwareness:Enabled` is false (`ReadOnly`) |
 
 **`SiteToolset`** — the sites ([Area 19](19-sites.md)). Everyone lists the sites they have a grant on; every change needs a
 system Admin.
@@ -354,7 +362,8 @@ Because `list_content_types` reads the handler registrations, the content-type k
 are the admin URL segments: `pages`, `contentblocks`, `images`, `articlelists`, `articles`,
 `contentzones`, `contentzoneitems`, `widgets`, `pagetypes`, `contenttypes`, `formcomponents`, `cmsroutes`,
 `routes` (plus any host types). `contenttypes` registrations can be read, edited and published over MCP but
-`create_content`/`delete_content` refuse them: they come from code.
+`create_content` refuses them: they come from code. `delete_content` removes one for good; the next start registers it again if the
+code still has the type.
 
 Articles and article lists are two ordinary top-level types: create a list with
 `create_content("articlelists", …)`, then an article with `create_content("articles", …)` whose `fields`
@@ -395,5 +404,5 @@ pattern into a real deployment.
 drive, and [13-security](13-security.md) for the sanitization that applies to MCP writes.
 
 `export_user_data` exports a user's personal data (catalog sections and one entry per tenant database); it needs
-`users.manage` and `users.export` on every site the data spans. The MCP module's personal data contributor exports and
+`users.manage` and `users.export` on every site the data spans. The Accounts module's API token contributor exports and
 erases the user's API tokens (name, created, expiry and last used; never the token hash) in the catalog.

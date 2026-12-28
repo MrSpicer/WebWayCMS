@@ -3,6 +3,12 @@ namespace WebWayCMS.Data.Services.Settings;
 /// <summary>The per-tenant/site settings a host may store, plus those modules register. A key outside the list is refused on write.</summary>
 public static class SiteSettingKeys
 {
+    /// <summary>
+    /// The mark in a disabled tenant's own database, for the isolated hosts, which read nothing else. Written by the tenant
+    /// mirror only: it is not a setting anyone may store.
+    /// </summary>
+    public const string TenantDisabled = "Tenancy:Disabled";
+
     private static readonly HashSet<string> Exact = new(StringComparer.OrdinalIgnoreCase)
     {
         "PublicUrl:BaseUrl",

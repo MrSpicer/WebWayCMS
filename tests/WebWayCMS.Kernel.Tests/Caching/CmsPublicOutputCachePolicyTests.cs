@@ -546,4 +546,66 @@ public class CmsPublicOutputCachePolicyTests
             Assert.That(unresolved.CacheVaryByRules.VaryByValues["site"], Is.Empty);
         });
     }
+
+    /// <summary>A tenant's pages carry its own stamp and tag; anything else counts for the default tenant.</summary>
+    [TestCase("tenant", true)]
+    [TestCase("default", false)]
+    [TestCase("no site", false)]
+    [TestCase("no scope", false)]
+    public async Task CacheRequestAsync_StampsAndTagsPerTenant(string of, bool own)
+    {
+        var tenant = Guid.NewGuid();
+        var defaultTenant = Guid.NewGuid();
+        var site = Guid.NewGuid();
+        var siteContext = Substitute.For<ISiteContext>();
+        siteContext.SiteId.Returns(_ => of switch
+        {
+            "no scope" => throw new InvalidOperationException(),
+            "no site" => null,
+            _ => site
+        });
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.DefaultTenantId.Returns(defaultTenant);
+        sites.TenantOfSite(site).Returns(of == "tenant" ? tenant : defaultTenant);
+        _generation.Advance(4);
+        _generation.Advance(tenant, 7);
+        var policy = new CmsPublicOutputCachePolicy(_generation, Options.Create(new CacheOptions()), Uncached(), null, siteContext, sites);
+        var context = NewContext("/");
+
+        await policy.CacheRequestAsync(context);
+
+        Assert.That(context.CacheVaryByRules.VaryByValues["gen"], Is.EqualTo(own ? "7.0" : "4.0"));
+        Assert.That(context.Tags, Is.EqualTo(new[] { CmsPublicOutputCachePolicy.Tag + (own ? $":{tenant}" : string.Empty) }));
+
+        // A publish on the default site during the render doesn't stop a tenant's page from being stored.
+        _generation.Advance(5);
+        await policy.ServeResponseAsync(context);
+        Assert.That(context.AllowCacheStorage, Is.EqualTo(own));
+    }
+
+    [Test]
+    public async Task CacheRequestAsync_WithoutASiteRegistry_CountsForTheDefaultTenant()
+    {
+        var context = NewContext("/");
+
+        await new CmsPublicOutputCachePolicy(_generation, Options.Create(new CacheOptions()), Uncached(), null, Substitute.For<ISiteContext>())
+            .CacheRequestAsync(context);
+
+        Assert.That(context.Tags, Is.EqualTo(new[] { CmsPublicOutputCachePolicy.Tag }));
+    }
+
+    [TestCase("/shared/items", "Origin,X-Kind")]
+    [TestCase("/shared-else", "")]
+    public async Task CacheRequestAsync_VariesByTheHeadersOfItsPath(string path, string expected)
+    {
+        var vary = new OutputCacheVaryOptions();
+        vary.HeadersByPath["/shared"] = "Origin, X-Kind";
+        var policy = new CmsPublicOutputCachePolicy(
+            _generation, Options.Create(new CacheOptions()), Uncached(), vary: Options.Create(vary));
+        var context = NewContext(path);
+
+        await policy.CacheRequestAsync(context, CancellationToken.None);
+
+        Assert.That(string.Join(",", context.CacheVaryByRules.HeaderNames.ToArray()), Is.EqualTo(expected));
+    }
 }

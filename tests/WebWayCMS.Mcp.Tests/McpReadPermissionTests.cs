@@ -1,5 +1,7 @@
 using System.Security.Claims;
 
+using Microsoft.AspNetCore.Mvc;
+
 using ModelContextProtocol;
 
 using NSubstitute;
@@ -55,12 +57,12 @@ public class McpReadPermissionTests
             .Returns(new PermissionDecision(false, PermissionDecisionReason.NoRule));
     }
 
-    private ContentToolset Content() => new(_registry, [_handler], TestCaller.Editor, items: _items, fields: _fields, permissions: _permissions);
+    private ContentToolset Content() => Toolsets.Content(_registry, [_handler], TestCaller.Editor, items: _items, fields: _fields, permissions: _permissions);
 
-    private VersionToolset Versions() => new(_registry, TestCaller.Editor, items: _items, fields: _fields);
+    private VersionToolset Versions() => Toolsets.Versions(_registry, TestCaller.Editor, items: _items, fields: _fields);
 
     private ChildContentToolset Children()
-        => new(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Editor, items: _items, fields: _fields);
+        => Toolsets.Children(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Editor, items: _items, fields: _fields);
 
     private static IResolveConstraint NotFound => Throws.TypeOf<McpException>();
 
@@ -122,5 +124,62 @@ public class McpReadPermissionTests
 
         Assert.That(form.Body, Is.EqualTo("secret"));
         await _items.DidNotReceiveWithAnyArgs().AllowsAsync(default, default!, default, default, default);
+    }
+
+    [TestCase(ContentPermissions.View)]
+    [TestCase(ContentPermissions.Create)]
+    public async Task DescribeContentType_NeedsViewOrCreateOfTheType_AsTheCallersOwn(string held)
+    {
+        _handler.CreateEmptyUpsertViewModel().Returns(new FakeUpsertViewModel());
+        var refused = Content();
+        Assert.That(() => refused.DescribeContentType("contentblocks"), Throws.TypeOf<McpException>().With.Message.Contain("contentblocks"));
+
+        var caller = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "u1")], "Test"));
+        var mcpCaller = Substitute.For<IMcpCaller>();
+        mcpCaller.User.Returns(caller);
+        _permissions.CheckAsync(Arg.Any<PermissionSubject>(),
+                Arg.Is<PermissionRequest>(r => r.Permission == held && r.ContentType == "contentblocks" && r.CreatedBy == "u1"), Arg.Any<CancellationToken>())
+            .Returns(new PermissionDecision(true, PermissionDecisionReason.Rule));
+
+        var described = await Toolsets.Content(_registry, [_handler], mcpCaller, permissions: _permissions).DescribeContentType("contentblocks");
+
+        Assert.That(described.ContentType, Is.EqualTo("contentblocks"));
+    }
+
+    [Test]
+    public async Task Registry_OfComponents_ShowsOnlyThoseTheCallerMayViewOrUse()
+    {
+        var registry = Substitute.For<IAdminRegistryHandler>();
+        registry.ItemContentType.Returns("contentzoneitems");
+        registry.GetAllAsync(Arg.Any<CancellationToken>())
+            .Returns(new JsonResult(new[] { new { name = "Hero" }, new { name = "Secret" } }.ToList()));
+        registry.GetPropertiesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(c => new JsonResult(c.Arg<string>()));
+        _handler.RegistryHandler.Returns(registry);
+        _fields.KnownComponentsAsync("contentzoneitems", Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns(c => c.Arg<IReadOnlyCollection<string>>().Where(k => k == "Hero").ToHashSet());
+
+        var listed = (IEnumerable<object>)await Content().ListRegistry("contentblocks");
+        var hero = await Content().GetRegistryProperties("contentblocks", "Hero");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(listed, Is.EqualTo(new object[] { new { name = "Hero" } }));
+            Assert.That(hero, Is.EqualTo("Hero"));
+            Assert.That(() => Content().GetRegistryProperties("contentblocks", "Secret"), Throws.TypeOf<McpException>().With.Message.Contain("Secret"));
+        });
+    }
+
+    [Test]
+    public void Registry_OfOtherEntries_NeedsViewOfTheType()
+    {
+        var registry = Substitute.For<IAdminRegistryHandler>();
+        registry.ItemContentType.Returns((string?)null);
+        _handler.RegistryHandler.Returns(registry);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => Content().ListRegistry("contentblocks"), Throws.TypeOf<McpException>().With.Message.Contain("contentblocks"));
+            Assert.That(() => Content().GetRegistryProperties("contentblocks", "X"), Throws.TypeOf<McpException>().With.Message.Contain("contentblocks"));
+        });
     }
 }

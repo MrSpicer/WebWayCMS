@@ -58,9 +58,9 @@ internal static class CmsHostSetup
         {
             CmsDataProtectionRegistration.ConfigureDataProtection(services, configuration);
             CmsHealthCheckRegistration.ConfigureHealthChecks(services, configuration);
-            // Old data goes on the admin host that prepares the databases; never on a render node or an isolated host.
-            CmsRetentionRegistration.ConfigureRetention(services,
-                runs: hostKind == CmsHostKinds.Admin && (tenancy ?? new WebWayCMS.TenancyOptions()).PreparesDatabases);
+            // Old data goes on the admin host that prepares the databases, or a standalone host told to; never on an isolated one.
+            CmsRetentionRegistration.ConfigureRetention(services, configuration, hostKind == CmsHostKinds.Admin,
+                (tenancy ?? new WebWayCMS.TenancyOptions()).PreparesDatabases);
         }
 
         CmsLocalizationRegistration.ConfigureLocalization(services);
@@ -84,6 +84,7 @@ internal static class CmsHostSetup
         else
             Log.ForContext(typeof(CmsHostSetup)).Information(
                 "This host prepares no database (Tenancy); it is not ready until another host has prepared them.");
+        PublicUrlCheck.Run(app.Services);
         return app.ConfigureCmsPipeline();
     }
 

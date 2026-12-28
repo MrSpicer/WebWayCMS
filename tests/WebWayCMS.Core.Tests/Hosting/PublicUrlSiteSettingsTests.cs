@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 using NSubstitute;
@@ -58,5 +59,19 @@ public class PublicUrlSiteSettingsTests
         siteContext.SiteId.Returns(_ => throw new InvalidOperationException("no site"));
         Assert.That(new PublicUrlBuilder(Options.Create(new PublicUrlOptions()), Accessor(Request()), settings, siteContext, registry)
             .Absolute("/x"), Is.EqualTo("https://request.example/x"));
+    }
+
+    [TestCase("Production", false)]
+    [TestCase("Development", true)]
+    public void WithNoAddressAtAll_TheRequestsHostIsUsedInDevelopmentOnly(string environmentName, bool allowed)
+    {
+        var environment = Substitute.For<IHostEnvironment>();
+        environment.EnvironmentName.Returns(environmentName);
+        var builder = new PublicUrlBuilder(Options.Create(new PublicUrlOptions()), Accessor(Request("evil.example")), environment: environment);
+
+        if (allowed)
+            Assert.That(builder.Absolute("/reset"), Is.EqualTo("https://evil.example/reset"));
+        else
+            Assert.That(() => builder.Absolute("/reset"), Throws.InvalidOperationException.With.Message.Contains("PublicUrl:BaseUrl"));
     }
 }

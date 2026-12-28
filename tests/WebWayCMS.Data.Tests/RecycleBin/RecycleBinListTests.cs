@@ -156,4 +156,46 @@ public class RecycleBinListTests
             Arg.Is<ContentChange>(c => c.NodeId == entry.NodeId && c.Kind == ContentChangeKind.Purged && c.Variant == new ContentVariant("fr", string.Empty)),
             Arg.Any<CancellationToken>());
     }
+
+    [Test]
+    public async Task ListAsync_OwnEntries_AreThoseWhoseEveryContentItemTheUserCreated()
+    {
+        var day = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var withOthersPage = await BinnedAsync("pages", day, createdBy: _owner);
+        await AddMemberAsync(withOthersPage, "pages", Guid.NewGuid());
+        var withSystemsPage = await BinnedAsync("pages", day.AddDays(1), createdBy: _owner);
+        await AddMemberAsync(withSystemsPage, "pages", null);
+        var withOthersWidget = await BinnedAsync("pages", day.AddDays(2), createdBy: _owner);
+        await AddMemberAsync(withOthersWidget, "contentzones", null);
+        await AddMemberAsync(withOthersWidget, "contentzoneitems", Guid.NewGuid());
+        await AddMemberAsync(withOthersWidget, "pages", _owner);
+        var translation = await BinnedAsync("pages", day.AddDays(3), createdBy: _owner);
+        await MakeTranslationAsync(translation);
+        var othersTranslation = await BinnedAsync("pages", day.AddDays(4), createdBy: Guid.NewGuid());
+        await MakeTranslationAsync(othersTranslation);
+
+        await using var ctx = NewContext();
+        var own = await Store(ctx).ListAsync(new RecycleBinListQuery { Visible = _ => false, CreatedBy = _owner });
+
+        Assert.That(own.Entries.Select(e => e.Id), Is.EqualTo(new[] { translation.Id, withOthersWidget.Id }));
+    }
+
+    private async Task AddMemberAsync(RecycleBinEntryDTO entry, string type, Guid? createdBy)
+    {
+        await using var ctx = NewContext();
+        var node = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = type, IsDeleted = true, CreatedBy = createdBy };
+        ctx.Set<ContentNode>().Add(node);
+        ctx.Set<RecycleBinEntryNodeDTO>().Add(new RecycleBinEntryNodeDTO { EntryId = entry.Id, NodeId = node.Id, Depth = 1 });
+        await ctx.SaveChangesAsync();
+    }
+
+    /// <summary>Turns the entry into one of a translation, which names no members.</summary>
+    private async Task MakeTranslationAsync(RecycleBinEntryDTO entry)
+    {
+        await using var ctx = NewContext();
+        var row = await ctx.Set<RecycleBinEntryDTO>().Include(e => e.Members).SingleAsync(e => e.Id == entry.Id);
+        (row.Culture, row.Segment) = ("fr", string.Empty);
+        row.Members.Clear();
+        await ctx.SaveChangesAsync();
+    }
 }

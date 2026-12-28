@@ -113,14 +113,17 @@ internal sealed class TenantProvisioner : ITenantProvisioner
             else
                 await ProvisionAsync(id, ct);
         }
+        // Again for one whose database could not be reached when it was turned off.
+        foreach (var (id, _) in await TenantsAsync(ct, disabled: true))
+            await _mirror.TryMarkDisabledAsync(id, ct);
     }
 
-    /// <summary>The tenants with a database of their own that are not turned off.</summary>
-    private async Task<List<(Guid Id, TenantState State)>> TenantsAsync(CancellationToken ct)
+    /// <summary>The tenants with a database of their own that are not turned off (or only those that are).</summary>
+    private async Task<List<(Guid Id, TenantState State)>> TenantsAsync(CancellationToken ct, bool disabled = false)
     {
         await using var scope = _scopes.CreateAsyncScope();
         var tenants = await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Tenants.AsNoTracking()
-            .Where(t => !t.IsDefault && t.State != TenantState.Disabled && t.ConnectionString != null)
+            .Where(t => !t.IsDefault && (t.State == TenantState.Disabled) == disabled && t.ConnectionString != null)
             .OrderBy(t => t.CreatedUtc).ThenBy(t => t.Id)
             .Select(t => new { t.Id, t.State }).ToListAsync(ct);
         return tenants.Select(t => (t.Id, t.State)).ToList();

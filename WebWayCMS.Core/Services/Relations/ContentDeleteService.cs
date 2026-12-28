@@ -12,6 +12,7 @@ using WebWayCMS.Data.Services.RecycleBin;
 using WebWayCMS.Forms;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Models.Page;
+using WebWayCMS.Models.Route;
 using WebWayCMS.Services.ContentWriting;
 
 namespace WebWayCMS.Services.Relations;
@@ -73,7 +74,7 @@ public sealed class ContentDeleteService : IContentDeleteService
         string? error = null;
         var deleted = await _transaction.RunAsync(async token =>
         {
-            error = await DetachAllAsync(detaches, nodes, token);
+            error = await CheckMembersAsync(nodeId, order, nodes, token) ?? await DetachAllAsync(detaches, nodes, token);
             if (error != null) return false;
 
             // Breadth-first order lists every parent before its children, so reversed it deletes the
@@ -127,6 +128,8 @@ public sealed class ContentDeleteService : IContentDeleteService
                 }
             }
             var (members, _, depths) = await CollectAsync(nodeId, isInstalled, token);
+            error = await CheckMembersAsync(nodeId, members, nodes, token);
+            if (error != null) return false;
 
             var entry = await bin.MoveAsync(members.Select(id => new RecycleBinMember(id, depths[id])).ToList(), token);
             error = entry == null ? $"'{TitleOf(nodeId, nodes)}' could not be deleted." : null;
@@ -220,6 +223,24 @@ public sealed class ContentDeleteService : IContentDeleteService
             detaches.AddRange(outside.Where(r => r.OnCurrentDraft).Select(r => (r, target)));
         }
         return (new DeletePlan(order, nodes, detaches, descendants, IsInstalled), null);
+    }
+
+    /// <summary>
+    /// Asks the lifecycle gate for a delete of each item that goes with <paramref name="nodeId"/> (checked by the action
+    /// itself); the first refusal, else null. Zones and page route items are part of their page and follow its rights.
+    /// </summary>
+    private async Task<string?> CheckMembersAsync(
+        Guid nodeId, IEnumerable<Guid> members, IReadOnlyDictionary<Guid, RelationNode> nodes, CancellationToken ct)
+    {
+        if (_services.GetService<IContentLifecycle>() is not { } lifecycle)
+            return null;
+        foreach (var member in members.Where(id => id != nodeId))
+        {
+            if (nodes.GetValueOrDefault(member)?.ContentTypeKey is { } type && type is not (ContentZoneTypeKey or RouteModel.ContentTypeKey)
+                && await lifecycle.CheckItemAsync(new ContentOperation(ContentLifecycleAction.Delete, type, member), ct) is { } refused)
+                return refused;
+        }
+        return null;
     }
 
     /// <summary>Removes each outside reference to the deleted set from its referrer; the first failure, else null.</summary>

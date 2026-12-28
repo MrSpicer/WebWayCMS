@@ -112,9 +112,13 @@ public class PersonalDataServiceTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private sealed class FakeContributor(string section, PersonalDataStore store, Func<string, object?>? export = null, Func<string, Task>? erase = null)
+    private sealed class FakeContributor(string section, PersonalDataStore store, Func<string, object?>? export = null, Func<string, Task>? erase = null,
+        Func<IReadOnlyCollection<Guid?>>? sites = null)
         : IPersonalDataContributor
     {
+        public Task<IReadOnlyCollection<Guid?>> SitesAsync(string userId, CancellationToken ct = default)
+            => Task.FromResult(sites?.Invoke() ?? []);
+
         public List<string> Erased { get; } = [];
         public List<Guid?> ErasedTenants { get; } = [];
 
@@ -433,5 +437,48 @@ public class PersonalDataServiceTests
         Assert.That(async () => await service.CanExportAsync("", user.Id), Throws.ArgumentException);
         Assert.That(async () => await service.CanPurgeAsync("actor", " "), Throws.ArgumentException);
         await _sitePermissions.DidNotReceiveWithAnyArgs().AllowsAsync(default!, default!, default!, default);
+    }
+
+    private async Task<IReadOnlyCollection<Guid>?> SitesCheckedAsync(FakeContributor contributor)
+    {
+        var user = await PersonalDataTestHost.CreateUserAsync(_users, UniqueEmail());
+        IReadOnlyCollection<Guid>? seen = null;
+        _sitePermissions.AllowsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Do<IReadOnlyCollection<Guid>>(s => seen = s), Arg.Any<CancellationToken>())
+            .Returns(false);
+        using var scopes = Scopes(contributor);
+
+        Assert.That(await Service(scopes).CanExportAsync("actor", user.Id), Is.False);
+        Assert.That(await Service(scopes).CanPurgeAsync("actor", user.Id), Is.False);
+        return seen;
+    }
+
+    [Test]
+    public async Task CanExport_ChecksTheSitesTheUsersContentIsOn()
+    {
+        // No grant reaches B or C any more, but the user's work is there.
+        var seen = await SitesCheckedAsync(new FakeContributor("Content", PersonalDataStore.Tenant,
+            sites: () => TenantOverrideScope.TenantId == OtherTenant ? [SiteB, SiteC] : []));
+
+        Assert.That(seen, Is.EquivalentTo(new[] { SiteA, SiteB, SiteC }));
+    }
+
+    [Test]
+    public async Task CanExport_ContentOfTheWholeTenant_ChecksEachOfItsSites()
+    {
+        _sites.SiteIdsOfTenant(OtherTenant).Returns([SiteB, SiteC]);
+
+        var seen = await SitesCheckedAsync(new FakeContributor("Content", PersonalDataStore.Tenant,
+            sites: () => TenantOverrideScope.TenantId == OtherTenant ? [null] : []));
+
+        Assert.That(seen, Is.EquivalentTo(new[] { SiteA, SiteB, SiteC }));
+    }
+
+    [Test]
+    public async Task CanExport_ATenantThatCannotBeRead_CountsWithAllItsSites()
+    {
+        var seen = await SitesCheckedAsync(new FakeContributor("Content", PersonalDataStore.Tenant,
+            sites: () => TenantOverrideScope.TenantId == OtherTenant ? throw new InvalidOperationException("down") : []));
+
+        Assert.That(seen, Is.EquivalentTo(new[] { SiteA, SiteB }));
     }
 }

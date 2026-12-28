@@ -9,6 +9,7 @@ namespace WebWayCMS.Data.Services.Lifecycle;
 /// <param name="RootNodeId">The owning page or page layout of a zone item or zone; null otherwise.</param>
 /// <param name="Actor">Who asks.</param>
 /// <param name="ComponentKey">The component the write gives the item (<see cref="ContentOperation.ComponentKey"/>).</param>
+/// <param name="ParentNodeId">The item a create puts the new item in (<see cref="ContentOperation.ParentNodeId"/>).</param>
 public sealed record ContentLifecycleRequest(
     ContentLifecycleAction Action,
     string ContentTypeKey,
@@ -17,10 +18,11 @@ public sealed record ContentLifecycleRequest(
     ContentActor Actor,
     ContentVariant Variant = default,
     string? ComponentKey = null,
-    Guid? RecycleBinEntryId = null)
+    Guid? RecycleBinEntryId = null,
+    Guid? ParentNodeId = null)
 {
     /// <summary>The request for <paramref name="operation"/> by <paramref name="actor"/>.</summary>
     public static ContentLifecycleRequest For(ContentOperation operation, ContentActor actor)
         => new(operation.Action, operation.ContentTypeKey, operation.NodeId, operation.RootNodeId, actor, operation.Variant,
-            operation.ComponentKey, operation.RecycleBinEntryId);
+            operation.ComponentKey, operation.RecycleBinEntryId, operation.ParentNodeId);
 }

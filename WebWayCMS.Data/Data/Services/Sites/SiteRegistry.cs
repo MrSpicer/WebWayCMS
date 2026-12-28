@@ -11,6 +11,8 @@ namespace WebWayCMS.Data.Services.Sites;
 /// <see cref="Invalidate"/>. The load is plain synchronous queries, because the current site is read from inside the
 /// query filter's parameter evaluation, and it never recurses: the site tables have no query filter. A snapshot without
 /// a default site is not kept, so the site the boot step creates is seen. A failed reload keeps the last good snapshot.
+/// What a load logs reaches the log sink, which asks this registry for the tenant to tag it with: a call made by the load
+/// itself is answered from the last snapshot (or <see cref="Snapshot.Empty"/>), never by another load.
 /// </summary>
 public sealed class SiteRegistry : ISiteRegistry
 {
@@ -22,6 +24,9 @@ public sealed class SiteRegistry : ISiteRegistry
     private readonly object _gate = new();
     private volatile Snapshot? _snapshot;
     private long _generation;
+
+    /// <summary>A load is running (guarded by <see cref="_gate"/>, so only the loading thread ever reads it as true).</summary>
+    private bool _loading;
 
     private sealed record Snapshot(
         Guid? DefaultSiteId,
@@ -35,7 +40,14 @@ public sealed class SiteRegistry : ISiteRegistry
         IReadOnlyDictionary<Guid, string> PrimaryHostnames,
         IReadOnlyDictionary<Guid, SiteThemes> Themes,
         DateTimeOffset LoadedAt,
-        long Generation);
+        long Generation)
+    {
+        /// <summary>No site is known (yet).</summary>
+        public static readonly Snapshot Empty = new(
+            null, [], new Dictionary<Guid, IReadOnlyList<SiteCultureInfo>>(), new Dictionary<string, SiteHostnameInfo>(), false,
+            null, [], new Dictionary<Guid, Guid>(), new Dictionary<Guid, string>(), new Dictionary<Guid, SiteThemes>(),
+            DateTimeOffset.MinValue, 0);
+    }
 
     public SiteRegistry(IServiceScopeFactory scopeFactory, TimeProvider? time = null)
     {
@@ -88,7 +100,10 @@ public sealed class SiteRegistry : ISiteRegistry
         {
             if (Fresh() is { } loaded)
                 return loaded;
+            if (_loading)
+                return _snapshot ?? Snapshot.Empty;
 
+            _loading = true;
             try
             {
                 return _snapshot = Load();
@@ -97,6 +112,10 @@ public sealed class SiteRegistry : ISiteRegistry
             {
                 Serilog.Log.ForContext<SiteRegistry>().Warning(ex, "Failed to reload the sites from the database; the last known ones are used.");
                 return _snapshot;
+            }
+            finally
+            {
+                _loading = false;
             }
         }
     }

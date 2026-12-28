@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 using System.ComponentModel;
 
 using ModelContextProtocol;
@@ -15,7 +13,6 @@ namespace WebWayCMS.Mcp;
 
 /// <summary>MCP tools for layered per-site/tenant settings; secrets are write-only.</summary>
 [McpServerToolType]
-[ExcludeFromCodeCoverage]
 public sealed class SiteSettingsToolset
 {
     private readonly ISiteSettings _settings;

@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 using System.ComponentModel;
 
 using ModelContextProtocol.Server;
@@ -19,7 +17,6 @@ namespace WebWayCMS.Mcp;
 /// Every content item and route belongs to a site; the other tools act on the current one.
 /// </summary>
 [McpServerToolType]
-[ExcludeFromCodeCoverage]
 public sealed class SiteToolset
 {
     private readonly ISiteService _sites;

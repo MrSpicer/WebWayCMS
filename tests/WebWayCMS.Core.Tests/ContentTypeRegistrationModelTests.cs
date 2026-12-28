@@ -223,19 +223,20 @@ public class ContentTypeRegistrationModelTests
     }
 
     [Test]
-    public async Task Delete_IsRefused_WithAReason()
+    public async Task Delete_RemovesTheRegistrationForGood()
     {
-        var result = await _model.TryDeleteAsync(Guid.NewGuid());
-        var plain = await _model.DeleteAsync(Guid.NewGuid());
-        var self = await ((IContentDeleter)_model).DeleteSelfAsync(Guid.NewGuid(), CancellationToken.None);
+        var id = Guid.NewGuid();
+        _store.DeleteAsync(id, false, Arg.Any<CancellationToken>()).Returns(true);
+
+        var result = await _model.TryDeleteAsync(id);
 
         Assert.Multiple(() =>
         {
-            Assert.That(result, Is.EqualTo((false, (string?)ContentTypeRegistrationModel.DeleteRefusedMessage, 0)));
-            Assert.That(plain, Is.False);
-            Assert.That(self, Is.False);
+            Assert.That(result.Success, Is.True);
+            Assert.That(result.ErrorMessage, Is.Null);
+            Assert.That(_model.UsesRecycleBin, Is.False);
         });
-        await _store.DidNotReceiveWithAnyArgs().DeleteAsync(default, default);
+        await _store.Received(1).DeleteAsync(id, false, Arg.Any<CancellationToken>());
     }
 
     [Test]

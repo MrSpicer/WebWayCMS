@@ -8,4 +8,10 @@ public interface IMediaAccess
 {
     /// <summary>The current visitor's access to the file <paramref name="hash"/>.</summary>
     Task<MediaAccessLevel> CheckAsync(string hash, CancellationToken ct = default);
+
+    /// <summary>
+    /// The files of <paramref name="hashes"/> the current user is not served (<see cref="MediaAccessLevel.Refused"/>), decided
+    /// together, so a list can leave them out.
+    /// </summary>
+    Task<IReadOnlySet<string>> RefusedAsync(IReadOnlyCollection<string> hashes, CancellationToken ct = default);
 }

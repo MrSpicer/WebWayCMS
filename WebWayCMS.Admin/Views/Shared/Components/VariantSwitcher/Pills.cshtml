@@ -1,0 +1,28 @@
+@using WebWayCMS.Admin.Partials
+@using WebWayCMS.Admin.Variants
+@model VariantSwitcherModel
+
+@* The variant switcher as one row of pills per axis, each segment with the item's state in it (the zone editor). *@
+<div class="variant-pills" data-variant-switcher>
+    @foreach (var axis in Model.Axes)
+    {
+        <div class="variant-pills-axis" role="group" aria-label="@Localizer.GetString(axis.Label)">
+            <span class="variant-pills-label" aria-hidden="true">@Localizer.GetString(axis.Label)</span>
+            @foreach (var option in axis.Options)
+            {
+                <a href="@option.Url" class="variant-pill" aria-current="@(option.IsCurrent ? "true" : null)"
+                   title="@(option.State == null ? null : Localizer.GetString(option.State).Value)">
+                    @if (option.State != null)
+                    {
+                        <span class="variant-dot @VariantItemStates.DotClass(option.State)" aria-hidden="true"></span>
+                    }
+                    <span>@Localizer.GetString(option.Label)</span>
+                    @if (option.State != null)
+                    {
+                        <span class="is-sr-only">(@Localizer.GetString(option.State))</span>
+                    }
+                </a>
+            }
+        </div>
+    }
+</div>

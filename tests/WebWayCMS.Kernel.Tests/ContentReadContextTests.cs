@@ -9,6 +9,7 @@ using NSubstitute;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Startup;
 
@@ -85,6 +86,29 @@ public class ContentReadContextTests
         public ContentVariantChain Resolve() => _chain;
 
         public bool IsCacheable => true;
+    }
+
+    [Test]
+    public void PublishedContentReadContext_ACultureMarkedAfterTheFirstRead_IsUsed()
+    {
+        var http = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
+        var site = Substitute.For<ISiteContext>();
+        site.Cultures.Returns([new("en", true, 0), new("fr", false, 1)]);
+        var context = new PublishedContentReadContext(new CultureVariantResolver(site, http), http);
+
+        var before = context.Culture;
+        http.HttpContext.Items[CmsRequestCulture.ItemKey] = "fr";
+        var marked = context.Variants;
+        var again = context.Variants;
+        http.HttpContext = null;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(before, Is.Empty);
+            Assert.That(marked.Entries[0].Culture, Is.EqualTo("fr"));
+            Assert.That(again, Is.SameAs(marked), "resolved once per culture");
+            Assert.That(context.Variants, Is.SameAs(marked), "a cache factory off the request's flow keeps the chain");
+        });
     }
 
     [Test]

@@ -50,7 +50,7 @@ public class ChildContentToolsetTests
         foreach (var handler in new[] { _lists, _items, _blocks, _notes })
             _registry.GetHandler(handler.ContentType).Returns(handler);
         _registry.All.Returns([_lists, _items, _blocks, _notes]);
-        _tools = new ChildContentToolset(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Admin, lifecycle: new RoleGate(() => TestCaller.Admin.User));
+        _tools = Toolsets.Children(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Admin, lifecycle: new RoleGate(() => TestCaller.Admin.User));
     }
 
     [Test]
@@ -58,8 +58,8 @@ public class ChildContentToolsetTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(() => new ChildContentToolset(null!, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Admin), Throws.ArgumentNullException);
-            Assert.That(() => new ChildContentToolset(_registry, null!, TestCaller.Admin), Throws.ArgumentNullException);
+            Assert.That(() => new ChildContentToolset(null!, TestCaller.Admin), Throws.ArgumentNullException);
+            Assert.That(() => new ChildContentToolset(Substitute.For<WebWayCMS.Services.ContentOperations.IContentOperations>(), null!), Throws.ArgumentNullException);
         });
     }
 
@@ -304,7 +304,7 @@ public class ChildContentToolsetTests
         object? saved = null;
         _items.SaveUpsertAsync(Arg.Do<object>(o => saved = o), Arg.Any<CancellationToken>())
             .Returns(new AdminSaveResult(true));
-        var tools = new ChildContentToolset(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Admin,
+        var tools = Toolsets.Children(_registry, new ContentRelationRegistry(new WriteRegistryOver(_registry)), TestCaller.Admin,
             variantScope: scope, lifecycle: new RoleGate(() => TestCaller.Admin.User));
 
         await tools.UpdateChild("items", Guid.NewGuid(), Json("{\"title\":\"traduit\"}"), culture: "fr-ca");

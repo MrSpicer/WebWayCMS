@@ -5,6 +5,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Models.PageLayout;
@@ -50,7 +51,7 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
     private async Task<AdminSaveResult?> FieldRefusalAsync(Guid? nodeId, ContentZoneItemDTO? before, ContentZoneItemDTO after, CancellationToken ct)
         => _services?.GetService<IContentFieldGuard>() is { } fields
            && await fields.RefusalAsync(ContentType, nodeId, before, after, ct) is { } refusal
-            ? new AdminSaveResult(false, refusal)
+            ? AdminSaveResult.FieldDenied(refusal)
             : null;
 
     /// <summary>
@@ -109,6 +110,13 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
     }
 
     public object CreateEmptyUpsertViewModel() => new ContentZoneItemUpsertViewModel();
+
+    /// <summary>The zone and widget of a new item, which <see cref="IContentZoneService.AddItemAsync"/> names to the gate.</summary>
+    public (Guid? ParentNodeId, string? ComponentKey) CreateTargetOf(object model)
+    {
+        var item = (ContentZoneItemUpsertViewModel)model;
+        return (item.ContentZoneNodeId, item.ComponentName);
+    }
 
     /// <summary>
     /// Whether <paramref name="zoneNodeId"/> is an existing zone. Zones are owned by the default variant (their node
@@ -189,14 +197,22 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
                 IsActive = vm.IsActive,
             };
             await _model.ApplyConfigRelationsAsync(newItem.Version, newItem.ComponentName, relations, ct);
+            ZoneRelations.Place(newItem.Version, vm.ContentZoneNodeId, 0);
             if (await FieldRefusalAsync(null, null, newItem, ct) is { } createRefusal)
                 return createRefusal;
-            ZoneRelations.Place(newItem.Version, vm.ContentZoneNodeId, 0);
             var lengthError = WidgetConfigurationJson.LengthError(
                 newItem.ComponentPropertiesJson, $"{vm.ComponentName} configuration");
             if (lengthError != null)
                 return new AdminSaveResult(false, lengthError, nameof(vm.ComponentPropertiesJson));
-            var createdItem = await _model.AddItemAsync(vm.ContentZoneNodeId, newItem, ct);
+            ContentZoneItemDTO createdItem;
+            try
+            {
+                createdItem = await _model.AddItemAsync(vm.ContentZoneNodeId, newItem, ct);
+            }
+            catch (InvalidOperationException ex) when (ex.InnerException is ContentLifecycleDeniedException)
+            {
+                return AdminSaveResult.Denied(ex.Message);
+            }
             await _model.RegisterWidgetRouteIfRoutableAsync(
                 createdItem.ComponentName, createdItem.Version.Node!.Id, vm.ContentZoneNodeId,
                 createdItem.IsActive, ct);
@@ -204,7 +220,7 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
         }
 
         if (existing == null)
-            return new AdminSaveResult(false, "Content zone item not found.");
+            return AdminSaveResult.NotFound("Content zone item not found.");
 
         // The caller's view of the item: an edit made since it was loaded is never silently overwritten. An item
         // shown through its fallback starts this variant, so only its own draft counts.
@@ -382,7 +398,7 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
 
     /// <summary>
     /// The item's versions. A container's page also lists every version of every widget inside it (nested
-    /// containers included), newest first, each row labelled with its widget and restorable on its own.
+    /// containers included) the user may view, newest first, each row labelled with its widget and restorable on its own.
     /// </summary>
     public async Task<VersionHistoryViewModel?> GetVersionHistoryViewModelAsync(Guid nodeId, CancellationToken ct = default)
     {
@@ -391,12 +407,15 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
 
         var title = ItemTitle(versions.First());
         var rows = VersionRows(versions, $"{title} (this container)");
+        var histories = new List<List<ContentZoneItemDTO>>();
         foreach (var descendantId in await _model.GetDescendantItemNodeIdsAsync(nodeId, ct))
         {
             var nested = InBestVariant(await _model.GetAllItemVersionsAsync(descendantId, ct));
             if (nested.Count > 0)
-                rows.AddRange(VersionRows(nested, ItemTitle(nested.First())));
+                histories.Add(nested);
         }
+        foreach (var nested in await ViewableAsync(histories, ct))
+            rows.AddRange(VersionRows(nested, ItemTitle(nested.First())));
 
         var current = versions.FirstOrDefault(v => v.Version.IsCurrentDraft) ?? versions.First();
         var isCombined = rows.Count > versions.Count;
@@ -412,6 +431,19 @@ public sealed class ContentZoneItemModel : IContentWriteHandler
                 ? rows.OrderByDescending(r => r.ModificationDate).ThenByDescending(r => r.Version).ToList()
                 : rows
         };
+    }
+
+    /// <summary>
+    /// The nested widgets' histories the user may view, each decided whole by the widget's current draft (its newest version
+    /// without one), as the history of the widget itself is.
+    /// </summary>
+    private async Task<IEnumerable<List<ContentZoneItemDTO>>> ViewableAsync(List<List<ContentZoneItemDTO>> histories, CancellationToken ct)
+    {
+        if (_services?.GetService<IContentPermissionFilters>() is not { } filters)
+            return histories;
+        var current = histories.Select(h => h.FirstOrDefault(v => v.Version.IsCurrentDraft) ?? h.First()).ToList();
+        var visible = (await filters.VisibleAsync(ContentType, current, ct)).Select(v => v.VersionId).ToHashSet();
+        return histories.Where((_, i) => visible.Contains(current[i].VersionId));
     }
 
     private List<ContentZoneItemDTO> InBestVariant(List<ContentZoneItemDTO> versions)

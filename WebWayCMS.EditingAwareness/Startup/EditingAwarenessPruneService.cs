@@ -6,6 +6,7 @@ using Serilog;
 
 using WebWayCMS.Data.Services.Editing;
 using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Tenancy;
 
 namespace WebWayCMS.Editing;
 
@@ -23,16 +24,22 @@ public class EditingAwarenessPruneService : BackgroundService
     private readonly IServiceScopeFactory _scopes;
     private readonly EditingAwarenessOptions _options;
     private readonly TimeProvider _time;
+    private readonly ISiteRegistry? _sites;
+    private readonly TenancyOptions _tenancy;
     private readonly ILogger _logger = Log.ForContext<EditingAwarenessPruneService>();
 
     public EditingAwarenessPruneService(
         IServiceScopeFactory scopes,
         IOptions<EditingAwarenessOptions> options,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        ISiteRegistry? sites = null,
+        IOptions<TenancyOptions>? tenancy = null)
     {
         _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _time = time ?? TimeProvider.System;
+        _sites = sites;
+        _tenancy = tenancy?.Value ?? new TenancyOptions();
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -71,9 +78,34 @@ public class EditingAwarenessPruneService : BackgroundService
 
     /// <summary>
     /// One pass: removes presence past its grace and change rows past the retention. Both tables hold every site's
-    /// rows and expire by age alone, so one site-less pass covers all sites.
+    /// rows and expire by age alone, so one site-less pass covers all sites of a tenant; each served tenant's database gets one.
     /// </summary>
     public async Task PruneOnceAsync(CancellationToken ct = default)
+    {
+        if (_sites == null)
+        {
+            await PruneDatabaseAsync(ct);
+            return;
+        }
+
+        var failures = new List<Exception>();
+        foreach (var tenantId in _sites.TenantsToRun(_tenancy))
+        {
+            using var tenant = TenantOverrideScope.Use(tenantId);
+            try
+            {
+                await PruneDatabaseAsync(ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                failures.Add(ex);
+            }
+        }
+        if (failures.Count > 0)
+            throw new AggregateException("Pruning failed for a tenant.", failures);
+    }
+
+    private async Task PruneDatabaseAsync(CancellationToken ct)
     {
         var now = _time.GetUtcNow().UtcDateTime;
         using var site = new SiteScope().UseNoSite();

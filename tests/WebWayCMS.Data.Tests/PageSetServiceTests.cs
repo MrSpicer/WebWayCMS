@@ -7,8 +7,10 @@ using NUnit.Framework;
 using WebWayCMS.Data.DbContexts;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.PageSets;
 using WebWayCMS.Data.Services.Permissions;
+using WebWayCMS.Data.Tests.Lifecycle;
 
 namespace WebWayCMS.Data.Tests;
 
@@ -218,5 +220,39 @@ public class PageSetServiceTests
             state, target, [], q => q, (_, historical, _) => historical, ChangeSetKind.Restore, "Renamed"));
 
         Assert.That(result, Is.EqualTo((false, (string?)"No.")));
+    }
+
+    [TestCase(ChangeSetKind.Restore, ContentLifecycleAction.Revert)]
+    [TestCase(ChangeSetKind.Discard, ContentLifecycleAction.Discard)]
+    public async Task Restore_ChecksEachWidgetItChanges_AndARefusalRefusesTheRestore(ChangeSetKind kind, ContentLifecycleAction action)
+    {
+        var page = await LivePageAsync("Home");
+        var zone = Guid.NewGuid();
+        await ZoneFixture.SeedAsync(_context, new ZoneAssignment { ContentZoneNodeId = zone, ParentPageNodeId = page, SlotName = "Main" });
+        var widget = ZoneRelations.Placed(new ContentZoneItemDTO
+        {
+            ComponentName = "ContentBlock", IsActive = true, ComponentPropertiesJson = "{}", Version = Version("Block")
+        }, zone, 0);
+        await _items.SaveDraftAsync(widget, null);
+        var item = widget.Version.Node.Id;
+        var lifecycle = new CapturingContentLifecycle { DenyReason = "Not that widget." };
+        var service = new PageSetService(_context, _pages, _items, _tree, _recorder, _scope, new CmsTransaction(_context), _layouts, lifecycle);
+        var state = (await service.GetCurrentStateAsync(page))!;
+        PageSetRestore Restore(List<ContentZoneItemDTO> items)
+            => new(state, state.Page, items, q => q, (_, historical, _) => historical, kind, "Back");
+
+        var refused = await service.RestoreAsync(Restore([]));
+        var runs = lifecycle.Runs.ToList();
+        lifecycle.Runs.Clear();
+        var unchanged = await service.RestoreAsync(Restore(state.Items.ToList()));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(refused, Is.EqualTo((false, (string?)"Not that widget.")));
+            Assert.That(runs.Single().Operation,
+                Is.EqualTo(new ContentOperation(action, "contentzoneitems", item, page, ComponentKey: "ContentBlock")));
+            Assert.That(unchanged.Success, Is.True, "a widget that stays as it is needs no right");
+            Assert.That(lifecycle.Runs, Is.Empty);
+        });
     }
 }

@@ -25,7 +25,7 @@ Three roles are seeded at startup. What a role may do is not built in: it is the
 | Role | Starts with |
 |------|-------------|
 | `Admin` | Every permission (`*`) |
-| `Editor` | `admin.use`, and view, create, edit, publish, unpublish, restore, move and submit on every content type except the registry types (content types, widgets, page types, form components, CMS routes), which are denied; not delete, approve or the named permissions for users, roles, logs and MCP |
+| `Editor` | `admin.use`, and view, create, edit, publish, unpublish, restore, move, submit and restore deleted on every content type except the registry types (content types, widgets, page types, form components, CMS routes), which are denied; not delete, delete for good, approve, reject, redact or the named permissions for users, roles, settings, logs, MCP and emptying the recycle bin |
 | `User` | Nothing beyond what `Everyone` and `Signed-in users` hold (viewing published content) |
 
 **A role is granted somewhere** (`SiteGrants`, `SiteGrantDTO`): on one **site**, on every site of a **tenant**, or
@@ -124,9 +124,11 @@ reset — from the `Register`, `ExternalLogin`, `ForgotPassword` and `ResendEmai
 `UserAccountLinks` for admin/MCP-sent mail) is built by `IPublicUrlBuilder` (`WebWayCMS.Core/Hosting`) on the
 configured `PublicUrl:BaseUrl`, never on the request's `Host` header. The `Host` header is chosen by the client:
 built from it, an anonymous `POST ForgotPassword` with `Host: attacker.example` would mail the victim a valid
-reset token on a link to the attacker's site. `PublicUrlOptions` requires the setting outside Development
-(`ValidateOnStart`; an absolute http(s) URL, optional base path, no query/fragment/user info); in Development an
-unset value falls back to the request's origin. The pages pass `Url.Page(...)` (relative, with `PathBase`) to
+reset token on a link to the attacker's site. A site can have its own value, and without either value the site's primary
+host name is used ([Area 19](19-sites.md#settings-of-a-site)). The value is an absolute http(s) URL, optional base path, no
+query/fragment/user info (`ValidateOnStart`). Outside Development a host whose default site has none of these does not start
+(`PublicUrlCheck`), and a link that has no address fails instead of using the request; a page then gets a relative canonical
+link. In Development the request's origin is used. The pages pass `Url.Page(...)` (relative, with `PathBase`) to
 `AbsoluteFromRequestPath`, which swaps the `PathBase` for the base URL.
 
 **Integration host:** `WebWayCMS.TestHost`'s compose stack runs an smtp4dev mail catcher (UI + REST API
@@ -236,6 +238,8 @@ database (`DataProtectionKeys`, via `CmsKeyRepository`) under one application na
 - a redeploy or container rebuild keeps everyone signed in, and emailed links stay valid;
 - the admin host and a rendering-only host (and any number of instances of either) accept each other's cookies and
   tokens.
+
+An isolated host uses the key ring of the tenant it serves instead ([Area 19 §11](19-sites.md#11-isolated-hosts)).
 
 | Key | Type | Default | Description |
 |---|---|---|---|
@@ -349,7 +353,7 @@ Areas/Identity/Pages/Account/
         Disable2fa.cshtml.cs
         ResetAuthenticator.cshtml.cs
         Passkeys.cshtml.cs
-        ApiTokens.cshtml.cs   (WebWayCMS addition: MCP personal access tokens)
+        ApiTokens.cshtml.cs   (WebWayCMS addition: personal access tokens)
         ManageNavPages.cs
 ```
 
@@ -521,22 +525,44 @@ host to pin the expected RP domain; it is left unset for development (host-heade
 
 ---
 
-## 11. MCP Personal Access Tokens
+## 11. Personal Access Tokens
 
-`Manage/ApiTokens.cshtml` (not scaffolded; a WebWayCMS page in the same area) lets a user who holds `mcp.use`
-issue and revoke their own MCP tokens. It requires that permission (`[RequirePermission(McpPermissions.Use)]`), as the MCP
-endpoint does, and so does its `_ManageNav` link (`AccountNavLink.Permission`); it 404s (its `_ManageNav` link hidden) on a rendering-only host, where `IApiTokenService` is not registered.
+A personal access token (`wwc_…`) lets a program act as the user who made it, with that user's current rights. The Accounts
+module owns all of it: the `ApiTokens` and `ApiTokenSites` tables (hash only, FK to `AspNetUsers` with cascade delete),
+`IApiTokenService`, the pages' rules, the personal data contributor and the authentication. It knows nothing of who takes
+tokens. **An endpoint that takes tokens registers what for:**
+
+```csharp
+services.AddSingleton(new ApiTokenUse("mcp.use", "MCP") { Setup = McpTokenSetup.For });
+```
+
+- The account page opens for a user who holds **any** registered use's permission (policy `ApiTokenUseRequirement.PolicyName`), and so
+  does its `_ManageNav` link (`AccountNavLink.AnyPermission`). With no use registered nobody sees it.
+- A limited token always carries every use's permission, so a list never has to name them. Its user must hold them too: a check
+  asks both.
+- `Setup` returns a text to paste into a program, shown once with a new token.
+
+**The page.** `Manage/ApiTokens.cshtml` (not scaffolded; a WebWayCMS page in the same area) issues and revokes the user's own
+tokens. It 404s on a rendering-only host, where `IApiTokenService` is not registered.
 A token is created with **Full access**, **Read only** or a picked list of permissions ([Area 24 §12](24-permissions.md#12-tokens-mcp-and-seeding));
 the list of tokens shows each one's access.
 A new token's plaintext is rendered straight from the create POST (never through TempData) with copy buttons
-(`wwwroot/js/api-tokens.js`) and a ready-to-paste `.mcp.json`. Tokens live in the `ApiTokens` table (hash only,
-FK to `AspNetUsers` with cascade delete). The token itself authenticates through the `McpToken` scheme, which
-only the `/mcp` endpoint uses; see [Area 12](12-mcp-server.md). A token stops working while its user is locked
+(`wwwroot/js/api-tokens.js`). Every user's tokens are at `/wadmin/apitokens` (`AdminApiTokensController`, Admin module).
+
+**Schemes.** `ApiTokenAuthenticationHandler` (scheme `ApiToken`) reads the `Authorization` header. It is never a default scheme:
+only an endpoint whose policy names it accepts a token, so a token cannot sign in to the admin. An endpoint of another kind derives from
+it under its own scheme name, as MCP does (`McpToken`, [Area 12 §3](12-mcp-server.md#3-security-model)), and its calls can be told apart
+by the identity's authentication type. A policy for tokens also adds `ApiTokenSiteRequirement` (the token's sites).
+`ApiTokenFailureThrottle` counts failed tokens per client address over all of them.
+A token stops working while its user is locked
 out or has an unconfirmed email (the same rule as a cookie sign-in), so an admin email change suspends it until
 the new address is confirmed.
 
 An Admin of several sites can limit a token to some of them, when creating it or later in its row (`OnPostSitesAsync`). Only
 sites they are an Admin of are offered; with none ticked it works on every site they can use. On any other site the token gets 403.
+
+The tables have their own migrations context (`ApiTokensMigrationsDbContext`) with the history table `__EFMigrationsHistory_Mcp`.
+Never rename it: the migrations would run again on a database that has the tables.
 
 ---
 
@@ -655,7 +681,11 @@ versions created/published; clears `RecycleBinEntries.DeletedBy` and cancels the
   `PendingErasures`) and the account stays locked until `PendingErasureService` retries and finishes it on catalog-mode hosts.
   A crash at any point is safe to repeat. Content keeps its bare `CreatedBy` / `PublishedBy` ids; `VersionHistory` and the
   page-history views show the display name or "Deleted user".
-- `UserAdminService.PurgeAsync` uses the service and needs `users.purge` on every site the user's grants reach. The user
+- **The sites the data spans** are the current one, those the user's grants reach, and those each tenant contributor names in
+  `SitesAsync(userId)`: the sites of the content the user created, changed, published or deleted (Kernel) and of the items in
+  their editing activity (Editing Awareness). `null` in that list is content shared by the whole tenant (images, for example)
+  and counts as each of its sites; so does a tenant that can't be read. A contributor whose data belongs to a site must name it.
+- `UserAdminService.PurgeAsync` uses the service and needs `users.purge` on every site the data spans. The user
   screen lists the scheduled publishes an erase cancels before the Admin confirms the purge.
 - After restoring a backup the erased user's rows return: keep erased user ids outside the database (and re-run the erasure)
   or restore only a backup that predates the erasure's completion.
@@ -664,8 +694,11 @@ versions created/published; clears `RecycleBinEntries.DeletedBy` and cancels the
 Admin by default) runs through the lifecycle gate as `ContentLifecycleAction.Redact` (one transaction, `ContentChangeKind.Redacted`,
 audit log names actor/item/count only) and replaces a literal case-insensitive search string with a replacement in every
 version of the item across variants and states — title, slug, change note, custom fields, mapped DTO string fields, JSON string
-values, relation qualifiers, routes and page-history notes/state hashes — and marks its seed ledger rows `RedactedUtc` so a
-later seed run skips them. A route conflict rolls the whole action back. See [GDPR operator guide](../gdpr-guide.md).
+values, relation qualifiers, a page's route items, the item's routes and page-history notes/state hashes — and marks its seed ledger rows `RedactedUtc` so a
+later seed run skips them. Of the CMS routes it rewrites only the item's own (the slug part of a page URL, the part after the
+page's URL for a widget) and moves the URLs built on them: child pages at every depth and the widgets on those pages. Explicit
+routes of child pages and other items' routes keep their text. A route conflict rolls the whole action back. See
+[Area 27](27-personal-data-redaction.md) and the [GDPR operator guide](../gdpr-guide.md).
 
 **Self-service pages.** `Manage/PersonalData.cshtml`'s "Download" button posts the password (when the account has one) to
 `DownloadPersonalData`, which asks `IPersonalDataService` for the export and returns `PersonalData.json`.

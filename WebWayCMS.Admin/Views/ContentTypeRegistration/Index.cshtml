@@ -64,10 +64,7 @@
                                             <span class="icon"><i class="fas fa-pencil-alt" aria-hidden="true"></i></span>
                                             <span>@Localizer["Edit"]</span>
                                         </a>
-                                        <a asp-controller="AdminContent" asp-action="VersionHistory" asp-route-contentType="@contentType" asp-route-nodeId="@r.Version.Node.Id" class="button is-small">
-                                            <span class="icon"><i class="fas fa-history" aria-hidden="true"></i></span>
-                                            <span>@Localizer["History"]</span>
-                                        </a>
+                                        <partial name="_RowMenu" model='new RowMenuModel(contentType, r.Version.Node.Id.ToString(), r.DisplayName)' />
                                     </div>
                                 </td>
                             </tr>

@@ -59,7 +59,7 @@ public sealed class ContentZoneService : IContentZoneService
     /// <param name="lifecycle">
     /// The content lifecycle gate every public write runs through; null (unit tests) runs them ungated.
     /// </param>
-    /// <param name="readFilters">Narrows the public site's item reads to what the visitor may view; null filters nothing.</param>
+    /// <param name="readFilters">Narrows the public site's, the admin's and MCP's item reads to what the user may view; null filters nothing.</param>
     /// <param name="draftOpener">Puts a page whose widgets changed back up for approval; null when nothing needs approval.</param>
     public ContentZoneService(
         CmsDbContext context,
@@ -115,8 +115,32 @@ public sealed class ContentZoneService : IContentZoneService
                 .OrderBy(ZoneRelations.ZoneOrdinal)
                 .ToListAsync(token),
             ct);
-        // The public site shows the widgets the visitor may view, decided after the shared cache.
-        return _readFilters is { IsPublic: true } ? await _readFilters.VisibleAsync(ItemTypeKey, items, ct) : items;
+        return await VisibleAsync(items, ct);
+    }
+
+    /// <summary>
+    /// The items the public site's visitor, or the user of an admin or MCP read, may view (decided after the shared cache);
+    /// all of them in any other scope.
+    /// </summary>
+    private async Task<List<ContentZoneItemDTO>> VisibleAsync(List<ContentZoneItemDTO> items, CancellationToken ct)
+        => _readFilters is { } filters && (filters.IsPublic || filters.IsActive)
+            ? await filters.VisibleAsync(ItemTypeKey, items, ct)
+            : items;
+
+    /// <summary>
+    /// The zone's live items the user may not view, so a screen left them out: a position they send does not count them.
+    /// Asked before the write's gate, inside which nothing is filtered.
+    /// </summary>
+    private async Task<IReadOnlySet<Guid>> HiddenItemsAsync(Guid zoneNodeId, CancellationToken ct)
+    {
+        if (_readFilters == null)
+            return new HashSet<Guid>();
+        var active = (await ZoneOrderAsync(zoneNodeId, ct)).Where(i => i.IsActive).ToList();
+        using (_readFilters.Use())
+        {
+            var visible = (await _readFilters.VisibleAsync(ItemTypeKey, active, ct)).Select(i => i.Version.NodeId).ToHashSet();
+            return active.Select(i => i.Version.NodeId).Where(id => !visible.Contains(id)).ToHashSet();
+        }
     }
 
     // ─── zone reads ───────────────────────────────────────────────────────────
@@ -157,6 +181,17 @@ public sealed class ContentZoneService : IContentZoneService
         => await _tree.ZoneOwners()
             .Where(a => a.ParentPageNodeId == pageNodeId)
             .ToListAsync(ct);
+
+    public async Task<List<OwnedZone>> GetOwnedZonesForItemsAsync(IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(itemNodeIds);
+        if (itemNodeIds.Count == 0)
+            return [];
+        var owners = itemNodeIds.Select(id => (Guid?)id).ToList();
+        return await _tree.ZoneOwners()
+            .Where(a => owners.Contains(a.ParentItemNodeId))
+            .ToListAsync(ct);
+    }
 
     public async Task<List<ContentZoneDTO>> GetAllByPageAsync(Guid pageNodeId, CancellationToken ct = default)
     {
@@ -336,7 +371,8 @@ public sealed class ContentZoneService : IContentZoneService
 
     public async Task<List<ItemOwnedZone>> GetItemOwnedZonesForPageAsync(Guid pageNodeId, CancellationToken ct = default)
     {
-        var owners = (await _tree.GetDraftTreeItemsAsync(pageNodeId, ct)).ToDictionary(i => i.Version.NodeId);
+        // The zones of a widget the user may not view are as unknown to them as the widget.
+        var owners = (await VisibleAsync(await _tree.GetDraftTreeItemsAsync(pageNodeId, ct), ct)).ToDictionary(i => i.Version.NodeId);
         if (owners.Count == 0)
             return [];
 
@@ -482,9 +518,10 @@ public sealed class ContentZoneService : IContentZoneService
 
         return await _lifecycle.RunAsync(
             new ContentOperation(ContentLifecycleAction.Save, ItemTypeKey, null, await GetParentPageNodeForZoneAsync(zoneNodeId, ct),
-                ComponentKey: item.ComponentName),
+                ComponentKey: item.ComponentName, ParentNodeId: zoneNodeId),
             c => AddItemCoreAsync(zoneNodeId, item, c),
-            reason => throw new InvalidOperationException(reason), ct);
+            // The inner exception tells a caller that the gate refused, apart from the message.
+            reason => throw new InvalidOperationException(reason, new ContentLifecycleDeniedException(reason)), ct);
     }
 
     private async Task<ContentZoneItemDTO> AddItemCoreAsync(Guid zoneNodeId, ContentZoneItemDTO item, CancellationToken ct)
@@ -807,13 +844,17 @@ public sealed class ContentZoneService : IContentZoneService
 
     public async Task<(bool Success, string? ErrorMessage)> MoveItemAsync(
         Guid itemNodeId, Guid targetZoneNodeId, int position, CancellationToken ct = default, int? expectedVersionNumber = null)
-        => await _lifecycle.RunAsync(
+    {
+        var hidden = await HiddenItemsAsync(targetZoneNodeId, ct);
+        return await _lifecycle.RunAsync(
             await ItemOperationAsync(ContentLifecycleAction.Move, itemNodeId, ct),
-            c => MoveItemCoreAsync(itemNodeId, targetZoneNodeId, position, expectedVersionNumber, c),
+            c => MoveItemCoreAsync(itemNodeId, targetZoneNodeId, position, hidden, expectedVersionNumber, c),
             reason => (false, (string?)reason), ct);
+    }
 
     private async Task<(bool Success, string? ErrorMessage)> MoveItemCoreAsync(
-        Guid itemNodeId, Guid targetZoneNodeId, int position, int? expectedVersionNumber, CancellationToken ct)
+        Guid itemNodeId, Guid targetZoneNodeId, int position, IReadOnlySet<Guid> hidden, int? expectedVersionNumber,
+        CancellationToken ct)
     {
         var item = await EffectiveDraftAsync(itemNodeId, ct);
         if (item == null || !item.IsActive)
@@ -823,6 +864,8 @@ public sealed class ContentZoneService : IContentZoneService
         // so a drop can never silently overwrite a concurrent edit.
         if (expectedVersionNumber.HasValue && item.Version.VersionNumber != expectedVersionNumber.Value)
             return (false, ContentStore<ContentZoneItemDTO>.StaleVersionMessage);
+        // A move to where the widget already is saves nothing.
+        SavedVersionScope.Report(itemNodeId, new ContentVariant(item.Version.Culture, item.Version.Segment), item.Version.VersionNumber);
 
         using (UseDefaultZoneVariant())
         if (await _zoneStore.GetCurrentDraftAsync(targetZoneNodeId, ct) == null)
@@ -845,11 +888,11 @@ public sealed class ContentZoneService : IContentZoneService
 
         // The target's items with the moved one inserted. Removed (inactive) items are renumbered too, in
         // place, so they never share an ordinal with a live item if their removal is later discarded.
-        // The position counts active items only, since that is the order the editor shows.
+        // The position counts only the active items the user may view, since that is the order the editor shows.
         var siblings = (await ZoneOrderAsync(targetZoneNodeId, ct))
             .Where(i => i.Version.NodeId != itemNodeId)
             .ToList();
-        var active = siblings.Where(i => i.IsActive).ToList();
+        var active = siblings.Where(i => i.IsActive && !hidden.Contains(i.Version.NodeId)).ToList();
         var activeIndex = Math.Clamp(position, 0, active.Count);
         var insertAt = activeIndex < active.Count
             ? siblings.FindIndex(i => i.VersionId == active[activeIndex].VersionId)
@@ -1137,7 +1180,7 @@ public sealed class ContentZoneService : IContentZoneService
         => await _lifecycle.RunAsync(
             await RootOperationAsync(ContentLifecycleAction.Publish, pageNodeId, ct),
             async c => await PublishItemsAsync(
-                await GetPendingItemNodeIdsAsync(await GetZoneTreeNodeIdsForPageAsync(pageNodeId, c), c), c),
+                pageNodeId, await GetPendingItemNodeIdsAsync(await GetZoneTreeNodeIdsForPageAsync(pageNodeId, c), c), c),
             DeniedPublish, ct);
 
     public async Task<PageZonePublishResult> PublishPageZoneItemsAsync(Guid pageNodeId, IReadOnlyCollection<Guid> itemNodeIds, CancellationToken ct = default)
@@ -1146,7 +1189,7 @@ public sealed class ContentZoneService : IContentZoneService
             async c =>
             {
                 var pendingIds = await GetPendingItemNodeIdsAsync(await GetZoneTreeNodeIdsForPageAsync(pageNodeId, c), c);
-                return await PublishItemsAsync(pendingIds.Where(itemNodeIds.Contains).ToList(), c);
+                return await PublishItemsAsync(pageNodeId, pendingIds.Where(itemNodeIds.Contains).ToList(), c);
             },
             DeniedPublish, ct);
 
@@ -1193,13 +1236,21 @@ public sealed class ContentZoneService : IContentZoneService
         return unpublished;
     }
 
-    private async Task<PageZonePublishResult> PublishItemsAsync(List<Guid> itemNodeIds, CancellationToken ct)
+    /// <summary>Publishes the items of <paramref name="rootNodeId"/>'s zones, each checked on its own.</summary>
+    private async Task<PageZonePublishResult> PublishItemsAsync(Guid rootNodeId, List<Guid> itemNodeIds, CancellationToken ct)
     {
         var published = new List<ContentZoneItemDTO>();
         var errors = new List<string>();
         var failed = new List<Guid>();
         foreach (var itemNodeId in itemNodeIds)
         {
+            if (await _lifecycle.CheckItemAsync(new ContentOperation(ContentLifecycleAction.Publish, ItemTypeKey, itemNodeId, rootNodeId), ct) is { } refused)
+            {
+                errors.Add(refused);
+                failed.Add(itemNodeId);
+                continue;
+            }
+
             var result = await _itemStore.PublishAsync(itemNodeId, ct);
             var item = result.Success ? await _itemStore.GetCurrentDraftAsync(itemNodeId, ct) : null;
             if (item == null)
@@ -1356,8 +1407,9 @@ public sealed class ContentZoneService : IContentZoneService
     }
 
     /// <summary>The item's published version id when that version sits outside <paramref name="zoneNodeId"/>.</summary>
+    // The system's: it is a step of a delete the gate has already allowed, and a zone follows its page's rights.
     public async Task<bool> ReturnStrayItemsAsync(Guid zoneNodeId, CancellationToken ct = default)
-        => await _lifecycle.RunAsync(
+        => await _lifecycle.RunAsSystemAsync(
             new ContentOperation(ContentLifecycleAction.Delete, ZoneTypeKey, zoneNodeId, await GetParentPageNodeForZoneAsync(zoneNodeId, ct)),
             async c =>
             {
@@ -1380,6 +1432,9 @@ public sealed class ContentZoneService : IContentZoneService
         var publishedOutside = await PublishedVersionOutsideAsync(itemNodeId, zoneNodeId, ct);
         if (!publishedOutside.HasValue)
             return null;
+        // An item in the recycle bin keeps its versions: they go or come back with it.
+        if (await _context.Set<ContentNode>().AnyAsync(n => n.Id == itemNodeId && n.IsDeleted, ct))
+            return true;
 
         if (await _tree.GetItemZoneAsync(itemNodeId, ct) == zoneNodeId)
         {
@@ -1399,7 +1454,7 @@ public sealed class ContentZoneService : IContentZoneService
 
         var strayVersionIds = await _context.Set<ContentZoneItemDTO>()
             .AsNoTracking()
-            .Where(i => i.Version.NodeId == itemNodeId)
+            .Where(i => i.Version.NodeId == itemNodeId && i.Version.RecycleBinEntryId == null)
             .Where(ZoneRelations.InZone(zoneNodeId))
             .Select(i => i.VersionId)
             .ToListAsync(ct);

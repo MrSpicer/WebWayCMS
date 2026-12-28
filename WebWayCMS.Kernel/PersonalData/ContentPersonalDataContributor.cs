@@ -69,7 +69,25 @@ public sealed class ContentPersonalDataContributor : IPersonalDataContributor, I
             })
             .ToListAsync(ct);
 
-        return new { Items = items, Versions = versions };
+        return new { Items = items, Versions = versions, ScheduledPublishes = await ListScheduledPublishesAsync(userId, ct) };
+    }
+
+    /// <summary>The sites of the items the user created, wrote a version of, published or deleted.</summary>
+    public async Task<IReadOnlyCollection<Guid?>> SitesAsync(string userId, CancellationToken ct = default)
+    {
+        if (!Guid.TryParse(userId, out var id))
+            return [];
+
+        var created = await _context.Set<ContentNode>().AsNoTracking()
+            .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+            .Where(n => n.CreatedBy == id).Select(n => n.SiteId).Distinct().ToListAsync(ct);
+        var written = await _context.Set<ContentVersion>().AsNoTracking()
+            .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+            .Where(v => v.CreatedBy == id || v.PublishedBy == id).Select(v => v.Node.SiteId).Distinct().ToListAsync(ct);
+        var deleted = await _context.Set<RecycleBinEntryDTO>().AsNoTracking()
+            .IgnoreQueryFilters(CmsQueryFilters.SiteOnly)
+            .Where(e => e.DeletedBy == id).Select(e => (Guid?)e.SiteId).Distinct().ToListAsync(ct);
+        return created.Concat(written).Concat(deleted).ToHashSet();
     }
 
     public async Task EraseAsync(string userId, CancellationToken ct = default)

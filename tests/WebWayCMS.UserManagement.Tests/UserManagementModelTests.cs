@@ -393,6 +393,22 @@ public class UserManagementModelTests
     }
 
     [Test]
+    public async Task RoleActions_WithAWarning_SayItAfterTheSuccess()
+    {
+        var warned = UserAdminResult.Ok() with { Warning = "The item rules of this role could not be changed in the database of: B." };
+        _service.RenameRoleAsync("R", "S", "actor", Arg.Any<CancellationToken>()).Returns(warned);
+        _service.DeleteRoleAsync("S", "actor", Arg.Any<CancellationToken>()).Returns(warned);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await _model.RenameRoleAsync("R", "S", Ui), Is.EqualTo(new UserManagementResult(true,
+                "Role renamed to 'S'. The item rules of this role could not be changed in the database of: B.")));
+            Assert.That(await _model.DeleteRoleAsync("S", Ui), Is.EqualTo(new UserManagementResult(true,
+                "Role 'S' deleted. The item rules of this role could not be changed in the database of: B.")));
+        });
+    }
+
+    [Test]
     public async Task RoleMessages_NullNames_StillFormat()
     {
         _service.CreateRoleAsync(null!, "actor", Arg.Any<CancellationToken>()).Returns(UserAdminResult.Ok());

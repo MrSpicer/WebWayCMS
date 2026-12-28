@@ -135,6 +135,7 @@ public sealed class PermissionRuleAdmin : IPermissionRuleAdmin
                 new(ContentPermissions.View, "View"),
                 new(ContentPermissions.Create, "Use"),
                 new(ContentPermissions.Edit, "Configure"),
+                new(ContentPermissions.Delete, "Delete"),
             ],
             PermissionMatrixTab.Fields => [all, new(ContentPermissions.View, "View"), new(ContentPermissions.Edit, "Edit")],
             _ => [new(string.Empty, "Rule")],
@@ -331,6 +332,108 @@ public sealed class PermissionRuleAdmin : IPermissionRuleAdmin
         return await _rules.RemoveAsync(ruleId, ct);
     }
 
+    // ─── An item's grid ───────────────────────────────────────────────────────
+
+    public async Task<ItemPermissionGrid?> GetItemGridAsync(
+        ClaimsPrincipal actor, Guid nodeId, IReadOnlyList<ItemPermissionColumn> columns, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(columns);
+        if (!await MayManageAsync(actor, ct) || !await _items.AllowsAsync(actor, ContentPermissions.View, nodeId, null, ct))
+            return null;
+
+        var requests = new List<PermissionRequest>();
+        foreach (var column in columns)
+        {
+            if (await _items.RequestForAsync(column.Permission, nodeId, column.State, ct) is not { } request)
+                return null;
+            requests.Add(column.ChildContentType is { } childType ? NewChildOf(request, childType) : request);
+        }
+
+        var itemRules = await _rules.ListItemRulesAsync(nodeId, ct);
+        var rules = (await _rules.ListRoleRulesAsync(ct)).Concat(itemRules).ToList();
+        // Every request is about this item, so they name the same parents (a child's start with the item itself).
+        foreach (var ancestor in requests.SelectMany(r => r.Ancestors).Where(a => a != nodeId).Distinct().ToList())
+            rules.AddRange(await _rules.ListItemRulesAsync(ancestor, ct));
+        var shared = new PermissionRuleSet(rules);
+
+        var roles = (await _users.ListRolesAsync(ct)).Select(r => r.Name);
+        var rows = new List<ItemPermissionRow>();
+        var shown = new HashSet<Guid>();
+        foreach (var role in roles.Append(PermissionHolders.SignedIn).Append(PermissionHolders.Everyone))
+        {
+            var holder = HolderOf(role);
+            var cells = new List<PermissionMatrixCell>();
+            for (var i = 0; i < columns.Count; i++)
+            {
+                var own = itemRules.Where(r => IsItemCell(r, role, columns[i].Permission)).ToList();
+                shown.UnionWith(own.Select(r => r.Id));
+                var set = own.Count == 0 ? shared : new PermissionRuleSet(rules.Except(own));
+                cells.Add(new PermissionMatrixCell(columns[i].Permission, EffectOf(own),
+                    set.Evaluate(holder, requests[i], TenantId, SiteId).Allowed));
+            }
+            rows.Add(new ItemPermissionRow(role, cells));
+        }
+        return new ItemPermissionGrid(columns, rows, itemRules.Count(r => !shown.Contains(r.Id)));
+    }
+
+    /// <summary>The same question about a new item of <paramref name="contentType"/> inside the item of <paramref name="request"/>.</summary>
+    private static PermissionRequest NewChildOf(PermissionRequest request, string contentType)
+        => request with
+        {
+            ContentType = contentType,
+            NodeId = null,
+            Ancestors = [request.NodeId!.Value, .. request.Ancestors],
+            ComponentKind = null,
+            ComponentKey = null,
+            CreatedBy = null,
+        };
+
+    public async Task<PermissionChangeResult> SetItemCellsAsync(
+        ClaimsPrincipal actor, Guid nodeId, IReadOnlyList<ItemPermissionCellChange> changes, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(changes);
+        var applied = 0;
+        var errors = new List<string>();
+        foreach (var change in changes)
+        {
+            var own = await ItemCellRulesAsync(nodeId, change, ct);
+            if (own.All(r => r.Effect == change.Effect) && (own.Count > 0 || change.Effect == null))
+                continue;
+            if (await SetItemCellAsync(actor, nodeId, change, ct) is { } error)
+                errors.Add(error);
+            else
+                applied++;
+        }
+        return new PermissionChangeResult(applied, errors.Distinct().ToList());
+    }
+
+    /// <summary>Sets the cell's rule, then removes the rules that say otherwise; for Inherit, all of them. Why it failed, or null.</summary>
+    private async Task<string?> SetItemCellAsync(ClaimsPrincipal actor, Guid nodeId, ItemPermissionCellChange change, CancellationToken ct)
+    {
+        if (change.Effect is { } effect)
+        {
+            var (set, error, _) = await SetRuleAsync(actor, new PermissionRuleDTO
+            {
+                RoleName = change.RoleName, Permission = change.Permission.Trim(), Effect = effect, Scope = PermissionRuleScope.Site,
+                TargetKind = PermissionTargetKind.Item, NodeId = nodeId, Coverage = PermissionItemCoverage.ItemAndDescendants,
+            }, ct);
+            if (!set)
+                return error;
+        }
+        foreach (var rule in (await ItemCellRulesAsync(nodeId, change, ct)).Where(r => r.Effect != change.Effect))
+        {
+            var (removed, error) = await RemoveRuleAsync(actor, rule.Id, nodeId, ct);
+            if (!removed)
+                return error;
+        }
+        return null;
+    }
+
+    private async Task<IReadOnlyList<PermissionRuleDTO>> ItemCellRulesAsync(Guid nodeId, ItemPermissionCellChange change, CancellationToken ct)
+        => (await _rules.ListItemRulesAsync(nodeId, ct)).Where(r => IsItemCell(r, change.RoleName, change.Permission)).ToList();
+
     public async Task<PermissionCopyResult> CopyRoleAsync(
         ClaimsPrincipal actor, string sourceRole, string newRole, CancellationToken ct = default)
     {
@@ -353,6 +456,7 @@ public sealed class PermissionRuleAdmin : IPermissionRuleAdmin
         {
             var copy = rule with { Id = Guid.Empty, RoleName = name };
             var refused = await ScopeRefusalAsync(actor, copy.Scope, copy.ScopeId, ct) != null
+                || (copy.NodeId is { } node && !await _items.AllowsAsync(actor, ContentPermissions.View, node, null, ct))
                 || (copy.Effect == PermissionEffect.Allow && await GrantRefusalAsync(evaluator, copy, ct) != null);
             if (refused || !(await _rules.AddAsync(copy, ct)).Success)
             {
@@ -559,6 +663,15 @@ public sealed class PermissionRuleAdmin : IPermissionRuleAdmin
         => rule.TargetKind == kind
             && string.Equals(rule.Permission, permission.Trim(), StringComparison.OrdinalIgnoreCase)
             && string.Equals(rule.TargetKey, key, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether an item's rule is a cell of its grid: the current site's, unconditional, on the item and everything inside it.</summary>
+    private bool IsItemCell(PermissionRuleDTO rule, string roleName, string permission)
+        => rule.Scope == PermissionRuleScope.Site
+            && Nullable.Equals(rule.ScopeId, SiteId)
+            && rule.Coverage == PermissionItemCoverage.ItemAndDescendants
+            && !HasCondition(rule)
+            && SameRole(rule.RoleName, roleName)
+            && string.Equals(rule.Permission, permission.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The cell's effect: Deny when any of its rules denies (as on a tie), else Allow, else null (no rule).</summary>
     private static PermissionEffect? EffectOf(IReadOnlyList<PermissionRuleDTO> rules)

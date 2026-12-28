@@ -9,6 +9,7 @@ using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Models.ContentBlock;
 using WebWayCMS.Models.Shared;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Core.Tests.Lifecycle;
 
@@ -124,6 +125,57 @@ public class AdminCrudModelLifecycleTests
         {
             Assert.That(result, Is.EqualTo((false, (string?)Denied, 0)));
             Assert.That(_lifecycle.Runs, Is.EqualTo(new[] { Op(ContentLifecycleAction.Delete, _node) }));
+        });
+    }
+
+    private MinimalCrudModel Over(string nodeType, IContentDeleteService deletes)
+    {
+        var relations = Substitute.For<IContentRelations>();
+        relations.GetNodesAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, RelationNode> { [_node] = new(_node, nodeType, "T") });
+        _store.PublishAsync(_node, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+        _store.UnpublishAsync(_node, Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+        _store.ReviewAsync(_node, Arg.Any<ContentLifecycleAction>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(new ContentWriteResult(true));
+        return new MinimalCrudModel(_store, new ContentWriteServices(
+            Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), deletes, relations: relations));
+    }
+
+    [Test]
+    public async Task WritesById_OnAnItemOfAnotherType_AreNotFound_AndTouchNothing()
+    {
+        var deletes = Substitute.For<IContentDeleteService>();
+        var model = Over("pages", deletes);
+        var notFound = AdminSaveResult.NotFound(ContentStore<ContentBlockDTO>.NotFoundMessage);
+
+        var deleted = await model.TryDeleteAsync(_node);
+        AdminSaveResult[] others =
+        [
+            await model.PublishAsync(_node), await model.UnpublishAsync(_node), await model.ReviewAsync(_node, ContentLifecycleAction.Approve),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(deleted, Is.EqualTo((false, (string?)ContentStore<ContentBlockDTO>.NotFoundMessage, 0)));
+            Assert.That(others, Is.All.EqualTo(notFound));
+        });
+        await deletes.DidNotReceiveWithAnyArgs().MoveToBinAsync(default);
+        await _store.DidNotReceiveWithAnyArgs().PublishAsync(default);
+        await _store.DidNotReceiveWithAnyArgs().UnpublishAsync(default);
+        await _store.DidNotReceiveWithAnyArgs().ReviewAsync(default, default);
+    }
+
+    [Test]
+    public async Task WritesById_OnAnItemOfTheirOwnType_Run()
+    {
+        // The stored key's case may differ, as everywhere a content type is compared.
+        var model = Over(Type.ToUpperInvariant(), TestSupport.PassThroughDeletes());
+
+        await Assert.MultipleAsync(async () =>
+        {
+            Assert.That((await model.TryDeleteAsync(_node)).Success, Is.True);
+            Assert.That((await model.PublishAsync(_node)).Success, Is.True);
+            Assert.That((await model.UnpublishAsync(_node)).Success, Is.True);
+            Assert.That((await model.ReviewAsync(_node, ContentLifecycleAction.Submit)).Success, Is.True);
         });
     }
 

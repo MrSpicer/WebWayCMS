@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
 
+using NSubstitute;
+
 using NUnit.Framework;
 
 using WebWayCMS.Data.Services.Caching;
@@ -277,5 +279,50 @@ public class HybridContentReadCacheTests
             load = _sut.GetOrCreateAsync("k", _ => new ValueTask<string>("v"));
 
         Assert.That(await load, Is.EqualTo("v"));
+    }
+
+    [Test]
+    public async Task GetOrCreateAsync_TheSameKeyInTwoTenants_AreTwoEntries()
+    {
+        var tenant = Guid.NewGuid();
+        var site = Guid.NewGuid();
+        Guid? current = site;
+        var context = Substitute.For<ISiteContext>();
+        context.SiteId.Returns(_ => current == Guid.Empty ? throw new InvalidOperationException() : current);
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.DefaultTenantId.Returns(Guid.NewGuid());
+        sites.TenantOfSite(site).Returns(tenant);
+        var sut = new HybridContentReadCache(_cache, _generation, TimeSpan.FromMinutes(10), context, sites);
+
+        var own = await sut.GetOrCreateAsync("k", _ => new ValueTask<string>("tenant"));
+        current = null;
+        var none = await sut.GetOrCreateAsync("k", _ => new ValueTask<string>("default"));
+        current = Guid.Empty;
+        var noScope = await sut.GetOrCreateAsync("k", _ => new ValueTask<string>("not cached"));
+        current = site;
+        _generation.Advance(9);
+        var stillCached = await sut.GetOrCreateAsync("k", _ => new ValueTask<string>("reloaded"));
+
+        Assert.That(new[] { own, none, noScope, stillCached }, Is.EqualTo(new[] { "tenant", "default", "default", "tenant" }));
+    }
+
+    [Test]
+    public async Task GetOrCreateAsync_ASiteOfTheDefaultTenant_SharesTheMainEntries()
+    {
+        var site = Guid.NewGuid();
+        var tenant = Guid.NewGuid();
+        var context = Substitute.For<ISiteContext>();
+        context.SiteId.Returns(site);
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.DefaultTenantId.Returns(tenant);
+        sites.TenantOfSite(site).Returns(tenant);
+        await _sut.GetOrCreateAsync("k", _ => new ValueTask<string>("main"));
+
+        var value = await new HybridContentReadCache(_cache, _generation, TimeSpan.FromMinutes(10), context, sites)
+            .GetOrCreateAsync("k", _ => new ValueTask<string>("other"));
+        var noContext = await new HybridContentReadCache(_cache, _generation, TimeSpan.FromMinutes(10), null, sites)
+            .GetOrCreateAsync("k", _ => new ValueTask<string>("other"));
+
+        Assert.That((value, noContext), Is.EqualTo(("main", "main")));
     }
 }

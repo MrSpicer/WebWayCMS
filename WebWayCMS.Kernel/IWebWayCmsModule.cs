@@ -12,6 +12,12 @@ public interface IWebWayCmsModule
     CmsHostKinds HostKinds => CmsHostKinds.All;
 
     /// <summary>
+    /// Whether the module works on the catalog's own tables (users, API tokens). An isolated host has no catalog, so the
+    /// module, its pages and its endpoints are left out there, and so must every module be that depends on it. False by default.
+    /// </summary>
+    bool NeedsCatalog => false;
+
+    /// <summary>
     /// The module types this one builds on. They are configured first, so their migrations, boot steps and pipeline
     /// steps run first. A dependency that is not installed, or a cycle, stops the startup. None by default.
     /// </summary>

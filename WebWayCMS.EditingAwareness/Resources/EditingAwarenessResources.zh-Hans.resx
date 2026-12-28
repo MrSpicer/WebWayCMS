@@ -249,4 +249,7 @@
   <data name="{0} deleted something on this page for good" xml:space="preserve">
     <value>{0} 已永久删除此页面上的内容</value>
   </data>
+  <data name=" via the API" xml:space="preserve">
+    <value>（通过 API）</value>
+  </data>
 </root>

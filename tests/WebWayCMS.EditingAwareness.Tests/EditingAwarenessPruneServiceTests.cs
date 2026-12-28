@@ -9,6 +9,8 @@ using NSubstitute.ExceptionExtensions;
 using NUnit.Framework;
 
 using WebWayCMS.Data.Services.Editing;
+using WebWayCMS.Data.Services.Sites;
+using WebWayCMS.Data.Services.Tenancy;
 using WebWayCMS.Editing;
 
 namespace WebWayCMS.Host.Tests.Editing;
@@ -140,5 +142,49 @@ public class EditingAwarenessPruneServiceTests
         service.Timer!.Dispose();
 
         await run.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Test]
+    public async Task PruneOnceAsync_PrunesEveryServedTenantsDatabase_AFailingOneDoesNotStopTheRest()
+    {
+        var (first, second, unserved) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.TenantIds.Returns([first, second, unserved]);
+        var pruned = new List<Guid?>();
+        _presence.PruneAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            pruned.Add(TenantOverrideScope.TenantId);
+            return TenantOverrideScope.TenantId == first ? throw new InvalidOperationException("down") : 0;
+        });
+        var service = new EditingAwarenessPruneService(_provider.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new EditingAwarenessOptions()), new FixedTimeProvider(Now), sites,
+            Options.Create(new TenancyOptions { Served = [first.ToString(), second.ToString()] }));
+
+        Assert.That(async () => await service.PruneOnceAsync(), Throws.TypeOf<AggregateException>());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(pruned, Is.EqualTo(new Guid?[] { first, second }));
+            Assert.That(_passes, Is.EqualTo(1));
+            Assert.That(TenantOverrideScope.TenantId, Is.Null);
+        });
+    }
+
+    [Test]
+    public void PruneOnceAsync_CancelledInATenant_StopsAtOnce()
+    {
+        var sites = Substitute.For<ISiteRegistry>();
+        sites.TenantIds.Returns([Guid.NewGuid(), Guid.NewGuid()]);
+        using var cts = new CancellationTokenSource();
+        _presence.PruneAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns<int>(_ =>
+        {
+            cts.Cancel();
+            throw new OperationCanceledException(cts.Token);
+        });
+        var service = new EditingAwarenessPruneService(_provider.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new EditingAwarenessOptions()), sites: sites);
+
+        Assert.That(async () => await service.PruneOnceAsync(cts.Token), Throws.InstanceOf<OperationCanceledException>());
+        _presence.Received(1).PruneAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 }

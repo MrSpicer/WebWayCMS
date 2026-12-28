@@ -4,11 +4,13 @@ namespace WebWayCMS.Data.Tests.Lifecycle;
 
 /// <summary>
 /// An <see cref="IContentLifecycle"/> that keeps every operation it is asked to run (and whether as the system),
-/// and runs the work unless <see cref="DenyReason"/> is set.
+/// and runs the work unless <see cref="DenyReason"/> is set (for every content type, or only <see cref="DenyType"/>).
 /// </summary>
 internal sealed class CapturingContentLifecycle : IContentLifecycle
 {
     public string? DenyReason { get; set; }
+
+    public string? DenyType { get; set; }
 
     public List<(ContentOperation Operation, bool AsSystem)> Runs { get; } = [];
 
@@ -27,6 +29,8 @@ internal sealed class CapturingContentLifecycle : IContentLifecycle
         ContentOperation operation, bool asSystem, Func<CancellationToken, Task<T>> work, Func<string, T> denied, CancellationToken ct)
     {
         Runs.Add((operation, asSystem));
-        return DenyReason == null ? work(ct) : Task.FromResult(denied(DenyReason));
+        return DenyReason == null || (DenyType != null && DenyType != operation.ContentTypeKey)
+            ? work(ct)
+            : Task.FromResult(denied(DenyReason));
     }
 }

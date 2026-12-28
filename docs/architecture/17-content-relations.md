@@ -250,12 +250,13 @@ permanent one above.
   so the page does not take it. Then `IRecycleBinStore.MoveAsync` marks every member `IsDeleted`, removes their route
   rows (`ICMSRouteService.DeleteByNodesAsync`, page, route item and widget routes alike) and writes one
   `RecycleBinEntries` row with its `RecycleBinEntryNodes` (member and depth), all in the delete's transaction. One
-  delete is one entry. Versions, relations and page history stay, out of every read (`AtReadContext` skips
-  `IsDeleted` nodes).
+  delete is one entry. Versions, relations and page history stay, out of every read of the
+  item: `AtReadContext`, the version reads, the page history lists and the presence list all skip `IsDeleted` nodes.
 - **Translations.** `DeleteVariantAsync` bins one variant: its versions are tagged with the entry
-  (`ContentVersion.RecycleBinEntryId`) and lose `IsCurrentDraft`. Version history and the variant lookups skip tagged
-  versions; version numbering still counts them. A translation started again while the old one is binned blocks the
-  old one's restore. Deleting a single version (`DeleteVersionAsync`) stays permanent.
+  (`ContentVersion.RecycleBinEntryId`) and lose `IsCurrentDraft`. Version reads (`GetVersionAsync`,
+  `GetAllVersionsAsync`, the variant lookup) skip tagged versions, like those of a binned item; version numbering still
+  counts them. A translation started again while the old one is binned blocks the
+  old one's restore. Deleting a single version (`DeleteVersionAsync`) stays permanent, and is refused for a version in the bin.
 - **Restore** (`IRecycleBinService.RestoreAsync`, in one transaction inside the gate): the whole entry comes back as
   **unpublished drafts** in every variant (a `Published` version becomes the current draft or is archived), so
   nothing goes live and no route is needed until it is published again. A publish date that passed meanwhile does not
@@ -264,7 +265,8 @@ permanent one above.
   parent first"); when the parent is gone it asks for a new one (`RestoredParent`): an item of a type the containment
   allows, or the top level when the containment is not `Required`.
 - **Purge** (`IContentDeleteService.PurgeAsync`): the members are deleted for good through their deleters'
-  `DeleteSelfAsync`, deepest first, as the system, then the entry. Page history entries go then, not at the delete. An
+  `DeleteSelfAsync`, deepest first, as the system, then the entry. Page history entries go then, not at the delete, and so do
+  the entries of the item's translations that were binned before it. An
   entry with a member whose type is not installed is refused and stays listed. **Empty** purges every entry of the
   site the user may purge; the retention rule (`DataRetention:RecycleBin`, [07](07-cms-bootstrap.md)) empties
   entries older than its days.
@@ -272,7 +274,7 @@ permanent one above.
   against the `content.restore-deleted` and `content.purge` permissions ([24](24-permissions.md)); `recyclebin.empty`
   purges anything, and a user may purge an entry without `content.purge` when they created every content item in it
   (zones and zone items count as their page's). `RecycleBinLifecycleGuard` refuses every other action (save, publish,
-  version restore, move) on a binned item. A user lists an entry when they may restore or purge it.
+  version restore, move) on a binned item. A user lists an entry when they may restore or purge it, by either rule.
 
 The admin page is `/wadmin/recycle-bin` (the Recycle Bin widget, [06](06-admin-crud-framework.md)); MCP has
 `list_deleted_content`, `restore_deleted_content`, `purge_deleted_content` and `empty_recycle_bin`

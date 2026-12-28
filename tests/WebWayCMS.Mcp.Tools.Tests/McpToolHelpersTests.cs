@@ -14,6 +14,7 @@ using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
+using WebWayCMS.Services.ContentOperations;
 using WebWayCMS.Services.Permissions;
 using WebWayCMS.Services.Variants;
 
@@ -516,5 +517,49 @@ public class McpToolHelpersTests
         var fields = McpToolHelpers.DescribeFields(new RelatedUpsertViewModel());
 
         Assert.That(fields.Where(f => f.Relation != null), Is.Not.Empty.And.All.Matches<McpFieldInfo>(f => f.EditorType.Length > 0));
+    }
+
+    [Test]
+    public void Answer_GivesTheValue_AlsoOfAWriteTheHandlerRefused_AndThrowsAnyOtherError()
+    {
+        var refused = new AdminSaveResult(false, "no");
+        var error = new ContentOperationError(ContentFailureKind.Refused, "no");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(McpToolHelpers.Answer(new ContentOperationResult<string> { Value = "v" }), Is.EqualTo("v"));
+            Assert.That(McpToolHelpers.Answer(new ContentOperationResult<AdminSaveResult> { Value = refused, Error = error }), Is.SameAs(refused));
+            Assert.That(() => McpToolHelpers.Answer(new ContentOperationResult<string> { Error = error }),
+                Throws.TypeOf<McpException>().With.Message.EqualTo("no"));
+            Assert.That(() => McpToolHelpers.Answer<string>(null!), Throws.ArgumentNullException);
+        });
+    }
+
+    [Test]
+    public void Require_ThrowsTheCauseOfAValueThatCouldNotBeRead()
+    {
+        var error = new ContentOperationError(ContentFailureKind.Invalid, "bad") { Cause = new JsonException("path") };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => McpToolHelpers.Require(error), Throws.TypeOf<JsonException>().With.Message.EqualTo("path"));
+            Assert.That(() => McpToolHelpers.Require(null), Throws.Nothing);
+        });
+    }
+
+    [Test]
+    public void ToFields_CarriesTheRelation()
+    {
+        var fields = McpToolHelpers.ToFields(
+        [
+            new ContentFieldInfo("a", "A", "Text", true, "help", 1),
+            new ContentFieldInfo("b", "B", "Guid", false, null, 2, new ContentRelationInfo("reference", "faqs", true, false)),
+        ]);
+
+        Assert.That(fields, Is.EqualTo(new[]
+        {
+            new McpFieldInfo("a", "A", "Text", true, "help", 1),
+            new McpFieldInfo("b", "B", "Guid", false, null, 2, new McpRelationDescription("reference", "faqs", true, false)),
+        }));
     }
 }

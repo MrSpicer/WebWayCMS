@@ -81,14 +81,14 @@ public static class PublicContentChangeDetector
     /// </summary>
     private static bool VersionWasOrIsPublished(EntityEntry entry)
     {
-        var current = (ContentVersionState)entry.CurrentValues["State"];
+        var current = entry.CurrentValues.GetValue<ContentVersionState>(nameof(ContentVersion.State));
         return entry.State switch
         {
             EntityState.Added => current == ContentVersionState.Published,
             EntityState.Modified => (current == ContentVersionState.Published
-                                     || (ContentVersionState)entry.OriginalValues["State"] == ContentVersionState.Published)
+                                     || entry.OriginalValues.GetValue<ContentVersionState>(nameof(ContentVersion.State)) == ContentVersionState.Published)
                                     && VersionContentChanged(entry),
-            EntityState.Deleted => (ContentVersionState)entry.OriginalValues["State"] == ContentVersionState.Published,
+            EntityState.Deleted => entry.OriginalValues.GetValue<ContentVersionState>(nameof(ContentVersion.State)) == ContentVersionState.Published,
             _ => false,
         };
     }
@@ -117,8 +117,8 @@ public static class PublicContentChangeDetector
     private static bool VersionIsLivePublished(EntityEntry entry)
     {
         var state = entry.State == EntityState.Deleted
-            ? (ContentVersionState)entry.OriginalValues["State"]
-            : (ContentVersionState)entry.CurrentValues["State"];
+            ? entry.OriginalValues.GetValue<ContentVersionState>(nameof(ContentVersion.State))
+            : entry.CurrentValues.GetValue<ContentVersionState>(nameof(ContentVersion.State));
         return state == ContentVersionState.Published;
     }
 

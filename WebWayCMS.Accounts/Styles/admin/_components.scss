@@ -102,3 +102,127 @@ table thead th {
     font-weight: 600;
   }
 }
+
+/* =============================================================
+   Zone editor header: status, Zones/Preview switch, language tabs, segment pills
+   ============================================================= */
+.variant-dot {
+  flex: none;
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid $v-text-muted;
+  border-radius: 50%;
+
+  // Filled is live, hollow is not, so the state does not rest on hue alone.
+  &.is-live { border-color: $v-success; background: $v-success; }
+  &.is-changed { border-color: $v-warning; background: $v-warning; }
+  &.is-draft { border-color: $v-warning; }
+}
+
+.page-zones-actions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.page-zones-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 auto 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.page-zones-mode {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid $v-border;
+  border-radius: $v-radius;
+  background: $v-surface;
+
+  .button {
+    border-color: transparent;
+    background: transparent;
+    color: $v-text;
+
+    &:hover { background: $overlay-active; }
+    &[aria-selected="true"] { background: $v-primary-light; }
+  }
+}
+
+.variant-tabs {
+  background: $v-surface-raised;
+  border-bottom: 1px solid $v-border;
+}
+
+.variant-tabs-row {
+  display: flex;
+  overflow-x: auto;
+}
+
+.variant-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: $v-text;
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover { background: $overlay-hover; }
+
+  // Inside the row, which scrolls and would clip an outer ring.
+  &:focus-visible { outline: 2px solid $v-primary; outline-offset: -2px; }
+
+  &[aria-current] {
+    border-bottom-color: $v-primary;
+    background: $v-surface;
+    font-weight: 600;
+  }
+}
+
+.variant-tab-state {
+  color: $v-text-muted;
+  font-weight: 400;
+}
+
+.variant-pills-axis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.variant-pills-label {
+  margin-right: 0.25rem;
+  color: $v-text-muted;
+  font-size: 0.9rem;
+}
+
+.variant-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.85rem;
+  border: 1px solid $v-border;
+  border-radius: 999px;
+  color: $v-text;
+  font-size: 0.9rem;
+
+  &:hover { background: $overlay-active; color: $v-text; }
+
+  &[aria-current] {
+    border-color: $v-primary;
+    background: $v-primary-light;
+  }
+}

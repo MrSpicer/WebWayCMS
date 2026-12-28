@@ -19,6 +19,9 @@ public sealed class VersionItemViewModel
     /// <summary>True for the newest version of the row's own item (in the variant the history is restricted to).</summary>
     public bool IsLatest { get; set; }
 
+    /// <summary>True for the current draft of the row's own item, in the row's own variant.</summary>
+    public bool IsCurrentDraft { get; init; }
+
     /// <summary>The version's culture (the site's default culture is empty).</summary>
     public string Culture { get; init; } = string.Empty;
 
@@ -53,6 +56,7 @@ public sealed class VersionItemViewModel
             IsPublished = v.State == ContentVersionState.Published,
             IsDeleted = v.Node.IsDeleted,
             IsLatest = v.VersionNumber == maxVersion,
+            IsCurrentDraft = v.IsCurrentDraft,
             CreatedBy = v.CreatedBy,
             ChangeNote = v.ChangeNote,
             State = v.State,

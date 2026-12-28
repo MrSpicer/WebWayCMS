@@ -107,7 +107,9 @@ linked without values); routes with no `NavigationName` are excluded; reserved r
 `IncludeReserved` (a reserved row never dispatches — `CMSRouteService.MatchRouteAsync` skips it — so it is
 an unroutable placeholder); then the `/wadmin` prefix partition. That last one matches on a **segment
 boundary** (`AdminPathPrefix`), so a public route at `/wadmin-guide`
-stays in the public nav instead of being swept into the admin navbar.
+stays in the public nav instead of being swept into the admin navbar. Last, unless `AdminRoutes` is set, the routes of a page
+the user may not view (`content.view`), and of the widgets on that page, are left out ([24 §7](24-permissions.md#7-reads));
+code-based and manual routes always stay.
 
 When an `ICmsLinkBuilder` is present (both deployment modes), one row per route item is kept for the
 request's **culture chain** — its best-ranked culture, falling back to the default row — and a row from a
@@ -224,7 +226,7 @@ services.AddScoped<IAdminScreenObserver, MyScreenObserver>();
 | `Head` | end of every admin page's `<head>` | none |
 | `ScreenNotice` | top of every admin page's content, above the flash messages | none |
 | `Scripts` | after the admin's own scripts | none |
-| `PageEditorActions` | the buttons of the page and page layout zone editor | `PageZonesEditViewModel` |
+| `PageEditorActions` | the ⋯ menu of the page and page layout zone editor: render `a` or `button` elements with class `dropdown-item` | `PageZonesEditViewModel` |
 
 `_AdminSlot` invokes each registered view component, in registration order, with `slot` and `context`; a component with
 nothing to show returns empty content. The layout's slots do not render in a modal frame. An `IAdminScreenObserver` is

@@ -201,7 +201,10 @@ leaves the tokens untouched.
 
 `images` is visible to MCP generically through `IAdminHandlerRegistry` — no per-type tool code.
 `MediaToolset` adds one read-only tool, `list_media`, because without it an agent has no way to
-discover an existing hash to put in `blobHash`. **Bytes deliberately do not travel over MCP**;
+discover an existing hash to put in `blobHash`. Like the admin's picker (`GET /api/media/list`), it leaves out the files
+the caller is not served (`MediaListing.ListVisibleAsync` over `IMediaAccess.RefusedAsync`: every image using the file is one
+they may not view), and `skip`/`take` count only the files listed. It lists files, not image items, so field rules on
+`images` do not apply. **Bytes deliberately do not travel over MCP**;
 uploading is an admin-UI or content-seed operation.
 
 ## 11. Configuration
