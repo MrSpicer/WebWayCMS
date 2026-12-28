@@ -1,5 +1,13 @@
 # Release Notes
 
+## Unreleased
+
+### Fixes
+- **Seeding: a translated zone item may stand before its default item.** In that order both stayed unseeded on every boot, with
+  everything after them in the zone.
+- **Deleting a page or zone no longer fails** when one of its widgets is live in another zone and was edited more than once since it moved.
+- **Route Navigation: Home no longer swallows the menu in another language.** Under a culture prefix every page was nested below Home.
+
 ## 0.0.12
 
 Prerequisites: apply the additive Accounts migration `UniqueSystemGrants`.

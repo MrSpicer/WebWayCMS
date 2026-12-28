@@ -83,6 +83,6 @@ See [Security §1](13-security.md#1-rich-text-sanitization).
 - `WebWayCMS.Consent` has `ConsentResources.{fr,es,zh-Hans}.resx` with every public string, cookie purpose and category
   (the cookie-list widget translates a declaration's English purpose key through the Consent resource).
 - `wwwroot/css/consent.css` is the minimal default style; a theme overrides it. A theme's layout renders the banner slot
-  (`ConsentBanner` layout zone) and the TestHost's worked theme does so.
+  (`ConsentBanner` layout zone) and the TestHost's `Shop` theme does so.
 - `tests/WebWayCMS.Consent.Tests` covers the settings/JSON/widgets; `WebWayCMS.Consent.Tests` is in the solution and the
   TestHost's `e2e/tests/consent.spec.ts` asserts nothing gated loads before consent or after Reject, including a cached page.

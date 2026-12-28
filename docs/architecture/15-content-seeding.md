@@ -96,7 +96,7 @@ More top-level properties say which site, and which tenant, the document's items
 
 - **`tenant`** (`id`, `name`, `connectionString`) declares a tenant with a database of its own, created and provisioned at boot
   before the sites ([Area 19](19-sites.md#10-tenants)). `connectionString` is the **name of a configuration key** (for example
-  `ConnectionStrings:SecondTenant`), never the connection string itself. Its value is stored encrypted when the tenant is
+  `ConnectionStrings:Business`), never the connection string itself. Its value is stored encrypted when the tenant is
   created. The `site` block names its tenant with `"tenant": "{id}"`; without it the site belongs to the default tenant.
 
 - **Other top-level blocks** are applied by a module's `IContentSeedBlockHandler` (§12), for example **`permissions`**.
@@ -114,7 +114,7 @@ source name, items in file order:
    assemblies are the kernel (`WebWayCMS.Kernel`), the installed modules that apply to this kind of host
    (they ship the CMS's own pages, §11), the host's entry assembly, and `IWebWayCmsBuilder.AddApplicationAssembly` and
    `AddContentSeedAssembly` contributions.
-2. **Configured disk folder** — every `*.json` file under `ContentSeedOptions.Path` (default
+2. **Configured disk folder** — every `*.json` file directly in `ContentSeedOptions.Path` (not in its subfolders) (default
    `contentseed`, resolved against the host's content root). A blank `Path` scans nothing (mirroring
    a blank `ResourceSuffix`, which matches no embedded resource). A missing directory is empty, not
    an error.
@@ -334,7 +334,8 @@ A `zone` locator on any other content type (including `"contentzones"`) is skipp
   widget config resolve in the first pass (and a top-level item may reference a zone item: it resolves on
   the next pass). Zone items apply in file order, each appended to its zone. When a zone item defers, every
   later item naming the same zone (same raw locator) defers with it, so a zone's items are always added in
-  file order. Re-applying a changed item updates it in place and keeps its position.
+  file order. A translation (`variantOf`) takes its default item's place, so it neither blocks its zone nor waits for it,
+  and may stand before its default item. Re-applying a changed item updates it in place and keeps its position.
 - **Changed locator** — an item whose locator now names another zone of the **same page** is moved there
   (`MoveRelatedAsync` on the `Zone` containment, to the end) *before* it is saved. A move to another page or page layout
   is not possible (zone moves stay within one page), and neither is a rejected move (e.g. into the item's

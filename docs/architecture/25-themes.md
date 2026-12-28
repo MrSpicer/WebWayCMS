@@ -68,6 +68,14 @@ Acme.Theme/                        Razor class library (`Microsoft.NET.Sdk.Razor
 - `externalOrigins` is documentation for the operator only; it never widens the CSP. Add origins to `Csp:Directives`.
 - `parent` is reserved for future parent themes.
 
+The project embeds the manifest and takes it out of the content files. The Razor SDK publishes every `.json` file by default, so
+a host that references two theme projects would otherwise fail to publish (`NETSDK1152`: two files named `theme.json`):
+
+```xml
+<Content Remove="theme.json" />
+<EmbeddedResource Include="theme.json" LogicalName="theme.json" />
+```
+
 `AddTheme` registers only a `CompiledRazorAssemblyPart`: the theme's controllers and view components are never registered.
 Registration fails at startup on a duplicate name, invalid/missing `theme.json`, a compiled item outside
 `/Themes/{name}/`, or a missing required `_ViewStart.cshtml` / `_ViewImports.cshtml`.
