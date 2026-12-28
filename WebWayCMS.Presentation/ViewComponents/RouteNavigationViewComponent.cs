@@ -82,7 +82,7 @@ public class RouteNavigationViewComponent : WidgetViewComponent
                 .ToList();
         }
 
-        var items = BuildTree(routes);
+        var items = BuildTree(routes, _links?.Url("/"));
         return ModeView(config, new RouteNavigationViewModel { Items = items });
     }
 
@@ -152,7 +152,8 @@ public class RouteNavigationViewComponent : WidgetViewComponent
     /// surviving ancestor pattern, or a root item when it has none. Filtering happens before
     /// nesting, so a filtered-out parent's children rise to the top level.
     /// </summary>
-    private static List<RouteNavigationItem> BuildTree(IEnumerable<CMSRouteDTO> routes)
+    /// <param name="siteRoot">The site root's link in the request's language ("/fr"); null when links carry no prefix.</param>
+    private static List<RouteNavigationItem> BuildTree(IEnumerable<CMSRouteDTO> routes, string? siteRoot)
     {
         var byPattern = new Dictionary<string, RouteNavigationItem>(StringComparer.OrdinalIgnoreCase);
         var ordered = new List<string>();
@@ -180,7 +181,7 @@ public class RouteNavigationViewComponent : WidgetViewComponent
         var roots = new List<RouteNavigationItem>();
         foreach (var pattern in ordered)
         {
-            var parent = FindParent(pattern, byPattern);
+            var parent = FindParent(pattern, byPattern, siteRoot?.TrimEnd('/'));
             if (parent != null)
                 parent.Children.Add(byPattern[pattern]);
             else
@@ -192,9 +193,9 @@ public class RouteNavigationViewComponent : WidgetViewComponent
 
     /// <summary>
     /// Walks a pattern's ancestors, shortest trim first, until one is present in the set.
-    /// The site root ("/") is never a parent, so it does not swallow every other link.
+    /// The site root ("/", or its culture-prefixed link) is never a parent, so it does not swallow every other link.
     /// </summary>
-    private static RouteNavigationItem? FindParent(string pattern, Dictionary<string, RouteNavigationItem> byPattern)
+    private static RouteNavigationItem? FindParent(string pattern, Dictionary<string, RouteNavigationItem> byPattern, string? siteRoot)
     {
         var candidate = pattern.TrimEnd('/');
         while (true)
@@ -204,6 +205,8 @@ public class RouteNavigationViewComponent : WidgetViewComponent
                 return null;
 
             candidate = candidate[..lastSlash];
+            if (string.Equals(candidate, siteRoot, StringComparison.OrdinalIgnoreCase))
+                return null;
             if (byPattern.TryGetValue(candidate, out var parent))
                 return parent;
         }

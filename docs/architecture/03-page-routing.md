@@ -427,8 +427,8 @@ UI's page-type dropdown (`EditorType.PageControllerPicker`). `ValidateConfigurat
 application rather than editor-managed content.
 
 ```csharp
-[CmsRoute("/code-test/product/{id:int}", Order = 30, Action = "ProductId")]
-[CmsRoute("/code-test/docs/{**path}", Order = 70, Action = "DocsPath")]
+[CmsRoute("/lab/routes/product/{id:int}", Order = 30, Action = "ProductId")]
+[CmsRoute("/lab/routes/docs/{**path}", Order = 70, Action = "DocsPath")]
 public class CodeTestController : Controller { /* ... */ }
 ```
 

@@ -645,8 +645,8 @@ early-outs and writes no routes.
 ### Parent-route prefixing
 
 `RegisterWidgetRoutesAsync` prefixes each widget pattern with the parent page's route pattern, then
-normalises the result. A `Faq` widget under a page at `/faq-test` therefore produces
-`/faq-test/{slug}`.
+normalises the result. A `Faq` widget under a page at `/help` therefore produces
+`/help/{slug}`.
 
 ### Route constraints must be inline
 

@@ -316,6 +316,24 @@ public class RouteNavigationViewComponentTests
         });
     }
 
+    [TestCase("/fr")]
+    [TestCase("/fr/")]
+    public void Invoke_WithACulturePrefix_SiteRootAdoptsNothing(string root)
+    {
+        Routes(new[] { "/", "/about", "/about/team" }.Select(p => Route(p) with { RouteNodeId = Guid.NewGuid() }).ToArray());
+        var links = Links("fr", "fr", string.Empty);
+        links.Url("/").Returns(root);
+
+        var vm = (RouteNavigationViewModel)ViewComponentHarness.Model(LinkedComponent(links).InvokeAsync().GetAwaiter().GetResult())!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.Items.Select(i => i.Path), Is.EqualTo(new[] { root, "/fr/about" }));
+            Assert.That(vm.Items[0].Children, Is.Empty);
+            Assert.That(vm.Items[1].Children.Select(i => i.Path), Is.EqualTo(new[] { "/fr/about/team" }));
+        });
+    }
+
     [Test]
     public void Invoke_WithALinkBuilder_RowCultureOutsideTheChain_IsDropped()
     {

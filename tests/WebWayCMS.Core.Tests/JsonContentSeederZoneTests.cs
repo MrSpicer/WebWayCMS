@@ -789,4 +789,19 @@ public class JsonContentSeederZoneTests
             Assert.That(_upserts.Any(r => r.SeedId == ItemSeedId2), Is.True, "the translation recorded");
         });
     }
+
+    [Test]
+    public async Task Seed_TranslatedZoneItemBeforeItsDefaultItem_BothApplyInOneRun()
+    {
+        // The translation waits for the default item, which shares its zone: it must not block that zone, or neither ever applies.
+        var translated =
+            "{\"id\":\"" + ItemSeedId2 + "\",\"contentType\":\"contentzoneitems\",\"culture\":\"fr\"," +
+            "\"variantOf\":\"@seed:" + ItemSeedId + "\"," +
+            "\"zone\":" + PageZone() + ",\"fields\":{\"componentName\":\"Translated\",\"isActive\":true}}";
+        var original = ZoneItem(fields: "{\"componentName\":\"Default\",\"isActive\":true}");
+
+        await Seeder(Document(translated, original)).SeedAsync();
+
+        Assert.That(_saved.Select(v => v.ComponentName), Is.EqualTo(new[] { "Default", "Translated" }));
+    }
 }

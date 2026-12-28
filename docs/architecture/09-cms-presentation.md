@@ -120,7 +120,7 @@ cross-culture identity, so each culture's manual row is its own item.
 **Nesting** happens *after* filtering: each surviving pattern is attached to its nearest surviving
 ancestor pattern (`/blog/news` under `/blog`), or stays at the root when it has none. A filtered-out
 parent therefore lets its children rise a level — so a named child of an **unnamed** parent appears at the
-top level. The site root `/` is
+top level. The site root (`/`, or `/fr` under a culture prefix) is
 never treated as a parent, so it does not swallow every other link.
 
 **Order:** every level (root items and each item's children) is sorted by `NavigationName`, case-insensitive, then by

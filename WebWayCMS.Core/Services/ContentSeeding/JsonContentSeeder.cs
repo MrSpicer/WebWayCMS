@@ -367,12 +367,13 @@ public sealed class JsonContentSeeder : IJsonContentSeeder
             var deferred = new List<(ContentSeedItem Item, ContentSeedSource Source)>();
 
             // Once a zone item defers, the later items naming the same zone defer with it, so a zone's
-            // items are always added in file order.
+            // items are always added in file order. A translation takes its default item's place instead of adding one, so it
+            // neither blocks nor waits: blocking would hold back the very default item it waits for.
             var blockedZones = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var (item, source) in pending)
             {
-                var zoneKey = item.Zone == null ? null : ZoneKey(item.Zone);
+                var zoneKey = item.Zone == null || !Blank(item.VariantOf) ? null : ZoneKey(item.Zone);
                 if (zoneKey != null && blockedZones.Contains(zoneKey))
                 {
                     deferred.Add((item, source));

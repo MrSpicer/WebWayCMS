@@ -12,7 +12,7 @@
 #      is healthy, so the two never run migrations concurrently. The minimal service
 #      renders the same site from the same database on http://localhost:45856, built on only
 #      the packages its pages need (WebWayCMS.TestHost/MinimalHost). The isolated service
-#      serves the second tenant alone, from that tenant's own database, on
+#      serves the Business tenant alone, from that tenant's own database, on
 #      http://localhost:45857. The kernel service is a
 #      host on WebWayCMS.Kernel alone, with its own database, on http://localhost:45855.
 #   2. polls http://localhost:45847, :45854, :45856, :45857 and :45855 until all five answer 200,
@@ -200,7 +200,7 @@ else
 fi
 
 echo ""
-echo "Integration host is up at $TEST_URL (admin), $RENDERING_URL (rendering-only), $MINIMAL_URL (minimal packages), http://tenant.localhost:45857 (one isolated tenant) and $KERNEL_URL (kernel only)"
+echo "Integration host is up at $TEST_URL (admin), $RENDERING_URL (rendering-only), $MINIMAL_URL (minimal packages), http://corporate.localhost:45857 (one isolated tenant) and $KERNEL_URL (kernel only)"
 echo ""
 echo "Stack left running. Stop it with:"
 echo "  ./scripts/TearDownIntegrationhost.sh      (add -p to keep the DB volume)"
