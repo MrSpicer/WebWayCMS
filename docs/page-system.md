@@ -236,7 +236,7 @@ Shared fields are read through `CurrentPage.Version` (or `CurrentPage.Version.No
 | `Title` | `string` | Page title |
 | `Slug` | `string` | URL segment; the page's route pattern is derived from this (plus the parent page, `ParentNodeId` on the form: a containment relation, so a move is a draft until publish) |
 | `State` | `ContentVersionState` | `Published`/`Draft`/`Archived`/…; the page's route is written on publish |
-| `Node.IsHidden` | `bool` | Hidden from navigation but still accessible |
+| `Node.IsHidden` | `bool` | Left out of the menu, with the pages below it, and of lists; still opens by its URL. Applies on save, without a publish |
 | `VersionNumber` | `int` | Monotonically increasing version number |
 
 There is **no `Route` on `PageDTO`** — the URL lives on the page's `CMSRoutes` row (`Pattern`), and
@@ -362,7 +362,7 @@ configuration the route transformer stored in `HttpContext.Items`. The fields co
 | Search | `SeoTitle` | `<title>` (+ the layout's `title-suffix`) | the view's `ViewData["Title"]`, then the page title |
 | Search | `MetaDescription` | `<meta name="description">` | no tag |
 | Search | `Keywords` | `<meta name="keywords">` | no tag |
-| Search | `CanonicalUrl` | `<link rel="canonical">`, `og:url` | the request path on `PublicUrl:BaseUrl` (an entry that is not an absolute http(s) URL is ignored) |
+| Search | `CanonicalUrl` | `<link rel="canonical">`, `og:url` | the request path on `PublicUrl:BaseUrl` (an entry must be an absolute http(s) URL) |
 | Search | `NoIndex`, `NoFollow` | `<meta name="robots">` | no tag |
 | Social | `SocialTitle` | `og:title` | the resolved title (without the suffix) |
 | Social | `SocialDescription` | `og:description` | the meta description |

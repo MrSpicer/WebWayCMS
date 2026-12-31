@@ -636,7 +636,9 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
     /// <item>the rows of every published item the page does not show (removed widgets, and widgets under a
     /// removed container) are swept, in one query that finds nothing once they are gone;</item>
     /// <item>for a default-culture publish that moved the page URL, the widget routes of languages whose page URL
-    /// falls back to the default one are re-derived too (only those already present, never creating a translation).</item>
+    /// falls back to the default one are re-derived too (only those already present);</item>
+    /// <item>a default-culture publish brings the widget rows of every language the page has its own URL in up to date, since
+    /// that page shows the default widgets it has no version of (<see cref="SyncPublishedLanguagesAsync"/>).</item>
     /// </list>
     /// A publish that leaves the URL alone therefore touches only what it published.
     /// </summary>
@@ -679,10 +681,11 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
         await _routeService.DeleteByOwningContentsInCultureAsync(removed, VariantCulture, ct);
 
         // A default publish that moved the page URL also moves the widget URLs of every language whose page URL
-        // falls back to the default one. Only widgets that already have a row in that culture are re-derived, so an
-        // untranslated widget never gains a URL from a default publish.
+        // falls back to the default one. Only widgets that already have a row in that culture are re-derived: such a page
+        // answers at the default URL, with the default widget rows.
         foreach (var (culture, changedPages) in fallbackCultureChanges)
             moveErrors.AddRange(await ReregisterCultureWidgetRoutesAsync(culture, changedPages, ct));
+        moveErrors.AddRange(await SyncPublishedLanguagesAsync(pageNodeId, published, ct));
 
         var problems = new List<string>();
         if (errors.Count > 0)
@@ -724,6 +727,42 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
     }
 
     /// <summary>
+    /// After a default-culture publish: in each other language the page has its own URL in, registers the routes of the shown
+    /// widgets that come from the default language, when this publish changed them (<paramref name="publishedItems"/>) or they have
+    /// none there yet, and removes those of the widgets that page no longer shows. A widget with a version of its own in the
+    /// language is that language's publish to register. Returns the registration errors.
+    /// </summary>
+    private async Task<List<string>> SyncPublishedLanguagesAsync(
+        Guid pageNodeId, IReadOnlySet<Guid> publishedItems, CancellationToken ct)
+    {
+        var errors = new List<string>();
+        if (!OwnsRoutes || _siteContext == null)
+            return errors;
+
+        var enabled = _siteContext.Cultures.Where(c => !c.IsDefault && c.Culture.Length > 0).Select(c => c.Culture).ToHashSet(StringComparer.Ordinal);
+        var own = (await _routeService.GetByOwningContentAsync(pageNodeId, ct)).Select(r => r.Culture).Where(enabled.Contains).Distinct();
+        foreach (var culture in own.ToList())
+        {
+            using var _ = _variantScope.Use(new ContentVariant(culture, string.Empty));
+            var tree = await _contentZoneService.GetLiveTreeItemsForPageAsync(pageNodeId, ct);
+            foreach (var item in tree.Live.Where(i => i.Version.Culture.Length == 0))
+            {
+                var itemNodeId = item.Version.Node.Id;
+                if (!publishedItems.Contains(itemNodeId)
+                    && (await _routeService.GetByOwningContentAsync(itemNodeId, ct)).Any(r => r.Culture == culture))
+                    continue;
+
+                var routes = await _routeRegistration.TryRegisterWidgetRoutesAsync(
+                    item.ComponentName, itemNodeId, pageNodeId, item.IsActive, item.MetadataJson, ct);
+                if (!routes.Success)
+                    errors.Add(routes.ErrorMessage ?? $"Failed to register routes for widget '{item.ComponentName}'.");
+            }
+            await _routeService.DeleteByOwningContentsInCultureAsync(tree.Removed.Select(i => i.Version.Node.Id).ToList(), culture, ct);
+        }
+        return errors;
+    }
+
+    /// <summary>
     /// True when the page row widget routes are prefixed from (<see cref="RouteRegistrationService"/> takes the
     /// owner's first row) changed its pattern or defaults across a publish — including appearing, when the
     /// page was not live before.
@@ -752,6 +791,7 @@ public sealed class PageModel : ContentWriteHandler<PageDTO>, IPageModel, IRouta
         var errors = ProjectsRoutes
             ? await RegisterPublishedZoneRoutesAsync(pageNodeId, zones, ct)
             : zones.Errors.ToList();
+        errors.AddRange(await SyncPublishedLanguagesAsync(pageNodeId, zones.Published.Select(i => i.Version.Node.Id).ToHashSet(), ct));
         await _pageSets.RecordPublishedAsync(pageNodeId, ct);
         return zones with { Errors = errors };
     }

@@ -137,8 +137,11 @@ the admin paths either. Until then it does, as in an installation that declares 
 A kind is not access control. Whoever can reach the server can send any `Host` header, so the admin still depends on its
 sign-in. To keep the admin off a public server, deploy a rendering-only host ([Area 11](11-deployment-modes.md)).
 
-Account links in emails and MCP metadata use the site's own `PublicUrl:BaseUrl` setting, else the host's, else `https://` and the
-site's primary host name. They never use the request's `Host` header outside Development.
+Links to pages (canonical, `hreflang`, sitemap) use the site's own `PublicUrl:BaseUrl` setting, else the host's, else `https://` and a host
+name of the site, its primary one unless that is an `Admin` name and it has another. Links to the admin paths (account emails, MCP metadata) use
+`PublicUrl:AdminBaseUrl` in the same way, else `https://` and the site's `Admin` (or `Both`) host name when its names are split, else the address of
+the page links. Neither uses the request's `Host` header outside Development. Code asks for them with `IPublicUrlBuilder.Absolute` and
+`AbsoluteForAdmin`.
 
 ### Settings of a site
 

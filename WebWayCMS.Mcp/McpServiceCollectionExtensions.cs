@@ -48,7 +48,7 @@ public static class McpServiceCollectionExtensions
                     var urls = ctx.HttpContext.RequestServices.GetRequiredService<IPublicUrlBuilder>();
                     ctx.ResourceMetadata = new ProtectedResourceMetadata
                     {
-                        Resource = urls.Absolute(path),
+                        Resource = urls.AbsoluteForAdmin(path),
                         BearerMethodsSupported = ["header"],
                         ResourceName = "WebWayCMS",
                     };

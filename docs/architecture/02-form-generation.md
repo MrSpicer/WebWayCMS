@@ -71,8 +71,8 @@ The pipeline is: **attributes on a class → `FormPropertyBuilder` → `List<For
 | `Date` | `<input type="date">` | Default for `DateOnly` |
 | `DateTime` | `<input type="datetime-local">` | Default for `DateTime`/`DateTimeOffset` |
 | `Color` | `<input type="color">` | Browser color picker |
-| `Url` | `<input type="url">` | URL validation |
-| `Email` | `<input type="email">` | Email validation |
+| `Url` | `<input type="url">` | An absolute `http(s)` URL, a path on the site (`/contact`), `mailto:` or `tel:`; anything else is refused on save |
+| `Email` | `<input type="email">` | One plain address (no display name); anything else is refused on save |
 | `ViewPicker` | `<select>` | Populated with available views via `IViewDiscoveryService`; `ViewComponentName` required. A stored value not among the discovered views is retained as an option (so it stays selectable on edit). The page form's View Name field overrides its options client-side from the registry endpoint |
 | `PageControllerPicker` | `<select data-page-controller-picker>` | Empty select populated client-side from the page controller registry (`/wadmin/pages/registry`); used by the page editor |
 | `Hidden` | `<input type="hidden">` | Not displayed; included in form POST |
@@ -191,7 +191,9 @@ var attrs = FormAttributeBuilder.For(Model)
 - Every value is HTML-encoded exactly once; `Build()` returns a raw string for `@Html.Raw`.
 - `DescribedBy()` emits `aria-describedby` **only** when `HelpText` is non-empty.
 - `Pattern()` also emits `title` from `PatternErrorMessage` when present.
-- `Naming()` handles both model binding (`name` + `id`) and JSON binding (`data-prop` + `id`).
+- `Naming()` handles both model binding (`name` + `id`) and JSON binding (`data-prop` + `id`). The `id` is the context's `ElementId`, which
+  the label's `for` and the help text's id use too. A JSON-bound form gives its ids a prefix of its own, so several on one screen don't
+  clash: find such an input by `data-prop`, never by `id`.
 - All placeholders and data-attribute values are encoded.
 
 ## 7. `FormValueFormatter`

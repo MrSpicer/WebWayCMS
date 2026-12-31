@@ -87,10 +87,11 @@ public sealed class IsolatedSiteRegistry : ISiteRegistry
             .OrderByDescending(c => c.IsDefault).ThenBy(c => c.Order).ThenBy(c => c.Culture, StringComparer.Ordinal)
             .Select(c => new SiteCultureInfo(c.Culture, c.IsDefault, c.Order, c.IsPublic)).ToList();
 
-    public string? PrimaryHostname(Guid? siteId)
-        => (Find(siteId)?.Hostnames ?? [])
-            .OrderByDescending(h => h.IsPrimary).ThenBy(h => h.Hostname, StringComparer.Ordinal)
-            .Select(h => h.Hostname).FirstOrDefault();
+    public string? PrimaryHostname(Guid? siteId) => SiteHostnameChoice.Primary(Find(siteId)?.Hostnames ?? []);
+
+    public string? PublicHostname(Guid? siteId) => SiteHostnameChoice.Public(Find(siteId)?.Hostnames ?? []);
+
+    public string? AdminHostname(Guid? siteId) => SiteHostnameChoice.Admin(Find(siteId)?.Hostnames ?? []);
 
     public SiteThemes? ThemesOf(Guid? siteId)
         => Find(siteId) is { } site ? new SiteThemes(site.PublicTheme, site.AdminTheme) : null;

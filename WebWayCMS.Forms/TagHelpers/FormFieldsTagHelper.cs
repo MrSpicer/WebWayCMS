@@ -28,6 +28,9 @@ public class FormFieldsTagHelper : TagHelper
 {
     private readonly IFormComponentResolver _resolver;
 
+    /// <summary>What sets a JSON-bound form's element ids apart from those of the other forms on the page.</summary>
+    private readonly string _jsonIdPrefix = $"cfg{Guid.NewGuid():N}_";
+
     public FormFieldsTagHelper(IFormComponentResolver resolver)
     {
         _resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
@@ -267,7 +270,7 @@ public class FormFieldsTagHelper : TagHelper
             RenderMode = prop.RenderMode,
             ComponentName = componentName,
             InputName = nameAttr,
-            ElementId = prop.Name,
+            ElementId = Binding == FormFieldBinding.Json ? _jsonIdPrefix + prop.Name : prop.Name,
             JsonBound = Binding == FormFieldBinding.Json,
             InheritOptions = inheritOptions?.GetValueOrDefault(prop.Name) ?? [],
             InheritBinding = inheritBindings?.GetValueOrDefault(prop.Name),

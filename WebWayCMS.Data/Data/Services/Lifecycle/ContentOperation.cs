@@ -19,7 +19,10 @@ namespace WebWayCMS.Data.Services.Lifecycle;
 /// The component the item has once written (a zone item's widget, a page's page type), when the write names one; null
 /// to keep the stored one.
 /// </param>
-/// <param name="ParentNodeId">The item a create puts the new item in (a zone item's zone), so that its rules count; null when unknown.</param>
+/// <param name="ParentNodeId">
+/// The item a create puts the new item in (a zone item's zone, an article's list), so that its rules count; for an existing
+/// item, the other parent the action puts it under, which needs a create there too. Null when unknown or unchanged.
+/// </param>
 public readonly record struct ContentOperation(
     ContentLifecycleAction Action,
     string ContentTypeKey,

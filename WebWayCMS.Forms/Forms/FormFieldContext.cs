@@ -42,7 +42,8 @@ public sealed class FormFieldContext
     public string InputName { get; init; } = string.Empty;
 
     /// <summary>
-    /// The HTML element id attribute value.
+    /// The HTML element id attribute value, which the field's label and help text name too. On a JSON-bound form it has a
+    /// prefix of that form's own, since several can be on one page, beside the item's form.
     /// </summary>
     public string ElementId { get; init; } = string.Empty;
 

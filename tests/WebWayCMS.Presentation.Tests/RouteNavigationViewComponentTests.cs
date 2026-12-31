@@ -423,4 +423,37 @@ public class RouteNavigationViewComponentTests
 
         Assert.That(Invoke(new RouteNavigationConfiguration { AdminRoutes = true }).Items, Has.Count.EqualTo(1));
     }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Invoke_LeavesOutAHiddenPage_ItsWidgets_AndEveryPageBelowIt(bool withFilters)
+    {
+        var (open, hidden, child, grandchild) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var pages = Substitute.For<IContentStore<PageDTO>>();
+        pages.GetAllAsync(Arg.Any<CancellationToken>()).Returns(
+            [Page(grandchild, child), Page(child, hidden), Page(hidden, null, isHidden: true), Page(open, null)]);
+        var filters = Substitute.For<IContentPermissionFilters>();
+        _component = new RouteNavigationViewComponent(_routeRegistry, pages: pages, readFilters: withFilters ? filters : null);
+        _widget = WidgetComponentHarness.Attach(_component);
+        _widget.Hit("RouteNavigation", WidgetRenderMode.View, "default", "view.Default");
+        _widget.Hit("RouteNavigation", WidgetRenderMode.Admin, "default", "admin.default");
+        Routes(
+            PageRoute("/open", open),
+            PageRoute("/hidden", hidden),
+            PageRoute("/hidden/child", child),
+            PageRoute("/elsewhere", grandchild),
+            Route("/hidden/list") with { OwningContentNodeId = Guid.NewGuid(), DataTokensJson = $$"""{"ParentPageNodeId":"{{hidden}}"}""" },
+            PageRoute("/wadmin/x", hidden));
+
+        Assert.That(Invoke().Items.Select(i => i.Path), Is.EqualTo(new[] { "/open" }));
+        Assert.That(Invoke(new RouteNavigationConfiguration { AdminRoutes = true }).Items, Has.Count.EqualTo(1), "the admin menu shows it");
+    }
+
+    private static PageDTO Page(Guid id, Guid? parent, bool isHidden = false)
+    {
+        var page = new PageDTO { Version = new ContentVersion { NodeId = id, Node = new ContentNode { Id = id, IsHidden = isHidden } } };
+        if (parent is { } parentId)
+            page.Version.SetRelation("ParentNodeId", parentId, RelationKind.Containment);
+        return page;
+    }
 }

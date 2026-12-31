@@ -19,11 +19,23 @@ public sealed class PublicUrlOptions
         "'PublicUrl:BaseUrl' must be an absolute http(s) URL with no query or fragment (e.g. https://www.example.com), " +
         "and it is required outside Development unless the default site has its own or a host name.";
 
+    /// <summary>The startup validation message for <see cref="AdminBaseUrl"/>.</summary>
+    public const string AdminValidationMessage =
+        "'PublicUrl:AdminBaseUrl' must be an absolute http(s) URL with no query or fragment (e.g. https://admin.example.com), " +
+        "or be left out.";
+
     /// <summary>
     /// The public origin plus any base path the site is served under, e.g. <c>https://www.example.com</c> or
     /// <c>https://example.com/cms</c>. A trailing slash is ignored. Unset means "use the request" (Development only).
     /// </summary>
     public string? BaseUrl { get; set; }
+
+    /// <summary>
+    /// The address of the admin, for the links that open it: account emails and the MCP endpoint's. Set as
+    /// <see cref="BaseUrl"/> is, when the admin is served under another one. Unset means the site's host name for the admin
+    /// when its names are set apart, else the public address. A site can have its own (the <c>PublicUrl:AdminBaseUrl</c> setting).
+    /// </summary>
+    public string? AdminBaseUrl { get; set; }
 
     /// <summary>
     /// Whether the value is usable: unset (allowed only when <paramref name="isDevelopment"/>), or an absolute
@@ -41,6 +53,12 @@ public sealed class PublicUrlOptions
     /// <see cref="BaseUrl"/> without its trailing slash, or null when it is unset or invalid.
     /// </summary>
     public string? NormalizedBaseUrl() => string.IsNullOrWhiteSpace(BaseUrl) ? null : TryParse(BaseUrl);
+
+    /// <summary><see cref="AdminBaseUrl"/> without its trailing slash, or null when it is unset or invalid.</summary>
+    public string? NormalizedAdminBaseUrl() => string.IsNullOrWhiteSpace(AdminBaseUrl) ? null : TryParse(AdminBaseUrl);
+
+    /// <summary>Whether <see cref="AdminBaseUrl"/> is unset or usable.</summary>
+    public bool IsAdminValid() => string.IsNullOrWhiteSpace(AdminBaseUrl) || TryParse(AdminBaseUrl) != null;
 
     private static string? TryParse(string value)
     {

@@ -49,7 +49,8 @@ public class PageConfiguration
 
     [FormProperty("Canonical URL", EditorType.Url,
         HelpText = "The preferred absolute URL of this content. Leave empty to use this page's own URL.",
-        Group = SearchGroup, Order = 1003, MaxLength = 2000, FormComponent = "Url")]
+        Group = SearchGroup, Order = 1003, MaxLength = 2000, FormComponent = "Url",
+        Pattern = @"\s*[Hh][Tt][Tt][Pp][Ss]?://.+", PatternErrorMessage = "Canonical URL must be an absolute address that starts with http:// or https://.")]
     public string? CanonicalUrl { get; set; }
 
     [FormProperty("Hide from search engines (noindex)", EditorType.Checkbox,

@@ -82,7 +82,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
                 // visit https://go.microsoft.com/fwlink/?LinkID=532713
                 var code = await _userManager.GeneratePasswordResetTokenAsync(user);
                 code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-                var callbackUrl = _publicUrls.AbsoluteFromRequestPath(Url.Page(
+                var callbackUrl = _publicUrls.AbsoluteForAdminFromRequestPath(Url.Page(
                     "/Account/ResetPassword",
                     pageHandler: null,
                     values: new { area = "Identity", code })!);

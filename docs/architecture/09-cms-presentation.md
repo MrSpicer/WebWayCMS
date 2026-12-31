@@ -127,6 +127,9 @@ never treated as a parent, so it does not swallow every other link.
 pattern. Route rows carry no position, and the registry returns them in match order, so a publish that rewrites route
 rows can't reshuffle the menu.
 
+**Hidden pages:** a page marked Hidden, the pages below it and the routes of the widgets on them are left out. The menu of the admin
+(`AdminRoutes`) shows them.
+
 **Parameter:** `RouteNavigationConfiguration? config` — `AdminRoutes`, `IncludeReserved`, plus the
 inherited `WidgetConfiguration` view picker (`ViewName`, over the `view.*` files in
 `Views/Shared/Components/RouteNavigation/`).

@@ -243,6 +243,20 @@ public class ArticleModelTests
     }
 
     [Test]
+    public async Task GetListAsync_LeavesOutAHiddenArticle_BeforeItCaps()
+    {
+        var listId = Guid.NewGuid();
+        _listStore.GetAsync(listId, Arg.Any<CancellationToken>()).Returns(List(listId, "Blog"));
+        var hidden = Article(listId, "A");
+        hidden.Version.Node.IsHidden = true;
+        _articles.AddRange([hidden, Article(listId, "B"), Article(listId, "C")]);
+
+        var first = await _reader.GetListAsync(listId, 1, ArticleSortOrder.Title);
+
+        Assert.That(first!.Articles.Select(a => a.Title), Is.EqualTo(new[] { "B" }));
+    }
+
+    [Test]
     public async Task GetListAsync_NullTitleAndSlug_MapToEmpty()
     {
         var listId = Guid.NewGuid();

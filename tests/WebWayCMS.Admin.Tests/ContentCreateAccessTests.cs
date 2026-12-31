@@ -27,6 +27,17 @@ public class ContentCreateAccessTests
     }
 
     [Test]
+    public async Task AllowsAsync_InAParent_AsksForACreateThere()
+    {
+        var parent = Guid.NewGuid();
+        var lifecycle = new Lifecycle.CapturingContentLifecycle();
+
+        await ContentCreateAccess.AllowsAsync(lifecycle, "faqs", default, parent);
+
+        Assert.That(lifecycle.Authorized, Is.EqualTo(new[] { new ContentOperation(ContentLifecycleAction.Save, "faqs", ParentNodeId: parent) }));
+    }
+
+    [Test]
     public async Task AllowsAsync_NoGateOrNoType_IsFalse()
     {
         var lifecycle = Substitute.For<IContentLifecycle>();

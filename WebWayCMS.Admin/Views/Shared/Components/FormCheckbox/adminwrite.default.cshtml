@@ -5,7 +5,7 @@
         .Type("checkbox")
         .Naming()
         .Value("true")
-        .Required()
+        .Required().DescribedBy()
         .Build();
     if (isChecked)
     {
@@ -18,6 +18,10 @@
             <input @Html.Raw(attrs) />
             @Model.Label@(Model.IsRequired ? Html.Raw(" <span class=\"has-text-danger\">*</span>") : "")
         </label>
+        @if (!string.IsNullOrEmpty(Model.HelpText))
+        {
+            <p class="help" id="@(Model.ElementId)_help">@Model.HelpText</p>
+        }
     </div>
     @if (!string.IsNullOrEmpty(Model.InputName))
     {

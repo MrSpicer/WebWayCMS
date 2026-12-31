@@ -84,7 +84,7 @@ public sealed class RecycleBinService : IRecycleBinService
         RecycleBinRestoreResult result = new(false);
         await _transaction.RunAsync(async token =>
         {
-            result = await _lifecycle.RunAsync(Operation(ContentLifecycleAction.RestoreDeleted, entry), async inner =>
+            result = await _lifecycle.RunAsync(Operation(ContentLifecycleAction.RestoreDeleted, entry) with { ParentNodeId = newParent?.NodeId }, async inner =>
             {
                 if (newParent != null && await CheckParentAsync(entry, newParent, inner) is { } refused)
                     return new RecycleBinRestoreResult(false, refused);

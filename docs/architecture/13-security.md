@@ -293,7 +293,8 @@ regardless, so — unlike an MCP personal access token — it is not a server-si
 
 - [ ] `ConnectionStrings:DefaultConnection` in user-secrets or environment, not `appsettings.json`
 - [ ] `PublicUrl:BaseUrl` set to the site's public address (account-email links are built on it; outside
-      Development the host starts without it only when the default site has its own or a host name)
+      Development the host starts without it only when the default site has its own or a host name); with a separate
+      admin host name that the site doesn't declare, also `PublicUrl:AdminBaseUrl`
 - [ ] `AdminUser:Password` in user-secrets or environment for the first boot only; remove it once the admin
       exists (a boot that finds the account logs a warning) and rotate the password
 - [ ] `Mcp:Enabled` left `false` unless you genuinely need it; if enabled, give personal access tokens an

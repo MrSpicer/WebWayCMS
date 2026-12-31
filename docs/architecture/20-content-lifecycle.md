@@ -43,7 +43,8 @@ and which types are published only once approved, is [Area 24](24-permissions.md
 ## 2. Actions and Operations
 
 A caller names an action as a `ContentOperation(Action, ContentTypeKey, NodeId?, RootNodeId?)`. The gate adds
-the **actor** to it, which makes it a `ContentLifecycleRequest`. Adding a zone item also names the zone it goes in (`ParentNodeId`).
+the **actor** to it, which makes it a `ContentLifecycleRequest`. `ParentNodeId` names the containment parent the item is put under:
+on a create (an article's list, a page's parent, a widget's zone), and on a save, move or restore only when that parent is a new one.
 
 | `ContentLifecycleAction` | Used for |
 |---|---|
@@ -72,7 +73,9 @@ on the page as well as the item.
   store asks with `CheckItemAsync(operation)` (`ContentLifecycleExtensions`) before each item: the zone items of a page or
   layout publish, everything that goes with a delete, and each zone item a revert or discard changes. **Zones and page route
   items are not asked**: they are part of their page and follow its rights. A refusal throws
-  `ContentLifecycleDeniedException`, and the outermost run refuses the whole action with that reason. The system's nested
+  `ContentLifecycleDeniedException`, and the outermost run refuses the whole action with that reason.
+  A caller that must tell a refusal from another failure opens a `LifecycleRefusalScope` around the write: the gate reports the reason
+  there, whatever the write itself returns (the zone editor's API answers 403 with it). The system's nested
   calls, and a nested call repeating the run's own action on its own item, are not asked again.
 - **A user's action is all or nothing.** The outermost run of a user's action opens a transaction (unless one is open
   already) and rolls it back when the work throws or an item was refused, even if the work swallowed the exception. In

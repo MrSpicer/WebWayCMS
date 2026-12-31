@@ -126,6 +126,9 @@
   <data name="Articles" xml:space="preserve">
     <value>文章</value>
   </data>
+  <data name="Canonical URL must be an absolute address that starts with http:// or https://." xml:space="preserve">
+    <value>规范 URL 必须是以 http:// 或 https:// 开头的绝对地址。</value>
+  </data>
   <data name="CMS Route" xml:space="preserve">
     <value>CMS 路由</value>
   </data>
@@ -461,6 +464,9 @@
   </data>
   <data name="Leave empty for a top-level page. A move takes effect when the page is published." xml:space="preserve">
     <value>留空表示顶级页面。移动将在页面发布时生效。</value>
+  </data>
+  <data name="Leaves the item out of menus and lists; its own URL still works. Applies as soon as you save, in every language." xml:space="preserve">
+    <value>从菜单和列表中移除该项；其自身的 URL 仍可访问。保存后立即在所有语言中生效。</value>
   </data>
   <data name="Link text for this route in navigation widgets. Routes with no navigation name are not shown." xml:space="preserve">
     <value>此路由在导航小组件中的链接文本。没有导航名称的路由不会显示。</value>
@@ -1142,6 +1148,12 @@
   </data>
   <data name="{0} item(s) it contained were deleted with it." xml:space="preserve">
     <value>其包含的 {0} 个项目已一并删除。</value>
+  </data>
+  <data name="{0} must be a web address (http or https), a path that starts with /, or a mailto: or tel: link." xml:space="preserve">
+    <value>{0}必须是网址（http 或 https）、以 / 开头的路径，或 mailto: 或 tel: 链接。</value>
+  </data>
+  <data name="{0} must be an email address." xml:space="preserve">
+    <value>{0}必须是电子邮件地址。</value>
   </data>
   <data name="{0} must be at least {1}." xml:space="preserve">
     <value>{0} 不能小于 {1}。</value>

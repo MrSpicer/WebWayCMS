@@ -8,6 +8,7 @@ using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Services.ContentWriting;
+using WebWayCMS.Services.Relations;
 
 namespace WebWayCMS.Services.Permissions;
 
@@ -82,15 +83,15 @@ public sealed class ContentFieldGuard : IContentFieldGuard
         return refused.Count == 0 ? null : RefusalMessage(refused);
     }
 
-    /// <summary>The parents a new item's version is placed in, each followed by its own; none for a form or an unplaced item.</summary>
+    /// <summary>The parents a new item is placed in (its version, or its form), each followed by its own; none for an unplaced item.</summary>
     private async Task<IReadOnlyList<Guid>> NewItemAncestorsAsync(object item, CancellationToken ct)
     {
+        var parents = item is IVersionedContent { Version: { } version }
+            ? version.EffectiveRelations().Where(r => r.Kind == RelationKind.Containment).Select(r => r.TargetNodeId)
+            : ContainmentParents.Of(item).Select(p => p.TargetNodeId);
         var ancestors = new List<Guid>();
-        if (item is IVersionedContent { Version: { } version })
-        {
-            foreach (var parent in version.EffectiveRelations().Where(r => r.Kind == RelationKind.Containment).Select(r => r.TargetNodeId))
-                ancestors.AddRange([parent, .. await _ancestry.AncestorsAsync(parent, ct)]);
-        }
+        foreach (var parent in parents)
+            ancestors.AddRange([parent, .. await _ancestry.AncestorsAsync(parent, ct)]);
         return ancestors;
     }
 

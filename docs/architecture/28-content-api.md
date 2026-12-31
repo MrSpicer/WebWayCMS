@@ -140,7 +140,7 @@ for programs, so they are always English. A failure's kind (`ContentFailureKind`
 | `GET` under `/content-api` | Returns |
 |---|---|
 | `/types` | The delivered types and their fields |
-| `/items/{type}?skip=&take=` | Published items, newest first (at most 200 a page), with the `total` |
+| `/items/{type}?skip=&take=` | Published items, newest first (at most 200 a page), with the `total`; not those marked Hidden, which the other two endpoints and `/pages` return |
 | `/items/{type}/{id}` | One published item |
 | `/items/{type}/by-slug/{slug}` | The same, by slug; the newest when several have it |
 | `/pages/by-url?path=/fr/a-propos` | The page the site shows at that path |
@@ -228,4 +228,4 @@ A site can store `ContentApi:Enabled` or `ContentDelivery:Enabled` as `false` fo
 ## 11. Limits
 
 No media upload, page history, permission rules or bulk writes in the management API; no filtering, sorting, search or draft preview in
-the delivery API. A rule on a list or parent page has no effect on a new article or child page, as in the admin (known issue M16).
+the delivery API.

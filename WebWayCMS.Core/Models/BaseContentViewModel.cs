@@ -41,7 +41,7 @@ public abstract class BaseContentViewModel
     [NotDelivered]
     public DateTime? PublicationEndDate { get; set; }
 
-    [FormProperty(Label = "Hidden", EditorType = EditorType.Checkbox, Group = "Status", Order = 21, FormComponent = "Checkbox")]
+    [FormProperty(Label = "Hidden", HelpText = "Leaves the item out of menus and lists; its own URL still works. Applies as soon as you save, in every language.", EditorType = EditorType.Checkbox, Group = "Status", Order = 21, FormComponent = "Checkbox")]
     [NotDelivered]
     public bool IsHidden { get; set; }
 

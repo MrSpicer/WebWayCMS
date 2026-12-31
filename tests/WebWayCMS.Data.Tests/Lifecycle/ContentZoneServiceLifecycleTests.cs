@@ -76,6 +76,21 @@ public class ContentZoneServiceLifecycleTests
     }
 
     [Test]
+    public async Task MoveItemAsync_IntoAnotherZone_NamesIt_AndWithinItsZoneDoesNot()
+    {
+        var other = Guid.NewGuid();
+        await ZoneFixture.SeedAsync(_ctx, new ZoneAssignment { ContentZoneNodeId = other, ParentPageNodeId = _page, SlotName = "Side" });
+        var item = await AddItemAsync();
+
+        await _service.MoveItemAsync(item, _zone, 0);
+        await _service.MoveItemAsync(item, other, 0);
+        await _service.MoveItemAsync(Guid.NewGuid(), other, 0);
+
+        Assert.That(_lifecycle.Runs.Where(r => r.Operation.Action == ContentLifecycleAction.Move).Select(r => r.Operation.ParentNodeId),
+            Is.EqualTo(new Guid?[] { null, other, null }));
+    }
+
+    [Test]
     public async Task AddItemAsync_Denied_Throws_WithTheReason()
     {
         _lifecycle.DenyReason = Denied;

@@ -163,6 +163,8 @@ token to someone else's site. Outside the Development environment startup fails 
 "PublicUrl": { "BaseUrl": "https://www.example.com" }
 ```
 
+If the admin has an address of its own, set `PublicUrl:AdminBaseUrl` too: the account links then use it.
+
 ### Languages (optional)
 
 A site has one language until its seed file's `site` block lists more. The default language keeps bare URLs;

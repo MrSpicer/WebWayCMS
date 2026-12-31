@@ -126,6 +126,9 @@
   <data name="Articles" xml:space="preserve">
     <value>Articles</value>
   </data>
+  <data name="Canonical URL must be an absolute address that starts with http:// or https://." xml:space="preserve">
+    <value>L’URL canonique doit être une adresse absolue commençant par http:// ou https://.</value>
+  </data>
   <data name="CMS Route" xml:space="preserve">
     <value>Route du CMS</value>
   </data>
@@ -461,6 +464,9 @@
   </data>
   <data name="Leave empty for a top-level page. A move takes effect when the page is published." xml:space="preserve">
     <value>Laissez vide pour une page de premier niveau. Un déplacement prend effet à la publication de la page.</value>
+  </data>
+  <data name="Leaves the item out of menus and lists; its own URL still works. Applies as soon as you save, in every language." xml:space="preserve">
+    <value>Retire l’élément des menus et des listes ; sa propre URL fonctionne toujours. S’applique dès l’enregistrement, dans toutes les langues.</value>
   </data>
   <data name="Link text for this route in navigation widgets. Routes with no navigation name are not shown." xml:space="preserve">
     <value>Texte du lien de cette route dans les widgets de navigation. Les routes sans nom de navigation ne sont pas affichées.</value>
@@ -1142,6 +1148,12 @@
   </data>
   <data name="{0} item(s) it contained were deleted with it." xml:space="preserve">
     <value>{0} élément(s) qu’il contenait ont été supprimés avec lui.</value>
+  </data>
+  <data name="{0} must be a web address (http or https), a path that starts with /, or a mailto: or tel: link." xml:space="preserve">
+    <value>{0} doit être une adresse web (http ou https), un chemin commençant par / ou un lien mailto: ou tel:.</value>
+  </data>
+  <data name="{0} must be an email address." xml:space="preserve">
+    <value>{0} doit être une adresse e-mail.</value>
   </data>
   <data name="{0} must be at least {1}." xml:space="preserve">
     <value>{0} doit être au moins {1}.</value>

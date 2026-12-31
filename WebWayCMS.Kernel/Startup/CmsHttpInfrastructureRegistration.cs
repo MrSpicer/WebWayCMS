@@ -30,6 +30,7 @@ internal static class CmsHttpInfrastructureRegistration
             .Bind(configuration.GetSection(PublicUrlOptions.SectionName))
             // Whether it may be unset depends on the sites: PublicUrlCheck, once they are known.
             .Validate(o => o.IsValid(isDevelopment: true), PublicUrlOptions.ValidationMessage)
+            .Validate(o => o.IsAdminValid(), PublicUrlOptions.AdminValidationMessage)
             .ValidateOnStart();
         services.AddScoped<IPublicUrlBuilder, PublicUrlBuilder>();
     }

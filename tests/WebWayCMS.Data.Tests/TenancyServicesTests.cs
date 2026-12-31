@@ -293,6 +293,8 @@ public class TenancyServicesTests
             Assert.That(registry.TenantOfSite(registry.SiteIds[1]), Is.Not.EqualTo(tenant));
             Assert.That(registry.PrimaryHostname(registry.SiteIds[0]), Is.EqualTo("a.example"));
             Assert.That(registry.PrimaryHostname(null), Is.Null);
+            Assert.That((registry.PublicHostname(null), registry.AdminHostname(null)), Is.EqualTo(((string?)null, (string?)null)));
+            Assert.That(registry.PublicHostname(registry.SiteIds[0]), Is.EqualTo("a.example"));
         });
         provider.Dispose();
     }

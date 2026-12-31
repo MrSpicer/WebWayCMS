@@ -29,6 +29,6 @@ public sealed class UserAccountLinks : IUserAccountLinks
     private string Build(string page, params (string Name, string Value)[] query)
     {
         var queryString = string.Join("&", query.Select(q => $"{q.Name}={Uri.EscapeDataString(q.Value)}"));
-        return _urls.Absolute($"{AccountPath}{page}?{queryString}");
+        return _urls.AbsoluteForAdmin($"{AccountPath}{page}?{queryString}");
     }
 }

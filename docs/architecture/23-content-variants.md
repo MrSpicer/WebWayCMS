@@ -82,7 +82,9 @@ default or a translation) projects its culture's rows.
 unpublishing a segment (the whole page, or individual zone items through `PublishZoneItemsAsync`, as the seeder does)
 leaves the culture's page and widget routes untouched. Publishing a translated page also
 registers the widget routes of the translated page's live widgets from its fallback chain (an untranslated Article
-widget gets its translated-page URL).
+widget gets its translated-page URL). Publishing the page in the default culture does the same for each culture in which the page has its
+own published URL and shows the default's version of the widget, and removes those rows with the widget. A culture with its own published
+version of the widget is left alone: its rows follow that version.
 
 **Slugs vary per culture:** a translated page's Derived route gets its culture's row from the translated slug even
 when the route item itself is not translated (the default's route item supplies mode, order and navigation name;

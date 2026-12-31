@@ -14,7 +14,8 @@ namespace WebWayCMS.Security;
 /// plus <see cref="FormPropertyAttribute"/> — <see cref="FormPropertyAttribute.IsRequired"/>, which
 /// covers view models that carry no DataAnnotations (e.g. <c>ContentZoneItemUpsertViewModel</c>),
 /// and the server-side bounds <see cref="FormPropertyAttribute.Min"/>, <see cref="FormPropertyAttribute.Max"/>,
-/// <see cref="FormPropertyAttribute.MaxLength"/> and <see cref="FormPropertyAttribute.Pattern"/>, which
+/// <see cref="FormPropertyAttribute.MaxLength"/> and <see cref="FormPropertyAttribute.Pattern"/>, and the format of a Url or
+/// Email field, which
 /// the client-side form cannot be trusted to enforce on MCP and content-seed writes.
 /// </summary>
 /// <remarks>
@@ -72,7 +73,7 @@ public static class ModelValidator
             double.IsNaN(attr.Min) ? null : attr.Min,
             double.IsNaN(attr.Max) ? null : attr.Max,
             attr.MaxLength >= 0 ? attr.MaxLength : null,
-            attr.Pattern, attr.PatternErrorMessage);
+            attr.Pattern, attr.PatternErrorMessage, attr.EditorType);
         foreach (var message in messages)
             errors.Add(new ValidationResult(message, new[] { prop.Name }));
     }
@@ -113,7 +114,8 @@ public static class ModelValidator
             var constrained = props
                 .Where(t => !double.IsNaN(t.Attribute!.Min) || !double.IsNaN(t.Attribute.Max)
                     || t.Attribute.MaxLength >= 0
-                    || !string.IsNullOrEmpty(t.Attribute.Pattern))
+                    || !string.IsNullOrEmpty(t.Attribute.Pattern)
+                    || t.Attribute.EditorType is EditorType.Url or EditorType.Email)
                 .Select(t => t.Property)
                 .ToArray();
 

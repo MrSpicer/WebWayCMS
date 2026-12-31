@@ -6,6 +6,7 @@ using WebWayCMS.Controllers.Admin.Handlers;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
 using WebWayCMS.Data.Services.ContentTypes;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Data.Services.Permissions;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Forms;
@@ -124,6 +125,7 @@ public class ContentZoneApiController : ControllerBase
         if (lengthError != null)
             return BadRequest(new { error = lengthError });
 
+        using var refusal = LifecycleRefusalScope.Begin();
         try
         {
             // Get or create the zone
@@ -181,7 +183,7 @@ public class ContentZoneApiController : ControllerBase
                 // Through the model, so a container's view change carries its nested content along.
                 var updated = await _model.UpdateItemAsync(item, ct, request.ExpectedVersionNumber);
                 if (!updated)
-                    return ItemWriteFailed(request.ExpectedVersionNumber);
+                    return Refused(refusal) ?? ItemWriteFailed(request.ExpectedVersionNumber);
 
                 var routeError = await RegisterOwnerlessWidgetRoutesAsync(
                     item.ComponentName, existingItem.Version.Node.Id, zoneNodeId, request.ParentPageNodeId, item.IsActive, ct);
@@ -222,6 +224,10 @@ public class ContentZoneApiController : ControllerBase
         {
             return BadRequest(new { error = ex.Message });
         }
+        catch (InvalidOperationException) when (refusal.Reason != null)
+        {
+            return Refused(refusal)!;
+        }
         catch (Exception ex)
         {
             Logger.Error(ex, "Failed to save content zone item.");
@@ -236,6 +242,7 @@ public class ContentZoneApiController : ControllerBase
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteItem(Guid itemId, CancellationToken ct)
     {
+        using var refusal = LifecycleRefusalScope.Begin();
         try
         {
             var item = await _service.GetItemByNodeIdAsync(itemId, ct);
@@ -243,7 +250,7 @@ public class ContentZoneApiController : ControllerBase
             // Remove first, then sweep: a removal that fails (or loses a race) must not leave a live item routeless.
             var deleted = await _service.RemoveItemAsync(itemId, ct);
             if (!deleted)
-                return ItemNotFound();
+                return Refused(refusal) ?? ItemNotFound();
 
             if (item != null)
             {
@@ -277,11 +284,15 @@ public class ContentZoneApiController : ControllerBase
         if (request.TargetZoneId == Guid.Empty)
             return BadRequest(new { error = "Target zone is required." });
 
+        using var refusal = LifecycleRefusalScope.Begin();
         try
         {
             var (success, errorMessage) = await _service.MoveItemAsync(itemId, request.TargetZoneId, request.Position, ct, request.ExpectedVersionNumber);
             if (!success)
             {
+                if (Refused(refusal) is { } refused)
+                    return refused;
+
                 if (errorMessage == IContentZoneService.ItemNotFoundMessage)
                     return NotFound(new { error = errorMessage });
 
@@ -377,6 +388,7 @@ public class ContentZoneApiController : ControllerBase
         if (request == null)
             return BadRequest(new { error = "Request body is required." });
 
+        using var refusal = LifecycleRefusalScope.Begin();
         try
         {
             var existing = await _service.GetItemByNodeIdAsync(itemId, ct);
@@ -403,7 +415,7 @@ public class ContentZoneApiController : ControllerBase
             var updated = existing with { MetadataJson = metadataJson };
             var ok = await _model.UpdateItemAsync(updated, ct, request.ExpectedVersionNumber);
             if (!ok)
-                return ItemWriteFailed(request.ExpectedVersionNumber);
+                return Refused(refusal) ?? ItemWriteFailed(request.ExpectedVersionNumber);
 
             return Ok(new { success = true });
         }
@@ -428,6 +440,10 @@ public class ContentZoneApiController : ControllerBase
         => _fieldGuard != null && await _fieldGuard.RefusalAsync(ItemType, nodeId, before, after, ct) is { } refusal
             ? StatusCode(StatusCodes.Status403Forbidden, new { error = refusal })
             : null;
+
+    /// <summary>The 403 with the gate's reason when it refused the write, else null.</summary>
+    private IActionResult? Refused(LifecycleRefusalScope refusal)
+        => refusal.Reason is { } reason ? StatusCode(StatusCodes.Status403Forbidden, new { error = reason }) : null;
 
     private IActionResult ItemNotFound() => NotFound(new { error = IContentZoneService.ItemNotFoundMessage });
 

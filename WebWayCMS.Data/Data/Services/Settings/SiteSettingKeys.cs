@@ -11,7 +11,7 @@ public static class SiteSettingKeys
 
     private static readonly HashSet<string> Exact = new(StringComparer.OrdinalIgnoreCase)
     {
-        "PublicUrl:BaseUrl",
+        "PublicUrl:BaseUrl", "PublicUrl:AdminBaseUrl",
         "Smtp:Host", "Smtp:Port", "Smtp:EnableSsl", "Smtp:UserName", "Smtp:Password",
         "Smtp:FromAddress", "Smtp:FromName",
         "CKEditor:LicenseKey",

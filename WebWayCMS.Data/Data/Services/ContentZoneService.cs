@@ -846,8 +846,12 @@ public sealed class ContentZoneService : IContentZoneService
         Guid itemNodeId, Guid targetZoneNodeId, int position, CancellationToken ct = default, int? expectedVersionNumber = null)
     {
         var hidden = await HiddenItemsAsync(targetZoneNodeId, ct);
+        var operation = await ItemOperationAsync(ContentLifecycleAction.Move, itemNodeId, ct);
+        // Into another zone: that zone's rules say who may add widgets there.
+        if (await EffectiveDraftAsync(itemNodeId, ct) is { } moving && moving.ContentZoneNodeId != targetZoneNodeId)
+            operation = operation with { ParentNodeId = targetZoneNodeId };
         return await _lifecycle.RunAsync(
-            await ItemOperationAsync(ContentLifecycleAction.Move, itemNodeId, ct),
+            operation,
             c => MoveItemCoreAsync(itemNodeId, targetZoneNodeId, position, hidden, expectedVersionNumber, c),
             reason => (false, (string?)reason), ct);
     }

@@ -8,7 +8,7 @@ using WebWayCMS.Data.Services.Sites;
 namespace WebWayCMS.Hosting;
 
 /// <inheritdoc cref="IPublicUrlBuilder"/>
-public sealed class PublicUrlBuilder : IPublicUrlBuilder
+public sealed class PublicUrlBuilder : IPublicUrlBuilder, IAdminUrlBuilder
 {
     // Read on use, not in the constructor: resolving the builder never fails; an invalid or missing
     // address is reported once at startup, and again when a link is built.
@@ -38,22 +38,49 @@ public sealed class PublicUrlBuilder : IPublicUrlBuilder
     /// <inheritdoc/>
     public string Absolute(string appRelativePath)
     {
-        ArgumentNullException.ThrowIfNull(appRelativePath);
-        var path = appRelativePath.Length == 0 || appRelativePath[0] is '/' or '?' ? appRelativePath : "/" + appRelativePath;
+        var path = Rooted(appRelativePath);
         return Origin() + path;
     }
 
     /// <inheritdoc/>
-    public string AbsoluteFromRequestPath(string pathIncludingPathBase)
+    public string AbsoluteFromRequestPath(string pathIncludingPathBase) => Absolute(WithoutPathBase(pathIncludingPathBase));
+
+    /// <inheritdoc/>
+    public string AdminAbsolute(string appRelativePath)
+    {
+        var path = Rooted(appRelativePath);
+        return AdminOrigin() + path;
+    }
+
+    /// <inheritdoc/>
+    public string AdminAbsoluteFromRequestPath(string pathIncludingPathBase) => AdminAbsolute(WithoutPathBase(pathIncludingPathBase));
+
+    private static string Rooted(string appRelativePath)
+    {
+        ArgumentNullException.ThrowIfNull(appRelativePath);
+        return appRelativePath.Length == 0 || appRelativePath[0] is '/' or '?' ? appRelativePath : "/" + appRelativePath;
+    }
+
+    private string WithoutPathBase(string pathIncludingPathBase)
     {
         ArgumentNullException.ThrowIfNull(pathIncludingPathBase);
         var pathBase = _httpContextAccessor.HttpContext?.Request.PathBase.Value;
-        var path = !string.IsNullOrEmpty(pathBase)
+        return !string.IsNullOrEmpty(pathBase)
                    && pathIncludingPathBase.StartsWith(pathBase, StringComparison.OrdinalIgnoreCase)
                    && (pathIncludingPathBase.Length == pathBase.Length || pathIncludingPathBase[pathBase.Length] is '/' or '?')
             ? pathIncludingPathBase[pathBase.Length..]
             : pathIncludingPathBase;
-        return Absolute(path);
+    }
+
+    // The configured admin address, else the site's host name for the admin when its names are set apart, else the public one.
+    private string AdminOrigin()
+    {
+        var configured = _siteSettings?.Get("PublicUrl:AdminBaseUrl") is { Length: > 0 } siteValue
+            ? new PublicUrlOptions { AdminBaseUrl = siteValue }.NormalizedAdminBaseUrl()
+            : _options.Value.NormalizedAdminBaseUrl();
+        if (configured != null)
+            return configured;
+        return _siteRegistry?.AdminHostname(SiteId()) is { Length: > 0 } admin ? $"https://{admin}" : Origin();
     }
 
     // The configured base URL, else the site's host name; without either, in Development only, the request's own origin.
@@ -65,14 +92,9 @@ public sealed class PublicUrlBuilder : IPublicUrlBuilder
         if (configured != null)
             return configured;
 
-        Guid? site = null;
-        try
-        {
-            site = _siteContext?.SiteId;
-        }
-        catch (InvalidOperationException)
-        {
-        }
+        var site = SiteId();
+        if (_siteRegistry?.PublicHostname(site) is { Length: > 0 } name)
+            return $"https://{name}";
         if (_siteRegistry?.PrimaryHostname(site) is { Length: > 0 } primary)
             return $"https://{primary}";
 
@@ -81,5 +103,17 @@ public sealed class PublicUrlBuilder : IPublicUrlBuilder
             ?? throw new InvalidOperationException(
                 "No 'PublicUrl:BaseUrl' is configured, and the site has no host name; only in Development is the HTTP request's own origin used.");
         return $"{request.Scheme}://{request.Host}{request.PathBase}";
+    }
+
+    private Guid? SiteId()
+    {
+        try
+        {
+            return _siteContext?.SiteId;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 }

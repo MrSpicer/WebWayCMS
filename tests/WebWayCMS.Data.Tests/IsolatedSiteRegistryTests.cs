@@ -142,6 +142,8 @@ public class IsolatedSiteRegistryTests
             Assert.That(sites.UsesHostnameKinds, Is.True);
             Assert.That(sites.PrimaryHostname(SiteA), Is.EqualTo("a.example.com"));
             Assert.That(sites.PrimaryHostname(SiteA2), Is.Null);
+            Assert.That((sites.PublicHostname(SiteA2), sites.AdminHostname(SiteA2)), Is.EqualTo(((string?)null, (string?)null)));
+            Assert.That((sites.PublicHostname(null), sites.AdminHostname(null)), Is.EqualTo(((string?)null, (string?)null)));
             Assert.That(sites.PrimaryHostname(null), Is.Null);
             Assert.That(sites.CulturesOf(SiteA).Select(c => c.Culture), Is.EqualTo(new[] { "en-us", "fr" }));
             Assert.That(sites.CulturesOf(null), Is.Empty);

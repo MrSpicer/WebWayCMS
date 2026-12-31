@@ -52,7 +52,7 @@ public sealed class ArticleReader : IArticleReader
         if (list == null) return null;
 
         var articles = await _store.FindRelatedAsync(ArticleModel.ListRelation, articleListNodeId, ct);
-        var sorted = ArticleSortOrder.Apply(articles.Select(a => _mapper.Map<ArticleViewModel>(a)), sortOrder);
+        var sorted = ArticleSortOrder.Apply(articles.WithoutHidden().Select(a => _mapper.Map<ArticleViewModel>(a)), sortOrder);
 
         return new ArticleListViewModel
         {

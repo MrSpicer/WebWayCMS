@@ -51,7 +51,7 @@ public sealed class SiteGrantToolset
 
     [McpServerTool(Name = "set_site_grants", Destructive = true, OpenWorld = false)]
     [Description("Replaces a user's grants at Site, Tenant or System scope. Site grants need an Admin of that site; tenant/system grants need a system Admin.")]
-    public async Task<McpDeleteResult> SetSiteGrants(
+    public async Task<McpSaveResult> SetSiteGrants(
         [Description("The user's id.")] string userId,
         [Description("The complete list of roles for the scope.")] string[] roles,
         [Description("Site, Tenant or System (default Site).")] string? scope = null,
@@ -80,6 +80,6 @@ public sealed class SiteGrantToolset
         var (success, error) = await _grants.SetGrantsAsync(userId, roles ?? [], grantScope, target, ct);
         if (!success)
             throw new McpException(error ?? "The grants could not be saved.");
-        return new McpDeleteResult(true);
+        return new McpSaveResult(true);
     }
 }

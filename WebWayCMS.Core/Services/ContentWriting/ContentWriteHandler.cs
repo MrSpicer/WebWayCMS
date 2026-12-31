@@ -105,8 +105,30 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     /// </summary>
     protected virtual string? ComponentKeyOf(object model) => null;
 
-    /// <summary>The component <see cref="ComponentKeyOf"/> names, as the save of a new item names it to the gate.</summary>
-    public (Guid? ParentNodeId, string? ComponentKey) CreateTargetOf(object model) => (null, ComponentKeyOf(model));
+    /// <summary>
+    /// The parent the form puts the item in and the component <see cref="ComponentKeyOf"/> names, as the save of a new item
+    /// names them to the gate.
+    /// </summary>
+    public (Guid? ParentNodeId, string? ComponentKey) CreateTargetOf(object model)
+        => (ContainmentParents.Of(model).Select(p => (Guid?)p.TargetNodeId).FirstOrDefault(), ComponentKeyOf(model));
+
+    /// <summary>
+    /// The parents a save puts the item under, whose rules say who may create there: every parent of a new item, and those
+    /// an existing item's current draft does not have. Only the default variant can change a containment.
+    /// </summary>
+    private async Task<IReadOnlyList<Guid>> NewParentsAsync(Guid? nodeId, object model, CancellationToken ct)
+    {
+        var parents = ContainmentParents.Of(model);
+        if (nodeId is not { } id)
+            return parents.Select(p => p.TargetNodeId).Distinct().ToList();
+        if (_relations == null || _variantScope.Current != ContentVariant.Default)
+            return [];
+
+        var added = new List<Guid>();
+        foreach (var byName in parents.GroupBy(p => p.Name, StringComparer.Ordinal))
+            added.AddRange(byName.Select(p => p.TargetNodeId).Except(await _relations.GetCurrentDraftTargetsAsync(id, byName.Key, ct)));
+        return added.Distinct().ToList();
+    }
 
     /// <summary>
     /// Whether <paramref name="nodeId"/> is an item of another content type. The gate was asked about this type, and the
@@ -151,13 +173,21 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     /// on save and every write is grouped under one change set. It runs through the lifecycle gate as a
     /// <see cref="ContentLifecycleAction.Save"/> of the model's node (none for a create).
     /// </summary>
-    public Task<AdminSaveResult> SaveUpsertAsync(object model, CancellationToken ct = default)
+    public async Task<AdminSaveResult> SaveUpsertAsync(object model, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(model);
         var nodeId = model is BaseContentViewModel { NodeId: { } id } && id != Guid.Empty ? id : (Guid?)null;
-        return RunGatedAsync(
-            new ContentOperation(ContentLifecycleAction.Save, ContentType, nodeId, ComponentKey: ComponentKeyOf(model)),
-            c => SaveUpsertGatedAsync(model, c), ct);
+        var parents = await NewParentsAsync(nodeId, model, ct);
+        var operation = new ContentOperation(ContentLifecycleAction.Save, ContentType, nodeId,
+            ComponentKey: ComponentKeyOf(model), ParentNodeId: parents.Count > 0 ? parents[0] : null);
+        return await RunGatedAsync(operation, async c =>
+        {
+            // An operation names one parent; a type with several containments is asked about the others here.
+            foreach (var parent in parents.Skip(1))
+                if (await _lifecycle.AuthorizeAsync(operation with { ParentNodeId = parent }, c) is { Allowed: false } refused)
+                    return AdminSaveResult.Denied(refused.Reason ?? ContentLifecycle.DeniedMessage(ContentLifecycleAction.Save));
+            return await SaveUpsertGatedAsync(model, c);
+        }, ct);
     }
 
     private async Task<AdminSaveResult> SaveUpsertGatedAsync(object model, CancellationToken ct)
@@ -581,6 +611,7 @@ public abstract class ContentWriteHandler<TDto> : VersionedModel<TDto>, IContent
     }
 
     /// <summary>Moves a child under another parent through the lifecycle gate (see <see cref="MoveRelatedCoreAsync"/>).</summary>
+    /// <remarks>A move under another parent also needs a create there: the save it makes names the parent to the gate.</remarks>
     public Task<(bool Success, string? ErrorMessage)> MoveRelatedAsync(
         string relationName, Guid childNodeId, Guid targetParentNodeId, int? position, int? expectedVersionNumber,
         CancellationToken ct = default)

@@ -144,8 +144,12 @@ system, and asks every other actor's rules for the content permissions of the ac
 The request carries the item's creator, its current draft's state in the variant (and, for the guard, the draft's author), and
 its containment parents nearest first
 (`IContentAncestry`: a zone item's zone, the zone's page or container item, a page's parent page, an article's list), plus the
-page or layout a zone item belongs to. A create's creator is the actor; a new zone item's parents are the zone it is put in
-(`ContentOperation.ParentNodeId`) and that zone's, so a rule on a zone or container widget says who may add widgets there.
+page or layout a zone item belongs to. A create's creator is the actor; a new item's parents are the one it is put under
+(`ContentOperation.ParentNodeId`) and that one's own, so a rule on a page, list, zone or container widget says who may add items there.
+
+**A new parent.** Putting an existing item under another parent (a move, another parent on its form, a widget dragged to another
+zone, a restore from the recycle bin under another parent) also needs Create under that parent. The operation then has both `NodeId` and `ParentNodeId`.
+Reordering under the same parent needs only Move. An item placed under several parents at once is asked about each.
 
 **Cascades.** The gate asks the guard again for each nested write of a user's action on another item, and one refusal
 refuses and rolls back the whole action ([Area 20](20-content-lifecycle.md#3-runs-one-check-per-user-action)). Publishing a
@@ -185,7 +189,7 @@ checked.
 | The media picker's list and MCP `list_media` | shows the files the user is served (§9) |
 | A draft preview (`/_preview/{node}`) | `content.view` on that page or layout's draft |
 | Page history: its screens, its preview frame, its MCP tools | `content.restore` on the page or layout |
-| "New …" on a children panel, in the reference picker, a list's page header or empty state | a create of the target type, asked of the lifecycle gate (`ContentCreateAccess`) |
+| "New …" on a children panel, in the reference picker, a list's page header or empty state | a create of the target type (on a children panel: under that parent), asked of the lifecycle gate (`ContentCreateAccess`) |
 | The admin's create form | a create of the type: 403 |
 | An item's edit form, version history and historical version; `get_content`, `get_content_state`, `list_versions`, `get_version` and their child tools | `content.view` on the item (a version: on its item, in its state): 404, as if it did not exist. A container widget's history leaves out the nested widgets the user may not view |
 | The zone editors (`/wadmin/contentzones/page/{id}`, `layout/{id}`, `zone-edit/{id}`) | `content.view` on the page or page layout (a zone follows it): 404 |
@@ -240,7 +244,7 @@ creator only when they matter; `AllowedAsync(permission, nodeIds)` decides items
 **Elsewhere.** Editing presence ([Area 21](21-editing-awareness.md)) records and shows editors only on items the user may view.
 The Dashboard's counts and Recent Changes count only them. The admin navbar
 (`RouteNavigation` with `AdminRoutes`) is not filtered; any other RouteNavigation menu leaves out the routes of a page the user
-may not view, and those of the widgets on it.
+may not view, and those of the widgets on it (and hidden pages, [Area 9](09-cms-presentation.md#routenavigationviewcomponent)).
 
 **Fields.** `IContentFieldAccess.ForFormAsync(type, nodeId, formType)` (Core, scoped) asks `content.view` and `content.edit`
 on each field of a form (`PermissionCatalogue.Fields`) for the item, or for a new item as the user's own. A field the user may
@@ -277,7 +281,7 @@ by name.
 
 - **Writes.** The field guard compares the settings when the component is unchanged, against the settings type's defaults
   when it is new or another one (a new item with the rules of the parents its version is placed in), and refuses a changed setting the user may not edit. The admin's page and zone item forms,
-  the zone editor's save (`/api/contentzones/items`, 403 `{ error }`) and MCP are all checked.
+  the zone editor's writes (`/api/contentzones/items`, 403 `{ error }`) and MCP are all checked.
 - **Reads.** `ForSettingsAsync(type, nodeId, componentKey)` says which settings the user may not view or edit. A component's
   settings form (`/wadmin/{widgets|pages}/registry/{name}/form?itemId=`, or `?zoneId=` for a new widget:
   `ForNewItemSettingsAsync`) leaves the hidden ones out and locks the read-only

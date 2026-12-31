@@ -10,6 +10,7 @@ using WebWayCMS.Data.Services.Sites;
 using WebWayCMS.Data.Services.Variants;
 using WebWayCMS.Linking;
 using WebWayCMS.Models.CMSRoute;
+using WebWayCMS.Models.Page;
 
 namespace WebWayCMS.ViewComponents;
 
@@ -64,7 +65,7 @@ public class RouteNavigationViewComponent : WidgetViewComponent
             ? routes.Where(r => AdminPathPrefix.Matches(r.Pattern))
             : routes.Where(r => !AdminPathPrefix.Matches(r.Pattern));
 
-        // The admin's own menu shows every screen; each screen checks its own rights.
+        // The admin's own menu shows every screen, hidden pages too; each screen checks its own rights.
         if (!config.AdminRoutes)
             routes = await ViewableAsync(routes.ToList(), HttpContext.RequestAborted);
 
@@ -87,17 +88,35 @@ public class RouteNavigationViewComponent : WidgetViewComponent
     }
 
     /// <summary>
-    /// The routes without those of a page the user may not view: its own, and those of the widgets on it. A route that belongs
-    /// to no page stays.
+    /// The routes without those of a page that is hidden, or below a hidden one, or that the user may not view: its own, and
+    /// those of the widgets on it. A route that belongs to no page stays.
     /// </summary>
     private async Task<IReadOnlyList<CMSRouteDTO>> ViewableAsync(IReadOnlyList<CMSRouteDTO> routes, CancellationToken ct)
     {
-        if (_pages == null || _readFilters == null || !routes.Any(r => PageOf(r) != null))
+        if (_pages == null || !routes.Any(r => PageOf(r) != null))
+            return routes;
+        var pages = await _pages.GetAllAsync(ct);
+        var hidden = HiddenBranches(pages);
+        routes = routes.Where(r => PageOf(r) is not { } page || !hidden.Contains(page)).ToList();
+        if (_readFilters == null)
             return routes;
         // Every page from the shared data cache, decided for this user after it. Only a refusal counts: a page missing for
         // another reason has its own answer.
-        await _readFilters.VisibleAsync("pages", await _pages.GetAllAsync(ct), ct);
+        await _readFilters.VisibleAsync("pages", pages, ct);
         return routes.Where(r => PageOf(r) is not { } page || !_readFilters.WasRefused(page)).ToList();
+    }
+
+    /// <summary>The pages marked Hidden and every page below them.</summary>
+    private static HashSet<Guid> HiddenBranches(IReadOnlyList<PageDTO> pages)
+    {
+        var children = pages.ToLookup(p => p.Version.TargetOf(PageModel.ParentRelation), p => p.Version.NodeId);
+        var hidden = new HashSet<Guid>();
+        var queue = new Queue<Guid>(pages.Where(p => p.IsHidden()).Select(p => p.Version.NodeId));
+        while (queue.TryDequeue(out var page))
+            if (hidden.Add(page))
+                foreach (var child in children[page])
+                    queue.Enqueue(child);
+        return hidden;
     }
 
     /// <summary>The page a route shows: its owner, or the page its widget is on; null for any other route.</summary>

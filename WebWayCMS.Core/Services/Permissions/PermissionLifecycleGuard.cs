@@ -10,7 +10,7 @@ namespace WebWayCMS.Services.Permissions;
 /// The admin's authorization guard: a content action needs its content permissions (<see cref="PermissionsFor"/>) on the
 /// item, for the actor, by the permission rules. The item's component (its widget or page type,
 /// <see cref="IContentComponentDescriber"/>) is a target too; a save that gives the item another component also needs a create
-/// of that component (using it). Approving one's own change also needs <see cref="ContentPermissions.ApproveOwn"/>, and a type
+/// of that component (using it), and an action that puts the item under another parent needs a create there. Approving one's own change also needs <see cref="ContentPermissions.ApproveOwn"/>, and a type
 /// that needs approval (<see cref="IContentReviewPolicy"/>) is published only from an approved draft. A purge from the recycle bin
 /// is also allowed to who may empty it and to the owner of everything it deletes. The system is always allowed.
 /// </summary>
@@ -58,6 +58,16 @@ public sealed class PermissionLifecycleGuard : IContentAuthorizationGuard
         if (request.Action == ContentLifecycleAction.Approve && subject.UserId != null
             && string.Equals(author, subject.UserId, StringComparison.OrdinalIgnoreCase))
             checks.Add(target with { Permission = ContentPermissions.ApproveOwn });
+        // Under another parent: what a create there needs.
+        if (request.Action != ContentLifecycleAction.Reorder && request.NodeId != null && request.ParentNodeId is { } newParent)
+            checks.Add(target with
+            {
+                Permission = ContentPermissions.Create,
+                NodeId = null,
+                Ancestors = [newParent, .. await _ancestry.AncestorsAsync(newParent, ct)],
+                State = null,
+                CreatedBy = subject.UserId,
+            });
         if (await ComponentAsync(request, ct) is { } component)
         {
             checks = checks.Select(c => c with { ComponentKind = component.Kind, ComponentKey = component.Stored ?? component.Written }).ToList();

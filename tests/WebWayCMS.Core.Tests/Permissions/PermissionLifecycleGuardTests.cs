@@ -97,6 +97,25 @@ public class PermissionLifecycleGuardTests
         });
     }
 
+    [TestCase(ContentLifecycleAction.Move, ContentPermissions.Move)]
+    [TestCase(ContentLifecycleAction.Save, ContentPermissions.Edit)]
+    public async Task CheckAsync_AnItemPutUnderAnotherParent_NeedsACreateThereToo(ContentLifecycleAction action, string own)
+    {
+        var target = Guid.NewGuid();
+        _ancestry.AncestorsAsync(target, Arg.Any<CancellationToken>()).Returns([Page]);
+
+        await Guard().CheckAsync(Request(action, Item, Page) with { ParentNodeId = target });
+
+        var create = _asked[^1].Request;
+        Assert.Multiple(() =>
+        {
+            Assert.That(_asked.Select(a => a.Request.Permission), Is.EqualTo(new[] { own, ContentPermissions.Create }));
+            Assert.That(create.NodeId, Is.Null);
+            Assert.That(create.Ancestors, Is.EqualTo(new[] { target, Page }));
+            Assert.That((create.CreatedBy, create.State), Is.EqualTo(((string?)"u1", (ContentVersionState?)null)));
+        });
+    }
+
     [Test]
     public async Task CheckAsync_AReorder_IsAMoveOfTheParentsChildren()
     {

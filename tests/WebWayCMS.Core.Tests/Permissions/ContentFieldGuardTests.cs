@@ -105,6 +105,21 @@ public class ContentFieldGuardTests
     }
 
     [Test]
+    public async Task RefusalAsync_ANewItemsForm_IsAskedUnderTheParentItNames()
+    {
+        var (parent, root) = (Guid.NewGuid(), Guid.NewGuid());
+        _ancestry.AncestorsAsync(parent, Arg.Any<CancellationToken>()).Returns([root]);
+        var handler = Substitute.For<IContentWriteHandler>();
+        handler.CreateEmptyUpsertViewModel().Returns(_ => new FixtureInvariantUpsertViewModel());
+        _handlers.GetHandler("things").Returns(handler);
+
+        await Guard().RefusalAsync("things", null, null, new FixtureInvariantUpsertViewModel { Title = "Q", ParentId = parent });
+
+        Assert.That(_asked, Is.Not.Empty);
+        Assert.That(_asked.All(r => r.Ancestors.SequenceEqual(new[] { parent, root })));
+    }
+
+    [Test]
     public async Task RefusalAsync_ANewItem_IsTheActorsOwn_ComparedWithTheEmptyForm()
     {
         _refusedFields.Clear();

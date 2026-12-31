@@ -1135,6 +1135,96 @@ public class PageRouteProjectionTests
         return route;
     }
 
+    /// <summary>
+    /// A page live in the default language and, at its own URL, in French, with a model whose tree reads answer per language:
+    /// <paramref name="live"/> and <paramref name="removed"/> are what the French page shows and does not.
+    /// </summary>
+    private (PageModel Model, Guid Page, List<(Guid Item, string Culture)> Registered) FrenchPage(
+        ContentZoneItemDTO[] live, ContentZoneItemDTO[] removed, IContentVariantScope? scope = null, params string[] enabled)
+    {
+        var (pageId, routeId) = (Guid.NewGuid(), Guid.NewGuid());
+        var page = Published(Page(pageId, routeIds: [routeId]));
+        _store.GetCurrentDraftAsync(pageId, Arg.Any<CancellationToken>()).Returns(page);
+        _store.GetAllCurrentDraftsAsync(Arg.Any<CancellationToken>()).Returns([page]);
+        _routeStore.GetCurrentDraftAsync(routeId, Arg.Any<CancellationToken>()).Returns(Route(routeId, RouteMode.Derived));
+        _routeService.GetByOwningContentAsync(pageId, Arg.Any<CancellationToken>()).Returns(
+        [
+            new() { Pattern = "/news", RouteNodeId = routeId, OwningContentNodeId = pageId },
+            new() { Pattern = "/nouvelles", RouteNodeId = Guid.NewGuid(), OwningContentNodeId = pageId, Culture = "fr" },
+            new() { Pattern = "/noticias", RouteNodeId = Guid.NewGuid(), OwningContentNodeId = pageId, Culture = "es" }
+        ]);
+        var variants = scope ?? new ContentVariantScope();
+        _zones.GetLiveTreeItemsForPageAsync(pageId, Arg.Any<CancellationToken>())
+            .Returns(_ => variants.Current.Culture == "fr" ? new PageTreeLiveItems(live, removed) : new PageTreeLiveItems([], []));
+        var registered = new List<(Guid, string)>();
+        _routeRegistration.TryRegisterWidgetRoutesAsync(
+                Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(c =>
+            {
+                registered.Add((c.ArgAt<Guid>(1), variants.Current.Culture));
+                return (true, null);
+            });
+        var model = new PageModel(_store, TestSupport.CreateMapper(), RegistrySubstitutes.PageControllers(), _routeRegistration, _routeService, _zones, _history, _routeStore, _transaction, _routeRegistry, new ContentWriteServices(Substitute.For<IChangeSetScope>(), TestSupport.AcceptingBinder(), TestSupport.PassThroughDeletes()), variants,
+            SiteWithCultures(enabled.Length == 0 ? [string.Empty, "fr"] : enabled));
+        return (model, pageId, registered);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ADefaultPublish_GivesTheTranslatedPageTheRoutesOfTheDefaultWidgetsItShows(bool wholePage)
+    {
+        var (published, missing, present, own, gone) = (ZoneItem(), ZoneItem(), ZoneItem(), ZoneItem(), ZoneItem());
+        own.Version.Culture = "fr";
+        foreach (var item in new[] { published, present })
+            _routeService.GetByOwningContentAsync(item.Version.Node.Id, Arg.Any<CancellationToken>())
+                .Returns([new() { Pattern = "/nouvelles/{slug}", Culture = "fr" }]);
+        var (model, page, registered) = FrenchPage([published, missing, present, own], [gone]);
+        var zones = new PageZonePublishResult([published], []);
+        _zones.PublishPageZonesAsync(page, Arg.Any<CancellationToken>()).Returns(zones);
+        _zones.PublishPageZoneItemsAsync(page, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(zones);
+
+        var succeeded = wholePage
+            ? (await model.PublishPageAsync(page)).Success
+            : (await model.PublishZoneItemsAsync(page, [published.Version.Node.Id])).Errors.Count == 0;
+
+        Assert.That(succeeded, Is.True);
+        Assert.That(registered.Where(r => r.Culture == "fr").Select(r => r.Item),
+            Is.EqualTo(new[] { published.Version.Node.Id, missing.Version.Node.Id }), "changed, or without a route there; never its own version");
+        Assert.That(registered.Any(r => r.Culture == "es"), Is.False, "a language the site does not have");
+        await _routeService.Received(1).DeleteByOwningContentsInCultureAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { gone.Version.Node.Id })), "fr", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task ADefaultPublish_ReportsATranslatedWidgetRouteThatFails()
+    {
+        var item = ZoneItem();
+        var (model, page, _) = FrenchPage([item, ZoneItem()], []);
+        _zones.PublishPageZoneItemsAsync(page, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new PageZonePublishResult([], []));
+        _routeRegistration.TryRegisterWidgetRoutesAsync(
+                Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns((false, "Taken."), (false, null));
+
+        var result = await model.PublishZoneItemsAsync(page, [item.Version.Node.Id]);
+
+        Assert.That(result.Errors, Is.EqualTo(new[] { "Taken.", "Failed to register routes for widget 'Article'." }));
+    }
+
+    [Test]
+    public async Task ATranslationsOwnPublish_LeavesTheOtherLanguagesAlone()
+    {
+        var scope = new ContentVariantScope();
+        var (model, page, registered) = FrenchPage([ZoneItem()], [], scope, string.Empty, "fr", "es");
+        _zones.PublishPageZoneItemsAsync(page, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new PageZonePublishResult([], []));
+
+        using (scope.Use(new ContentVariant("es", string.Empty)))
+            await model.PublishZoneItemsAsync(page, []);
+
+        Assert.That(registered, Is.Empty);
+    }
+
     [Test]
     public async Task Publish_DefaultRename_RebuildsFallbackCultureDescendantRowsAndWidgets()
     {

@@ -18,7 +18,7 @@ internal static class McpTokenSetup
     {
         ArgumentNullException.ThrowIfNull(http);
         var path = http.RequestServices.GetRequiredService<IConfiguration>()["Mcp:Path"];
-        var url = http.RequestServices.GetRequiredService<IPublicUrlBuilder>().Absolute(string.IsNullOrEmpty(path) ? new McpOptions().Path : path);
+        var url = http.RequestServices.GetRequiredService<IPublicUrlBuilder>().AbsoluteForAdmin(string.IsNullOrEmpty(path) ? new McpOptions().Path : path);
         var config = new Dictionary<string, object>
         {
             ["mcpServers"] = new Dictionary<string, object>

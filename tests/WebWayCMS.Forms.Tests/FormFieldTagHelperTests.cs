@@ -215,6 +215,19 @@ public class FormFieldTagHelperTests
     }
 
     [Test]
+    public async Task Process_AnElementIdOfItsOwn_NamesTheLabelAndHelp_NotTheValidation()
+    {
+        var result = await RenderAsync(CreateField(name: "Link", helpText: "Where to", elementId: "cfg1_Link"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Does.Contain("for=\"cfg1_Link\""));
+            Assert.That(result, Does.Contain("id=\"cfg1_Link_help\""));
+            Assert.That(result, Does.Contain("data-valmsg-for=\"Link\""));
+        });
+    }
+
+    [Test]
     public async Task Process_ValidationSpanUsesFieldName()
     {
         var field = CreateField(name: "Email");

@@ -104,6 +104,7 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
   no site uses `TenantOverrideScope`; a tenant's failing database must never stop the host or another tenant.
 - **Work outside a request opens an `ISiteScope`** (`Use(siteId)`, one per site, or `UseNoSite()`) before it creates its DI scope;
   without one `ISiteContext` throws. A singleton never holds a site. CMS seed files are marked `"everySite": true`.
+- A public list (widget, menu, delivery API) leaves out items marked Hidden (`WithoutHidden()`); a read by id, slug or URL returns them.
 - The `Site` query filter scopes every read; opt out (`IgnoreQueryFilters([CmsQueryFilters.Site])`) only for checks that
   are truly global. A save never changes `SiteId`.
 - Public caches are evicted by an EF interceptor at commit: writes that bypass `SaveChanges` (raw SQL,
@@ -153,7 +154,8 @@ The worked-example host is a separate repo, [WebWayCMS.TestHost](https://github.
   `_LayoutAdmin` and `CkEditorLanguage` (its translation files) and a new `CspPolicyBuilder.CkEditorScriptSource`.
 - Rich text is sanitized on save by `[FormProperty(EditorType = EditorType.RichText)]`; never render other
   stored content with `@Html.Raw`. Build input attributes with `FormAttributeBuilder` (it encodes once).
-- Links that leave the request (emails, MCP metadata) use `IPublicUrlBuilder`, never the `Host` header.
+- Links that leave the request (emails, MCP metadata) use `IPublicUrlBuilder`, never the `Host` header. A link to `/wadmin`,
+  `/Identity`, `/mcp` or `/api` uses its `AbsoluteForAdmin…` methods: a site's public name may serve none of them.
 - There is no conventional `{controller}/{action}` route, on purpose: it would expose page controllers past the
   published/visibility checks.
 

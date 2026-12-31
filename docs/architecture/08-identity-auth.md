@@ -119,17 +119,18 @@ same whether or not the account exists); the user retries with Resend / Forgot p
 Both pages treat a **soft-deleted** user as absent (`IUserAdminService.IsDeletedAsync`): the same answer, no
 email.
 
-**Link origin (`PublicUrl:BaseUrl`):** every link an account email carries (invitation, confirm email, password
+**Link origin (`PublicUrl:AdminBaseUrl`, `PublicUrl:BaseUrl`):** every link an account email carries (invitation, confirm email, password
 reset — from the `Register`, `ExternalLogin`, `ForgotPassword` and `ResendEmailConfirmation` pages and from
 `UserAccountLinks` for admin/MCP-sent mail) is built by `IPublicUrlBuilder` (`WebWayCMS.Core/Hosting`) on the
-configured `PublicUrl:BaseUrl`, never on the request's `Host` header. The `Host` header is chosen by the client:
+configured address, never on the request's `Host` header. The `Host` header is chosen by the client:
 built from it, an anonymous `POST ForgotPassword` with `Host: attacker.example` would mail the victim a valid
-reset token on a link to the attacker's site. A site can have its own value, and without either value the site's primary
-host name is used ([Area 19](19-sites.md#settings-of-a-site)). The value is an absolute http(s) URL, optional base path, no
+reset token on a link to the attacker's site. The address is `PublicUrl:AdminBaseUrl`, else the site's host name for the
+admin when its names are split, else `PublicUrl:BaseUrl`, else its primary host name; a site can have its own values
+([Area 19](19-sites.md#settings-of-a-site)). A value is an absolute http(s) URL, optional base path, no
 query/fragment/user info (`ValidateOnStart`). Outside Development a host whose default site has none of these does not start
 (`PublicUrlCheck`), and a link that has no address fails instead of using the request; a page then gets a relative canonical
 link. In Development the request's origin is used. The pages pass `Url.Page(...)` (relative, with `PathBase`) to
-`AbsoluteFromRequestPath`, which swaps the `PathBase` for the base URL.
+`AbsoluteForAdminFromRequestPath`, which swaps the `PathBase` for the base URL.
 
 **Integration host:** `WebWayCMS.TestHost`'s compose stack runs an smtp4dev mail catcher (UI + REST API
 on `http://localhost:45852`) and points `Smtp:*` at it; the Playwright `account.write.spec.ts` walks

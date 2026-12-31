@@ -249,6 +249,38 @@ public class FormFieldsTagHelperTests
     }
 
     [Test]
+    public async Task Process_ElementIds_AreTheNames_OrOneSettingsFormsOwn()
+    {
+        var info = new FormComponentInfo { Name = "Text", ViewComponentName = "Text" };
+        _resolver.ResolveAsync(Arg.Any<FormPropertyInfo>(), Arg.Any<CancellationToken>()).Returns(info);
+        var fields = new List<FormFieldContext>();
+        _vch.InvokeAsync("Text", Arg.Any<object>()).Returns(call =>
+        {
+            var arg = call.ArgAt<object>(1);
+            fields.Add((FormFieldContext)arg.GetType().GetProperties()[0].GetValue(arg)!);
+            return Task.FromResult<IHtmlContent>(new HtmlString("<mock/>"));
+        });
+        async Task<List<FormFieldContext>> FieldsAsync(FormFieldBinding binding)
+        {
+            fields.Clear();
+            await RenderAsync(new StyledFieldsModel(), binding: binding);
+            return fields.ToList();
+        }
+
+        var model = await FieldsAsync(FormFieldBinding.Model);
+        var first = await FieldsAsync(FormFieldBinding.Json);
+        var second = await FieldsAsync(FormFieldBinding.Json);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model, Is.Not.Empty);
+            Assert.That(model.All(f => f.ElementId == f.Name));
+            Assert.That(first.All(f => f.ElementId.EndsWith("_" + f.Name) && char.IsLetter(f.ElementId[0])));
+            Assert.That(first.Concat(second).Concat(model).Select(f => f.ElementId), Is.Unique);
+        });
+    }
+
+    [Test]
     public async Task Process_TextLocalizerRegistered_TranslatesGroupHeadings()
     {
         var text = Substitute.For<WebWayCMS.Forms.Localization.ICmsTextLocalizer>();

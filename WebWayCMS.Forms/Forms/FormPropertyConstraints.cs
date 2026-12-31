@@ -1,9 +1,11 @@
 using System.Text.RegularExpressions;
 
+using WebWayCMS.Attributes;
+
 namespace WebWayCMS.Forms;
 
 /// <summary>
-/// The server-side checks of a field's <c>[FormProperty]</c> bounds (min, max, max length, pattern) — one
+/// The server-side checks of a field's <c>[FormProperty]</c> bounds (min, max, max length, pattern) and of a Url or Email field's format — one
 /// implementation shared by the upsert-model validator, the widget registry and the page-controller registry,
 /// so their rules and messages cannot drift apart. Required is checked by each caller (what counts as empty
 /// differs between them).
@@ -31,15 +33,17 @@ public static class FormPropertyConstraints
     {
         ArgumentNullException.ThrowIfNull(property);
         return Check(property.Label, value, property.Min, property.Max, property.MaxLength,
-            property.Pattern, property.PatternErrorMessage);
+            property.Pattern, property.PatternErrorMessage, property.EditorType);
     }
 
     /// <summary>
     /// The constraint errors of <paramref name="value"/>, labelled with <paramref name="label"/>. A null
-    /// value has none; min/max apply to anything that parses as a number, max length and pattern to strings.
+    /// value has none; min/max apply to anything that parses as a number, max length, pattern and the format of
+    /// <paramref name="editorType"/> (<see cref="IsUrl"/>, <see cref="IsEmail"/>) to strings.
     /// </summary>
     public static IReadOnlyList<string> Check(
-        string label, object? value, double? min, double? max, int? maxLength, string? pattern, string? patternErrorMessage)
+        string label, object? value, double? min, double? max, int? maxLength, string? pattern, string? patternErrorMessage,
+        EditorType editorType = EditorType.Text)
     {
         var errors = new List<string>();
         if (value == null)
@@ -60,10 +64,52 @@ public static class FormPropertyConstraints
 
             if (!string.IsNullOrEmpty(pattern) && !MatchesPattern(text, pattern))
                 errors.Add(string.IsNullOrEmpty(patternErrorMessage) ? $"{label} has an invalid format." : patternErrorMessage);
+            else if (editorType == EditorType.Url && !IsUrl(text))
+                errors.Add($"{label} must be a web address (http or https), a path that starts with /, or a mailto: or tel: link.");
+            else if (editorType == EditorType.Email && !IsEmail(text))
+                errors.Add($"{label} must be an email address.");
         }
 
         return errors;
     }
+
+    /// <summary>
+    /// Whether <paramref name="text"/> is safe and usable as a link's target: an absolute http(s) address, a path on this
+    /// site (<c>/about</c>), or a <c>mailto:</c> or <c>tel:</c> link; blank passes. Every other scheme is refused
+    /// (<c>javascript:</c> would run in a visitor's browser), and so is what a browser reads as another host
+    /// (<c>//host</c>, <c>/\host</c>) or silently rewrites (control characters).
+    /// </summary>
+    public static bool IsUrl(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var url = text.Trim();
+        if (url.Length == 0)
+            return true;
+        if (url.Any(char.IsControl))
+            return false;
+        if (url[0] == '/')
+            return url.Length == 1 || url[1] is not ('/' or '\\');
+
+        foreach (var scheme in new[] { "mailto:", "tel:" })
+            if (url.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+                return url.Length > scheme.Length;
+
+        // The prefix too: Uri also accepts "http:host", which a browser may read as a relative address.
+        return (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            && Uri.TryCreate(url, UriKind.Absolute, out _);
+    }
+
+    /// <summary>Whether <paramref name="text"/> is one plain email address, by the rule of the browser's own email input; blank passes.</summary>
+    public static bool IsEmail(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var address = text.Trim();
+        return address.Length == 0 || MatchesPattern(address, EmailPattern);
+    }
+
+    // The HTML standard's "valid e-mail address".
+    private const string EmailPattern =
+        @"[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*";
 
     /// <summary>
     /// True when <paramref name="text"/> satisfies <paramref name="pattern"/> with HTML <c>pattern</c>

@@ -45,5 +45,5 @@ internal sealed class McpTokenAuthenticationHandler : ApiTokenAuthenticationHand
         _publicUrls = publicUrls ?? throw new ArgumentNullException(nameof(publicUrls));
     }
 
-    protected override string ChallengeParameter => $"resource_metadata=\"{_publicUrls.Absolute(ResourceMetadataPath)}\"";
+    protected override string ChallengeParameter => $"resource_metadata=\"{_publicUrls.AbsoluteForAdmin(ResourceMetadataPath)}\"";
 }

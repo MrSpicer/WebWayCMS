@@ -172,6 +172,21 @@ public class ContentDeliveryReaderTests
     }
 
     [Test]
+    public async Task AHiddenItem_IsInNoList_NorItsCount_ButAnswersByIdAndSlug()
+    {
+        var hidden = Note("Hidden");
+        hidden.Version.Node.IsHidden = true;
+        _notes.GetAllAsync(Arg.Any<CancellationToken>()).Returns([hidden, Note("Shown")]);
+        _notes.GetAsync(hidden.Version.NodeId, Arg.Any<CancellationToken>()).Returns(hidden);
+
+        var list = await Reader().ListAsync("notes", 0, 10);
+
+        Assert.That((list!.Items.Single().Title, list.Total), Is.EqualTo(((string?)"Shown", 1)));
+        Assert.That((await Reader().GetAsync("notes", hidden.Version.NodeId))!.Title, Is.EqualTo("Hidden"));
+        Assert.That((await Reader().GetBySlugAsync("notes", hidden.Version.Slug!))!.Title, Is.EqualTo("Hidden"));
+    }
+
+    [Test]
     public async Task GetBySlugAsync_IsTheNewestWithIt()
     {
         var newest = Note("Same");

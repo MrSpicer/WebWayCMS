@@ -133,8 +133,8 @@ list, and a limited token is never an Admin, so the catalogue tools (sites, tena
   refused. **A revocation is final:** a plaintext an Admin revoked is never revived by a boot (logged as a
   warning); configure a new token instead.
 - **Public URLs.** The `WWW-Authenticate` `resource_metadata` URL, the protected-resource document's `resource`
-  and the Manage page's `.mcp.json` snippet are built on `PublicUrl:BaseUrl` (`IPublicUrlBuilder`), never the
-  request's `Host` header.
+  and the Manage page's `.mcp.json` snippet are built on the site's admin address (`PublicUrl:AdminBaseUrl`, else its
+  `Admin` host name, else the public address; `IPublicUrlBuilder.AbsoluteForAdmin`, [Area 19](19-sites.md)), never the request's `Host` header.
 - **Admin mode only.** `MapWebWayCmsMcp()` is a pipeline step registered in admin mode, so a rendering-only host never
   maps it. See [Area 11](11-deployment-modes.md).
 

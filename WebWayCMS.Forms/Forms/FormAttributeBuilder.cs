@@ -68,18 +68,10 @@ public sealed class FormAttributeBuilder
     public FormAttributeBuilder Naming()
     {
         if (!string.IsNullOrEmpty(_field.InputName))
-        {
             Attr("name", _field.InputName);
-            Attr("id", _field.ElementId);
-        }
+        Attr("id", _field.ElementId);
         if (_field.JsonBound)
-        {
             Attr("data-prop", _field.Name);
-        }
-        if (string.IsNullOrEmpty(_field.InputName) && !_field.JsonBound)
-        {
-            Attr("id", _field.ElementId);
-        }
         return this;
     }
 

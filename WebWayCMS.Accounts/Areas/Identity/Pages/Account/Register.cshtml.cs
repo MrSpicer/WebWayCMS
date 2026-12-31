@@ -192,7 +192,7 @@ namespace WebWayCMS.Presentation.Areas.Identity.Pages.Account
                     var userId = await _userManager.GetUserIdAsync(user);
                     var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
                     code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
-                    var callbackUrl = _publicUrls.AbsoluteFromRequestPath(Url.Page(
+                    var callbackUrl = _publicUrls.AbsoluteForAdminFromRequestPath(Url.Page(
                         "/Account/ConfirmEmail",
                         pageHandler: null,
                         values: new { area = "Identity", userId = userId, code = code, returnUrl = returnUrl })!);

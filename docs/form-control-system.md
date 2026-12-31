@@ -241,8 +241,8 @@ A control that overrides `Invoke(FormFieldContext field)` to build its own view 
 | `Date` | `<input type="date">` | `DateOnly` |
 | `DateTime` | `<input type="datetime-local">` | `DateTime`/`DateTimeOffset` |
 | `Color` | `<input type="color">` | — |
-| `Url` | `<input type="url">` with validation | — |
-| `Email` | `<input type="email">` with validation | — |
+| `Url` | `<input type="url">`; checked on save (`http(s)`, a `/path` on the site, `mailto:`, `tel:`) | — |
+| `Email` | `<input type="email">`; checked on save (one plain address) | — |
 | `ViewPicker` | `<select>` populated from `IViewDiscoveryService`; requires `ViewComponentName`, or `OptionsFromScript` when a script fills it; retains an unknown stored value as an option | — |
 | `PageControllerPicker` | `<select>` populated client-side from the page-type registry | — |
 | `Hidden` | `<input type="hidden">`, not displayed but included in the form post | — |

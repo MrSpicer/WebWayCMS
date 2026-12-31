@@ -105,6 +105,32 @@ public class AdminContentControllerLifecycleTests
                 .And.None.EqualTo(nameof(IAdminCrudHandler.TryDeleteAsync)));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ACreate_IsAskedInTheParentAndForTheComponentItsFormNames(bool emptyId)
+    {
+        var parent = Guid.NewGuid();
+        _handler.CreateTargetOf(Arg.Any<object>()).Returns((parent, "Widget"));
+
+        await _controller.Create("ct", default);
+        await _controller.EditPost("ct", emptyId ? Guid.Empty : null, default);
+        _lifecycle.DenyReason = "Not there.";
+        var form = await _controller.Create("ct", default);
+        var post = await _controller.EditPost("ct", null, default);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_lifecycle.Authorized.Take(2), Is.EqualTo(new[]
+            {
+                new ContentOperation(ContentLifecycleAction.Save, "ct", ParentNodeId: parent),
+                new ContentOperation(ContentLifecycleAction.Save, "ct", ComponentKey: "Widget", ParentNodeId: parent)
+            }));
+            Assert.That(form, Is.InstanceOf<ForbidResult>());
+            Assert.That(post, Is.InstanceOf<ForbidResult>());
+        });
+        await _handler.Received(1).SaveUpsertAsync(Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
     [Test]
     public async Task EditPost_SaveAndPublish_PublishDenied_KeepsTheDraftAndFlashes()
     {

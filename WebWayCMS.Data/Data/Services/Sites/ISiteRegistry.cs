@@ -40,6 +40,15 @@ public interface ISiteRegistry
     /// <summary>The site's primary host name (the primary one, else the first), or null for a site with none.</summary>
     string? PrimaryHostname(Guid? siteId);
 
+    /// <summary>The host name for the site's page links: the primary one, or the first that is not set apart for the admin; null for none.</summary>
+    string? PublicHostname(Guid? siteId);
+
+    /// <summary>
+    /// The host name for the site's admin and account links when some of its names are set apart: an admin one, else one that
+    /// serves both. Null when none are set apart (any name will do) or only public ones are left.
+    /// </summary>
+    string? AdminHostname(Guid? siteId);
+
     /// <summary>The site's public and admin theme names, or null for an unknown site; both null when none are set.</summary>
     SiteThemes? ThemesOf(Guid? siteId);
 

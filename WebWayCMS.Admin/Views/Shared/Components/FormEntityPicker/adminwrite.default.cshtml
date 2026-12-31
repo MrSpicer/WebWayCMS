@@ -111,7 +111,9 @@
             .Data("modal-edit-base", editBase ?? string.Empty)
             .Data("type-name", Localizer.Name(typeName))
             .Data("type-plural", Localizer.Name(typePlural))
-            .Attr("id", Model.ElementId);
+            .Attr("id", Model.ElementId)
+            // A label can't name a div: the group carries the field's name itself.
+            .Attr("role", "group").Attr("aria-label", Model.Label);
 
         if (Model.JsonBound)
             builder.Attr("data-prop", Model.Name);

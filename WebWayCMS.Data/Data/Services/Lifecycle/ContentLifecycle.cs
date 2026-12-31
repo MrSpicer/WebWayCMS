@@ -87,7 +87,7 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         var request = ContentLifecycleRequest.For(WithVariant(operation), _actors.Current);
         var decision = await CheckAsync(request, ct);
         if (!decision.Allowed)
-            return denied(decision.Reason ?? DeniedMessage(operation.Action));
+            return Refuse(denied, decision.Reason ?? DeniedMessage(operation.Action));
 
         // Set here, the run flows into work and is gone again for the caller once this method returns.
         var run = new LifecycleRun(request);
@@ -99,13 +99,13 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
             if (request.Actor.IsSystem || _context.HasOpenTransaction)
             {
                 var result = await work(ct);
-                return run.Refusal is { } reason ? denied(reason) : result;
+                return run.Refusal is { } reason ? Refuse(denied, reason) : result;
             }
             return await InTransactionAsync(run, work, denied, ct);
         }
         catch (ContentLifecycleDeniedException refused)
         {
-            return denied(run.Refusal ?? refused.Message);
+            return Refuse(denied, run.Refusal ?? refused.Message);
         }
         finally
         {
@@ -158,10 +158,17 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
         if (run.Refusal is { } reason)
         {
             await RollbackAsync(transaction);
-            return denied(reason);
+            return Refuse(denied, reason);
         }
         await transaction.CommitAsync(ct);
         return result;
+    }
+
+    /// <summary>The caller's answer to a refusal, which an open <see cref="LifecycleRefusalScope"/> hears of too.</summary>
+    private static T Refuse<T>(Func<string, T> denied, string reason)
+    {
+        LifecycleRefusalScope.Report(reason);
+        return denied(reason);
     }
 
     private async Task RollbackAsync(IDbContextTransaction transaction)
@@ -300,6 +307,7 @@ public sealed class ContentLifecycle : IContentLifecycle, IContentChangeRecorder
     {
         CurrentRun.Value = null;
         SavedVersionScope.Leave();
+        LifecycleRefusalScope.Leave();
         using var site = _context.CurrentSiteId is { } siteId ? new SiteScope().Use(siteId) : null;
         using var scope = _scopes.CreateScope();
         foreach (var handler in scope.ServiceProvider.GetServices<IContentLifecycleHandler>())

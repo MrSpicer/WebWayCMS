@@ -155,6 +155,8 @@ references the `WebWayCMS` metapackage; to leave it out, see
   account link (invitation, confirm email, password reset) and the MCP metadata URL are built on, never the
   request's `Host` header. **Required outside Development** (startup fails without it); in Development
   an unset value falls back to the request's origin.
+- `PublicUrl:AdminBaseUrl` — optional: the address of the account and MCP links, when the admin has an address of its own. Without it they use
+  the site's `Admin` host name if it has one ([Sites](architecture/19-sites.md)), else `PublicUrl:BaseUrl`.
 - `CKEditor:LicenseKey` — for the admin rich-text editor. Empty ⇒ no editor (rich-text fields stay plain textareas; the CDN build needs a key).
 - `Csp` — tunes the Content-Security-Policy header. Directives you don't list keep
   the CMS default; set one to an empty string to drop it. See

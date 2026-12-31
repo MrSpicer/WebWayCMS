@@ -39,6 +39,26 @@ public class ModelValidatorTests
     }
 
     [Test]
+    public void Validate_AWrongLinkOrAddress_IsRefusedAtItsField()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(ModelValidator.Validate(new FixtureLinkForm()), Is.Null);
+            Assert.That(ModelValidator.Validate(new FixtureLinkForm { Link = "/ok", Contact = "a@example.com" }), Is.Null);
+            Assert.That(ModelValidator.Validate(new FixtureLinkForm { Link = "javascript:alert(1)" })!.ErrorField, Is.EqualTo("Link"));
+            Assert.That(ModelValidator.Validate(new FixtureLinkForm { Contact = "nobody" })!.ErrorField, Is.EqualTo("Contact"));
+        });
+    }
+
+    [TestCase("https://example.com/a", true)]
+    [TestCase("HTTP://example.com", true)]
+    [TestCase("", true)]
+    [TestCase("/a", false)]
+    [TestCase("mailto:a@example.com", false)]
+    public void Validate_ACanonicalUrl_IsAnAbsoluteWebAddress(string url, bool valid)
+        => Assert.That(ModelValidator.Validate(new Controllers.PageConfiguration { CanonicalUrl = url }), valid ? Is.Null : Is.Not.Null);
+
+    [Test]
     public void Validate_WhitespaceRequiredField_ReturnsFailure()
     {
         var vm = new ContentBlockUpsertViewModel { Title = "T", Content = "   " };

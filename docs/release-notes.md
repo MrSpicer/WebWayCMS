@@ -2,7 +2,36 @@
 
 ## Unreleased
 
+No migration. Check four things before you upgrade: items marked **Hidden**, Create rules on pages and lists, `Url`/`Email` fields that
+hold something else, and implementations of `ISiteRegistry`.
+
+### Changes
+- **The Hidden checkbox works.** A hidden item is left out of the lists of widgets, of the delivery API's lists (and their `total`),
+  and of the Route Navigation menu, where the pages below a hidden page go with it. It still opens by its URL, id or slug. The flag
+  applies as soon as it is saved, without a publish: **items that were marked Hidden before leave the menus and lists on upgrade.** A list widget of
+  your own leaves hidden items out with `WithoutHidden()` (`WebWayCMS.Data.Services`).
+- **A create follows the rules of the parent it goes under.** Creating an article in a list or a page below a page is checked with the rules on
+  that parent and everything above it, as is a field of the new item. Moving an item under another parent (also by changing the parent on
+  its form, dragging a widget to another zone or restoring it from the recycle bin under another parent) needs Create there as well.
+  **Check existing Create and Edit rules on pages and lists: they now apply to new items below them.** `ContentOperation.ParentNodeId` names the new parent, also when
+  `NodeId` is set; a guard of your own may read it. `ContentCreateAccess.AllowsAsync` has an optional last parameter `parentNodeId`.
+- **New setting `PublicUrl:AdminBaseUrl`** (optional): the address of the links to the admin host name in account emails and MCP. Without it
+  they use the site's `Admin` host name when its names are split, else the public address as before. Page links now prefer a host name that is
+  not `Admin`. `ISiteRegistry` has two new members, `PublicHostname` and `AdminHostname`; code that builds a link to `/Identity`, `/wadmin` or
+  `/mcp` uses `IPublicUrlBuilder.AbsoluteForAdmin(…)` instead of `Absolute(…)`.
+- **`Url` and `Email` fields are checked on save**, in the admin, MCP and the management API. `Url` takes an `http(s)` address, a path on the site
+  (`/contact`), `mailto:` and `tel:`; `Email` one plain address; empty stays allowed unless the field is required. A page's canonical URL must be an absolute `http(s)` address. **A stored
+  value that doesn't fit is refused at the item's next save.**
+- **MCP: `set_site_setting` and `set_site_grants` answer `{"saved": true}`** instead of `{"deleted": true}`.
+
 ### Fixes
+- **A widget's links work in every language of its page.** Publishing a page in the default language also registers the routes of its widgets
+  for each language in which the page has its own published URL and shows that widget; removing the widget removes them. A page that is already affected is right
+  after its next publish.
+- **The zone editor says when something is not allowed.** Adding, editing, moving or removing a widget that the rules refuse answers 403 with the
+  reason. It was a 500 or, for a move, a 400.
+- **The settings of widgets and page types have labels tied to their inputs**, also with several forms on one screen. The `id` of such an input is
+  now unique to its form: a script or style of your own finds it by `data-prop`, not by `id`.
 - **Seeding: a translated zone item may stand before its default item.** In that order both stayed unseeded on every boot, with
   everything after them in the zone.
 - **Deleting a page or zone no longer fails** when one of its widgets is live in another zone and was edited more than once since it moved.

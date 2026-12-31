@@ -165,16 +165,27 @@ public class AdminContentController : Controller
         IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, CancellationToken ct)
         => await IsAllowedAsync(handler, action, nodeId, ct) ? null : Forbid();
 
+    /// <summary>403 unless the guards allow the request's user to create an item of the handler's type in <paramref name="parentNodeId"/>.</summary>
+    private async Task<IActionResult?> ForbidUnlessCreateAllowedAsync(
+        IAdminCrudHandler handler, Guid? parentNodeId, string? componentKey, CancellationToken ct)
+        => (await DecideAsync(new ContentOperation(
+            ContentLifecycleAction.Save, handler.ContentType, ComponentKey: componentKey, ParentNodeId: parentNodeId), ct)).Allowed
+            ? null
+            : Forbid();
+
     private async Task<bool> IsAllowedAsync(IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, CancellationToken ct)
         => (await DecideAsync(handler, action, nodeId, ct)).Allowed;
 
     /// <summary>Whether the user may do <paramref name="action"/>, and the guard's reason when not.</summary>
-    private async Task<(bool Allowed, string? Reason)> DecideAsync(
+    private Task<(bool Allowed, string? Reason)> DecideAsync(
         IAdminCrudHandler handler, ContentLifecycleAction action, Guid? nodeId, CancellationToken ct)
+        => DecideAsync(new ContentOperation(action, handler.ContentType, nodeId), ct);
+
+    private async Task<(bool Allowed, string? Reason)> DecideAsync(ContentOperation operation, CancellationToken ct)
     {
         var decision = _lifecycle == null
             ? null
-            : await _lifecycle.AuthorizeAsync(new ContentOperation(action, handler.ContentType, nodeId), ct);
+            : await _lifecycle.AuthorizeAsync(operation, ct);
         if (decision is not { Allowed: true })
             Logger.Warning("Denied admin write access to {Path}", Request.Path);
         return (decision?.Allowed == true, decision?.Reason);
@@ -273,14 +284,13 @@ public class AdminContentController : Controller
     {
         if (Guard(contentType, out var handler) is { } denied) return denied;
         if (await ReadGuardAsync(handler, null, ct) is { } refused) return refused;
-        // The form is offered only to who may create (the check its save makes); without a gate (unit tests) it is
-        // shown, and the save refused.
-        if (_lifecycle != null && await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Save, null, ct) is { } forbidden)
-            return forbidden;
-
         var vm = await handler.GetUpsertViewModelAsync(null, Request.Query, ct) ?? handler.CreateEmptyUpsertViewModel();
         // A parent's "New {child}" link names the parent by its relation property (e.g. ?ArticleListId=…).
         RelationPreselect.Apply(vm, Request.Query);
+        // The form is offered only to who may create there (the check its save makes, but for the component, which is not
+        // chosen yet); without a gate (unit tests) it is shown, and the save refused.
+        if (_lifecycle != null && await ForbidUnlessCreateAllowedAsync(handler, handler.CreateTargetOf(vm).ParentNodeId, null, ct) is { } forbidden)
+            return forbidden;
         await ApplyFieldAccessAsync(handler, null, vm, ct);
         SetCreatingInVariantNotice(handler);
         if (AdminModal.IsModalRequest(Request))
@@ -474,7 +484,7 @@ public class AdminContentController : Controller
                 RelationName = declaration.Name,
                 ParentNodeId = parentNodeId,
                 Ordered = declaration.Attribute.Ordered,
-                CanWrite = await ContentCreateAccess.AllowsAsync(_lifecycle, child.ContentType, ct),
+                CanWrite = await ContentCreateAccess.AllowsAsync(_lifecycle, child.ContentType, ct, parentNodeId),
                 Culture = _variantScope?.Current.Culture ?? string.Empty,
                 Segment = _variantScope?.Current.Segment ?? string.Empty,
                 // The chain read, so a child not translated into the selected variant shows its fallback, marked.
@@ -510,10 +520,18 @@ public class AdminContentController : Controller
         string contentType, Guid? id, CancellationToken ct, string? submitAction = null, string? returnUrl = null)
     {
         if (Guard(contentType, out var handler) is { } denied) return denied;
-        if (await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Save, id, ct) is { } forbidden) return forbidden;
+        var isCreate = id is null || id == Guid.Empty;
+        if (!isCreate && await ForbidUnlessAllowedAsync(handler, ContentLifecycleAction.Save, id, ct) is { } forbidden) return forbidden;
 
         var model = handler.CreateEmptyUpsertViewModel();
         await TryUpdateModelAsync(model, model.GetType(), prefix: "");
+        // A create is checked where the form puts the item, as its save is.
+        if (isCreate)
+        {
+            var target = handler.CreateTargetOf(model);
+            if (await ForbidUnlessCreateAllowedAsync(handler, target.ParentNodeId, target.ComponentKey, ct) is { } forbiddenCreate)
+                return forbiddenCreate;
+        }
         await KeepHiddenFieldsAsync(handler, id, model, ct);
 
         var isModal = AdminModal.IsModalRequest(Request);

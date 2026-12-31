@@ -35,7 +35,7 @@ internal sealed class ContentDeliveryReader : IContentDeliveryReader
         if (Delivered(type) is not { } known)
             return null;
         (skip, take) = ContentPaging.Normalize(skip, take);
-        var rows = await AllAsync(known, ct);
+        var rows = (await AllAsync(known, ct)).WithoutHidden().ToList();
         return new DeliveredList(await ReadAsync(known, rows.Skip(skip).Take(take).ToList(), ct), skip, take, rows.Count);
     }
 

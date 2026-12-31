@@ -57,18 +57,19 @@ public class FormFieldTagHelper : TagHelper
 
         var cssClass = !string.IsNullOrEmpty(Field.Property.CssClass) ? $" {HtmlEncoder.Default.Encode(Field.Property.CssClass)}" : "";
         var encodedName = HtmlEncoder.Default.Encode(Field.Name);
+        var encodedId = HtmlEncoder.Default.Encode(string.IsNullOrEmpty(Field.ElementId) ? Field.Name : Field.ElementId);
         var encodedLabel = HtmlEncoder.Default.Encode(Field.Label);
         var requiredMarker = Field.IsRequired ? " <span class=\"has-text-danger\">*</span>" : "";
 
         var html = $"<div class=\"field{cssClass}\">";
-        html += $"<label class=\"label\" for=\"{encodedName}\">{encodedLabel}{requiredMarker}</label>";
+        html += $"<label class=\"label\" for=\"{encodedId}\">{encodedLabel}{requiredMarker}</label>";
         html += $"<div class=\"control\">";
         html += childContent;
         html += "</div>";
 
         if (!string.IsNullOrEmpty(Field.HelpText))
         {
-            var helpId = $"{encodedName}_help";
+            var helpId = $"{encodedId}_help";
             html += $"<p class=\"help\" id=\"{helpId}\">{HtmlEncoder.Default.Encode(Field.HelpText)}</p>";
         }
 

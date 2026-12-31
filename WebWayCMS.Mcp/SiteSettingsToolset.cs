@@ -54,7 +54,7 @@ public sealed class SiteSettingsToolset
 
     [McpServerTool(Name = "set_site_setting", Destructive = false, OpenWorld = false)]
     [Description("Stores a setting for a site (site Admin) or tenant (system Admin). Smtp and PublicUrl settings always need a system Admin. Secrets are stored protected and are write-only.")]
-    public async Task<McpDeleteResult> SetSiteSetting(
+    public async Task<McpSaveResult> SetSiteSetting(
         [Description("The configuration key (must be allow-listed).")] string key,
         [Description("The value.")] string value,
         [Description("Whether the value is a secret. Smtp:Password always is.")] bool isSecret = false,
@@ -69,7 +69,7 @@ public sealed class SiteSettingsToolset
         var (success, error) = await _settings.SetAsync(settingScope, target, key, value, isSecret, ct);
         if (!success)
             throw new McpException(error ?? "The setting could not be saved.");
-        return new McpDeleteResult(true);
+        return new McpSaveResult(true);
     }
 
     private async Task<(SiteSettingScope Scope, Guid Target, Guid? Tenant)> AuthorizeAsync(string? scope, Guid? scopeId, bool write, CancellationToken ct)

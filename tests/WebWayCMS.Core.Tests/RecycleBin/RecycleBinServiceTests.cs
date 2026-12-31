@@ -139,6 +139,18 @@ public class RecycleBinServiceTests
     }
 
     [Test]
+    public async Task RestoreAsync_UnderANewParent_NamesItToTheGate()
+    {
+        var parent = Guid.NewGuid();
+        _refusal = "no";
+
+        await Service().RestoreAsync(_entry.Id, new RestoredParent(parent));
+        await Service().RestoreAsync(_entry.Id);
+
+        Assert.That(_operations.Select(o => o.ParentNodeId), Is.EqualTo(new Guid?[] { parent, null }));
+    }
+
+    [Test]
     public async Task RestoreAsync_ANewParentThatCannotTakeIt_IsRefused()
     {
         var page = new ContentNode { Id = Guid.NewGuid(), ContentTypeKey = "pages" };

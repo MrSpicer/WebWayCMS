@@ -324,7 +324,7 @@ fails the move instead of being silently reverted:
   published version lives in another zone back instead of deleting it.
 
 Surfaces: `POST /api/contentzones/items/{itemId}/move` (`{ targetZoneId, position, expectedVersionNumber }`; a stale version answers 409, used by the zone
-editor) and the generic MCP `move_child` tool (`ContentZoneItemModel.MoveRelatedAsync`, with the item's
+editor; like every write of that API it answers 403 `{ error }` with the reason when the rules refuse it) and the generic MCP `move_child` tool (`ContentZoneItemModel.MoveRelatedAsync`, with the item's
 `expectedVersionNumber`).
 
 **Zone editor UI** (`ContentZone/drag.js` → `wwwroot/js/content-zone-drag.js`, loaded once by the edit

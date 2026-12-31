@@ -67,7 +67,7 @@ public class SiteGrantToolsetTests
     [Test]
     public async Task SetSiteGrants_ASiteAdmin_ChangesThatSiteOnly()
     {
-        Assert.That((await Tools().SetSiteGrants("u", ["Editor"])).Deleted, Is.True);
+        Assert.That((await Tools().SetSiteGrants("u", ["Editor"])).Saved, Is.True);
         await _grants.Received(1).SetGrantsAsync("u", Arg.Is<IReadOnlyCollection<string>>(r => r.Single() == "Editor"), SiteGrantScope.Site, Site, Arg.Any<CancellationToken>());
         _grants.ClearReceivedCalls();
 

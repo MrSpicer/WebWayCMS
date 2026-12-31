@@ -9,6 +9,7 @@ using WebWayCMS.ContentZones;
 using WebWayCMS.Controllers.Api;
 using WebWayCMS.Data.Models;
 using WebWayCMS.Data.Services;
+using WebWayCMS.Data.Services.Lifecycle;
 using WebWayCMS.Models.ContentZone;
 using WebWayCMS.Services;
 using WebWayCMS.Services.Relations;
@@ -326,6 +327,39 @@ public class ContentZoneApiControllerTests
 
         _service.RemoveItemAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns<bool>(_ => throw new InvalidOperationException());
         Assert.That(((ObjectResult)await _controller.DeleteItem(Guid.NewGuid(), default)).StatusCode, Is.EqualTo(500));
+    }
+
+    /// <summary>What the zone service does when the lifecycle gate refuses: tells the open scope, then fails in its own way.</summary>
+    private static T Refuse<T>(T answer)
+    {
+        LifecycleRefusalScope.Report("Not yours.");
+        return answer;
+    }
+
+    private static void AssertRefused(IActionResult result)
+    {
+        var refused = (ObjectResult)result;
+        Assert.That((refused.StatusCode, ValueOf(refused.Value, "error")), Is.EqualTo(((int?)403, (object?)"Not yours.")));
+    }
+
+    [Test]
+    public async Task EveryWriteTheGateRefuses_IsForbidden_WithTheReason()
+    {
+        var item = Item(Guid.NewGuid(), Guid.NewGuid());
+        var id = item.Version.Node.Id;
+        _service.GetItemByNodeIdAsync(id, Arg.Any<CancellationToken>()).Returns(item);
+        _service.AddItemAsync(Arg.Any<Guid>(), Arg.Any<ContentZoneItemDTO>(), Arg.Any<CancellationToken>())
+            .Returns<ContentZoneItemDTO>(_ => throw Refuse(new InvalidOperationException("Not yours.")));
+        _service.UpdateItemAsync(Arg.Any<ContentZoneItemDTO>(), Arg.Any<CancellationToken>(), Arg.Any<int?>()).Returns(_ => Refuse(false));
+        _service.RemoveItemAsync(id, Arg.Any<CancellationToken>()).Returns(_ => Refuse(false));
+        _service.MoveItemAsync(id, Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>(), Arg.Any<int?>())
+            .Returns(_ => Refuse((false, (string?)"Not yours.")));
+
+        AssertRefused(await _controller.SaveItem(new SaveItemRequest { ComponentName = "X", ZoneId = Guid.NewGuid() }, default));
+        AssertRefused(await _controller.SaveItem(new SaveItemRequest { ComponentName = "X", ZoneId = Guid.NewGuid(), ItemId = id }, default));
+        AssertRefused(await _controller.DeleteItem(id, default));
+        AssertRefused(await _controller.MoveItem(id, new MoveItemRequest { TargetZoneId = Guid.NewGuid() }, default));
+        AssertRefused(await _controller.UpdateItemMetadata(id, new UpdateItemMetadataRequest(), default));
     }
 
     [Test]
